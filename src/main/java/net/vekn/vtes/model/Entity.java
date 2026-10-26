@@ -6,6 +6,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.utils.StringUtils;
 
 public final class Entity {
     private final UUID id;
@@ -36,6 +37,11 @@ public final class Entity {
 
     public void set(String attribute, String value) {
         attributes.put(attribute, value);
+    }
+
+    @Override
+    public String toString() {
+        return String.format("Entity{id=%s, type=%s, attributes=%s}", id, type, StringUtils.mapToString(attributes));
     }
 
     public static Builder builder() {

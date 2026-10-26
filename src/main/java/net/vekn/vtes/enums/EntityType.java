@@ -4,5 +4,6 @@ public enum EntityType {
     GAME,
     PLAYER,
     MINION,
+    UNCONTROLLED,
     ACTION;
 }

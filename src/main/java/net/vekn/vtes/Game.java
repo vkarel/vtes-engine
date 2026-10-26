@@ -58,6 +58,7 @@ public class Game {
         }
 
         public Builder entity(Entity entity) {
+            Objects.requireNonNull(entity, "Entity is null");
             this.entities.put(entity.id(), entity);
             return this;
         }

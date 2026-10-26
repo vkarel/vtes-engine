@@ -16,7 +16,7 @@ public interface Disciplines {
 
     // Blood Sorcery & Modern V5
     String BLOOD_SORCERY = "Blood Sorcery";
-    String THAUMATURGY = "Thaumaturgy";
+    String THAUMATURGY = BLOOD_SORCERY;
     String OBLIVION = "Oblivion";
 
     // Clan-Specific & Bloodline Disciplines
@@ -55,7 +55,7 @@ public interface Disciplines {
 
     Set<String> ALL = Set.of(
             ANIMALISM, AUSPEX, CELERITY, DOMINATE, FORTITUDE, OBFUSCATE, POTENCE, PRESENCE, PROTEAN,
-            BLOOD_SORCERY, THAUMATURGY, OBLIVION,
+            BLOOD_SORCERY, OBLIVION,
             ABOMBWE, CHIMERSTRY, DAIMOINON, DEMENTATION, MELPOMINEE, MYTHERCERIA, NECROMANCY,
             OBEAH, OBTENEBRATION, QUIETUS, SANGUINUS, SERPENTIS, SPIRITUS, TEMPORIS,
             THANATOSIS, VALEREN, VICISSITUDE, VISCERATIKA,

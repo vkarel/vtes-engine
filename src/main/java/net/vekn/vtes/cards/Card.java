@@ -15,4 +15,8 @@ public interface Card {
     String LIFE = "life";
 
     String id();
+
+    String name();
+
+    String get(String key);
 }
