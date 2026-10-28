@@ -1,5 +1,6 @@
 package net.vekn.vtes.views;
 
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -22,6 +23,26 @@ public abstract class View implements AttributeProvider {
         if (!typeAssert())
             throw new EntityException(game.id(), entityId, String.format("not of type %s", this.getClass().getName()));
         copyBaseAttributes();
+    }
+
+    public UUID id() {
+        return entityId;
+    }
+
+    void markDirty() {
+        game.markDirty(entityId);
+    }
+
+    protected Game game() {
+        return game;
+    }
+
+    void set(String attribute, String value) {
+        String current = get(attribute);
+        if (!Objects.equals(current, value)) {
+            getEntity().set(attribute, value);
+            markDirty();
+        }
     }
 
     public <U extends View> U as(Class<U> javaClass) {
