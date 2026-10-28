@@ -5,12 +5,12 @@ import java.util.function.Function;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.exceptions.ValueFormatException;
 import net.vekn.vtes.model.AttributeProvider;
 import net.vekn.vtes.model.AttributeSupplier;
 import net.vekn.vtes.model.Entity;
-import net.vekn.vtes.enums.Region;
 
 public abstract class View implements AttributeProvider {
     private final Game game;

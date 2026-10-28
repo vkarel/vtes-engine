@@ -2,9 +2,6 @@ package net.vekn.vtes.cards;
 
 import java.util.Map;
 
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.Title;
-
 final class StandardCardsMasters {
     private StandardCardsMasters() {
     }
