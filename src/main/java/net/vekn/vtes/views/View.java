@@ -7,61 +7,94 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.exceptions.ValueFormatException;
+import net.vekn.vtes.model.AttributeProvider;
+import net.vekn.vtes.model.AttributeSupplier;
 import net.vekn.vtes.model.Entity;
-import net.vekn.vtes.utils.Conversions;
+import net.vekn.vtes.enums.Region;
 
-public abstract class View<T extends View<T>> {
-    public static final String CARD_ID = "cardId";
-
+public abstract class View implements AttributeProvider {
     private final Game game;
     private final UUID entityId;
 
     protected View(Game game, UUID entityId) {
         this.game = game;
         this.entityId = entityId;
-        if(!typeAssert())
+        if (!typeAssert())
             throw new EntityException(game.id(), entityId, String.format("not of type %s", this.getClass().getName()));
         copyBaseAttributes();
     }
 
-    public <U extends View<U>> U as(Class<U> javaClass) {
-        if(javaClass.isInstance(this)) {
+    public <U extends View> U as(Class<U> javaClass) {
+        if (javaClass.isInstance(this)) {
             return javaClass.cast(this);
         }
         throw new EntityException(game.id(), entityId, String.format("Cannot cast to %s", javaClass.getName()));
     }
 
-    protected Integer getInteger(String attribute) {
-        return convertedGet(Conversions::toInteger, attribute);
-    }
-
-    protected <U extends Enum<U>> U getEnum(String attribute, Class<U> enumClass) {
-        return convertedGet(value -> Conversions.toEnum(value, enumClass), attribute);
-    }
-
-    protected UUID getId(String attribute) {
-        return convertedGet(Conversions::toId, attribute);
-    }
-
-    protected <U> U convertedGet(Function<String, U> conversion, String attribute) {
+    @Override
+    public <U> U convertedGet(Function<String, U> conversion, String attribute) {
         try {
             return conversion.apply(get(attribute));
-        }
-        catch(ValueFormatException e) {
-            throw new EntityException(game.id(), entityId, String.format("Conversion failed for attribute %s", attribute), e);
+        } catch (ValueFormatException e) {
+            throw new EntityException(game.id(), entityId,
+                    String.format("Conversion failed for attribute %s", attribute), e);
         }
     }
-  
+
+    public Region region() {
+        return withCatch(attributeNonEmpty(Attributes.REGION).asEnum(Region.class), Attributes.REGION).get();
+    }
+
+    public String cardId() {
+        return withCatch(attributeNonEmpty(Attributes.CARD_ID), Attributes.CARD_ID).get();
+    }
+
     protected Entity getEntity() {
         return game.getEntity(entityId);
     }
 
-    protected String get(String attribute) {
+    @Override
+    public String get(String attribute) {
         return getEntity().get(attribute);
     }
 
     protected Card card() {
-        return game.cards().byId(getEntity().get(CARD_ID));
+        return game.cards().byId(cardId());
+    }
+
+    protected AttributeSupplier<String> attribute(String attribute) {
+        return AttributeSupplier.from(() -> getEntity().get(attribute));
+    }
+
+    protected AttributeSupplier<String> attributeNonEmpty(String attribute) {
+        return attribute(attribute).throwIfEmpty();
+    }
+
+    protected AttributeSupplier<String> attributeDefault(String attribute, String defaultValue) {
+        return attribute(attribute).onEmpty(() -> defaultValue);
+    }
+
+    protected <T> AttributeSupplier<T> withCatch(AttributeSupplier<T> getter, String attribute) {
+        return getter
+                .onCatch(
+                        ValueFormatException.class,
+                        e -> {
+                            throw new EntityException(game.id(), entityId,
+                                    String.format("Conversion failed for attribute '%s'", attribute), e);
+                        })
+                .onCatch(
+                        NullPointerException.class,
+                        npe -> {
+                            throw new EntityException(game.id(), entityId,
+                                    String.format("Exception during evaluating attribute '%s'", attribute), npe);
+                        });
+    }
+
+    protected <T> Function<ValueFormatException, T> valueFormatExceptionMapper(String attribute) {
+        return e -> {
+            throw new EntityException(game.id(), entityId,
+                    String.format("Conversion failed for attribute '%s'", attribute), e);
+        };
     }
 
     protected abstract void copyBaseAttributes();

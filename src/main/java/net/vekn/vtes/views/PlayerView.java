@@ -5,7 +5,7 @@ import java.util.UUID;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.EntityType;
 
-public class PlayerView extends View<PlayerView> {
+public class PlayerView extends View {
     public static final String PLAYER_NAME = "name";
     public static final String POOL = "pool";
     public static final String HAND_SIZE = "handSize";

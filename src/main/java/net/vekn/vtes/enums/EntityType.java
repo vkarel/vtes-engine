@@ -5,5 +5,8 @@ public enum EntityType {
     PLAYER,
     MINION,
     UNCONTROLLED,
-    ACTION;
+    ACTION,
+    CARD,
+    PERMANENT;
+
 }

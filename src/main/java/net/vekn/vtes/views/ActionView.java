@@ -5,7 +5,7 @@ import java.util.UUID;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.EntityType;
 
-public class ActionView extends View<ActionView> {
+public class ActionView extends View {
 
     public ActionView(Game game, UUID entityId) {
         super(game, entityId);
@@ -13,7 +13,7 @@ public class ActionView extends View<ActionView> {
 
     @Override
     protected void copyBaseAttributes() {
-        
+
     }
 
     @Override

@@ -1,10 +1,13 @@
 package net.vekn.vtes.cards;
 
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
+import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.enums.TitleUniqueness;
-import net.vekn.vtes.utils.StringUtils;
+import net.vekn.vtes.utils.Conversions;
 
 class CardImpl implements Card {
     private final Map<String, String> attributes;
@@ -28,19 +31,42 @@ class CardImpl implements Card {
         return attributes.get(key);
     }
 
+    public int capacity() {
+        return Conversions.toInteger(get(Card.CAPACITY));
+    }
+
     @Override
     public String toString() {
-        return String.format("%s [" + StringUtils.mapToString(attributes) + "]", name());
+        return "\"" + name() + "\" [" + id() + "] { " + titleString() + capacity() + "," + disciplineString() + " }";
     }
 
     private String titleString() {
         String titleAttr = get(Card.TITLE);
         if (titleAttr != null) {
             Title title = Title.valueOf(titleAttr);
-            if (title.getUniqueness() == TitleUniqueness.PER_CITY) 
+            if (title.getUniqueness() == TitleUniqueness.PER_CITY)
                 return title.getName() + " of " + get(Card.CITY);
             return title.getName();
         }
         return "";
+    }
+
+    private String disciplineString() {
+        return DisciplineHelper.toDisciplineString(gatherDisciplines());
+    }
+
+    private Map<String, DisciplineLevel> gatherDisciplines() {
+        Map<String, DisciplineLevel> disciplines = new LinkedHashMap<>();
+        for (String discipline : Disciplines.ALL) {
+            String value = get(discipline);
+            if (value != null) {
+                try {
+                    DisciplineLevel level = DisciplineLevel.valueOf(value.toUpperCase(Locale.ROOT));
+                    disciplines.put(discipline, level);
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+        }
+        return disciplines;
     }
 }

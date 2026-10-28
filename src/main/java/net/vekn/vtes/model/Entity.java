@@ -8,7 +8,7 @@ import java.util.function.Supplier;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.utils.StringUtils;
 
-public final class Entity {
+public final class Entity implements AttributeProvider {
     private final UUID id;
     private final EntityType type;
     private final Map<String, String> attributes;
@@ -27,6 +27,7 @@ public final class Entity {
         return type;
     }
 
+    @Override
     public String get(String attribute) {
         return attributes.get(attribute);
     }
@@ -77,6 +78,10 @@ public final class Entity {
         }
 
         public Entity build() {
+            if (id == null)
+                id = UUID.randomUUID();
+            if (type == null)
+                throw new IllegalStateException("type is null");
             return new Entity(id, type, attributes);
         }
     }

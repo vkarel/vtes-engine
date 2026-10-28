@@ -1,6 +1,6 @@
 package net.vekn.vtes.cards;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -10,7 +10,7 @@ import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 
 final class CardBuilder {
-    private final Map<String, String> attributes = new HashMap<>();
+    private final Map<String, String> attributes = new LinkedHashMap<>();
 
     public static CardBuilder create() {
         return new CardBuilder();

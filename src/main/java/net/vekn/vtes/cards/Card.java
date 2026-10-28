@@ -1,6 +1,8 @@
 package net.vekn.vtes.cards;
 
-public interface Card {
+import net.vekn.vtes.model.AttributeProvider;
+
+public interface Card extends AttributeProvider {
     String ID = "id";
     String NAME = "name";
     String TYPE = "type";
@@ -17,6 +19,4 @@ public interface Card {
     String id();
 
     String name();
-
-    String get(String key);
 }
