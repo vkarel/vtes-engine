@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.exceptions.EntityException;
@@ -110,6 +111,10 @@ public class Game {
 
     public void applyOperation(GameOperation operation) {
         operation.apply(this);
+    }
+
+    public Stream<View> views() {
+        return views.values().stream();
     }
 
     public static final class Builder {

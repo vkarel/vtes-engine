@@ -12,12 +12,21 @@ public class ActionView extends View {
     }
 
     @Override
-    protected void copyBaseAttributes() {
+    public GameView owner() {
+        return game().getView(ownerId(), GameView.class);
+    }
 
+    @Override
+    public GameView controller() {
+        return game().getView(controllerId(), GameView.class);
     }
 
     @Override
     protected boolean typeAssert() {
         return getEntity().type().equals(EntityType.ACTION);
+    }
+
+    @Override
+    protected void recalculate() {
     }
 }

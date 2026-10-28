@@ -11,12 +11,21 @@ public class PermanentView extends View {
     }
 
     @Override
+    public PlayerView owner() {
+        return game().getView(ownerId(), PlayerView.class);
+    }
+
+    @Override
+    public PlayerView controller() {
+        return game().getView(controllerId(), PlayerView.class);
+    }
+
+    @Override
     protected boolean typeAssert() {
         return getEntity().type() == EntityType.PERMANENT;
     }
 
     @Override
-    protected void copyBaseAttributes() {
-
+    protected void recalculate() {
     }
 }

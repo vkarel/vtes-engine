@@ -6,6 +6,7 @@ import java.util.function.Function;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.exceptions.ValueFormatException;
@@ -22,11 +23,14 @@ public abstract class View implements AttributeProvider {
         this.entityId = entityId;
         if (!typeAssert())
             throw new EntityException(game.id(), entityId, String.format("not of type %s", this.getClass().getName()));
-        copyBaseAttributes();
     }
 
     public UUID id() {
         return entityId;
+    }
+
+    public EntityType type() {
+        return getEntity().type();
     }
 
     void markDirty() {
@@ -45,21 +49,19 @@ public abstract class View implements AttributeProvider {
         }
     }
 
+    void set(String attribute, int value) {
+        set(attribute, String.valueOf(value));
+    }
+
+    void set(String attribute, UUID value) {
+        set(attribute, value.toString());
+    }
+
     public <U extends View> U as(Class<U> javaClass) {
         if (javaClass.isInstance(this)) {
             return javaClass.cast(this);
         }
         throw new EntityException(game.id(), entityId, String.format("Cannot cast to %s", javaClass.getName()));
-    }
-
-    @Override
-    public <U> U convertedGet(Function<String, U> conversion, String attribute) {
-        try {
-            return conversion.apply(get(attribute));
-        } catch (ValueFormatException e) {
-            throw new EntityException(game.id(), entityId,
-                    String.format("Conversion failed for attribute %s", attribute), e);
-        }
     }
 
     public Region region() {
@@ -69,6 +71,18 @@ public abstract class View implements AttributeProvider {
     public String cardId() {
         return withCatch(attributeNonEmpty(Attributes.CARD_ID), Attributes.CARD_ID).get();
     }
+
+    public UUID ownerId() {
+        return withCatch(attributeNonEmpty(Attributes.OWNER).asId(), Attributes.OWNER).get();
+    }
+
+    public UUID controllerId() {
+        return withCatch(attributeNonEmpty(Attributes.CONTROLLER).asId(), Attributes.CONTROLLER).get();
+    }
+
+    public abstract View owner();
+
+    public abstract View controller();
 
     protected Entity getEntity() {
         return game.getEntity(entityId);
@@ -81,6 +95,18 @@ public abstract class View implements AttributeProvider {
 
     protected Card card() {
         return game.cards().byId(cardId());
+    }
+
+    protected Integer mandatoryInteger(String attribute) {
+        return withCatch(attributeNonEmpty(attribute).asInteger(), attribute).get();
+    }
+
+    protected Integer optionalInteger(String attribute) {
+        return withCatch(attributeDefault(attribute, "0").asInteger(), attribute).get();
+    }
+
+    protected UUID mandatoryId(String attribute) {
+        return withCatch(attributeNonEmpty(attribute).asId(), attribute).get();
     }
 
     protected AttributeSupplier<String> attribute(String attribute) {
@@ -118,7 +144,7 @@ public abstract class View implements AttributeProvider {
         };
     }
 
-    protected abstract void copyBaseAttributes();
-
     protected abstract boolean typeAssert();
+
+    protected abstract void recalculate();
 }

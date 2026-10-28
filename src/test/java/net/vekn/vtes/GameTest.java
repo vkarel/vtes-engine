@@ -53,6 +53,13 @@ class GameTest {
     }
 
     @Test
+    void shouldStreamViews() {
+        assertThat(game.views())
+                .extracting(View::id)
+                .containsExactlyInAnyOrder(gameEntity.id(), cardEntity.id());
+    }
+
+    @Test
     void shouldMarkDirtyByEntityId() {
         game.markDirty(gameEntity.id());
 

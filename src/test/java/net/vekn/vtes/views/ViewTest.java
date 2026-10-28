@@ -1,37 +1,92 @@
 package net.vekn.vtes.views;
 
+import java.util.UUID;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ViewTest {
     private Game game;
+    private Entity gameEntity;
+    private Entity playerEntity1;
+    private Entity playerEntity2;
+    private Entity actionEntity;
     private Entity cardEntity;
+    private Entity minionEntity;
+    private Entity permanentEntity;
+    private Entity uncontrolledEntity;
+
     private CardView cardView;
+    private GameView gameView;
+    private PlayerView playerView1;
+    private PlayerView playerView2;
+    private ActionView actionView;
 
     @BeforeEach
     void setUp() {
         var views = Views.instance();
         var cards = StandardCards.create();
         var environment = new Environment(cards, views);
-        var gameEntity = EntityUtils.createTestGame();
-        cardEntity = EntityUtils.card("100001", Region.ASH_HEAP);
+
+        gameEntity = EntityUtils.createTestGame();
+        playerEntity1 = EntityUtils.player("Player 1", gameEntity.id());
+        playerEntity2 = EntityUtils.player("Player 2", gameEntity.id());
+
+        actionEntity = Entity.builder()
+                .type(EntityType.ACTION)
+                .attribute(Attributes.OWNER, gameEntity.id().toString())
+                .attribute(Attributes.CONTROLLER, gameEntity.id().toString())
+                .build();
+
+        cardEntity = EntityUtils.card("100001", Region.READY, playerEntity1.id());
+
+        minionEntity = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity1.id().toString())
+                .attribute(Attributes.CONTROLLER, playerEntity1.id().toString())
+                .build();
+
+        permanentEntity = Entity.builder()
+                .type(EntityType.PERMANENT)
+                .attribute(Attributes.OWNER, playerEntity1.id().toString())
+                .attribute(Attributes.CONTROLLER, playerEntity1.id().toString())
+                .build();
+
+        uncontrolledEntity = Entity.builder()
+                .type(EntityType.UNCONTROLLED)
+                .attribute(Attributes.OWNER, playerEntity1.id().toString())
+                .attribute(Attributes.CONTROLLER, playerEntity2.id().toString())
+                .build();
 
         game = new Game.Builder()
                 .environment(environment)
                 .id(gameEntity.id())
                 .entity(gameEntity)
+                .entity(playerEntity1)
+                .entity(playerEntity2)
+                .entity(actionEntity)
                 .entity(cardEntity)
+                .entity(minionEntity)
+                .entity(permanentEntity)
+                .entity(uncontrolledEntity)
                 .build();
 
+        gameView = game.getView(gameEntity.id(), GameView.class);
+        playerView1 = game.getView(playerEntity1.id(), PlayerView.class);
+        playerView2 = game.getView(playerEntity2.id(), PlayerView.class);
+        actionView = game.getView(actionEntity.id(), ActionView.class);
         cardView = game.getView(cardEntity.id(), CardView.class);
     }
 
@@ -41,29 +96,170 @@ class ViewTest {
     }
 
     @Test
+    void shouldPointGameActionAndPlayerToGame() {
+        // GameView
+        assertThat(gameView.ownerId()).isEqualTo(game.id());
+        assertThat(gameView.controllerId()).isEqualTo(game.id());
+        assertThat(gameView.owner()).isSameAs(gameView);
+        assertThat(gameView.controller()).isSameAs(gameView);
+        assertThat(gameEntity.get(Attributes.OWNER)).isEqualTo(game.id().toString());
+        assertThat(gameEntity.get(Attributes.CONTROLLER)).isEqualTo(game.id().toString());
+
+        // ActionView
+        assertThat(actionView.ownerId()).isEqualTo(game.id());
+        assertThat(actionView.controllerId()).isEqualTo(game.id());
+        assertThat(actionView.owner()).isSameAs(gameView);
+        assertThat(actionView.controller()).isSameAs(gameView);
+        assertThat(actionEntity.get(Attributes.OWNER)).isEqualTo(game.id().toString());
+        assertThat(actionEntity.get(Attributes.CONTROLLER)).isEqualTo(game.id().toString());
+
+        // PlayerView
+        assertThat(playerView1.ownerId()).isEqualTo(game.id());
+        assertThat(playerView1.controllerId()).isEqualTo(game.id());
+        assertThat(playerView1.owner()).isSameAs(gameView);
+        assertThat(playerView1.controller()).isSameAs(gameView);
+        assertThat(playerEntity1.get(Attributes.OWNER)).isEqualTo(game.id().toString());
+        assertThat(playerEntity1.get(Attributes.CONTROLLER)).isEqualTo(game.id().toString());
+    }
+
+    @Test
+    void shouldPointRestOfViewsToPlayer() {
+        // CardView
+        assertThat(cardView.ownerId()).isEqualTo(playerEntity1.id());
+        assertThat(cardView.controllerId()).isEqualTo(playerEntity1.id());
+        assertThat(cardView.owner()).isSameAs(playerView1);
+        assertThat(cardView.controller()).isSameAs(playerView1);
+        assertThat(cardEntity.get(Attributes.OWNER)).isEqualTo(playerEntity1.id().toString());
+        assertThat(cardEntity.get(Attributes.CONTROLLER)).isEqualTo(playerEntity1.id().toString());
+
+        // MinionView
+        MinionView minionView = game.getView(minionEntity.id(), MinionView.class);
+        assertThat(minionView.ownerId()).isEqualTo(playerEntity1.id());
+        assertThat(minionView.controllerId()).isEqualTo(playerEntity1.id());
+        assertThat(minionView.owner()).isSameAs(playerView1);
+        assertThat(minionView.controller()).isSameAs(playerView1);
+        assertThat(minionEntity.get(Attributes.OWNER)).isEqualTo(playerEntity1.id().toString());
+        assertThat(minionEntity.get(Attributes.CONTROLLER)).isEqualTo(playerEntity1.id().toString());
+
+        // PermanentView
+        PermanentView permanentView = game.getView(permanentEntity.id(), PermanentView.class);
+        assertThat(permanentView.ownerId()).isEqualTo(playerEntity1.id());
+        assertThat(permanentView.controllerId()).isEqualTo(playerEntity1.id());
+        assertThat(permanentView.owner()).isSameAs(playerView1);
+        assertThat(permanentView.controller()).isSameAs(playerView1);
+        assertThat(permanentEntity.get(Attributes.OWNER)).isEqualTo(playerEntity1.id().toString());
+        assertThat(permanentEntity.get(Attributes.CONTROLLER)).isEqualTo(playerEntity1.id().toString());
+
+        // UncontrolledView (different owner and controller)
+        UncontrolledView uncontrolledView = game.getView(uncontrolledEntity.id(), UncontrolledView.class);
+        assertThat(uncontrolledView.ownerId()).isEqualTo(playerEntity1.id());
+        assertThat(uncontrolledView.controllerId()).isEqualTo(playerEntity2.id());
+        assertThat(uncontrolledView.owner()).isSameAs(playerView1);
+        assertThat(uncontrolledView.controller()).isSameAs(playerView2);
+        assertThat(uncontrolledEntity.get(Attributes.OWNER)).isEqualTo(playerEntity1.id().toString());
+        assertThat(uncontrolledEntity.get(Attributes.CONTROLLER)).isEqualTo(playerEntity2.id().toString());
+    }
+
+    @Test
+    void shouldThrowWhenOwnerAttributeMissing() {
+        Entity bareEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.CARD_ID, "100002")
+                .attribute(Attributes.REGION, Region.ASH_HEAP.name())
+                .attribute(Attributes.CONTROLLER, UUID.randomUUID().toString())
+                .build();
+
+        Game gameWithBareCard = new Game.Builder()
+                .environment(new Environment(StandardCards.create(), Views.instance()))
+                .id(UUID.randomUUID())
+                .entity(EntityUtils.createTestGame())
+                .entity(bareEntity)
+                .build();
+
+        CardView bareCardView = gameWithBareCard.getView(bareEntity.id(), CardView.class);
+        assertThatThrownBy(bareCardView::ownerId)
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'owner'");
+
+        assertThatThrownBy(bareCardView::owner)
+                .isInstanceOf(EntityException.class);
+    }
+
+    @Test
+    void shouldThrowWhenControllerAttributeMissing() {
+        Entity bareEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.CARD_ID, "100002")
+                .attribute(Attributes.REGION, Region.ASH_HEAP.name())
+                .attribute(Attributes.OWNER, UUID.randomUUID().toString())
+                .build();
+
+        Game gameWithBareCard = new Game.Builder()
+                .environment(new Environment(StandardCards.create(), Views.instance()))
+                .id(UUID.randomUUID())
+                .entity(EntityUtils.createTestGame())
+                .entity(bareEntity)
+                .build();
+
+        CardView bareCardView = gameWithBareCard.getView(bareEntity.id(), CardView.class);
+        assertThatThrownBy(bareCardView::controllerId)
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'controller'");
+
+        assertThatThrownBy(bareCardView::controller)
+                .isInstanceOf(EntityException.class);
+    }
+
+    @Test
+    void shouldExposeEntityType() {
+        assertThat(cardView.type()).isEqualTo(EntityType.CARD);
+        assertThat(gameView.type()).isEqualTo(EntityType.GAME);
+        assertThat(playerView1.type()).isEqualTo(EntityType.PLAYER);
+    }
+
+    @Test
+    void shouldFilterCardsInRegionForPlayer() {
+        var predicate = playerView1.myCardsInRegion(Region.READY);
+        assertThat(predicate.apply(cardView)).isTrue();
+
+        var ashHeapPredicate = playerView1.myCardsInRegion(Region.ASH_HEAP);
+        assertThat(ashHeapPredicate.apply(cardView)).isFalse();
+
+        var player2Predicate = playerView2.myCardsInRegion(Region.READY);
+        assertThat(player2Predicate.apply(cardView)).isFalse();
+    }
+
+
+    @Test
     void shouldMarkDirtyViaPackagePrivateMethod() {
         cardView.markDirty();
-        // cardEntity is registered in game
         assertThat(cardView.id()).isEqualTo(cardEntity.id());
     }
 
     @Test
     void shouldMarkDirtyWhenPackagePrivateSetModifiesAttribute() {
-        assertThat(cardView.get(Attributes.REGION)).isEqualTo(Region.ASH_HEAP.name());
+        assertThat(cardView.get(Attributes.REGION)).isEqualTo(Region.READY.name());
 
         // Modifying attribute updates entity
-        cardView.set(Attributes.REGION, Region.READY.name());
-        assertThat(cardView.get(Attributes.REGION)).isEqualTo(Region.READY.name());
-    }
-
-    @Test
-    void shouldKeepSameValueWhenSettingIdenticalValue() {
         cardView.set(Attributes.REGION, Region.ASH_HEAP.name());
         assertThat(cardView.get(Attributes.REGION)).isEqualTo(Region.ASH_HEAP.name());
     }
 
     @Test
+    void shouldKeepSameValueWhenSettingIdenticalValue() {
+        cardView.set(Attributes.REGION, Region.READY.name());
+        assertThat(cardView.get(Attributes.REGION)).isEqualTo(Region.READY.name());
+    }
+
+    @Test
     void shouldProvideAccessToGame() {
         assertThat(cardView.game()).isSameAs(game);
+    }
+
+    @Test
+    void shouldAllowCallingRecalculate() {
+        cardView.recalculate();
+        playerView1.recalculate();
+        gameView.recalculate();
     }
 }
