@@ -1,0 +1,261 @@
+package net.vekn.vtes.cards;
+
+import java.util.Map;
+
+import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.Title;
+
+final class StandardCardsVampiresGroup5 {
+    private StandardCardsVampiresGroup5() {
+    }
+
+    static void register(Map<String, Card> cards) {
+        registerPart1(cards);
+        registerPart2(cards);
+        registerPart3(cards);
+        registerPart4(cards);
+    }
+
+    private static void registerPart1(Map<String, Card> cards) {
+        add(cards, CardBuilder.create("200005").name("Abdelsobek (G5)").type("Vampire").clan("Ministry").capacity(5).group(5).sect(Sect.INDEPENDENT).disciplines("for nec obf pre ser"));
+        add(cards, CardBuilder.create("200010").name("Accorri Giovanni (G5)").type("Vampire").clan("Giovanni").capacity(6).group(5).sect(Sect.INDEPENDENT).disciplines("ani nec DOM POT"));
+        add(cards, CardBuilder.create("200024").name("Ahmose Chambers (G5)").type("Vampire").clan("Ministry").capacity(3).group(5).sect(Sect.INDEPENDENT).disciplines("obf ser"));
+        add(cards, CardBuilder.create("200025").name("Aidan Lyle (G5)").type("Vampire").clan("Tremere").capacity(7).group(5).sect(Sect.CAMARILLA).disciplines("dom AUS CHI THA"));
+        add(cards, CardBuilder.create("200027").name("Aimery Methuin (G5)").type("Vampire").clan("Ventrue antitribu").capacity(7).group(5).sect(Sect.CAMARILLA).disciplines("ani pot AUS DOM FOR"));
+        add(cards, CardBuilder.create("200028").name("Aisata Swanou (G5)").type("Vampire").clan("Akunanse").capacity(7).group(5).sect(Sect.LAIBON).disciplines("abo ANI FOR VIC"));
+        add(cards, CardBuilder.create("200030").name("Aisha az-Zahra (G5)").type("Vampire").clan("Toreador").capacity(9).group(5).sect(Sect.ANARCH).disciplines("obf qui AUS CEL PRE"));
+        add(cards, CardBuilder.create("200038").name("Al-Muntathir, God's Witness (G5)").type("Vampire").clan("True Brujah").capacity(8).group(5).sect(Sect.SABBAT).disciplines("obf qui AUS FOR PRE TEM"));
+        add(cards, CardBuilder.create("200043").name("Aleister Crowley (G5)").type("Vampire").clan("Malkavian").capacity(7).group(5).sect(Sect.CAMARILLA).disciplines("aus obf DEM PRE THA"));
+        add(cards, CardBuilder.create("200047").name("Alex Camille (G5)").type("Vampire").clan("Gangrel antitribu").capacity(5).group(5).sect(Sect.SABBAT).disciplines("cel for obf PRO"));
+        add(cards, CardBuilder.create("200048").name("Alex Wilkins (G5)").type("Vampire").clan("Caitiff").capacity(1).group(5).sect(Sect.CAMARILLA).disciplines("cel"));
+        add(cards, CardBuilder.create("200055").name("Allanyan Serata (G5)").type("Vampire").clan("Toreador").capacity(9).group(5).sect(Sect.CAMARILLA).title(Title.PRIMOGEN).disciplines("ani AUS CEL OBT PRE"));
+        add(cards, CardBuilder.create("200060").name("Alonso Petrodon (G5)").type("Vampire").clan("Nosferatu").capacity(10).group(5).sect(Sect.CAMARILLA).title(Title.JUSTICAR).disciplines("for tha ANI DOM OBF POT"));
+        add(cards, CardBuilder.create("200062").name("Alu (G5)").type("Vampire").clan("Banu Haqim").capacity(2).group(5).sect(Sect.INDEPENDENT).disciplines("obf"));
+        add(cards, CardBuilder.create("200067").name("Amber (G5)").type("Vampire").clan("Toreador antitribu").capacity(5).group(5).sect(Sect.SABBAT).disciplines("cel AUS PRE"));
+        add(cards, CardBuilder.create("201512").name("America Johnson (G5)").type("Vampire").clan("Tzimisce").capacity(4).group(5).sect(Sect.SABBAT).disciplines("vic AUS"));
+        add(cards, CardBuilder.create("200080").name("Andre LeRoux (G5)").type("Vampire").clan("Toreador").capacity(3).group(5).sect(Sect.CAMARILLA).disciplines("aus"));
+        add(cards, CardBuilder.create("200081").name("Andr\u00e9 the Manipulator (G5)").type("Vampire").clan("Gangrel").capacity(6).group(5).sect(Sect.CAMARILLA).disciplines("FOR PRO"));
+        add(cards, CardBuilder.create("200097").name("Anjalika Underwood (G5)").type("Vampire").clan("Ravnos").capacity(5).group(5).sect(Sect.INDEPENDENT).disciplines("aus chi for ANI"));
+        add(cards, CardBuilder.create("200104").name("Annazir (G5)").type("Vampire").clan("Baali").capacity(9).group(5).sect(Sect.INDEPENDENT).title(Title.VOTES_2).disciplines("DAI OBF POT PRE"));
+        add(cards, CardBuilder.create("200105").name("Anne-Marie Bourgeois, Inconnu Recruiter (G5)").type("Vampire").clan("Toreador").capacity(5).group(5).sect(Sect.CAMARILLA).disciplines("cel pre AUS"));
+        add(cards, CardBuilder.create("200123").name("Apolonia Czarnecki (G5)").type("Vampire").clan("Malkavian").capacity(7).group(5).sect(Sect.CAMARILLA).disciplines("pre AUS DEM OBF"));
+        add(cards, CardBuilder.create("200124").name("Appius Claudius Corvus (G5)").type("Vampire").clan("Lasombra").capacity(10).group(5).sect(Sect.SABBAT).disciplines("cel nec DOM OBT POT"));
+        add(cards, CardBuilder.create("200131").name("Ariadne (G5)").type("Vampire").clan("Gangrel").capacity(8).group(5).sect(Sect.CAMARILLA).disciplines("chi ANI FOR PRO"));
+        add(cards, CardBuilder.create("200132").name("Ariane (G5)").type("Vampire").clan("Brujah").capacity(3).group(5).sect(Sect.ANARCH).disciplines("cel pot pre"));
+        add(cards, CardBuilder.create("200133").name("Arianne, The Conqueror (G5)").type("Vampire").clan("Toreador antitribu").capacity(7).group(5).sect(Sect.SABBAT).disciplines("aus CEL DOM PRE"));
+        add(cards, CardBuilder.create("200140").name("Arnulf Jormungandrsson (G5)").type("Vampire").clan("Ministry").capacity(8).group(5).sect(Sect.CAMARILLA).disciplines("aus cel OBF PRE SER"));
+        add(cards, CardBuilder.create("200142").name("Art Morgan (G5)").type("Vampire").clan("Gangrel").capacity(8).group(5).sect(Sect.CAMARILLA).title(Title.PRIMOGEN).disciplines("ANI FOR POT PRO"));
+        add(cards, CardBuilder.create("200144").name("Arthur Denholm (G5)").type("Vampire").clan("Malkavian").capacity(5).group(5).sect(Sect.CAMARILLA).disciplines("obf AUS DEM"));
+        add(cards, CardBuilder.create("200145").name("Asguresh (G5)").type("Vampire").clan("Nagaraja").capacity(6).group(5).sect(Sect.INDEPENDENT).disciplines("aus CEL NEC"));
+        add(cards, CardBuilder.create("200146").name("Ash Harrison (G5)").type("Vampire").clan("Tremere antitribu").capacity(7).group(5).sect(Sect.SABBAT).disciplines("cel dom AUS THA"));
+        add(cards, CardBuilder.create("200157").name("Baba Yaga, the Iron Hag (G5)").type("Vampire").clan("Nosferatu").capacity(11).group(5).sect(Sect.INDEPENDENT).disciplines("ANI AUS FOR OBF POT THA"));
+        add(cards, CardBuilder.create("200160").name("Badr, Shadow of Granada (G5)").type("Vampire").clan("Lasombra").capacity(7).group(5).sect(Sect.INDEPENDENT).disciplines("DOM OBT POT"));
+        add(cards, CardBuilder.create("200163").name("Bakr (G5)").type("Vampire").clan("Banu Haqim").capacity(8).group(5).sect(Sect.INDEPENDENT).disciplines("dem pro CEL OBF QUI"));
+        add(cards, CardBuilder.create("200169").name("Baroque (G5)").type("Vampire").clan("Samedi").capacity(7).group(5).sect(Sect.INDEPENDENT).disciplines("aus for obf NEC THN"));
+        add(cards, CardBuilder.create("200186").name("Bela (G5)").type("Vampire").clan("Malkavian").capacity(3).group(5).sect(Sect.INDEPENDENT).disciplines("ani obf pro DEM"));
+        add(cards, CardBuilder.create("200190").name("Benjamin Rose (G5)").type("Vampire").clan("Nosferatu").capacity(7).group(5).sect(Sect.CAMARILLA).title(Title.PRINCE).city("Washington").disciplines("ani pot AUS OBF"));
+        add(cards, CardBuilder.create("200193").name("Beth Malcolm (G5)").type("Vampire").clan("Ventrue").capacity(6).group(5).sect(Sect.CAMARILLA).disciplines("ani FOR PRE"));
+        add(cards, CardBuilder.create("200194").name("Bethany Ray (G5)").type("Vampire").clan("Toreador").capacity(4).group(5).sect(Sect.CAMARILLA).disciplines("aus PRE"));
+        add(cards, CardBuilder.create("200209").name("Bloody Mary (G5)").type("Vampire").clan("Malkavian").capacity(8).group(5).sect(Sect.CAMARILLA).title(Title.PRIMOGEN).disciplines("pre AUS DEM OBF"));
+        add(cards, CardBuilder.create("200227").name("Bulscu (G5 ADV)").type("Vampire").clan("Ventrue").capacity(8).group(5).sect(Sect.CAMARILLA).disciplines("pot pre AUS DOM FOR"));
+        add(cards, CardBuilder.create("200226").name("Bulscu (G5)").type("Vampire").clan("Ventrue").capacity(8).group(5).sect(Sect.CAMARILLA).disciplines("dom pot pre AUS FOR"));
+        add(cards, CardBuilder.create("200230").name("C.J. (G5)").type("Vampire").clan("Gangrel").capacity(4).group(5).sect(Sect.INDEPENDENT).disciplines("pro FOR"));
+        add(cards, CardBuilder.create("200244").name("Carlak (G5)").type("Vampire").clan("Brujah").capacity(8).group(5).sect(Sect.CAMARILLA).title(Title.PRINCE).city("Prague").disciplines("dom pot CEL PRE"));
+        add(cards, CardBuilder.create("200246").name("Carmen (G5)").type("Vampire").clan("Tremere antitribu").capacity(5).group(5).sect(Sect.CAMARILLA).disciplines("aus dom THA"));
+        add(cards, CardBuilder.create("200249").name("Carolina V\u00e1lez (G5)").type("Vampire").clan("Lasombra").capacity(9).group(5).sect(Sect.SABBAT).title(Title.ARCHBISHOP).city("Montreal").disciplines("aus DOM OBT POT PRE"));
+        add(cards, CardBuilder.create("201513").name("Charles Delmare (G5)").type("Vampire").clan("Lasombra").capacity(8).group(5).sect(Sect.SABBAT).title(Title.CARDINAL).disciplines("cel DOM OBT POT"));
+        add(cards, CardBuilder.create("200270").name("Chavi Oraczko (G5)").type("Vampire").clan("Ravnos").capacity(7).group(5).sect(Sect.INDEPENDENT).disciplines("nec ANI CHI FOR"));
+        add(cards, CardBuilder.create("200277").name("Claudia (G5)").type("Vampire").clan("Lasombra").capacity(2).group(5).sect(Sect.SABBAT).disciplines("obt"));
+        add(cards, CardBuilder.create("200279").name("Claudio Severino (G5 ADV)").type("Vampire").clan("Tremere").capacity(9).group(5).sect(Sect.CAMARILLA).disciplines("cel obf AUS DOM THA"));
+        add(cards, CardBuilder.create("200278").name("Claudio Severino (G5)").type("Vampire").clan("Tremere").capacity(9).group(5).sect(Sect.CAMARILLA).disciplines("cel obf AUS DOM THA"));
+        add(cards, CardBuilder.create("200280").name("Claus Wegener (G5)").type("Vampire").clan("Tremere").capacity(5).group(5).sect(Sect.CAMARILLA).disciplines("aus for tha DOM"));
+        add(cards, CardBuilder.create("200282").name("Clea Auguste d'Holford (G5)").type("Vampire").clan("Ministry").capacity(6).group(5).sect(Sect.INDEPENDENT).disciplines("pre ser OBF POT"));
+        add(cards, CardBuilder.create("201514").name("Conchita Morales (G5)").type("Vampire").clan("Toreador antitribu").capacity(5).group(5).sect(Sect.SABBAT).disciplines("aus CEL PRE"));
+        add(cards, CardBuilder.create("200297").name("Count Zaroff (G5)").type("Vampire").clan("Caitiff").capacity(4).group(5).sect(Sect.CAMARILLA).disciplines("cel obf"));
+        add(cards, CardBuilder.create("200303").name("Crow (G5)").type("Vampire").clan("Gangrel").capacity(5).group(5).sect(Sect.ANARCH).disciplines("for pro tha ANI"));
+        add(cards, CardBuilder.create("200319").name("Danylo (G5)").type("Vampire").clan("Blood Brother").capacity(4).group(5).sect(Sect.SABBAT).disciplines("for pro san"));
+        add(cards, CardBuilder.create("201640").name("Darius Shirazi (G5)").type("Vampire").clan("Malkavian").capacity(6).group(5).sect(Sect.CAMARILLA).disciplines("obf AUS DOM"));
+        add(cards, CardBuilder.create("200321").name("Dark Selina (G5)").type("Vampire").clan("Brujah antitribu").capacity(9).group(5).sect(Sect.SABBAT).title(Title.CARDINAL).disciplines("dom for CEL POT PRE"));
+        add(cards, CardBuilder.create("200322").name("Darlene Killian (G5)").type("Vampire").clan("Ahrimane").capacity(2).group(5).sect(Sect.SABBAT).disciplines("ani spi"));
+        add(cards, CardBuilder.create("200327").name("De Sade (G5)").type("Vampire").clan("Ventrue antitribu").capacity(9).group(5).sect(Sect.SABBAT).title(Title.ARCHBISHOP).city("Paris").disciplines("AUS DOM FOR PRE"));
+        add(cards, CardBuilder.create("200344").name("Diego Giovanni (G5)").type("Vampire").clan("Giovanni").capacity(8).group(5).sect(Sect.INDEPENDENT).disciplines("ani CHI DOM NEC POT"));
+        add(cards, CardBuilder.create("200348").name("Djuhah, The Bronze Bow (G5)").type("Vampire").clan("Banu Haqim").capacity(7).group(5).sect(Sect.SABBAT).disciplines("aus cel pre OBF QUI"));
+        add(cards, CardBuilder.create("200349").name("Dmitra Ilyanova (G5)").type("Vampire").clan("Brujah").capacity(9).group(5).sect(Sect.CAMARILLA).title(Title.JUSTICAR).disciplines("obf CEL FOR POT PRE"));
+        add(cards, CardBuilder.create("200360").name("Don Caravelli (G5)").type("Vampire").clan("Brujah").capacity(8).group(5).sect(Sect.CAMARILLA).disciplines("aus dom CEL POT PRE"));
+        add(cards, CardBuilder.create("200361").name("Don Cerro (G5)").type("Vampire").clan("Brujah").capacity(7).group(5).sect(Sect.CAMARILLA).disciplines("aus dom for pre pro CEL POT"));
+        add(cards, CardBuilder.create("200365").name("Donald Cargill (G5)").type("Vampire").clan("Caitiff").capacity(1).group(5).sect(Sect.CAMARILLA).disciplines("aus"));
+        add(cards, CardBuilder.create("200380").name("Dr. Lawrence Mayhew (G5)").type("Vampire").clan("Ravnos").capacity(6).group(5).sect(Sect.INDEPENDENT).disciplines("ani for AUS CHI"));
+        add(cards, CardBuilder.create("200381").name("Dr. Morrow, The Skindoctor (G5)").type("Vampire").clan("Tzimisce").capacity(5).group(5).sect(Sect.SABBAT).disciplines("for AUS VIC"));
+        add(cards, CardBuilder.create("200383").name("Dr. Solomon Grey (G5)").type("Vampire").clan("Caitiff").capacity(2).group(5).sect(Sect.CAMARILLA).disciplines("dom pre"));
+        add(cards, CardBuilder.create("200389").name("Drozodny (G5)").type("Vampire").clan("Malkavian antitribu").capacity(7).group(5).sect(Sect.SABBAT).title(Title.BISHOP).disciplines("pre AUS DEM OBF"));
+        add(cards, CardBuilder.create("200410").name("Elimelech the Twice-Damned (G5)").type("Vampire").clan("Ventrue antitribu").capacity(11).group(5).sect(Sect.SABBAT).disciplines("pro AUS DEM DOM FOR OBF"));
+        add(cards, CardBuilder.create("200421").name("Emily Carson (G5)").type("Vampire").clan("Ventrue").capacity(5).group(5).sect(Sect.CAMARILLA).title(Title.PRIMOGEN).disciplines("for pre DOM"));
+        add(cards, CardBuilder.create("200430").name("Eric Milliner (G5)").type("Vampire").clan("Giovanni").capacity(2).group(5).sect(Sect.INDEPENDENT).disciplines("pot"));
+        add(cards, CardBuilder.create("200454").name("Fairuza (G5)").type("Vampire").clan("Brujah antitribu").capacity(4).group(5).sect(Sect.SABBAT).disciplines("pre CEL"));
+    }
+
+    private static void registerPart2(Map<String, Card> cards) {
+        add(cards, CardBuilder.create("200460").name("Federico di Padua (G5)").type("Vampire").clan("Nosferatu").capacity(7).group(5).sect(Sect.CAMARILLA).disciplines("ani AUS OBF POT"));
+        add(cards, CardBuilder.create("200463").name("Fergus Alexander (G5)").type("Vampire").clan("Gangrel").capacity(3).group(5).sect(Sect.CAMARILLA).disciplines("pot pro"));
+        add(cards, CardBuilder.create("200482").name("Freddy Gage (G5)").type("Vampire").clan("Caitiff").capacity(1).group(5).sect(Sect.CAMARILLA).disciplines("pot"));
+        add(cards, CardBuilder.create("200486").name("Fustuk (G5)").type("Vampire").clan("Gargoyle").capacity(6).group(5).sect(Sect.SABBAT).disciplines("obt pot FOR VIS"));
+        add(cards, CardBuilder.create("200489").name("Gabrielle di Righetti (G5)").type("Vampire").clan("Tremere").capacity(10).group(5).sect(Sect.CAMARILLA).title(Title.JUSTICAR).disciplines("obf pot ANI AUS DOM THA"));
+        add(cards, CardBuilder.create("200492").name("Ganesh (G5)").type("Vampire").clan("Ravnos").capacity(6).group(5).sect(Sect.INDEPENDENT).disciplines("CHI DEM FOR"));
+        add(cards, CardBuilder.create("200496").name("Gatjil Munyarryun (G5)").type("Vampire").clan("Brujah antitribu").capacity(5).group(5).sect(Sect.SABBAT).disciplines("cel obt pre POT"));
+        add(cards, CardBuilder.create("200497").name("Gavrylo (G5)").type("Vampire").clan("Blood Brother").capacity(4).group(5).sect(Sect.SABBAT).disciplines("pot pro san"));
+        add(cards, CardBuilder.create("200498").name("Gem Ghastly (G5)").type("Vampire").clan("Malkavian").capacity(6).group(5).sect(Sect.CAMARILLA).title(Title.PRIMOGEN).disciplines("aus DEM OBF"));
+        add(cards, CardBuilder.create("200507").name("Gerald FitzGerald (G5)").type("Vampire").clan("Tremere antitribu").capacity(7).group(5).sect(Sect.SABBAT).disciplines("AUS DOM THA"));
+        add(cards, CardBuilder.create("200508").name("Gerald Windham (G5)").type("Vampire").clan("Tremere").capacity(9).group(5).sect(Sect.CAMARILLA).disciplines("AUS DOM FOR THA"));
+        add(cards, CardBuilder.create("200515").name("Gianmaria Giovanni (G5)").type("Vampire").clan("Giovanni").capacity(5).group(5).sect(Sect.INDEPENDENT).disciplines("dom nec obt POT"));
+        add(cards, CardBuilder.create("200521").name("Giovanni del Georgio (G5)").type("Vampire").clan("Giovanni").capacity(8).group(5).sect(Sect.INDEPENDENT).disciplines("DOM NEC POT PRO"));
+        add(cards, CardBuilder.create("200527").name("Gold Pan Dan (G5)").type("Vampire").clan("Brujah antitribu").capacity(6).group(5).sect(Sect.SABBAT).disciplines("cel POT PRE"));
+        add(cards, CardBuilder.create("200531").name("Gracetius (G5)").type("Vampire").clan("Brujah").capacity(10).group(5).sect(Sect.CAMARILLA).disciplines("ANI CEL POT PRE QUI"));
+        add(cards, CardBuilder.create("200533").name("Graham Gottesman (G5)").type("Vampire").clan("Ventrue").capacity(7).group(5).sect(Sect.CAMARILLA).title(Title.PRINCE).city("Miami").disciplines("obf pre tha DOM FOR"));
+        add(cards, CardBuilder.create("201515").name("Guggenheim (G5)").type("Vampire").clan("Toreador antitribu").capacity(6).group(5).sect(Sect.SABBAT).disciplines("AUS CEL PRE"));
+        add(cards, CardBuilder.create("200553").name("Gwen Brand (G5)").type("Vampire").clan("Ravnos").capacity(3).group(5).sect(Sect.INDEPENDENT).disciplines("aus chi"));
+        add(cards, CardBuilder.create("200555").name("Gwendolyn Fleming (G5)").type("Vampire").clan("Toreador").capacity(6).group(5).sect(Sect.CAMARILLA).disciplines("cel pro AUS PRE"));
+        add(cards, CardBuilder.create("200559").name("Hafsa, The Watcher (G5)").type("Vampire").clan("Banu Haqim").capacity(6).group(5).sect(Sect.CAMARILLA).disciplines("aus cel OBF QUI"));
+        add(cards, CardBuilder.create("200560").name("Hagar Stone (G5)").type("Vampire").clan("Malkavian antitribu").capacity(6).group(5).sect(Sect.SABBAT).disciplines("obf AUS DEM"));
+        add(cards, CardBuilder.create("200562").name("Hamid Mansour (G5)").type("Vampire").clan("Ventrue").capacity(4).group(5).sect(Sect.CAMARILLA).disciplines("dom for pre"));
+        add(cards, CardBuilder.create("200580").name("Hecate (G5)").type("Vampire").clan("Harbinger of Skulls").capacity(6).group(5).sect(Sect.SABBAT).disciplines("AUS FOR NEC"));
+        add(cards, CardBuilder.create("200599").name("Hiram \"Hide\" DeVries (G5)").type("Vampire").clan("Ventrue").capacity(3).group(5).sect(Sect.CAMARILLA).disciplines("cel pre"));
+        add(cards, CardBuilder.create("200601").name("Honest Abe (G5)").type("Vampire").clan("Brujah").capacity(2).group(5).sect(Sect.CAMARILLA).disciplines("pre"));
+        add(cards, CardBuilder.create("200640").name("Irena (G5)").type("Vampire").clan("Ravnos").capacity(5).group(5).sect(Sect.ANARCH).disciplines("ani for pre CHI"));
+        add(cards, CardBuilder.create("200641").name("Iris Bennett (G5)").type("Vampire").clan("Caitiff").capacity(1).group(5).sect(Sect.CAMARILLA).disciplines("pro"));
+        add(cards, CardBuilder.create("200650").name("Izhim abd Azrael (G5)").type("Vampire").clan("Banu Haqim").capacity(9).group(5).sect(Sect.SABBAT).disciplines("pot CEL OBF QUI THA"));
+        add(cards, CardBuilder.create("200657").name("Jack Tredegar (G5)").type("Vampire").clan("Ventrue").capacity(2).group(5).sect(Sect.CAMARILLA).disciplines("pre"));
+        add(cards, CardBuilder.create("200668").name("Jamal (G5)").type("Vampire").clan("Banu Haqim").capacity(10).group(5).sect(Sect.CAMARILLA).title(Title.VOTES_2).disciplines("pot CEL OBF PRE PRO QUI"));
+        add(cards, CardBuilder.create("200672").name("Janet Langer (G5)").type("Vampire").clan("Daughter of Cacophony").capacity(3).group(5).sect(Sect.INDEPENDENT).disciplines("pre MEL"));
+        add(cards, CardBuilder.create("200682").name("Jayakumar (G5)").type("Vampire").clan("Ravnos").capacity(6).group(5).sect(Sect.INDEPENDENT).disciplines("chi tha ANI FOR"));
+        add(cards, CardBuilder.create("200712").name("Johann Matheson (G5)").type("Vampire").clan("Ravnos").capacity(4).group(5).sect(Sect.INDEPENDENT).disciplines("ani aus chi"));
+        add(cards, CardBuilder.create("200714").name("Johannes Worringen (G5)").type("Vampire").clan("Tremere antitribu").capacity(6).group(5).sect(Sect.SABBAT).title(Title.ARCHBISHOP).city("Amsterdam").disciplines("dom AUS THA"));
+        add(cards, CardBuilder.create("200722").name("Joseph DiGiaccomo (G5)").type("Vampire").clan("Ventrue").capacity(6).group(5).sect(Sect.CAMARILLA).disciplines("aus dom for PRE"));
+        add(cards, CardBuilder.create("200723").name("Joseph Fischer (G5)").type("Vampire").clan("Gangrel antitribu").capacity(3).group(5).sect(Sect.ANARCH).disciplines("PRO"));
+        add(cards, CardBuilder.create("200741").name("Kabede Maru (G5)").type("Vampire").clan("Banu Haqim").capacity(9).group(5).sect(Sect.LAIBON).title(Title.MAGAJI).disciplines("abo pot AUS CEL OBF QUI"));
+        add(cards, CardBuilder.create("200744").name("Kalila (G5)").type("Vampire").clan("Malkavian").capacity(3).group(5).sect(Sect.CAMARILLA).disciplines("aus obf"));
+        add(cards, CardBuilder.create("200753").name("Karen Suadela (G5)").type("Vampire").clan("Brujah").capacity(7).group(5).sect(Sect.CAMARILLA).title(Title.PRINCE).city("Houston").disciplines("obf pre CEL POT"));
+        add(cards, CardBuilder.create("200754").name("Karif al Numair (G5)").type("Vampire").clan("Banu Haqim").capacity(10).group(5).sect(Sect.SABBAT).disciplines("for AUS CEL OBF QUI"));
+        add(cards, CardBuilder.create("200765").name("Kay Polerno (G5)").type("Vampire").clan("Giovanni").capacity(4).group(5).sect(Sect.INDEPENDENT).disciplines("dom nec pro"));
+        add(cards, CardBuilder.create("200768").name("Keller Thiel (G5)").type("Vampire").clan("Malkavian").capacity(4).group(5).sect(Sect.CAMARILLA).disciplines("aus dem"));
+        add(cards, CardBuilder.create("200775").name("Kestrelle Hayes (G5)").type("Vampire").clan("Ventrue antitribu").capacity(6).group(5).sect(Sect.SABBAT).disciplines("dom for obt AUS"));
+        add(cards, CardBuilder.create("200799").name("Kyrylo (G5)").type("Vampire").clan("Blood Brother").capacity(4).group(5).sect(Sect.SABBAT).disciplines("for SAN"));
+        add(cards, CardBuilder.create("201516").name("Lady Vadislava (G5)").type("Vampire").clan("Tzimisce").capacity(9).group(5).sect(Sect.SABBAT).title(Title.PRISCUS).disciplines("nec ANI AUS DOM VIC"));
+        add(cards, CardBuilder.create("200816").name("Laura Goldman (G5)").type("Vampire").clan("Brujah").capacity(3).group(5).sect(Sect.ANARCH).disciplines("cel pre"));
+        add(cards, CardBuilder.create("200836").name("Lillian (G5)").type("Vampire").clan("Gangrel").capacity(3).group(5).sect(Sect.INDEPENDENT).disciplines("ani pro"));
+        add(cards, CardBuilder.create("200838").name("Lindsay Yates (G5)").type("Vampire").clan("Toreador").capacity(5).group(5).sect(Sect.CAMARILLA).disciplines("aus for pre CEL"));
+        add(cards, CardBuilder.create("200841").name("Lis\u00e9 (G5)").type("Vampire").clan("Gangrel").capacity(6).group(5).sect(Sect.INDEPENDENT).disciplines("pot pro ANI FOR"));
+        add(cards, CardBuilder.create("200848").name("Lodin (Olaf Holte) (G5)").type("Vampire").clan("Ventrue").capacity(8).group(5).sect(Sect.CAMARILLA).title(Title.PRINCE).city("Chicago").disciplines("aus pro DOM FOR PRE"));
+        add(cards, CardBuilder.create("200854").name("Lord Ephraim Wainwright (G5)").type("Vampire").clan("Tremere").capacity(6).group(5).sect(Sect.CAMARILLA).disciplines("for pre AUS THA"));
+        add(cards, CardBuilder.create("200855").name("Lord Fianna (G5)").type("Vampire").clan("Malkavian").capacity(8).group(5).sect(Sect.CAMARILLA).disciplines("cel pro AUS DEM OBF"));
+        add(cards, CardBuilder.create("201517").name("Lord Leopold Valdemar (G5)").type("Vampire").clan("Lasombra").capacity(8).group(5).sect(Sect.SABBAT).title(Title.PRISCUS).disciplines("cel dom obf OBT POT"));
+        add(cards, CardBuilder.create("200856").name("Lord Tremere (G5)").type("Vampire").clan("Tremere").capacity(11).group(5).sect(Sect.CAMARILLA).disciplines("obe ANI AUS DOM THA VIC"));
+        add(cards, CardBuilder.create("200858").name("Lorenzo Detuono (G5)").type("Vampire").clan("Giovanni").capacity(9).group(5).sect(Sect.INDEPENDENT).disciplines("aus dem DOM NEC POT"));
+        add(cards, CardBuilder.create("200865").name("Lubomira Hradok (G5)").type("Vampire").clan("Nosferatu antitribu").capacity(3).group(5).sect(Sect.SABBAT).disciplines("OBF"));
+        add(cards, CardBuilder.create("200879").name("Ludmijla Rakoczy (G5)").type("Vampire").clan("Tzimisce").capacity(7).group(5).sect(Sect.SABBAT).title(Title.BISHOP).disciplines("ANI AUS VIC"));
+        add(cards, CardBuilder.create("200885").name("Luna Giovanni (G5)").type("Vampire").clan("Giovanni").capacity(10).group(5).sect(Sect.INDEPENDENT).title(Title.VOTES_1).disciplines("cel DOM NEC OBF OBT POT"));
+        add(cards, CardBuilder.create("200893").name("Lynn Thompson (G5)").type("Vampire").clan("Brujah").capacity(3).group(5).sect(Sect.CAMARILLA).disciplines("cel pot"));
+        add(cards, CardBuilder.create("200894").name("MacAlister Marshall (G5)").type("Vampire").clan("Tremere").capacity(6).group(5).sect(Sect.CAMARILLA).disciplines("aus dom obf pre THA"));
+        add(cards, CardBuilder.create("200902").name("Malcolm (G5)").type("Vampire").clan("Gangrel").capacity(2).group(5).sect(Sect.INDEPENDENT).disciplines("ani"));
+        add(cards, CardBuilder.create("200912").name("Marcia Felicia Licinia (G5)").type("Vampire").clan("Ravnos").capacity(9).group(5).sect(Sect.INDEPENDENT).title(Title.VOTES_2).disciplines("dom ANI CHI FOR THA"));
+        add(cards, CardBuilder.create("200919").name("Marge Khan (G5)").type("Vampire").clan("Malkavian antitribu").capacity(7).group(5).sect(Sect.SABBAT).disciplines("aus for DEM OBF POT"));
+        add(cards, CardBuilder.create("200946").name("Mary Anne Blaire (G5)").type("Vampire").clan("Ventrue").capacity(10).group(5).sect(Sect.CAMARILLA).title(Title.JUSTICAR).disciplines("ani pot AUS DOM FOR PRE"));
+        add(cards, CardBuilder.create("200949").name("Masdela (G5)").type("Vampire").clan("Toreador").capacity(5).group(5).sect(Sect.CAMARILLA).disciplines("aus cel pre POT"));
+        add(cards, CardBuilder.create("200956").name("Matasuntha (G5)").type("Vampire").clan("Gangrel").capacity(10).group(5).sect(Sect.INDEPENDENT).disciplines("ANI AUS CEL FOR PRO"));
+        add(cards, CardBuilder.create("200983").name("Michaela (G5)").type("Vampire").clan("Salubri antitribu").capacity(7).group(5).sect(Sect.SABBAT).disciplines("AUS FOR PRE VAL"));
+        add(cards, CardBuilder.create("200984").name("Mictlantecuhtli (G5)").type("Vampire").clan("Gangrel").capacity(10).group(5).sect(Sect.INDEPENDENT).disciplines("pre pro ANI FOR POT THA"));
+        add(cards, CardBuilder.create("200986").name("Miguel Cordovera (G5)").type("Vampire").clan("Tremere").capacity(6).group(5).sect(Sect.CAMARILLA).disciplines("AUS DOM POT THA"));
+        add(cards, CardBuilder.create("200991").name("Mimir (G5)").type("Vampire").clan("Gangrel antitribu").capacity(10).group(5).sect(Sect.SABBAT).title(Title.CARDINAL).disciplines("dom ANI FOR PRO THA"));
+        add(cards, CardBuilder.create("201003").name("Monica Chang (G5)").type("Vampire").clan("Tremere").capacity(3).group(5).sect(Sect.ANARCH).disciplines("dom tha"));
+        add(cards, CardBuilder.create("201007").name("Montecalme (G5)").type("Vampire").clan("Toreador").capacity(10).group(5).sect(Sect.CAMARILLA).title(Title.JUSTICAR).disciplines("obt AUS CEL DOM PRE"));
+        add(cards, CardBuilder.create("201008").name("Monty Coven (G5)").type("Vampire").clan("Banu Haqim").capacity(8).group(5).sect(Sect.SABBAT).disciplines("dom for pre CEL OBF QUI"));
+        add(cards, CardBuilder.create("201009").name("Mordechai Ben-Nun (G5)").type("Vampire").clan("Harbinger of Skulls").capacity(8).group(5).sect(Sect.SABBAT).disciplines("ANI AUS FOR NEC"));
+        add(cards, CardBuilder.create("200974").name("M\u00e9lusine d'Anjou (G5)").type("Vampire").clan("Toreador antitribu").capacity(8).group(5).sect(Sect.SABBAT).title(Title.ARCHBISHOP).city("London").disciplines("dem AUS CEL PRE"));
+    }
+
+    private static void registerPart3(Map<String, Card> cards) {
+        add(cards, CardBuilder.create("201049").name("Nergal (G5 ADV)").type("Vampire").clan("Baali").capacity(10).group(5).sect(Sect.INDEPENDENT).disciplines("AUS DAI FOR OBF PRE THA"));
+        add(cards, CardBuilder.create("201048").name("Nergal (G5)").type("Vampire").clan("Baali").capacity(10).group(5).sect(Sect.INDEPENDENT).disciplines("AUS DAI FOR OBF PRE THA"));
+        add(cards, CardBuilder.create("201053").name("Ngozi Ekwensu (G5)").type("Vampire").clan("Guruhi").capacity(9).group(5).sect(Sect.LAIBON).title(Title.MAGAJI).disciplines("cel ANI POT PRE VIC"));
+        add(cards, CardBuilder.create("201054").name("Nichodemus (G5)").type("Vampire").clan("Nosferatu").capacity(2).group(5).sect(Sect.CAMARILLA).disciplines("pot"));
+        add(cards, CardBuilder.create("201062").name("Nizzam al-Latif (G5)").type("Vampire").clan("Banu Haqim").capacity(9).group(5).sect(Sect.SABBAT).disciplines("dem ANI CEL OBF QUI"));
+        add(cards, CardBuilder.create("201070").name("Obaluaye (G5)").type("Vampire").clan("Salubri").capacity(5).group(5).sect(Sect.LAIBON).disciplines("abo aus obe FOR"));
+        add(cards, CardBuilder.create("201072").name("Ogwon (G5)").type("Vampire").clan("Ministry").capacity(7).group(5).sect(Sect.INDEPENDENT).disciplines("for OBF PRE SER"));
+        add(cards, CardBuilder.create("201083").name("Ondine \"Boudicca\" Sinclair (G5)").type("Vampire").clan("Toreador antitribu").capacity(9).group(5).sect(Sect.SABBAT).disciplines("obt AUS CEL PRE PRO"));
+        add(cards, CardBuilder.create("201085").name("Osric Vladislav (G5)").type("Vampire").clan("Malkavian").capacity(7).group(5).sect(Sect.CAMARILLA).disciplines("cel AUS DEM OBF"));
+        add(cards, CardBuilder.create("201092").name("Paolo Sardenzo (G5)").type("Vampire").clan("Giovanni").capacity(7).group(5).sect(Sect.INDEPENDENT).disciplines("dom pro NEC POT THA"));
+        add(cards, CardBuilder.create("201093").name("Papa Legba (G5)").type("Vampire").clan("Ravnos").capacity(5).group(5).sect(Sect.INDEPENDENT).disciplines("ani chi for obt"));
+        add(cards, CardBuilder.create("201099").name("Paul Calderone (G5)").type("Vampire").clan("Brujah").capacity(4).group(5).sect(Sect.CAMARILLA).disciplines("cel pot pre"));
+        add(cards, CardBuilder.create("201105").name("Pavlo (G5)").type("Vampire").clan("Blood Brother").capacity(4).group(5).sect(Sect.SABBAT).disciplines("pro SAN"));
+        add(cards, CardBuilder.create("201106").name("Pearl (G5)").type("Vampire").clan("Malkavian antitribu").capacity(4).group(5).sect(Sect.SABBAT).disciplines("obf AUS"));
+        add(cards, CardBuilder.create("201107").name("Pedrag Hasek (G5)").type("Vampire").clan("Ventrue").capacity(7).group(5).sect(Sect.CAMARILLA).disciplines("aus val DOM FOR PRE"));
+        add(cards, CardBuilder.create("201109").name("Pentweret (G5)").type("Vampire").clan("Ministry").capacity(9).group(5).sect(Sect.INDEPENDENT).disciplines("aus for obe OBF PRE SER"));
+        add(cards, CardBuilder.create("201518").name("Percival (G5)").type("Vampire").clan("Lasombra").capacity(8).group(5).sect(Sect.SABBAT).title(Title.ARCHBISHOP).city("Guadalajara").disciplines("aus dom FOR OBT POT"));
+        add(cards, CardBuilder.create("201118").name("Phaedyme (G5)").type("Vampire").clan("Ravnos").capacity(10).group(5).sect(Sect.CAMARILLA).disciplines("pre tha ANI CHI DEM FOR"));
+        add(cards, CardBuilder.create("201122").name("Philippe de Marseilles (G5)").type("Vampire").clan("Toreador").capacity(7).group(5).sect(Sect.CAMARILLA).title(Title.PRIMOGEN).disciplines("dem pre AUS CEL"));
+        add(cards, CardBuilder.create("201129").name("Porphyrion (G5)").type("Vampire").clan("Ministry").capacity(9).group(5).sect(Sect.INDEPENDENT).disciplines("for CHI OBF PRE SER"));
+        add(cards, CardBuilder.create("201131").name("Portia (G5)").type("Vampire").clan("Ventrue").capacity(4).group(5).sect(Sect.CAMARILLA).disciplines("for pre pro"));
+        add(cards, CardBuilder.create("201138").name("Qawiyya el-Ghaduba (G5)").type("Vampire").clan("Salubri antitribu").capacity(9).group(5).sect(Sect.SABBAT).disciplines("aus pre FOR POT VAL"));
+        add(cards, CardBuilder.create("201166").name("Rashid Stockton (G5)").type("Vampire").clan("Gangrel antitribu").capacity(4).group(5).sect(Sect.SABBAT).disciplines("cel obf vic"));
+        add(cards, CardBuilder.create("201168").name("Rathmere (G5)").type("Vampire").clan("Gangrel").capacity(5).group(5).sect(Sect.SABBAT).disciplines("ani pro FOR"));
+        add(cards, CardBuilder.create("201177").name("Reiner Stoschka (G5)").type("Vampire").clan("Malkavian").capacity(7).group(5).sect(Sect.CAMARILLA).disciplines("obf AUS DEM THA"));
+        add(cards, CardBuilder.create("201191").name("Righteous Endeavor (G5)").type("Vampire").clan("Tzimisce").capacity(8).group(5).sect(Sect.SABBAT).title(Title.PRISCUS).disciplines("ANI AUS THA VIC"));
+        add(cards, CardBuilder.create("201519").name("Rurik Rakoczy (G5)").type("Vampire").clan("Tzimisce").capacity(6).group(5).sect(Sect.SABBAT).disciplines("aus ANI VIC"));
+        add(cards, CardBuilder.create("201211").name("Rusticus (G5)").type("Vampire").clan("Gargoyle").capacity(4).group(5).sect(Sect.CAMARILLA).disciplines("for VIS"));
+        add(cards, CardBuilder.create("201213").name("Rutor (G5)").type("Vampire").clan("Tremere").capacity(7).group(5).sect(Sect.CAMARILLA).disciplines("pro vic AUS DOM THA"));
+        add(cards, CardBuilder.create("201214").name("Ruxandra (G5)").type("Vampire").clan("Nosferatu").capacity(5).group(5).sect(Sect.CAMARILLA).disciplines("ani aus OBF"));
+        add(cards, CardBuilder.create("201223").name("Sajid al Misbah (G5)").type("Vampire").clan("Banu Haqim").capacity(4).group(5).sect(Sect.INDEPENDENT).disciplines("QUI"));
+        add(cards, CardBuilder.create("201235").name("Santaleous (G5)").type("Vampire").clan("Malkavian").capacity(9).group(5).sect(Sect.CAMARILLA).disciplines("AUS CEL DEM OBF"));
+        add(cards, CardBuilder.create("201247").name("Saul Meira (G5)").type("Vampire").clan("Lasombra").capacity(8).group(5).sect(Sect.SABBAT).disciplines("CHI DOM OBT POT"));
+        add(cards, CardBuilder.create("201267").name("Sergei Voshkov, The Eye (G5)").type("Vampire").clan("Nosferatu").capacity(10).group(5).sect(Sect.CAMARILLA).disciplines("dom pro ANI AUS OBF POT"));
+        add(cards, CardBuilder.create("201269").name("Seterpenre (G5)").type("Vampire").clan("Ministry").capacity(10).group(5).sect(Sect.INDEPENDENT).disciplines("AUS NEC OBF PRE SER"));
+        add(cards, CardBuilder.create("201271").name("Shaggydog (G5)").type("Vampire").clan("Gangrel antitribu").capacity(7).group(5).sect(Sect.SABBAT).disciplines("ani obf qui FOR PRO"));
+        add(cards, CardBuilder.create("201279").name("Sheela Na Gig (G5)").type("Vampire").clan("Gargoyle").capacity(2).group(5).sect(Sect.SABBAT).disciplines("vis"));
+        add(cards, CardBuilder.create("201282").name("Shemti (G5)").type("Vampire").clan("Ministry").capacity(9).group(5).sect(Sect.INDEPENDENT).title(Title.VOTES_1).disciplines("vic OBF POT PRE SER"));
+        add(cards, CardBuilder.create("201283").name("Sheva Carr (G5)").type("Vampire").clan("Toreador").capacity(4).group(5).sect(Sect.CAMARILLA).disciplines("aus cel dom"));
+        add(cards, CardBuilder.create("201284").name("Shiloh Marie, Vengeance (G5)").type("Vampire").clan("Gangrel").capacity(6).group(5).sect(Sect.INDEPENDENT).disciplines("ANI FOR PRO"));
+        add(cards, CardBuilder.create("201293").name("Sisocharis (G5)").type("Vampire").clan("Ministry").capacity(4).group(5).sect(Sect.INDEPENDENT).disciplines("cel obf pre"));
+        add(cards, CardBuilder.create("201297").name("Skulk (G5)").type("Vampire").clan("Nosferatu antitribu").capacity(4).group(5).sect(Sect.SABBAT).disciplines("ani OBF"));
+        add(cards, CardBuilder.create("201298").name("Slag (G5)").type("Vampire").clan("Nosferatu").capacity(4).group(5).sect(Sect.CAMARILLA).disciplines("ani obf pot"));
+        add(cards, CardBuilder.create("201315").name("Stephen Bateson (G5)").type("Vampire").clan("Tzimisce").capacity(6).group(5).sect(Sect.SABBAT).disciplines("ani aus tha vic"));
+        add(cards, CardBuilder.create("201316").name("Stephen Milliner (G5)").type("Vampire").clan("Giovanni").capacity(3).group(5).sect(Sect.INDEPENDENT).disciplines("nec pre"));
+        add(cards, CardBuilder.create("201320").name("Strohmann (G5)").type("Vampire").clan("Nosferatu antitribu").capacity(9).group(5).sect(Sect.SABBAT).title(Title.ARCHBISHOP).city("Berlin").disciplines("dom ANI OBF POT THA"));
+        add(cards, CardBuilder.create("201321").name("Styles Margs (G5)").type("Vampire").clan("Gangrel antitribu").capacity(5).group(5).sect(Sect.SABBAT).disciplines("ani CEL PRO"));
+        add(cards, CardBuilder.create("201323").name("Sukainah (G5)").type("Vampire").clan("Banu Haqim").capacity(3).group(5).sect(Sect.INDEPENDENT).disciplines("aus qui"));
+        add(cards, CardBuilder.create("201332").name("Synner-G (G5)").type("Vampire").clan("Gangrel antitribu").capacity(5).group(5).sect(Sect.SABBAT).disciplines("pro CEL OBF"));
+        add(cards, CardBuilder.create("201336").name("Talbot (G5)").type("Vampire").clan("Gangrel").capacity(7).group(5).sect(Sect.INDEPENDENT).disciplines("for ANI NEC PRO"));
+        add(cards, CardBuilder.create("201341").name("Tara (G5)").type("Vampire").clan("Brujah").capacity(6).group(5).sect(Sect.CAMARILLA).title(Title.PRINCE).city("San Diego").disciplines("cel POT PRE"));
+        add(cards, CardBuilder.create("201346").name("Tarrence Moore (G5)").type("Vampire").clan("Tremere").capacity(4).group(5).sect(Sect.CAMARILLA).disciplines("aus dom tha"));
+        add(cards, CardBuilder.create("200101").name("The Ankou (G5)").type("Vampire").clan("Malkavian").capacity(10).group(5).sect(Sect.CAMARILLA).disciplines("AUS DEM OBF"));
+        add(cards, CardBuilder.create("200127").name("The Arcadian (G5)").type("Vampire").clan("Kiasyd").capacity(8).group(5).sect(Sect.SABBAT).disciplines("chi for DOM MYT OBT"));
+        add(cards, CardBuilder.create("200242").name("The Capuchin (G5)").type("Vampire").clan("Harbinger of Skulls").capacity(11).group(5).sect(Sect.INDEPENDENT).disciplines("AUS DOM FOR NEC THA THN"));
+        add(cards, CardBuilder.create("200385").name("The Dracon (G5)").type("Vampire").clan("Tzimisce").capacity(11).group(5).sect(Sect.INDEPENDENT).disciplines("ANI AUS POT THA VIC"));
+        add(cards, CardBuilder.create("200968").name("The Medic (G5)").type("Vampire").clan("Nosferatu").capacity(6).group(5).sect(Sect.ANARCH).disciplines("dem for OBF POT"));
+        add(cards, CardBuilder.create("201361").name("Themistocles (G5)").type("Vampire").clan("Brujah").capacity(8).group(5).sect(Sect.CAMARILLA).disciplines("pre AUS CEL FOR POT"));
+        add(cards, CardBuilder.create("201373").name("Titi Camara (G5)").type("Vampire").clan("Osebo").capacity(5).group(5).sect(Sect.LAIBON).disciplines("pot AUS CEL"));
+        add(cards, CardBuilder.create("201385").name("Toy (G5)").type("Vampire").clan("Samedi").capacity(2).group(5).sect(Sect.SABBAT).disciplines("for obf DEM POT THN"));
+        add(cards, CardBuilder.create("201398").name("Tyler McGill (G5)").type("Vampire").clan("Toreador").capacity(4).group(5).sect(Sect.CAMARILLA).disciplines("pre AUS"));
+        add(cards, CardBuilder.create("201409").name("Undele (G5)").type("Vampire").clan("Ishtarri").capacity(9).group(5).sect(Sect.LAIBON).title(Title.MAGAJI).disciplines("obf pre ser CEL FOR"));
+        add(cards, CardBuilder.create("201410").name("Unmada (G5)").type("Vampire").clan("Malkavian").capacity(10).group(5).sect(Sect.CAMARILLA).title(Title.JUSTICAR).disciplines("cel for AUS DEM OBF VIC"));
+        add(cards, CardBuilder.create("201429").name("Vasiliy Vasilevich (G5)").type("Vampire").clan("Ravnos").capacity(8).group(5).sect(Sect.INDEPENDENT).disciplines("for pro ANI CHI"));
+        add(cards, CardBuilder.create("201430").name("Vasily (G5)").type("Vampire").clan("Toreador").capacity(6).group(5).sect(Sect.CAMARILLA).title(Title.PRINCE).city("Prague").disciplines("aus pre ser CEL"));
+        add(cards, CardBuilder.create("201436").name("Verbruch (G5)").type("Vampire").clan("Gargoyle").capacity(5).group(5).sect(Sect.CAMARILLA).disciplines("for POT VIS"));
+        add(cards, CardBuilder.create("201438").name("Victor Donaldson (G5)").type("Vampire").clan("Ventrue").capacity(6).group(5).sect(Sect.CAMARILLA).title(Title.PRINCE).city("Atlanta").disciplines("for pre DOM"));
+        add(cards, CardBuilder.create("201446").name("Vidal Jarbeaux (G5)").type("Vampire").clan("Toreador").capacity(8).group(5).sect(Sect.CAMARILLA).disciplines("aus cel obf pot PRE"));
+        add(cards, CardBuilder.create("201447").name("Viktor, The Night General (G5)").type("Vampire").clan("Gangrel").capacity(9).group(5).sect(Sect.INDEPENDENT).disciplines("obf ANI CEL PRE PRO"));
+        add(cards, CardBuilder.create("201459").name("Volo (G5)").type("Vampire").clan("Blood Brother").capacity(4).group(5).sect(Sect.SABBAT).disciplines("pro san POT"));
+        add(cards, CardBuilder.create("201462").name("Walker Grimes (G5)").type("Vampire").clan("Caitiff").capacity(1).group(5).sect(Sect.CAMARILLA).disciplines("ani"));
+        add(cards, CardBuilder.create("201470").name("William Thorbecke (G5)").type("Vampire").clan("Tremere").capacity(10).group(5).sect(Sect.CAMARILLA).title(Title.PRIMOGEN).disciplines("AUS DOM PRE PRO THA"));
+        add(cards, CardBuilder.create("201482").name("Xipe Totec (G5)").type("Vampire").clan("Tzimisce").capacity(9).group(5).sect(Sect.SABBAT).title(Title.ARCHBISHOP).city("Guatemala City").disciplines("ANI AUS PRO VIC"));
+        add(cards, CardBuilder.create("201501").name("Zane (G5)").type("Vampire").clan("Tremere").capacity(5).group(5).sect(Sect.CAMARILLA).title(Title.PRIMOGEN).disciplines("aus dom THA"));
+        add(cards, CardBuilder.create("201504").name("Zelios (G5)").type("Vampire").clan("Nosferatu").capacity(8).group(5).sect(Sect.CAMARILLA).title(Title.PRIMOGEN).disciplines("pro ANI OBF POT"));
+    }
+
+    private static void registerPart4(Map<String, Card> cards) {
+        add(cards, CardBuilder.create("201510").name("Zubeida (G5)").type("Vampire").clan("Abomination").capacity(8).group(5).sect(Sect.SABBAT).disciplines("for ser OBF PRE PRO"));
+    }
+
+    private static void add(Map<String, Card> cards, CardBuilder builder) {
+        Card card = builder.build();
+        cards.put(card.id(), card);
+    }
+}

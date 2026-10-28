@@ -70,9 +70,17 @@ final class CardBuilder {
         return this;
     }
 
+    public CardBuilder sect(Sect sect) {
+        return withSect(sect);
+    }
+
     public CardBuilder withTitle(Title title) {
         attributes.put(Card.TITLE, title.toString());
         return this;
+    }
+
+    public CardBuilder title(Title title) {
+        return withTitle(title);
     }
 
     public CardBuilder withCity(String city) {
@@ -80,9 +88,26 @@ final class CardBuilder {
         return this;
     }
 
+    public CardBuilder city(String city) {
+        return withCity(city);
+    }
+
     public CardBuilder withGroup(int group) {
         attributes.put(Card.GROUP, Integer.toString(group));
         return this;
+    }
+
+    public CardBuilder withGroup(String group) {
+        attributes.put(Card.GROUP, group);
+        return this;
+    }
+
+    public CardBuilder group(int group) {
+        return withGroup(group);
+    }
+
+    public CardBuilder group(String group) {
+        return withGroup(group);
     }
 
     public CardBuilder withStrength(int strength) {
@@ -90,9 +115,17 @@ final class CardBuilder {
         return this;
     }
 
+    public CardBuilder strength(int strength) {
+        return withStrength(strength);
+    }
+
     public CardBuilder withBleed(int bleed) {
         attributes.put(Card.BLEED, Integer.toString(bleed));
         return this;
+    }
+
+    public CardBuilder bleed(int bleed) {
+        return withBleed(bleed);
     }
 
     public CardBuilder withCapacity(int capacity) {
@@ -100,9 +133,17 @@ final class CardBuilder {
         return this;
     }
 
+    public CardBuilder capacity(int capacity) {
+        return withCapacity(capacity);
+    }
+
     public CardBuilder withLife(int life) {
         attributes.put(Card.LIFE, Integer.toString(life));
         return this;
+    }
+
+    public CardBuilder life(int life) {
+        return withLife(life);
     }
 
     public CardBuilder withDiscipline(String discipline, DisciplineLevel level) {
@@ -117,11 +158,86 @@ final class CardBuilder {
         return this;
     }
 
+    public CardBuilder disciplines(String disciplines) {
+        return withDisciplines(disciplines);
+    }
+
     public CardBuilder withDisciplines(List<DisciplineHelper.DisciplineEntry> disciplines) {
         if (disciplines != null) {
             disciplines.forEach(entry -> withDiscipline(entry.discipline(), entry.level()));
         }
         return this;
+    }
+
+    public CardBuilder withBloodCost(int cost) {
+        attributes.put(Card.BLOOD_COST, Integer.toString(cost));
+        return this;
+    }
+
+    public CardBuilder withBloodCost(String cost) {
+        attributes.put(Card.BLOOD_COST, cost);
+        return this;
+    }
+
+    public CardBuilder bloodCost(int cost) {
+        return withBloodCost(cost);
+    }
+
+    public CardBuilder bloodCost(String cost) {
+        return withBloodCost(cost);
+    }
+
+    public CardBuilder withPoolCost(int cost) {
+        attributes.put(Card.POOL_COST, Integer.toString(cost));
+        return this;
+    }
+
+    public CardBuilder withPoolCost(String cost) {
+        attributes.put(Card.POOL_COST, cost);
+        return this;
+    }
+
+    public CardBuilder poolCost(int cost) {
+        return withPoolCost(cost);
+    }
+
+    public CardBuilder poolCost(String cost) {
+        return withPoolCost(cost);
+    }
+
+    public CardBuilder withConvictionCost(int cost) {
+        attributes.put(Card.CONVICTION_COST, Integer.toString(cost));
+        return this;
+    }
+
+    public CardBuilder withConvictionCost(String cost) {
+        attributes.put(Card.CONVICTION_COST, cost);
+        return this;
+    }
+
+    public CardBuilder convictionCost(int cost) {
+        return withConvictionCost(cost);
+    }
+
+    public CardBuilder convictionCost(String cost) {
+        return withConvictionCost(cost);
+    }
+
+    public CardBuilder withBurnOption(boolean burnOption) {
+        attributes.put(Card.BURN_OPTION, Boolean.toString(burnOption));
+        return this;
+    }
+
+    public CardBuilder withBurnOption() {
+        return withBurnOption(true);
+    }
+
+    public CardBuilder burnOption() {
+        return withBurnOption(true);
+    }
+
+    public CardBuilder burnOption(boolean burnOption) {
+        return withBurnOption(burnOption);
     }
 
     public Card build() {

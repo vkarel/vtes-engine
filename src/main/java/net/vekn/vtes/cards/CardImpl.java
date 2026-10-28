@@ -35,6 +35,22 @@ class CardImpl implements Card {
         return Conversions.toInteger(get(Card.CAPACITY));
     }
 
+    public String bloodCost() {
+        return get(Card.BLOOD_COST);
+    }
+
+    public String poolCost() {
+        return get(Card.POOL_COST);
+    }
+
+    public String convictionCost() {
+        return get(Card.CONVICTION_COST);
+    }
+
+    public boolean burnOption() {
+        return Boolean.parseBoolean(get(Card.BURN_OPTION));
+    }
+
     @Override
     public String toString() {
         return "\"" + name() + "\" [" + id() + "] { " + titleString() + capacity() + "," + disciplineString() + " }";

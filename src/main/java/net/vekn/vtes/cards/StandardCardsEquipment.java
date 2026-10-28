@@ -1,0 +1,195 @@
+package net.vekn.vtes.cards;
+
+import java.util.Map;
+
+import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.Title;
+
+final class StandardCardsEquipment {
+    private StandardCardsEquipment() {
+    }
+
+    static void register(Map<String, Card> cards) {
+        registerPart1(cards);
+        registerPart2(cards);
+        registerPart3(cards);
+    }
+
+    private static void registerPart1(Map<String, Card> cards) {
+        add(cards, CardBuilder.create("100001").name(".44 Magnum").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("100032").name("AK-47").type("Equipment").poolCost(5));
+        add(cards, CardBuilder.create("100003").name("Aaron's Feeding Razor").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100024").name("Agate Talisman").type("Equipment"));
+        add(cards, CardBuilder.create("100045").name("Ambulance").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100048").name("Amulet of Temporal Perception").type("Equipment"));
+        add(cards, CardBuilder.create("100053").name("Anarch Manifesto, An").type("Equipment"));
+        add(cards, CardBuilder.create("100086").name("Argent Baton").type("Equipment"));
+        add(cards, CardBuilder.create("100107").name("Assault Rifle").type("Equipment").poolCost(5));
+        add(cards, CardBuilder.create("100127").name("Baleful Doll").type("Equipment").disciplines("nec").bloodCost(1));
+        add(cards, CardBuilder.create("100130").name("Bang Nakh \u2014 Tiger's Claws").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("100133").name("Banshee Ironwail").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("100137").name("Baseball Bat").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100139").name("Bastard Sword").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100152").name("Beretta 9mm").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100166").name("Black Gloves").type("Equipment").poolCost(3));
+        add(cards, CardBuilder.create("100175").name("Blade of Bellona").type("Equipment").clan("Salubri antitribu"));
+        add(cards, CardBuilder.create("100176").name("Blade of Enoch").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100209").name("Blood Shield").type("Equipment").clan("Osebo").poolCost(2));
+        add(cards, CardBuilder.create("100212").name("Blood Tears of Kephran").type("Equipment"));
+        add(cards, CardBuilder.create("100223").name("Bloodstone").type("Equipment"));
+        add(cards, CardBuilder.create("100226").name("Blow Torch").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("100229").name("Body Bag").type("Equipment"));
+        add(cards, CardBuilder.create("100233").name("Bomb").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100243").name("Bowl of Convergence").type("Equipment"));
+        add(cards, CardBuilder.create("100246").name("Brass Knuckles").type("Equipment"));
+        add(cards, CardBuilder.create("100267").name("Bundi").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("100287").name("Camera Phone").type("Equipment"));
+        add(cards, CardBuilder.create("100291").name("Canopic Jar").type("Equipment").disciplines("ser"));
+        add(cards, CardBuilder.create("100306").name("Catacombs").type("Equipment").bloodCost(1));
+        add(cards, CardBuilder.create("100317").name("Chainsaw").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("100319").name("Chalice of Kinship").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100325").name("Changeling Skin Mask").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100361").name("Cloak of the Abalone").type("Equipment"));
+        add(cards, CardBuilder.create("100373").name("Codex of the Damned").type("Equipment"));
+        add(cards, CardBuilder.create("100374").name("Codex of the Edenic Groundskeepers").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100379").name("Combat Shotgun").type("Equipment").poolCost(3));
+        add(cards, CardBuilder.create("100394").name("Concoction of Vitality").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100422").name("Cooler").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100487").name("Dagger").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100499").name("Dartmoor, England").type("Equipment").bloodCost(2));
+        add(cards, CardBuilder.create("100516").name("Deer Rifle").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("100520").name("Delivery Truck").type("Equipment"));
+        add(cards, CardBuilder.create("100529").name("Desert Eagle").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100591").name("Drum of Xipe Totec").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("100627").name("Elixir of Distillation").type("Equipment"));
+        add(cards, CardBuilder.create("100641").name("Enchanted Marionette").type("Equipment").clan("Malkavian antitribu").poolCost(3));
+        add(cards, CardBuilder.create("102238").name("Enhanced Coagulant").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100657").name("Erebus Mask").type("Equipment").clan("Harbinger of Skulls").poolCost(1).burnOption());
+        add(cards, CardBuilder.create("100678").name("Eye of Hazimel").type("Equipment").poolCost(3));
+        add(cards, CardBuilder.create("100720").name("Femur of Toomler").type("Equipment").clan("Tzimisce").poolCost(2));
+        add(cards, CardBuilder.create("100739").name("Flak Jacket").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100742").name("Flamethrower").type("Equipment").poolCost(4));
+        add(cards, CardBuilder.create("100743").name("Flaming Candle").type("Equipment"));
+        add(cards, CardBuilder.create("100745").name("Flash Grenade").type("Equipment"));
+        add(cards, CardBuilder.create("100754").name("Foldable Machine Gun").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("100810").name("Garrote").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100811").name("Gas-Powered Chainsaw").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100847").name("Gran Madre di Dio, Italy").type("Equipment"));
+        add(cards, CardBuilder.create("100857").name("Grenade").type("Equipment"));
+        add(cards, CardBuilder.create("100865").name("Guarded Rubrics").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100882").name("Hand of Conrad").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100898").name("Hawg").type("Equipment"));
+        add(cards, CardBuilder.create("100903").name("Heart of Nizchetus").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100909").name("Helicopter").type("Equipment").poolCost(3));
+        add(cards, CardBuilder.create("100930").name("Highway Haven: RV").type("Equipment"));
+        add(cards, CardBuilder.create("101007").name("IR Goggles").type("Equipment"));
+        add(cards, CardBuilder.create("100964").name("Improvised Flamethrower").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("100972").name("Incriminating Videotape").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100989").name("Inscription").type("Equipment").disciplines("tha"));
+        add(cards, CardBuilder.create("101002").name("Inveraray, Scotland").type("Equipment").bloodCost(1));
+        add(cards, CardBuilder.create("101014").name("Ivory Bow").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101020").name("Jar of Skin Eaters").type("Equipment").clan("Tremere / Tremere antitribu"));
+        add(cards, CardBuilder.create("101025").name("Joumlon's Axe").type("Equipment"));
+        add(cards, CardBuilder.create("101026").name("Journal of Hrorsh").type("Equipment").clan("Salubri").burnOption());
+    }
+
+    private static void registerPart2(Map<String, Card> cards) {
+        add(cards, CardBuilder.create("101032").name("Kali's Fang").type("Equipment").clan("Banu Haqim").poolCost(2));
+        add(cards, CardBuilder.create("101033").name("Karavalanisha Vrana").type("Equipment").clan("Ravnos").poolCost(2));
+        add(cards, CardBuilder.create("101035").name("Kaymakli Fragment").type("Equipment"));
+        add(cards, CardBuilder.create("101037").name("Kduva's Mask").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("101039").name("Kerrie").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101040").name("Kevlar Vest").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101065").name("Kpist m/45").type("Equipment").poolCost(3));
+        add(cards, CardBuilder.create("101073").name("Laptop Computer").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101080").name("Learjet").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101081").name("Leather Jacket").type("Equipment"));
+        add(cards, CardBuilder.create("101106").name("Light Intensifying Goggles").type("Equipment"));
+        add(cards, CardBuilder.create("101114").name("Living Manse").type("Equipment").clan("Tzimisce").bloodCost(1));
+        add(cards, CardBuilder.create("101115").name("Living Wood Staff").type("Equipment").clan("Avenger").convictionCost("X"));
+        add(cards, CardBuilder.create("101117").name("Local 1111").type("Equipment").bloodCost(2));
+        add(cards, CardBuilder.create("101135").name("Lyndhurst Estate, New York").type("Equipment").bloodCost(3));
+        add(cards, CardBuilder.create("101168").name("Mark V").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("101174").name("Martinelli's Ring").type("Equipment"));
+        add(cards, CardBuilder.create("101190").name("Meat Cleaver").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101191").name("Meat Hook").type("Equipment"));
+        add(cards, CardBuilder.create("101232").name("Mokol\u00e9 Blood").type("Equipment").clan("Ministry").poolCost(1));
+        add(cards, CardBuilder.create("101240").name("Monocle of Clarity").type("Equipment"));
+        add(cards, CardBuilder.create("101252").name("Mummy's Tongue").type("Equipment").clan("Ministry").poolCost(1));
+        add(cards, CardBuilder.create("101287").name("Nightstick").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101289").name("Nkishi").type("Equipment"));
+        add(cards, CardBuilder.create("101328").name("Orb of Ulain").type("Equipment"));
+        add(cards, CardBuilder.create("101345").name("Palatial Estate").type("Equipment").bloodCost(2));
+        add(cards, CardBuilder.create("101398").name("Phased Motion Detector").type("Equipment"));
+        add(cards, CardBuilder.create("101400").name("Pier 13, Port of Baltimore").type("Equipment").bloodCost(2));
+        add(cards, CardBuilder.create("101408").name("Poker").type("Equipment"));
+        add(cards, CardBuilder.create("101409").name("Polaris Coach").type("Equipment").bloodCost(1));
+        add(cards, CardBuilder.create("101427").name("Powder of Rigidity").type("Equipment"));
+        add(cards, CardBuilder.create("101656").name("RPG Launcher").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("101596").name("Reliquary: Akunanse Remains").type("Equipment").clan("Akunanse").poolCost(1));
+        add(cards, CardBuilder.create("101597").name("Reliquary: Biague").type("Equipment"));
+        add(cards, CardBuilder.create("101598").name("Reliquary: Shango Remains").type("Equipment").clan("Banu Haqim"));
+        add(cards, CardBuilder.create("101599").name("Reliquary: Trinket").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("102359").name("Righteous Blade").type("Equipment").clan("Salubri"));
+        add(cards, CardBuilder.create("102243").name("Ritual Goblet").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101643").name("Ritual Scalpel").type("Equipment").clan("Nagaraja").burnOption());
+        add(cards, CardBuilder.create("101655").name("Rowan Ring").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101658").name("Ruins of Ceoris").type("Equipment").clan("Tremere antitribu"));
+        add(cards, CardBuilder.create("101660").name("Ruins of Villers Abbey, Belgium").type("Equipment"));
+        add(cards, CardBuilder.create("101670").name("Sacr\u00e9-C\u0153ur Cathedral, France").type("Equipment").bloodCost(2));
+        add(cards, CardBuilder.create("101676").name("San Lorenzo de El Escorial, Spain").type("Equipment").bloodCost(1));
+        add(cards, CardBuilder.create("101677").name("San Nicol\u00e1s de los Servitas").type("Equipment").clan("Lasombra").bloodCost(2));
+        add(cards, CardBuilder.create("101682").name("Saturday-Night Special").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101685").name("Sawed-Off Shotgun").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("101703").name("Seal of Veddartha").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101715").name("Sengir Dagger").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("101732").name("Shaal Fragment").type("Equipment").clan("Harbinger of Skulls").burnOption());
+        add(cards, CardBuilder.create("101733").name("Shackles of Enkidu").type("Equipment").clan("Gangrel").poolCost(2));
+        add(cards, CardBuilder.create("101767").name("Shilmulo Tarot").type("Equipment").clan("Ravnos"));
+        add(cards, CardBuilder.create("101785").name("Sire's Index Finger").type("Equipment"));
+        add(cards, CardBuilder.create("101814").name("Smoke Grenade").type("Equipment"));
+        add(cards, CardBuilder.create("101816").name("Sniper Rifle").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("101832").name("Soul Gem of Etrius").type("Equipment"));
+        add(cards, CardBuilder.create("101846").name("Spike-Thrower").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101856").name("Sport Bike").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101860").name("Starshell Grenade Launcher").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("101872").name("Stolen Police Cruiser").type("Equipment"));
+        add(cards, CardBuilder.create("101891").name("Submachine Gun").type("Equipment").poolCost(4));
+        add(cards, CardBuilder.create("101919").name("Sword of Judgment").type("Equipment").clan("Brujah antitribu").poolCost(2));
+        add(cards, CardBuilder.create("101920").name("Sword of Nuln").type("Equipment").clan("Tremere").poolCost(1));
+        add(cards, CardBuilder.create("101922").name("Sword of Troile").type("Equipment").clan("Brujah").poolCost(3));
+        add(cards, CardBuilder.create("102261").name("Sword of the Archangel").type("Equipment").clan("Salubri").poolCost(2));
+        add(cards, CardBuilder.create("101931").name("Talbot's Chainsaw").type("Equipment").poolCost(3));
+        add(cards, CardBuilder.create("101932").name("Talith").type("Equipment").clan("Ravnos"));
+        add(cards, CardBuilder.create("101936").name("Tapestry of Blood").type("Equipment").bloodCost(1));
+        add(cards, CardBuilder.create("100063").name("The Ancestor's Talisman").type("Equipment").clan("Banu Haqim"));
+        add(cards, CardBuilder.create("100071").name("The Ankara Citadel, Turkey").type("Equipment").clan("Tremere").bloodCost(2));
+        add(cards, CardBuilder.create("100239").name("The Book of Going Forth by Night").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("100448").name("The Crimson Sentinel").type("Equipment").poolCost(2));
+        add(cards, CardBuilder.create("100474").name("The Crusader Sword").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101681").name("The Sargon Fragment").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101781").name("The Signet of King Saul").type("Equipment").poolCost(1));
+    }
+
+    private static void registerPart3(Map<String, Card> cards) {
+        add(cards, CardBuilder.create("101962").name("The Textbook Damnation").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("101985").name("Tinglestripe").type("Equipment").disciplines("myt"));
+        add(cards, CardBuilder.create("102015").name("Treasured Samadji").type("Equipment").clan("Ravnos").poolCost(1));
+        add(cards, CardBuilder.create("102078").name("Unlicensed Taxicab").type("Equipment"));
+        add(cards, CardBuilder.create("102102").name("Veneficorum Artum Sanguis").type("Equipment"));
+        add(cards, CardBuilder.create("102114").name("Vial of Elder Vitae").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("102115").name("Vial of Garou Blood").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("102162").name("Waxen Poetica").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("102170").name("Weirding Stone").type("Equipment").clan("Tzimisce").bloodCost(1));
+        add(cards, CardBuilder.create("102179").name("White Phosphorus Grenade").type("Equipment").poolCost(1));
+        add(cards, CardBuilder.create("102184").name("Winchester Mansion").type("Equipment"));
+        add(cards, CardBuilder.create("102192").name("Wooden Stake").type("Equipment"));
+        add(cards, CardBuilder.create("102196").name("Writ of Acceptance").type("Equipment"));
+        add(cards, CardBuilder.create("102203").name("Zaire River Ferry").type("Equipment").clan("Lasombra").bloodCost(2));
+    }
+
+    private static void add(Map<String, Card> cards, CardBuilder builder) {
+        Card card = builder.build();
+        cards.put(card.id(), card);
+    }
+}

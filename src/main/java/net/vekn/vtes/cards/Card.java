@@ -15,6 +15,10 @@ public interface Card extends AttributeProvider {
     String BLEED = "bleed";
     String CAPACITY = "capacity";
     String LIFE = "life";
+    String BLOOD_COST = "bloodCost";
+    String POOL_COST = "poolCost";
+    String CONVICTION_COST = "convictionCost";
+    String BURN_OPTION = "burnOption";
 
     String id();
 
