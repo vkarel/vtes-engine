@@ -7,6 +7,7 @@ public enum EntityType {
     UNCONTROLLED,
     ACTION,
     CARD,
-    PERMANENT;
+    PERMANENT,
+    GAME_ACTION;
 
 }

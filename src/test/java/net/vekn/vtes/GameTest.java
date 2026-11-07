@@ -7,6 +7,9 @@ import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.events.GameEvent;
+import net.vekn.vtes.events.GameEventHandler;
+import net.vekn.vtes.events.GameEventQueue;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
@@ -50,6 +53,8 @@ class GameTest {
         assertThat(game.dirtyEntities()).isEmpty();
         assertThat(game.isDirty(gameEntity.id())).isFalse();
         assertThat(game.isDirty(cardEntity.id())).isFalse();
+        assertThat(game.queue()).isNotNull();
+        assertThat(game.queue().isEmpty()).isTrue();
     }
 
     @Test
@@ -145,5 +150,24 @@ class GameTest {
         assertThatThrownBy(() -> game.markDirty((Entity) null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("Entity is null");
+    }
+
+    @Test
+    void shouldConfigureEventsViaQueue() {
+        GameEvent event = new GameEvent() {
+            @Override
+            public void handle(GameEventHandler handler) {
+            }
+        };
+        Game gameWithEvent = new Game.Builder()
+                .environment(new Environment(StandardCards.create(), Views.instance()))
+                .id(UUID.randomUUID())
+                .entity(gameEntity)
+                .build();
+
+        gameWithEvent.queue().push(event);
+
+        assertThat(gameWithEvent.queue().size()).isEqualTo(1);
+        assertThat(gameWithEvent.queue().poll()).isSameAs(event);
     }
 }

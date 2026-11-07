@@ -1,6 +1,10 @@
 package net.vekn.vtes.views;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -11,12 +15,13 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.exceptions.ValueFormatException;
 import net.vekn.vtes.model.AttributeProvider;
-import net.vekn.vtes.model.AttributeSupplier;
 import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.utils.Conversions;
 
 public abstract class View implements AttributeProvider {
     private final Game game;
     private final UUID entityId;
+    private final List<View> attachedViews = new ArrayList<>();
 
     protected View(Game game, UUID entityId) {
         this.game = game;
@@ -41,7 +46,7 @@ public abstract class View implements AttributeProvider {
         return game;
     }
 
-    void set(String attribute, String value) {
+    public void set(String attribute, String value) {
         String current = get(attribute);
         if (!Objects.equals(current, value)) {
             getEntity().set(attribute, value);
@@ -49,12 +54,20 @@ public abstract class View implements AttributeProvider {
         }
     }
 
-    void set(String attribute, int value) {
+    public void set(String attribute, int value) {
         set(attribute, String.valueOf(value));
     }
 
-    void set(String attribute, UUID value) {
+    public void set(String attribute, boolean value) {
+        set(attribute, String.valueOf(value));
+    }
+
+    public void set(String attribute, UUID value) {
         set(attribute, value.toString());
+    }
+
+    public <E extends Enum<E>> void set(String attribute, E value) {
+        set(attribute, value.name());
     }
 
     public <U extends View> U as(Class<U> javaClass) {
@@ -65,24 +78,36 @@ public abstract class View implements AttributeProvider {
     }
 
     public Region region() {
-        return withCatch(attributeNonEmpty(Attributes.REGION).asEnum(Region.class), Attributes.REGION).get();
+        return mandatoryEnum(Attributes.REGION, Region.class);
     }
 
     public String cardId() {
-        return withCatch(attributeNonEmpty(Attributes.CARD_ID), Attributes.CARD_ID).get();
+        return mandatoryString(Attributes.CARD_ID);
     }
 
     public UUID ownerId() {
-        return withCatch(attributeNonEmpty(Attributes.OWNER).asId(), Attributes.OWNER).get();
+        return mandatoryId(Attributes.OWNER);
     }
 
     public UUID controllerId() {
-        return withCatch(attributeNonEmpty(Attributes.CONTROLLER).asId(), Attributes.CONTROLLER).get();
+        return mandatoryId(Attributes.CONTROLLER);
     }
 
     public abstract View owner();
 
     public abstract View controller();
+
+    public List<View> attachedViews() {
+        return Collections.unmodifiableList(attachedViews);
+    }
+
+    public void attachView(View view) {
+        attachedViews.add(view);
+    }
+
+    public void detachView(View view) {
+        attachedViews.remove(view);
+    }
 
     protected Entity getEntity() {
         return game.getEntity(entityId);
@@ -97,54 +122,94 @@ public abstract class View implements AttributeProvider {
         return game.cards().byId(cardId());
     }
 
-    protected Integer mandatoryInteger(String attribute) {
-        return withCatch(attributeNonEmpty(attribute).asInteger(), attribute).get();
-    }
-
-    protected Integer optionalInteger(String attribute) {
-        return withCatch(attributeDefault(attribute, "0").asInteger(), attribute).get();
-    }
-
-    protected UUID mandatoryId(String attribute) {
-        return withCatch(attributeNonEmpty(attribute).asId(), attribute).get();
-    }
-
-    protected AttributeSupplier<String> attribute(String attribute) {
-        return AttributeSupplier.from(() -> getEntity().get(attribute));
-    }
-
-    protected AttributeSupplier<String> attributeNonEmpty(String attribute) {
-        return attribute(attribute).throwIfEmpty();
-    }
-
-    protected AttributeSupplier<String> attributeDefault(String attribute, String defaultValue) {
-        return attribute(attribute).onEmpty(() -> defaultValue);
-    }
-
-    protected <T> AttributeSupplier<T> withCatch(AttributeSupplier<T> getter, String attribute) {
-        return getter
-                .onCatch(
-                        ValueFormatException.class,
-                        e -> {
-                            throw new EntityException(game.id(), entityId,
-                                    String.format("Conversion failed for attribute '%s'", attribute), e);
-                        })
-                .onCatch(
-                        NullPointerException.class,
-                        npe -> {
-                            throw new EntityException(game.id(), entityId,
-                                    String.format("Exception during evaluating attribute '%s'", attribute), npe);
-                        });
-    }
-
-    protected <T> Function<ValueFormatException, T> valueFormatExceptionMapper(String attribute) {
-        return e -> {
+    private <T> T convert(String attribute, Function<String, T> converter) {
+        String raw = get(attribute);
+        if (raw == null || raw.isEmpty()) {
+            throw new EntityException(game.id(), entityId,
+                    String.format("Conversion failed for attribute '%s'", attribute));
+        }
+        try {
+            return converter.apply(raw);
+        } catch (ValueFormatException e) {
             throw new EntityException(game.id(), entityId,
                     String.format("Conversion failed for attribute '%s'", attribute), e);
-        };
+        }
+    }
+
+    private <T> Optional<T> convertOptional(String attribute, Function<String, T> converter) {
+        String raw = get(attribute);
+        if (raw == null || raw.isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(converter.apply(raw));
+        } catch (ValueFormatException e) {
+            throw new EntityException(game.id(), entityId,
+                    String.format("Conversion failed for attribute '%s'", attribute), e);
+        }
+    }
+
+    public String mandatoryString(String attribute) {
+        return convert(attribute, Function.identity());
+    }
+
+    public Integer mandatoryInteger(String attribute) {
+        return convert(attribute, Conversions::toInteger);
+    }
+
+    public UUID mandatoryId(String attribute) {
+        return convert(attribute, Conversions::toId);
+    }
+
+    public <E extends Enum<E>> E mandatoryEnum(String attribute, Class<E> enumClass) {
+        return convert(attribute, raw -> Conversions.toEnum(raw, enumClass));
+    }
+
+    public Boolean mandatoryBoolean(String attribute) {
+        return convert(attribute, Boolean::valueOf);
+    }
+
+    public Optional<String> optionalString(String attribute) {
+        return convertOptional(attribute, Function.identity());
+    }
+
+    public Optional<Integer> optionalInteger(String attribute) {
+        return convertOptional(attribute, Conversions::toInteger);
+    }
+
+    public Optional<UUID> optionalId(String attribute) {
+        return convertOptional(attribute, Conversions::toId);
+    }
+
+    public <E extends Enum<E>> Optional<E> optionalEnum(String attribute, Class<E> enumClass) {
+        return convertOptional(attribute, raw -> Conversions.toEnum(raw, enumClass));
+    }
+
+    public Optional<Boolean> optionalBoolean(String attribute) {
+        return convertOptional(attribute, Boolean::valueOf);
+    }
+
+    public String optionalString(String attribute, String defaultValue) {
+        return optionalString(attribute).orElse(defaultValue);
+    }
+
+    public Integer optionalInteger(String attribute, int defaultValue) {
+        return optionalInteger(attribute).orElse(defaultValue);
+    }
+
+    public UUID optionalId(String attribute, UUID defaultValue) {
+        return optionalId(attribute).orElse(defaultValue);
+    }
+
+    public <E extends Enum<E>> E optionalEnum(String attribute, Class<E> enumClass, E defaultValue) {
+        return optionalEnum(attribute, enumClass).orElse(defaultValue);
+    }
+
+    public Boolean optionalBoolean(String attribute, boolean defaultValue) {
+        return optionalBoolean(attribute).orElse(defaultValue);
     }
 
     protected abstract boolean typeAssert();
 
-    protected abstract void recalculate();
+    public abstract void recalculate();
 }

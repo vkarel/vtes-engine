@@ -262,4 +262,158 @@ class ViewTest {
         playerView1.recalculate();
         gameView.recalculate();
     }
+
+    @Test
+    void shouldSupportMandatoryString() {
+        cardView.set("customText", "hello");
+        assertThat(cardView.mandatoryString("customText")).isEqualTo("hello");
+
+        assertThatThrownBy(() -> cardView.mandatoryString("nonExistent"))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'nonExistent'");
+
+        cardView.set("emptyText", "");
+        assertThatThrownBy(() -> cardView.mandatoryString("emptyText"))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'emptyText'");
+    }
+
+    @Test
+    void shouldSupportMandatoryInteger() {
+        cardView.set("count", 42);
+        assertThat(cardView.mandatoryInteger("count")).isEqualTo(42);
+
+        assertThatThrownBy(() -> cardView.mandatoryInteger("missingCount"))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'missingCount'");
+
+        cardView.set("badCount", "not-a-number");
+        assertThatThrownBy(() -> cardView.mandatoryInteger("badCount"))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'badCount'");
+    }
+
+    @Test
+    void shouldSupportMandatoryId() {
+        UUID randomId = UUID.randomUUID();
+        cardView.set("targetId", randomId);
+        assertThat(cardView.mandatoryId("targetId")).isEqualTo(randomId);
+
+        assertThatThrownBy(() -> cardView.mandatoryId("missingTargetId"))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'missingTargetId'");
+
+        cardView.set("badTargetId", "not-a-uuid");
+        assertThatThrownBy(() -> cardView.mandatoryId("badTargetId"))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'badTargetId'");
+    }
+
+    @Test
+    void shouldSupportMandatoryEnum() {
+        cardView.set("myRegion", Region.TORPOR.name());
+        assertThat(cardView.mandatoryEnum("myRegion", Region.class)).isEqualTo(Region.TORPOR);
+
+        assertThatThrownBy(() -> cardView.mandatoryEnum("missingRegion", Region.class))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'missingRegion'");
+
+        cardView.set("badRegion", "UNKNOWN_REGION");
+        assertThatThrownBy(() -> cardView.mandatoryEnum("badRegion", Region.class))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'badRegion'");
+    }
+
+    @Test
+    void shouldSupportMandatoryBoolean() {
+        cardView.set("flag", "true");
+        assertThat(cardView.mandatoryBoolean("flag")).isTrue();
+
+        assertThatThrownBy(() -> cardView.mandatoryBoolean("missingFlag"))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'missingFlag'");
+    }
+
+    @Test
+    void shouldSupportOptionalString() {
+        cardView.set("note", "text");
+        assertThat(cardView.optionalString("note")).contains("text");
+        assertThat(cardView.optionalString("note", "defaultVal")).isEqualTo("text");
+
+        assertThat(cardView.optionalString("missingNote")).isEmpty();
+        assertThat(cardView.optionalString("missingNote", "defaultVal")).isEqualTo("defaultVal");
+
+        cardView.set("emptyNote", "");
+        assertThat(cardView.optionalString("emptyNote")).isEmpty();
+        assertThat(cardView.optionalString("emptyNote", "defaultVal")).isEqualTo("defaultVal");
+    }
+
+    @Test
+    void shouldSupportOptionalInteger() {
+        cardView.set("level", 5);
+        assertThat(cardView.optionalInteger("level")).contains(5);
+        assertThat(cardView.optionalInteger("level", 1)).isEqualTo(5);
+
+        assertThat(cardView.optionalInteger("missingLevel")).isEmpty();
+        assertThat(cardView.optionalInteger("missingLevel", 1)).isEqualTo(1);
+
+        cardView.set("badLevel", "xyz");
+        assertThatThrownBy(() -> cardView.optionalInteger("badLevel"))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'badLevel'");
+
+        assertThatThrownBy(() -> cardView.optionalInteger("badLevel", 1))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'badLevel'");
+    }
+
+    @Test
+    void shouldSupportOptionalId() {
+        UUID id = UUID.randomUUID();
+        UUID defaultId = UUID.randomUUID();
+        cardView.set("refId", id);
+        assertThat(cardView.optionalId("refId")).contains(id);
+        assertThat(cardView.optionalId("refId", defaultId)).isEqualTo(id);
+
+        assertThat(cardView.optionalId("missingRefId")).isEmpty();
+        assertThat(cardView.optionalId("missingRefId", defaultId)).isEqualTo(defaultId);
+
+        cardView.set("badRefId", "invalid-uuid");
+        assertThatThrownBy(() -> cardView.optionalId("badRefId"))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'badRefId'");
+
+        assertThatThrownBy(() -> cardView.optionalId("badRefId", defaultId))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'badRefId'");
+    }
+
+    @Test
+    void shouldSupportOptionalEnum() {
+        cardView.set("preferredRegion", Region.READY.name());
+        assertThat(cardView.optionalEnum("preferredRegion", Region.class)).contains(Region.READY);
+        assertThat(cardView.optionalEnum("preferredRegion", Region.class, Region.ASH_HEAP)).isEqualTo(Region.READY);
+
+        assertThat(cardView.optionalEnum("missingRegion", Region.class)).isEmpty();
+        assertThat(cardView.optionalEnum("missingRegion", Region.class, Region.ASH_HEAP)).isEqualTo(Region.ASH_HEAP);
+
+        cardView.set("badEnum", "INVALID");
+        assertThatThrownBy(() -> cardView.optionalEnum("badEnum", Region.class))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'badEnum'");
+
+        assertThatThrownBy(() -> cardView.optionalEnum("badEnum", Region.class, Region.ASH_HEAP))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'badEnum'");
+    }
+
+    @Test
+    void shouldSupportOptionalBoolean() {
+        cardView.set("activeFlag", "true");
+        assertThat(cardView.optionalBoolean("activeFlag")).contains(true);
+        assertThat(cardView.optionalBoolean("activeFlag", false)).isTrue();
+
+        assertThat(cardView.optionalBoolean("missingFlag")).isEmpty();
+        assertThat(cardView.optionalBoolean("missingFlag", false)).isFalse();
+    }
 }

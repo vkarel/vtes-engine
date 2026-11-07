@@ -18,7 +18,8 @@ public final class Views {
             EntityType.UNCONTROLLED, UncontrolledView::new,
             EntityType.ACTION, ActionView::new,
             EntityType.CARD, CardView::new,
-            EntityType.PERMANENT, PermanentView::new);
+            EntityType.PERMANENT, PermanentView::new,
+            EntityType.GAME_ACTION, GameActionView::new);
 
     public View get(Game game, UUID entityId) {
         return get(game, game.getEntity(entityId));

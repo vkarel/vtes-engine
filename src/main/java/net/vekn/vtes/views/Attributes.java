@@ -1,15 +1,17 @@
 package net.vekn.vtes.views;
 
 public interface Attributes {
-    String REGION = "region";
-    String CARD_ID = "cardId";
-
     // Base
     String OWNER = "owner";
     String CONTROLLER = "controller";
+    String REGION = "region";
+    String CARD_ID = "cardId";
 
     // Card
     String INDEX = "index";
+
+    // Permanent
+    String ATTACHED_TO = "attachedTo";
 
     // Player
     String PLAYER_NAME = "name";
@@ -22,4 +24,27 @@ public interface Attributes {
     // Game
     String ROUND = "ROUND";
     String ACTIVE_PLAYER = "activePlayer";
+    String GAME_WINDOW = "gameWindow";
+    String GAME_ACTION = "gameAction";
+
+    // GameAction
+    String PARENT = "parent";
+    String ACTING_MINION = "actingMinion";
+    String TARGET = "target";
+    String TARGET_PLAYER = "targetPlayer";
+    String TARGET_MINION = "targetMinion";
+    String ACTION_NAME = "actionName";
+    String ACTION_STATE = "actionState";
+    String CURRENT_ARGUMENT_INDEX = "currentArgumentIndex";
+    String STEALTH = "stealth";
+    String INTERCEPT = "intercept";
+    String BLEED_AMOUNT = "bleedAmount";
+    String DAMAGE = "damage";
+    String BLOOD_COST = "bloodCost";
+    String POOL_COST = "poolCost";
+
+    // Minion
+    String BLOOD = "blood";
+    String CAPACITY = "capacity";
+    String LOCKED = "locked";
 }

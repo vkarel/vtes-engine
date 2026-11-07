@@ -72,8 +72,8 @@ public final class Entity implements AttributeProvider {
             return this;
         }
 
-        public Builder attribute(String attribute, String value) {
-            attributes.put(attribute, value);
+        public Builder attribute(String attribute, Object value) {
+            attributes.put(attribute, value.toString());
             return this;
         }
 

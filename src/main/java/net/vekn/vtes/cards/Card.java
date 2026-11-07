@@ -1,5 +1,8 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
+
+import net.vekn.vtes.effects.GameActionProvider;
 import net.vekn.vtes.model.AttributeProvider;
 
 public interface Card extends AttributeProvider {
@@ -23,4 +26,8 @@ public interface Card extends AttributeProvider {
     String id();
 
     String name();
+
+    default List<GameActionProvider> actionProviders() {
+        return List.of();
+    }
 }

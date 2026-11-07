@@ -1,16 +1,19 @@
 package net.vekn.vtes.cards;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.vekn.vtes.effects.GameActionProvider;
 import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 
-final class CardBuilder {
+public final class CardBuilder {
     private final Map<String, String> attributes = new LinkedHashMap<>();
+    private final List<GameActionProvider> actionProviders = new ArrayList<>();
 
     public static CardBuilder create() {
         return new CardBuilder();
@@ -240,7 +243,29 @@ final class CardBuilder {
         return withBurnOption(burnOption);
     }
 
+    public CardBuilder withActionProvider(GameActionProvider actionProvider) {
+        if (actionProvider != null) {
+            this.actionProviders.add(actionProvider);
+        }
+        return this;
+    }
+
+    public CardBuilder actionProvider(GameActionProvider actionProvider) {
+        return withActionProvider(actionProvider);
+    }
+
+    public CardBuilder withActionProviders(List<GameActionProvider> actionProviders) {
+        if (actionProviders != null) {
+            this.actionProviders.addAll(actionProviders);
+        }
+        return this;
+    }
+
+    public CardBuilder actionProviders(List<GameActionProvider> actionProviders) {
+        return withActionProviders(actionProviders);
+    }
+
     public Card build() {
-        return new CardImpl(attributes);
+        return new CardImpl(attributes, actionProviders);
     }
 }

@@ -11,7 +11,11 @@ import java.util.stream.Stream;
 
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.exceptions.EntityException;
+import net.vekn.vtes.events.GameEvent;
+import net.vekn.vtes.events.GameEventHandler;
+import net.vekn.vtes.events.GameEventQueue;
 import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.View;
 
 public class Game {
@@ -20,6 +24,8 @@ public class Game {
     private final Map<UUID, Entity> entities;
     private final Map<UUID, View> views;
     private final Set<UUID> dirtyEntities;
+    private final GameEventQueue events;
+    private final GameEventHandler handler;
 
     private Game(Environment environment, UUID id, Map<UUID, Entity> entities) {
         this.environment = Objects.requireNonNull(environment, "Environment is null");
@@ -27,6 +33,8 @@ public class Game {
         this.entities = Objects.requireNonNull(entities, "Entities is null");
         this.views = constructViews(this.entities);
         this.dirtyEntities = new HashSet<>();
+        this.events = new GameEventQueue();
+        this.handler = new GameEventHandler(this);
     }
 
     private Map<UUID, View> constructViews(Map<UUID, Entity> entities) {
@@ -35,6 +43,18 @@ public class Game {
             views.put(entry.getKey(), environment.views().get(this, entry.getValue()));
         }
         return views;
+    }
+
+    public boolean handleEvent() {
+        if (queue().isEmpty()) {
+            return false;
+        }
+        handleEvent(queue().poll());
+        return true;
+    }
+
+    protected void handleEvent(GameEvent event) {
+        event.handle(handler);
     }
 
     public UUID id() {
@@ -113,8 +133,26 @@ public class Game {
         operation.apply(this);
     }
 
+    public void registerEntity(Entity entity) {
+        Objects.requireNonNull(entity, "Entity is null");
+        entities.put(entity.id(), entity);
+        views.put(entity.id(), environment.views().get(this, entity));
+        markDirty(entity.id());
+    }
+
+    public void removeEntity(UUID entityId) {
+        Objects.requireNonNull(entityId, "Entity ID is null");
+        entities.remove(entityId);
+        views.remove(entityId);
+        dirtyEntities.remove(entityId);
+    }
+
     public Stream<View> views() {
         return views.values().stream();
+    }
+
+    public GameEventQueue queue() {
+        return events;
     }
 
     public static final class Builder {
