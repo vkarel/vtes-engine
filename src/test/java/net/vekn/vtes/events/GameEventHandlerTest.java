@@ -18,7 +18,7 @@ class GameEventHandlerTest {
     void shouldExposeGame() {
         Entity gameEntity = EntityUtils.createTestGame();
         Game game = new Game.Builder()
-                .environment(new Environment(StandardCards.create(), Views.instance()))
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
                 .id(gameEntity.id())
                 .entity(gameEntity)
                 .build();

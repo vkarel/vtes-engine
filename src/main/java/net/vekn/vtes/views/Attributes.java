@@ -15,6 +15,7 @@ public interface Attributes {
 
     // Player
     String PLAYER_NAME = "name";
+    String PLAYER_EXTERNAL_ID = "playerExternalId";
     String POOL = "pool";
     String HAND_SIZE = "handSize";
     String PREY = "prey";

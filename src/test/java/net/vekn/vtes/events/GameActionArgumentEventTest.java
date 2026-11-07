@@ -47,5 +47,9 @@ class GameActionArgumentEventTest {
         assertThatThrownBy(() -> new GameActionArgumentEvent(actionId, null, "val", false))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("ArgumentName is null");
+
+        assertThatThrownBy(() -> new GameActionArgumentEvent(actionId, "arg", null, false))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("Value is null");
     }
 }

@@ -27,7 +27,7 @@ class GameViewTest {
     void setUp() {
         var views = Views.instance();
         var cards = StandardCards.create();
-        var environment = new Environment(cards, views);
+        var environment = Environment.builder().cards(cards).views(views).build();
 
         UUID gameId = UUID.randomUUID();
         Entity gameEntity = EntityUtils.createTestGame(gameId);

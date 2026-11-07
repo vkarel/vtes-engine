@@ -37,7 +37,7 @@ class GameActionDefinitionTest {
     void setUp() {
         var views = Views.instance();
         var cards = StandardCards.create();
-        var environment = new Environment(cards, views);
+        var environment = Environment.builder().cards(cards).views(views).build();
 
         UUID gameId = UUID.randomUUID();
         Entity gameEntity = EntityUtils.createTestGame(gameId);
@@ -105,7 +105,7 @@ class GameActionDefinitionTest {
         GameActionDefinition def = GameActionDefinitionBuilder.create("bleed_action")
                 .name("Bleed")
                 .window(GameWindow.MINION_PHASE_ACTION)
-                .argument(Attributes.TARGET_PLAYER)
+                .argument(Attributes.TARGET_PLAYER, view -> {})
                 .applicable((g, act) -> act.actingMinion() != null && !Boolean.parseBoolean(act.actingMinion().get(Attributes.LOCKED)))
                 .build();
 
@@ -125,7 +125,7 @@ class GameActionDefinitionTest {
     void shouldSupportMultipleArgumentsInBuilder() {
         AtomicBoolean evaluated = new AtomicBoolean(false);
         GameActionDefinition def = GameActionDefinitionBuilder.create("custom_action")
-                .arguments(List.of(GameActionArgument.of("arg1"), GameActionArgument.of("arg2")))
+                .arguments(List.of(GameActionArgument.of("arg1", view -> {}), GameActionArgument.of("arg2", view -> {})))
                 .argument("arg3", view -> evaluated.set(true))
                 .build();
 

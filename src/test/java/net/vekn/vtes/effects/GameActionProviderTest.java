@@ -110,7 +110,7 @@ class GameActionProviderTest {
                                 "card_master", masterCard,
                                 "card_equip", equipCard);
                 Cards cards = cardMap::get;
-                var environment = new Environment(cards, views);
+                var environment = Environment.builder().cards(cards).views(views).build();
 
                 UUID gameId = UUID.randomUUID();
                 Entity gameEntity = EntityUtils.createTestGame(gameId);

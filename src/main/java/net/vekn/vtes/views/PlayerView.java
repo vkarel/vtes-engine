@@ -35,6 +35,10 @@ public class PlayerView extends View {
         return game().getView(controllerId(), GameView.class);
     }
 
+    public UUID playerExternalId() {
+        return mandatoryId(Attributes.PLAYER_EXTERNAL_ID);
+    }
+
     public UUID predatorId() {
         return mandatoryId(Attributes.PREDATOR);
     }

@@ -11,11 +11,6 @@ public interface GameActionArgument {
     default void evaluate(GameActionView actionView) {
     }
 
-    static GameActionArgument of(String name) {
-        Objects.requireNonNull(name, "Argument name is null");
-        return of(name, actionView -> {});
-    }
-
     static GameActionArgument of(String name, Consumer<GameActionView> evaluator) {
         Objects.requireNonNull(name, "Argument name is null");
         return new GameActionArgument() {

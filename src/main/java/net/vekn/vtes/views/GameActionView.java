@@ -95,8 +95,9 @@ public class GameActionView extends View {
         handleArgument(message.argumentName(), message.value());
     }
 
-    public void handleArgument(String argumentName, Object value) {
+    public void handleArgument(String argumentName, String value) {
         Objects.requireNonNull(argumentName, "ArgumentName is null");
+        Objects.requireNonNull(value, "Value is null");
         if (state() != GameActionState.GATHERING_ARGUMENTS) {
             throw new IllegalStateException("GameAction is not gathering arguments. Current state: " + state());
         }
@@ -106,19 +107,10 @@ public class GameActionView extends View {
         }
         String expectedArg = currentArgOpt.get().name();
         if (!expectedArg.equals(argumentName)) {
-            throw new IllegalArgumentException("Expected argument '" + expectedArg + "' but received '" + argumentName + "'");
+            throw new IllegalArgumentException(
+                    "Expected argument '" + expectedArg + "' but received '" + argumentName + "'");
         }
-        if (value == null) {
-            throw new IllegalArgumentException("Argument value for '" + argumentName + "' cannot be null");
-        }
-        if (value instanceof UUID uuid) {
-            set(argumentName, uuid);
-        } else if (value instanceof View v) {
-            set(argumentName, v.id());
-        } else {
-            set(argumentName, value.toString());
-        }
-        game().queue().push(new GameActionArgumentEvent(id(), argumentName, value, false));
+        set(argumentName, value);
         set(Attributes.CURRENT_ARGUMENT_INDEX, currentArgumentIndex() + 1);
         advanceStateMachine();
     }

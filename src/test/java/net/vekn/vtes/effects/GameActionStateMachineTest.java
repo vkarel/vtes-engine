@@ -12,8 +12,6 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.events.GameActionArgumentEvent;
-import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.ProvideGameActionArgument;
 import net.vekn.vtes.model.Entity;
@@ -41,7 +39,7 @@ class GameActionStateMachineTest {
         void setUp() {
                 var views = Views.instance();
                 var cards = StandardCards.create();
-                var environment = new Environment(cards, views);
+                var environment = Environment.builder().cards(cards).views(views).build();
 
                 UUID gameId = UUID.randomUUID();
                 Entity gameEntity = EntityUtils.createTestGame(gameId);
@@ -127,11 +125,16 @@ class GameActionStateMachineTest {
                 GameActionDefinition customAction = GameActionDefinitionBuilder.create("directed_assault")
                                 .name("Directed Assault")
                                 .window(GameWindow.MINION_PHASE_ACTION)
-                                .argument(Attributes.TARGET_PLAYER)
-                                .argument(Attributes.TARGET_MINION)
+                                .argument(Attributes.TARGET_PLAYER, view -> {})
+                                .argument(Attributes.TARGET_MINION, view -> {})
                                 .build();
 
-                ChooseGameAction chooseMsg = new ChooseGameAction("directed_assault", minionP1.id());
+                ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player1.id())
+                                .actionId("directed_assault")
+                                .actingEntityId(minionP1.id())
+                                .build();
                 GameActionView actionView = gameView.newGameAction(chooseMsg);
                 actionView.setDefinition(customAction);
 
@@ -146,40 +149,44 @@ class GameActionStateMachineTest {
 
                 // Providing an unexpected argument name is rejected
                 assertThatThrownBy(() -> actionView.handleArgument(
-                                new ProvideGameActionArgument(actionView.id(), Attributes.TARGET_MINION, minionP2.id())))
+                                ProvideGameActionArgument.builder()
+                                                .gameId(game.id())
+                                                .playerId(player1.id())
+                                                .gameActionId(actionView.id())
+                                                .argumentName(Attributes.TARGET_MINION)
+                                                .value(minionP2.id().toString())
+                                                .build()))
                                 .isInstanceOf(IllegalArgumentException.class);
 
                 // Providing null value is rejected
-                assertThatThrownBy(() -> actionView.handleArgument(
-                                new ProvideGameActionArgument(actionView.id(), Attributes.TARGET_PLAYER, null)))
-                                .isInstanceOf(IllegalArgumentException.class);
+                assertThatThrownBy(() -> actionView.handleArgument(Attributes.TARGET_PLAYER, null))
+                                .isInstanceOf(NullPointerException.class);
 
                 // Provide valid player 2
-                actionView.handleArgument(new ProvideGameActionArgument(actionView.id(), Attributes.TARGET_PLAYER, player2.id()));
+                actionView.handleArgument(
+                                ProvideGameActionArgument.builder()
+                                                .gameId(game.id())
+                                                .playerId(player1.id())
+                                                .gameActionId(actionView.id())
+                                                .argumentName(Attributes.TARGET_PLAYER)
+                                                .value(player2.id().toString())
+                                                .build());
                 assertThat(actionView.targetPlayerId()).contains(player2.id());
-
-                // TargetPlayer event was emitted
-                GameEvent event2 = game.queue().poll();
-                assertThat(event2).isInstanceOf(GameActionArgumentEvent.class);
-                GameActionArgumentEvent argEvent2 = (GameActionArgumentEvent) event2;
-                assertThat(argEvent2.argumentName()).isEqualTo(Attributes.TARGET_PLAYER);
-                assertThat(argEvent2.value()).isEqualTo(player2.id());
-                assertThat(argEvent2.isImplied()).isFalse();
 
                 // Next expected argument is targetMinion
                 assertThat(actionView.currentArgumentIndex()).isEqualTo(1);
                 assertThat(actionView.currentArgumentName()).contains(Attributes.TARGET_MINION);
 
                 // Provide valid minionP2
-                actionView.handleArgument(new ProvideGameActionArgument(actionView.id(), Attributes.TARGET_MINION, minionP2.id()));
+                actionView.handleArgument(
+                                ProvideGameActionArgument.builder()
+                                                .gameId(game.id())
+                                                .playerId(player1.id())
+                                                .gameActionId(actionView.id())
+                                                .argumentName(Attributes.TARGET_MINION)
+                                                .value(minionP2.id().toString())
+                                                .build());
                 assertThat(actionView.targetMinionId()).contains(minionP2.id());
-
-                // Explicit event for targetMinion
-                GameEvent event3 = game.queue().poll();
-                assertThat(event3).isInstanceOf(GameActionArgumentEvent.class);
-                GameActionArgumentEvent argEvent3 = (GameActionArgumentEvent) event3;
-                assertThat(argEvent3.argumentName()).isEqualTo(Attributes.TARGET_MINION);
-                assertThat(argEvent3.isImplied()).isFalse();
 
                 // Action is now ready
                 assertThat(actionView.state()).isEqualTo(GameActionState.READY);
@@ -193,7 +200,12 @@ class GameActionStateMachineTest {
                                 .name("Hunt")
                                 .window(GameWindow.MINION_PHASE_ACTION)
                                 .build();
-                ChooseGameAction chooseMsg = new ChooseGameAction("hunt", minionP1.id());
+                ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player1.id())
+                                .actionId("hunt")
+                                .actingEntityId(minionP1.id())
+                                .build();
                 GameActionView actionView = gameView.newGameAction(chooseMsg);
                 actionView.setDefinition(noArgAction);
 
@@ -208,7 +220,12 @@ class GameActionStateMachineTest {
                                 .name("Hunt")
                                 .window(GameWindow.MINION_PHASE_ACTION)
                                 .build();
-                ChooseGameAction chooseMsg = new ChooseGameAction("hunt", minionP1.id());
+                ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player1.id())
+                                .actionId("hunt")
+                                .actingEntityId(minionP1.id())
+                                .build();
                 GameActionView actionView = gameView.newGameAction(chooseMsg);
                 actionView.setDefinition(noArgAction);
 

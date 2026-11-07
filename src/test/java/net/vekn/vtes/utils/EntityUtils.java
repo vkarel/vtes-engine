@@ -24,9 +24,14 @@ public class EntityUtils {
     }
 
     public static Entity player(String name, UUID gameId) {
+        return player(name, gameId, UUID.randomUUID());
+    }
+
+    public static Entity player(String name, UUID gameId, UUID externalId) {
         return Entity.builder()
                 .type(EntityType.PLAYER)
                 .attribute(Attributes.PLAYER_NAME, name)
+                .attribute(Attributes.PLAYER_EXTERNAL_ID, externalId.toString())
                 .attribute(Attributes.OWNER, gameId.toString())
                 .attribute(Attributes.CONTROLLER, gameId.toString())
                 .build();

@@ -9,35 +9,43 @@ import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.events.GameEventHandler;
-import net.vekn.vtes.events.GameEventQueue;
 import net.vekn.vtes.exceptions.EntityException;
+import net.vekn.vtes.exceptions.GameException;
+import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.GameView;
+import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class GameTest {
     private Game game;
     private Entity gameEntity;
+    private Entity playerEntity;
+    private UUID playerExternalId;
     private Entity cardEntity;
 
     @BeforeEach
     void setUp() {
         var views = Views.instance();
         var cards = StandardCards.create();
-        var environment = new Environment(cards, views);
+        var environment = Environment.builder().cards(cards).views(views).build();
         gameEntity = EntityUtils.createTestGame();
+        playerExternalId = UUID.randomUUID();
+        playerEntity = EntityUtils.player("Alice", gameEntity.id(), playerExternalId);
         cardEntity = EntityUtils.card("100001", Region.ASH_HEAP);
 
         game = new Game.Builder()
                 .environment(environment)
                 .id(gameEntity.id())
                 .entity(gameEntity)
+                .entity(playerEntity)
                 .entity(cardEntity)
                 .build();
     }
@@ -46,8 +54,10 @@ class GameTest {
     void testGameInitialization() {
         assertThat(game.id()).isEqualTo(gameEntity.id());
         assertThat(game.cards()).isNotNull();
+        assertThat(game.input()).isNotNull();
         assertThat(game.getEntity(gameEntity.id())).isSameAs(gameEntity);
         assertThat(game.getView(gameEntity.id())).isInstanceOf(GameView.class);
+        assertThat(game.getView(playerEntity.id(), PlayerView.class).playerExternalId()).isEqualTo(playerExternalId);
         assertThat(game.getView(cardEntity.id(), CardView.class)).isNotNull();
         assertThat(game.hasDirtyEntities()).isFalse();
         assertThat(game.dirtyEntities()).isEmpty();
@@ -61,7 +71,7 @@ class GameTest {
     void shouldStreamViews() {
         assertThat(game.views())
                 .extracting(View::id)
-                .containsExactlyInAnyOrder(gameEntity.id(), cardEntity.id());
+                .containsExactlyInAnyOrder(gameEntity.id(), playerEntity.id(), cardEntity.id());
     }
 
     @Test
@@ -160,7 +170,7 @@ class GameTest {
             }
         };
         Game gameWithEvent = new Game.Builder()
-                .environment(new Environment(StandardCards.create(), Views.instance()))
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
                 .id(UUID.randomUUID())
                 .entity(gameEntity)
                 .build();
@@ -169,5 +179,76 @@ class GameTest {
 
         assertThat(gameWithEvent.queue().size()).isEqualTo(1);
         assertThat(gameWithEvent.queue().poll()).isSameAs(event);
+    }
+
+    @Test
+    void shouldAcceptValidMessageInGameInput() {
+        ChooseGameAction message = ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(playerEntity.id())
+                .actionId("hunt")
+                .build();
+
+        assertThatCode(() -> game.input().receive(playerExternalId, message))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void shouldRejectNullArgumentsInGameInput() {
+        ChooseGameAction message = ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(playerEntity.id())
+                .actionId("hunt")
+                .build();
+
+        assertThatThrownBy(() -> game.input().receive(null, message))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("PlayerExternalId is null");
+
+        assertThatThrownBy(() -> game.input().receive(playerExternalId, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("Message is null");
+    }
+
+    @Test
+    void shouldRejectMessageWithMismatchedGameId() {
+        UUID wrongGameId = UUID.randomUUID();
+        ChooseGameAction message = ChooseGameAction.builder()
+                .gameId(wrongGameId)
+                .playerId(playerEntity.id())
+                .actionId("hunt")
+                .build();
+
+        assertThatThrownBy(() -> game.input().receive(playerExternalId, message))
+                .isInstanceOf(GameException.class)
+                .hasMessageContaining("Invalid game ID");
+    }
+
+    @Test
+    void shouldRejectMessageWithUnknownPlayerExternalId() {
+        UUID unknownExternalId = UUID.randomUUID();
+        ChooseGameAction message = ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(playerEntity.id())
+                .actionId("hunt")
+                .build();
+
+        assertThatThrownBy(() -> game.input().receive(unknownExternalId, message))
+                .isInstanceOf(GameException.class)
+                .hasMessageContaining("Player not found for external ID");
+    }
+
+    @Test
+    void shouldRejectMessageWhenPlayerExternalIdDoesNotMatchMessagePlayerId() {
+        UUID wrongPlayerId = UUID.randomUUID();
+        ChooseGameAction message = ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(wrongPlayerId)
+                .actionId("hunt")
+                .build();
+
+        assertThatThrownBy(() -> game.input().receive(playerExternalId, message))
+                .isInstanceOf(GameException.class)
+                .hasMessageContaining("Player ID mismatch for external ID");
     }
 }

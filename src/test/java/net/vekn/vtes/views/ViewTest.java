@@ -38,7 +38,7 @@ class ViewTest {
     void setUp() {
         var views = Views.instance();
         var cards = StandardCards.create();
-        var environment = new Environment(cards, views);
+        var environment = Environment.builder().cards(cards).views(views).build();
 
         gameEntity = EntityUtils.createTestGame();
         playerEntity1 = EntityUtils.player("Player 1", gameEntity.id());
@@ -170,7 +170,7 @@ class ViewTest {
                 .build();
 
         Game gameWithBareCard = new Game.Builder()
-                .environment(new Environment(StandardCards.create(), Views.instance()))
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
                 .id(UUID.randomUUID())
                 .entity(EntityUtils.createTestGame())
                 .entity(bareEntity)
@@ -195,7 +195,7 @@ class ViewTest {
                 .build();
 
         Game gameWithBareCard = new Game.Builder()
-                .environment(new Environment(StandardCards.create(), Views.instance()))
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
                 .id(UUID.randomUUID())
                 .entity(EntityUtils.createTestGame())
                 .entity(bareEntity)

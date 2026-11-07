@@ -12,7 +12,7 @@ public class GameActionArgumentEvent implements GameEvent {
     public GameActionArgumentEvent(UUID gameActionId, String argumentName, Object value, boolean implied) {
         this.gameActionId = Objects.requireNonNull(gameActionId, "GameActionId is null");
         this.argumentName = Objects.requireNonNull(argumentName, "ArgumentName is null");
-        this.value = value;
+        this.value = Objects.requireNonNull(value, "Value is null");
         this.implied = implied;
     }
 

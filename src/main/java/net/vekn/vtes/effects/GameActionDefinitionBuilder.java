@@ -53,13 +53,6 @@ public class GameActionDefinitionBuilder {
         return this;
     }
 
-    public GameActionDefinitionBuilder argument(String argumentName) {
-        if (argumentName != null) {
-            this.arguments.add(GameActionArgument.of(argumentName));
-        }
-        return this;
-    }
-
     public GameActionDefinitionBuilder argument(String argumentName, Consumer<GameActionView> evaluator) {
         if (argumentName != null) {
             this.arguments.add(GameActionArgument.of(argumentName, evaluator));
@@ -77,17 +70,6 @@ public class GameActionDefinitionBuilder {
     public GameActionDefinitionBuilder arguments(GameActionArgument... arguments) {
         if (arguments != null) {
             this.arguments.addAll(Arrays.asList(arguments));
-        }
-        return this;
-    }
-
-    public GameActionDefinitionBuilder arguments(String... argumentNames) {
-        if (argumentNames != null) {
-            for (String argName : argumentNames) {
-                if (argName != null) {
-                    this.arguments.add(GameActionArgument.of(argName));
-                }
-            }
         }
         return this;
     }
