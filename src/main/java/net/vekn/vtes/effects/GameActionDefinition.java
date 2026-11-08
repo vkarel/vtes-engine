@@ -24,8 +24,4 @@ public interface GameActionDefinition {
     default boolean isApplicable(Game game, GameActionView actionView) {
         return true;
     }
-
-    default List<CardEffect> effects(Game game, GameActionView actionView) {
-        return List.of();
-    }
 }

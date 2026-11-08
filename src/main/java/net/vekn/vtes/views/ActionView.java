@@ -27,6 +27,6 @@ public class ActionView extends View {
     }
 
     @Override
-    public void recalculate() {
+    public void reconcile() {
     }
 }

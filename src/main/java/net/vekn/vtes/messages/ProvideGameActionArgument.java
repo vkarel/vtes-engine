@@ -44,6 +44,11 @@ public class ProvideGameActionArgument implements GameMessage {
         return value;
     }
 
+    @Override
+    public void handle(GameMessageHandler handler) {
+        handler.handleGameActionArgument(this);
+    }
+
     public static final class Builder extends GameMessage.Builder<Builder> {
         private UUID gameActionId;
         private String argumentName;

@@ -34,7 +34,7 @@ public interface Attributes {
     String TARGET = "target";
     String TARGET_PLAYER = "targetPlayer";
     String TARGET_MINION = "targetMinion";
-    String ACTION_NAME = "actionName";
+    String GAME_ACTION_ID = "gameActionId";
     String ACTION_STATE = "actionState";
     String CURRENT_ARGUMENT_INDEX = "currentArgumentIndex";
     String STEALTH = "stealth";

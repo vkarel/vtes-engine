@@ -108,10 +108,10 @@ class GameActionStateMachineTest {
                 player1.initialize();
                 player2.initialize();
                 player3.initialize();
-                gameView.recalculate();
-                player1.recalculate();
-                player2.recalculate();
-                player3.recalculate();
+                gameView.reconcile();
+                player1.reconcile();
+                player2.reconcile();
+                player3.reconcile();
 
                 player1.set(Attributes.PREY, player2.id());
                 player2.set(Attributes.PREY, player3.id());
@@ -133,14 +133,14 @@ class GameActionStateMachineTest {
                                 .gameId(game.id())
                                 .playerId(player1.id())
                                 .actionId("directed_assault")
-                                .actingEntityId(minionP1.id())
                                 .build();
                 GameActionView actionView = gameView.newGameAction(chooseMsg);
+                actionView.set(Attributes.ACTING_MINION, minionP1.id());
                 actionView.setDefinition(customAction);
 
                 // State machine should be in GATHERING_ARGUMENTS
                 assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
-                assertThat(actionView.actingMinionId()).contains(minionP1.id());
+                assertThat(actionView.optionalId(Attributes.ACTING_MINION)).contains(minionP1.id());
 
                 // Current expected argument is targetPlayer
                 assertThat(actionView.currentArgumentIndex()).isEqualTo(0);
@@ -171,7 +171,7 @@ class GameActionStateMachineTest {
                                                 .argumentName(Attributes.TARGET_PLAYER)
                                                 .value(player2.id().toString())
                                                 .build());
-                assertThat(actionView.targetPlayerId()).contains(player2.id());
+                assertThat(actionView.optionalId(Attributes.TARGET_PLAYER)).contains(player2.id());
 
                 // Next expected argument is targetMinion
                 assertThat(actionView.currentArgumentIndex()).isEqualTo(1);
@@ -186,7 +186,7 @@ class GameActionStateMachineTest {
                                                 .argumentName(Attributes.TARGET_MINION)
                                                 .value(minionP2.id().toString())
                                                 .build());
-                assertThat(actionView.targetMinionId()).contains(minionP2.id());
+                assertThat(actionView.optionalId(Attributes.TARGET_MINION)).contains(minionP2.id());
 
                 // Action is now ready
                 assertThat(actionView.state()).isEqualTo(GameActionState.READY);
@@ -204,14 +204,14 @@ class GameActionStateMachineTest {
                                 .gameId(game.id())
                                 .playerId(player1.id())
                                 .actionId("hunt")
-                                .actingEntityId(minionP1.id())
                                 .build();
                 GameActionView actionView = gameView.newGameAction(chooseMsg);
+                actionView.set(Attributes.ACTING_MINION, minionP1.id());
                 actionView.setDefinition(noArgAction);
 
                 assertThat(actionView.state()).isEqualTo(GameActionState.READY);
                 assertThat(actionView.isReady()).isTrue();
-                assertThat(actionView.actingMinionId()).contains(minionP1.id());
+                assertThat(actionView.optionalId(Attributes.ACTING_MINION)).contains(minionP1.id());
         }
 
         @Test
@@ -224,7 +224,6 @@ class GameActionStateMachineTest {
                                 .gameId(game.id())
                                 .playerId(player1.id())
                                 .actionId("hunt")
-                                .actingEntityId(minionP1.id())
                                 .build();
                 GameActionView actionView = gameView.newGameAction(chooseMsg);
                 actionView.setDefinition(noArgAction);

@@ -43,7 +43,7 @@ class GameWindowTest {
         player1 = game.getView(p1.id(), PlayerView.class);
         player2 = game.getView(p2.id(), PlayerView.class);
 
-        gameView.recalculate();
+        gameView.reconcile();
         gameView.randomOrder();
     }
 

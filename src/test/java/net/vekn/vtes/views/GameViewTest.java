@@ -54,10 +54,10 @@ class GameViewTest {
     }
 
     @Test
-    void shouldFetchPlayersOnRecalculate() {
+    void shouldFetchPlayersOnReconcile() {
         assertThat(gameView.players()).isNull();
 
-        gameView.recalculate();
+        gameView.reconcile();
 
         assertThat(gameView.players())
                 .hasSize(4)
@@ -72,7 +72,7 @@ class GameViewTest {
     }
 
     @Test
-    void shouldThrowWhenRandomOrderCalledBeforeRecalculate() {
+    void shouldThrowWhenRandomOrderCalledBeforeReconcile() {
         assertThatThrownBy(() -> gameView.randomOrder())
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("Players is null");
@@ -80,7 +80,7 @@ class GameViewTest {
 
     @Test
     void shouldAssignPredatorAndPreyInCircularOrderAndSetActivePlayer() {
-        gameView.recalculate();
+        gameView.reconcile();
         gameView.randomOrder();
 
         List<PlayerView> orderedPlayers = gameView.players();
@@ -115,7 +115,7 @@ class GameViewTest {
 
     @Test
     void shouldOustPlayerWhenOustedIsNotActivePlayer() {
-        gameView.recalculate();
+        gameView.reconcile();
         gameView.randomOrder();
 
         List<PlayerView> ordered = gameView.players();
@@ -148,7 +148,7 @@ class GameViewTest {
 
     @Test
     void shouldAdvanceActivePlayerWhenActivePlayerIsOusted() {
-        gameView.recalculate();
+        gameView.reconcile();
         gameView.randomOrder();
 
         List<PlayerView> ordered = gameView.players();

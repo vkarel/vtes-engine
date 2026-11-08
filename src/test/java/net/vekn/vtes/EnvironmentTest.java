@@ -1,11 +1,16 @@
 package net.vekn.vtes;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.GameActionDefinitions;
+import net.vekn.vtes.effects.GameActionDefinitionsRepository;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.GameMessage;
 import net.vekn.vtes.messages.GameOutput;
@@ -20,6 +25,8 @@ class EnvironmentTest {
     void shouldCreateEnvironmentWithOutput() {
         var cards = StandardCards.create();
         var views = Views.instance();
+        GameActionDefinition huntDef = GameActionDefinitionBuilder.create("hunt").build();
+        GameActionDefinitions defs = new GameActionDefinitionsRepository(List.of(huntDef));
 
         AtomicReference<UUID> sentPlayer = new AtomicReference<>();
         AtomicReference<GameMessage> sentMessage = new AtomicReference<>();
@@ -31,11 +38,14 @@ class EnvironmentTest {
         Environment env = Environment.builder()
                 .cards(cards)
                 .views(views)
+                .gameActionDefinitions(defs)
                 .output(output)
                 .build();
 
         assertThat(env.cards()).isSameAs(cards);
         assertThat(env.views()).isSameAs(views);
+        assertThat(env.gameActionDefinitions()).isSameAs(defs);
+        assertThat(env.gameActionDefinitions().byId("hunt")).isSameAs(huntDef);
         assertThat(env.output()).isSameAs(output);
 
         UUID playerExternalId = UUID.randomUUID();
@@ -43,7 +53,6 @@ class EnvironmentTest {
                 .gameId(UUID.randomUUID())
                 .playerId(UUID.randomUUID())
                 .actionId("hunt")
-                .actingEntityId(UUID.randomUUID())
                 .build();
 
         env.output().send(playerExternalId, msg);
@@ -60,6 +69,7 @@ class EnvironmentTest {
                 .views(views)
                 .build();
 
+        assertThat(env.gameActionDefinitions()).isNotNull();
         assertThat(env.output()).isNotNull();
 
         UUID playerExternalId = UUID.randomUUID();
@@ -67,7 +77,6 @@ class EnvironmentTest {
                 .gameId(UUID.randomUUID())
                 .playerId(UUID.randomUUID())
                 .actionId("hunt")
-                .actingEntityId(UUID.randomUUID())
                 .build();
         env.output().send(playerExternalId, msg);
     }
@@ -84,6 +93,10 @@ class EnvironmentTest {
         assertThatThrownBy(() -> Environment.builder().cards(cards).build())
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("Views is null");
+
+        assertThatThrownBy(() -> Environment.builder().gameActionDefinitions(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("GameActionDefinitions is null");
 
         assertThatThrownBy(() -> Environment.builder().output(null))
                 .isInstanceOf(NullPointerException.class)

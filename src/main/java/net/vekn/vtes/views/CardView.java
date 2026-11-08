@@ -71,7 +71,7 @@ public class CardView extends View {
     }
 
     @Override
-    public void recalculate() {
+    public void reconcile() {
 
     }
 }

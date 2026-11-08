@@ -62,6 +62,6 @@ public class PermanentView extends View {
     }
 
     @Override
-    public void recalculate() {
+    public void reconcile() {
     }
 }

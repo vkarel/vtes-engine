@@ -1,42 +1,56 @@
 package net.vekn.vtes.views;
 
-import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.effects.CardEffect;
 import net.vekn.vtes.effects.GameActionArgument;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.events.GameActionArgumentEvent;
+import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.messages.ProvideGameActionArgument;
+import net.vekn.vtes.model.Entity;
 
 public class GameActionView extends View {
-    private final List<CardEffect> effects = new ArrayList<>();
     private GameActionDefinition definition;
 
     public GameActionView(Game game, UUID entityId) {
         super(game, entityId);
     }
 
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    public static Builder builder(Game game) {
+        return new Builder().game(game);
+    }
+
     public GameActionDefinition definition() {
+        if (definition == null) {
+            throw new EntityException(game().id(), id(), "GameActionDefinition is missing");
+        }
         return definition;
     }
 
     public void setDefinition(GameActionDefinition definition) {
-        this.definition = definition;
-        if (definition != null) {
-            setActionName(definition.id());
-            if (state() == GameActionState.INITIALIZING) {
-                setState(GameActionState.GATHERING_ARGUMENTS);
-            }
-            advanceStateMachine();
+        if (definition == null) {
+            throw new EntityException(game().id(), id(), "GameActionDefinition is missing");
         }
+        this.definition = definition;
+        set(Attributes.GAME_ACTION_ID, definition.id());
+        if (state() == GameActionState.INITIALIZING) {
+            setState(GameActionState.GATHERING_ARGUMENTS);
+        }
+        advanceStateMachine();
     }
 
     public GameActionState state() {
@@ -53,12 +67,13 @@ public class GameActionView extends View {
     }
 
     public Optional<GameActionArgument> currentArgument() {
-        if (definition == null || state() != GameActionState.GATHERING_ARGUMENTS) {
+        if (state() != GameActionState.GATHERING_ARGUMENTS) {
             return Optional.empty();
         }
+        GameActionDefinition def = definition();
         int idx = currentArgumentIndex();
-        if (idx >= 0 && idx < definition.arguments().size()) {
-            return Optional.of(definition.arguments().get(idx));
+        if (idx >= 0 && idx < def.arguments().size()) {
+            return Optional.of(def.arguments().get(idx));
         }
         return Optional.empty();
     }
@@ -68,14 +83,15 @@ public class GameActionView extends View {
     }
 
     public List<GameActionArgument> remainingArguments() {
-        if (definition == null || state() != GameActionState.GATHERING_ARGUMENTS) {
+        if (state() != GameActionState.GATHERING_ARGUMENTS) {
             return List.of();
         }
+        GameActionDefinition def = definition();
         int idx = currentArgumentIndex();
-        if (idx >= definition.arguments().size()) {
+        if (idx >= def.arguments().size()) {
             return List.of();
         }
-        return Collections.unmodifiableList(definition.arguments().subList(idx, definition.arguments().size()));
+        return Collections.unmodifiableList(def.arguments().subList(idx, def.arguments().size()));
     }
 
     public List<String> remainingArgumentNames() {
@@ -116,10 +132,10 @@ public class GameActionView extends View {
     }
 
     public void advanceStateMachine() {
-        if (definition == null || state() != GameActionState.GATHERING_ARGUMENTS) {
+        if (state() != GameActionState.GATHERING_ARGUMENTS) {
             return;
         }
-        if (currentArgumentIndex() >= definition.arguments().size()) {
+        if (currentArgumentIndex() >= definition().arguments().size()) {
             setState(GameActionState.READY);
         } else {
             evaluateCurrentArgument();
@@ -140,41 +156,6 @@ public class GameActionView extends View {
         return game().getView(controllerId());
     }
 
-    public List<CardEffect> effects() {
-        return Collections.unmodifiableList(effects);
-    }
-
-    public void addEffect(CardEffect effect) {
-        if (effect != null) {
-            effects.add(effect);
-            evaluateEffects();
-        }
-    }
-
-    public void addEffects(List<CardEffect> newEffects) {
-        if (newEffects != null && !newEffects.isEmpty()) {
-            effects.addAll(newEffects);
-            evaluateEffects();
-        }
-    }
-
-    public void evaluateEffects() {
-        for (CardEffect effect : effects) {
-            if (effect.isApplicable(game(), this)) {
-                effect.evaluate(game(), this);
-            }
-        }
-    }
-
-    public void applyEffects() {
-        for (CardEffect effect : effects) {
-            if (effect.isApplicable(game(), this)) {
-                effect.apply(game(), this);
-            }
-        }
-        setState(GameActionState.RESOLVED);
-    }
-
     public GameActionView parent() {
         return optionalId(Attributes.PARENT)
                 .map(id -> game().getView(id, GameActionView.class))
@@ -188,165 +169,119 @@ public class GameActionView extends View {
         }
     }
 
-    public Optional<UUID> actingMinionId() {
-        return optionalId(Attributes.ACTING_MINION);
-    }
-
-    public MinionView actingMinion() {
-        return actingMinionId()
-                .map(id -> game().getView(id, MinionView.class))
-                .orElse(null);
-    }
-
-    public void setActingMinion(UUID minionId) {
-        set(Attributes.ACTING_MINION, minionId);
-        if (minionId != null) {
-            game().queue().push(new GameActionArgumentEvent(id(), Attributes.ACTING_MINION, minionId, true));
-        }
-    }
-
-    public void setActingMinion(MinionView minion) {
-        setActingMinion(minion != null ? minion.id() : null);
-    }
-
-    public Optional<UUID> targetPlayerId() {
-        return optionalId(Attributes.TARGET_PLAYER);
-    }
-
-    public PlayerView targetPlayer() {
-        return targetPlayerId()
-                .map(id -> game().getView(id, PlayerView.class))
-                .orElse(null);
-    }
-
-    public void setTargetPlayer(UUID playerId) {
-        set(Attributes.TARGET_PLAYER, playerId);
-    }
-
-    public void setTargetPlayer(PlayerView player) {
-        setTargetPlayer(player != null ? player.id() : null);
-    }
-
-    public Optional<UUID> targetMinionId() {
-        return optionalId(Attributes.TARGET_MINION);
-    }
-
-    public MinionView targetMinion() {
-        return targetMinionId()
-                .map(id -> game().getView(id, MinionView.class))
-                .orElse(null);
-    }
-
-    public void setTargetMinion(UUID minionId) {
-        set(Attributes.TARGET_MINION, minionId);
-    }
-
-    public void setTargetMinion(MinionView minion) {
-        setTargetMinion(minion != null ? minion.id() : null);
-    }
-
-    public String actionName() {
-        return optionalString(Attributes.ACTION_NAME).orElse("");
-    }
-
-    public void setActionName(String name) {
-        set(Attributes.ACTION_NAME, name);
-    }
-
-    public int stealth() {
-        return optionalInteger(Attributes.STEALTH, 0);
-    }
-
-    public void setStealth(int value) {
-        set(Attributes.STEALTH, value);
-    }
-
-    public void modifyStealth(int delta) {
-        setStealth(stealth() + delta);
-    }
-
-    public void addStealth(int delta) {
-        modifyStealth(delta);
-    }
-
-    public int intercept() {
-        return optionalInteger(Attributes.INTERCEPT, 0);
-    }
-
-    public void setIntercept(int value) {
-        set(Attributes.INTERCEPT, value);
-    }
-
-    public void modifyIntercept(int delta) {
-        setIntercept(intercept() + delta);
-    }
-
-    public void addIntercept(int delta) {
-        modifyIntercept(delta);
-    }
-
-    public int bleedAmount() {
-        return optionalInteger(Attributes.BLEED_AMOUNT, 0);
-    }
-
-    public void setBleedAmount(int value) {
-        set(Attributes.BLEED_AMOUNT, value);
-    }
-
-    public void modifyBleedAmount(int delta) {
-        setBleedAmount(bleedAmount() + delta);
-    }
-
-    public void addBleedAmount(int delta) {
-        modifyBleedAmount(delta);
-    }
-
-    public int bloodCost() {
-        return optionalInteger(Attributes.BLOOD_COST, 0);
-    }
-
-    public void setBloodCost(int value) {
-        set(Attributes.BLOOD_COST, value);
-    }
-
-    public int poolCost() {
-        return optionalInteger(Attributes.POOL_COST, 0);
-    }
-
-    public void setPoolCost(int value) {
-        set(Attributes.POOL_COST, value);
-    }
-
-    public int damageAmount() {
-        return optionalInteger(Attributes.DAMAGE, 0);
-    }
-
-    public int damage() {
-        return damageAmount();
-    }
-
-    public void setDamageAmount(int value) {
-        set(Attributes.DAMAGE, value);
-    }
-
-    public void setDamage(int value) {
-        setDamageAmount(value);
-    }
-
-    public void modifyDamageAmount(int delta) {
-        setDamageAmount(damageAmount() + delta);
-    }
-
-    public void addDamage(int delta) {
-        modifyDamageAmount(delta);
-    }
-
     @Override
-    public void recalculate() {
+    public void reconcile() {
+        String gameActionId = mandatoryString(Attributes.GAME_ACTION_ID);
+        try {
+            this.definition = game().gameActionDefinitions().byId(gameActionId);
+        } catch (NoSuchElementException e) {
+            throw new EntityException(game().id(), id(),
+                    "GameActionDefinition '" + gameActionId + "' not found", e);
+        }
     }
 
     @Override
     protected boolean typeAssert() {
         return getEntity().type().equals(EntityType.GAME_ACTION);
+    }
+
+    public static final class Builder {
+        private Game game;
+        private UUID id;
+        private UUID ownerId;
+        private UUID controllerId;
+        private UUID parentId;
+        private GameActionDefinition definition;
+        private String gameActionId;
+        private final Map<String, String> attributes = new HashMap<>();
+
+        public Builder() {
+        }
+
+        public Builder game(Game game) {
+            this.game = Objects.requireNonNull(game, "Game is null");
+            return this;
+        }
+
+        public Builder id(UUID id) {
+            this.id = Objects.requireNonNull(id, "ID is null");
+            return this;
+        }
+
+        public Builder ownerId(UUID ownerId) {
+            this.ownerId = Objects.requireNonNull(ownerId, "OwnerId is null");
+            return this;
+        }
+
+        public Builder controllerId(UUID controllerId) {
+            this.controllerId = Objects.requireNonNull(controllerId, "ControllerId is null");
+            return this;
+        }
+
+        public Builder parentId(UUID parentId) {
+            this.parentId = parentId;
+            return this;
+        }
+
+        public Builder definition(GameActionDefinition definition) {
+            this.definition = Objects.requireNonNull(definition, "GameActionDefinition is null");
+            this.gameActionId = definition.id();
+            return this;
+        }
+
+        public Builder gameActionId(String gameActionId) {
+            this.gameActionId = Objects.requireNonNull(gameActionId, "GameActionId is null");
+            return this;
+        }
+
+        public Builder attribute(String name, Object value) {
+            Objects.requireNonNull(name, "Attribute name is null");
+            Objects.requireNonNull(value, "Attribute value is null");
+            this.attributes.put(name, value.toString());
+            return this;
+        }
+
+        public GameActionView build() {
+            if (game == null) {
+                throw new IllegalStateException("Game is null");
+            }
+            UUID entityId = id != null ? id : UUID.randomUUID();
+            GameActionDefinition resolvedDef = definition;
+            if (resolvedDef == null) {
+                if (gameActionId == null || gameActionId.isEmpty()) {
+                    throw new EntityException(game.id(), entityId, "GameActionDefinition is missing");
+                }
+                try {
+                    resolvedDef = game.gameActionDefinitions().byId(gameActionId);
+                } catch (NoSuchElementException e) {
+                    throw new EntityException(game.id(), entityId,
+                            "GameActionDefinition '" + gameActionId + "' not found", e);
+                }
+            }
+
+            UUID resolvedOwner = ownerId != null ? ownerId : (controllerId != null ? controllerId : game.id());
+            UUID resolvedController = controllerId != null ? controllerId : resolvedOwner;
+
+            Entity.Builder entityBuilder = Entity.builder()
+                    .id(entityId)
+                    .type(EntityType.GAME_ACTION)
+                    .attributes(attributes)
+                    .attribute(Attributes.OWNER, resolvedOwner)
+                    .attribute(Attributes.CONTROLLER, resolvedController)
+                    .attribute(Attributes.GAME_ACTION_ID, resolvedDef.id())
+                    .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                    .attribute(Attributes.CURRENT_ARGUMENT_INDEX, "0");
+
+            if (parentId != null) {
+                entityBuilder.attribute(Attributes.PARENT, parentId.toString());
+            }
+
+            Entity entity = entityBuilder.build();
+            game.registerEntity(entity);
+
+            GameActionView view = game.getView(entityId, GameActionView.class);
+            view.setDefinition(resolvedDef);
+            return view;
+        }
     }
 }

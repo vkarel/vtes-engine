@@ -257,10 +257,10 @@ class ViewTest {
     }
 
     @Test
-    void shouldAllowCallingRecalculate() {
-        cardView.recalculate();
-        playerView1.recalculate();
-        gameView.recalculate();
+    void shouldAllowCallingReconcile() {
+        cardView.reconcile();
+        playerView1.reconcile();
+        gameView.reconcile();
     }
 
     @Test

@@ -84,22 +84,16 @@ public class GameView extends View {
         Objects.requireNonNull(message, "Message is null");
 
         UUID actionEntityId = UUID.randomUUID();
-        UUID controllerId = message.actingEntityId() != null
-                ? game().getView(message.actingEntityId()).controllerId()
-                : activePlayerId();
+        UUID controllerId = message.playerId();
 
         Entity.Builder builder = Entity.builder()
                 .id(actionEntityId)
                 .type(EntityType.GAME_ACTION)
                 .attribute(Attributes.OWNER, controllerId)
                 .attribute(Attributes.CONTROLLER, controllerId)
-                .attribute(Attributes.ACTION_NAME, message.actionId())
+                .attribute(Attributes.GAME_ACTION_ID, message.actionId())
                 .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
                 .attribute(Attributes.CURRENT_ARGUMENT_INDEX, "0");
-
-        if (message.actingEntityId() != null) {
-            builder.attribute(Attributes.ACTING_MINION, message.actingEntityId().toString());
-        }
 
         optionalId(Attributes.GAME_ACTION).ifPresent(parentActionId -> {
             builder.attribute(Attributes.PARENT, parentActionId.toString());
@@ -138,7 +132,7 @@ public class GameView extends View {
     }
 
     @Override
-    public void recalculate() {
+    public void reconcile() {
         this.players = new ArrayList<>(fetchPlayers());
     }
 

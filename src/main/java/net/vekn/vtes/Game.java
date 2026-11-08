@@ -10,16 +10,14 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import net.vekn.vtes.cards.Cards;
-import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.exceptions.EntityException;
-import net.vekn.vtes.exceptions.GameException;
 import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.events.GameEventQueue;
 import net.vekn.vtes.messages.GameInput;
-import net.vekn.vtes.messages.GameMessage;
+import net.vekn.vtes.messages.GameMessageHandler;
 import net.vekn.vtes.model.Entity;
-import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 
 public class Game {
@@ -40,24 +38,7 @@ public class Game {
         this.dirtyEntities = new HashSet<>();
         this.events = new GameEventQueue();
         this.handler = new GameEventHandler(this);
-        this.input = this::receiveMessage;
-    }
-
-    private void receiveMessage(UUID playerExternalId, GameMessage message) {
-        Objects.requireNonNull(playerExternalId, "PlayerExternalId is null");
-        Objects.requireNonNull(message, "Message is null");
-        if (!id.equals(message.gameId())) {
-            throw new GameException(id, "Invalid game ID: " + message.gameId());
-        }
-        PlayerView player = views.values().stream()
-                .filter(view -> view.type().equals(EntityType.PLAYER))
-                .map(view -> view.as(PlayerView.class))
-                .filter(p -> playerExternalId.equals(p.playerExternalId()))
-                .findFirst()
-                .orElseThrow(() -> new GameException(id, "Player not found for external ID: " + playerExternalId));
-        if (!player.id().equals(message.playerId())) {
-            throw new GameException(id, "Player ID mismatch for external ID: " + playerExternalId);
-        }
+        this.input = new GameMessageHandler(this);
     }
 
     private Map<UUID, View> constructViews(Map<UUID, Entity> entities) {
@@ -86,6 +67,10 @@ public class Game {
 
     public Cards cards() {
         return environment.cards();
+    }
+
+    public GameActionDefinitions gameActionDefinitions() {
+        return environment.gameActionDefinitions();
     }
 
     public View getView(UUID entityId) {

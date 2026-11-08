@@ -26,6 +26,6 @@ public class UncontrolledView extends View {
     }
 
     @Override
-    public void recalculate() {
+    public void reconcile() {
     }
 }

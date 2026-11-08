@@ -16,6 +16,8 @@ public interface GameMessage {
 
     UUID playerId();
 
+    void handle(GameMessageHandler handler);
+
     abstract class Builder<B extends Builder<B>> {
         private UUID gameId;
         private UUID playerId;

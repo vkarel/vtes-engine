@@ -1,6 +1,5 @@
 package net.vekn.vtes.messages;
 
-import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -118,24 +117,16 @@ class ProvideGameActionArgumentTest {
     void shouldBuildChooseGameActionViaCrtpBuilder() {
         UUID gameId = UUID.randomUUID();
         UUID playerId = UUID.randomUUID();
-        UUID actingId = UUID.randomUUID();
 
         ChooseGameAction message = ChooseGameAction.builder()
                 .gameId(gameId)
                 .playerId(playerId)
                 .actionId("bleed")
-                .actingEntityId(actingId)
-                .argument("stealth", 1)
-                .arguments(Map.of("targetPlayer", "p2"))
                 .build();
 
         assertThat(message.gameId()).isEqualTo(gameId);
         assertThat(message.playerId()).isEqualTo(playerId);
         assertThat(message.actionId()).isEqualTo("bleed");
-        assertThat(message.actingEntityId()).isEqualTo(actingId);
-        assertThat(message.arguments())
-                .containsEntry("stealth", 1)
-                .containsEntry("targetPlayer", "p2");
     }
 
     @Test
@@ -143,13 +134,5 @@ class ProvideGameActionArgumentTest {
         assertThatThrownBy(() -> ChooseGameAction.builder().actionId(null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("ActionId is null");
-
-        assertThatThrownBy(() -> ChooseGameAction.builder().argument(null, "val"))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessageContaining("Argument name is null");
-
-        assertThatThrownBy(() -> ChooseGameAction.builder().argument("name", null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessageContaining("Argument value is null");
     }
 }

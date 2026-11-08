@@ -1,8 +1,10 @@
 package net.vekn.vtes.effects;
 
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,8 +13,10 @@ import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.Attributes;
@@ -23,6 +27,7 @@ import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.Views;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class GameActionDefinitionTest {
     private Game game;
@@ -94,9 +99,9 @@ class GameActionDefinitionTest {
         minion2 = game.getView(m2Id, MinionView.class);
         actionView = game.getView(actionId, GameActionView.class);
 
-        gameView.recalculate();
-        player1.recalculate();
-        player2.recalculate();
+        gameView.reconcile();
+        player1.reconcile();
+        player2.reconcile();
         gameView.setActivePlayer(player1.id());
     }
 
@@ -106,7 +111,10 @@ class GameActionDefinitionTest {
                 .name("Bleed")
                 .window(GameWindow.MINION_PHASE_ACTION)
                 .argument(Attributes.TARGET_PLAYER, view -> {})
-                .applicable((g, act) -> act.actingMinion() != null && !Boolean.parseBoolean(act.actingMinion().get(Attributes.LOCKED)))
+                .applicable((g, act) -> act.optionalId(Attributes.ACTING_MINION)
+                        .map(id -> g.getView(id, MinionView.class))
+                        .map(m -> !m.isLocked())
+                        .orElse(false))
                 .build();
 
         assertThat(def.id()).isEqualTo("bleed_action");
@@ -114,10 +122,10 @@ class GameActionDefinitionTest {
         assertThat(def.window()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
         assertThat(def.arguments()).extracting(GameActionArgument::name).containsExactly(Attributes.TARGET_PLAYER);
 
-        actionView.setActingMinion(minion1);
+        actionView.set(Attributes.ACTING_MINION, minion1.id());
         assertThat(def.isApplicable(game, actionView)).isTrue();
 
-        actionView.setActingMinion(minion2); // minion2 is locked
+        actionView.set(Attributes.ACTING_MINION, minion2.id()); // minion2 is locked
         assertThat(def.isApplicable(game, actionView)).isFalse();
     }
 
@@ -135,38 +143,7 @@ class GameActionDefinitionTest {
     }
 
     @Test
-    void shouldManipulateGameActionViewAttributesAndLinks() {
-        actionView.setActingMinion(minion1);
-        actionView.setTargetPlayer(player2.id());
-        actionView.setTargetMinion(minion2.id());
-        actionView.setActionName("Direct Bleed");
-
-        assertThat(actionView.actingMinionId()).contains(minion1.id());
-        assertThat(actionView.actingMinion()).isSameAs(minion1);
-        assertThat(actionView.targetPlayerId()).contains(player2.id());
-        assertThat(actionView.targetPlayer()).isSameAs(player2);
-        assertThat(actionView.targetMinionId()).contains(minion2.id());
-        assertThat(actionView.targetMinion()).isSameAs(minion2);
-        assertThat(actionView.actionName()).contains("Direct Bleed");
-
-        // Stealth, intercept, bleed and damage modifiers
-        actionView.setStealth(1);
-        actionView.addStealth(2);
-        assertThat(actionView.stealth()).isEqualTo(3);
-
-        actionView.setIntercept(0);
-        actionView.addIntercept(1);
-        assertThat(actionView.intercept()).isEqualTo(1);
-
-        actionView.setBleedAmount(1);
-        actionView.addBleedAmount(2);
-        assertThat(actionView.bleedAmount()).isEqualTo(3);
-
-        actionView.setDamage(2);
-        actionView.addDamage(1);
-        assertThat(actionView.damage()).isEqualTo(3);
-
-        // Parent action link
+    void shouldLinkParentGameAction() {
         UUID parentId = UUID.randomUUID();
         Entity parentEntity = Entity.builder()
                 .id(parentId)
@@ -179,5 +156,105 @@ class GameActionDefinitionTest {
         actionView.setParent(parentId);
         assertThat(actionView.parent()).isNotNull();
         assertThat(actionView.parent().id()).isEqualTo(parentId);
+    }
+
+    @Test
+    void shouldReconcileDefinitionFromRepositoryWithoutAlteringState() {
+        GameActionDefinition bleedDef = GameActionDefinitionBuilder.create("bleed_action")
+                .name("Bleed")
+                .build();
+        GameActionDefinitionsRepository repository = new GameActionDefinitionsRepository(Map.of("bleed_action", bleedDef));
+
+        assertThat(repository.byId("bleed_action")).isSameAs(bleedDef);
+        assertThatThrownBy(() -> repository.byId("unknown_action"))
+                .isInstanceOf(NoSuchElementException.class)
+                .hasMessage("GameActionDefinition 'unknown_action' not defined");
+
+        Environment env = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .gameActionDefinitions(repository)
+                .build();
+
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        UUID actionEntityId = UUID.randomUUID();
+        Entity serializedActionEntity = Entity.builder()
+                .id(actionEntityId)
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, gameId.toString())
+                .attribute(Attributes.CONTROLLER, gameId.toString())
+                .attribute(Attributes.GAME_ACTION_ID, "bleed_action")
+                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING.name())
+                .build();
+
+        Game gameWithAction = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(serializedActionEntity)
+                .build();
+
+        GameActionView restoredView = gameWithAction.getView(actionEntityId, GameActionView.class);
+        assertThatThrownBy(restoredView::definition)
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("GameActionDefinition is missing");
+        assertThat(restoredView.state()).isEqualTo(GameActionState.INITIALIZING);
+
+        restoredView.reconcile();
+
+        assertThat(restoredView.definition()).isSameAs(bleedDef);
+        assertThat(restoredView.state()).isEqualTo(GameActionState.INITIALIZING);
+    }
+
+    @Test
+    void shouldBuildGameActionViewViaBuilderAndThrowWhenDefinitionIsMissing() {
+        GameActionDefinition bleedDef = GameActionDefinitionBuilder.create("bleed_action")
+                .name("Bleed")
+                .build();
+        GameActionDefinitionsRepository repository = new GameActionDefinitionsRepository(Map.of("bleed_action", bleedDef));
+
+        Environment env = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .gameActionDefinitions(repository)
+                .build();
+
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Game gameWithDefs = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .build();
+
+        GameActionView builtView = GameActionView.builder(gameWithDefs)
+                .gameActionId("bleed_action")
+                .ownerId(gameId)
+                .controllerId(gameId)
+                .build();
+
+        assertThat(builtView.definition()).isSameAs(bleedDef);
+        assertThat(builtView.get(Attributes.GAME_ACTION_ID)).isEqualTo("bleed_action");
+
+        assertThatThrownBy(() -> GameActionView.builder(gameWithDefs).build())
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("GameActionDefinition is missing");
+
+        assertThatThrownBy(() -> GameActionView.builder(gameWithDefs).gameActionId("missing_id").build())
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("GameActionDefinition 'missing_id' not found");
+
+        Entity entityWithoutActionId = Entity.builder()
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, gameId.toString())
+                .attribute(Attributes.CONTROLLER, gameId.toString())
+                .build();
+        gameWithDefs.registerEntity(entityWithoutActionId);
+        GameActionView viewWithoutActionId = gameWithDefs.getView(entityWithoutActionId.id(), GameActionView.class);
+
+        assertThatThrownBy(viewWithoutActionId::reconcile)
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Conversion failed for attribute 'gameActionId'");
     }
 }

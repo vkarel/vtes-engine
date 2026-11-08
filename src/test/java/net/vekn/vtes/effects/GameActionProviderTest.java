@@ -66,11 +66,6 @@ class GameActionProviderTest {
                 public boolean isApplicable(Game game, GameActionView actionView) {
                         return true;
                 }
-
-                @Override
-                public List<CardEffect> effects(Game game, GameActionView actionView) {
-                        return List.of();
-                }
         }
 
         @BeforeEach
@@ -177,8 +172,8 @@ class GameActionProviderTest {
                 minion2 = game.getView(m2Id, MinionView.class);
                 equipView = game.getView(equipId, PermanentView.class);
 
-                gameView.recalculate();
-                player1.recalculate();
+                gameView.reconcile();
+                player1.reconcile();
                 gameView.setActivePlayer(player1.id());
         }
 

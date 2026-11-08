@@ -123,7 +123,7 @@ public class PlayerView extends View {
     }
 
     public void initialize() {
-        recalculate();
+        reconcile();
         // shuffle cards before the game starts
         shuffle(crypt);
         shuffle(library);
@@ -155,7 +155,7 @@ public class PlayerView extends View {
     }
 
     @Override
-    public void recalculate() {
+    public void reconcile() {
         hand = fetchHand();
         library = fetchLibrary();
         ashHeap = fetchAshHeap();

@@ -211,5 +211,5 @@ public abstract class View implements AttributeProvider {
 
     protected abstract boolean typeAssert();
 
-    public abstract void recalculate();
+    public abstract void reconcile();
 }

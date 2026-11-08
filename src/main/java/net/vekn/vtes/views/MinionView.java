@@ -77,6 +77,6 @@ public class MinionView extends View {
     }
 
     @Override
-    public void recalculate() {
+    public void reconcile() {
     }
 }
