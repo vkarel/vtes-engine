@@ -11,6 +11,7 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 
@@ -48,6 +49,15 @@ public class GameView extends View {
         set(Attributes.ACTIVE_PLAYER, playerId);
     }
 
+    public Phase phase() {
+        return optionalEnum(Attributes.PHASE, Phase.class, Phase.UNLOCK);
+    }
+
+    public void setPhase(Phase phase) {
+        Objects.requireNonNull(phase, "Phase is null");
+        set(Attributes.PHASE, phase);
+    }
+
     public GameWindow currentWindow() {
         return optionalEnum(Attributes.GAME_WINDOW, GameWindow.class, GameWindow.UNLOCK_PHASE);
     }
@@ -58,21 +68,20 @@ public class GameView extends View {
     }
 
     public void nextPhase() {
-        GameWindow current = currentWindow();
+        Phase current = phase();
         switch (current) {
-            case UNLOCK_PHASE -> setWindow(GameWindow.MASTER_PHASE);
-            case MASTER_PHASE -> setWindow(GameWindow.MINION_PHASE_ACTION);
-            case MINION_PHASE_ACTION -> setWindow(GameWindow.INFLUENCE_PHASE);
-            case INFLUENCE_PHASE -> setWindow(GameWindow.DISCARD_PHASE);
-            case DISCARD_PHASE -> nextTurn();
-            default -> setWindow(GameWindow.MINION_PHASE_ACTION);
+            case UNLOCK -> setPhase(Phase.MASTER);
+            case MASTER -> setPhase(Phase.MINION);
+            case MINION -> setPhase(Phase.INFLUENCE);
+            case INFLUENCE -> setPhase(Phase.DISCARD);
+            case DISCARD -> nextTurn();
         }
     }
 
     public void nextTurn() {
         PlayerView active = activePlayer();
         set(Attributes.ACTIVE_PLAYER, active.preyId());
-        setWindow(GameWindow.UNLOCK_PHASE);
+        setPhase(Phase.UNLOCK);
     }
 
     @Override

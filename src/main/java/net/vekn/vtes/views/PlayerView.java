@@ -4,16 +4,22 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
 import com.google.common.base.Predicate;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.decks.Deck;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.exceptions.EntityException;
+import net.vekn.vtes.model.Entity;
 
 public class PlayerView extends View {
     private List<CardView> hand;
@@ -127,10 +133,43 @@ public class PlayerView extends View {
         // shuffle cards before the game starts
         shuffle(crypt);
         shuffle(library);
+        reconcile();
 
         // set initial values
         set(Attributes.VICTORY_POINTS, 0);
         set(Attributes.POOL, 30);
+    }
+
+    public void initialize(Deck deck) {
+        Objects.requireNonNull(deck, "Deck is null");
+        if (!game().deckValidator().validate(deck, game().cards())) {
+            throw new EntityException(game().id(), id(), "Invalid deck");
+        }
+
+        int cryptIndex = 0;
+        int libraryIndex = 0;
+        for (Map.Entry<String, Integer> entry : deck.cards().entrySet()) {
+            String cardId = entry.getKey();
+            int count = entry.getValue();
+            Card card = game().cards().byId(cardId);
+            boolean isCrypt = card.isCrypt();
+            Region region = isCrypt ? Region.CRYPT : Region.LIBRARY;
+
+            for (int i = 0; i < count; i++) {
+                int index = isCrypt ? cryptIndex++ : libraryIndex++;
+                Entity cardEntity = Entity.builder()
+                        .type(EntityType.CARD)
+                        .attribute(Attributes.OWNER, id())
+                        .attribute(Attributes.CONTROLLER, id())
+                        .attribute(Attributes.CARD_ID, cardId)
+                        .attribute(Attributes.REGION, region)
+                        .attribute(Attributes.INDEX, index)
+                        .build();
+                game().registerEntity(cardEntity);
+            }
+        }
+
+        initialize();
     }
 
     public List<GameActionDefinition> availableActions() {

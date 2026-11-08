@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 
@@ -190,5 +191,63 @@ class GameViewTest {
 
         // Active player advances to prey (which is Player 1)
         assertThat(gameView.activePlayerId()).isEqualTo(player1.id());
+    }
+
+    @Test
+    void shouldDefaultToUnlockPhase() {
+        assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
+    }
+
+    @Test
+    void shouldSetAndRetrievePhase() {
+        gameView.setPhase(Phase.MASTER);
+        assertThat(gameView.phase()).isEqualTo(Phase.MASTER);
+
+        gameView.setPhase(Phase.MINION);
+        assertThat(gameView.phase()).isEqualTo(Phase.MINION);
+
+        assertThatThrownBy(() -> gameView.setPhase(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("Phase is null");
+    }
+
+    @Test
+    void shouldProgressThroughPlayerTurnPhasesAndAdvanceActivePlayerToPrey() {
+        gameView.reconcile();
+        gameView.randomOrder();
+
+        PlayerView firstActive = gameView.activePlayer();
+        PlayerView secondActive = firstActive.prey();
+        PlayerView thirdActive = secondActive.prey();
+
+        assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
+
+        // First player's turn phases: UNLOCK -> MASTER -> MINION -> INFLUENCE -> DISCARD
+        gameView.nextPhase();
+        assertThat(gameView.phase()).isEqualTo(Phase.MASTER);
+        assertThat(gameView.activePlayer()).isSameAs(firstActive);
+
+        gameView.nextPhase();
+        assertThat(gameView.phase()).isEqualTo(Phase.MINION);
+        assertThat(gameView.activePlayer()).isSameAs(firstActive);
+
+        gameView.nextPhase();
+        assertThat(gameView.phase()).isEqualTo(Phase.INFLUENCE);
+        assertThat(gameView.activePlayer()).isSameAs(firstActive);
+
+        gameView.nextPhase();
+        assertThat(gameView.phase()).isEqualTo(Phase.DISCARD);
+        assertThat(gameView.activePlayer()).isSameAs(firstActive);
+
+        // Ending DISCARD phase ends the player's turn: prey becomes active player at UNLOCK phase
+        gameView.nextPhase();
+        assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
+        assertThat(gameView.activePlayer()).isSameAs(secondActive);
+
+        // Explicit nextTurn() also advances active player to prey and resets phase to UNLOCK
+        gameView.setPhase(Phase.MINION);
+        gameView.nextTurn();
+        assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
+        assertThat(gameView.activePlayer()).isSameAs(thirdActive);
     }
 }

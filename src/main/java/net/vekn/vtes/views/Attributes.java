@@ -25,6 +25,7 @@ public interface Attributes {
     // Game
     String ROUND = "ROUND";
     String ACTIVE_PLAYER = "activePlayer";
+    String PHASE = "phase";
     String GAME_WINDOW = "gameWindow";
     String GAME_ACTION = "gameAction";
 

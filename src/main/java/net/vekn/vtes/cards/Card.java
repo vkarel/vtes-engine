@@ -22,10 +22,20 @@ public interface Card extends AttributeProvider {
     String POOL_COST = "poolCost";
     String CONVICTION_COST = "convictionCost";
     String BURN_OPTION = "burnOption";
+    String BANNED = "banned";
 
     String id();
 
     String name();
+
+    default boolean isBanned() {
+        return Boolean.parseBoolean(get(BANNED));
+    }
+
+    default boolean isCrypt() {
+        String type = get(TYPE);
+        return "Vampire".equals(type) || "Imbued".equals(type) || get(GROUP) != null;
+    }
 
     default List<GameActionProvider> actionProviders() {
         return List.of();

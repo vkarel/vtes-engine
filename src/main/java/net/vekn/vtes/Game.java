@@ -15,6 +15,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 
 import net.vekn.vtes.cards.Cards;
+import net.vekn.vtes.decks.DeckValidator;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.events.GameEvent;
@@ -80,6 +81,10 @@ public class Game implements EntitiesProvider {
 
     public GameActionDefinitions gameActionDefinitions() {
         return environment.gameActionDefinitions();
+    }
+
+    public DeckValidator deckValidator() {
+        return environment.deckValidator();
     }
 
     public View getView(UUID entityId) {

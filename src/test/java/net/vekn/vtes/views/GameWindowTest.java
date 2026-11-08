@@ -9,6 +9,7 @@ import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 
@@ -66,24 +67,24 @@ class GameWindowTest {
 
     @Test
     void shouldProgressPhasesInStandardOrder() {
-        gameView.setWindow(GameWindow.UNLOCK_PHASE);
+        gameView.setPhase(Phase.UNLOCK);
 
         gameView.nextPhase();
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MASTER_PHASE);
+        assertThat(gameView.phase()).isEqualTo(Phase.MASTER);
 
         gameView.nextPhase();
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
+        assertThat(gameView.phase()).isEqualTo(Phase.MINION);
 
         gameView.nextPhase();
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.INFLUENCE_PHASE);
+        assertThat(gameView.phase()).isEqualTo(Phase.INFLUENCE);
 
         gameView.nextPhase();
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.DISCARD_PHASE);
+        assertThat(gameView.phase()).isEqualTo(Phase.DISCARD);
 
         UUID initialActive = gameView.activePlayerId();
         gameView.nextPhase(); // From discard phase -> next turn
 
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.UNLOCK_PHASE);
+        assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
         assertThat(gameView.activePlayerId()).isNotEqualTo(initialActive);
     }
 
@@ -92,11 +93,11 @@ class GameWindowTest {
         PlayerView active = gameView.activePlayer();
         UUID preyId = active.preyId();
 
-        gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
+        gameView.setPhase(Phase.MINION);
         gameView.nextTurn();
 
         assertThat(gameView.activePlayerId()).isEqualTo(preyId);
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.UNLOCK_PHASE);
+        assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
     }
 
     @Test

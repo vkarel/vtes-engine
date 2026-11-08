@@ -243,6 +243,23 @@ public final class CardBuilder {
         return withBurnOption(burnOption);
     }
 
+    public CardBuilder withBanned(boolean banned) {
+        attributes.put(Card.BANNED, Boolean.toString(banned));
+        return this;
+    }
+
+    public CardBuilder withBanned() {
+        return withBanned(true);
+    }
+
+    public CardBuilder banned() {
+        return withBanned(true);
+    }
+
+    public CardBuilder banned(boolean banned) {
+        return withBanned(banned);
+    }
+
     public CardBuilder withActionProvider(GameActionProvider actionProvider) {
         if (actionProvider != null) {
             this.actionProviders.add(actionProvider);
