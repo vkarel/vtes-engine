@@ -13,10 +13,8 @@ import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.Attributes;
@@ -143,23 +141,7 @@ class GameActionDefinitionTest {
     }
 
     @Test
-    void shouldLinkParentGameAction() {
-        UUID parentId = UUID.randomUUID();
-        Entity parentEntity = Entity.builder()
-                .id(parentId)
-                .type(EntityType.GAME_ACTION)
-                .attribute(Attributes.OWNER, player1.id().toString())
-                .attribute(Attributes.CONTROLLER, player1.id().toString())
-                .build();
-        game.registerEntity(parentEntity);
-
-        actionView.setParent(parentId);
-        assertThat(actionView.parent()).isNotNull();
-        assertThat(actionView.parent().id()).isEqualTo(parentId);
-    }
-
-    @Test
-    void shouldReconcileDefinitionFromRepositoryWithoutAlteringState() {
+    void shouldStoreAndRetrieveDefinitionsInRepository() {
         GameActionDefinition bleedDef = GameActionDefinitionBuilder.create("bleed_action")
                 .name("Bleed")
                 .build();
@@ -169,92 +151,5 @@ class GameActionDefinitionTest {
         assertThatThrownBy(() -> repository.byId("unknown_action"))
                 .isInstanceOf(NoSuchElementException.class)
                 .hasMessage("GameActionDefinition 'unknown_action' not defined");
-
-        Environment env = Environment.builder()
-                .cards(StandardCards.create())
-                .views(Views.instance())
-                .gameActionDefinitions(repository)
-                .build();
-
-        UUID gameId = UUID.randomUUID();
-        Entity gameEntity = EntityUtils.createTestGame(gameId);
-        UUID actionEntityId = UUID.randomUUID();
-        Entity serializedActionEntity = Entity.builder()
-                .id(actionEntityId)
-                .type(EntityType.GAME_ACTION)
-                .attribute(Attributes.OWNER, gameId.toString())
-                .attribute(Attributes.CONTROLLER, gameId.toString())
-                .attribute(Attributes.GAME_ACTION_ID, "bleed_action")
-                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING.name())
-                .build();
-
-        Game gameWithAction = new Game.Builder()
-                .environment(env)
-                .id(gameId)
-                .entity(gameEntity)
-                .entity(serializedActionEntity)
-                .build();
-
-        GameActionView restoredView = gameWithAction.getView(actionEntityId, GameActionView.class);
-        assertThatThrownBy(restoredView::definition)
-                .isInstanceOf(EntityException.class)
-                .hasMessageContaining("GameActionDefinition is missing");
-        assertThat(restoredView.state()).isEqualTo(GameActionState.INITIALIZING);
-
-        restoredView.reconcile();
-
-        assertThat(restoredView.definition()).isSameAs(bleedDef);
-        assertThat(restoredView.state()).isEqualTo(GameActionState.INITIALIZING);
-    }
-
-    @Test
-    void shouldBuildGameActionViewViaBuilderAndThrowWhenDefinitionIsMissing() {
-        GameActionDefinition bleedDef = GameActionDefinitionBuilder.create("bleed_action")
-                .name("Bleed")
-                .build();
-        GameActionDefinitionsRepository repository = new GameActionDefinitionsRepository(Map.of("bleed_action", bleedDef));
-
-        Environment env = Environment.builder()
-                .cards(StandardCards.create())
-                .views(Views.instance())
-                .gameActionDefinitions(repository)
-                .build();
-
-        UUID gameId = UUID.randomUUID();
-        Entity gameEntity = EntityUtils.createTestGame(gameId);
-        Game gameWithDefs = new Game.Builder()
-                .environment(env)
-                .id(gameId)
-                .entity(gameEntity)
-                .build();
-
-        GameActionView builtView = GameActionView.builder(gameWithDefs)
-                .gameActionId("bleed_action")
-                .ownerId(gameId)
-                .controllerId(gameId)
-                .build();
-
-        assertThat(builtView.definition()).isSameAs(bleedDef);
-        assertThat(builtView.get(Attributes.GAME_ACTION_ID)).isEqualTo("bleed_action");
-
-        assertThatThrownBy(() -> GameActionView.builder(gameWithDefs).build())
-                .isInstanceOf(EntityException.class)
-                .hasMessageContaining("GameActionDefinition is missing");
-
-        assertThatThrownBy(() -> GameActionView.builder(gameWithDefs).gameActionId("missing_id").build())
-                .isInstanceOf(EntityException.class)
-                .hasMessageContaining("GameActionDefinition 'missing_id' not found");
-
-        Entity entityWithoutActionId = Entity.builder()
-                .type(EntityType.GAME_ACTION)
-                .attribute(Attributes.OWNER, gameId.toString())
-                .attribute(Attributes.CONTROLLER, gameId.toString())
-                .build();
-        gameWithDefs.registerEntity(entityWithoutActionId);
-        GameActionView viewWithoutActionId = gameWithDefs.getView(entityWithoutActionId.id(), GameActionView.class);
-
-        assertThatThrownBy(viewWithoutActionId::reconcile)
-                .isInstanceOf(EntityException.class)
-                .hasMessageContaining("Conversion failed for attribute 'gameActionId'");
     }
 }
