@@ -44,6 +44,10 @@ public class GameView extends View {
         return player(activePlayerId());
     }
 
+    public List<PlayerView> getPlayers() {
+        return this.players;
+    }
+
     public void setActivePlayer(UUID playerId) {
         Objects.requireNonNull(playerId, "PlayerId is null");
         set(Attributes.ACTIVE_PLAYER, playerId);

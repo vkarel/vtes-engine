@@ -6,5 +6,5 @@ import net.vekn.vtes.Game;
  * General representation of game events in the VTES engine.
  */
 public interface GameEvent {
-    void handle(GameEventHandler handler);
+    void handle(Game game, GameEventHandler handler);
 }

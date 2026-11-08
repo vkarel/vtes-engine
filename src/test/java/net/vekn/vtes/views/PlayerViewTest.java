@@ -18,32 +18,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PlayerViewTest {
-    private Game game;
-    private PlayerView playerView;
+    private Environment environment;
+    private UUID gameId;
+    private Entity gameEntity;
+    private Entity playerEntity;
 
     @BeforeEach
     void setUp() {
-        var environment = Environment.builder()
+        environment = Environment.builder()
                 .cards(StandardCards.create())
                 .views(Views.instance())
                 .build();
 
-        UUID gameId = UUID.randomUUID();
-        Entity gameEntity = EntityUtils.createTestGame(gameId);
-        Entity playerEntity = EntityUtils.player("Alice", gameId);
-
-        game = new Game.Builder()
-                .environment(environment)
-                .id(gameId)
-                .entity(gameEntity)
-                .entity(playerEntity)
-                .build();
-
-        playerView = game.getView(playerEntity.id(), PlayerView.class);
+        gameId = UUID.randomUUID();
+        gameEntity = EntityUtils.createTestGame(gameId);
+        playerEntity = EntityUtils.player("Alice", gameId);
     }
 
     @Test
-    void shouldInitializePlayerWithValidDeck() {
+    void shouldInitializePlayerWithValidDeckViaGameBuilder() {
         // 200016 = Adrianne (G1 Vampire), 200001 = Aabbt Kindred (G2 Vampire)
         // 100001 = .44 Magnum (Equipment), 100002 = 419 Operation (Action)
         Deck deck = Deck.builder()
@@ -53,7 +46,16 @@ class PlayerViewTest {
                 .card("100002", 4)
                 .build();
 
-        playerView.initialize(deck);
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .playerDeck(playerEntity.id(), deck)
+                .build();
+
+        PlayerView playerView = game.getView(playerEntity.id(), PlayerView.class);
+        playerView.initialize();
 
         assertThat(playerView.pool()).isEqualTo(30);
         assertThat(playerView.victoryPoints()).isEqualTo(0);
@@ -80,20 +82,30 @@ class PlayerViewTest {
     }
 
     @Test
-    void shouldRejectInvalidDeckDuringPlayerInitialization() {
+    void shouldRejectInvalidDeckInGameBuilder() {
         // Only 5 crypt cards (< 12 required)
         Deck invalidDeck = Deck.builder()
                 .card("200016", 5)
                 .card("100001", 10)
                 .build();
 
-        assertThatThrownBy(() -> playerView.initialize(invalidDeck))
-                .isInstanceOf(EntityException.class)
-                .hasMessageContaining("Invalid deck");
+        Game.Builder builder = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity);
 
-        assertThatThrownBy(() -> playerView.initialize(null))
+        assertThatThrownBy(() -> builder.playerDeck(playerEntity.id(), invalidDeck))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Invalid deck for player " + playerEntity.id());
+
+        assertThatThrownBy(() -> builder.playerDeck(playerEntity.id(), null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("Deck is null");
+
+        assertThatThrownBy(() -> builder.playerDeck(null, invalidDeck))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("Player ID is null");
     }
 }
 

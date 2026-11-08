@@ -69,7 +69,6 @@ class GameMessageHandlerTest {
         assertThat(argEvent.gameActionId()).isEqualTo(actionId);
         assertThat(argEvent.argumentName()).isEqualTo(Attributes.TARGET_PLAYER);
         assertThat(argEvent.value()).isEqualTo("player-2");
-        assertThat(argEvent.isImplied()).isFalse();
     }
 
     @Test
@@ -106,7 +105,6 @@ class GameMessageHandlerTest {
         assertThat(argEvent.gameActionId()).isEqualTo(currentAction.id());
         assertThat(argEvent.argumentName()).isEqualTo(Attributes.TARGET_PLAYER);
         assertThat(argEvent.value()).isEqualTo("player-2");
-        assertThat(argEvent.isImplied()).isFalse();
     }
 
     @Test

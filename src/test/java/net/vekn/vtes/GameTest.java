@@ -174,7 +174,7 @@ class GameTest {
     void shouldConfigureEventsViaQueue() {
         GameEvent event = new GameEvent() {
             @Override
-            public void handle(GameEventHandler handler) {
+            public void handle(Game game, GameEventHandler handler) {
             }
         };
         Game gameWithEvent = new Game.Builder()

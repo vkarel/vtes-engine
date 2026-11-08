@@ -165,7 +165,7 @@ public class GameActionView extends View {
     public void setParent(UUID parentActionId) {
         set(Attributes.PARENT, parentActionId);
         if (parentActionId != null) {
-            game().queue().push(new GameActionArgumentEvent(id(), Attributes.PARENT, parentActionId, true));
+            game().queue().push(new GameActionArgumentEvent(id(), Attributes.PARENT, parentActionId.toString()));
         }
     }
 

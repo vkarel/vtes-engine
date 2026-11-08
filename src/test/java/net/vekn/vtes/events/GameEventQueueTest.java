@@ -6,6 +6,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import net.vekn.vtes.Game;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -23,7 +25,7 @@ class GameEventQueueTest {
         }
 
         @Override
-        public void handle(GameEventHandler handler) {
+        public void handle(Game game, GameEventHandler handler) {
             // No-op for test event
         }
 
@@ -145,7 +147,7 @@ class GameEventQueueTest {
 
     @Test
     void shouldWorkWithConcreteGameEvent() {
-        DrawToHandSizeEvent drawEvent = new DrawToHandSizeEvent();
+        DrawToHandSizeEvent drawEvent = new DrawToHandSizeEvent(java.util.UUID.randomUUID());
         queue.push(drawEvent);
 
         assertThat(queue.size()).isEqualTo(1);

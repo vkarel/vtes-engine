@@ -14,10 +14,13 @@ import java.util.stream.Stream;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 
+import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Cards;
+import net.vekn.vtes.decks.Deck;
 import net.vekn.vtes.decks.DeckValidator;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.events.GameEventQueue;
@@ -26,6 +29,8 @@ import net.vekn.vtes.exceptions.GameException;
 import net.vekn.vtes.messages.GameInput;
 import net.vekn.vtes.messages.GameMessageHandler;
 import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.View;
 
 public class Game implements EntitiesProvider {
@@ -68,11 +73,15 @@ public class Game implements EntitiesProvider {
     }
 
     protected void handleEvent(GameEvent event) {
-        event.handle(handler);
+        event.handle(this, handler);
     }
 
     public UUID id() {
         return id;
+    }
+
+    public GameView view() {
+        return getView(id, GameView.class);
     }
 
     public Cards cards() {
@@ -218,6 +227,41 @@ public class Game implements EntitiesProvider {
 
         public Builder id(UUID id) {
             this.id = Objects.requireNonNull(id, "ID is null");
+            return this;
+        }
+
+        public Builder playerDeck(UUID playerId, Deck deck) {
+            Objects.requireNonNull(playerId, "Player ID is null");
+            Objects.requireNonNull(deck, "Deck is null");
+            if (environment == null) {
+                throw new IllegalStateException("Environment is null");
+            }
+            if (!environment.deckValidator().validate(deck, environment.cards())) {
+                throw new IllegalArgumentException("Invalid deck for player " + playerId);
+            }
+
+            int cryptIndex = 0;
+            int libraryIndex = 0;
+            for (Map.Entry<String, Integer> entry : deck.cards().entrySet()) {
+                String cardId = entry.getKey();
+                int count = entry.getValue();
+                Card card = environment.cards().byId(cardId);
+                boolean isCrypt = card.isCrypt();
+                Region region = isCrypt ? Region.CRYPT : Region.LIBRARY;
+
+                for (int i = 0; i < count; i++) {
+                    int index = isCrypt ? cryptIndex++ : libraryIndex++;
+                    Entity cardEntity = Entity.builder()
+                            .type(EntityType.CARD)
+                            .attribute(Attributes.OWNER, playerId)
+                            .attribute(Attributes.CONTROLLER, playerId)
+                            .attribute(Attributes.CARD_ID, cardId)
+                            .attribute(Attributes.REGION, region)
+                            .attribute(Attributes.INDEX, index)
+                            .build();
+                    entity(cardEntity);
+                }
+            }
             return this;
         }
 

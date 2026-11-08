@@ -3,37 +3,18 @@ package net.vekn.vtes.events;
 import java.util.Objects;
 import java.util.UUID;
 
-public class GameActionArgumentEvent implements GameEvent {
-    private final UUID gameActionId;
-    private final String argumentName;
-    private final Object value;
-    private final boolean implied;
+import net.vekn.vtes.Game;
 
-    public GameActionArgumentEvent(UUID gameActionId, String argumentName, Object value, boolean implied) {
-        this.gameActionId = Objects.requireNonNull(gameActionId, "GameActionId is null");
-        this.argumentName = Objects.requireNonNull(argumentName, "ArgumentName is null");
-        this.value = Objects.requireNonNull(value, "Value is null");
-        this.implied = implied;
-    }
+public record GameActionArgumentEvent(UUID gameActionId, String argumentName, String value) implements GameEvent {
 
-    public UUID gameActionId() {
-        return gameActionId;
-    }
-
-    public String argumentName() {
-        return argumentName;
-    }
-
-    public Object value() {
-        return value;
-    }
-
-    public boolean isImplied() {
-        return implied;
+    public GameActionArgumentEvent {
+        Objects.requireNonNull(gameActionId, "GameActionId is null");
+        Objects.requireNonNull(argumentName, "ArgumentName is null");
+        Objects.requireNonNull(value, "Value is null");
     }
 
     @Override
-    public void handle(GameEventHandler handler) {
-        handler.handleGameActionArgument(this);
+    public void handle(Game game, GameEventHandler handler) {
+        handler.handleGameActionArgument(game, this);
     }
 }
