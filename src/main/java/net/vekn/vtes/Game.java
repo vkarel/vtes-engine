@@ -1,26 +1,35 @@
 package net.vekn.vtes;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.effects.GameActionDefinitions;
-import net.vekn.vtes.exceptions.EntityException;
+import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.events.GameEventQueue;
+import net.vekn.vtes.exceptions.EntityException;
+import net.vekn.vtes.exceptions.GameException;
 import net.vekn.vtes.messages.GameInput;
 import net.vekn.vtes.messages.GameMessageHandler;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.views.View;
 
-public class Game {
+public class Game implements EntitiesProvider {
+    private static final TypeReference<List<Entity>> ENTITY_LIST_TYPE = new TypeReference<>() {
+    };
     private final Environment environment;
     private final UUID id;
     private final Map<UUID, Entity> entities;
@@ -159,6 +168,28 @@ public class Game {
         return views.values().stream();
     }
 
+    @Override
+    public Collection<Entity> entities() {
+        return Collections.unmodifiableCollection(entities.values());
+    }
+
+    @Override
+    public Stream<Entity> stream() {
+        return entities.values().stream();
+    }
+
+    public void reconcile() {
+        views.values().forEach(View::reconcile);
+    }
+
+    public String toJson() {
+        try {
+            return environment.objectMapper().writeValueAsString(entities.values());
+        } catch (JsonProcessingException e) {
+            throw new GameException(id, "Failed to serialize game entities to JSON", e);
+        }
+    }
+
     public GameEventQueue queue() {
         return events;
     }
@@ -191,12 +222,35 @@ public class Game {
             return this;
         }
 
+        public Builder entities(Collection<Entity> entities) {
+            Objects.requireNonNull(entities, "Entities is null");
+            entities.forEach(this::entity);
+            return this;
+        }
+
+        public Builder fromJson(String json) {
+            Objects.requireNonNull(json, "JSON is null");
+            if (environment == null) {
+                throw new IllegalStateException("Environment is null");
+            }
+            try {
+                List<Entity> parsed = environment.objectMapper().readValue(json, ENTITY_LIST_TYPE);
+                return entities(parsed);
+            } catch (JsonProcessingException e) {
+                throw new IllegalArgumentException("Failed to deserialize game entities from JSON", e);
+            }
+        }
+
         public Game build() {
             if (environment == null) {
                 throw new IllegalStateException("Environment is null");
             }
             if (id == null) {
-                id = UUID.randomUUID();
+                id = entities.values().stream()
+                        .filter(e -> e.type() == EntityType.GAME)
+                        .map(Entity::id)
+                        .findFirst()
+                        .orElseGet(UUID::randomUUID);
             }
             return new Game(environment, id, entities);
         }

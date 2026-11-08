@@ -3,6 +3,8 @@ package net.vekn.vtes;
 import java.util.Map;
 import java.util.Objects;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
@@ -14,12 +16,19 @@ public final class Environment {
     private final Views views;
     private final GameActionDefinitions gameActionDefinitions;
     private final GameOutput output;
+    private final ObjectMapper objectMapper;
 
-    private Environment(Cards cardsRepository, Views views, GameActionDefinitions gameActionDefinitions, GameOutput output) {
+    private Environment(
+            Cards cardsRepository,
+            Views views,
+            GameActionDefinitions gameActionDefinitions,
+            GameOutput output,
+            ObjectMapper objectMapper) {
         this.cardsRepository = Objects.requireNonNull(cardsRepository, "CardsRepository is null");
         this.views = Objects.requireNonNull(views, "Views is null");
         this.gameActionDefinitions = Objects.requireNonNull(gameActionDefinitions, "GameActionDefinitions is null");
         this.output = Objects.requireNonNull(output, "Output is null");
+        this.objectMapper = Objects.requireNonNull(objectMapper, "ObjectMapper is null");
     }
 
     public static Builder builder() {
@@ -42,11 +51,16 @@ public final class Environment {
         return output;
     }
 
+    public ObjectMapper objectMapper() {
+        return objectMapper;
+    }
+
     public static final class Builder {
         private Cards cardsRepository;
         private Views views;
         private GameActionDefinitions gameActionDefinitions = new GameActionDefinitionsRepository(Map.of());
         private GameOutput output = (playerExternalId, message) -> {};
+        private ObjectMapper objectMapper = new ObjectMapper();
 
         public Builder() {
         }
@@ -71,8 +85,13 @@ public final class Environment {
             return this;
         }
 
+        public Builder objectMapper(ObjectMapper objectMapper) {
+            this.objectMapper = Objects.requireNonNull(objectMapper, "ObjectMapper is null");
+            return this;
+        }
+
         public Environment build() {
-            return new Environment(cardsRepository, views, gameActionDefinitions, output);
+            return new Environment(cardsRepository, views, gameActionDefinitions, output, objectMapper);
         }
     }
 }

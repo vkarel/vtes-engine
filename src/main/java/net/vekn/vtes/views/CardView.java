@@ -69,9 +69,4 @@ public class CardView extends View {
                 .filter(def -> def.window() == null || def.window() == currentWindow)
                 .toList();
     }
-
-    @Override
-    public void reconcile() {
-
-    }
 }

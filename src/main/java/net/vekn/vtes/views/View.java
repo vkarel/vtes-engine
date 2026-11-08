@@ -101,11 +101,27 @@ public abstract class View implements AttributeProvider {
         return Collections.unmodifiableList(attachedViews);
     }
 
+    public Optional<UUID> attachedToId() {
+        return optionalId(Attributes.ATTACHED_TO);
+    }
+
+    public Optional<View> attachedTo() {
+        return attachedToId().map(game::getView);
+    }
+
     public void attachView(View view) {
-        attachedViews.add(view);
+        Objects.requireNonNull(view, "View is null");
+        view.set(Attributes.ATTACHED_TO, id());
+        if (!attachedViews.contains(view)) {
+            attachedViews.add(view);
+        }
     }
 
     public void detachView(View view) {
+        Objects.requireNonNull(view, "View is null");
+        if (Optional.of(id()).equals(view.optionalId(Attributes.ATTACHED_TO))) {
+            view.set(Attributes.ATTACHED_TO, (String) null);
+        }
         attachedViews.remove(view);
     }
 
@@ -211,5 +227,10 @@ public abstract class View implements AttributeProvider {
 
     protected abstract boolean typeAssert();
 
-    public abstract void reconcile();
+    public void reconcile() {
+        attachedViews.clear();
+        game.views()
+                .filter(view -> Optional.of(entityId).equals(view.optionalId(Attributes.ATTACHED_TO)))
+                .forEach(attachedViews::add);
+    }
 }

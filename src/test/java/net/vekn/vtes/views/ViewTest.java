@@ -264,6 +264,46 @@ class ViewTest {
     }
 
     @Test
+    void shouldPersistAndReconcileAttachedViews() {
+        MinionView minionView = game.getView(minionEntity.id(), MinionView.class);
+        PermanentView permanentView = game.getView(permanentEntity.id(), PermanentView.class);
+
+        assertThat(minionView.attachedViews()).isEmpty();
+        assertThat(permanentView.attachedToId()).isEmpty();
+        assertThat(permanentView.attachedTo()).isEmpty();
+
+        minionView.attachView(permanentView);
+
+        assertThat(minionView.attachedViews()).containsExactly(permanentView);
+        assertThat(permanentView.attachedToId()).contains(minionView.id());
+        assertThat(permanentView.attachedTo()).contains(minionView);
+        assertThat(permanentEntity.get(Attributes.ATTACHED_TO)).isEqualTo(minionView.id().toString());
+
+        // Calling attachView again with same view does not duplicate it
+        minionView.attachView(permanentView);
+        assertThat(minionView.attachedViews()).containsExactly(permanentView);
+
+        // Simulate deserialization into a fresh Game and reconcile
+        Game restoredGame = new Game.Builder()
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
+                .entities(game.entities())
+                .build();
+        MinionView restoredMinion = restoredGame.getView(minionEntity.id(), MinionView.class);
+        PermanentView restoredPermanent = restoredGame.getView(permanentEntity.id(), PermanentView.class);
+
+        assertThat(restoredMinion.attachedViews()).isEmpty();
+        restoredMinion.reconcile();
+        assertThat(restoredMinion.attachedViews()).containsExactly(restoredPermanent);
+        assertThat(restoredPermanent.attachedTo()).contains(restoredMinion);
+
+        // Detaching clears the attribute and removes from attachedViews
+        minionView.detachView(permanentView);
+        assertThat(minionView.attachedViews()).isEmpty();
+        assertThat(permanentView.attachedToId()).isEmpty();
+        assertThat(permanentEntity.get(Attributes.ATTACHED_TO)).isNull();
+    }
+
+    @Test
     void shouldSupportMandatoryString() {
         cardView.set("customText", "hello");
         assertThat(cardView.mandatoryString("customText")).isEqualTo("hello");

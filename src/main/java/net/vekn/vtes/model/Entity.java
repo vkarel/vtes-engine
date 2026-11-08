@@ -1,9 +1,15 @@
 package net.vekn.vtes.model;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonGetter;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.utils.StringUtils;
@@ -13,18 +19,29 @@ public final class Entity implements AttributeProvider {
     private final EntityType type;
     private final Map<String, String> attributes;
 
-    protected Entity(UUID id, EntityType type, Map<String, String> attributes) {
-        this.id = id;
-        this.type = type;
-        this.attributes = attributes;
+    @JsonCreator
+    protected Entity(
+            @JsonProperty("id") UUID id,
+            @JsonProperty("type") EntityType type,
+            @JsonProperty("attributes") Map<String, String> attributes) {
+        this.id = Objects.requireNonNull(id, "id is null");
+        this.type = Objects.requireNonNull(type, "type is null");
+        this.attributes = attributes != null ? new HashMap<>(attributes) : new HashMap<>();
     }
 
+    @JsonGetter("id")
     public UUID id() {
         return id;
     }
 
+    @JsonGetter("type")
     public EntityType type() {
         return type;
+    }
+
+    @JsonGetter("attributes")
+    public Map<String, String> attributes() {
+        return Collections.unmodifiableMap(attributes);
     }
 
     @Override
@@ -37,7 +54,29 @@ public final class Entity implements AttributeProvider {
     }
 
     public void set(String attribute, String value) {
-        attributes.put(attribute, value);
+        if (value == null) {
+            attributes.remove(attribute);
+        } else {
+            attributes.put(attribute, value);
+        }
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof Entity entity)) {
+            return false;
+        }
+        return Objects.equals(id, entity.id)
+                && type == entity.type
+                && Objects.equals(attributes, entity.attributes);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id, type, attributes);
     }
 
     @Override

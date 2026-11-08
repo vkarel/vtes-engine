@@ -133,6 +133,7 @@ public class GameView extends View {
 
     @Override
     public void reconcile() {
+        super.reconcile();
         this.players = new ArrayList<>(fetchPlayers());
     }
 

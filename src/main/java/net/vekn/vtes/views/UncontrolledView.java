@@ -24,8 +24,4 @@ public class UncontrolledView extends View {
     protected boolean typeAssert() {
         return getEntity().type() == EntityType.UNCONTROLLED;
     }
-
-    @Override
-    public void reconcile() {
-    }
 }

@@ -25,8 +25,4 @@ public class ActionView extends View {
     protected boolean typeAssert() {
         return getEntity().type().equals(EntityType.ACTION);
     }
-
-    @Override
-    public void reconcile() {
-    }
 }

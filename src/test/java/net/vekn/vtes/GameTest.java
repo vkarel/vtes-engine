@@ -1,11 +1,15 @@
 package net.vekn.vtes;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.GameActionDefinitionsRepository;
+import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.events.GameEventHandler;
@@ -14,8 +18,12 @@ import net.vekn.vtes.exceptions.GameException;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
+import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
+import net.vekn.vtes.views.MinionView;
+import net.vekn.vtes.views.PermanentView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
@@ -250,5 +258,122 @@ class GameTest {
         assertThatThrownBy(() -> game.input().receive(playerExternalId, message))
                 .isInstanceOf(GameException.class)
                 .hasMessageContaining("Player ID mismatch for external ID");
+    }
+
+    @Test
+    void shouldExposeEntitiesViaEntitiesProvider() {
+        assertThat(game.entities())
+                .containsExactlyInAnyOrder(gameEntity, playerEntity, cardEntity);
+        assertThat(game.stream())
+                .containsExactlyInAnyOrder(gameEntity, playerEntity, cardEntity);
+    }
+
+    @Test
+    void shouldSerializeAndDeserializeGameViaJsonAndReconcile() {
+        var views = Views.instance();
+        var cards = StandardCards.create();
+        var huntDef = GameActionDefinitionBuilder.create("hunt")
+                .name("Hunt")
+                .build();
+        var definitions = new GameActionDefinitionsRepository(List.of(huntDef));
+        var environment = Environment.builder()
+                .cards(cards)
+                .views(views)
+                .gameActionDefinitions(definitions)
+                .build();
+
+        UUID gameId = UUID.randomUUID();
+        Entity gEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId, UUID.randomUUID());
+        Entity p2 = EntityUtils.player("Bob", gameId, UUID.randomUUID());
+        p1.set(Attributes.PREY, p2.id().toString());
+        p1.set(Attributes.PREDATOR, p2.id().toString());
+        p2.set(Attributes.PREY, p1.id().toString());
+        p2.set(Attributes.PREDATOR, p1.id().toString());
+        gEntity.set(Attributes.ACTIVE_PLAYER, p1.id().toString());
+
+        Entity handCard = EntityUtils.card("100001", Region.HAND, p1.id());
+        handCard.set(Attributes.INDEX, "0");
+
+        Entity minionEntity = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, p1.id())
+                .attribute(Attributes.CONTROLLER, p1.id())
+                .build();
+
+        Entity equipEntity = Entity.builder()
+                .type(EntityType.PERMANENT)
+                .attribute(Attributes.OWNER, p1.id())
+                .attribute(Attributes.CONTROLLER, p1.id())
+                .attribute(Attributes.ATTACHED_TO, minionEntity.id())
+                .build();
+
+        Game originalGame = new Game.Builder()
+                .environment(environment)
+                .entity(gEntity)
+                .entity(p1)
+                .entity(p2)
+                .entity(handCard)
+                .entity(minionEntity)
+                .entity(equipEntity)
+                .build();
+
+        GameActionView actionView = GameActionView.builder(originalGame)
+                .ownerId(p1.id())
+                .controllerId(p1.id())
+                .definition(huntDef)
+                .build();
+        originalGame.getView(gameId, GameView.class).set(Attributes.GAME_ACTION, actionView.id());
+
+        String json = originalGame.toJson();
+        assertThat(json).isNotBlank();
+
+        Game restoredGame = new Game.Builder()
+                .environment(environment)
+                .fromJson(json)
+                .build();
+
+        assertThat(restoredGame.id()).isEqualTo(gameId);
+        assertThat(restoredGame.entities()).containsExactlyInAnyOrderElementsOf(originalGame.entities());
+
+        // Before explicit reconcile, transient caches are not populated
+        GameView restoredGameView = restoredGame.getView(gameId, GameView.class);
+        assertThat(restoredGameView.players()).isNull();
+
+        // Explicit reconcile re-establishes all references across all views
+        restoredGame.reconcile();
+
+        assertThat(restoredGameView.players())
+                .extracting(PlayerView::id)
+                .containsExactlyInAnyOrder(p1.id(), p2.id());
+        assertThat(restoredGameView.activePlayer().id()).isEqualTo(p1.id());
+        assertThat(restoredGameView.currentGameAction()).isPresent();
+        assertThat(restoredGameView.currentGameAction().get().definition()).isSameAs(huntDef);
+
+        PlayerView restoredP1 = restoredGame.getView(p1.id(), PlayerView.class);
+        assertThat(restoredP1.hand())
+                .extracting(CardView::id)
+                .containsExactly(handCard.id());
+
+        MinionView restoredMinion = restoredGame.getView(minionEntity.id(), MinionView.class);
+        PermanentView restoredEquip = restoredGame.getView(equipEntity.id(), PermanentView.class);
+        assertThat(restoredMinion.attachedViews()).containsExactly(restoredEquip);
+        assertThat(restoredEquip.attachedTo()).contains(restoredMinion);
+    }
+
+    @Test
+    void shouldThrowOnInvalidJsonDeserialization() {
+        var environment = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .build();
+
+        assertThatThrownBy(() -> new Game.Builder().environment(environment).fromJson("not-valid-json"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Failed to deserialize game entities from JSON");
+
+        assertThatThrownBy(() -> new Game.Builder().fromJson("[]"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Environment is null");
     }
 }

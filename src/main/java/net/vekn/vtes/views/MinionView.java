@@ -75,8 +75,4 @@ public class MinionView extends View {
     protected boolean typeAssert() {
         return getEntity().type().equals(EntityType.MINION);
     }
-
-    @Override
-    public void reconcile() {
-    }
 }

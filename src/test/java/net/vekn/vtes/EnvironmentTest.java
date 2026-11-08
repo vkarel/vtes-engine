@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.cards.StandardCards;
@@ -35,11 +37,13 @@ class EnvironmentTest {
             sentMessage.set(message);
         };
 
+        ObjectMapper customMapper = new ObjectMapper();
         Environment env = Environment.builder()
                 .cards(cards)
                 .views(views)
                 .gameActionDefinitions(defs)
                 .output(output)
+                .objectMapper(customMapper)
                 .build();
 
         assertThat(env.cards()).isSameAs(cards);
@@ -47,6 +51,7 @@ class EnvironmentTest {
         assertThat(env.gameActionDefinitions()).isSameAs(defs);
         assertThat(env.gameActionDefinitions().byId("hunt")).isSameAs(huntDef);
         assertThat(env.output()).isSameAs(output);
+        assertThat(env.objectMapper()).isSameAs(customMapper);
 
         UUID playerExternalId = UUID.randomUUID();
         GameMessage msg = ChooseGameAction.builder()
@@ -71,6 +76,7 @@ class EnvironmentTest {
 
         assertThat(env.gameActionDefinitions()).isNotNull();
         assertThat(env.output()).isNotNull();
+        assertThat(env.objectMapper()).isNotNull();
 
         UUID playerExternalId = UUID.randomUUID();
         GameMessage msg = ChooseGameAction.builder()
@@ -101,5 +107,9 @@ class EnvironmentTest {
         assertThatThrownBy(() -> Environment.builder().output(null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("Output is null");
+
+        assertThatThrownBy(() -> Environment.builder().objectMapper(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("ObjectMapper is null");
     }
 }

@@ -171,6 +171,7 @@ public class GameActionView extends View {
 
     @Override
     public void reconcile() {
+        super.reconcile();
         String gameActionId = mandatoryString(Attributes.GAME_ACTION_ID);
         try {
             this.definition = game().gameActionDefinitions().byId(gameActionId);

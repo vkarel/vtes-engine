@@ -60,8 +60,4 @@ public class PermanentView extends View {
     protected boolean typeAssert() {
         return getEntity().type() == EntityType.PERMANENT;
     }
-
-    @Override
-    public void reconcile() {
-    }
 }

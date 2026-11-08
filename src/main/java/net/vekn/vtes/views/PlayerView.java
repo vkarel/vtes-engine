@@ -156,6 +156,7 @@ public class PlayerView extends View {
 
     @Override
     public void reconcile() {
+        super.reconcile();
         hand = fetchHand();
         library = fetchLibrary();
         ashHeap = fetchAshHeap();
