@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
@@ -16,7 +14,6 @@ import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.exceptions.EntityException;
 
 public class PlayerView extends View {
     private List<CardView> hand;
@@ -64,6 +61,14 @@ public class PlayerView extends View {
 
     public int pool() {
         return optionalInteger(Attributes.POOL, 0);
+    }
+
+    public int handSize() {
+        return optionalInteger(Attributes.HAND_SIZE, 0);
+    }
+
+    public int masterActions() {
+        return optionalInteger(Attributes.MASTER_ACTIONS, 0);
     }
 
     public List<CardView> library() {
@@ -123,18 +128,6 @@ public class PlayerView extends View {
     protected Predicate<View> myCardsInRegion(Region region) {
         return view -> view.controllerId().equals(id()) && view.type().equals(EntityType.CARD)
                 && view.region().equals(region);
-    }
-
-    public void initialize() {
-        reconcile();
-        // shuffle cards before the game starts
-        shuffle(crypt);
-        shuffle(library);
-        reconcile();
-
-        // set initial values
-        set(Attributes.VICTORY_POINTS, 0);
-        set(Attributes.POOL, 30);
     }
 
     public List<GameActionDefinition> availableActions() {

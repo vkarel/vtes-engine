@@ -16,6 +16,7 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.ProvideGameActionArgument;
@@ -104,13 +105,8 @@ class GameActionViewTest {
         minionP1 = game.getView(m1Id, MinionView.class);
         minionP2 = game.getView(m2Id, MinionView.class);
 
-        player1.initialize();
-        player2.initialize();
-        player3.initialize();
-        gameView.reconcile();
-        player1.reconcile();
-        player2.reconcile();
-        player3.reconcile();
+        game.queue().push(Events.gameInit());
+        game.handleEvent();
 
         player1.set(Attributes.PREY, player2.id());
         player2.set(Attributes.PREY, player3.id());

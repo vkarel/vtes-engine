@@ -7,6 +7,8 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.GameException;
+import net.vekn.vtes.views.GameActionView;
+import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.PlayerView;
 
 public class GameMessageHandler implements GameInput {
@@ -45,6 +47,13 @@ public class GameMessageHandler implements GameInput {
 
     public void handleGameActionArgument(ProvideGameActionArgument message) {
         Objects.requireNonNull(message, "Message is null");
-        game.queue().push(Events.gameActionArgument(message.gameActionId(), message.argumentName(), message.value()));
+        UUID actionId = message.gameActionId();
+        if (actionId == null) {
+            GameView gameView = game.getView(game.id(), GameView.class);
+            actionId = gameView.currentGameAction()
+                    .map(GameActionView::id)
+                    .orElseThrow(() -> new GameException(game.id(), "No active game action found"));
+        }
+        game.queue().push(Events.gameActionArgument(actionId, message.argumentName(), message.value()));
     }
 }

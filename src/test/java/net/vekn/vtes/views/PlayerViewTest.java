@@ -5,11 +5,15 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import net.vekn.vtes.Constants;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.decks.Deck;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.events.DrawToHandSizeEvent;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
@@ -55,14 +59,21 @@ class PlayerViewTest {
                 .build();
 
         PlayerView playerView = game.getView(playerEntity.id(), PlayerView.class);
-        playerView.initialize();
+        game.queue().push(Events.gameInit());
+        game.handleEvent();
 
-        assertThat(playerView.pool()).isEqualTo(30);
+        assertThat(playerView.pool()).isEqualTo(Constants.STARTING_POOL);
+        assertThat(playerView.handSize()).isEqualTo(Constants.HAND_SIZE);
+        assertThat(playerView.masterActions()).isEqualTo(1);
         assertThat(playerView.victoryPoints()).isEqualTo(0);
         assertThat(playerView.crypt()).hasSize(12);
         assertThat(playerView.library()).hasSize(7);
         assertThat(playerView.hand()).isEmpty();
         assertThat(playerView.ashHeap()).isEmpty();
+        assertThat(game.queue().size()).isEqualTo(1);
+        GameEvent queuedEvent = game.queue().poll();
+        assertThat(queuedEvent).isInstanceOf(DrawToHandSizeEvent.class);
+        assertThat(((DrawToHandSizeEvent) queuedEvent).playerId()).isEqualTo(playerView.id());
 
         assertThat(playerView.crypt())
                 .allSatisfy(cardView -> {

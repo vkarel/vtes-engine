@@ -251,15 +251,14 @@ public class Game implements EntitiesProvider {
 
                 for (int i = 0; i < count; i++) {
                     int index = isCrypt ? cryptIndex++ : libraryIndex++;
-                    Entity cardEntity = Entity.builder()
+                    Entity.Builder cardEntity = Entity.builder()
                             .type(EntityType.CARD)
                             .attribute(Attributes.OWNER, playerId)
                             .attribute(Attributes.CONTROLLER, playerId)
                             .attribute(Attributes.CARD_ID, cardId)
                             .attribute(Attributes.REGION, region)
-                            .attribute(Attributes.INDEX, index)
-                            .build();
-                    entity(cardEntity);
+                            .attribute(Attributes.INDEX, index);
+                    entity(cardEntity.build());
                 }
             }
             return this;

@@ -49,5 +49,5 @@ public interface Attributes {
     String BLOOD = "blood";
     String CAPACITY = "capacity";
     String LOCKED = "locked";
-    String MASTER_ACTIONS = null;
+    String MASTER_ACTIONS = "masterActions";
 }

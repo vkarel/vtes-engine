@@ -23,17 +23,16 @@ public class GameEventHandler {
     }
 
     public void handleGameInit(Game game, GameInitEvent event) {
-        // init players
-        game.view().getPlayers().forEach(p -> {
-            // shuffle crypt and library
+        game.reconcile();
+        game.view().players().forEach(p -> {
             p.shuffle(p.library());
             p.shuffle(p.crypt());
-            // set initials
+            p.set(Attributes.VICTORY_POINTS, 0);
             p.set(Attributes.POOL, Constants.STARTING_POOL);
             p.set(Attributes.HAND_SIZE, Constants.HAND_SIZE);
             p.set(Attributes.MASTER_ACTIONS, 1);
-            // Draw to handsize
             game.queue().push(Events.drawToHandsize(p.id()));
         });
+        game.reconcile();
     }
 }
