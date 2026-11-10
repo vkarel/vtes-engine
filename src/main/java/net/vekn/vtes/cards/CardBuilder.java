@@ -5,7 +5,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import net.vekn.vtes.effects.GameActionProvider;
 import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Sect;
@@ -13,7 +12,7 @@ import net.vekn.vtes.enums.Title;
 
 public final class CardBuilder {
     private final Map<String, String> attributes = new LinkedHashMap<>();
-    private final List<GameActionProvider> actionProviders = new ArrayList<>();
+    private final List<String> gameActionIds = new ArrayList<>();
 
     public static CardBuilder create() {
         return new CardBuilder();
@@ -231,10 +230,6 @@ public final class CardBuilder {
         return this;
     }
 
-    public CardBuilder withBurnOption() {
-        return withBurnOption(true);
-    }
-
     public CardBuilder burnOption() {
         return withBurnOption(true);
     }
@@ -248,10 +243,6 @@ public final class CardBuilder {
         return this;
     }
 
-    public CardBuilder withBanned() {
-        return withBanned(true);
-    }
-
     public CardBuilder banned() {
         return withBanned(true);
     }
@@ -260,29 +251,12 @@ public final class CardBuilder {
         return withBanned(banned);
     }
 
-    public CardBuilder withActionProvider(GameActionProvider actionProvider) {
-        if (actionProvider != null) {
-            this.actionProviders.add(actionProvider);
-        }
+    public CardBuilder withGameAction(String gameAction) {
+        this.gameActionIds.add(gameAction);
         return this;
-    }
-
-    public CardBuilder actionProvider(GameActionProvider actionProvider) {
-        return withActionProvider(actionProvider);
-    }
-
-    public CardBuilder withActionProviders(List<GameActionProvider> actionProviders) {
-        if (actionProviders != null) {
-            this.actionProviders.addAll(actionProviders);
-        }
-        return this;
-    }
-
-    public CardBuilder actionProviders(List<GameActionProvider> actionProviders) {
-        return withActionProviders(actionProviders);
     }
 
     public Card build() {
-        return new CardImpl(attributes, actionProviders);
+        return new CardImpl(attributes, gameActionIds);
     }
 }

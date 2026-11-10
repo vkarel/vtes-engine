@@ -1,11 +1,9 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
-
-import net.vekn.vtes.effects.GameActionProvider;
 import net.vekn.vtes.model.AttributeProvider;
+import net.vekn.vtes.model.GameActionProvider;
 
-public interface Card extends AttributeProvider {
+public interface Card extends AttributeProvider, GameActionProvider {
     String ID = "id";
     String NAME = "name";
     String TYPE = "type";
@@ -35,9 +33,5 @@ public interface Card extends AttributeProvider {
     default boolean isCrypt() {
         String type = get(TYPE);
         return "Vampire".equals(type) || "Imbued".equals(type) || get(GROUP) != null;
-    }
-
-    default List<GameActionProvider> actionProviders() {
-        return List.of();
     }
 }

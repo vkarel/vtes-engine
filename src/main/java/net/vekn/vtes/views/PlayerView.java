@@ -130,23 +130,6 @@ public class PlayerView extends View {
                 && view.region().equals(region);
     }
 
-    public List<GameActionDefinition> availableActions() {
-        GameView gameView = game().getView(game().id(), GameView.class);
-        GameWindow currentWindow = gameView.currentWindow();
-        UUID activePlayerId = gameView.activePlayerId();
-        if (!id().equals(activePlayerId)
-                && currentWindow != GameWindow.REACTION_WINDOW
-                && currentWindow != GameWindow.COMBAT_ROUND) {
-            return List.of();
-        }
-        List<GameActionDefinition> result = new ArrayList<>();
-        List<CardView> currentHand = hand != null ? hand : fetchHand();
-        for (CardView cardView : currentHand) {
-            result.addAll(cardView.availableActions());
-        }
-        return Collections.unmodifiableList(result);
-    }
-
     public List<CardView> hand() {
         return hand != null ? hand : fetchHand();
     }

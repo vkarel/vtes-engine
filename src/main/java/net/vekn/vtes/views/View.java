@@ -10,6 +10,7 @@ import java.util.function.Function;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.EntityException;
@@ -136,6 +137,12 @@ public abstract class View implements AttributeProvider {
 
     protected Card card() {
         return game.cards().byId(cardId());
+    }
+
+    public List<GameActionDefinition> gameActions() {
+        card().gameActions(game())
+                .filter(ga -> false);
+        return null;
     }
 
     private <T> T convert(String attribute, Function<String, T> converter) {

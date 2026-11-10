@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import net.vekn.vtes.effects.GameActionProvider;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.enums.TitleUniqueness;
@@ -13,20 +12,16 @@ import net.vekn.vtes.utils.Conversions;
 
 class CardImpl implements Card {
     private final Map<String, String> attributes;
-    private final List<GameActionProvider> actionProviders;
+    private final List<String> gameActionIds;
 
-    CardImpl(Map<String, String> attributes) {
-        this(attributes, List.of());
-    }
-
-    CardImpl(Map<String, String> attributes, List<GameActionProvider> actionProviders) {
+    CardImpl(Map<String, String> attributes, List<String> gameActionIds) {
         this.attributes = Map.copyOf(attributes);
-        this.actionProviders = actionProviders != null ? List.copyOf(actionProviders) : List.of();
+        this.gameActionIds = gameActionIds;
     }
 
     @Override
-    public List<GameActionProvider> actionProviders() {
-        return actionProviders;
+    public List<String> gameActionIds() {
+        return gameActionIds;
     }
 
     @Override
