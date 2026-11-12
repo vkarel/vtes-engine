@@ -10,6 +10,7 @@ import java.util.function.Function;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
@@ -23,6 +24,7 @@ public abstract class View implements AttributeProvider {
     private final Game game;
     private final UUID entityId;
     private final List<View> attachedViews = new ArrayList<>();
+    private final List<AttributeEffect> attributeEffects = new ArrayList<>();
 
     protected View(Game game, UUID entityId) {
         this.game = game;
@@ -124,6 +126,99 @@ public abstract class View implements AttributeProvider {
             view.set(Attributes.ATTACHED_TO, (String) null);
         }
         attachedViews.remove(view);
+    }
+
+    public void addAttributeEffect(AttributeEffect effect) {
+        Objects.requireNonNull(effect, "effect is null");
+        this.attributeEffects.add(effect);
+    }
+
+    public void removeAttributeEffect(AttributeEffect effect) {
+        this.attributeEffects.remove(effect);
+    }
+
+    public void clearAttributeEffects() {
+        this.attributeEffects.clear();
+    }
+
+    public List<AttributeEffect> attributeEffects() {
+        return Collections.unmodifiableList(attributeEffects);
+    }
+
+    public List<AttributeEffect> providedAttributeEffects(View host) {
+        return attributeEffects();
+    }
+
+    public List<AttributeEffect> allAttributeEffects() {
+        List<AttributeEffect> all = new ArrayList<>(this.attributeEffects);
+        for (View attached : attachedViews()) {
+            all.addAll(attached.providedAttributeEffects(this));
+        }
+        return Collections.unmodifiableList(all);
+    }
+
+    public Value<String> value(String attribute) {
+        return value(attribute, null);
+    }
+
+    public Value<String> value(String attribute, String defaultValue) {
+        Objects.requireNonNull(attribute, "attribute is null");
+
+        Value<String> current = resolveBaseValue(attribute, defaultValue);
+        for (AttributeEffect effect : attributeEffects) {
+            if (effect.appliesTo(attribute)) {
+                current = effect.alter(current);
+            }
+        }
+        for (View attached : attachedViews()) {
+            for (AttributeEffect effect : attached.providedAttributeEffects(this)) {
+                if (effect.appliesTo(attribute)) {
+                    current = effect.alter(current);
+                }
+            }
+        }
+        return current;
+    }
+
+    public Value<Integer> integerValue(String attribute, int defaultValue) {
+        Value<String> raw = value(attribute, String.valueOf(defaultValue));
+        return raw.map(Conversions::toInteger);
+    }
+
+    public <E extends Enum<E>> Value<E> enumValue(String attribute, Class<E> enumClass) {
+        return enumValue(attribute, enumClass, null);
+    }
+
+    public <E extends Enum<E>> Value<E> enumValue(String attribute, Class<E> enumClass, E defaultValue) {
+        Objects.requireNonNull(enumClass, "enumClass is null");
+        Value<String> raw = value(attribute, defaultValue != null ? defaultValue.name() : null);
+        return raw.map(v -> v != null ? Conversions.toEnum(v, enumClass) : defaultValue);
+    }
+
+    public Value<Boolean> booleanValue(String attribute, boolean defaultValue) {
+        Value<String> raw = value(attribute, String.valueOf(defaultValue));
+        return raw.map(Boolean::valueOf);
+    }
+
+    private Value<String> resolveBaseValue(String attribute, String defaultValue) {
+        String entityValue = getEntity().get(attribute);
+        if (entityValue != null) {
+            return Value.of(entityValue, "Entity attribute");
+        }
+
+        Optional<String> cId = optionalString(Attributes.CARD_ID);
+        if (cId.isPresent()) {
+            Card card = game().cards().byId(cId.get());
+            if (card != null) {
+                String cardValue = card.get(attribute);
+                if (cardValue != null) {
+                    String cardName = card.name() != null ? card.name() : cId.get();
+                    return Value.of(cardValue, "Base from card " + cardName);
+                }
+            }
+        }
+
+        return Value.of(defaultValue, defaultValue != null ? "Default value" : null);
     }
 
     protected Entity getEntity() {

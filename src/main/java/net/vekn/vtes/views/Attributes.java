@@ -50,4 +50,7 @@ public interface Attributes {
     String CAPACITY = "capacity";
     String LOCKED = "locked";
     String MASTER_ACTIONS = "masterActions";
+    String CLAN = "clan";
+    String SECT = "sect";
+    String TITLE = "title";
 }
