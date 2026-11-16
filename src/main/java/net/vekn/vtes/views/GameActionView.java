@@ -14,6 +14,7 @@ import net.vekn.vtes.effects.GameActionArgument;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
+import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.events.GameActionArgumentEvent;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.messages.ProvideGameActionArgument;
@@ -39,6 +40,10 @@ public class GameActionView extends View {
             throw new EntityException(game().id(), id(), "GameActionDefinition is missing");
         }
         return definition;
+    }
+
+    public GameActionType actionType() {
+        return definition().type();
     }
 
     public void setDefinition(GameActionDefinition definition) {

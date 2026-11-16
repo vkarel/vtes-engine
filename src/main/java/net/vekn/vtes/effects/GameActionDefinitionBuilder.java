@@ -8,12 +8,14 @@ import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.views.GameActionView;
 
 public class GameActionDefinitionBuilder {
     private String id;
     private String name;
+    private GameActionType type = GameActionType.ACTION;
     private final List<GameActionArgument> arguments = new ArrayList<>();
 
     public static GameActionDefinitionBuilder create() {
@@ -35,6 +37,39 @@ public class GameActionDefinitionBuilder {
     public GameActionDefinitionBuilder name(String name) {
         this.name = Objects.requireNonNull(name, "Name is null");
         return this;
+    }
+
+    public GameActionDefinitionBuilder type(GameActionType type) {
+        this.type = Objects.requireNonNull(type, "GameActionType is null");
+        return this;
+    }
+
+    public GameActionDefinitionBuilder action() {
+        return type(GameActionType.ACTION);
+    }
+
+    public GameActionDefinitionBuilder modifier() {
+        return type(GameActionType.MODIFIER);
+    }
+
+    public GameActionDefinitionBuilder reaction() {
+        return type(GameActionType.REACTION);
+    }
+
+    public GameActionDefinitionBuilder combat() {
+        return type(GameActionType.COMBAT);
+    }
+
+    public GameActionDefinitionBuilder master() {
+        return type(GameActionType.MASTER);
+    }
+
+    public GameActionDefinitionBuilder event() {
+        return type(GameActionType.EVENT);
+    }
+
+    public GameActionDefinitionBuilder use() {
+        return type(GameActionType.USE);
     }
 
     public GameActionDefinitionBuilder window(GameWindow window) {
@@ -82,6 +117,7 @@ public class GameActionDefinitionBuilder {
         }
         final String actionId = this.id;
         final String actionName = this.name != null ? this.name : this.id;
+        final GameActionType actionType = this.type;
         // final GameWindow actionWindow = this.window;
         final List<GameActionArgument> actionArgs = List.copyOf(this.arguments);
         // final BiPredicate<Game, View> actionApplicable = this.applicability;
@@ -95,6 +131,11 @@ public class GameActionDefinitionBuilder {
             @Override
             public String name() {
                 return actionName;
+            }
+
+            @Override
+            public GameActionType type() {
+                return actionType;
             }
 
             @Override

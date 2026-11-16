@@ -30,10 +30,6 @@ public class CardView extends View {
         return mandatoryInteger(Attributes.INDEX);
     }
 
-    public void moveTo(Region region) {
-        set(Attributes.REGION, region);
-    }
-
     // public List<GameActionDefinition> actions() {
     // if (optionalString(Attributes.CARD_ID).isEmpty()) {
     // return List.of();

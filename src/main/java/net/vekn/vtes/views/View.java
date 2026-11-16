@@ -84,6 +84,26 @@ public abstract class View implements AttributeProvider {
         return mandatoryEnum(Attributes.REGION, Region.class);
     }
 
+    public void moveTo(Region region) {
+        Objects.requireNonNull(region, "Region is null");
+        set(Attributes.REGION, region);
+    }
+
+    public boolean isInPlay() {
+        Region r = optionalEnum(Attributes.REGION, Region.class, null);
+        return r == Region.READY || r == Region.TORPOR || r == Region.IN_PLAY;
+    }
+
+    public boolean isContested() {
+        return optionalEnum(Attributes.REGION, Region.class, null) == Region.CONTESTED
+                || optionalBoolean(Attributes.CONTESTED, false);
+    }
+
+    public void contest() {
+        moveTo(Region.CONTESTED);
+        set(Attributes.CONTESTED, true);
+    }
+
     public String cardId() {
         return mandatoryString(Attributes.CARD_ID);
     }
@@ -146,10 +166,24 @@ public abstract class View implements AttributeProvider {
     }
 
     public List<AttributeEffect> providedAttributeEffects(View host) {
-        return attributeEffects();
+        if (isContested()) {
+            return List.of();
+        }
+        List<AttributeEffect> effects = new ArrayList<>(this.attributeEffects);
+        Optional<String> cId = optionalString(Attributes.CARD_ID);
+        if (cId.isPresent()) {
+            Card card = game().cards().byId(cId.get());
+            if (card != null) {
+                effects.addAll(card.attributeEffects());
+            }
+        }
+        return Collections.unmodifiableList(effects);
     }
 
     public List<AttributeEffect> allAttributeEffects() {
+        if (isContested()) {
+            return List.of();
+        }
         List<AttributeEffect> all = new ArrayList<>(this.attributeEffects);
         for (View attached : attachedViews()) {
             all.addAll(attached.providedAttributeEffects(this));
@@ -164,15 +198,19 @@ public abstract class View implements AttributeProvider {
     public Value<String> value(String attribute, String defaultValue) {
         Objects.requireNonNull(attribute, "attribute is null");
 
+        if (isContested()) {
+            return Value.of(defaultValue, defaultValue != null ? "Contested (default value)" : null);
+        }
+
         Value<String> current = resolveBaseValue(attribute, defaultValue);
         for (AttributeEffect effect : attributeEffects) {
-            if (effect.appliesTo(attribute)) {
+            if (effect.appliesTo(attribute, this)) {
                 current = effect.alter(current);
             }
         }
         for (View attached : attachedViews()) {
             for (AttributeEffect effect : attached.providedAttributeEffects(this)) {
-                if (effect.appliesTo(attribute)) {
+                if (effect.appliesTo(attribute, this)) {
                     current = effect.alter(current);
                 }
             }
@@ -230,7 +268,7 @@ public abstract class View implements AttributeProvider {
         return getEntity().get(attribute);
     }
 
-    protected Card card() {
+    public Card card() {
         return game.cards().byId(cardId());
     }
 

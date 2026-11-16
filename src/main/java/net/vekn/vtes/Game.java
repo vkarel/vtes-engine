@@ -171,6 +171,30 @@ public class Game implements EntitiesProvider {
         markDirty(entity.id());
     }
 
+    public boolean checkContest(View enteringView) {
+        Objects.requireNonNull(enteringView, "enteringView is null");
+        Card card = enteringView.card();
+        if (card == null || !card.isUnique()) {
+            return false;
+        }
+
+        String cardId = enteringView.cardId();
+        List<View> matches = views()
+                .filter(v -> !v.id().equals(enteringView.id()))
+                .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> v.isInPlay() || v.isContested())
+                .toList();
+
+        if (!matches.isEmpty()) {
+            for (View match : matches) {
+                match.contest();
+            }
+            enteringView.contest();
+            return true;
+        }
+        return false;
+    }
+
     public void removeEntity(UUID entityId) {
         Objects.requireNonNull(entityId, "Entity ID is null");
         entities.remove(entityId);

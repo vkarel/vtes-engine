@@ -66,5 +66,17 @@ class EnumAttributeEffectTest {
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("newValue is null");
     }
+
+    @Test
+    void shouldFilterEnumEffectByCondition() {
+        EnumAttributeEffect<Sect> effect = EnumAttributeEffect.set(
+                Attributes.SECT,
+                Sect.ANARCH,
+                "Became Anarch",
+                host -> "Brujah".equals(host.get(Attributes.CLAN))
+        );
+
+        assertThat(effect.appliesTo(Attributes.SECT)).isTrue();
+    }
 }
 

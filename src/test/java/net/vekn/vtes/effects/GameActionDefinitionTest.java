@@ -13,6 +13,7 @@ import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.model.Entity;
@@ -107,6 +108,7 @@ class GameActionDefinitionTest {
         void shouldBuildGameActionDefinitionWithBuilder() {
                 GameActionDefinition def = GameActionDefinitionBuilder.create("bleed_action")
                                 .name("Bleed")
+                                .action()
                                 .window(GameWindow.MINION_PHASE_ACTION)
                                 .argument(Attributes.TARGET_PLAYER, view -> {
                                 })
@@ -118,6 +120,7 @@ class GameActionDefinitionTest {
 
                 assertThat(def.id()).isEqualTo("bleed_action");
                 assertThat(def.name()).isEqualTo("Bleed");
+                assertThat(def.type()).isEqualTo(GameActionType.ACTION);
                 assertThat(def.arguments()).extracting(GameActionArgument::name)
                                 .containsExactly(Attributes.TARGET_PLAYER);
 
@@ -156,5 +159,25 @@ class GameActionDefinitionTest {
                 assertThatThrownBy(() -> repository.byId("unknown_action"))
                                 .isInstanceOf(NoSuchElementException.class)
                                 .hasMessage("GameActionDefinition 'unknown_action' not defined");
+        }
+
+        @Test
+        void shouldSupportAllGameActionTypesInBuilder() {
+                assertThat(GameActionDefinitionBuilder.create("a").action().build().type())
+                                .isEqualTo(GameActionType.ACTION);
+                assertThat(GameActionDefinitionBuilder.create("m").modifier().build().type())
+                                .isEqualTo(GameActionType.MODIFIER);
+                assertThat(GameActionDefinitionBuilder.create("r").reaction().build().type())
+                                .isEqualTo(GameActionType.REACTION);
+                assertThat(GameActionDefinitionBuilder.create("c").combat().build().type())
+                                .isEqualTo(GameActionType.COMBAT);
+                assertThat(GameActionDefinitionBuilder.create("mst").master().build().type())
+                                .isEqualTo(GameActionType.MASTER);
+                assertThat(GameActionDefinitionBuilder.create("e").event().build().type())
+                                .isEqualTo(GameActionType.EVENT);
+                assertThat(GameActionDefinitionBuilder.create("u").use().build().type())
+                                .isEqualTo(GameActionType.USE);
+                assertThat(GameActionDefinitionBuilder.create("explicit").type(GameActionType.COMBAT).build().type())
+                                .isEqualTo(GameActionType.COMBAT);
         }
 }

@@ -14,6 +14,7 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
+import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.Events;
@@ -310,6 +311,7 @@ class GameActionViewTest {
 
         assertThat(builtView.definition()).isSameAs(bleedDef);
         assertThat(builtView.get(Attributes.GAME_ACTION_ID)).isEqualTo("bleed_action");
+        assertThat(builtView.actionType()).isEqualTo(GameActionType.ACTION);
 
         assertThatThrownBy(() -> GameActionView.builder(gameWithDefs).build())
                 .isInstanceOf(EntityException.class)

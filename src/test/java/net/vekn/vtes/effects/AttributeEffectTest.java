@@ -47,5 +47,17 @@ class AttributeEffectTest {
         assertThat(altered.value()).isEqualTo("Normal [Modified]");
         assertThat(altered.description()).containsExactly("Base", "Custom modifier");
     }
+
+    @Test
+    void shouldFilterByTargetViewCondition() {
+        NumericAttributeEffect conditionalEffect = NumericAttributeEffect.delta(
+                Attributes.INTERCEPT,
+                1,
+                "+1 intercept if ready",
+                view -> !view.optionalBoolean(Attributes.LOCKED, false)
+        );
+
+        assertThat(conditionalEffect.appliesTo(Attributes.INTERCEPT)).isTrue();
+    }
 }
 

@@ -10,5 +10,6 @@ public enum Region {
     CRYPT,
     REMOVED,
     IN_PLAY,
-    GAME
+    GAME,
+    CONTESTED
 }

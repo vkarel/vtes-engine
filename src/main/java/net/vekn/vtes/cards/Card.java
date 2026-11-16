@@ -1,9 +1,13 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
+
+import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.model.AttributeEffectProvider;
 import net.vekn.vtes.model.AttributeProvider;
 import net.vekn.vtes.model.GameActionProvider;
 
-public interface Card extends AttributeProvider, GameActionProvider {
+public interface Card extends AttributeProvider, GameActionProvider, AttributeEffectProvider {
     String ID = "id";
     String NAME = "name";
     String TYPE = "type";
@@ -21,6 +25,7 @@ public interface Card extends AttributeProvider, GameActionProvider {
     String CONVICTION_COST = "convictionCost";
     String BURN_OPTION = "burnOption";
     String BANNED = "banned";
+    String UNIQUE = "unique";
 
     String id();
 
@@ -33,5 +38,18 @@ public interface Card extends AttributeProvider, GameActionProvider {
     default boolean isCrypt() {
         String type = get(TYPE);
         return "Vampire".equals(type) || "Imbued".equals(type) || get(GROUP) != null;
+    }
+
+    default boolean isUnique() {
+        String uniqueAttr = get(UNIQUE);
+        if (uniqueAttr != null) {
+            return Boolean.parseBoolean(uniqueAttr);
+        }
+        return isCrypt();
+    }
+
+    @Override
+    default List<AttributeEffect> attributeEffects() {
+        return List.of();
     }
 }

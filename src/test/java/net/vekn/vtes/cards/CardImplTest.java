@@ -3,7 +3,11 @@ package net.vekn.vtes.cards;
 import java.lang.reflect.Method;
 import java.util.Map;
 
+import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.enums.DisciplineLevel;
+import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.views.Attributes;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -75,6 +79,67 @@ class CardImplTest {
 
         String formatted = invokeStringMethod(card, "disciplineString");
         assertThat(formatted.split(" ")).containsExactlyInAnyOrder("fli", "STR", "viz", "DEF");
+    }
+
+    @Test
+    void shouldStoreAttributeEffects() {
+        AttributeEffect custom = current -> current.alter("custom", "desc");
+        Card card = CardBuilder.create("1006")
+                .name(".44 Magnum")
+                .attributeEffect(custom)
+                .attributeEffect(Attributes.BLEED_AMOUNT, 1)
+                .attributeEffect(Attributes.SECT, Sect.ANARCH)
+                .build();
+
+        assertThat(card.attributeEffects()).hasSize(3);
+        assertThat(card.attributeEffects().get(0)).isSameAs(custom);
+
+        // Numeric effect auto-description
+        AttributeEffect numEffect = card.attributeEffects().get(1);
+        assertThat(numEffect.attribute()).isEqualTo(Attributes.BLEED_AMOUNT);
+        assertThat(numEffect.alter(null).description()).containsExactly("+1 bleedAmount from .44 Magnum");
+
+        // Enum effect auto-description
+        AttributeEffect enumEffect = card.attributeEffects().get(2);
+        assertThat(enumEffect.attribute()).isEqualTo(Attributes.SECT);
+        assertThat(enumEffect.alter(null).description()).containsExactly("sect set to ANARCH by .44 Magnum");
+    }
+
+    @Test
+    void shouldDetermineUniquenessDefaultsAndOverrides() {
+        // Crypt card is unique by default
+        Card vampire = CardBuilder.create("200001")
+                .name("Aabbt Kindred")
+                .type("Vampire")
+                .build();
+        assertThat(vampire.isCrypt()).isTrue();
+        assertThat(vampire.isUnique()).isTrue();
+
+        // Crypt card explicitly non-unique
+        Card nonUniqueVampire = CardBuilder.create("200001")
+                .name("Aabbt Kindred")
+                .type("Vampire")
+                .nonUnique()
+                .build();
+        assertThat(nonUniqueVampire.isCrypt()).isTrue();
+        assertThat(nonUniqueVampire.isUnique()).isFalse();
+
+        // Library card is non-unique by default
+        Card weapon = CardBuilder.create("100001")
+                .name(".44 Magnum")
+                .type("Equipment")
+                .build();
+        assertThat(weapon.isCrypt()).isFalse();
+        assertThat(weapon.isUnique()).isFalse();
+
+        // Library card explicitly unique
+        Card uniqueWeapon = CardBuilder.create("100243")
+                .name("Bowl of Convergence")
+                .type("Equipment")
+                .unique()
+                .build();
+        assertThat(uniqueWeapon.isCrypt()).isFalse();
+        assertThat(uniqueWeapon.isUnique()).isTrue();
     }
 
     @SuppressWarnings("unchecked")

@@ -4,15 +4,22 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Predicate;
 
+import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.EnumAttributeEffect;
+import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.views.View;
 
 public final class CardBuilder {
     private final Map<String, String> attributes = new LinkedHashMap<>();
     private final List<String> gameActionIds = new ArrayList<>();
+    private final List<AttributeEffect> attributeEffects = new ArrayList<>();
 
     public static CardBuilder create() {
         return new CardBuilder();
@@ -256,7 +263,72 @@ public final class CardBuilder {
         return this;
     }
 
+    public CardBuilder withAttributeEffect(AttributeEffect effect) {
+        Objects.requireNonNull(effect, "effect is null");
+        this.attributeEffects.add(effect);
+        return this;
+    }
+
+    public CardBuilder attributeEffect(AttributeEffect effect) {
+        return withAttributeEffect(effect);
+    }
+
+    public CardBuilder withAttributeEffect(String attribute, int delta) {
+        return withAttributeEffect(attribute, delta, null);
+    }
+
+    public CardBuilder withAttributeEffect(String attribute, int delta, Predicate<View> condition) {
+        String cardName = attributes.get(Card.NAME);
+        String desc = (delta >= 0 ? "+" + delta : String.valueOf(delta)) + " " + attribute +
+                (cardName != null ? " from " + cardName : "");
+        return withAttributeEffect(NumericAttributeEffect.delta(attribute, delta, desc, condition));
+    }
+
+    public CardBuilder attributeEffect(String attribute, int delta) {
+        return withAttributeEffect(attribute, delta);
+    }
+
+    public CardBuilder attributeEffect(String attribute, int delta, Predicate<View> condition) {
+        return withAttributeEffect(attribute, delta, condition);
+    }
+
+    public <E extends Enum<E>> CardBuilder withAttributeEffect(String attribute, E enumValue) {
+        return withAttributeEffect(attribute, enumValue, null);
+    }
+
+    public <E extends Enum<E>> CardBuilder withAttributeEffect(String attribute, E enumValue, Predicate<View> condition) {
+        String cardName = attributes.get(Card.NAME);
+        String desc = attribute + " set to " + enumValue +
+                (cardName != null ? " by " + cardName : "");
+        return withAttributeEffect(EnumAttributeEffect.set(attribute, enumValue, desc, condition));
+    }
+
+    public <E extends Enum<E>> CardBuilder attributeEffect(String attribute, E enumValue) {
+        return withAttributeEffect(attribute, enumValue);
+    }
+
+    public <E extends Enum<E>> CardBuilder attributeEffect(String attribute, E enumValue, Predicate<View> condition) {
+        return withAttributeEffect(attribute, enumValue, condition);
+    }
+
+    public CardBuilder withUnique(boolean unique) {
+        this.attributes.put(Card.UNIQUE, String.valueOf(unique));
+        return this;
+    }
+
+    public CardBuilder unique(boolean unique) {
+        return withUnique(unique);
+    }
+
+    public CardBuilder unique() {
+        return withUnique(true);
+    }
+
+    public CardBuilder nonUnique() {
+        return withUnique(false);
+    }
+
     public Card build() {
-        return new CardImpl(attributes, gameActionIds);
+        return new CardImpl(attributes, gameActionIds, attributeEffects);
     }
 }

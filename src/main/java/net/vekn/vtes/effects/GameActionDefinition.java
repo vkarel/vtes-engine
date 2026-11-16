@@ -3,6 +3,7 @@ package net.vekn.vtes.effects;
 import java.util.List;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.views.View;
 
 public interface GameActionDefinition {
@@ -10,6 +11,10 @@ public interface GameActionDefinition {
 
     default String name() {
         return id();
+    }
+
+    default GameActionType type() {
+        return GameActionType.ACTION;
     }
 
     default List<GameActionArgument> arguments() {

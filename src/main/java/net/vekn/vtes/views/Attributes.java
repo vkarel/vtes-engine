@@ -53,4 +53,5 @@ public interface Attributes {
     String CLAN = "clan";
     String SECT = "sect";
     String TITLE = "title";
+    String CONTESTED = "contested";
 }
