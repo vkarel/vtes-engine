@@ -232,18 +232,21 @@ class StandardGameActionsTest {
         assertThat(actionView.subjectId()).contains(uncontrolledCard.id());
         assertThat(actionView.subject()).isPresent();
 
-        // Provide amount = 2 (costs 2 transfers and 2 pool, grants 2 blood)
-        actionView.handleArgument(ProvideGameActionArgument.builder()
+        // Provide amount = 2 via message -> event -> gameaction.handleArgument
+        ProvideGameActionArgument argMsg = ProvideGameActionArgument.builder()
                 .gameId(gameId)
                 .playerId(player.id())
                 .gameActionId(actionView.id())
                 .argumentName(Attributes.AMOUNT)
                 .value("2")
-                .build());
+                .build();
+        game.input().receive(player.playerExternalId(), argMsg);
 
+        // Process GameActionArgumentEvent -> actionView.handleArgument() -> READY + pushes GameActionFinalizeEvent
+        game.handleEvent();
         assertThat(actionView.state()).isEqualTo(GameActionState.READY);
 
-        // Evaluate action via queue event
+        // Process GameActionFinalizeEvent -> evaluates action
         game.handleEvent();
 
         assertThat(player.transfers()).isEqualTo(2); // 4 - 2 = 2
@@ -294,16 +297,20 @@ class StandardGameActionsTest {
         GameActionView actionView = gameView.newGameAction(chooseMsg);
         actionView.setDefinition(StandardGameActions.influenceFrom());
 
-        actionView.handleArgument(ProvideGameActionArgument.builder()
+        ProvideGameActionArgument argMsg = ProvideGameActionArgument.builder()
                 .gameId(gameId)
                 .playerId(player.id())
                 .gameActionId(actionView.id())
                 .argumentName(Attributes.AMOUNT)
                 .value("1")
-                .build());
+                .build();
+        game.input().receive(player.playerExternalId(), argMsg);
 
+        // Process GameActionArgumentEvent -> actionView.handleArgument() -> READY + pushes GameActionFinalizeEvent
+        game.handleEvent();
         assertThat(actionView.state()).isEqualTo(GameActionState.READY);
 
+        // Process GameActionFinalizeEvent -> evaluates action
         game.handleEvent();
 
         assertThat(player.transfers()).isEqualTo(2); // 4 - 2 = 2
@@ -418,8 +425,16 @@ class StandardGameActionsTest {
 
         GameActionView actionView = gameView.newGameAction(chooseMsg);
         actionView.setDefinition(StandardGameActions.influenceTo());
-        actionView.handleArgument(Attributes.AMOUNT, "1");
+        ProvideGameActionArgument argMsg = ProvideGameActionArgument.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .gameActionId(actionView.id())
+                .argumentName(Attributes.AMOUNT)
+                .value("1")
+                .build();
+        game.input().receive(player.playerExternalId(), argMsg);
 
+        game.handleEvent();
         assertThatThrownBy(game::handleEvent)
                 .isInstanceOf(EntityException.class)
                 .hasMessageContaining("Subject card must be in the uncontrolled region");
@@ -461,11 +476,25 @@ class StandardGameActionsTest {
 
         GameActionView actionView = gameView.newGameAction(chooseMsg);
         actionView.setDefinition(StandardGameActions.influenceTo());
-        actionView.handleArgument(Attributes.AMOUNT, "0");
 
-        assertThatThrownBy(game::handleEvent)
-                .isInstanceOf(EntityException.class)
-                .hasMessageContaining("Amount must be positive");
+        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "0")).isFalse();
+        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "-1")).isFalse();
+        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "invalid")).isFalse();
+        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "1")).isTrue();
+
+        ProvideGameActionArgument argMsg = ProvideGameActionArgument.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .gameActionId(actionView.id())
+                .argumentName(Attributes.AMOUNT)
+                .value("0")
+                .build();
+        game.input().receive(player.playerExternalId(), argMsg);
+
+        game.handleEvent();
+        assertThat(actionView.optionalString(Attributes.AMOUNT)).isEmpty();
+        assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
+        assertThat(game.queue().isEmpty()).isTrue();
     }
 
     @Test
@@ -505,11 +534,23 @@ class StandardGameActionsTest {
 
         GameActionView actionView = gameView.newGameAction(chooseMsg);
         actionView.setDefinition(StandardGameActions.influenceTo());
-        actionView.handleArgument(Attributes.AMOUNT, "2");
 
-        assertThatThrownBy(game::handleEvent)
-                .isInstanceOf(EntityException.class)
-                .hasMessageContaining("Insufficient transfers");
+        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "2")).isFalse();
+        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "1")).isTrue();
+
+        ProvideGameActionArgument argMsg = ProvideGameActionArgument.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .gameActionId(actionView.id())
+                .argumentName(Attributes.AMOUNT)
+                .value("2")
+                .build();
+        game.input().receive(player.playerExternalId(), argMsg);
+
+        game.handleEvent();
+        assertThat(actionView.optionalString(Attributes.AMOUNT)).isEmpty();
+        assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
+        assertThat(game.queue().isEmpty()).isTrue();
 
         // Insufficient blood for influenceFrom with amount = 2
         player.set(Attributes.TRANSFERS, 4);
@@ -522,11 +563,23 @@ class StandardGameActionsTest {
 
         GameActionView actionFromView = gameView.newGameAction(chooseFromMsg);
         actionFromView.setDefinition(StandardGameActions.influenceFrom());
-        actionFromView.handleArgument(Attributes.AMOUNT, "2");
 
-        assertThatThrownBy(game::handleEvent)
-                .isInstanceOf(EntityException.class)
-                .hasMessageContaining("Insufficient blood");
+        assertThat(actionFromView.isValidArgument(Attributes.AMOUNT, "2")).isFalse();
+        assertThat(actionFromView.isValidArgument(Attributes.AMOUNT, "1")).isTrue();
+
+        ProvideGameActionArgument argFromMsg = ProvideGameActionArgument.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .gameActionId(actionFromView.id())
+                .argumentName(Attributes.AMOUNT)
+                .value("2")
+                .build();
+        game.input().receive(player.playerExternalId(), argFromMsg);
+
+        game.handleEvent();
+        assertThat(actionFromView.optionalString(Attributes.AMOUNT)).isEmpty();
+        assertThat(actionFromView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
+        assertThat(game.queue().isEmpty()).isTrue();
     }
 
     @Test

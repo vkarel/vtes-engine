@@ -660,7 +660,7 @@ public abstract class View implements AttributeProvider {
      * @return optional boolean value
      */
     public Optional<Boolean> optionalBoolean(String attribute) {
-        return convertOptional(attribute, Boolean::valueOf);
+        return convertOptional(attribute, Conversions::toBoolean);
     }
 
     /**

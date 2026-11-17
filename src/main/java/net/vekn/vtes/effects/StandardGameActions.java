@@ -1,10 +1,12 @@
 package net.vekn.vtes.effects;
 
 import java.util.List;
+import java.util.Optional;
 
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.EntityException;
+import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.PlayerView;
@@ -64,7 +66,16 @@ public final class StandardGameActions {
         return GameActionDefinitionBuilder.create(INFLUENCE_TO)
                 .name("Influence To")
                 .use()
-                .argument(Attributes.AMOUNT, actionView -> {})
+                .argumentValidator(Attributes.AMOUNT, (actionView, valueStr) -> {
+                    Optional<Integer> optAmount = Conversions.optionalInteger(valueStr);
+                    if (optAmount.isEmpty() || optAmount.get() <= 0) {
+                        return false;
+                    }
+                    int amount = optAmount.get();
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    int transfersCost = amount;
+                    return player.transfers() >= transfersCost && player.pool() >= amount;
+                })
                 .applicable((game, subject) -> {
                     if (game.view().phase() != Phase.INFLUENCE) {
                         return false;
@@ -86,18 +97,7 @@ public final class StandardGameActions {
                         throw new EntityException(game.id(), card.id(), "Subject card must be controlled by acting player: " + card.id());
                     }
                     int amount = actionView.optionalInteger(Attributes.AMOUNT, 1);
-                    if (amount <= 0) {
-                        throw new EntityException(game.id(), actionView.id(), "Amount must be positive: " + amount);
-                    }
                     int transfersCost = amount;
-                    if (player.transfers() < transfersCost) {
-                        throw new EntityException(game.id(), player.id(),
-                                "Insufficient transfers: " + player.transfers() + ", required: " + transfersCost);
-                    }
-                    if (player.pool() < amount) {
-                        throw new EntityException(game.id(), player.id(),
-                                "Insufficient pool: " + player.pool() + ", required: " + amount);
-                    }
                     player.set(Attributes.TRANSFERS, player.transfers() - transfersCost);
                     player.set(Attributes.POOL, player.pool() - amount);
                     card.set(Attributes.BLOOD, card.optionalInteger(Attributes.BLOOD, 0) + amount);
@@ -115,7 +115,24 @@ public final class StandardGameActions {
         return GameActionDefinitionBuilder.create(INFLUENCE_FROM)
                 .name("Influence From")
                 .use()
-                .argument(Attributes.AMOUNT, actionView -> {})
+                .argumentValidator(Attributes.AMOUNT, (actionView, valueStr) -> {
+                    Optional<Integer> optAmount = Conversions.optionalInteger(valueStr);
+                    if (optAmount.isEmpty() || optAmount.get() <= 0) {
+                        return false;
+                    }
+                    int amount = optAmount.get();
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    int transfersCost = amount * 2;
+                    if (player.transfers() < transfersCost) {
+                        return false;
+                    }
+                    View card = actionView.subject().orElse(null);
+                    if (card == null) {
+                        return false;
+                    }
+                    int currentBlood = card.optionalInteger(Attributes.BLOOD, 0);
+                    return currentBlood >= amount;
+                })
                 .applicable((game, subject) -> {
                     if (game.view().phase() != Phase.INFLUENCE) {
                         return false;
@@ -138,19 +155,8 @@ public final class StandardGameActions {
                         throw new EntityException(game.id(), card.id(), "Subject card must be controlled by acting player: " + card.id());
                     }
                     int amount = actionView.optionalInteger(Attributes.AMOUNT, 1);
-                    if (amount <= 0) {
-                        throw new EntityException(game.id(), actionView.id(), "Amount must be positive: " + amount);
-                    }
                     int transfersCost = amount * 2;
-                    if (player.transfers() < transfersCost) {
-                        throw new EntityException(game.id(), player.id(),
-                                "Insufficient transfers: " + player.transfers() + ", required: " + transfersCost);
-                    }
                     int currentBlood = card.optionalInteger(Attributes.BLOOD, 0);
-                    if (currentBlood < amount) {
-                        throw new EntityException(game.id(), card.id(),
-                                "Insufficient blood on subject card: " + currentBlood + ", required: " + amount);
-                    }
                     player.set(Attributes.TRANSFERS, player.transfers() - transfersCost);
                     player.set(Attributes.POOL, player.pool() + amount);
                     card.set(Attributes.BLOOD, currentBlood - amount);

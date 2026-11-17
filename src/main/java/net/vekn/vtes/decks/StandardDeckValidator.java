@@ -2,9 +2,11 @@ package net.vekn.vtes.decks;
 
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Cards;
+import net.vekn.vtes.utils.Conversions;
 
 /**
  * Standard implementation of {@link DeckValidator} enforcing official VTES tournament rules:
@@ -56,13 +58,13 @@ public class StandardDeckValidator implements DeckValidator {
                 cryptCount += count;
                 String groupStr = card.get(Card.GROUP);
                 if (groupStr != null && !ANY_GROUP.equalsIgnoreCase(groupStr)) {
-                    try {
-                        int group = Integer.parseInt(groupStr);
-                        minGroup = Math.min(minGroup, group);
-                        maxGroup = Math.max(maxGroup, group);
-                    } catch (NumberFormatException e) {
+                    Optional<Integer> optGroup = Conversions.optionalInteger(groupStr);
+                    if (optGroup.isEmpty()) {
                         return false;
                     }
+                    int group = optGroup.get();
+                    minGroup = Math.min(minGroup, group);
+                    maxGroup = Math.max(maxGroup, group);
                 }
             }
         }

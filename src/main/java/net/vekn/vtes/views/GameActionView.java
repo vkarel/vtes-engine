@@ -19,7 +19,6 @@ import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameActionArgumentEvent;
 import net.vekn.vtes.exceptions.EntityException;
-import net.vekn.vtes.messages.ProvideGameActionArgument;
 import net.vekn.vtes.model.Entity;
 
 /**
@@ -198,26 +197,52 @@ public class GameActionView extends View {
     }
 
     /**
-     * Handles an incoming argument from a {@link ProvideGameActionArgument} message.
+     * Validates whether the specified argument name and value are valid for the currently expected argument.
      *
-     * @param message the argument message, must not be null
-     * @throws NullPointerException if {@code message} is null
+     * @param argumentName the argument name
+     * @param value the serialized argument value
+     * @return {@code true} if valid and expected, {@code false} otherwise
      */
-    public void handleArgument(ProvideGameActionArgument message) {
-        Objects.requireNonNull(message, "Message is null");
-        handleArgument(message.argumentName(), message.value());
+    public boolean isValidArgument(String argumentName, String value) {
+        if (argumentName == null || value == null) {
+            return false;
+        }
+        if (state() != GameActionState.GATHERING_ARGUMENTS) {
+            return false;
+        }
+        Optional<GameActionArgument> currentArgOpt = currentArgument();
+        if (currentArgOpt.isEmpty()) {
+            return false;
+        }
+        GameActionArgument currentArg = currentArgOpt.get();
+        if (!currentArg.name().equals(argumentName)) {
+            return false;
+        }
+        return currentArg.validate(this, value);
     }
 
     /**
-     * Validates and sets an argument value on this action, advancing the state machine.
+     * Validates whether the specified argument name and value are valid for the currently expected argument.
+     *
+     * @param argumentName the argument name
+     * @param value the serialized argument value
+     * @return {@code true} if valid and expected, {@code false} otherwise
+     */
+    public boolean validateArgument(String argumentName, String value) {
+        return isValidArgument(argumentName, value);
+    }
+
+    /**
+     * Validates and sets an argument value on this action, advancing the state machine if valid.
      *
      * @param argumentName the expected argument name, must not be null
      * @param value the serialized value, must not be null
+     * @return {@code true} if the argument value was valid and used, {@code false} otherwise
      * @throws NullPointerException if {@code argumentName} or {@code value} is null
      * @throws IllegalStateException if this action is not currently gathering arguments or no further arguments are expected
      * @throws IllegalArgumentException if {@code argumentName} does not match the currently expected argument
      */
-    public void handleArgument(String argumentName, String value) {
+    public boolean handleArgument(String argumentName, String value) {
         Objects.requireNonNull(argumentName, "ArgumentName is null");
         Objects.requireNonNull(value, "Value is null");
         if (state() != GameActionState.GATHERING_ARGUMENTS) {
@@ -227,14 +252,19 @@ public class GameActionView extends View {
         if (currentArgOpt.isEmpty()) {
             throw new IllegalStateException("No further arguments expected for this action.");
         }
-        String expectedArg = currentArgOpt.get().name();
+        GameActionArgument currentArg = currentArgOpt.get();
+        String expectedArg = currentArg.name();
         if (!expectedArg.equals(argumentName)) {
             throw new IllegalArgumentException(
                     "Expected argument '" + expectedArg + "' but received '" + argumentName + "'");
         }
+        if (!currentArg.validate(this, value)) {
+            return false;
+        }
         set(argumentName, value);
         set(Attributes.CURRENT_ARGUMENT_INDEX, currentArgumentIndex() + 1);
         advanceStateMachine();
+        return true;
     }
 
     /**
@@ -348,15 +378,12 @@ public class GameActionView extends View {
     }
 
     /**
-     * Sets the parent action identifier and queues a corresponding argument event.
+     * Sets the parent action identifier in the nested action stack.
      *
      * @param parentActionId the parent action UUID
      */
     public void setParent(UUID parentActionId) {
         set(Attributes.PARENT, parentActionId);
-        if (parentActionId != null) {
-            game().queue().push(new GameActionArgumentEvent(id(), Attributes.PARENT, parentActionId.toString()));
-        }
     }
 
     @Override

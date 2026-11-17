@@ -92,7 +92,8 @@ class CardImpl implements Card {
 
     @Override
     public String toString() {
-        return "\"" + name() + "\" [" + id() + "] { " + titleString() + get(Card.CAPACITY) + "," + disciplineString() + " }";
+        return "\"" + name() + "\" [" + id() + "] { " + titleString() + get(Card.CAPACITY) + "," + disciplineString()
+                + " }";
     }
 
     private String titleString() {
@@ -100,8 +101,8 @@ class CardImpl implements Card {
         if (titleAttr != null) {
             Title title = Title.valueOf(titleAttr);
             if (title.getUniqueness() == TitleUniqueness.PER_CITY)
-                return title.getName() + " of " + get(Card.CITY);
-            return title.getName();
+                return title.getName() + " of " + get(Card.CITY) + ",";
+            return title.getName() + ",";
         }
         return "";
     }

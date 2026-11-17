@@ -53,6 +53,8 @@ public class GameEventHandler {
      * @param event the game action argument event
      */
     public void handleGameActionArgument(Game game, GameActionArgumentEvent event) {
+        GameActionView actionView = game.getView(event.gameActionId(), GameActionView.class);
+        actionView.handleArgument(event.argumentName(), event.value());
     }
 
     /**

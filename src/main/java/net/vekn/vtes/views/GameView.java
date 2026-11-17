@@ -18,8 +18,10 @@ import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 
 /**
- * Root game-level view representing the overall match state, current turn phase,
- * active player, game window, priority resolution, cancel windows, and player ousting.
+ * Root game-level view representing the overall match state, current turn
+ * phase,
+ * active player, game window, priority resolution, cancel windows, and player
+ * ousting.
  */
 public class GameView extends View {
     private List<PlayerView> players;
@@ -27,7 +29,7 @@ public class GameView extends View {
     /**
      * Constructs a new game view for the specified game and game entity ID.
      *
-     * @param game the game instance
+     * @param game   the game instance
      * @param gameId the UUID of the game entity
      */
     public GameView(Game game, UUID gameId) {
@@ -84,7 +86,8 @@ public class GameView extends View {
     }
 
     /**
-     * Returns the current {@link Phase} of the turn (defaulting to {@link Phase#UNLOCK}).
+     * Returns the current {@link Phase} of the turn (defaulting to
+     * {@link Phase#UNLOCK}).
      *
      * @return the current phase
      */
@@ -101,6 +104,7 @@ public class GameView extends View {
     public void setPhase(Phase phase) {
         Objects.requireNonNull(phase, "Phase is null");
         set(Attributes.PHASE, phase);
+        // AGENT: this is wrong, this must be a trigger registered to each player
         if (phase == Phase.INFLUENCE) {
             optionalId(Attributes.ACTIVE_PLAYER)
                     .map(id -> game().getView(id, PlayerView.class))
@@ -144,7 +148,8 @@ public class GameView extends View {
     }
 
     /**
-     * Advances the turn to the active player's prey and resets the phase to {@link Phase#UNLOCK}.
+     * Advances the turn to the active player's prey and resets the phase to
+     * {@link Phase#UNLOCK}.
      */
     public void nextTurn() {
         PlayerView active = activePlayer();
@@ -158,7 +163,8 @@ public class GameView extends View {
     }
 
     /**
-     * Creates and registers a new {@link GameActionView} from a {@link ChooseGameAction} message,
+     * Creates and registers a new {@link GameActionView} from a
+     * {@link ChooseGameAction} message,
      * nesting it as a child of the current action if one exists on the stack.
      *
      * @param message the action selection message, must not be null
@@ -197,7 +203,8 @@ public class GameView extends View {
     }
 
     /**
-     * Returns the current top-of-stack {@link GameActionView}, if any action is active.
+     * Returns the current top-of-stack {@link GameActionView}, if any action is
+     * active.
      *
      * @return optional current game action view
      */
@@ -226,7 +233,8 @@ public class GameView extends View {
     }
 
     /**
-     * Resolves and returns the {@link PlayerView} currently holding priority, if any.
+     * Resolves and returns the {@link PlayerView} currently holding priority, if
+     * any.
      *
      * @return optional priority player view
      */
@@ -244,7 +252,8 @@ public class GameView extends View {
     }
 
     /**
-     * Opens a cancel window for the specified game action, saving the previous game window
+     * Opens a cancel window for the specified game action, saving the previous game
+     * window
      * and awarding initial priority according to the controller's cancel order.
      *
      * @param action the game action being played, must not be null
@@ -267,7 +276,8 @@ public class GameView extends View {
     }
 
     /**
-     * Passes cancel priority to the next player in the cancel order, or closes the cancel window
+     * Passes cancel priority to the next player in the cancel order, or closes the
+     * cancel window
      * if all eligible players have passed.
      */
     public void passCancelPriority() {
@@ -306,7 +316,8 @@ public class GameView extends View {
 
     /**
      * Closes the cancel window for an action, restores the previous game window,
-     * transitions non-cancelled actions to {@link GameActionState#READY}, and queues finalization.
+     * transitions non-cancelled actions to {@link GameActionState#READY}, and
+     * queues finalization.
      *
      * @param action the game action closing its cancel window
      */
@@ -367,7 +378,8 @@ public class GameView extends View {
     }
 
     /**
-     * Ousts a player from the game, rewiring the predator/prey circle and awarding victory points.
+     * Ousts a player from the game, rewiring the predator/prey circle and awarding
+     * victory points.
      *
      * @param player the player view being ousted, must not be null
      * @throws NullPointerException if {@code player} is null

@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.function.IntUnaryOperator;
 import java.util.function.Predicate;
 
+import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.Value;
 import net.vekn.vtes.views.View;
 
@@ -75,7 +76,7 @@ public record NumericAttributeEffect(
     public Value<String> alter(Value<String> current) {
         int currentNum = 0;
         if (current != null && current.value() != null && !current.value().isBlank()) {
-            currentNum = Integer.parseInt(current.value());
+            currentNum = Conversions.optionalInteger(current.value()).orElse(0);
         }
         int alteredNum = modifier.applyAsInt(currentNum);
         return current != null ? current.alter(String.valueOf(alteredNum), description)

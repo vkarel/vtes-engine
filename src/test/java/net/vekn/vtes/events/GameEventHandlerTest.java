@@ -67,6 +67,39 @@ class GameEventHandlerTest {
     }
 
     @Test
+    void shouldHandleGameActionArgumentEventDelegatingToActionView() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity playerEntity = EntityUtils.player("Alice", gameId);
+        Game game = new Game.Builder()
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .build();
+
+        GameActionDefinition def = GameActionDefinitionBuilder.create("action")
+                .use()
+                .argument(Attributes.AMOUNT, a -> {})
+                .build();
+
+        GameView gameView = game.view();
+        GameActionView actionView = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(playerEntity.id())
+                .actionId("action")
+                .build());
+        actionView.setDefinition(def);
+
+        GameEventHandler handler = new GameEventHandler(game);
+        GameActionArgumentEvent event = new GameActionArgumentEvent(actionView.id(), Attributes.AMOUNT, "3");
+        handler.handleGameActionArgument(game, event);
+
+        assertThat(actionView.get(Attributes.AMOUNT)).isEqualTo("3");
+        assertThat(actionView.state()).isEqualTo(GameActionState.READY);
+    }
+
+    @Test
     void shouldInitializePlayersOnGameInit() {
         UUID gameId = UUID.randomUUID();
         Entity gameEntity = EntityUtils.createTestGame(gameId);

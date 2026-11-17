@@ -1,12 +1,15 @@
 package net.vekn.vtes.effects;
 
 import java.util.Objects;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import net.vekn.vtes.views.GameActionView;
 
 /**
- * Represents an argument requirement or parameter for a {@link GameActionDefinition}.
+ * Represents an argument requirement or parameter for a
+ * {@link GameActionDefinition}.
  */
 public interface GameActionArgument {
 
@@ -26,13 +29,110 @@ public interface GameActionArgument {
     }
 
     /**
-     * Creates a {@link GameActionArgument} with the specified name and evaluator callback.
+     * Validates whether the given argument value is valid for this argument on the
+     * specified action.
+     *
+     * @param actionView the game action view gathering arguments
+     * @param value      the serialized argument value to validate
+     * @return {@code true} if the argument value is valid, {@code false} otherwise
+     */
+    default boolean validate(GameActionView actionView, String value) {
+        return isValid(actionView, value);
+    }
+
+    /**
+     * Validates whether the given argument value is valid for this argument on the
+     * specified action.
+     *
+     * @param actionView the game action view gathering arguments
+     * @param value      the serialized argument value to validate
+     * @return {@code true} if the argument value is valid, {@code false} otherwise
+     */
+    default boolean isValid(GameActionView actionView, String value) {
+        return isValid(value);
+    }
+
+    /**
+     * Validates whether the given argument value is valid for this argument.
+     *
+     * @param value the serialized argument value to validate
+     * @return {@code true} if the argument value is valid, {@code false} otherwise
+     */
+    default boolean validate(String value) {
+        return isValid(value);
+    }
+
+    /**
+     * Validates whether the given argument value is valid for this argument.
+     *
+     * @param value the serialized argument value to validate
+     * @return {@code true} if the argument value is valid, {@code false} otherwise
+     */
+    default boolean isValid(String value) {
+        return true;
+    }
+
+    /**
+     * Creates a {@link GameActionArgument} with the specified name and evaluator
+     * callback.
      *
      * @param name      the argument name
      * @param evaluator the evaluation handler
      * @return a new game action argument instance
      */
     static GameActionArgument of(String name, Consumer<GameActionView> evaluator) {
+        return of(name, evaluator, (BiPredicate<GameActionView, String>) null);
+    }
+
+    /**
+     * Creates a {@link GameActionArgument} with the specified name and validator
+     * predicate.
+     *
+     * @param name      the argument name
+     * @param validator the validation predicate
+     * @return a new game action argument instance
+     */
+    static GameActionArgument validator(String name, Predicate<String> validator) {
+        return of(name, null, (actionView, val) -> validator == null || validator.test(val));
+    }
+
+    /**
+     * Creates a {@link GameActionArgument} with the specified name and action-aware
+     * validator predicate.
+     *
+     * @param name      the argument name
+     * @param validator the action-aware validation predicate
+     * @return a new game action argument instance
+     */
+    static GameActionArgument validator(String name, BiPredicate<GameActionView, String> validator) {
+        return of(name, null, validator);
+    }
+
+    /**
+     * Creates a {@link GameActionArgument} with the specified name, evaluator, and
+     * validator predicate.
+     *
+     * @param name      the argument name
+     * @param evaluator the evaluation handler
+     * @param validator the validation predicate
+     * @return a new game action argument instance
+     */
+    static GameActionArgument of(String name, Consumer<GameActionView> evaluator, Predicate<String> validator) {
+        return of(name, evaluator, (actionView, val) -> validator == null || validator.test(val));
+    }
+
+    /**
+     * Creates a {@link GameActionArgument} with the specified name, evaluator, and
+     * action-aware validator predicate.
+     *
+     * @param name      the argument name
+     * @param evaluator the evaluation handler
+     * @param validator the action-aware validation predicate
+     * @return a new game action argument instance
+     */
+    static GameActionArgument of(String name, Consumer<GameActionView> evaluator,
+            BiPredicate<GameActionView, String> validator) {
+
         Objects.requireNonNull(name, "Argument name is null");
         return new GameActionArgument() {
             @Override
@@ -45,6 +145,22 @@ public interface GameActionArgument {
                 if (evaluator != null) {
                     evaluator.accept(actionView);
                 }
+            }
+
+            @Override
+            public boolean isValid(GameActionView actionView, String value) {
+                if (validator != null) {
+                    return validator.test(actionView, value);
+                }
+                return true;
+            }
+
+            @Override
+            public boolean isValid(String value) {
+                if (validator != null) {
+                    return validator.test(null, value);
+                }
+                return true;
             }
         };
     }

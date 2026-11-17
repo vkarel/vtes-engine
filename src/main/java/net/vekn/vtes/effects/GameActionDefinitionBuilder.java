@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.GameActionType;
@@ -180,6 +181,64 @@ public class GameActionDefinitionBuilder {
     public GameActionDefinitionBuilder argument(String argumentName, Consumer<GameActionView> evaluator) {
         if (argumentName != null) {
             this.arguments.add(GameActionArgument.of(argumentName, evaluator));
+        }
+        return this;
+    }
+
+    /**
+     * Appends an argument definition with name and validator to the action.
+     *
+     * @param argumentName the argument name
+     * @param validator the validation predicate
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder argumentValidator(String argumentName, Predicate<String> validator) {
+        if (argumentName != null) {
+            this.arguments.add(GameActionArgument.validator(argumentName, validator));
+        }
+        return this;
+    }
+
+    /**
+     * Appends an argument definition with name and action-aware validator to the action.
+     *
+     * @param argumentName the argument name
+     * @param validator the action-aware validation predicate
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder argumentValidator(String argumentName, BiPredicate<GameActionView, String> validator) {
+        if (argumentName != null) {
+            this.arguments.add(GameActionArgument.validator(argumentName, validator));
+        }
+        return this;
+    }
+
+    /**
+     * Appends an argument definition with name, evaluator, and validator to the action.
+     *
+     * @param argumentName the argument name
+     * @param evaluator the evaluation handler
+     * @param validator the validation predicate
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder argument(String argumentName, Consumer<GameActionView> evaluator, Predicate<String> validator) {
+        if (argumentName != null) {
+            this.arguments.add(GameActionArgument.of(argumentName, evaluator, validator));
+        }
+        return this;
+    }
+
+    /**
+     * Appends an argument definition with name, evaluator, and action-aware validator to the action.
+     *
+     * @param argumentName the argument name
+     * @param evaluator the evaluation handler
+     * @param validator the action-aware validation predicate
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder argument(String argumentName, Consumer<GameActionView> evaluator, BiPredicate<GameActionView, String> validator) {
+        if (argumentName != null) {
+            this.arguments.add(GameActionArgument.of(argumentName, evaluator, validator));
         }
         return this;
     }

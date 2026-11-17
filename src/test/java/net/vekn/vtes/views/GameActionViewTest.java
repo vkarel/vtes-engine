@@ -21,8 +21,8 @@ import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameActionFinalizeEvent;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.messages.ChooseGameAction;
-import net.vekn.vtes.messages.ProvideGameActionArgument;
 import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.utils.EntityUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -150,39 +150,21 @@ class GameActionViewTest {
         assertThat(actionView.remainingArgumentNames()).containsExactly(Attributes.TARGET_PLAYER, Attributes.TARGET_MINION);
 
         assertThatThrownBy(() -> actionView.handleArgument(
-                ProvideGameActionArgument.builder()
-                        .gameId(game.id())
-                        .playerId(player1.id())
-                        .gameActionId(actionView.id())
-                        .argumentName(Attributes.TARGET_MINION)
-                        .value(minionP2.id().toString())
-                        .build()))
+                Attributes.TARGET_MINION, minionP2.id().toString()))
                 .isInstanceOf(IllegalArgumentException.class);
 
         assertThatThrownBy(() -> actionView.handleArgument(Attributes.TARGET_PLAYER, null))
                 .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> actionView.handleArgument(null, player2.id().toString()))
+                .isInstanceOf(NullPointerException.class);
 
-        actionView.handleArgument(
-                ProvideGameActionArgument.builder()
-                        .gameId(game.id())
-                        .playerId(player1.id())
-                        .gameActionId(actionView.id())
-                        .argumentName(Attributes.TARGET_PLAYER)
-                        .value(player2.id().toString())
-                        .build());
+        actionView.handleArgument(Attributes.TARGET_PLAYER, player2.id().toString());
         assertThat(actionView.optionalId(Attributes.TARGET_PLAYER)).contains(player2.id());
 
         assertThat(actionView.currentArgumentIndex()).isEqualTo(1);
         assertThat(actionView.currentArgumentName()).contains(Attributes.TARGET_MINION);
 
-        actionView.handleArgument(
-                ProvideGameActionArgument.builder()
-                        .gameId(game.id())
-                        .playerId(player1.id())
-                        .gameActionId(actionView.id())
-                        .argumentName(Attributes.TARGET_MINION)
-                        .value(minionP2.id().toString())
-                        .build());
+        actionView.handleArgument(Attributes.TARGET_MINION, minionP2.id().toString());
         assertThat(actionView.optionalId(Attributes.TARGET_MINION)).contains(minionP2.id());
 
         // Card play action enters cancel window
@@ -247,6 +229,46 @@ class GameActionViewTest {
 
         assertThatThrownBy(() -> actionView.handleArgument("extraArg", "someValue"))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void shouldValidateArgumentAndOnlyUseValidValue() {
+        GameActionDefinition validatedAction = GameActionDefinitionBuilder.create("validated_action")
+                .name("Validated Action")
+                .use()
+                .argumentValidator(Attributes.AMOUNT, val -> Conversions.optionalInteger(val).filter(n -> n > 0).isPresent())
+                .build();
+
+        ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(player1.id())
+                .actionId("validated_action")
+                .build();
+        GameActionView actionView = gameView.newGameAction(chooseMsg);
+        actionView.setDefinition(validatedAction);
+
+        assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
+        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "-1")).isFalse();
+        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "abc")).isFalse();
+        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "3")).isTrue();
+        assertThat(actionView.validateArgument(Attributes.AMOUNT, "3")).isTrue();
+        assertThat(actionView.isValidArgument("wrongName", "3")).isFalse();
+        assertThat(actionView.isValidArgument(null, "3")).isFalse();
+        assertThat(actionView.isValidArgument(Attributes.AMOUNT, null)).isFalse();
+
+        // Providing invalid value: not used
+        boolean resultInvalid = actionView.handleArgument(Attributes.AMOUNT, "-1");
+        assertThat(resultInvalid).isFalse();
+        assertThat(actionView.optionalString(Attributes.AMOUNT)).isEmpty();
+        assertThat(actionView.currentArgumentIndex()).isEqualTo(0);
+        assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
+
+        // Providing valid value: used, index increments, state machine advances
+        boolean resultValid = actionView.handleArgument(Attributes.AMOUNT, "3");
+        assertThat(resultValid).isTrue();
+        assertThat(actionView.get(Attributes.AMOUNT)).isEqualTo("3");
+        assertThat(actionView.currentArgumentIndex()).isEqualTo(1);
+        assertThat(actionView.state()).isEqualTo(GameActionState.READY);
     }
 
     @Test
@@ -383,14 +405,7 @@ class GameActionViewTest {
         assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
         assertThat(actionView.actionType()).isEqualTo(GameActionType.USE);
 
-        actionView.handleArgument(
-                ProvideGameActionArgument.builder()
-                        .gameId(game.id())
-                        .playerId(player1.id())
-                        .gameActionId(actionView.id())
-                        .argumentName(Attributes.TARGET_MINION)
-                        .value(minionP2.id().toString())
-                        .build());
+        actionView.handleArgument(Attributes.TARGET_MINION, minionP2.id().toString());
 
         // Moves directly to READY without cancel window
         assertThat(actionView.state()).isEqualTo(GameActionState.READY);
