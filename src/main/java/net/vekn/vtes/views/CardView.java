@@ -54,4 +54,13 @@ public class CardView extends View {
     public int blood() {
         return optionalInteger(Attributes.BLOOD, 0);
     }
+
+    /**
+     * Returns the capacity of this vampire card.
+     *
+     * @return the vampire capacity, or 0 if not defined
+     */
+    public int capacity() {
+        return optionalInteger(Attributes.CAPACITY, 0);
+    }
 }

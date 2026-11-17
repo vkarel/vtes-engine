@@ -29,6 +29,12 @@ public final class StandardGameActions {
      */
     public static final String INFLUENCE_FROM = "standard_influence_from";
 
+    /**
+     * Standard game action identifier for moving an uncontrolled vampire to the ready region
+     * once its blood counters meet or exceed its capacity.
+     */
+    public static final String INFLUENCE_OUT = "standard_influence_out";
+
     private StandardGameActions() {
     }
 
@@ -153,11 +159,54 @@ public final class StandardGameActions {
     }
 
     /**
+     * Creates the definition for the standard influence out game action, moving an uncontrolled vampire
+     * whose blood counters meet or exceed its capacity into the ready region.
+     *
+     * @return the {@link GameActionDefinition} for influence out
+     */
+    public static GameActionDefinition influenceOut() {
+        return GameActionDefinitionBuilder.create(INFLUENCE_OUT)
+                .name("Influence Out")
+                .use()
+                .applicable((game, subject) -> {
+                    if (game.view().phase() != Phase.INFLUENCE) {
+                        return false;
+                    }
+                    if (subject == null || subject.region() != Region.UNCONTROLLED) {
+                        return false;
+                    }
+                    int blood = subject.optionalInteger(Attributes.BLOOD, 0);
+                    int capacity = subject.optionalInteger(Attributes.CAPACITY, 0);
+                    return capacity > 0 && blood >= capacity;
+                })
+                .evaluate((game, actionView) -> {
+                    View card = actionView.subject()
+                            .orElseThrow(() -> new EntityException(game.id(), actionView.id(), "Subject is missing for influenceOut action"));
+                    if (card.region() != Region.UNCONTROLLED) {
+                        throw new EntityException(game.id(), card.id(), "Subject card must be in the uncontrolled region: " + card.id());
+                    }
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    if (!card.controllerId().equals(player.id())) {
+                        throw new EntityException(game.id(), card.id(), "Subject card must be controlled by acting player: " + card.id());
+                    }
+                    int blood = card.optionalInteger(Attributes.BLOOD, 0);
+                    int capacity = card.optionalInteger(Attributes.CAPACITY, 0);
+                    if (capacity <= 0 || blood < capacity) {
+                        throw new EntityException(game.id(), card.id(),
+                                "Insufficient blood for influenceOut: blood=" + blood + ", capacity=" + capacity);
+                    }
+                    card.moveTo(Region.READY);
+                    player.reconcile();
+                })
+                .build();
+    }
+
+    /**
      * Creates a {@link GameActionDefinitions} registry populated with standard game actions.
      *
      * @return the initialized standard game actions repository
      */
     public static GameActionDefinitions create() {
-        return new GameActionDefinitionsRepository(List.of(drawCard(), influenceTo(), influenceFrom()));
+        return new GameActionDefinitionsRepository(List.of(drawCard(), influenceTo(), influenceFrom(), influenceOut()));
     }
 }

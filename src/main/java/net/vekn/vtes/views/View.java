@@ -493,7 +493,18 @@ public abstract class View implements AttributeProvider {
 
     @Override
     public String get(String attribute) {
-        return getEntity().get(attribute);
+        String entityValue = getEntity().get(attribute);
+        if (entityValue != null) {
+            return entityValue;
+        }
+        String cardId = getEntity().get(Attributes.CARD_ID);
+        if (cardId != null && game != null && game.cards() != null) {
+            Card card = game.cards().byId(cardId);
+            if (card != null) {
+                return card.get(attribute);
+            }
+        }
+        return null;
     }
 
     /**

@@ -33,12 +33,13 @@ class ViewTest {
     private PlayerView playerView1;
     private PlayerView playerView2;
     private ActionView actionView;
+    private Environment environment;
 
     @BeforeEach
     void setUp() {
         var views = Views.instance();
         var cards = StandardCards.create();
-        var environment = Environment.builder().cards(cards).views(views).build();
+        environment = Environment.builder().cards(cards).views(views).build();
 
         gameEntity = EntityUtils.createTestGame();
         playerEntity1 = EntityUtils.player("Player 1", gameEntity.id());
@@ -261,6 +262,29 @@ class ViewTest {
         cardView.reconcile();
         playerView1.reconcile();
         gameView.reconcile();
+    }
+
+    @Test
+    void shouldFallbackToCardAttributesWhenAbsentOnEntity() {
+        Entity vampireCard = EntityUtils.card("200016", Region.UNCONTROLLED, playerEntity1.id());
+        Game testGame = new Game.Builder()
+                .environment(environment)
+                .id(gameEntity.id())
+                .entity(gameEntity)
+                .entity(playerEntity1)
+                .entity(vampireCard)
+                .build();
+
+        CardView vampireView = testGame.getView(vampireCard.id(), CardView.class);
+        assertThat(vampireCard.get(Attributes.CAPACITY)).isNull();
+        assertThat(vampireView.get(Attributes.CAPACITY)).isEqualTo("6");
+        assertThat(vampireView.capacity()).isEqualTo(6);
+        assertThat(vampireView.optionalInteger(Attributes.CAPACITY)).contains(6);
+
+        vampireView.set(Attributes.CAPACITY, 7);
+        assertThat(vampireView.get(Attributes.CAPACITY)).isEqualTo("7");
+        assertThat(vampireView.capacity()).isEqualTo(7);
+        assertThat(vampireView.optionalInteger(Attributes.CAPACITY)).contains(7);
     }
 
     @Test

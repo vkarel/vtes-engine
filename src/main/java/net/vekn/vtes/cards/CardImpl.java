@@ -55,15 +55,6 @@ class CardImpl implements Card {
     }
 
     /**
-     * Capacity of this vampire card.
-     *
-     * @return capacity as integer
-     */
-    public int capacity() {
-        return Conversions.toInteger(get(Card.CAPACITY));
-    }
-
-    /**
      * Blood cost string of this card.
      *
      * @return blood cost
@@ -101,7 +92,7 @@ class CardImpl implements Card {
 
     @Override
     public String toString() {
-        return "\"" + name() + "\" [" + id() + "] { " + titleString() + capacity() + "," + disciplineString() + " }";
+        return "\"" + name() + "\" [" + id() + "] { " + titleString() + get(Card.CAPACITY) + "," + disciplineString() + " }";
     }
 
     private String titleString() {

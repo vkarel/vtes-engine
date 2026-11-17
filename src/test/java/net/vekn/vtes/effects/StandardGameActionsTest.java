@@ -162,6 +162,7 @@ class StandardGameActionsTest {
         GameActionDefinitions defs = StandardGameActions.create();
         assertThat(defs.byId(StandardGameActions.INFLUENCE_TO)).isNotNull();
         assertThat(defs.byId(StandardGameActions.INFLUENCE_FROM)).isNotNull();
+        assertThat(defs.byId(StandardGameActions.INFLUENCE_OUT)).isNotNull();
     }
 
     @Test
@@ -526,6 +527,159 @@ class StandardGameActionsTest {
         assertThatThrownBy(game::handleEvent)
                 .isInstanceOf(EntityException.class)
                 .hasMessageContaining("Insufficient blood");
+    }
+
+    @Test
+    void shouldExecuteInfluenceOutMovingCardToReady() {
+        Entity uncontrolledCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200016") // Adrianne, capacity 6
+                .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.BLOOD, 6)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(uncontrolledCard)
+                .build();
+
+        GameView gameView = game.view();
+        gameView.setActivePlayer(playerEntity.id());
+        gameView.setPhase(Phase.INFLUENCE);
+
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        CardView subjectCard = game.getView(uncontrolledCard.id(), CardView.class);
+
+        assertThat(subjectCard.capacity()).isEqualTo(6);
+        assertThat(subjectCard.blood()).isEqualTo(6);
+        assertThat(player.uncontrolled()).hasSize(1);
+        assertThat(subjectCard.region()).isEqualTo(Region.UNCONTROLLED);
+
+        // Choose INFLUENCE_OUT with the card as subject
+        ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId(StandardGameActions.INFLUENCE_OUT)
+                .subjectId(uncontrolledCard.id())
+                .build();
+
+        GameActionView actionView = gameView.newGameAction(chooseMsg);
+        actionView.setDefinition(StandardGameActions.influenceOut());
+
+        // Influence out has no arguments -> ready immediately
+        assertThat(actionView.state()).isEqualTo(GameActionState.READY);
+
+        // Evaluate action via queue event
+        game.handleEvent();
+
+        assertThat(subjectCard.region()).isEqualTo(Region.READY);
+        assertThat(player.uncontrolled()).isEmpty();
+    }
+
+    @Test
+    void shouldCheckApplicabilityForInfluenceOut() {
+        Entity uncontrolledCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200016") // Adrianne, capacity 6
+                .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.BLOOD, 5)
+                .build();
+
+        Entity readyCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200016")
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.BLOOD, 6)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(uncontrolledCard)
+                .entity(readyCard)
+                .build();
+
+        GameView gameView = game.view();
+        CardView subjectCard = game.getView(uncontrolledCard.id(), CardView.class);
+        CardView readyCardView = game.getView(readyCard.id(), CardView.class);
+        GameActionDefinition def = StandardGameActions.influenceOut();
+
+        // Blood 5 < capacity 6 -> false
+        gameView.setPhase(Phase.INFLUENCE);
+        assertThat(def.isApplicable(game, subjectCard)).isFalse();
+
+        // Blood 6 >= capacity 6 -> true
+        subjectCard.set(Attributes.BLOOD, 6);
+        assertThat(def.isApplicable(game, subjectCard)).isTrue();
+
+        // Blood 7 > capacity 6 -> true
+        subjectCard.set(Attributes.BLOOD, 7);
+        assertThat(def.isApplicable(game, subjectCard)).isTrue();
+
+        // Wrong phase (UNLOCK) -> false
+        gameView.setPhase(Phase.UNLOCK);
+        assertThat(def.isApplicable(game, subjectCard)).isFalse();
+
+        // Wrong region (READY) -> false
+        gameView.setPhase(Phase.INFLUENCE);
+        assertThat(def.isApplicable(game, readyCardView)).isFalse();
+
+        // Null subject -> false
+        assertThat(def.isApplicable(game, null)).isFalse();
+    }
+
+    @Test
+    void shouldRejectInfluenceOutWhenBloodBelowCapacity() {
+        Entity uncontrolledCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200016") // Adrianne, capacity 6
+                .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.BLOOD, 5)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(uncontrolledCard)
+                .build();
+
+        GameView gameView = game.view();
+        gameView.setActivePlayer(playerEntity.id());
+        gameView.setPhase(Phase.INFLUENCE);
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+
+        ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId(StandardGameActions.INFLUENCE_OUT)
+                .subjectId(uncontrolledCard.id())
+                .build();
+
+        GameActionView actionView = gameView.newGameAction(chooseMsg);
+        actionView.setDefinition(StandardGameActions.influenceOut());
+
+        assertThatThrownBy(game::handleEvent)
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Insufficient blood for influenceOut");
     }
 }
 
