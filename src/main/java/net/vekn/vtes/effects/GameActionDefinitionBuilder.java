@@ -12,6 +12,7 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.views.GameActionView;
+import net.vekn.vtes.views.View;
 
 /**
  * Fluent builder for constructing immutable {@link GameActionDefinition} instances.
@@ -22,6 +23,7 @@ public class GameActionDefinitionBuilder {
     private GameActionType type = GameActionType.ACTION;
     private final List<GameActionArgument> arguments = new ArrayList<>();
     private BiConsumer<Game, GameActionView> evaluator = (game, actionView) -> {};
+    private BiPredicate<Game, View> applicability;
 
     private GameActionDefinitionBuilder() {
     }
@@ -209,13 +211,13 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures an applicability predicate for this action.
+     * Configures an applicability predicate for this action based on game state and subject.
      *
      * @param applicability the predicate checking applicability
      * @return this builder
      */
-    public GameActionDefinitionBuilder applicable(BiPredicate<Game, GameActionView> applicability) {
-        // this.applicability = Objects.requireNonNull(applicability, "Applicability is null");
+    public GameActionDefinitionBuilder applicable(BiPredicate<Game, View> applicability) {
+        this.applicability = Objects.requireNonNull(applicability, "Applicability is null");
         return this;
     }
 
@@ -258,6 +260,7 @@ public class GameActionDefinitionBuilder {
         // final GameWindow actionWindow = this.window;
         final List<GameActionArgument> actionArgs = List.copyOf(this.arguments);
         final BiConsumer<Game, GameActionView> actionEvaluator = this.evaluator;
+        final BiPredicate<Game, View> actionApplicability = this.applicability;
 
         return new GameActionDefinition() {
             @Override
@@ -278,6 +281,14 @@ public class GameActionDefinitionBuilder {
             @Override
             public List<GameActionArgument> arguments() {
                 return actionArgs;
+            }
+
+            @Override
+            public boolean isApplicable(Game game, View subject) {
+                if (actionApplicability != null) {
+                    return actionApplicability.test(game, subject);
+                }
+                return true;
             }
 
             @Override

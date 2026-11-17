@@ -292,6 +292,51 @@ public class GameActionView extends View {
     }
 
     /**
+     * Returns the target entity identifier if set on this action.
+     *
+     * @return optional target UUID
+     */
+    public Optional<UUID> targetId() {
+        return optionalId(Attributes.TARGET);
+    }
+
+    /**
+     * Resolves and returns the target view if set on this action.
+     *
+     * @return optional target view
+     */
+    public Optional<View> target() {
+        return targetId().map(game()::getView);
+    }
+
+    /**
+     * Returns the UUID of the subject entity performing or affected by this action.
+     *
+     * @return optional subject UUID
+     */
+    public Optional<UUID> subjectId() {
+        return optionalId(Attributes.SUBJECT);
+    }
+
+    /**
+     * Resolves and returns the subject view.
+     *
+     * @return optional subject view
+     */
+    public Optional<View> subject() {
+        return subjectId().map(game()::getView);
+    }
+
+    /**
+     * Sets the subject entity identifier.
+     *
+     * @param subjectId the subject UUID
+     */
+    public void setSubject(UUID subjectId) {
+        set(Attributes.SUBJECT, subjectId);
+    }
+
+    /**
      * Resolves and returns the parent {@link GameActionView} in the nested action stack, or {@code null} if root.
      *
      * @return the parent action view, or null

@@ -105,14 +105,16 @@ class GameEventHandlerTest {
         assertThat(player1.handSize()).isEqualTo(Constants.HAND_SIZE);
         assertThat(player1.masterActions()).isEqualTo(1);
         assertThat(player1.victoryPoints()).isEqualTo(0);
-        assertThat(player1.crypt()).hasSize(12);
+        assertThat(player1.crypt()).hasSize(8);
+        assertThat(player1.uncontrolled()).hasSize(4);
         assertThat(player1.library()).hasSize(7);
 
         assertThat(player2.pool()).isEqualTo(Constants.STARTING_POOL);
         assertThat(player2.handSize()).isEqualTo(Constants.HAND_SIZE);
         assertThat(player2.masterActions()).isEqualTo(1);
         assertThat(player2.victoryPoints()).isEqualTo(0);
-        assertThat(player2.crypt()).hasSize(12);
+        assertThat(player2.crypt()).hasSize(8);
+        assertThat(player2.uncontrolled()).hasSize(4);
         assertThat(player2.library()).hasSize(7);
 
         assertThat(game.queue().size()).isEqualTo(2);

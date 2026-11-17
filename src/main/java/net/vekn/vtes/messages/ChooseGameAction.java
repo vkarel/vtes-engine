@@ -10,11 +10,13 @@ public class ChooseGameAction implements GameMessage {
     private final UUID gameId;
     private final UUID playerId;
     private final String actionId;
+    private final UUID subjectId;
 
-    private ChooseGameAction(UUID gameId, UUID playerId, String actionId) {
+    private ChooseGameAction(UUID gameId, UUID playerId, String actionId, UUID subjectId) {
         this.gameId = Objects.requireNonNull(gameId, "GameId is null");
         this.playerId = Objects.requireNonNull(playerId, "PlayerId is null");
         this.actionId = Objects.requireNonNull(actionId, "ActionId is null");
+        this.subjectId = subjectId;
     }
 
     /**
@@ -45,6 +47,15 @@ public class ChooseGameAction implements GameMessage {
         return actionId;
     }
 
+    /**
+     * Returns the optional subject entity identifier performing or initiating this action.
+     *
+     * @return the subject UUID, or null if unassigned
+     */
+    public UUID subjectId() {
+        return subjectId;
+    }
+
     @Override
     public void handle(GameMessageHandler handler) {
         handler.handleChooseGameAction(this);
@@ -55,6 +66,7 @@ public class ChooseGameAction implements GameMessage {
      */
     public static final class Builder extends GameMessage.Builder<Builder> {
         private String actionId;
+        private UUID subjectId;
 
         /**
          * Constructs a new builder for {@link ChooseGameAction}.
@@ -74,9 +86,20 @@ public class ChooseGameAction implements GameMessage {
             return this;
         }
 
+        /**
+         * Sets the subject entity identifier for this action.
+         *
+         * @param subjectId the subject entity UUID
+         * @return this builder
+         */
+        public Builder subjectId(UUID subjectId) {
+            this.subjectId = subjectId;
+            return this;
+        }
+
         @Override
         public ChooseGameAction build() {
-            return new ChooseGameAction(gameId(), playerId(), actionId);
+            return new ChooseGameAction(gameId(), playerId(), actionId, subjectId);
         }
     }
 }

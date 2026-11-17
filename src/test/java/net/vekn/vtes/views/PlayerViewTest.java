@@ -66,7 +66,8 @@ class PlayerViewTest {
         assertThat(playerView.handSize()).isEqualTo(Constants.HAND_SIZE);
         assertThat(playerView.masterActions()).isEqualTo(1);
         assertThat(playerView.victoryPoints()).isEqualTo(0);
-        assertThat(playerView.crypt()).hasSize(12);
+        assertThat(playerView.crypt()).hasSize(8);
+        assertThat(playerView.uncontrolled()).hasSize(4);
         assertThat(playerView.library()).hasSize(7);
         assertThat(playerView.hand()).isEmpty();
         assertThat(playerView.ashHeap()).isEmpty();
@@ -183,6 +184,73 @@ class PlayerViewTest {
         var drawnOpt = player.drawCard();
         assertThat(drawnOpt).isEmpty();
         assertThat(player.hand()).isEmpty();
+    }
+
+    @Test
+    void shouldDrawCryptCardIntoUncontrolledRegion() {
+        Deck deck = Deck.builder()
+                .card("200016", 6)
+                .card("200001", 6)
+                .card("100001", 3)
+                .card("100002", 4)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .playerDeck(playerEntity.id(), deck)
+                .build();
+
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        assertThat(player.crypt()).hasSize(12);
+        assertThat(player.uncontrolled()).isEmpty();
+
+        CardView expectedFirstCard = player.crypt().getFirst();
+        var drawnCryptOpt = player.drawCryptCard();
+
+        assertThat(drawnCryptOpt).isPresent();
+        CardView drawnCard = drawnCryptOpt.get();
+        assertThat(drawnCard.id()).isEqualTo(expectedFirstCard.id());
+        assertThat(drawnCard.region()).isEqualTo(Region.UNCONTROLLED);
+        assertThat(drawnCard.index()).isEqualTo(0);
+
+        assertThat(player.crypt()).hasSize(11);
+        assertThat(player.uncontrolled()).hasSize(1);
+        assertThat(player.uncontrolled().getFirst().id()).isEqualTo(drawnCard.id());
+
+        // Draw a second crypt card using drawCrypt() alias
+        CardView expectedSecondCard = player.crypt().getFirst();
+        var secondDrawnOpt = player.drawCrypt();
+
+        assertThat(secondDrawnOpt).isPresent();
+        CardView secondDrawn = secondDrawnOpt.get();
+        assertThat(secondDrawn.id()).isEqualTo(expectedSecondCard.id());
+        assertThat(secondDrawn.region()).isEqualTo(Region.UNCONTROLLED);
+        assertThat(secondDrawn.index()).isEqualTo(1);
+
+        assertThat(player.crypt()).hasSize(10);
+        assertThat(player.uncontrolled()).hasSize(2);
+        assertThat(player.uncontrolled().get(1).id()).isEqualTo(secondDrawn.id());
+    }
+
+    @Test
+    void shouldReturnEmptyOptionalWhenDrawingFromEmptyCrypt() {
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .build();
+
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        assertThat(player.crypt()).isEmpty();
+        assertThat(player.uncontrolled()).isEmpty();
+
+        var drawnOpt = player.drawCryptCard();
+        assertThat(drawnOpt).isEmpty();
+        assertThat(player.uncontrolled()).isEmpty();
     }
 }
 

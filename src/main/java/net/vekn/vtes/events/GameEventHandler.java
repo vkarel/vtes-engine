@@ -93,7 +93,8 @@ public class GameEventHandler {
 
     /**
      * Handles initializing a game by shuffling libraries and crypts, setting starting pool,
-     * initial hand size, victory points, master actions, and queuing initial draws.
+     * initial hand size, victory points, master actions, drawing initial uncontrolled crypt cards,
+     * and queuing initial draws.
      *
      * @param game the game instance
      * @param event the game initialization event
@@ -107,6 +108,7 @@ public class GameEventHandler {
             p.set(Attributes.POOL, Constants.STARTING_POOL);
             p.set(Attributes.HAND_SIZE, Constants.HAND_SIZE);
             p.set(Attributes.MASTER_ACTIONS, 1);
+            p.drawCryptCards(Constants.STARTING_UNCONTROLLED_SIZE);
             game.queue().push(Events.drawToHandsize(p.id()));
         });
         game.reconcile();

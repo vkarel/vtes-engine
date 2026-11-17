@@ -2,7 +2,13 @@ package net.vekn.vtes.effects;
 
 import java.util.List;
 
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.exceptions.EntityException;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
 
 /**
  * Factory and registry of standard game actions defined by the VTES rules engine.
@@ -11,7 +17,17 @@ public final class StandardGameActions {
     /**
      * Standard game action identifier for drawing a card from the library.
      */
-    public static final String DRAW_CARD = "draw_card";
+    public static final String DRAW_CARD = "standard_draw_card";
+
+    /**
+     * Standard game action identifier for transferring pool to a vampire in the uncontrolled region.
+     */
+    public static final String INFLUENCE_TO = "standard_influence_to";
+
+    /**
+     * Standard game action identifier for transferring blood from a vampire in the uncontrolled region to pool.
+     */
+    public static final String INFLUENCE_FROM = "standard_influence_from";
 
     private StandardGameActions() {
     }
@@ -33,12 +49,115 @@ public final class StandardGameActions {
     }
 
     /**
+     * Creates the definition for the standard influence to action, moving pool from
+     * the player to an uncontrolled vampire at the cost of 1 transfer per pool.
+     *
+     * @return the {@link GameActionDefinition} for influence to
+     */
+    public static GameActionDefinition influenceTo() {
+        return GameActionDefinitionBuilder.create(INFLUENCE_TO)
+                .name("Influence To")
+                .use()
+                .argument(Attributes.AMOUNT, actionView -> {})
+                .applicable((game, subject) -> {
+                    if (game.view().phase() != Phase.INFLUENCE) {
+                        return false;
+                    }
+                    if (subject == null || subject.region() != Region.UNCONTROLLED) {
+                        return false;
+                    }
+                    PlayerView player = subject.controller().as(PlayerView.class);
+                    return player.transfers() >= 1 && player.pool() >= 1;
+                })
+                .evaluate((game, actionView) -> {
+                    View card = actionView.subject()
+                            .orElseThrow(() -> new EntityException(game.id(), actionView.id(), "Subject is missing for influenceTo action"));
+                    if (card.region() != Region.UNCONTROLLED) {
+                        throw new EntityException(game.id(), card.id(), "Subject card must be in the uncontrolled region: " + card.id());
+                    }
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    if (!card.controllerId().equals(player.id())) {
+                        throw new EntityException(game.id(), card.id(), "Subject card must be controlled by acting player: " + card.id());
+                    }
+                    int amount = actionView.optionalInteger(Attributes.AMOUNT, 1);
+                    if (amount <= 0) {
+                        throw new EntityException(game.id(), actionView.id(), "Amount must be positive: " + amount);
+                    }
+                    int transfersCost = amount;
+                    if (player.transfers() < transfersCost) {
+                        throw new EntityException(game.id(), player.id(),
+                                "Insufficient transfers: " + player.transfers() + ", required: " + transfersCost);
+                    }
+                    if (player.pool() < amount) {
+                        throw new EntityException(game.id(), player.id(),
+                                "Insufficient pool: " + player.pool() + ", required: " + amount);
+                    }
+                    player.set(Attributes.TRANSFERS, player.transfers() - transfersCost);
+                    player.set(Attributes.POOL, player.pool() - amount);
+                    card.set(Attributes.BLOOD, card.optionalInteger(Attributes.BLOOD, 0) + amount);
+                })
+                .build();
+    }
+
+    /**
+     * Creates the definition for the standard influence from action, moving blood from
+     * an uncontrolled vampire to player pool at the cost of 2 transfers per blood.
+     *
+     * @return the {@link GameActionDefinition} for influence from
+     */
+    public static GameActionDefinition influenceFrom() {
+        return GameActionDefinitionBuilder.create(INFLUENCE_FROM)
+                .name("Influence From")
+                .use()
+                .argument(Attributes.AMOUNT, actionView -> {})
+                .applicable((game, subject) -> {
+                    if (game.view().phase() != Phase.INFLUENCE) {
+                        return false;
+                    }
+                    if (subject == null || subject.region() != Region.UNCONTROLLED) {
+                        return false;
+                    }
+                    PlayerView player = subject.controller().as(PlayerView.class);
+                    int currentBlood = subject.optionalInteger(Attributes.BLOOD, 0);
+                    return player.transfers() >= 2 && currentBlood >= 1;
+                })
+                .evaluate((game, actionView) -> {
+                    View card = actionView.subject()
+                            .orElseThrow(() -> new EntityException(game.id(), actionView.id(), "Subject is missing for influenceFrom action"));
+                    if (card.region() != Region.UNCONTROLLED) {
+                        throw new EntityException(game.id(), card.id(), "Subject card must be in the uncontrolled region: " + card.id());
+                    }
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    if (!card.controllerId().equals(player.id())) {
+                        throw new EntityException(game.id(), card.id(), "Subject card must be controlled by acting player: " + card.id());
+                    }
+                    int amount = actionView.optionalInteger(Attributes.AMOUNT, 1);
+                    if (amount <= 0) {
+                        throw new EntityException(game.id(), actionView.id(), "Amount must be positive: " + amount);
+                    }
+                    int transfersCost = amount * 2;
+                    if (player.transfers() < transfersCost) {
+                        throw new EntityException(game.id(), player.id(),
+                                "Insufficient transfers: " + player.transfers() + ", required: " + transfersCost);
+                    }
+                    int currentBlood = card.optionalInteger(Attributes.BLOOD, 0);
+                    if (currentBlood < amount) {
+                        throw new EntityException(game.id(), card.id(),
+                                "Insufficient blood on subject card: " + currentBlood + ", required: " + amount);
+                    }
+                    player.set(Attributes.TRANSFERS, player.transfers() - transfersCost);
+                    player.set(Attributes.POOL, player.pool() + amount);
+                    card.set(Attributes.BLOOD, currentBlood - amount);
+                })
+                .build();
+    }
+
+    /**
      * Creates a {@link GameActionDefinitions} registry populated with standard game actions.
      *
      * @return the initialized standard game actions repository
      */
     public static GameActionDefinitions create() {
-        return new GameActionDefinitionsRepository(List.of(drawCard()));
+        return new GameActionDefinitionsRepository(List.of(drawCard(), influenceTo(), influenceFrom()));
     }
 }
-

@@ -37,6 +37,8 @@ public interface Attributes {
     String PREDATOR = "predator";
     /** Attribute key for the player's accumulated victory points. */
     String VICTORY_POINTS = "victoryPoints";
+    /** Attribute key for the player's remaining transfers during the influence phase. */
+    String TRANSFERS = "transfers";
 
     // Game attributes
     /** Attribute key for the current round number. */
@@ -77,6 +79,10 @@ public interface Attributes {
     String INTERCEPT = "intercept";
     /** Attribute key for the bleed amount. */
     String BLEED_AMOUNT = "bleedAmount";
+    /** Attribute key for the transfer or general quantity amount. */
+    String AMOUNT = "amount";
+    /** Attribute key for the subject entity UUID performing or affected by an action. */
+    String SUBJECT = "subject";
     /** Attribute key for the damage amount. */
     String DAMAGE = "damage";
     /** Attribute key for the blood cost. */

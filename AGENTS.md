@@ -24,6 +24,10 @@ The project is work in progress.
     - All references to other entities or static definitions (`Card`, `GameActionDefinition`, etc.) must be persisted in `Entity` attributes strictly as IDs (`UUID` or `String`).
     - Single-ID references on `View` subclasses may delegate directly to `game().getView(...)`.
     - Cached collection/object references on `View` subclasses (e.g., `players`, `hand`, `library`, `crypt`, `ashHeap`, `attachedViews`, `definition`) must be re-established in `View.reconcile()` (and via explicit `game.reconcile()`). `reconcile()` must never mutate serialized `Entity` state.
+- **Documentation**
+    - All classes must be documented with Javadoc.
+    - All public methods must be documented with Javadoc.
+    - All public fields must be documented with Javadoc.
 
 ## Testing & Quality
 - All methods should be unit tested. Do not commit code that is not tested.

@@ -13,4 +13,19 @@ public interface Constants {
      * Standard hand size for players.
      */
     int HAND_SIZE = 7;
+
+    /**
+     * Standard number of transfers gained by the active player at the beginning of the influence phase.
+     */
+    int INFLUENCE_TRANSFERS = 4;
+
+    /**
+     * Standard number of cards drawn from crypt into the uncontrolled region during player initialization.
+     */
+    int STARTING_UNCONTROLLED_SIZE = 4;
+
+    /**
+     * Standard uncontrolled region size.
+     */
+    int UNCONTROLLED_SIZE = STARTING_UNCONTROLLED_SIZE;
 }

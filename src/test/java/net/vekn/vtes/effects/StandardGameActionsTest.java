@@ -5,21 +5,27 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import net.vekn.vtes.Constants;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.decks.Deck;
+import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.messages.ChooseGameAction;
+import net.vekn.vtes.messages.ProvideGameActionArgument;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
+import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
+import net.vekn.vtes.views.MinionView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.Views;
 
@@ -135,6 +141,391 @@ class StandardGameActionsTest {
         assertThatThrownBy(() -> game.getView(actionView.id(), GameActionView.class))
                 .isInstanceOf(EntityException.class);
         assertThat(player.hand()).isEmpty();
+    }
+
+    @Test
+    void shouldDefineStandardInfluenceToAndInfluenceFromActions() {
+        GameActionDefinition toDef = StandardGameActions.influenceTo();
+        assertThat(toDef.id()).isEqualTo(StandardGameActions.INFLUENCE_TO);
+        assertThat(toDef.name()).isEqualTo("Influence To");
+        assertThat(toDef.type()).isEqualTo(GameActionType.USE);
+        assertThat(toDef.arguments()).hasSize(1);
+        assertThat(toDef.arguments().getFirst().name()).isEqualTo(Attributes.AMOUNT);
+
+        GameActionDefinition fromDef = StandardGameActions.influenceFrom();
+        assertThat(fromDef.id()).isEqualTo(StandardGameActions.INFLUENCE_FROM);
+        assertThat(fromDef.name()).isEqualTo("Influence From");
+        assertThat(fromDef.type()).isEqualTo(GameActionType.USE);
+        assertThat(fromDef.arguments()).hasSize(1);
+        assertThat(fromDef.arguments().getFirst().name()).isEqualTo(Attributes.AMOUNT);
+
+        GameActionDefinitions defs = StandardGameActions.create();
+        assertThat(defs.byId(StandardGameActions.INFLUENCE_TO)).isNotNull();
+        assertThat(defs.byId(StandardGameActions.INFLUENCE_FROM)).isNotNull();
+    }
+
+    @Test
+    void shouldGrant4TransfersWhenEnteringInfluencePhase() {
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .build();
+
+        GameView gameView = game.view();
+        gameView.setActivePlayer(playerEntity.id());
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        assertThat(player.transfers()).isZero();
+
+        gameView.setPhase(Phase.INFLUENCE);
+        assertThat(player.transfers()).isEqualTo(Constants.INFLUENCE_TRANSFERS);
+        assertThat(player.transfers()).isEqualTo(4);
+    }
+
+    @Test
+    void shouldExecuteInfluenceToWithSubjectAndAmount() {
+        Entity uncontrolledCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200016")
+                .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.BLOOD, 0)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(uncontrolledCard)
+                .build();
+
+        GameView gameView = game.view();
+        gameView.setActivePlayer(playerEntity.id());
+        gameView.setPhase(Phase.INFLUENCE);
+
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        CardView subjectCard = game.getView(uncontrolledCard.id(), CardView.class);
+        player.set(Attributes.POOL, 20);
+
+        assertThat(player.transfers()).isEqualTo(4);
+        assertThat(player.pool()).isEqualTo(20);
+        assertThat(subjectCard.blood()).isZero();
+        assertThat(player.uncontrolled()).hasSize(1);
+        assertThat(player.uncontrolled().getFirst().id()).isEqualTo(uncontrolledCard.id());
+
+        // Choose action with uncontrolled card as subject
+        ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId(StandardGameActions.INFLUENCE_TO)
+                .subjectId(uncontrolledCard.id())
+                .build();
+
+        GameActionView actionView = gameView.newGameAction(chooseMsg);
+        actionView.setDefinition(StandardGameActions.influenceTo());
+        assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
+        assertThat(actionView.subjectId()).contains(uncontrolledCard.id());
+        assertThat(actionView.subject()).isPresent();
+
+        // Provide amount = 2 (costs 2 transfers and 2 pool, grants 2 blood)
+        actionView.handleArgument(ProvideGameActionArgument.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .gameActionId(actionView.id())
+                .argumentName(Attributes.AMOUNT)
+                .value("2")
+                .build());
+
+        assertThat(actionView.state()).isEqualTo(GameActionState.READY);
+
+        // Evaluate action via queue event
+        game.handleEvent();
+
+        assertThat(player.transfers()).isEqualTo(2); // 4 - 2 = 2
+        assertThat(player.pool()).isEqualTo(18); // 20 - 2 = 18
+        assertThat(subjectCard.blood()).isEqualTo(2); // 0 + 2 = 2
+    }
+
+    @Test
+    void shouldExecuteInfluenceFromWithSubjectAndAmount() {
+        Entity uncontrolledCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200016")
+                .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.BLOOD, 3)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(uncontrolledCard)
+                .build();
+
+        GameView gameView = game.view();
+        gameView.setActivePlayer(playerEntity.id());
+        gameView.setPhase(Phase.INFLUENCE);
+
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        CardView subjectCard = game.getView(uncontrolledCard.id(), CardView.class);
+        player.set(Attributes.POOL, 20);
+
+        assertThat(player.transfers()).isEqualTo(4);
+        assertThat(player.pool()).isEqualTo(20);
+        assertThat(subjectCard.blood()).isEqualTo(3);
+
+        // Transfer 1 blood back to pool (costs 2 transfers)
+        ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId(StandardGameActions.INFLUENCE_FROM)
+                .subjectId(uncontrolledCard.id())
+                .build();
+
+        GameActionView actionView = gameView.newGameAction(chooseMsg);
+        actionView.setDefinition(StandardGameActions.influenceFrom());
+
+        actionView.handleArgument(ProvideGameActionArgument.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .gameActionId(actionView.id())
+                .argumentName(Attributes.AMOUNT)
+                .value("1")
+                .build());
+
+        assertThat(actionView.state()).isEqualTo(GameActionState.READY);
+
+        game.handleEvent();
+
+        assertThat(player.transfers()).isEqualTo(2); // 4 - 2 = 2
+        assertThat(player.pool()).isEqualTo(21); // 20 + 1 = 21
+        assertThat(subjectCard.blood()).isEqualTo(2); // 3 - 1 = 2
+    }
+
+    @Test
+    void shouldCheckApplicabilityWithUncontrolledCardAsSubject() {
+        Entity uncontrolledCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200016")
+                .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.BLOOD, 2)
+                .build();
+
+        Entity readyMinion = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.BLOOD, 2)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(uncontrolledCard)
+                .entity(readyMinion)
+                .build();
+
+        GameView gameView = game.view();
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        CardView subjectCard = game.getView(uncontrolledCard.id(), CardView.class);
+        MinionView readyView = game.getView(readyMinion.id(), MinionView.class);
+        player.set(Attributes.POOL, 10);
+        player.set(Attributes.TRANSFERS, 4);
+
+        GameActionDefinition toDef = StandardGameActions.influenceTo();
+        GameActionDefinition fromDef = StandardGameActions.influenceFrom();
+
+        // When subject is not in UNCONTROLLED region -> false
+        gameView.setPhase(Phase.INFLUENCE);
+        assertThat(toDef.isApplicable(game, readyView)).isFalse();
+        assertThat(fromDef.isApplicable(game, readyView)).isFalse();
+
+        // When phase is not INFLUENCE -> false
+        gameView.setPhase(Phase.UNLOCK);
+        assertThat(toDef.isApplicable(game, subjectCard)).isFalse();
+        assertThat(fromDef.isApplicable(game, subjectCard)).isFalse();
+
+        // Switch to INFLUENCE with 4 transfers, 10 pool, 2 blood -> true
+        gameView.setPhase(Phase.INFLUENCE);
+        player.set(Attributes.TRANSFERS, 4);
+        player.set(Attributes.POOL, 10);
+        assertThat(toDef.isApplicable(game, subjectCard)).isTrue();
+        assertThat(fromDef.isApplicable(game, subjectCard)).isTrue();
+
+        // 1 transfer -> influenceTo applicable (cost 1), influenceFrom not applicable (cost 2)
+        player.set(Attributes.TRANSFERS, 1);
+        assertThat(toDef.isApplicable(game, subjectCard)).isTrue();
+        assertThat(fromDef.isApplicable(game, subjectCard)).isFalse();
+
+        // 0 transfers -> neither applicable
+        player.set(Attributes.TRANSFERS, 0);
+        assertThat(toDef.isApplicable(game, subjectCard)).isFalse();
+        assertThat(fromDef.isApplicable(game, subjectCard)).isFalse();
+
+        // 0 blood -> influenceFrom not applicable
+        player.set(Attributes.TRANSFERS, 4);
+        subjectCard.set(Attributes.BLOOD, 0);
+        assertThat(toDef.isApplicable(game, subjectCard)).isTrue();
+        assertThat(fromDef.isApplicable(game, subjectCard)).isFalse();
+    }
+
+    @Test
+    void shouldRejectInfluenceWhenSubjectMissingOrInvalid() {
+        Entity readyMinion = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.BLOOD, 2)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(readyMinion)
+                .build();
+
+        GameView gameView = game.view();
+        gameView.setActivePlayer(playerEntity.id());
+        gameView.setPhase(Phase.INFLUENCE);
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        player.set(Attributes.POOL, 10);
+
+        // Subject not in uncontrolled region
+        ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId(StandardGameActions.INFLUENCE_TO)
+                .subjectId(readyMinion.id())
+                .build();
+
+        GameActionView actionView = gameView.newGameAction(chooseMsg);
+        actionView.setDefinition(StandardGameActions.influenceTo());
+        actionView.handleArgument(Attributes.AMOUNT, "1");
+
+        assertThatThrownBy(game::handleEvent)
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Subject card must be in the uncontrolled region");
+    }
+
+    @Test
+    void shouldRejectInfluenceWhenAmountNonPositive() {
+        Entity uncontrolledCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200016")
+                .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.BLOOD, 2)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(uncontrolledCard)
+                .build();
+
+        GameView gameView = game.view();
+        gameView.setActivePlayer(playerEntity.id());
+        gameView.setPhase(Phase.INFLUENCE);
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        player.set(Attributes.POOL, 10);
+        player.set(Attributes.TRANSFERS, 4);
+
+        ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId(StandardGameActions.INFLUENCE_TO)
+                .subjectId(uncontrolledCard.id())
+                .build();
+
+        GameActionView actionView = gameView.newGameAction(chooseMsg);
+        actionView.setDefinition(StandardGameActions.influenceTo());
+        actionView.handleArgument(Attributes.AMOUNT, "0");
+
+        assertThatThrownBy(game::handleEvent)
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Amount must be positive");
+    }
+
+    @Test
+    void shouldRejectInfluenceWhenTransfersOrPoolInsufficient() {
+        Entity uncontrolledCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200016")
+                .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.BLOOD, 1)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(uncontrolledCard)
+                .build();
+
+        GameView gameView = game.view();
+        gameView.setActivePlayer(playerEntity.id());
+        gameView.setPhase(Phase.INFLUENCE);
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        player.set(Attributes.POOL, 1);
+        player.set(Attributes.TRANSFERS, 1);
+
+        // Insufficient pool for influenceTo with amount = 2
+        ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId(StandardGameActions.INFLUENCE_TO)
+                .subjectId(uncontrolledCard.id())
+                .build();
+
+        GameActionView actionView = gameView.newGameAction(chooseMsg);
+        actionView.setDefinition(StandardGameActions.influenceTo());
+        actionView.handleArgument(Attributes.AMOUNT, "2");
+
+        assertThatThrownBy(game::handleEvent)
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Insufficient transfers");
+
+        // Insufficient blood for influenceFrom with amount = 2
+        player.set(Attributes.TRANSFERS, 4);
+        ChooseGameAction chooseFromMsg = ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId(StandardGameActions.INFLUENCE_FROM)
+                .subjectId(uncontrolledCard.id())
+                .build();
+
+        GameActionView actionFromView = gameView.newGameAction(chooseFromMsg);
+        actionFromView.setDefinition(StandardGameActions.influenceFrom());
+        actionFromView.handleArgument(Attributes.AMOUNT, "2");
+
+        assertThatThrownBy(game::handleEvent)
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Insufficient blood");
     }
 }
 

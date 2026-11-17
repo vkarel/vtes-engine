@@ -23,6 +23,7 @@ public class PlayerView extends View {
     private List<CardView> library;
     private List<CardView> ashHeap;
     private List<CardView> crypt;
+    private List<CardView> uncontrolled;
 
     /**
      * Constructs a new player view for the specified game and entity ID.
@@ -154,6 +155,15 @@ public class PlayerView extends View {
     }
 
     /**
+     * Returns the number of transfers available to this player during the influence phase.
+     *
+     * @return transfers count
+     */
+    public int transfers() {
+        return optionalInteger(Attributes.TRANSFERS, 0);
+    }
+
+    /**
      * Returns the player's maximum hand size.
      *
      * @return hand size
@@ -196,6 +206,15 @@ public class PlayerView extends View {
      */
     public List<CardView> crypt() {
         return crypt != null ? crypt : fetchCrypt();
+    }
+
+    /**
+     * Returns the sorted list of cards currently in this player's uncontrolled region.
+     *
+     * @return list of uncontrolled card views
+     */
+    public List<CardView> uncontrolled() {
+        return uncontrolled != null ? uncontrolled : fetchUncontrolled();
     }
 
     @Override
@@ -246,6 +265,18 @@ public class PlayerView extends View {
      */
     protected List<CardView> fetchCrypt() {
         return game().views().filter(myCardsInRegion(Region.CRYPT))
+                .map(v -> v.as(CardView.class))
+                .sorted(Comparator.comparingInt(card -> card.index()))
+                .toList();
+    }
+
+    /**
+     * Queries and returns all cards currently residing in this player's uncontrolled region.
+     *
+     * @return sorted list of uncontrolled cards
+     */
+    protected List<CardView> fetchUncontrolled() {
+        return game().views().filter(myCardsInRegion(Region.UNCONTROLLED))
                 .map(v -> v.as(CardView.class))
                 .sorted(Comparator.comparingInt(card -> card.index()))
                 .toList();
@@ -303,6 +334,48 @@ public class PlayerView extends View {
         return Optional.of(topCard);
     }
 
+    /**
+     * Draws the top card from the crypt into the player's uncontrolled region and reconciles cached view references.
+     *
+     * @return an {@link Optional} containing the drawn crypt card view, or empty if the crypt was empty
+     */
+    public Optional<CardView> drawCryptCard() {
+        List<CardView> currentCrypt = crypt();
+        if (currentCrypt.isEmpty()) {
+            return Optional.empty();
+        }
+        int nextUncontrolledIndex = uncontrolled().size();
+        CardView topCard = currentCrypt.getFirst();
+        topCard.set(Attributes.REGION, Region.UNCONTROLLED);
+        topCard.set(Attributes.INDEX, nextUncontrolledIndex);
+        reconcile();
+        return Optional.of(topCard);
+    }
+
+    /**
+     * Draws the top card from the crypt into the player's uncontrolled region and reconciles cached view references.
+     * Alias for {@link #drawCryptCard()}.
+     *
+     * @return an {@link Optional} containing the drawn crypt card view, or empty if the crypt was empty
+     */
+    public Optional<CardView> drawCrypt() {
+        return drawCryptCard();
+    }
+
+    /**
+     * Draws the specified number of cards from the crypt into the uncontrolled region.
+     *
+     * @param count the number of cards to draw
+     * @return the list of cards successfully drawn
+     */
+    public List<CardView> drawCryptCards(int count) {
+        List<CardView> drawn = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            drawCryptCard().ifPresent(drawn::add);
+        }
+        return Collections.unmodifiableList(drawn);
+    }
+
     @Override
     public void reconcile() {
         super.reconcile();
@@ -310,5 +383,6 @@ public class PlayerView extends View {
         library = fetchLibrary();
         ashHeap = fetchAshHeap();
         crypt = fetchCrypt();
+        uncontrolled = fetchUncontrolled();
     }
 }

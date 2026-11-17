@@ -45,4 +45,13 @@ public class CardView extends View {
     public int index() {
         return mandatoryInteger(Attributes.INDEX);
     }
+
+    /**
+     * Returns the blood counters currently placed on this card (e.g. while in the uncontrolled region).
+     *
+     * @return blood counters count
+     */
+    public int blood() {
+        return optionalInteger(Attributes.BLOOD, 0);
+    }
 }

@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import net.vekn.vtes.Constants;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
@@ -100,6 +101,11 @@ public class GameView extends View {
     public void setPhase(Phase phase) {
         Objects.requireNonNull(phase, "Phase is null");
         set(Attributes.PHASE, phase);
+        if (phase == Phase.INFLUENCE) {
+            optionalId(Attributes.ACTIVE_PLAYER)
+                    .map(id -> game().getView(id, PlayerView.class))
+                    .ifPresent(p -> p.set(Attributes.TRANSFERS, Constants.INFLUENCE_TRANSFERS));
+        }
     }
 
     /**
@@ -173,6 +179,10 @@ public class GameView extends View {
                 .attribute(Attributes.GAME_ACTION_ID, message.actionId())
                 .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
                 .attribute(Attributes.CURRENT_ARGUMENT_INDEX, "0");
+
+        if (message.subjectId() != null) {
+            builder.attribute(Attributes.SUBJECT, message.subjectId().toString());
+        }
 
         optionalId(Attributes.GAME_ACTION).ifPresent(parentActionId -> {
             builder.attribute(Attributes.PARENT, parentActionId.toString());
