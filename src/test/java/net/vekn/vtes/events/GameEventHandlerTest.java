@@ -10,8 +10,16 @@ import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.decks.Deck;
+import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.enums.GameActionState;
+import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.GameActionView;
+import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.Views;
 
@@ -112,5 +120,85 @@ class GameEventHandlerTest {
                 .containsExactlyInAnyOrder(
                         Events.drawToHandsize(p1.id()),
                         Events.drawToHandsize(p2.id()));
+    }
+
+    @Test
+    void shouldHandlePassCancelPriorityAndAdvancePriority() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity p2 = EntityUtils.player("Bob", gameId);
+        Entity p3 = EntityUtils.player("Charlie", gameId);
+
+        Environment env = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(p2)
+                .entity(p3)
+                .build();
+
+        GameView gameView = game.view();
+        PlayerView player1 = game.getView(p1.id(), PlayerView.class);
+        PlayerView player2 = game.getView(p2.id(), PlayerView.class);
+        PlayerView player3 = game.getView(p3.id(), PlayerView.class);
+
+        player1.set(Attributes.PREY, player2.id());
+        player1.set(Attributes.PREDATOR, player3.id());
+        player2.set(Attributes.PREY, player3.id());
+        player2.set(Attributes.PREDATOR, player1.id());
+        player3.set(Attributes.PREY, player1.id());
+        player3.set(Attributes.PREDATOR, player2.id());
+
+        gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
+
+        GameEventHandler handler = new GameEventHandler(game);
+
+        // Cannot pass cancel priority when not in CANCEL_WINDOW
+        assertThatThrownBy(() -> handler.handlePassCancelPriority(game, Events.passCancelPriority(player2.id())))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Game is not in CANCEL_WINDOW");
+
+        // Start card action to open cancel window
+        GameActionDefinition cardAction = GameActionDefinitionBuilder.create("action_test")
+                .action()
+                .window(GameWindow.MINION_PHASE_ACTION)
+                .build();
+        ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(player1.id())
+                .actionId("action_test")
+                .build();
+        GameActionView actionView = gameView.newGameAction(chooseMsg);
+        actionView.setDefinition(cardAction);
+
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+        assertThat(gameView.priorityPlayerId()).contains(player2.id());
+
+        // Player without priority cannot pass
+        assertThatThrownBy(() -> handler.handlePassCancelPriority(game, Events.passCancelPriority(player3.id())))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("does not have cancel priority");
+
+        // Active priority player passes via event queue
+        game.queue().push(Events.passCancelPriority(player2.id()));
+        game.handleEvent();
+
+        assertThat(gameView.priorityPlayerId()).contains(player3.id());
+
+        // Next player passes via event queue
+        game.queue().push(Events.passCancelPriority(player3.id()));
+        game.handleEvent();
+
+        // Cancel window closed, action is ready
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
+        assertThat(gameView.priorityPlayerId()).isEmpty();
+        assertThat(actionView.state()).isEqualTo(GameActionState.READY);
     }
 }

@@ -118,5 +118,71 @@ class PlayerViewTest {
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("Player ID is null");
     }
+
+    @Test
+    void shouldDrawCardFromLibraryIntoHand() {
+        Deck deck = Deck.builder()
+                .card("200016", 6)
+                .card("200001", 6)
+                .card("100001", 3)
+                .card("100002", 4)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .playerDeck(playerEntity.id(), deck)
+                .build();
+
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        assertThat(player.hand()).isEmpty();
+        assertThat(player.library()).hasSize(7);
+
+        CardView expectedFirstCard = player.library().getFirst();
+        var drawnCardOpt = player.drawCard();
+
+        assertThat(drawnCardOpt).isPresent();
+        CardView drawnCard = drawnCardOpt.get();
+        assertThat(drawnCard.id()).isEqualTo(expectedFirstCard.id());
+        assertThat(drawnCard.region()).isEqualTo(Region.HAND);
+        assertThat(drawnCard.index()).isEqualTo(0);
+
+        assertThat(player.hand()).hasSize(1);
+        assertThat(player.hand().getFirst().id()).isEqualTo(drawnCard.id());
+        assertThat(player.library()).hasSize(6);
+
+        // Draw a second card
+        CardView expectedSecondCard = player.library().getFirst();
+        var secondDrawnOpt = player.drawCard();
+
+        assertThat(secondDrawnOpt).isPresent();
+        CardView secondDrawn = secondDrawnOpt.get();
+        assertThat(secondDrawn.id()).isEqualTo(expectedSecondCard.id());
+        assertThat(secondDrawn.region()).isEqualTo(Region.HAND);
+        assertThat(secondDrawn.index()).isEqualTo(1);
+
+        assertThat(player.hand()).hasSize(2);
+        assertThat(player.library()).hasSize(5);
+    }
+
+    @Test
+    void shouldReturnEmptyOptionalWhenDrawingFromEmptyLibrary() {
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .build();
+
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        assertThat(player.library()).isEmpty();
+        assertThat(player.hand()).isEmpty();
+
+        var drawnOpt = player.drawCard();
+        assertThat(drawnOpt).isEmpty();
+        assertThat(player.hand()).isEmpty();
+    }
 }
 

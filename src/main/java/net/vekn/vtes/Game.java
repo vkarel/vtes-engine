@@ -30,6 +30,7 @@ import net.vekn.vtes.messages.GameInput;
 import net.vekn.vtes.messages.GameMessageHandler;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.View;
 
@@ -200,6 +201,27 @@ public class Game implements EntitiesProvider {
         entities.remove(entityId);
         views.remove(entityId);
         dirtyEntities.remove(entityId);
+    }
+
+    public boolean removeGameAction(GameActionView action) {
+        Objects.requireNonNull(action, "GameActionView is null");
+        GameView gameView = view();
+        UUID parentId = action.optionalId(Attributes.PARENT).orElse(null);
+        if (gameView.optionalId(Attributes.GAME_ACTION).map(currActionId -> currActionId.equals(action.id())).orElse(false)) {
+            if (parentId != null) {
+                gameView.set(Attributes.GAME_ACTION, parentId);
+            } else {
+                gameView.clearGameAction();
+            }
+        }
+        action.set(Attributes.PARENT, (UUID) null);
+        removeEntity(action.id());
+        return gameView.optionalId(Attributes.GAME_ACTION).isEmpty();
+    }
+
+    public boolean removeGameAction(UUID actionId) {
+        Objects.requireNonNull(actionId, "Action ID is null");
+        return removeGameAction(getView(actionId, GameActionView.class));
     }
 
     public Stream<View> views() {

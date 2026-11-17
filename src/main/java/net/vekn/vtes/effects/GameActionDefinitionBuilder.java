@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 
@@ -17,6 +18,7 @@ public class GameActionDefinitionBuilder {
     private String name;
     private GameActionType type = GameActionType.ACTION;
     private final List<GameActionArgument> arguments = new ArrayList<>();
+    private BiConsumer<Game, GameActionView> evaluator = (game, actionView) -> {};
 
     public static GameActionDefinitionBuilder create() {
         return new GameActionDefinitionBuilder();
@@ -111,6 +113,17 @@ public class GameActionDefinitionBuilder {
         return this;
     }
 
+    public GameActionDefinitionBuilder evaluate(BiConsumer<Game, GameActionView> evaluator) {
+        this.evaluator = Objects.requireNonNull(evaluator, "Evaluator is null");
+        return this;
+    }
+
+    public GameActionDefinitionBuilder evaluate(Consumer<GameActionView> evaluator) {
+        Objects.requireNonNull(evaluator, "Evaluator is null");
+        this.evaluator = (game, actionView) -> evaluator.accept(actionView);
+        return this;
+    }
+
     public GameActionDefinition build() {
         if (id == null) {
             throw new IllegalStateException("Action id is null");
@@ -120,7 +133,7 @@ public class GameActionDefinitionBuilder {
         final GameActionType actionType = this.type;
         // final GameWindow actionWindow = this.window;
         final List<GameActionArgument> actionArgs = List.copyOf(this.arguments);
-        // final BiPredicate<Game, View> actionApplicable = this.applicability;
+        final BiConsumer<Game, GameActionView> actionEvaluator = this.evaluator;
 
         return new GameActionDefinition() {
             @Override
@@ -141,6 +154,13 @@ public class GameActionDefinitionBuilder {
             @Override
             public List<GameActionArgument> arguments() {
                 return actionArgs;
+            }
+
+            @Override
+            public void evaluate(Game game, GameActionView actionView) {
+                if (actionEvaluator != null) {
+                    actionEvaluator.accept(game, actionView);
+                }
             }
         };
     }

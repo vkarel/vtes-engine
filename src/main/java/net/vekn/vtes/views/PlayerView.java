@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
@@ -48,11 +49,51 @@ public class PlayerView extends View {
     }
 
     public PlayerView predator() {
-        return game().getView(predatorId(), PlayerView.class);
+        return optionalId(Attributes.PREDATOR)
+                .map(id -> game().getView(id, PlayerView.class))
+                .orElse(null);
     }
 
     public PlayerView prey() {
-        return game().getView(preyId(), PlayerView.class);
+        return optionalId(Attributes.PREY)
+                .map(id -> game().getView(id, PlayerView.class))
+                .orElse(null);
+    }
+
+    public List<PlayerView> cancelOrder() {
+        List<PlayerView> order = new java.util.ArrayList<>();
+        java.util.Set<UUID> visited = new java.util.HashSet<>();
+        visited.add(id());
+
+        // 1. Prey
+        PlayerView pr = prey();
+        if (pr != null && visited.add(pr.id())) {
+            order.add(pr);
+        }
+
+        // 2. Predator
+        PlayerView pred = predator();
+        if (pred != null && visited.add(pred.id())) {
+            order.add(pred);
+        }
+
+        // 3. Grandprey (prey of prey)
+        if (pr != null) {
+            PlayerView grandPrey = pr.prey();
+            if (grandPrey != null && visited.add(grandPrey.id())) {
+                order.add(grandPrey);
+            }
+        }
+
+        // 4. Grandpredator (predator of predator)
+        if (pred != null) {
+            PlayerView grandPred = pred.predator();
+            if (grandPred != null && visited.add(grandPred.id())) {
+                order.add(grandPred);
+            }
+        }
+
+        return Collections.unmodifiableList(order);
     }
 
     public Integer victoryPoints() {
@@ -132,6 +173,19 @@ public class PlayerView extends View {
 
     public List<CardView> hand() {
         return hand != null ? hand : fetchHand();
+    }
+
+    public Optional<CardView> drawCard() {
+        List<CardView> currentLibrary = library();
+        if (currentLibrary.isEmpty()) {
+            return Optional.empty();
+        }
+        int nextHandIndex = hand().size();
+        CardView topCard = currentLibrary.getFirst();
+        topCard.set(Attributes.REGION, Region.HAND);
+        topCard.set(Attributes.INDEX, nextHandIndex);
+        reconcile();
+        return Optional.of(topCard);
     }
 
     @Override

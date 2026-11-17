@@ -8,5 +8,6 @@ public enum GameWindow {
     REACTION_WINDOW,
     COMBAT_ROUND,
     INFLUENCE_PHASE,
-    DISCARD_PHASE
+    DISCARD_PHASE,
+    CANCEL_WINDOW
 }

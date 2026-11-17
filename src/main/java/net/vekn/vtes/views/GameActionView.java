@@ -15,6 +15,8 @@ import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameActionArgumentEvent;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.messages.ProvideGameActionArgument;
@@ -141,9 +143,25 @@ public class GameActionView extends View {
             return;
         }
         if (currentArgumentIndex() >= definition().arguments().size()) {
-            setState(GameActionState.READY);
+            if (actionType() == GameActionType.USE) {
+                setState(GameActionState.READY);
+                game().queue().push(Events.gameActionFinalize(id()));
+            } else {
+                game().view().openCancelWindow(this);
+            }
         } else {
             evaluateCurrentArgument();
+        }
+    }
+
+    public void cancel() {
+        setState(GameActionState.CANCELLED);
+    }
+
+    public void cancelParent() {
+        GameActionView p = parent();
+        if (p != null) {
+            p.cancel();
         }
     }
 

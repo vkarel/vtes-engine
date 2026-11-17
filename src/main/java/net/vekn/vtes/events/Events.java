@@ -17,4 +17,12 @@ public class Events {
     public static GameActionArgumentEvent gameActionArgument(UUID gameActionId, String argumentName, String value) {
         return new GameActionArgumentEvent(gameActionId, argumentName, value);
     }
+
+    public static GameActionFinalizeEvent gameActionFinalize(UUID gameActionId) {
+        return new GameActionFinalizeEvent(gameActionId);
+    }
+
+    public static PassCancelPriorityEvent passCancelPriority(UUID playerId) {
+        return new PassCancelPriorityEvent(playerId);
+    }
 }

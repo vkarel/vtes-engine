@@ -28,6 +28,8 @@ public interface Attributes {
     String PHASE = "phase";
     String GAME_WINDOW = "gameWindow";
     String GAME_ACTION = "gameAction";
+    String PRIORITY_PLAYER = "priorityPlayer";
+    String PREVIOUS_GAME_WINDOW = "previousGameWindow";
 
     // GameAction
     String PARENT = "parent";

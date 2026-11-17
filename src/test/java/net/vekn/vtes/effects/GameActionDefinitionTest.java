@@ -180,4 +180,33 @@ class GameActionDefinitionTest {
                 assertThat(GameActionDefinitionBuilder.create("explicit").type(GameActionType.COMBAT).build().type())
                                 .isEqualTo(GameActionType.COMBAT);
         }
+
+        @Test
+        void shouldSupportEvaluatorInBuilder() {
+                AtomicBoolean called = new AtomicBoolean(false);
+                GameActionDefinition actionWithConsumer = GameActionDefinitionBuilder.create("eval_consumer")
+                                .evaluate(actView -> called.set(true))
+                                .build();
+
+                actionWithConsumer.evaluate(game, actionView);
+                assertThat(called.get()).isTrue();
+
+                AtomicBoolean biCalled = new AtomicBoolean(false);
+                GameActionDefinition actionWithBiConsumer = GameActionDefinitionBuilder.create("eval_biconsumer")
+                                .evaluate((g, actView) -> biCalled.set(true))
+                                .build();
+
+                actionWithBiConsumer.evaluate(game, actionView);
+                assertThat(biCalled.get()).isTrue();
+
+                assertThatThrownBy(() -> GameActionDefinitionBuilder.create("invalid")
+                                .evaluate((java.util.function.Consumer<GameActionView>) null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("Evaluator is null");
+
+                assertThatThrownBy(() -> GameActionDefinitionBuilder.create("invalid")
+                                .evaluate((java.util.function.BiConsumer<Game, GameActionView>) null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("Evaluator is null");
+        }
 }

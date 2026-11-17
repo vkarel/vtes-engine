@@ -12,6 +12,7 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.events.Events;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 
@@ -128,6 +129,86 @@ public class GameView extends View {
             getEntity().set(Attributes.GAME_ACTION, null);
             markDirty();
         });
+    }
+
+    public Optional<UUID> priorityPlayerId() {
+        return optionalId(Attributes.PRIORITY_PLAYER);
+    }
+
+    public Optional<PlayerView> priorityPlayer() {
+        return priorityPlayerId().map(id -> game().getView(id, PlayerView.class));
+    }
+
+    public void setPriorityPlayer(UUID playerId) {
+        set(Attributes.PRIORITY_PLAYER, playerId);
+    }
+
+    public void openCancelWindow(GameActionView action) {
+        Objects.requireNonNull(action, "GameActionView is null");
+        set(Attributes.GAME_ACTION, action.id());
+        set(Attributes.PREVIOUS_GAME_WINDOW, currentWindow());
+        action.set(Attributes.PREVIOUS_GAME_WINDOW, currentWindow());
+        setWindow(GameWindow.CANCEL_WINDOW);
+
+        View controllerView = action.controller();
+        if (controllerView instanceof PlayerView player) {
+            List<PlayerView> order = player.cancelOrder();
+            if (!order.isEmpty()) {
+                setPriorityPlayer(order.get(0).id());
+                return;
+            }
+        }
+    }
+
+    public void passCancelPriority() {
+        if (currentWindow() != GameWindow.CANCEL_WINDOW) {
+            // TODO: broken game state
+            return;
+        }
+        Optional<GameActionView> currentActionOpt = currentGameAction();
+        if (currentActionOpt.isEmpty()) {
+            // TODO: broken game state
+            return;
+        }
+        GameActionView currentAction = currentActionOpt.get();
+        View controllerView = currentAction.controller();
+        if (!(controllerView instanceof PlayerView player)) {
+            // TODO: broken game state - cancel window without a player controller
+            closeCancelWindow(currentAction);
+            return;
+        }
+        List<PlayerView> order = player.cancelOrder();
+
+        Optional<UUID> currentPriorityOpt = priorityPlayerId();
+        int nextIndex = -1;
+        if (currentPriorityOpt.isPresent()) {
+            for (int i = 0; i < order.size(); i++) {
+                if (order.get(i).id().equals(currentPriorityOpt.get())) {
+                    nextIndex = i + 1;
+                    break;
+                }
+            }
+        }
+
+        if (nextIndex >= 0 && nextIndex < order.size()) {
+            setPriorityPlayer(order.get(nextIndex).id());
+        } else {
+            // All players passed
+            closeCancelWindow(currentAction);
+        }
+    }
+
+    public void closeCancelWindow(GameActionView action) {
+        set(Attributes.PRIORITY_PLAYER, (UUID) null);
+        GameWindow prevWindow = action.optionalEnum(Attributes.PREVIOUS_GAME_WINDOW, GameWindow.class,
+                optionalEnum(Attributes.PREVIOUS_GAME_WINDOW, GameWindow.class, GameWindow.MINION_PHASE_ACTION));
+        setWindow(prevWindow);
+        set(Attributes.PREVIOUS_GAME_WINDOW, (String) null);
+
+        if (action.state() != GameActionState.CANCELLED) {
+            action.setState(GameActionState.READY);
+        }
+        game().queue().push(Events.gameActionFinalize(action.id()));
     }
 
     protected List<PlayerView> fetchPlayers() {

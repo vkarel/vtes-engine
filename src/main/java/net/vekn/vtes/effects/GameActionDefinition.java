@@ -4,6 +4,7 @@ import java.util.List;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.View;
 
 public interface GameActionDefinition {
@@ -23,5 +24,8 @@ public interface GameActionDefinition {
 
     default boolean isApplicable(Game game, View subject) {
         return true;
+    }
+
+    default void evaluate(Game game, GameActionView actionView) {
     }
 }

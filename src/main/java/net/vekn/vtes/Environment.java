@@ -10,6 +10,7 @@ import net.vekn.vtes.decks.DeckValidator;
 import net.vekn.vtes.decks.StandardDeckValidator;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.messages.GameOutput;
 import net.vekn.vtes.views.Views;
 
@@ -67,7 +68,7 @@ public final class Environment {
     public static final class Builder {
         private Cards cardsRepository;
         private Views views;
-        private GameActionDefinitions gameActionDefinitions = new GameActionDefinitionsRepository(Map.of());
+        private GameActionDefinitions gameActionDefinitions = StandardGameActions.create();
         private GameOutput output = (playerExternalId, message) -> {};
         private ObjectMapper objectMapper = new ObjectMapper();
         private DeckValidator deckValidator = new StandardDeckValidator();

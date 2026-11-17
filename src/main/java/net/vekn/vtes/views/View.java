@@ -66,11 +66,11 @@ public abstract class View implements AttributeProvider {
     }
 
     public void set(String attribute, UUID value) {
-        set(attribute, value.toString());
+        set(attribute, value != null ? value.toString() : null);
     }
 
     public <E extends Enum<E>> void set(String attribute, E value) {
-        set(attribute, value.name());
+        set(attribute, value != null ? value.name() : null);
     }
 
     public <U extends View> U as(Class<U> javaClass) {

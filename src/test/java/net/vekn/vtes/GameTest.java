@@ -376,4 +376,79 @@ class GameTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Environment is null");
     }
+
+    @Test
+    void shouldRemoveGameActionFromChainOnGameLevel() {
+        var def1 = GameActionDefinitionBuilder.create("action_1").use().build();
+        var def2 = GameActionDefinitionBuilder.create("action_2").use().build();
+        var def3 = GameActionDefinitionBuilder.create("action_3").use().build();
+
+        GameView gameView = game.view();
+
+        GameActionView action1 = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(playerEntity.id())
+                .actionId("action_1")
+                .build());
+        action1.setDefinition(def1);
+
+        GameActionView action2 = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(playerEntity.id())
+                .actionId("action_2")
+                .build());
+        action2.setDefinition(def2);
+
+        GameActionView action3 = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(playerEntity.id())
+                .actionId("action_3")
+                .build());
+        action3.setDefinition(def3);
+
+        assertThat(gameView.currentGameAction()).contains(action3);
+        assertThat(action3.parent()).isSameAs(action2);
+        assertThat(action2.parent()).isSameAs(action1);
+
+        // Remove top action via Game
+        boolean emptyAfterAction3 = game.removeGameAction(action3);
+        assertThat(emptyAfterAction3).isFalse();
+        assertThat(gameView.currentGameAction()).contains(action2);
+        assertThatThrownBy(() -> game.getView(action3.id(), GameActionView.class))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("View not found");
+        assertThatThrownBy(() -> game.getEntity(action3.id()))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Entity not found");
+
+        // Remove middle action via Game by UUID
+        boolean emptyAfterAction2 = game.removeGameAction(action2.id());
+        assertThat(emptyAfterAction2).isFalse();
+        assertThat(gameView.currentGameAction()).contains(action1);
+        assertThatThrownBy(() -> game.getView(action2.id(), GameActionView.class))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("View not found");
+        assertThatThrownBy(() -> game.getEntity(action2.id()))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Entity not found");
+
+        // Remove root action via Game
+        boolean emptyAfterAction1 = game.removeGameAction(action1);
+        assertThat(emptyAfterAction1).isTrue();
+        assertThat(gameView.currentGameAction()).isEmpty();
+        assertThatThrownBy(() -> game.getView(action1.id(), GameActionView.class))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("View not found");
+        assertThatThrownBy(() -> game.getEntity(action1.id()))
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Entity not found");
+
+        assertThatThrownBy(() -> game.removeGameAction((GameActionView) null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("GameActionView is null");
+
+        assertThatThrownBy(() -> game.removeGameAction((UUID) null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("Action ID is null");
+    }
 }
