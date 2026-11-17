@@ -239,8 +239,9 @@ class GameViewTest {
         assertThat(gameView.phase()).isEqualTo(Phase.DISCARD);
         assertThat(gameView.activePlayer()).isSameAs(firstActive);
 
-        // Ending DISCARD phase ends the player's turn: prey becomes active player at UNLOCK phase
+        // Ending DISCARD phase ends the player's turn: pushes EndOfTurnEvent which advances to next turn
         gameView.nextPhase();
+        game.handleEvent();
         assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
         assertThat(gameView.activePlayer()).isSameAs(secondActive);
 

@@ -115,4 +115,30 @@ public class GameEventHandler {
         });
         game.reconcile();
     }
+
+    /**
+     * Handles switching the game turn phase. If a target phase is specified, switches to that phase;
+     * otherwise advances the game to the next phase in the standard turn order.
+     *
+     * @param game the game instance
+     * @param event the switch phase event
+     */
+    public void handleSwitchPhase(Game game, SwitchPhaseEvent event) {
+        GameView gameView = game.view();
+        if (event.phase() != null) {
+            gameView.setPhase(event.phase());
+        } else {
+            gameView.nextPhase();
+        }
+    }
+
+    /**
+     * Handles the end of a player's turn, advancing to the next player's turn.
+     *
+     * @param game the game instance
+     * @param event the end of turn event
+     */
+    public void handleEndOfTurn(Game game, EndOfTurnEvent event) {
+        game.view().nextTurn();
+    }
 }

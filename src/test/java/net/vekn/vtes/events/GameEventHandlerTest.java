@@ -14,6 +14,7 @@ import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
@@ -235,5 +236,93 @@ class GameEventHandlerTest {
         assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
         assertThat(gameView.priorityPlayerId()).isEmpty();
         assertThat(actionView.state()).isEqualTo(GameActionState.READY);
+    }
+
+    @Test
+    void shouldSwitchToExplicitPhaseViaEvent() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+
+        Game game = new Game.Builder()
+                .environment(Environment.builder()
+                        .cards(StandardCards.create())
+                        .views(Views.instance())
+                        .build())
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .build();
+
+        GameView gameView = game.view();
+        gameView.setActivePlayer(p1.id());
+        assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
+
+        game.queue().push(Events.switchPhase(Phase.INFLUENCE));
+        game.handleEvent();
+
+        assertThat(gameView.phase()).isEqualTo(Phase.INFLUENCE);
+        PlayerView player1 = game.getView(p1.id(), PlayerView.class);
+        assertThat(player1.transfers()).isEqualTo(Constants.INFLUENCE_TRANSFERS);
+    }
+
+    @Test
+    void shouldAdvanceToNextPhaseWhenPhaseIsNullViaEvent() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+
+        Game game = new Game.Builder()
+                .environment(Environment.builder()
+                        .cards(StandardCards.create())
+                        .views(Views.instance())
+                        .build())
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .build();
+
+        GameView gameView = game.view();
+        assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
+
+        game.queue().push(Events.switchPhase());
+        game.handleEvent();
+
+        assertThat(gameView.phase()).isEqualTo(Phase.MASTER);
+    }
+
+    @Test
+    void shouldAdvanceTurnOnEndOfTurnEvent() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity p2 = EntityUtils.player("Bob", gameId);
+
+        Game game = new Game.Builder()
+                .environment(Environment.builder()
+                        .cards(StandardCards.create())
+                        .views(Views.instance())
+                        .build())
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(p2)
+                .build();
+
+        GameView gameView = game.view();
+        gameView.reconcile();
+        PlayerView player1 = game.getView(p1.id(), PlayerView.class);
+        PlayerView player2 = game.getView(p2.id(), PlayerView.class);
+        player1.set(Attributes.PREY, player2.id());
+        player2.set(Attributes.PREY, player1.id());
+        gameView.setActivePlayer(player1.id());
+        gameView.setPhase(Phase.DISCARD);
+
+        gameView.nextPhase();
+        assertThat(gameView.phase()).isEqualTo(Phase.DISCARD);
+
+        game.handleEvent();
+        assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
+        assertThat(gameView.activePlayerId()).isEqualTo(player2.id());
     }
 }

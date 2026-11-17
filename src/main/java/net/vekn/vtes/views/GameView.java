@@ -143,7 +143,7 @@ public class GameView extends View {
             case MASTER -> setPhase(Phase.MINION);
             case MINION -> setPhase(Phase.INFLUENCE);
             case INFLUENCE -> setPhase(Phase.DISCARD);
-            case DISCARD -> nextTurn();
+            case DISCARD -> game().queue().push(Events.endOfTurn(activePlayerId()));
         }
     }
 

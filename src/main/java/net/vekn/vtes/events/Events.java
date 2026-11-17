@@ -2,6 +2,8 @@ package net.vekn.vtes.events;
 
 import java.util.UUID;
 
+import net.vekn.vtes.enums.Phase;
+
 /**
  * Static factory class for creating standard {@link GameEvent} instances.
  */
@@ -58,5 +60,34 @@ public class Events {
      */
     public static PassCancelPriorityEvent passCancelPriority(UUID playerId) {
         return new PassCancelPriorityEvent(playerId);
+    }
+
+    /**
+     * Creates a new event for advancing to the next phase in the standard turn order.
+     *
+     * @return a new {@link SwitchPhaseEvent}
+     */
+    public static SwitchPhaseEvent switchPhase() {
+        return new SwitchPhaseEvent();
+    }
+
+    /**
+     * Creates a new event for switching to the specified turn phase.
+     *
+     * @param phase the target turn phase, or {@code null} to advance to the next phase
+     * @return a new {@link SwitchPhaseEvent}
+     */
+    public static SwitchPhaseEvent switchPhase(Phase phase) {
+        return new SwitchPhaseEvent(phase);
+    }
+
+    /**
+     * Creates a new event representing the end of a player's turn.
+     *
+     * @param playerId the UUID of the player whose turn is ending, must not be null
+     * @return a new {@link EndOfTurnEvent}
+     */
+    public static EndOfTurnEvent endOfTurn(UUID playerId) {
+        return new EndOfTurnEvent(playerId);
     }
 }
