@@ -6,9 +6,24 @@ import java.util.NoSuchElementException;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Cards;
 
+/**
+ * Standard implementation of {@link DeckValidator} enforcing official VTES tournament rules:
+ * <ul>
+ *   <li>Minimum crypt size of 12 cards.</li>
+ *   <li>Vampire grouping compatibility (vampires may only span at most two consecutive groups, or ANY).</li>
+ *   <li>No banned cards.</li>
+ *   <li>All card IDs must exist in the card repository and have positive quantities.</li>
+ * </ul>
+ */
 public class StandardDeckValidator implements DeckValidator {
     private static final int MIN_CRYPT_SIZE = 12;
     private static final String ANY_GROUP = "ANY";
+
+    /**
+     * Constructs a standard deck validator with default rules.
+     */
+    public StandardDeckValidator() {
+    }
 
     @Override
     public boolean validate(Deck deck, Cards cards) {
@@ -63,4 +78,3 @@ public class StandardDeckValidator implements DeckValidator {
         return true;
     }
 }
-

@@ -14,6 +14,10 @@ import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.messages.GameOutput;
 import net.vekn.vtes.views.Views;
 
+/**
+ * Immutable environment providing shared static definitions, repositories, and
+ * configuration needed to initialize and run {@link Game} instances.
+ */
 public final class Environment {
     private final Cards cardsRepository;
     private final Views views;
@@ -37,34 +41,72 @@ public final class Environment {
         this.deckValidator = Objects.requireNonNull(deckValidator, "DeckValidator is null");
     }
 
+    /**
+     * Creates a new builder for constructing an {@link Environment}.
+     *
+     * @return a new builder instance
+     */
     public static Builder builder() {
         return new Builder();
     }
 
+    /**
+     * Returns the static card definitions repository.
+     *
+     * @return the card repository
+     */
     public Cards cards() {
         return cardsRepository;
     }
 
+    /**
+     * Returns the registry of view factories for entities.
+     *
+     * @return the views registry
+     */
     public Views views() {
         return views;
     }
 
+    /**
+     * Returns the repository of game action definitions.
+     *
+     * @return the game action definitions repository
+     */
     public GameActionDefinitions gameActionDefinitions() {
         return gameActionDefinitions;
     }
 
+    /**
+     * Returns the message output channel for outbound game communication.
+     *
+     * @return the game output channel
+     */
     public GameOutput output() {
         return output;
     }
 
+    /**
+     * Returns the configured object mapper for JSON serialization and deserialization.
+     *
+     * @return the object mapper
+     */
     public ObjectMapper objectMapper() {
         return objectMapper;
     }
 
+    /**
+     * Returns the validator used to verify player deck legality.
+     *
+     * @return the deck validator
+     */
     public DeckValidator deckValidator() {
         return deckValidator;
     }
 
+    /**
+     * Fluent builder for creating {@link Environment} instances.
+     */
     public static final class Builder {
         private Cards cardsRepository;
         private Views views;
@@ -73,39 +115,90 @@ public final class Environment {
         private ObjectMapper objectMapper = new ObjectMapper();
         private DeckValidator deckValidator = new StandardDeckValidator();
 
+        /**
+         * Constructs a new builder for {@link Environment}.
+         */
         public Builder() {
         }
 
+        /**
+         * Sets the static cards repository.
+         *
+         * @param cardsRepository the cards repository, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code cardsRepository} is null
+         */
         public Builder cards(Cards cardsRepository) {
             this.cardsRepository = Objects.requireNonNull(cardsRepository, "CardsRepository is null");
             return this;
         }
 
+        /**
+         * Sets the view factory registry.
+         *
+         * @param views the view factory registry, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code views} is null
+         */
         public Builder views(Views views) {
             this.views = Objects.requireNonNull(views, "Views is null");
             return this;
         }
 
+        /**
+         * Sets the game action definitions repository.
+         *
+         * @param gameActionDefinitions the definitions repository, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code gameActionDefinitions} is null
+         */
         public Builder gameActionDefinitions(GameActionDefinitions gameActionDefinitions) {
             this.gameActionDefinitions = Objects.requireNonNull(gameActionDefinitions, "GameActionDefinitions is null");
             return this;
         }
 
+        /**
+         * Sets the outbound game message channel.
+         *
+         * @param output the outbound message handler, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code output} is null
+         */
         public Builder output(GameOutput output) {
             this.output = Objects.requireNonNull(output, "Output is null");
             return this;
         }
 
+        /**
+         * Sets the JSON object mapper.
+         *
+         * @param objectMapper the object mapper, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code objectMapper} is null
+         */
         public Builder objectMapper(ObjectMapper objectMapper) {
             this.objectMapper = Objects.requireNonNull(objectMapper, "ObjectMapper is null");
             return this;
         }
 
+        /**
+         * Sets the deck validator.
+         *
+         * @param deckValidator the deck validator, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code deckValidator} is null
+         */
         public Builder deckValidator(DeckValidator deckValidator) {
             this.deckValidator = Objects.requireNonNull(deckValidator, "DeckValidator is null");
             return this;
         }
 
+        /**
+         * Builds and returns a new {@link Environment} configured with this builder's properties.
+         *
+         * @return a new environment instance
+         * @throws NullPointerException if any mandatory dependency was not set
+         */
         public Environment build() {
             return new Environment(cardsRepository, views, gameActionDefinitions, output, objectMapper, deckValidator);
         }

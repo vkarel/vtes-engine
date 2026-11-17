@@ -6,48 +6,108 @@ import java.util.UUID;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
+/**
+ * Base interface for client-originated messages dispatched to the VTES game engine.
+ */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
         @JsonSubTypes.Type(value = ChooseGameAction.class, name = "CHOOSE_GAME_ACTION"),
         @JsonSubTypes.Type(value = ProvideGameActionArgument.class, name = "PROVIDE_GAME_ACTION_ARGUMENT"),
 })
 public interface GameMessage {
+    /**
+     * Returns the UUID of the target game.
+     *
+     * @return the game UUID
+     */
     UUID gameId();
 
+    /**
+     * Returns the UUID of the player sending this message.
+     *
+     * @return the player UUID
+     */
     UUID playerId();
 
+    /**
+     * Dispatches this message to the appropriate handler method on {@link GameMessageHandler}.
+     *
+     * @param handler the message handler
+     */
     void handle(GameMessageHandler handler);
 
+    /**
+     * Base builder for constructing {@link GameMessage} instances.
+     *
+     * @param <B> the self builder type
+     */
     abstract class Builder<B extends Builder<B>> {
         private UUID gameId;
         private UUID playerId;
 
+        /**
+         * Protected default constructor for message builder.
+         */
         protected Builder() {
         }
 
+        /**
+         * Returns this builder instance with proper generic typing.
+         *
+         * @return this builder
+         */
         @SuppressWarnings("unchecked")
         protected B self() {
             return (B) this;
         }
 
+        /**
+         * Sets the target game identifier.
+         *
+         * @param gameId the game UUID, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code gameId} is null
+         */
         public B gameId(UUID gameId) {
             this.gameId = Objects.requireNonNull(gameId, "GameId is null");
             return self();
         }
 
+        /**
+         * Sets the player identifier.
+         *
+         * @param playerId the player UUID, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code playerId} is null
+         */
         public B playerId(UUID playerId) {
             this.playerId = Objects.requireNonNull(playerId, "PlayerId is null");
             return self();
         }
 
+        /**
+         * Returns the configured game ID.
+         *
+         * @return the game UUID
+         */
         protected UUID gameId() {
             return gameId;
         }
 
+        /**
+         * Returns the configured player ID.
+         *
+         * @return the player UUID
+         */
         protected UUID playerId() {
             return playerId;
         }
 
+        /**
+         * Builds and returns the concrete {@link GameMessage}.
+         *
+         * @return a new game message
+         */
         public abstract GameMessage build();
     }
 }

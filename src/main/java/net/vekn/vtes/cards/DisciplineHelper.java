@@ -12,14 +12,33 @@ import java.util.stream.Collectors;
 
 import net.vekn.vtes.enums.DisciplineLevel;
 
+/**
+ * Utility class for parsing, formatting, and converting VTES vampire disciplines and virtue codes.
+ */
 public final class DisciplineHelper {
 
+    /**
+     * Immutable record representing a discipline name paired with a {@link DisciplineLevel}.
+     *
+     * @param discipline the discipline name
+     * @param level      the proficiency level
+     */
     public record DisciplineEntry(String discipline, DisciplineLevel level) implements Map.Entry<String, DisciplineLevel> {
+        /**
+         * Compact constructor validating non-null values.
+         */
         public DisciplineEntry {
             Objects.requireNonNull(discipline, "discipline is null");
             Objects.requireNonNull(level, "level is null");
         }
 
+        /**
+         * Factory method for creating a discipline entry.
+         *
+         * @param discipline discipline name
+         * @param level      proficiency level
+         * @return new entry
+         */
         public static DisciplineEntry of(String discipline, DisciplineLevel level) {
             return new DisciplineEntry(discipline, level);
         }
@@ -136,6 +155,9 @@ public final class DisciplineHelper {
 
     /**
      * Parses a discipline string into a Map of discipline name to DisciplineLevel.
+     *
+     * @param input the input discipline string
+     * @return unmodifiable map of discipline name to level
      */
     public static Map<String, DisciplineLevel> parseToMap(String input) {
         List<DisciplineEntry> entries = parse(input);
@@ -150,6 +172,9 @@ public final class DisciplineHelper {
      * Converts a list of pairs (discipline, level) into a discipline string.
      * Entries with level NONE (or null) are omitted.
      * Inferior disciplines are lowercase, superior disciplines are uppercase.
+     *
+     * @param disciplines list of discipline entries
+     * @return formatted discipline string
      */
     public static String toDisciplineString(List<DisciplineEntry> disciplines) {
         if (disciplines == null || disciplines.isEmpty()) {
@@ -163,6 +188,9 @@ public final class DisciplineHelper {
 
     /**
      * Converts a map of (discipline, level) into a discipline string.
+     *
+     * @param disciplines map of discipline name to level
+     * @return formatted discipline string
      */
     public static String toDisciplineString(Map<String, DisciplineLevel> disciplines) {
         if (disciplines == null || disciplines.isEmpty()) {
@@ -176,6 +204,9 @@ public final class DisciplineHelper {
 
     /**
      * Converts any iterable of Map.Entry into a discipline string.
+     *
+     * @param entries iterable of entry pairs
+     * @return formatted discipline string
      */
     public static String toDisciplineString(Iterable<? extends Map.Entry<String, DisciplineLevel>> entries) {
         if (entries == null) {
@@ -191,7 +222,10 @@ public final class DisciplineHelper {
     }
 
     /**
-     * Alias for toDisciplineString.
+     * Alias for {@link #toDisciplineString(List)}.
+     *
+     * @param disciplines list of discipline entries
+     * @return formatted discipline string
      */
     public static String format(List<DisciplineEntry> disciplines) {
         return toDisciplineString(disciplines);
@@ -199,6 +233,9 @@ public final class DisciplineHelper {
 
     /**
      * Resolves a 3-letter abbreviation to its discipline name.
+     *
+     * @param abbreviation 3-letter abbreviation
+     * @return discipline full name
      */
     public static String toDiscipline(String abbreviation) {
         if (abbreviation == null || abbreviation.length() != 3) {
@@ -213,6 +250,9 @@ public final class DisciplineHelper {
 
     /**
      * Resolves a discipline name to its 3-letter lowercase abbreviation.
+     *
+     * @param discipline discipline full name
+     * @return 3-letter lowercase abbreviation
      */
     public static String toAbbreviation(String discipline) {
         if (discipline == null) {
@@ -227,6 +267,10 @@ public final class DisciplineHelper {
 
     /**
      * Resolves a discipline name and level into its formatted 3-letter token (lowercase for INFERIOR, uppercase for SUPERIOR).
+     *
+     * @param discipline discipline full name
+     * @param level      discipline level
+     * @return formatted 3-letter abbreviation
      */
     public static String toAbbreviation(String discipline, DisciplineLevel level) {
         if (level == null || level == DisciplineLevel.NONE) {

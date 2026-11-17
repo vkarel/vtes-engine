@@ -5,7 +5,18 @@ import java.util.UUID;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.EntityType;
 
+/**
+ * View projection representing an uncontrolled vampire or card residing in a player's
+ * uncontrolled region during the influence phase.
+ */
 public class UncontrolledView extends View {
+
+    /**
+     * Constructs a new uncontrolled view for the specified game and entity ID.
+     *
+     * @param game the game instance
+     * @param entityId the UUID of the uncontrolled entity
+     */
     public UncontrolledView(Game game, UUID entityId) {
         super(game, entityId);
     }

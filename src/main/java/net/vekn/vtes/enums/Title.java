@@ -1,19 +1,36 @@
 package net.vekn.vtes.enums;
 
+/**
+ * Political titles held by vampires and their voting power / uniqueness constraints.
+ */
 public enum Title {
+    /** Camarilla Primogen (1 vote). */
     PRIMOGEN("Primogen", 1, 0, TitleUniqueness.NON_UNIQUE, Sect.CAMARILLA),
+    /** Sabbat Bishop (1 vote). */
     BISHOP("Bishop", 1, 0, TitleUniqueness.NON_UNIQUE, Sect.SABBAT),
+    /** Anarch Baron (2 votes, unique per city). */
     BARON("Baron", 2, 0, TitleUniqueness.PER_CITY, Sect.ANARCH),
+    /** Camarilla Prince (3 votes, unique per city). */
     PRINCE("Prince", 3, 0, TitleUniqueness.PER_CITY, Sect.CAMARILLA),
+    /** Sabbat Archbishop (2 votes, unique per city). */
     ARCHBISHOP("Archbishop", 2, 0, TitleUniqueness.PER_CITY, Sect.SABBAT),
+    /** Sabbat Cardinal (3 votes). */
     CARDINAL("Cardinal", 3, 0, TitleUniqueness.NON_UNIQUE, Sect.SABBAT),
+    /** Camarilla Justicar (3 votes, unique per clan). */
     JUSTICAR("Justicar", 3, 0, TitleUniqueness.PER_CLAN, Sect.CAMARILLA),
+    /** Camarilla Inner Circle member (4 votes, unique per clan). */
     INNER_CIRCLE("Inner Circle", 4, 0, TitleUniqueness.PER_CLAN, Sect.CAMARILLA),
+    /** Sabbat Regent (4 votes, unique). */
     REGENT("Regent", 4, 0, TitleUniqueness.UNIQUE, Sect.SABBAT),
+    /** Independent Liaison (5 votes, unique). */
     LIASON("Liaison", 5, 0, TitleUniqueness.UNIQUE, Sect.INDEPENDENT),
+    /** Sabbat Priscus (0 votes, 1 ballot). */
     PRISCUS("Priscus", 0, 1, TitleUniqueness.NON_UNIQUE, Sect.SABBAT),
+    /** Laibon Magaji (2 votes). */
     MAGAJI("Magaji", 2, 0, TitleUniqueness.NON_UNIQUE, Sect.LAIBON),
+    /** 1 vote granting title. */
     VOTES_1("Votes 1", 1, 0, TitleUniqueness.NON_UNIQUE, Sect.INDEPENDENT),
+    /** 2 votes granting title. */
     VOTES_2("Votes 2", 2, 0, TitleUniqueness.NON_UNIQUE, Sect.INDEPENDENT);
 
     private final String name;
@@ -30,22 +47,47 @@ public enum Title {
         this.sect = sect;
     }
 
+    /**
+     * The display name of the title.
+     *
+     * @return title name
+     */
     public String getName() {
         return name;
     }
 
+    /**
+     * The number of standard votes granted by this title during a referendum.
+     *
+     * @return number of votes
+     */
     public int getVotes() {
         return votes;
     }
 
+    /**
+     * The number of ballots granted by this title during a referendum (e.g. Priscus vote).
+     *
+     * @return number of ballots
+     */
     public int getBallots() {
         return ballots;
     }
 
+    /**
+     * The uniqueness rule governing this title.
+     *
+     * @return title uniqueness
+     */
     public TitleUniqueness getUniqueness() {
         return uniqueness;
     }
 
+    /**
+     * The sect primarily associated with this title.
+     *
+     * @return sect
+     */
     public Sect getSect() {
         return sect;
     }

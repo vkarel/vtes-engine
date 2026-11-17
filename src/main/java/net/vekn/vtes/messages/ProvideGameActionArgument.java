@@ -3,6 +3,9 @@ package net.vekn.vtes.messages;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Message supplying an argument value for an active or pending game action.
+ */
 public class ProvideGameActionArgument implements GameMessage {
     private final UUID gameId;
     private final UUID playerId;
@@ -18,6 +21,11 @@ public class ProvideGameActionArgument implements GameMessage {
         this.value = Objects.requireNonNull(value, "Value is null");
     }
 
+    /**
+     * Creates a new builder for constructing a {@link ProvideGameActionArgument} message.
+     *
+     * @return a new builder
+     */
     public static Builder builder() {
         return new Builder();
     }
@@ -32,14 +40,29 @@ public class ProvideGameActionArgument implements GameMessage {
         return playerId;
     }
 
+    /**
+     * Returns the UUID of the target game action, or {@code null} if targeting the current action.
+     *
+     * @return the game action UUID, or null
+     */
     public UUID gameActionId() {
         return gameActionId;
     }
 
+    /**
+     * Returns the argument parameter name being provided.
+     *
+     * @return the argument name
+     */
     public String argumentName() {
         return argumentName;
     }
 
+    /**
+     * Returns the serialized value of the argument being provided.
+     *
+     * @return the argument value
+     */
     public String value() {
         return value;
     }
@@ -49,24 +72,50 @@ public class ProvideGameActionArgument implements GameMessage {
         handler.handleGameActionArgument(this);
     }
 
+    /**
+     * Fluent builder for {@link ProvideGameActionArgument}.
+     */
     public static final class Builder extends GameMessage.Builder<Builder> {
         private UUID gameActionId;
         private String argumentName;
         private String value;
 
+        /**
+         * Constructs a new builder for {@link ProvideGameActionArgument}.
+         */
         public Builder() {
         }
 
+        /**
+         * Sets the target game action UUID. If omitted, the current active action is targeted.
+         *
+         * @param gameActionId the game action UUID
+         * @return this builder
+         */
         public Builder gameActionId(UUID gameActionId) {
             this.gameActionId = gameActionId;
             return this;
         }
 
+        /**
+         * Sets the name of the argument being provided.
+         *
+         * @param argumentName the argument name, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code argumentName} is null
+         */
         public Builder argumentName(String argumentName) {
             this.argumentName = Objects.requireNonNull(argumentName, "ArgumentName is null");
             return this;
         }
 
+        /**
+         * Sets the serialized string value of the argument.
+         *
+         * @param value the argument value, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code value} is null
+         */
         public Builder value(String value) {
             this.value = Objects.requireNonNull(value, "Value is null");
             return this;

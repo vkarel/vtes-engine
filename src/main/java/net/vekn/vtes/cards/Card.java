@@ -7,39 +7,85 @@ import net.vekn.vtes.model.AttributeEffectProvider;
 import net.vekn.vtes.model.AttributeProvider;
 import net.vekn.vtes.model.GameActionProvider;
 
+/**
+ * Represents a card in VTES with attributes, action capabilities, and ongoing effects.
+ */
 public interface Card extends AttributeProvider, GameActionProvider, AttributeEffectProvider {
+    /** Card ID attribute key. */
     String ID = "id";
+    /** Card name attribute key. */
     String NAME = "name";
+    /** Card type attribute key. */
     String TYPE = "type";
+    /** Clan attribute key. */
     String CLAN = "clan";
+    /** Sect attribute key. */
     String SECT = "sect";
+    /** Title attribute key. */
     String TITLE = "title";
+    /** City attribute key for localized titles. */
     String CITY = "city";
+    /** Crypt card group attribute key. */
     String GROUP = "group";
+    /** Minion strength attribute key. */
     String STRENGTH = "strength";
+    /** Minion bleed attribute key. */
     String BLEED = "bleed";
+    /** Vampire capacity attribute key. */
     String CAPACITY = "capacity";
+    /** Ally/retainer life attribute key. */
     String LIFE = "life";
+    /** Blood cost attribute key. */
     String BLOOD_COST = "bloodCost";
+    /** Pool cost attribute key. */
     String POOL_COST = "poolCost";
+    /** Conviction cost attribute key for Imbued cards. */
     String CONVICTION_COST = "convictionCost";
+    /** Burn option attribute key. */
     String BURN_OPTION = "burnOption";
+    /** Banned status attribute key. */
     String BANNED = "banned";
+    /** Uniqueness attribute key. */
     String UNIQUE = "unique";
 
+    /**
+     * The unique card identifier.
+     *
+     * @return card id
+     */
     String id();
 
+    /**
+     * The card name.
+     *
+     * @return card name
+     */
     String name();
 
+    /**
+     * Checks if this card is tournament-banned.
+     *
+     * @return {@code true} if banned, {@code false} otherwise
+     */
     default boolean isBanned() {
         return Boolean.parseBoolean(get(BANNED));
     }
 
+    /**
+     * Checks if this card belongs in the crypt deck (Vampire or Imbued).
+     *
+     * @return {@code true} if crypt card, {@code false} if library card
+     */
     default boolean isCrypt() {
         String type = get(TYPE);
         return "Vampire".equals(type) || "Imbued".equals(type) || get(GROUP) != null;
     }
 
+    /**
+     * Checks whether this card is unique in play.
+     *
+     * @return {@code true} if unique, {@code false} otherwise
+     */
     default boolean isUnique() {
         String uniqueAttr = get(UNIQUE);
         if (uniqueAttr != null) {

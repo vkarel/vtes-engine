@@ -5,10 +5,18 @@ import java.util.Map;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 
+/**
+ * Registry helper for standard Vampire crypt cards of Group 1.
+ */
 final class StandardCardsVampiresGroup1 {
     private StandardCardsVampiresGroup1() {
     }
 
+    /**
+     * Registers standard Group 1 Vampire crypt cards into the provided map.
+     *
+     * @param cards the target map
+     */
     static void register(Map<String, Card> cards) {
         registerPart1(cards);
         registerPart2(cards);

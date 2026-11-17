@@ -11,13 +11,28 @@ import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.PlayerView;
 
+/**
+ * Message handler that authenticates, validates, and processes incoming {@link GameMessage}
+ * instances against the target {@link Game}.
+ */
 public class GameMessageHandler implements GameInput {
     private final Game game;
 
+    /**
+     * Constructs a new message handler for the specified game.
+     *
+     * @param game the game instance, must not be null
+     * @throws NullPointerException if {@code game} is null
+     */
     public GameMessageHandler(Game game) {
         this.game = Objects.requireNonNull(game, "Game is null");
     }
 
+    /**
+     * Returns the game associated with this message handler.
+     *
+     * @return the game
+     */
     public Game game() {
         return game;
     }
@@ -42,9 +57,22 @@ public class GameMessageHandler implements GameInput {
         message.handle(this);
     }
 
+    /**
+     * Handles a {@link ChooseGameAction} message from a player.
+     *
+     * @param message the action selection message
+     */
     public void handleChooseGameAction(ChooseGameAction message) {
     }
 
+    /**
+     * Handles a {@link ProvideGameActionArgument} message, resolving the target action
+     * and queueing a corresponding argument event.
+     *
+     * @param message the argument message, must not be null
+     * @throws NullPointerException if {@code message} is null
+     * @throws GameException if no explicit or active game action can be resolved
+     */
     public void handleGameActionArgument(ProvideGameActionArgument message) {
         Objects.requireNonNull(message, "Message is null");
         UUID actionId = message.gameActionId();

@@ -5,7 +5,18 @@ import java.util.UUID;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.EntityType;
 
+/**
+ * View projection representing a card attached to another card or minion as a permanent
+ * (e.g., equipment, retainers).
+ */
 public class PermanentView extends View {
+
+    /**
+     * Constructs a new permanent view for the specified game and entity ID.
+     *
+     * @param game the game instance
+     * @param entityId the UUID of the permanent entity
+     */
     public PermanentView(Game game, UUID entityId) {
         super(game, entityId);
     }

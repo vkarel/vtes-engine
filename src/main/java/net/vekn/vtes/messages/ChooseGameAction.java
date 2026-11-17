@@ -3,6 +3,9 @@ package net.vekn.vtes.messages;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Message indicating that a player has selected an action to initiate or play.
+ */
 public class ChooseGameAction implements GameMessage {
     private final UUID gameId;
     private final UUID playerId;
@@ -14,6 +17,11 @@ public class ChooseGameAction implements GameMessage {
         this.actionId = Objects.requireNonNull(actionId, "ActionId is null");
     }
 
+    /**
+     * Creates a new builder for constructing a {@link ChooseGameAction} message.
+     *
+     * @return a new builder
+     */
     public static Builder builder() {
         return new Builder();
     }
@@ -28,6 +36,11 @@ public class ChooseGameAction implements GameMessage {
         return playerId;
     }
 
+    /**
+     * Returns the identifier of the chosen game action definition.
+     *
+     * @return the action ID string
+     */
     public String actionId() {
         return actionId;
     }
@@ -37,12 +50,25 @@ public class ChooseGameAction implements GameMessage {
         handler.handleChooseGameAction(this);
     }
 
+    /**
+     * Fluent builder for {@link ChooseGameAction}.
+     */
     public static final class Builder extends GameMessage.Builder<Builder> {
         private String actionId;
 
+        /**
+         * Constructs a new builder for {@link ChooseGameAction}.
+         */
         public Builder() {
         }
 
+        /**
+         * Sets the action definition identifier.
+         *
+         * @param actionId the action ID, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code actionId} is null
+         */
         public Builder actionId(String actionId) {
             this.actionId = Objects.requireNonNull(actionId, "ActionId is null");
             return this;

@@ -1,59 +1,104 @@
 package net.vekn.vtes.views;
 
+/**
+ * String constant definitions for all attribute keys used across game entities and views.
+ */
 public interface Attributes {
-    // Base
+    // Base attributes
+    /** Attribute key for the owner player UUID. */
     String OWNER = "owner";
+    /** Attribute key for the controller player UUID. */
     String CONTROLLER = "controller";
+    /** Attribute key for the game region (e.g. HAND, LIBRARY, READY, ASH_HEAP). */
     String REGION = "region";
+    /** Attribute key for the card definition ID string. */
     String CARD_ID = "cardId";
 
-    // Card
+    // Card attributes
+    /** Attribute key for the zero-based order index of a card within its region. */
     String INDEX = "index";
 
-    // Permanent
+    // Permanent attributes
+    /** Attribute key for the entity UUID that this permanent is attached to. */
     String ATTACHED_TO = "attachedTo";
 
-    // Player
+    // Player attributes
+    /** Attribute key for the player's display name. */
     String PLAYER_NAME = "name";
+    /** Attribute key for the external client identifier of the player. */
     String PLAYER_EXTERNAL_ID = "playerExternalId";
+    /** Attribute key for the player's pool count. */
     String POOL = "pool";
+    /** Attribute key for the player's maximum hand size. */
     String HAND_SIZE = "handSize";
+    /** Attribute key for the prey player UUID. */
     String PREY = "prey";
+    /** Attribute key for the predator player UUID. */
     String PREDATOR = "predator";
+    /** Attribute key for the player's accumulated victory points. */
     String VICTORY_POINTS = "victoryPoints";
 
-    // Game
+    // Game attributes
+    /** Attribute key for the current round number. */
     String ROUND = "ROUND";
+    /** Attribute key for the currently active player UUID. */
     String ACTIVE_PLAYER = "activePlayer";
+    /** Attribute key for the current turn phase. */
     String PHASE = "phase";
+    /** Attribute key for the current game window. */
     String GAME_WINDOW = "gameWindow";
+    /** Attribute key for the active game action UUID. */
     String GAME_ACTION = "gameAction";
+    /** Attribute key for the player UUID holding priority in the current window. */
     String PRIORITY_PLAYER = "priorityPlayer";
+    /** Attribute key for the previous game window before opening a temporary window. */
     String PREVIOUS_GAME_WINDOW = "previousGameWindow";
 
-    // GameAction
+    // GameAction attributes
+    /** Attribute key for the parent game action UUID in a nested action stack. */
     String PARENT = "parent";
+    /** Attribute key for the acting minion UUID. */
     String ACTING_MINION = "actingMinion";
+    /** Attribute key for the general target entity UUID. */
     String TARGET = "target";
+    /** Attribute key for the target player UUID. */
     String TARGET_PLAYER = "targetPlayer";
+    /** Attribute key for the target minion UUID. */
     String TARGET_MINION = "targetMinion";
+    /** Attribute key for the game action definition ID string. */
     String GAME_ACTION_ID = "gameActionId";
+    /** Attribute key for the current action lifecycle state. */
     String ACTION_STATE = "actionState";
+    /** Attribute key for the current argument index being gathered. */
     String CURRENT_ARGUMENT_INDEX = "currentArgumentIndex";
+    /** Attribute key for the stealth modifier value. */
     String STEALTH = "stealth";
+    /** Attribute key for the intercept modifier value. */
     String INTERCEPT = "intercept";
+    /** Attribute key for the bleed amount. */
     String BLEED_AMOUNT = "bleedAmount";
+    /** Attribute key for the damage amount. */
     String DAMAGE = "damage";
+    /** Attribute key for the blood cost. */
     String BLOOD_COST = "bloodCost";
+    /** Attribute key for the pool cost. */
     String POOL_COST = "poolCost";
 
-    // Minion
+    // Minion attributes
+    /** Attribute key for the minion's current blood counters. */
     String BLOOD = "blood";
+    /** Attribute key for the vampire's capacity. */
     String CAPACITY = "capacity";
+    /** Attribute key for the locked/tapped boolean flag. */
     String LOCKED = "locked";
+    /** Attribute key for remaining master action counters. */
     String MASTER_ACTIONS = "masterActions";
+    /** Attribute key for the vampire's clan. */
     String CLAN = "clan";
+    /** Attribute key for the minion's sect. */
     String SECT = "sect";
+    /** Attribute key for the vampire's title. */
     String TITLE = "title";
+    /** Attribute key for the contested state boolean flag. */
     String CONTESTED = "contested";
 }

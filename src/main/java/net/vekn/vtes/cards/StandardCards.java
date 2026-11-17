@@ -5,10 +5,18 @@ import java.util.Map;
 
 import com.google.common.collect.ImmutableMap;
 
+/**
+ * Factory and registry initializing the standard VTES card database.
+ */
 public final class StandardCards {
     private StandardCards() {
     }
 
+    /**
+     * Initializes and returns a {@link Cards} repository containing all standard VTES cards.
+     *
+     * @return the populated standard cards repository
+     */
     public static Cards create() {
         Map<String, Card> cards = new HashMap<>();
         StandardCardsVampiresGroup1.register(cards);

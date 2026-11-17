@@ -2,10 +2,18 @@ package net.vekn.vtes.cards;
 
 import java.util.Map;
 
+/**
+ * Registry helper for standard Ally and Retainer library cards.
+ */
 final class StandardCardsAlliesAndRetainers {
     private StandardCardsAlliesAndRetainers() {
     }
 
+    /**
+     * Registers standard Ally and Retainer cards into the provided map.
+     *
+     * @param cards the target map
+     */
     static void register(Map<String, Card> cards) {
         registerPart1(cards);
         registerPart2(cards);

@@ -11,6 +11,9 @@ import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.enums.TitleUniqueness;
 import net.vekn.vtes.utils.Conversions;
 
+/**
+ * Immutable implementation of {@link Card} backed by attribute and effect maps.
+ */
 class CardImpl implements Card {
     private final Map<String, String> attributes;
     private final List<String> gameActionIds;
@@ -51,22 +54,47 @@ class CardImpl implements Card {
         return attributes.get(key);
     }
 
+    /**
+     * Capacity of this vampire card.
+     *
+     * @return capacity as integer
+     */
     public int capacity() {
         return Conversions.toInteger(get(Card.CAPACITY));
     }
 
+    /**
+     * Blood cost string of this card.
+     *
+     * @return blood cost
+     */
     public String bloodCost() {
         return get(Card.BLOOD_COST);
     }
 
+    /**
+     * Pool cost string of this card.
+     *
+     * @return pool cost
+     */
     public String poolCost() {
         return get(Card.POOL_COST);
     }
 
+    /**
+     * Conviction cost string of this card.
+     *
+     * @return conviction cost
+     */
     public String convictionCost() {
         return get(Card.CONVICTION_COST);
     }
 
+    /**
+     * Whether this card has a burn option.
+     *
+     * @return {@code true} if burn option present, {@code false} otherwise
+     */
     public boolean burnOption() {
         return Boolean.parseBoolean(get(Card.BURN_OPTION));
     }

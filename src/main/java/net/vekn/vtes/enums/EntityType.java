@@ -1,13 +1,46 @@
 package net.vekn.vtes.enums;
 
+/**
+ * Identifies the domain classification of an {@link net.vekn.vtes.model.Entity} within the rules engine.
+ */
 public enum EntityType {
+    /**
+     * Root game entity representing global match state.
+     */
     GAME,
-    PLAYER,
-    MINION,
-    UNCONTROLLED,
-    ACTION,
-    CARD,
-    PERMANENT,
-    GAME_ACTION;
 
+    /**
+     * Player (Methuselah) entity.
+     */
+    PLAYER,
+
+    /**
+     * Controlled minion entity (vampire or ally).
+     */
+    MINION,
+
+    /**
+     * Uncontrolled vampire entity in a player's crypt area.
+     */
+    UNCONTROLLED,
+
+    /**
+     * Declared action entity.
+     */
+    ACTION,
+
+    /**
+     * Card entity in hand, library, crypt, or ash heap.
+     */
+    CARD,
+
+    /**
+     * Permanent card or equipment entity in play.
+     */
+    PERMANENT,
+
+    /**
+     * Instantiated game action invocation entity.
+     */
+    GAME_ACTION
 }

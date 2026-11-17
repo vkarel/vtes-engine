@@ -20,12 +20,23 @@ import net.vekn.vtes.model.AttributeProvider;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.Conversions;
 
+/**
+ * Base abstract view representing a typed domain projection over an underlying {@link Entity}.
+ * Provides property conversions, attached view tracking, and an attribute modifier evaluation pipeline.
+ */
 public abstract class View implements AttributeProvider {
     private final Game game;
     private final UUID entityId;
     private final List<View> attachedViews = new ArrayList<>();
     private final List<AttributeEffect> attributeEffects = new ArrayList<>();
 
+    /**
+     * Constructs a view for the given game and entity identifier, asserting that the entity type matches.
+     *
+     * @param game the game instance, must not be null
+     * @param entityId the UUID of the entity, must not be null
+     * @throws EntityException if the underlying entity type does not match this view
+     */
     protected View(Game game, UUID entityId) {
         this.game = game;
         this.entityId = entityId;
@@ -33,10 +44,20 @@ public abstract class View implements AttributeProvider {
             throw new EntityException(game.id(), entityId, String.format("not of type %s", this.getClass().getName()));
     }
 
+    /**
+     * Returns the UUID of the underlying entity.
+     *
+     * @return the entity ID
+     */
     public UUID id() {
         return entityId;
     }
 
+    /**
+     * Returns the {@link EntityType} of the underlying entity.
+     *
+     * @return the entity type
+     */
     public EntityType type() {
         return getEntity().type();
     }
@@ -45,10 +66,21 @@ public abstract class View implements AttributeProvider {
         game.markDirty(entityId);
     }
 
+    /**
+     * Returns the game instance associated with this view.
+     *
+     * @return the game
+     */
     protected Game game() {
         return game;
     }
 
+    /**
+     * Sets a string attribute on the underlying entity, marking the entity dirty if changed.
+     *
+     * @param attribute the attribute name
+     * @param value the string value to set, or {@code null} to remove
+     */
     public void set(String attribute, String value) {
         String current = get(attribute);
         if (!Objects.equals(current, value)) {
@@ -57,22 +89,55 @@ public abstract class View implements AttributeProvider {
         }
     }
 
+    /**
+     * Sets an integer attribute on the underlying entity.
+     *
+     * @param attribute the attribute name
+     * @param value the integer value
+     */
     public void set(String attribute, int value) {
         set(attribute, String.valueOf(value));
     }
 
+    /**
+     * Sets a boolean attribute on the underlying entity.
+     *
+     * @param attribute the attribute name
+     * @param value the boolean value
+     */
     public void set(String attribute, boolean value) {
         set(attribute, String.valueOf(value));
     }
 
+    /**
+     * Sets a UUID attribute on the underlying entity.
+     *
+     * @param attribute the attribute name
+     * @param value the UUID value, or {@code null} to remove
+     */
     public void set(String attribute, UUID value) {
         set(attribute, value != null ? value.toString() : null);
     }
 
+    /**
+     * Sets an enum attribute on the underlying entity by storing its name.
+     *
+     * @param <E> the enum type
+     * @param attribute the attribute name
+     * @param value the enum value, or {@code null} to remove
+     */
     public <E extends Enum<E>> void set(String attribute, E value) {
         set(attribute, value != null ? value.name() : null);
     }
 
+    /**
+     * Casts this view to the specified target view class.
+     *
+     * @param <U> the target view type
+     * @param javaClass the class of the target view
+     * @return this view cast to {@code U}
+     * @throws EntityException if this view cannot be cast to the specified class
+     */
     public <U extends View> U as(Class<U> javaClass) {
         if (javaClass.isInstance(this)) {
             return javaClass.cast(this);
@@ -80,58 +145,132 @@ public abstract class View implements AttributeProvider {
         throw new EntityException(game.id(), entityId, String.format("Cannot cast to %s", javaClass.getName()));
     }
 
+    /**
+     * Returns the mandatory {@link Region} where this entity currently resides.
+     *
+     * @return the region
+     * @throws EntityException if the region attribute is missing or invalid
+     */
     public Region region() {
         return mandatoryEnum(Attributes.REGION, Region.class);
     }
 
+    /**
+     * Moves this entity to the specified game region.
+     *
+     * @param region the target region, must not be null
+     * @throws NullPointerException if {@code region} is null
+     */
     public void moveTo(Region region) {
         Objects.requireNonNull(region, "Region is null");
         set(Attributes.REGION, region);
     }
 
+    /**
+     * Returns {@code true} if this entity is currently in play (READY, TORPOR, or IN_PLAY).
+     *
+     * @return {@code true} if in play; {@code false} otherwise
+     */
     public boolean isInPlay() {
         Region r = optionalEnum(Attributes.REGION, Region.class, null);
         return r == Region.READY || r == Region.TORPOR || r == Region.IN_PLAY;
     }
 
+    /**
+     * Returns {@code true} if this entity is contested (either in the CONTESTED region or marked contested).
+     *
+     * @return {@code true} if contested; {@code false} otherwise
+     */
     public boolean isContested() {
         return optionalEnum(Attributes.REGION, Region.class, null) == Region.CONTESTED
                 || optionalBoolean(Attributes.CONTESTED, false);
     }
 
+    /**
+     * Marks this entity as contested and moves it to {@link Region#CONTESTED}.
+     */
     public void contest() {
         moveTo(Region.CONTESTED);
         set(Attributes.CONTESTED, true);
     }
 
+    /**
+     * Returns the mandatory card definition identifier associated with this entity.
+     *
+     * @return the card ID string
+     * @throws EntityException if the cardId attribute is missing
+     */
     public String cardId() {
         return mandatoryString(Attributes.CARD_ID);
     }
 
+    /**
+     * Returns the mandatory owner player UUID.
+     *
+     * @return the owner UUID
+     * @throws EntityException if the owner attribute is missing or invalid
+     */
     public UUID ownerId() {
         return mandatoryId(Attributes.OWNER);
     }
 
+    /**
+     * Returns the mandatory controller player UUID.
+     *
+     * @return the controller UUID
+     * @throws EntityException if the controller attribute is missing or invalid
+     */
     public UUID controllerId() {
         return mandatoryId(Attributes.CONTROLLER);
     }
 
+    /**
+     * Resolves and returns the owning view for this entity.
+     *
+     * @return the owner view
+     */
     public abstract View owner();
 
+    /**
+     * Resolves and returns the controlling view for this entity.
+     *
+     * @return the controller view
+     */
     public abstract View controller();
 
+    /**
+     * Returns an unmodifiable list of views currently attached to this entity.
+     *
+     * @return list of attached views
+     */
     public List<View> attachedViews() {
         return Collections.unmodifiableList(attachedViews);
     }
 
+    /**
+     * Returns the optional UUID of the entity that this view is attached to.
+     *
+     * @return optional attached-to UUID
+     */
     public Optional<UUID> attachedToId() {
         return optionalId(Attributes.ATTACHED_TO);
     }
 
+    /**
+     * Resolves and returns the view that this entity is attached to, if any.
+     *
+     * @return optional attached-to view
+     */
     public Optional<View> attachedTo() {
         return attachedToId().map(game::getView);
     }
 
+    /**
+     * Attaches another view to this entity.
+     *
+     * @param view the view to attach, must not be null
+     * @throws NullPointerException if {@code view} is null
+     */
     public void attachView(View view) {
         Objects.requireNonNull(view, "View is null");
         view.set(Attributes.ATTACHED_TO, id());
@@ -140,6 +279,12 @@ public abstract class View implements AttributeProvider {
         }
     }
 
+    /**
+     * Detaches a view from this entity.
+     *
+     * @param view the view to detach, must not be null
+     * @throws NullPointerException if {@code view} is null
+     */
     public void detachView(View view) {
         Objects.requireNonNull(view, "View is null");
         if (Optional.of(id()).equals(view.optionalId(Attributes.ATTACHED_TO))) {
@@ -148,23 +293,49 @@ public abstract class View implements AttributeProvider {
         attachedViews.remove(view);
     }
 
+    /**
+     * Registers an attribute effect directly on this view.
+     *
+     * @param effect the attribute effect to add, must not be null
+     * @throws NullPointerException if {@code effect} is null
+     */
     public void addAttributeEffect(AttributeEffect effect) {
         Objects.requireNonNull(effect, "effect is null");
         this.attributeEffects.add(effect);
     }
 
+    /**
+     * Removes an attribute effect from this view.
+     *
+     * @param effect the attribute effect to remove
+     */
     public void removeAttributeEffect(AttributeEffect effect) {
         this.attributeEffects.remove(effect);
     }
 
+    /**
+     * Clears all direct attribute effects registered on this view.
+     */
     public void clearAttributeEffects() {
         this.attributeEffects.clear();
     }
 
+    /**
+     * Returns an unmodifiable list of attribute effects directly attached to this view.
+     *
+     * @return list of direct attribute effects
+     */
     public List<AttributeEffect> attributeEffects() {
         return Collections.unmodifiableList(attributeEffects);
     }
 
+    /**
+     * Returns the list of attribute effects provided by this view to a host view (e.g. when attached).
+     * Returns an empty list if this view is contested.
+     *
+     * @param host the host view receiving the effects
+     * @return list of provided attribute effects
+     */
     public List<AttributeEffect> providedAttributeEffects(View host) {
         if (isContested()) {
             return List.of();
@@ -180,6 +351,12 @@ public abstract class View implements AttributeProvider {
         return Collections.unmodifiableList(effects);
     }
 
+    /**
+     * Returns an unmodifiable list of all attribute effects applicable to this view,
+     * including direct effects and effects provided by attached views.
+     *
+     * @return list of all applicable attribute effects
+     */
     public List<AttributeEffect> allAttributeEffects() {
         if (isContested()) {
             return List.of();
@@ -191,10 +368,24 @@ public abstract class View implements AttributeProvider {
         return Collections.unmodifiableList(all);
     }
 
+    /**
+     * Evaluates the string value of an attribute through the attribute modifier pipeline.
+     *
+     * @param attribute the attribute name, must not be null
+     * @return the evaluated {@link Value}
+     */
     public Value<String> value(String attribute) {
         return value(attribute, null);
     }
 
+    /**
+     * Evaluates the string value of an attribute through the modifier pipeline with a fallback default.
+     *
+     * @param attribute the attribute name, must not be null
+     * @param defaultValue the fallback value if the attribute is absent
+     * @return the evaluated {@link Value}
+     * @throws NullPointerException if {@code attribute} is null
+     */
     public Value<String> value(String attribute, String defaultValue) {
         Objects.requireNonNull(attribute, "attribute is null");
 
@@ -218,21 +409,53 @@ public abstract class View implements AttributeProvider {
         return current;
     }
 
+    /**
+     * Evaluates an integer attribute through the modifier pipeline.
+     *
+     * @param attribute the attribute name
+     * @param defaultValue default integer value
+     * @return the evaluated integer {@link Value}
+     */
     public Value<Integer> integerValue(String attribute, int defaultValue) {
         Value<String> raw = value(attribute, String.valueOf(defaultValue));
         return raw.map(Conversions::toInteger);
     }
 
+    /**
+     * Evaluates an enum attribute through the modifier pipeline.
+     *
+     * @param <E> the enum type
+     * @param attribute the attribute name
+     * @param enumClass the enum class
+     * @return the evaluated enum {@link Value}
+     */
     public <E extends Enum<E>> Value<E> enumValue(String attribute, Class<E> enumClass) {
         return enumValue(attribute, enumClass, null);
     }
 
+    /**
+     * Evaluates an enum attribute through the modifier pipeline with a default value.
+     *
+     * @param <E> the enum type
+     * @param attribute the attribute name
+     * @param enumClass the enum class, must not be null
+     * @param defaultValue default enum constant
+     * @return the evaluated enum {@link Value}
+     * @throws NullPointerException if {@code enumClass} is null
+     */
     public <E extends Enum<E>> Value<E> enumValue(String attribute, Class<E> enumClass, E defaultValue) {
         Objects.requireNonNull(enumClass, "enumClass is null");
         Value<String> raw = value(attribute, defaultValue != null ? defaultValue.name() : null);
         return raw.map(v -> v != null ? Conversions.toEnum(v, enumClass) : defaultValue);
     }
 
+    /**
+     * Evaluates a boolean attribute through the modifier pipeline.
+     *
+     * @param attribute the attribute name
+     * @param defaultValue default boolean value
+     * @return the evaluated boolean {@link Value}
+     */
     public Value<Boolean> booleanValue(String attribute, boolean defaultValue) {
         Value<String> raw = value(attribute, String.valueOf(defaultValue));
         return raw.map(Boolean::valueOf);
@@ -259,6 +482,11 @@ public abstract class View implements AttributeProvider {
         return Value.of(defaultValue, defaultValue != null ? "Default value" : null);
     }
 
+    /**
+     * Returns the raw {@link Entity} backing this view.
+     *
+     * @return the entity
+     */
     protected Entity getEntity() {
         return game.getEntity(entityId);
     }
@@ -268,10 +496,20 @@ public abstract class View implements AttributeProvider {
         return getEntity().get(attribute);
     }
 
+    /**
+     * Resolves the static {@link Card} definition associated with this view's card ID.
+     *
+     * @return the card definition
+     */
     public Card card() {
         return game.cards().byId(cardId());
     }
 
+    /**
+     * Returns the list of game action definitions available from this card.
+     *
+     * @return list of game action definitions
+     */
     public List<GameActionDefinition> gameActions() {
         card().gameActions(game())
                 .filter(ga -> false);
@@ -305,68 +543,182 @@ public abstract class View implements AttributeProvider {
         }
     }
 
+    /**
+     * Retrieves a mandatory string attribute, throwing an exception if absent.
+     *
+     * @param attribute the attribute name
+     * @return the string value
+     * @throws EntityException if absent
+     */
     public String mandatoryString(String attribute) {
         return convert(attribute, Function.identity());
     }
 
+    /**
+     * Retrieves a mandatory integer attribute, throwing an exception if absent or invalid.
+     *
+     * @param attribute the attribute name
+     * @return the integer value
+     * @throws EntityException if absent or not an integer
+     */
     public Integer mandatoryInteger(String attribute) {
         return convert(attribute, Conversions::toInteger);
     }
 
+    /**
+     * Retrieves a mandatory UUID attribute, throwing an exception if absent or invalid.
+     *
+     * @param attribute the attribute name
+     * @return the UUID value
+     * @throws EntityException if absent or not a UUID
+     */
     public UUID mandatoryId(String attribute) {
         return convert(attribute, Conversions::toId);
     }
 
+    /**
+     * Retrieves a mandatory enum attribute, throwing an exception if absent or invalid.
+     *
+     * @param <E> the enum type
+     * @param attribute the attribute name
+     * @param enumClass the enum class
+     * @return the enum constant
+     * @throws EntityException if absent or invalid
+     */
     public <E extends Enum<E>> E mandatoryEnum(String attribute, Class<E> enumClass) {
         return convert(attribute, raw -> Conversions.toEnum(raw, enumClass));
     }
 
+    /**
+     * Retrieves a mandatory boolean attribute.
+     *
+     * @param attribute the attribute name
+     * @return the boolean value
+     * @throws EntityException if absent
+     */
     public Boolean mandatoryBoolean(String attribute) {
         return convert(attribute, Boolean::valueOf);
     }
 
+    /**
+     * Retrieves an optional string attribute.
+     *
+     * @param attribute the attribute name
+     * @return optional string value
+     */
     public Optional<String> optionalString(String attribute) {
         return convertOptional(attribute, Function.identity());
     }
 
+    /**
+     * Retrieves an optional integer attribute.
+     *
+     * @param attribute the attribute name
+     * @return optional integer value
+     */
     public Optional<Integer> optionalInteger(String attribute) {
         return convertOptional(attribute, Conversions::toInteger);
     }
 
+    /**
+     * Retrieves an optional UUID attribute.
+     *
+     * @param attribute the attribute name
+     * @return optional UUID value
+     */
     public Optional<UUID> optionalId(String attribute) {
         return convertOptional(attribute, Conversions::toId);
     }
 
+    /**
+     * Retrieves an optional enum attribute.
+     *
+     * @param <E> the enum type
+     * @param attribute the attribute name
+     * @param enumClass the enum class
+     * @return optional enum value
+     */
     public <E extends Enum<E>> Optional<E> optionalEnum(String attribute, Class<E> enumClass) {
         return convertOptional(attribute, raw -> Conversions.toEnum(raw, enumClass));
     }
 
+    /**
+     * Retrieves an optional boolean attribute.
+     *
+     * @param attribute the attribute name
+     * @return optional boolean value
+     */
     public Optional<Boolean> optionalBoolean(String attribute) {
         return convertOptional(attribute, Boolean::valueOf);
     }
 
+    /**
+     * Retrieves an optional string attribute with a fallback default.
+     *
+     * @param attribute the attribute name
+     * @param defaultValue default value
+     * @return the string value or default
+     */
     public String optionalString(String attribute, String defaultValue) {
         return optionalString(attribute).orElse(defaultValue);
     }
 
+    /**
+     * Retrieves an optional integer attribute with a fallback default.
+     *
+     * @param attribute the attribute name
+     * @param defaultValue default integer value
+     * @return the integer value or default
+     */
     public Integer optionalInteger(String attribute, int defaultValue) {
         return optionalInteger(attribute).orElse(defaultValue);
     }
 
+    /**
+     * Retrieves an optional UUID attribute with a fallback default.
+     *
+     * @param attribute the attribute name
+     * @param defaultValue default UUID
+     * @return the UUID value or default
+     */
     public UUID optionalId(String attribute, UUID defaultValue) {
         return optionalId(attribute).orElse(defaultValue);
     }
 
+    /**
+     * Retrieves an optional enum attribute with a fallback default.
+     *
+     * @param <E> the enum type
+     * @param attribute the attribute name
+     * @param enumClass the enum class
+     * @param defaultValue default enum value
+     * @return the enum value or default
+     */
     public <E extends Enum<E>> E optionalEnum(String attribute, Class<E> enumClass, E defaultValue) {
         return optionalEnum(attribute, enumClass).orElse(defaultValue);
     }
 
+    /**
+     * Retrieves an optional boolean attribute with a fallback default.
+     *
+     * @param attribute the attribute name
+     * @param defaultValue default boolean value
+     * @return the boolean value or default
+     */
     public Boolean optionalBoolean(String attribute, boolean defaultValue) {
         return optionalBoolean(attribute).orElse(defaultValue);
     }
 
+    /**
+     * Asserts that the underlying entity matches the expected entity type for this view subclass.
+     *
+     * @return {@code true} if type assertion succeeds; {@code false} otherwise
+     */
     protected abstract boolean typeAssert();
 
+    /**
+     * Reconciles transient view references and attached views from current game state.
+     */
     public void reconcile() {
         attachedViews.clear();
         game.views()

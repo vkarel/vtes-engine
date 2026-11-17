@@ -2,10 +2,18 @@ package net.vekn.vtes.cards;
 
 import java.util.Map;
 
+/**
+ * Registry helper for standard Action Modifier library cards.
+ */
 final class StandardCardsActionModifiers {
     private StandardCardsActionModifiers() {
     }
 
+    /**
+     * Registers standard Action Modifier cards into the provided map.
+     *
+     * @param cards the target map
+     */
     static void register(Map<String, Card> cards) {
         registerPart1(cards);
         registerPart2(cards);

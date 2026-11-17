@@ -16,150 +16,348 @@ import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.View;
 
+/**
+ * Fluent builder for creating {@link Card} instances.
+ */
 public final class CardBuilder {
     private final Map<String, String> attributes = new LinkedHashMap<>();
     private final List<String> gameActionIds = new ArrayList<>();
     private final List<AttributeEffect> attributeEffects = new ArrayList<>();
 
+    private CardBuilder() {
+    }
+
+    /**
+     * Creates an empty card builder.
+     *
+     * @return a new builder
+     */
     public static CardBuilder create() {
         return new CardBuilder();
     }
 
+    /**
+     * Creates a card builder initialized with a card ID.
+     *
+     * @param id the card ID
+     * @return a new builder
+     */
     public static CardBuilder create(String id) {
         return new CardBuilder().withId(id);
     }
 
+    /**
+     * Sets the card ID.
+     *
+     * @param id card id
+     * @return this builder
+     */
     public CardBuilder withId(String id) {
         attributes.put(Card.ID, id);
         return this;
     }
 
+    /**
+     * Sets the card ID.
+     *
+     * @param id card id
+     * @return this builder
+     */
     public CardBuilder id(String id) {
         return withId(id);
     }
 
+    /**
+     * Sets the card name.
+     *
+     * @param name card name
+     * @return this builder
+     */
     public CardBuilder withName(String name) {
         attributes.put(Card.NAME, name);
         return this;
     }
 
+    /**
+     * Sets the card name.
+     *
+     * @param name card name
+     * @return this builder
+     */
     public CardBuilder name(String name) {
         return withName(name);
     }
 
+    /**
+     * Sets the card type.
+     *
+     * @param type card type
+     * @return this builder
+     */
     public CardBuilder withType(String type) {
         attributes.put(Card.TYPE, type);
         return this;
     }
 
+    /**
+     * Sets the card type.
+     *
+     * @param type card type
+     * @return this builder
+     */
     public CardBuilder type(String type) {
         return withType(type);
     }
 
+    /**
+     * Sets the card clan.
+     *
+     * @param clan card clan
+     * @return this builder
+     */
     public CardBuilder withClan(Clan clan) {
         attributes.put(Card.CLAN, clan.toString());
         return this;
     }
 
+    /**
+     * Sets the card clan by name.
+     *
+     * @param clan clan name
+     * @return this builder
+     */
     public CardBuilder withClan(String clan) {
         attributes.put(Card.CLAN, clan);
         return this;
     }
 
+    /**
+     * Sets the card clan.
+     *
+     * @param clan card clan
+     * @return this builder
+     */
     public CardBuilder clan(Clan clan) {
         return withClan(clan);
     }
 
+    /**
+     * Sets the card clan by name.
+     *
+     * @param clan clan name
+     * @return this builder
+     */
     public CardBuilder clan(String clan) {
         return withClan(clan);
     }
 
+    /**
+     * Sets the card sect.
+     *
+     * @param sect card sect
+     * @return this builder
+     */
     public CardBuilder withSect(Sect sect) {
         attributes.put(Card.SECT, sect.toString());
         return this;
     }
 
+    /**
+     * Sets the card sect.
+     *
+     * @param sect card sect
+     * @return this builder
+     */
     public CardBuilder sect(Sect sect) {
         return withSect(sect);
     }
 
+    /**
+     * Sets the vampire title.
+     *
+     * @param title card title
+     * @return this builder
+     */
     public CardBuilder withTitle(Title title) {
         attributes.put(Card.TITLE, title.toString());
         return this;
     }
 
+    /**
+     * Sets the vampire title.
+     *
+     * @param title card title
+     * @return this builder
+     */
     public CardBuilder title(Title title) {
         return withTitle(title);
     }
 
+    /**
+     * Sets the localized title city.
+     *
+     * @param city title city
+     * @return this builder
+     */
     public CardBuilder withCity(String city) {
         attributes.put(Card.CITY, city);
         return this;
     }
 
+    /**
+     * Sets the localized title city.
+     *
+     * @param city title city
+     * @return this builder
+     */
     public CardBuilder city(String city) {
         return withCity(city);
     }
 
+    /**
+     * Sets the crypt card grouping.
+     *
+     * @param group crypt group number
+     * @return this builder
+     */
     public CardBuilder withGroup(int group) {
         attributes.put(Card.GROUP, Integer.toString(group));
         return this;
     }
 
+    /**
+     * Sets the crypt card grouping.
+     *
+     * @param group crypt group string
+     * @return this builder
+     */
     public CardBuilder withGroup(String group) {
         attributes.put(Card.GROUP, group);
         return this;
     }
 
+    /**
+     * Sets the crypt card grouping.
+     *
+     * @param group crypt group number
+     * @return this builder
+     */
     public CardBuilder group(int group) {
         return withGroup(group);
     }
 
+    /**
+     * Sets the crypt card grouping.
+     *
+     * @param group crypt group string
+     * @return this builder
+     */
     public CardBuilder group(String group) {
         return withGroup(group);
     }
 
+    /**
+     * Sets minion base strength.
+     *
+     * @param strength base strength
+     * @return this builder
+     */
     public CardBuilder withStrength(int strength) {
         attributes.put(Card.STRENGTH, Integer.toString(strength));
         return this;
     }
 
+    /**
+     * Sets minion base strength.
+     *
+     * @param strength base strength
+     * @return this builder
+     */
     public CardBuilder strength(int strength) {
         return withStrength(strength);
     }
 
+    /**
+     * Sets minion base bleed.
+     *
+     * @param bleed base bleed
+     * @return this builder
+     */
     public CardBuilder withBleed(int bleed) {
         attributes.put(Card.BLEED, Integer.toString(bleed));
         return this;
     }
 
+    /**
+     * Sets minion base bleed.
+     *
+     * @param bleed base bleed
+     * @return this builder
+     */
     public CardBuilder bleed(int bleed) {
         return withBleed(bleed);
     }
 
+    /**
+     * Sets vampire base capacity.
+     *
+     * @param capacity vampire capacity
+     * @return this builder
+     */
     public CardBuilder withCapacity(int capacity) {
         attributes.put(Card.CAPACITY, Integer.toString(capacity));
         return this;
     }
 
+    /**
+     * Sets vampire base capacity.
+     *
+     * @param capacity vampire capacity
+     * @return this builder
+     */
     public CardBuilder capacity(int capacity) {
         return withCapacity(capacity);
     }
 
+    /**
+     * Sets ally or retainer starting life.
+     *
+     * @param life starting life
+     * @return this builder
+     */
     public CardBuilder withLife(int life) {
         attributes.put(Card.LIFE, Integer.toString(life));
         return this;
     }
 
+    /**
+     * Sets ally or retainer starting life.
+     *
+     * @param life starting life
+     * @return this builder
+     */
     public CardBuilder life(int life) {
         return withLife(life);
     }
 
+    /**
+     * Adds a discipline and its level to the card.
+     *
+     * @param discipline discipline name
+     * @param level      discipline proficiency level
+     * @return this builder
+     */
     public CardBuilder withDiscipline(String discipline, DisciplineLevel level) {
         attributes.put(discipline, level.toString());
         return this;
     }
 
+    /**
+     * Parses and assigns disciplines from an abbreviation string (e.g. "dom PRE for").
+     *
+     * @param disciplines discipline abbreviation string
+     * @return this builder
+     */
     public CardBuilder withDisciplines(String disciplines) {
         if (disciplines != null && !disciplines.isBlank()) {
             DisciplineHelper.parse(disciplines).forEach(entry -> withDiscipline(entry.discipline(), entry.level()));
@@ -167,10 +365,22 @@ public final class CardBuilder {
         return this;
     }
 
+    /**
+     * Parses and assigns disciplines from an abbreviation string.
+     *
+     * @param disciplines discipline abbreviation string
+     * @return this builder
+     */
     public CardBuilder disciplines(String disciplines) {
         return withDisciplines(disciplines);
     }
 
+    /**
+     * Adds a list of parsed discipline entries.
+     *
+     * @param disciplines list of discipline entries
+     * @return this builder
+     */
     public CardBuilder withDisciplines(List<DisciplineHelper.DisciplineEntry> disciplines) {
         if (disciplines != null) {
             disciplines.forEach(entry -> withDiscipline(entry.discipline(), entry.level()));
@@ -178,105 +388,244 @@ public final class CardBuilder {
         return this;
     }
 
+    /**
+     * Sets the card blood cost.
+     *
+     * @param cost blood cost
+     * @return this builder
+     */
     public CardBuilder withBloodCost(int cost) {
         attributes.put(Card.BLOOD_COST, Integer.toString(cost));
         return this;
     }
 
+    /**
+     * Sets the card blood cost.
+     *
+     * @param cost blood cost string
+     * @return this builder
+     */
     public CardBuilder withBloodCost(String cost) {
         attributes.put(Card.BLOOD_COST, cost);
         return this;
     }
 
+    /**
+     * Sets the card blood cost.
+     *
+     * @param cost blood cost
+     * @return this builder
+     */
     public CardBuilder bloodCost(int cost) {
         return withBloodCost(cost);
     }
 
+    /**
+     * Sets the card blood cost.
+     *
+     * @param cost blood cost string
+     * @return this builder
+     */
     public CardBuilder bloodCost(String cost) {
         return withBloodCost(cost);
     }
 
+    /**
+     * Sets the card pool cost.
+     *
+     * @param cost pool cost
+     * @return this builder
+     */
     public CardBuilder withPoolCost(int cost) {
         attributes.put(Card.POOL_COST, Integer.toString(cost));
         return this;
     }
 
+    /**
+     * Sets the card pool cost.
+     *
+     * @param cost pool cost string
+     * @return this builder
+     */
     public CardBuilder withPoolCost(String cost) {
         attributes.put(Card.POOL_COST, cost);
         return this;
     }
 
+    /**
+     * Sets the card pool cost.
+     *
+     * @param cost pool cost
+     * @return this builder
+     */
     public CardBuilder poolCost(int cost) {
         return withPoolCost(cost);
     }
 
+    /**
+     * Sets the card pool cost.
+     *
+     * @param cost pool cost string
+     * @return this builder
+     */
     public CardBuilder poolCost(String cost) {
         return withPoolCost(cost);
     }
 
+    /**
+     * Sets the card conviction cost.
+     *
+     * @param cost conviction cost
+     * @return this builder
+     */
     public CardBuilder withConvictionCost(int cost) {
         attributes.put(Card.CONVICTION_COST, Integer.toString(cost));
         return this;
     }
 
+    /**
+     * Sets the card conviction cost.
+     *
+     * @param cost conviction cost string
+     * @return this builder
+     */
     public CardBuilder withConvictionCost(String cost) {
         attributes.put(Card.CONVICTION_COST, cost);
         return this;
     }
 
+    /**
+     * Sets the card conviction cost.
+     *
+     * @param cost conviction cost
+     * @return this builder
+     */
     public CardBuilder convictionCost(int cost) {
         return withConvictionCost(cost);
     }
 
+    /**
+     * Sets the card conviction cost.
+     *
+     * @param cost conviction cost string
+     * @return this builder
+     */
     public CardBuilder convictionCost(String cost) {
         return withConvictionCost(cost);
     }
 
+    /**
+     * Sets whether the card has a burn option.
+     *
+     * @param burnOption whether card has burn option
+     * @return this builder
+     */
     public CardBuilder withBurnOption(boolean burnOption) {
         attributes.put(Card.BURN_OPTION, Boolean.toString(burnOption));
         return this;
     }
 
+    /**
+     * Marks the card as having a burn option.
+     *
+     * @return this builder
+     */
     public CardBuilder burnOption() {
         return withBurnOption(true);
     }
 
+    /**
+     * Sets whether the card has a burn option.
+     *
+     * @param burnOption whether card has burn option
+     * @return this builder
+     */
     public CardBuilder burnOption(boolean burnOption) {
         return withBurnOption(burnOption);
     }
 
+    /**
+     * Sets whether the card is banned.
+     *
+     * @param banned whether card is banned
+     * @return this builder
+     */
     public CardBuilder withBanned(boolean banned) {
         attributes.put(Card.BANNED, Boolean.toString(banned));
         return this;
     }
 
+    /**
+     * Marks the card as banned.
+     *
+     * @return this builder
+     */
     public CardBuilder banned() {
         return withBanned(true);
     }
 
+    /**
+     * Sets whether the card is banned.
+     *
+     * @param banned whether card is banned
+     * @return this builder
+     */
     public CardBuilder banned(boolean banned) {
         return withBanned(banned);
     }
 
+    /**
+     * Associates a game action ID with the card.
+     *
+     * @param gameAction action definition ID
+     * @return this builder
+     */
     public CardBuilder withGameAction(String gameAction) {
         this.gameActionIds.add(gameAction);
         return this;
     }
 
+    /**
+     * Adds an ongoing attribute effect provided by this card.
+     *
+     * @param effect the attribute effect
+     * @return this builder
+     */
     public CardBuilder withAttributeEffect(AttributeEffect effect) {
         Objects.requireNonNull(effect, "effect is null");
         this.attributeEffects.add(effect);
         return this;
     }
 
+    /**
+     * Adds an ongoing attribute effect provided by this card.
+     *
+     * @param effect the attribute effect
+     * @return this builder
+     */
     public CardBuilder attributeEffect(AttributeEffect effect) {
         return withAttributeEffect(effect);
     }
 
+    /**
+     * Adds a numeric delta attribute effect unconditionally.
+     *
+     * @param attribute target attribute
+     * @param delta     numeric delta
+     * @return this builder
+     */
     public CardBuilder withAttributeEffect(String attribute, int delta) {
         return withAttributeEffect(attribute, delta, null);
     }
 
+    /**
+     * Adds a numeric delta attribute effect conditionally.
+     *
+     * @param attribute target attribute
+     * @param delta     numeric delta
+     * @param condition predicate condition on host view
+     * @return this builder
+     */
     public CardBuilder withAttributeEffect(String attribute, int delta, Predicate<View> condition) {
         String cardName = attributes.get(Card.NAME);
         String desc = (delta >= 0 ? "+" + delta : String.valueOf(delta)) + " " + attribute +
@@ -284,18 +633,50 @@ public final class CardBuilder {
         return withAttributeEffect(NumericAttributeEffect.delta(attribute, delta, desc, condition));
     }
 
+    /**
+     * Adds a numeric delta attribute effect unconditionally.
+     *
+     * @param attribute target attribute
+     * @param delta     numeric delta
+     * @return this builder
+     */
     public CardBuilder attributeEffect(String attribute, int delta) {
         return withAttributeEffect(attribute, delta);
     }
 
+    /**
+     * Adds a numeric delta attribute effect conditionally.
+     *
+     * @param attribute target attribute
+     * @param delta     numeric delta
+     * @param condition predicate condition on host view
+     * @return this builder
+     */
     public CardBuilder attributeEffect(String attribute, int delta, Predicate<View> condition) {
         return withAttributeEffect(attribute, delta, condition);
     }
 
+    /**
+     * Adds an enum override attribute effect unconditionally.
+     *
+     * @param <E>       enum type
+     * @param attribute target attribute
+     * @param enumValue new enum value
+     * @return this builder
+     */
     public <E extends Enum<E>> CardBuilder withAttributeEffect(String attribute, E enumValue) {
         return withAttributeEffect(attribute, enumValue, null);
     }
 
+    /**
+     * Adds an enum override attribute effect conditionally.
+     *
+     * @param <E>       enum type
+     * @param attribute target attribute
+     * @param enumValue new enum value
+     * @param condition predicate condition on host view
+     * @return this builder
+     */
     public <E extends Enum<E>> CardBuilder withAttributeEffect(String attribute, E enumValue, Predicate<View> condition) {
         String cardName = attributes.get(Card.NAME);
         String desc = attribute + " set to " + enumValue +
@@ -303,31 +684,75 @@ public final class CardBuilder {
         return withAttributeEffect(EnumAttributeEffect.set(attribute, enumValue, desc, condition));
     }
 
+    /**
+     * Adds an enum override attribute effect unconditionally.
+     *
+     * @param <E>       enum type
+     * @param attribute target attribute
+     * @param enumValue new enum value
+     * @return this builder
+     */
     public <E extends Enum<E>> CardBuilder attributeEffect(String attribute, E enumValue) {
         return withAttributeEffect(attribute, enumValue);
     }
 
+    /**
+     * Adds an enum override attribute effect conditionally.
+     *
+     * @param <E>       enum type
+     * @param attribute target attribute
+     * @param enumValue new enum value
+     * @param condition predicate condition on host view
+     * @return this builder
+     */
     public <E extends Enum<E>> CardBuilder attributeEffect(String attribute, E enumValue, Predicate<View> condition) {
         return withAttributeEffect(attribute, enumValue, condition);
     }
 
+    /**
+     * Sets whether this card is unique.
+     *
+     * @param unique uniqueness status
+     * @return this builder
+     */
     public CardBuilder withUnique(boolean unique) {
         this.attributes.put(Card.UNIQUE, String.valueOf(unique));
         return this;
     }
 
+    /**
+     * Sets whether this card is unique.
+     *
+     * @param unique uniqueness status
+     * @return this builder
+     */
     public CardBuilder unique(boolean unique) {
         return withUnique(unique);
     }
 
+    /**
+     * Marks the card as unique.
+     *
+     * @return this builder
+     */
     public CardBuilder unique() {
         return withUnique(true);
     }
 
+    /**
+     * Marks the card as non-unique.
+     *
+     * @return this builder
+     */
     public CardBuilder nonUnique() {
         return withUnique(false);
     }
 
+    /**
+     * Builds and returns an immutable {@link Card} instance.
+     *
+     * @return the constructed card
+     */
     public Card build() {
         return new CardImpl(attributes, gameActionIds, attributeEffects);
     }

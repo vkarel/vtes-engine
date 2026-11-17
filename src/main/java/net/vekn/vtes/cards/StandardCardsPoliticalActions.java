@@ -2,10 +2,18 @@ package net.vekn.vtes.cards;
 
 import java.util.Map;
 
+/**
+ * Registry helper for standard Political Action library cards.
+ */
 final class StandardCardsPoliticalActions {
     private StandardCardsPoliticalActions() {
     }
 
+    /**
+     * Registers standard Political Action cards into the provided map.
+     *
+     * @param cards the target map
+     */
     static void register(Map<String, Card> cards) {
         registerPart1(cards);
         registerPart2(cards);

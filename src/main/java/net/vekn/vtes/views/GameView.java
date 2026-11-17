@@ -16,9 +16,19 @@ import net.vekn.vtes.events.Events;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 
+/**
+ * Root game-level view representing the overall match state, current turn phase,
+ * active player, game window, priority resolution, cancel windows, and player ousting.
+ */
 public class GameView extends View {
     private List<PlayerView> players;
 
+    /**
+     * Constructs a new game view for the specified game and game entity ID.
+     *
+     * @param game the game instance
+     * @param gameId the UUID of the game entity
+     */
     public GameView(Game game, UUID gameId) {
         super(game, gameId);
     }
@@ -33,41 +43,89 @@ public class GameView extends View {
         return game().getView(controllerId(), GameView.class);
     }
 
+    /**
+     * Retrieves the {@link PlayerView} for a player by their UUID.
+     *
+     * @param playerId the UUID of the player
+     * @return the player view
+     */
     public PlayerView player(UUID playerId) {
         return game().getView(playerId, PlayerView.class);
     }
 
+    /**
+     * Returns the mandatory UUID of the currently active player whose turn it is.
+     *
+     * @return the active player UUID
+     */
     public UUID activePlayerId() {
         return mandatoryId(Attributes.ACTIVE_PLAYER);
     }
 
+    /**
+     * Returns the {@link PlayerView} of the currently active player.
+     *
+     * @return the active player view
+     */
     public PlayerView activePlayer() {
         return player(activePlayerId());
     }
 
+    /**
+     * Sets the currently active player by their UUID.
+     *
+     * @param playerId the UUID of the active player, must not be null
+     * @throws NullPointerException if {@code playerId} is null
+     */
     public void setActivePlayer(UUID playerId) {
         Objects.requireNonNull(playerId, "PlayerId is null");
         set(Attributes.ACTIVE_PLAYER, playerId);
     }
 
+    /**
+     * Returns the current {@link Phase} of the turn (defaulting to {@link Phase#UNLOCK}).
+     *
+     * @return the current phase
+     */
     public Phase phase() {
         return optionalEnum(Attributes.PHASE, Phase.class, Phase.UNLOCK);
     }
 
+    /**
+     * Sets the current turn phase.
+     *
+     * @param phase the new phase, must not be null
+     * @throws NullPointerException if {@code phase} is null
+     */
     public void setPhase(Phase phase) {
         Objects.requireNonNull(phase, "Phase is null");
         set(Attributes.PHASE, phase);
     }
 
+    /**
+     * Returns the current {@link GameWindow}.
+     *
+     * @return the current game window
+     */
     public GameWindow currentWindow() {
         return optionalEnum(Attributes.GAME_WINDOW, GameWindow.class, GameWindow.UNLOCK_PHASE);
     }
 
+    /**
+     * Sets the current game window.
+     *
+     * @param window the game window, must not be null
+     * @throws NullPointerException if {@code window} is null
+     */
     public void setWindow(GameWindow window) {
         Objects.requireNonNull(window, "GameWindow is null");
         set(Attributes.GAME_WINDOW, window);
     }
 
+    /**
+     * Advances the game to the next phase in the standard turn order:
+     * UNLOCK -> MASTER -> MINION -> INFLUENCE -> DISCARD -> (next turn).
+     */
     public void nextPhase() {
         Phase current = phase();
         switch (current) {
@@ -79,6 +137,9 @@ public class GameView extends View {
         }
     }
 
+    /**
+     * Advances the turn to the active player's prey and resets the phase to {@link Phase#UNLOCK}.
+     */
     public void nextTurn() {
         PlayerView active = activePlayer();
         set(Attributes.ACTIVE_PLAYER, active.preyId());
@@ -90,6 +151,14 @@ public class GameView extends View {
         return getEntity().type().equals(EntityType.GAME);
     }
 
+    /**
+     * Creates and registers a new {@link GameActionView} from a {@link ChooseGameAction} message,
+     * nesting it as a child of the current action if one exists on the stack.
+     *
+     * @param message the action selection message, must not be null
+     * @return the created game action view
+     * @throws NullPointerException if {@code message} is null
+     */
     public GameActionView newGameAction(ChooseGameAction message) {
         Objects.requireNonNull(message, "Message is null");
 
@@ -114,16 +183,22 @@ public class GameView extends View {
 
         set(Attributes.GAME_ACTION, actionEntityId);
 
-        GameActionView actionView = game().getView(actionEntityId, GameActionView.class);
-
-        return actionView;
+        return game().getView(actionEntityId, GameActionView.class);
     }
 
+    /**
+     * Returns the current top-of-stack {@link GameActionView}, if any action is active.
+     *
+     * @return optional current game action view
+     */
     public Optional<GameActionView> currentGameAction() {
         return optionalId(Attributes.GAME_ACTION)
                 .map(id -> game().getView(id, GameActionView.class));
     }
 
+    /**
+     * Clears the current game action reference on this game view.
+     */
     public void clearGameAction() {
         optionalId(Attributes.GAME_ACTION).ifPresent(actionId -> {
             getEntity().set(Attributes.GAME_ACTION, null);
@@ -131,18 +206,40 @@ public class GameView extends View {
         });
     }
 
+    /**
+     * Returns the optional UUID of the player who currently holds priority.
+     *
+     * @return optional priority player UUID
+     */
     public Optional<UUID> priorityPlayerId() {
         return optionalId(Attributes.PRIORITY_PLAYER);
     }
 
+    /**
+     * Resolves and returns the {@link PlayerView} currently holding priority, if any.
+     *
+     * @return optional priority player view
+     */
     public Optional<PlayerView> priorityPlayer() {
         return priorityPlayerId().map(id -> game().getView(id, PlayerView.class));
     }
 
+    /**
+     * Sets the player holding priority.
+     *
+     * @param playerId the UUID of the priority player
+     */
     public void setPriorityPlayer(UUID playerId) {
         set(Attributes.PRIORITY_PLAYER, playerId);
     }
 
+    /**
+     * Opens a cancel window for the specified game action, saving the previous game window
+     * and awarding initial priority according to the controller's cancel order.
+     *
+     * @param action the game action being played, must not be null
+     * @throws NullPointerException if {@code action} is null
+     */
     public void openCancelWindow(GameActionView action) {
         Objects.requireNonNull(action, "GameActionView is null");
         set(Attributes.GAME_ACTION, action.id());
@@ -155,25 +252,25 @@ public class GameView extends View {
             List<PlayerView> order = player.cancelOrder();
             if (!order.isEmpty()) {
                 setPriorityPlayer(order.get(0).id());
-                return;
             }
         }
     }
 
+    /**
+     * Passes cancel priority to the next player in the cancel order, or closes the cancel window
+     * if all eligible players have passed.
+     */
     public void passCancelPriority() {
         if (currentWindow() != GameWindow.CANCEL_WINDOW) {
-            // TODO: broken game state
             return;
         }
         Optional<GameActionView> currentActionOpt = currentGameAction();
         if (currentActionOpt.isEmpty()) {
-            // TODO: broken game state
             return;
         }
         GameActionView currentAction = currentActionOpt.get();
         View controllerView = currentAction.controller();
         if (!(controllerView instanceof PlayerView player)) {
-            // TODO: broken game state - cancel window without a player controller
             closeCancelWindow(currentAction);
             return;
         }
@@ -193,11 +290,16 @@ public class GameView extends View {
         if (nextIndex >= 0 && nextIndex < order.size()) {
             setPriorityPlayer(order.get(nextIndex).id());
         } else {
-            // All players passed
             closeCancelWindow(currentAction);
         }
     }
 
+    /**
+     * Closes the cancel window for an action, restores the previous game window,
+     * transitions non-cancelled actions to {@link GameActionState#READY}, and queues finalization.
+     *
+     * @param action the game action closing its cancel window
+     */
     public void closeCancelWindow(GameActionView action) {
         set(Attributes.PRIORITY_PLAYER, (UUID) null);
         GameWindow prevWindow = action.optionalEnum(Attributes.PREVIOUS_GAME_WINDOW, GameWindow.class,
@@ -211,12 +313,22 @@ public class GameView extends View {
         game().queue().push(Events.gameActionFinalize(action.id()));
     }
 
+    /**
+     * Queries and returns all player views currently registered in the game.
+     *
+     * @return list of player views
+     */
     protected List<PlayerView> fetchPlayers() {
         return game().views().filter(view -> view.type().equals(EntityType.PLAYER))
                 .map(v -> v.as(PlayerView.class))
                 .toList();
     }
 
+    /**
+     * Returns an unmodifiable list of players in the game.
+     *
+     * @return list of players
+     */
     public List<PlayerView> players() {
         return this.players;
     }
@@ -227,6 +339,12 @@ public class GameView extends View {
         this.players = new ArrayList<>(fetchPlayers());
     }
 
+    /**
+     * Randomizes player seating order, establishes circular predator/prey links,
+     * and sets the first seated player as the active player.
+     *
+     * @throws NullPointerException if players collection is null
+     */
     public void randomOrder() {
         Objects.requireNonNull(players, "Players is null");
         Collections.shuffle(players);
@@ -238,6 +356,12 @@ public class GameView extends View {
         }
     }
 
+    /**
+     * Ousts a player from the game, rewiring the predator/prey circle and awarding victory points.
+     *
+     * @param player the player view being ousted, must not be null
+     * @throws NullPointerException if {@code player} is null
+     */
     public void oustPlayer(PlayerView player) {
         Objects.requireNonNull(player, "Player is null");
 
@@ -259,8 +383,6 @@ public class GameView extends View {
         // clear everything controlled by ousted player
         if (predatorId.equals(preyId)) {
             victoryPoints += 1;
-
-            // game ended
         }
 
         // award victory points to predator

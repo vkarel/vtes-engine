@@ -1,17 +1,21 @@
 package net.vekn.vtes.views;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.cards.Card;
-import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
 
+/**
+ * View projection representing an active minion (vampire or ally) in the ready region or torpor.
+ */
 public class MinionView extends View {
+
+    /**
+     * Constructs a new minion view for the specified game and entity ID.
+     *
+     * @param game the game instance
+     * @param entityId the UUID of the minion entity
+     */
     public MinionView(Game game, UUID entityId) {
         super(game, entityId);
     }
@@ -26,14 +30,29 @@ public class MinionView extends View {
         return game().getView(controllerId(), PlayerView.class);
     }
 
+    /**
+     * Returns the current blood counters on this minion.
+     *
+     * @return blood count
+     */
     public int blood() {
         return optionalInteger(Attributes.BLOOD, 0);
     }
 
+    /**
+     * Returns the starting or current capacity of this vampire.
+     *
+     * @return capacity
+     */
     public int capacity() {
         return optionalInteger(Attributes.CAPACITY, 0);
     }
 
+    /**
+     * Returns {@code true} if this minion is currently locked (tapped).
+     *
+     * @return {@code true} if locked; {@code false} if unlocked
+     */
     public boolean isLocked() {
         return optionalBoolean(Attributes.LOCKED, false);
     }

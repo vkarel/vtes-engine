@@ -2,10 +2,18 @@ package net.vekn.vtes.cards;
 
 import java.util.Map;
 
+/**
+ * Registry helper for standard Equipment library cards.
+ */
 final class StandardCardsEquipment {
     private StandardCardsEquipment() {
     }
 
+    /**
+     * Registers standard Equipment cards into the provided map.
+     *
+     * @param cards the target map
+     */
     static void register(Map<String, Card> cards) {
         registerPart1(cards);
         registerPart2(cards);

@@ -11,24 +11,58 @@ import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
 
+/**
+ * Event handler responsible for dispatching and executing logic associated with
+ * internal game events.
+ */
 public class GameEventHandler {
     private final Game game;
 
+    /**
+     * Constructs a new game event handler for the given game.
+     *
+     * @param game the game instance
+     */
     public GameEventHandler(Game game) {
         this.game = game;
     }
 
+    /**
+     * Returns the game instance associated with this handler.
+     *
+     * @return the game
+     */
     public Game game() {
         return game;
     }
 
+    /**
+     * Handles a request for a player to draw cards up to their hand size.
+     *
+     * @param game the game instance
+     * @param event the draw to hand size event
+     */
     public void handleDrawToHandSize(Game game, DrawToHandSizeEvent event) {
         throw new UnsupportedOperationException("Unimplemented method 'handleDrawToHandSize'");
     }
 
+    /**
+     * Handles setting an argument value on a game action.
+     *
+     * @param game the game instance
+     * @param event the game action argument event
+     */
     public void handleGameActionArgument(Game game, GameActionArgumentEvent event) {
     }
 
+    /**
+     * Handles finalizing a game action. If the action is in the {@link GameActionState#READY} state,
+     * evaluates its definition and transitions it to {@link GameActionState#RESOLVED}.
+     * Cleans up the action from the game stack and entity repository in all cases.
+     *
+     * @param game the game instance
+     * @param event the game action finalize event
+     */
     public void handleGameActionFinalize(Game game, GameActionFinalizeEvent event) {
         GameActionView actionView = game.getView(event.gameActionId(), GameActionView.class);
         if (actionView.state() == GameActionState.READY) {
@@ -38,6 +72,13 @@ public class GameEventHandler {
         game.removeGameAction(actionView);
     }
 
+    /**
+     * Handles advancing cancel priority when a player passes their opportunity to play a cancel reaction.
+     *
+     * @param game the game instance
+     * @param event the pass cancel priority event
+     * @throws IllegalStateException if the game is not currently in a cancel window or if the player does not have priority
+     */
     public void handlePassCancelPriority(Game game, PassCancelPriorityEvent event) {
         GameView gameView = game.view();
         if (gameView.currentWindow() != GameWindow.CANCEL_WINDOW) {
@@ -50,6 +91,13 @@ public class GameEventHandler {
         gameView.passCancelPriority();
     }
 
+    /**
+     * Handles initializing a game by shuffling libraries and crypts, setting starting pool,
+     * initial hand size, victory points, master actions, and queuing initial draws.
+     *
+     * @param game the game instance
+     * @param event the game initialization event
+     */
     public void handleGameInit(Game game, GameInitEvent event) {
         game.reconcile();
         game.view().players().forEach(p -> {

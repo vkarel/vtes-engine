@@ -6,13 +6,26 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
+/**
+ * Immutable in-memory repository for storing and looking up {@link GameActionDefinition}s.
+ */
 public class GameActionDefinitionsRepository implements GameActionDefinitions {
     private final Map<String, GameActionDefinition> definitions;
 
+    /**
+     * Constructs a repository with a map of action definitions.
+     *
+     * @param definitions the map of action ID to definition
+     */
     public GameActionDefinitionsRepository(Map<String, GameActionDefinition> definitions) {
         this.definitions = Map.copyOf(Objects.requireNonNull(definitions, "Definitions is null"));
     }
 
+    /**
+     * Constructs a repository from a collection of action definitions.
+     *
+     * @param definitions the collection of definitions
+     */
     public GameActionDefinitionsRepository(Collection<GameActionDefinition> definitions) {
         Objects.requireNonNull(definitions, "Definitions is null");
         Map<String, GameActionDefinition> map = new HashMap<>();
