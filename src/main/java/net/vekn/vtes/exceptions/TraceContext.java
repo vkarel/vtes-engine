@@ -1,13 +1,19 @@
 package net.vekn.vtes.exceptions;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.model.Entity.Builder;
 import net.vekn.vtes.model.GameProvider;
 import net.vekn.vtes.model.IdProvider;
+import net.vekn.vtes.model.LoggerProvider;
 import net.vekn.vtes.utils.TextFormatter;
 
 /**
@@ -19,6 +25,8 @@ public final class TraceContext {
 
     private final TextFormatter textFormatter;
     private final Entity traceEntity;
+    private final Logger logger;
+    private final List<String> arguments;
 
     /**
      * Constructs a trace context with a custom text formatter, target instance, and
@@ -30,6 +38,7 @@ public final class TraceContext {
      */
     protected TraceContext(TextFormatter textFormatter, Object instance, String methodName) {
         this.textFormatter = textFormatter;
+        this.arguments = new ArrayList<>();
 
         Builder builder = Entity.builder()
                 .type(EntityType.CONTEXT)
@@ -41,6 +50,12 @@ public final class TraceContext {
         }
         if (instance instanceof IdProvider idProvider) {
             builder.attribute("this", idProvider.id());
+        }
+        if (instance instanceof LoggerProvider loggerProvider) {
+            this.logger = loggerProvider.logger();
+        } else {
+            // probably something I want to get rid of
+            this.logger = Logger.getLogger(instance.getClass().getName());
         }
         this.traceEntity = builder.build();
     }
@@ -127,6 +142,53 @@ public final class TraceContext {
         return this;
     }
 
+    public TraceContext info(String message) {
+        return log(Level.INFO, message);
+    }
+
+    public TraceContext debug(String message) {
+        return log(Level.FINE, message);
+    }
+
+    public TraceContext fine(String message) {
+        return log(Level.FINE, message);
+    }
+
+    public TraceContext finer(String message) {
+        return log(Level.FINER, message);
+    }
+
+    public TraceContext finest(String message) {
+        return log(Level.FINEST, message);
+    }
+
+    public TraceContext warning(String message) {
+        return log(Level.WARNING, message);
+    }
+
+    public TraceContext error(String message) {
+        return log(Level.SEVERE, message);
+    }
+
+    public TraceContext log(Level level, String message) {
+        logger.log(level, format(PREFIX + message));
+        return this;
+    }
+
+    public TraceContext enter() {
+        logger.log(Level.FINER, format(PREFIX + arguments()));
+        return this;
+    }
+
+    public void leave() {
+        logger.log(Level.FINER, format(PREFIX + "void"));
+    }
+
+    public <T> T leave(T result) {
+        logger.log(Level.FINER, format(PREFIX + result));
+        return result;
+    }
+
     public EngineInvalidArgument.Builder invalidArgument() {
         return exception(EngineInvalidArgument::builder);
     }
@@ -134,5 +196,11 @@ public final class TraceContext {
     public <T extends EngineException, U extends EngineException.Builder<T>> U exception(
             Function<TraceContext, U> builderFunction) {
         return builderFunction.apply(this);
+    }
+
+    protected String arguments() {
+        return arguments.stream()
+                .map(arg -> String.format("%s='${%s}'", arg, arg))
+                .collect(Collectors.joining(",", "(", ")"));
     }
 }
