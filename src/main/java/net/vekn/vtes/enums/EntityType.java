@@ -1,7 +1,8 @@
 package net.vekn.vtes.enums;
 
 /**
- * Identifies the domain classification of an {@link net.vekn.vtes.model.Entity} within the rules engine.
+ * Identifies the domain classification of an {@link net.vekn.vtes.model.Entity}
+ * within the rules engine.
  */
 public enum EntityType {
     /**
@@ -42,5 +43,10 @@ public enum EntityType {
     /**
      * Instantiated game action invocation entity.
      */
-    GAME_ACTION
+    GAME_ACTION,
+
+    /**
+     * Execution trace context entity used for formatted diagnostics.
+     */
+    CONTEXT
 }

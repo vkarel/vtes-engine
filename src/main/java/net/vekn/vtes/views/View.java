@@ -1,5 +1,6 @@
 package net.vekn.vtes.views;
 
+import java.util.logging.Logger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -15,33 +16,46 @@ import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.EntityException;
+import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.exceptions.ValueFormatException;
 import net.vekn.vtes.model.AttributeProvider;
 import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.model.GameProvider;
+import net.vekn.vtes.model.IdProvider;
+import net.vekn.vtes.model.LoggerProvider;
 import net.vekn.vtes.utils.Conversions;
 
 /**
- * Base abstract view representing a typed domain projection over an underlying {@link Entity}.
- * Provides property conversions, attached view tracking, and an attribute modifier evaluation pipeline.
+ * Base abstract view representing a typed domain projection over an underlying
+ * {@link Entity}.
+ * Provides property conversions, attached view tracking, and an attribute
+ * modifier evaluation pipeline.
  */
-public abstract class View implements AttributeProvider {
+public abstract class View implements AttributeProvider, IdProvider, GameProvider, LoggerProvider {
+    private static final Logger LOG = Logger.getLogger(View.class.getName());
+
     private final Game game;
     private final UUID entityId;
     private final List<View> attachedViews = new ArrayList<>();
     private final List<AttributeEffect> attributeEffects = new ArrayList<>();
 
     /**
-     * Constructs a view for the given game and entity identifier, asserting that the entity type matches.
+     * Constructs a view for the given game and entity identifier, asserting that
+     * the entity type matches.
      *
-     * @param game the game instance, must not be null
+     * @param game     the game instance, must not be null
      * @param entityId the UUID of the entity, must not be null
-     * @throws EntityException if the underlying entity type does not match this view
+     * @throws EntityException if the underlying entity type does not match this
+     *                         view
      */
     protected View(Game game, UUID entityId) {
         this.game = game;
         this.entityId = entityId;
-        if (!typeAssert())
-            throw new EntityException(game.id(), entityId, String.format("not of type %s", this.getClass().getName()));
+
+        TraceContext context = TraceContext.of(this, "constructor")
+                .requireNonNull(game, "game")
+                .requireNonNull(entityId, "entityId");
+        context.require(this::typeAssert, "Incorrect type");
     }
 
     /**
@@ -49,8 +63,19 @@ public abstract class View implements AttributeProvider {
      *
      * @return the entity ID
      */
+    @Override
     public UUID id() {
         return entityId;
+    }
+
+    /**
+     * Returns the logger associated with this view.
+     *
+     * @return the logger
+     */
+    @Override
+    public Logger logger() {
+        return LOG;
     }
 
     /**
@@ -71,15 +96,17 @@ public abstract class View implements AttributeProvider {
      *
      * @return the game
      */
-    protected Game game() {
+    @Override
+    public Game game() {
         return game;
     }
 
     /**
-     * Sets a string attribute on the underlying entity, marking the entity dirty if changed.
+     * Sets a string attribute on the underlying entity, marking the entity dirty if
+     * changed.
      *
      * @param attribute the attribute name
-     * @param value the string value to set, or {@code null} to remove
+     * @param value     the string value to set, or {@code null} to remove
      */
     public void set(String attribute, String value) {
         String current = get(attribute);
@@ -93,7 +120,7 @@ public abstract class View implements AttributeProvider {
      * Sets an integer attribute on the underlying entity.
      *
      * @param attribute the attribute name
-     * @param value the integer value
+     * @param value     the integer value
      */
     public void set(String attribute, int value) {
         set(attribute, String.valueOf(value));
@@ -103,7 +130,7 @@ public abstract class View implements AttributeProvider {
      * Sets a boolean attribute on the underlying entity.
      *
      * @param attribute the attribute name
-     * @param value the boolean value
+     * @param value     the boolean value
      */
     public void set(String attribute, boolean value) {
         set(attribute, String.valueOf(value));
@@ -113,7 +140,7 @@ public abstract class View implements AttributeProvider {
      * Sets a UUID attribute on the underlying entity.
      *
      * @param attribute the attribute name
-     * @param value the UUID value, or {@code null} to remove
+     * @param value     the UUID value, or {@code null} to remove
      */
     public void set(String attribute, UUID value) {
         set(attribute, value != null ? value.toString() : null);
@@ -122,9 +149,9 @@ public abstract class View implements AttributeProvider {
     /**
      * Sets an enum attribute on the underlying entity by storing its name.
      *
-     * @param <E> the enum type
+     * @param <E>       the enum type
      * @param attribute the attribute name
-     * @param value the enum value, or {@code null} to remove
+     * @param value     the enum value, or {@code null} to remove
      */
     public <E extends Enum<E>> void set(String attribute, E value) {
         set(attribute, value != null ? value.name() : null);
@@ -133,7 +160,7 @@ public abstract class View implements AttributeProvider {
     /**
      * Casts this view to the specified target view class.
      *
-     * @param <U> the target view type
+     * @param <U>       the target view type
      * @param javaClass the class of the target view
      * @return this view cast to {@code U}
      * @throws EntityException if this view cannot be cast to the specified class
@@ -167,7 +194,8 @@ public abstract class View implements AttributeProvider {
     }
 
     /**
-     * Returns {@code true} if this entity is currently in play (READY, TORPOR, or IN_PLAY).
+     * Returns {@code true} if this entity is currently in play (READY, TORPOR, or
+     * IN_PLAY).
      *
      * @return {@code true} if in play; {@code false} otherwise
      */
@@ -177,7 +205,8 @@ public abstract class View implements AttributeProvider {
     }
 
     /**
-     * Returns {@code true} if this entity is contested (either in the CONTESTED region or marked contested).
+     * Returns {@code true} if this entity is contested (either in the CONTESTED
+     * region or marked contested).
      *
      * @return {@code true} if contested; {@code false} otherwise
      */
@@ -321,7 +350,8 @@ public abstract class View implements AttributeProvider {
     }
 
     /**
-     * Returns an unmodifiable list of attribute effects directly attached to this view.
+     * Returns an unmodifiable list of attribute effects directly attached to this
+     * view.
      *
      * @return list of direct attribute effects
      */
@@ -330,7 +360,8 @@ public abstract class View implements AttributeProvider {
     }
 
     /**
-     * Returns the list of attribute effects provided by this view to a host view (e.g. when attached).
+     * Returns the list of attribute effects provided by this view to a host view
+     * (e.g. when attached).
      * Returns an empty list if this view is contested.
      *
      * @param host the host view receiving the effects
@@ -352,7 +383,8 @@ public abstract class View implements AttributeProvider {
     }
 
     /**
-     * Returns an unmodifiable list of all attribute effects applicable to this view,
+     * Returns an unmodifiable list of all attribute effects applicable to this
+     * view,
      * including direct effects and effects provided by attached views.
      *
      * @return list of all applicable attribute effects
@@ -369,7 +401,8 @@ public abstract class View implements AttributeProvider {
     }
 
     /**
-     * Evaluates the string value of an attribute through the attribute modifier pipeline.
+     * Evaluates the string value of an attribute through the attribute modifier
+     * pipeline.
      *
      * @param attribute the attribute name, must not be null
      * @return the evaluated {@link Value}
@@ -379,9 +412,10 @@ public abstract class View implements AttributeProvider {
     }
 
     /**
-     * Evaluates the string value of an attribute through the modifier pipeline with a fallback default.
+     * Evaluates the string value of an attribute through the modifier pipeline with
+     * a fallback default.
      *
-     * @param attribute the attribute name, must not be null
+     * @param attribute    the attribute name, must not be null
      * @param defaultValue the fallback value if the attribute is absent
      * @return the evaluated {@link Value}
      * @throws NullPointerException if {@code attribute} is null
@@ -412,7 +446,7 @@ public abstract class View implements AttributeProvider {
     /**
      * Evaluates an integer attribute through the modifier pipeline.
      *
-     * @param attribute the attribute name
+     * @param attribute    the attribute name
      * @param defaultValue default integer value
      * @return the evaluated integer {@link Value}
      */
@@ -424,7 +458,7 @@ public abstract class View implements AttributeProvider {
     /**
      * Evaluates an enum attribute through the modifier pipeline.
      *
-     * @param <E> the enum type
+     * @param <E>       the enum type
      * @param attribute the attribute name
      * @param enumClass the enum class
      * @return the evaluated enum {@link Value}
@@ -434,11 +468,12 @@ public abstract class View implements AttributeProvider {
     }
 
     /**
-     * Evaluates an enum attribute through the modifier pipeline with a default value.
+     * Evaluates an enum attribute through the modifier pipeline with a default
+     * value.
      *
-     * @param <E> the enum type
-     * @param attribute the attribute name
-     * @param enumClass the enum class, must not be null
+     * @param <E>          the enum type
+     * @param attribute    the attribute name
+     * @param enumClass    the enum class, must not be null
      * @param defaultValue default enum constant
      * @return the evaluated enum {@link Value}
      * @throws NullPointerException if {@code enumClass} is null
@@ -452,7 +487,7 @@ public abstract class View implements AttributeProvider {
     /**
      * Evaluates a boolean attribute through the modifier pipeline.
      *
-     * @param attribute the attribute name
+     * @param attribute    the attribute name
      * @param defaultValue default boolean value
      * @return the evaluated boolean {@link Value}
      */
@@ -508,7 +543,8 @@ public abstract class View implements AttributeProvider {
     }
 
     /**
-     * Resolves the static {@link Card} definition associated with this view's card ID.
+     * Resolves the static {@link Card} definition associated with this view's card
+     * ID.
      *
      * @return the card definition
      */
@@ -566,7 +602,8 @@ public abstract class View implements AttributeProvider {
     }
 
     /**
-     * Retrieves a mandatory integer attribute, throwing an exception if absent or invalid.
+     * Retrieves a mandatory integer attribute, throwing an exception if absent or
+     * invalid.
      *
      * @param attribute the attribute name
      * @return the integer value
@@ -577,7 +614,8 @@ public abstract class View implements AttributeProvider {
     }
 
     /**
-     * Retrieves a mandatory UUID attribute, throwing an exception if absent or invalid.
+     * Retrieves a mandatory UUID attribute, throwing an exception if absent or
+     * invalid.
      *
      * @param attribute the attribute name
      * @return the UUID value
@@ -588,9 +626,10 @@ public abstract class View implements AttributeProvider {
     }
 
     /**
-     * Retrieves a mandatory enum attribute, throwing an exception if absent or invalid.
+     * Retrieves a mandatory enum attribute, throwing an exception if absent or
+     * invalid.
      *
-     * @param <E> the enum type
+     * @param <E>       the enum type
      * @param attribute the attribute name
      * @param enumClass the enum class
      * @return the enum constant
@@ -644,7 +683,7 @@ public abstract class View implements AttributeProvider {
     /**
      * Retrieves an optional enum attribute.
      *
-     * @param <E> the enum type
+     * @param <E>       the enum type
      * @param attribute the attribute name
      * @param enumClass the enum class
      * @return optional enum value
@@ -666,7 +705,7 @@ public abstract class View implements AttributeProvider {
     /**
      * Retrieves an optional string attribute with a fallback default.
      *
-     * @param attribute the attribute name
+     * @param attribute    the attribute name
      * @param defaultValue default value
      * @return the string value or default
      */
@@ -677,7 +716,7 @@ public abstract class View implements AttributeProvider {
     /**
      * Retrieves an optional integer attribute with a fallback default.
      *
-     * @param attribute the attribute name
+     * @param attribute    the attribute name
      * @param defaultValue default integer value
      * @return the integer value or default
      */
@@ -688,7 +727,7 @@ public abstract class View implements AttributeProvider {
     /**
      * Retrieves an optional UUID attribute with a fallback default.
      *
-     * @param attribute the attribute name
+     * @param attribute    the attribute name
      * @param defaultValue default UUID
      * @return the UUID value or default
      */
@@ -699,9 +738,9 @@ public abstract class View implements AttributeProvider {
     /**
      * Retrieves an optional enum attribute with a fallback default.
      *
-     * @param <E> the enum type
-     * @param attribute the attribute name
-     * @param enumClass the enum class
+     * @param <E>          the enum type
+     * @param attribute    the attribute name
+     * @param enumClass    the enum class
      * @param defaultValue default enum value
      * @return the enum value or default
      */
@@ -712,7 +751,7 @@ public abstract class View implements AttributeProvider {
     /**
      * Retrieves an optional boolean attribute with a fallback default.
      *
-     * @param attribute the attribute name
+     * @param attribute    the attribute name
      * @param defaultValue default boolean value
      * @return the boolean value or default
      */
@@ -721,14 +760,16 @@ public abstract class View implements AttributeProvider {
     }
 
     /**
-     * Asserts that the underlying entity matches the expected entity type for this view subclass.
+     * Asserts that the underlying entity matches the expected entity type for this
+     * view subclass.
      *
      * @return {@code true} if type assertion succeeds; {@code false} otherwise
      */
     protected abstract boolean typeAssert();
 
     /**
-     * Reconciles transient view references and attached views from current game state.
+     * Reconciles transient view references and attached views from current game
+     * state.
      */
     public void reconcile() {
         attachedViews.clear();

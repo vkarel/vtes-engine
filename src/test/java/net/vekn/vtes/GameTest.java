@@ -33,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class GameTest {
+    private Environment environment;
     private Game game;
     private Entity gameEntity;
     private Entity playerEntity;
@@ -43,7 +44,7 @@ class GameTest {
     void setUp() {
         var views = Views.instance();
         var cards = StandardCards.create();
-        var environment = Environment.builder().cards(cards).views(views).build();
+        environment = Environment.builder().cards(cards).views(views).build();
         gameEntity = EntityUtils.createTestGame();
         playerExternalId = UUID.randomUUID();
         playerEntity = EntityUtils.player("Alice", gameEntity.id(), playerExternalId);
@@ -450,5 +451,10 @@ class GameTest {
         assertThatThrownBy(() -> game.removeGameAction((UUID) null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("Action ID is null");
+    }
+
+    @Test
+    void shouldProvideTextFormatter() {
+        assertThat(game.textFormatter()).isNotNull();
     }
 }

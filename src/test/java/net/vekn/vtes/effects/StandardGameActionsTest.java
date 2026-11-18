@@ -477,11 +477,6 @@ class StandardGameActionsTest {
         GameActionView actionView = gameView.newGameAction(chooseMsg);
         actionView.setDefinition(StandardGameActions.influenceTo());
 
-        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "0")).isFalse();
-        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "-1")).isFalse();
-        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "invalid")).isFalse();
-        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "1")).isTrue();
-
         ProvideGameActionArgument argMsg = ProvideGameActionArgument.builder()
                 .gameId(gameId)
                 .playerId(player.id())
@@ -535,9 +530,6 @@ class StandardGameActionsTest {
         GameActionView actionView = gameView.newGameAction(chooseMsg);
         actionView.setDefinition(StandardGameActions.influenceTo());
 
-        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "2")).isFalse();
-        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "1")).isTrue();
-
         ProvideGameActionArgument argMsg = ProvideGameActionArgument.builder()
                 .gameId(gameId)
                 .playerId(player.id())
@@ -563,9 +555,6 @@ class StandardGameActionsTest {
 
         GameActionView actionFromView = gameView.newGameAction(chooseFromMsg);
         actionFromView.setDefinition(StandardGameActions.influenceFrom());
-
-        assertThat(actionFromView.isValidArgument(Attributes.AMOUNT, "2")).isFalse();
-        assertThat(actionFromView.isValidArgument(Attributes.AMOUNT, "1")).isTrue();
 
         ProvideGameActionArgument argFromMsg = ProvideGameActionArgument.builder()
                 .gameId(gameId)

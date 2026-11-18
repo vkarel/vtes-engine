@@ -12,6 +12,7 @@ import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.messages.GameOutput;
+import net.vekn.vtes.utils.TextFormatter;
 import net.vekn.vtes.views.Views;
 
 /**
@@ -25,6 +26,7 @@ public final class Environment {
     private final GameOutput output;
     private final ObjectMapper objectMapper;
     private final DeckValidator deckValidator;
+    private final TextFormatter textFormatter;
 
     private Environment(
             Cards cardsRepository,
@@ -32,13 +34,15 @@ public final class Environment {
             GameActionDefinitions gameActionDefinitions,
             GameOutput output,
             ObjectMapper objectMapper,
-            DeckValidator deckValidator) {
+            DeckValidator deckValidator,
+            TextFormatter textFormatter) {
         this.cardsRepository = Objects.requireNonNull(cardsRepository, "CardsRepository is null");
         this.views = Objects.requireNonNull(views, "Views is null");
         this.gameActionDefinitions = Objects.requireNonNull(gameActionDefinitions, "GameActionDefinitions is null");
         this.output = Objects.requireNonNull(output, "Output is null");
         this.objectMapper = Objects.requireNonNull(objectMapper, "ObjectMapper is null");
         this.deckValidator = Objects.requireNonNull(deckValidator, "DeckValidator is null");
+        this.textFormatter = Objects.requireNonNull(textFormatter, "TextFormatter is null");
     }
 
     /**
@@ -87,7 +91,8 @@ public final class Environment {
     }
 
     /**
-     * Returns the configured object mapper for JSON serialization and deserialization.
+     * Returns the configured object mapper for JSON serialization and
+     * deserialization.
      *
      * @return the object mapper
      */
@@ -105,15 +110,26 @@ public final class Environment {
     }
 
     /**
+     * Returns the text formatting utility used for message and log template interpolation.
+     *
+     * @return the text formatter
+     */
+    public TextFormatter textFormatter() {
+        return textFormatter;
+    }
+
+    /**
      * Fluent builder for creating {@link Environment} instances.
      */
     public static final class Builder {
         private Cards cardsRepository;
         private Views views;
         private GameActionDefinitions gameActionDefinitions = StandardGameActions.create();
-        private GameOutput output = (playerExternalId, message) -> {};
+        private GameOutput output = (playerExternalId, message) -> {
+        };
         private ObjectMapper objectMapper = new ObjectMapper();
         private DeckValidator deckValidator = new StandardDeckValidator();
+        private TextFormatter textFormatter = TextFormatter.builder().build();
 
         /**
          * Constructs a new builder for {@link Environment}.
@@ -194,13 +210,26 @@ public final class Environment {
         }
 
         /**
-         * Builds and returns a new {@link Environment} configured with this builder's properties.
+         * Sets the text formatter.
+         *
+         * @param textFormatter the text formatter, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code textFormatter} is null
+         */
+        public Builder textFormatter(TextFormatter textFormatter) {
+            this.textFormatter = Objects.requireNonNull(textFormatter, "TextFormatter is null");
+            return this;
+        }
+
+        /**
+         * Builds and returns a new {@link Environment} configured with this builder's
+         * properties.
          *
          * @return a new environment instance
          * @throws NullPointerException if any mandatory dependency was not set
          */
         public Environment build() {
-            return new Environment(cardsRepository, views, gameActionDefinitions, output, objectMapper, deckValidator);
+            return new Environment(cardsRepository, views, gameActionDefinitions, output, objectMapper, deckValidator, textFormatter);
         }
     }
 }

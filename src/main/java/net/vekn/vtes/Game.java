@@ -29,6 +29,7 @@ import net.vekn.vtes.exceptions.GameException;
 import net.vekn.vtes.messages.GameInput;
 import net.vekn.vtes.messages.GameMessageHandler;
 import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.utils.TextFormatter;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
@@ -36,7 +37,8 @@ import net.vekn.vtes.views.View;
 
 /**
  * Root game aggregate and execution engine for Vampire: The Eternal Struggle.
- * Manages game state entities, cached views, the event queue, messaging, and rule evaluation.
+ * Manages game state entities, cached views, the event queue, messaging, and
+ * rule evaluation.
  */
 public class Game implements EntitiesProvider {
     private static final TypeReference<List<Entity>> ENTITY_LIST_TYPE = new TypeReference<>() {
@@ -49,6 +51,7 @@ public class Game implements EntitiesProvider {
     private final GameEventQueue events;
     private final GameEventHandler handler;
     private final GameInput input;
+    private final TextFormatter textFormatter;
 
     private Game(Environment environment, UUID id, Map<UUID, Entity> entities) {
         this.environment = Objects.requireNonNull(environment, "Environment is null");
@@ -59,6 +62,7 @@ public class Game implements EntitiesProvider {
         this.events = new GameEventQueue();
         this.handler = new GameEventHandler(this);
         this.input = new GameMessageHandler(this);
+        this.textFormatter = GameTextFormatter.create(this);
     }
 
     private Map<UUID, View> constructViews(Map<UUID, Entity> entities) {
@@ -72,7 +76,8 @@ public class Game implements EntitiesProvider {
     /**
      * Polls and processes the next event from the game event queue.
      *
-     * @return {@code true} if an event was processed; {@code false} if the queue was empty
+     * @return {@code true} if an event was processed; {@code false} if the queue
+     *         was empty
      */
     public boolean handleEvent() {
         if (queue().isEmpty()) {
@@ -137,6 +142,15 @@ public class Game implements EntitiesProvider {
     }
 
     /**
+     * Returns the text formatting utility associated with this game's environment.
+     *
+     * @return the text formatter
+     */
+    public TextFormatter textFormatter() {
+        return textFormatter;
+    }
+
+    /**
      * Retrieves the {@link View} for an entity by its identifier.
      *
      * @param entityId the UUID of the entity
@@ -151,11 +165,12 @@ public class Game implements EntitiesProvider {
     }
 
     /**
-     * Retrieves the {@link View} for an entity by its identifier and casts it to the specified view type.
+     * Retrieves the {@link View} for an entity by its identifier and casts it to
+     * the specified view type.
      *
-     * @param <T> the target view type
+     * @param <T>      the target view type
      * @param entityId the UUID of the entity
-     * @param type the target class of the view
+     * @param type     the target class of the view
      * @return the typed view
      * @throws EntityException if no view exists for the ID or if casting fails
      */
@@ -178,11 +193,12 @@ public class Game implements EntitiesProvider {
     }
 
     /**
-     * Marks an entity as dirty, indicating that its serialized attributes have been modified.
+     * Marks an entity as dirty, indicating that its serialized attributes have been
+     * modified.
      *
      * @param entityId the UUID of the entity to mark dirty
      * @throws NullPointerException if {@code entityId} is null
-     * @throws EntityException if the entity is not found
+     * @throws EntityException      if the entity is not found
      */
     public void markDirty(UUID entityId) {
         Objects.requireNonNull(entityId, "Entity ID is null");
@@ -240,7 +256,8 @@ public class Game implements EntitiesProvider {
     }
 
     /**
-     * Registers a new entity into the game, creates its associated view, and marks it dirty.
+     * Registers a new entity into the game, creates its associated view, and marks
+     * it dirty.
      *
      * @param entity the entity to register, must not be null
      * @throws NullPointerException if {@code entity} is null
@@ -253,8 +270,10 @@ public class Game implements EntitiesProvider {
     }
 
     /**
-     * Checks if a unique card entering play causes a contest with existing in-play or contested cards.
-     * If matches are found, marks both existing views and the entering view as contested.
+     * Checks if a unique card entering play causes a contest with existing in-play
+     * or contested cards.
+     * If matches are found, marks both existing views and the entering view as
+     * contested.
      *
      * @param enteringView the view of the card entering play
      * @return {@code true} if a contest was initiated; {@code false} otherwise
@@ -298,11 +317,14 @@ public class Game implements EntitiesProvider {
     }
 
     /**
-     * Removes a game action from the action stack and deletes its entity and view from the game.
-     * If the action was the current game action, restores its parent action or clears the current action.
+     * Removes a game action from the action stack and deletes its entity and view
+     * from the game.
+     * If the action was the current game action, restores its parent action or
+     * clears the current action.
      *
      * @param action the game action view to remove, must not be null
-     * @return {@code true} if the game action stack is now empty; {@code false} if parent actions remain
+     * @return {@code true} if the game action stack is now empty; {@code false} if
+     *         parent actions remain
      * @throws NullPointerException if {@code action} is null
      */
     public boolean removeGameAction(GameActionView action) {
@@ -328,9 +350,10 @@ public class Game implements EntitiesProvider {
      * Removes a game action by its action identifier.
      *
      * @param actionId the UUID of the game action, must not be null
-     * @return {@code true} if the game action stack is now empty; {@code false} if parent actions remain
+     * @return {@code true} if the game action stack is now empty; {@code false} if
+     *         parent actions remain
      * @throws NullPointerException if {@code actionId} is null
-     * @throws EntityException if no game action view exists for the ID
+     * @throws EntityException      if no game action view exists for the ID
      */
     public boolean removeGameAction(UUID actionId) {
         Objects.requireNonNull(actionId, "Action ID is null");
@@ -357,7 +380,8 @@ public class Game implements EntitiesProvider {
     }
 
     /**
-     * Reconciles all cached transient references and collections across all views in the game.
+     * Reconciles all cached transient references and collections across all views
+     * in the game.
      * Must be called after entity state changes or deserialization.
      */
     public void reconcile() {
@@ -423,7 +447,8 @@ public class Game implements EntitiesProvider {
         }
 
         /**
-         * Sets the explicit UUID of the game. If omitted, uses the ID of the root game entity
+         * Sets the explicit UUID of the game. If omitted, uses the ID of the root game
+         * entity
          * or generates a random UUID.
          *
          * @param id the game UUID, must not be null
@@ -436,13 +461,14 @@ public class Game implements EntitiesProvider {
         }
 
         /**
-         * Validates and loads a player's crypt and library cards from a {@link Deck} into the game.
+         * Validates and loads a player's crypt and library cards from a {@link Deck}
+         * into the game.
          *
          * @param playerId the UUID of the owning player
-         * @param deck the deck containing card IDs and quantities
+         * @param deck     the deck containing card IDs and quantities
          * @return this builder
-         * @throws NullPointerException if {@code playerId} or {@code deck} is null
-         * @throws IllegalStateException if {@code environment} has not been set
+         * @throws NullPointerException     if {@code playerId} or {@code deck} is null
+         * @throws IllegalStateException    if {@code environment} has not been set
          * @throws IllegalArgumentException if the deck fails validation
          */
         public Builder playerDeck(UUID playerId, Deck deck) {
@@ -511,8 +537,8 @@ public class Game implements EntitiesProvider {
          *
          * @param json the JSON string containing a serialized list of entities
          * @return this builder
-         * @throws NullPointerException if {@code json} is null
-         * @throws IllegalStateException if {@code environment} has not been set
+         * @throws NullPointerException     if {@code json} is null
+         * @throws IllegalStateException    if {@code environment} has not been set
          * @throws IllegalArgumentException if JSON parsing fails
          */
         public Builder fromJson(String json) {
@@ -529,7 +555,8 @@ public class Game implements EntitiesProvider {
         }
 
         /**
-         * Constructs a new {@link Game} with the configured environment, id, and entities.
+         * Constructs a new {@link Game} with the configured environment, id, and
+         * entities.
          *
          * @return a new game instance
          * @throws IllegalStateException if {@code environment} is null

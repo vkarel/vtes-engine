@@ -1,4 +1,6 @@
-package net.vekn.vtes;
+package net.vekn.vtes.model;
+
+import net.vekn.vtes.Game;
 
 /**
  * Provider interface for retrieving the current {@link Game} instance.

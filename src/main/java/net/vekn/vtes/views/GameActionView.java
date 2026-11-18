@@ -18,12 +18,16 @@ import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameActionArgumentEvent;
+import net.vekn.vtes.exceptions.EngineInvalidArgument;
 import net.vekn.vtes.exceptions.EntityException;
+import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.Entity;
 
 /**
- * View projection representing an active or nested game action being executed or gathered on the stack.
- * Manages action definition binding, sequential argument collection, cancel window opening, and lifecycle states.
+ * View projection representing an active or nested game action being executed
+ * or gathered on the stack.
+ * Manages action definition binding, sequential argument collection, cancel
+ * window opening, and lifecycle states.
  */
 public class GameActionView extends View {
     private GameActionDefinition definition;
@@ -31,7 +35,7 @@ public class GameActionView extends View {
     /**
      * Constructs a new game action view for the specified game and entity ID.
      *
-     * @param game the game instance
+     * @param game     the game instance
      * @param entityId the UUID of the game action entity
      */
     public GameActionView(Game game, UUID entityId) {
@@ -48,7 +52,8 @@ public class GameActionView extends View {
     }
 
     /**
-     * Creates a new builder for constructing a {@link GameActionView} bound to a game.
+     * Creates a new builder for constructing a {@link GameActionView} bound to a
+     * game.
      *
      * @param game the game instance
      * @return a new builder
@@ -58,15 +63,15 @@ public class GameActionView extends View {
     }
 
     /**
-     * Returns the bound {@link GameActionDefinition} defining this action's type, arguments, and evaluator.
+     * Returns the bound {@link GameActionDefinition} defining this action's type,
+     * arguments, and evaluator.
      *
      * @return the game action definition
      * @throws EntityException if the definition has not been set
      */
     public GameActionDefinition definition() {
-        if (definition == null) {
-            throw new EntityException(game().id(), id(), "GameActionDefinition is missing");
-        }
+        TraceContext context = TraceContext.of(this, "definition")
+                .requireNonNull(this.definition, "GameAction definition is missing");
         return definition;
     }
 
@@ -80,15 +85,17 @@ public class GameActionView extends View {
     }
 
     /**
-     * Binds a {@link GameActionDefinition} to this action, advancing its state machine.
+     * Binds a {@link GameActionDefinition} to this action, advancing its state
+     * machine.
      *
      * @param definition the action definition, must not be null
-     * @throws EntityException if {@code definition} is null
+     * @throws EngineInvalidArgument if {@code definition} is null
      */
+    @Deprecated
     public void setDefinition(GameActionDefinition definition) {
-        if (definition == null) {
-            throw new EntityException(game().id(), id(), "GameActionDefinition is missing");
-        }
+        TraceContext.of(this, "setDefinition")
+                .argument("definition", definition)
+                .requireNonNull(definition, "GameActionDefinition is null");
         this.definition = definition;
         set(Attributes.GAME_ACTION_ID, definition.id());
         if (state() == GameActionState.INITIALIZING) {
@@ -110,10 +117,12 @@ public class GameActionView extends View {
      * Sets the lifecycle state of this action.
      *
      * @param state the new action state, must not be null
-     * @throws NullPointerException if {@code state} is null
+     * @throws EngineInvalidArgument if {@code state} is null
      */
     public void setState(GameActionState state) {
-        Objects.requireNonNull(state, "GameActionState is null");
+        TraceContext.of(this, "setState")
+                .argument("state", state)
+                .requireNonNull(state, "GameActionState is null");
         set(Attributes.ACTION_STATE, state);
     }
 
@@ -127,7 +136,8 @@ public class GameActionView extends View {
     }
 
     /**
-     * Returns the {@link GameActionArgument} currently expected by this action, if gathering arguments.
+     * Returns the {@link GameActionArgument} currently expected by this action, if
+     * gathering arguments.
      *
      * @return optional current argument definition
      */
@@ -153,7 +163,8 @@ public class GameActionView extends View {
     }
 
     /**
-     * Returns the unmodifiable list of argument definitions remaining to be gathered.
+     * Returns the unmodifiable list of argument definitions remaining to be
+     * gathered.
      *
      * @return list of remaining argument definitions
      */
@@ -179,7 +190,8 @@ public class GameActionView extends View {
     }
 
     /**
-     * Returns {@code true} if this action is ready for evaluation or has already resolved.
+     * Returns {@code true} if this action is ready for evaluation or has already
+     * resolved.
      *
      * @return {@code true} if ready or resolved; {@code false} otherwise
      */
@@ -197,67 +209,44 @@ public class GameActionView extends View {
     }
 
     /**
-     * Validates whether the specified argument name and value are valid for the currently expected argument.
-     *
-     * @param argumentName the argument name
-     * @param value the serialized argument value
-     * @return {@code true} if valid and expected, {@code false} otherwise
-     */
-    public boolean isValidArgument(String argumentName, String value) {
-        if (argumentName == null || value == null) {
-            return false;
-        }
-        if (state() != GameActionState.GATHERING_ARGUMENTS) {
-            return false;
-        }
-        Optional<GameActionArgument> currentArgOpt = currentArgument();
-        if (currentArgOpt.isEmpty()) {
-            return false;
-        }
-        GameActionArgument currentArg = currentArgOpt.get();
-        if (!currentArg.name().equals(argumentName)) {
-            return false;
-        }
-        return currentArg.validate(this, value);
-    }
-
-    /**
-     * Validates whether the specified argument name and value are valid for the currently expected argument.
-     *
-     * @param argumentName the argument name
-     * @param value the serialized argument value
-     * @return {@code true} if valid and expected, {@code false} otherwise
-     */
-    public boolean validateArgument(String argumentName, String value) {
-        return isValidArgument(argumentName, value);
-    }
-
-    /**
-     * Validates and sets an argument value on this action, advancing the state machine if valid.
+     * Validates and sets an argument value on this action, advancing the state
+     * machine if valid.
      *
      * @param argumentName the expected argument name, must not be null
-     * @param value the serialized value, must not be null
-     * @return {@code true} if the argument value was valid and used, {@code false} otherwise
-     * @throws NullPointerException if {@code argumentName} or {@code value} is null
-     * @throws IllegalStateException if this action is not currently gathering arguments or no further arguments are expected
-     * @throws IllegalArgumentException if {@code argumentName} does not match the currently expected argument
+     * @param value        the serialized value, must not be null
+     * @return {@code true} if the argument value was valid and used, {@code false}
+     *         otherwise
+     * @throws EngineInvalidArgument if
+     *                               {@code argumentName}
+     *                               or {@code value} is
+     *                               null,
+     *                               if this action is not
+     *                               gathering arguments,
+     *                               if no further
+     *                               arguments are
+     *                               expected, or if
+     *                               {@code argumentName}
+     *                               does not match the
+     *                               expected argument
      */
     public boolean handleArgument(String argumentName, String value) {
-        Objects.requireNonNull(argumentName, "ArgumentName is null");
-        Objects.requireNonNull(value, "Value is null");
-        if (state() != GameActionState.GATHERING_ARGUMENTS) {
-            throw new IllegalStateException("GameAction is not gathering arguments. Current state: " + state());
-        }
+        TraceContext context = TraceContext.of(this, "handleArgument")
+                .argument("argumentName", argumentName)
+                .argument("value", value)
+                .requireNonNull(argumentName, "ArgumentName is null")
+                .requireNonNull(value, "Value is null");
+
+        context.require(() -> state() == GameActionState.GATHERING_ARGUMENTS,
+                "GameAction is not gathering arguments. Current state: ${this.actionState}");
+
         Optional<GameActionArgument> currentArgOpt = currentArgument();
-        if (currentArgOpt.isEmpty()) {
-            throw new IllegalStateException("No further arguments expected for this action.");
-        }
+        context.require(() -> currentArgOpt.isPresent(), "No further arguments expected for this action.");
+
         GameActionArgument currentArg = currentArgOpt.get();
         String expectedArg = currentArg.name();
-        if (!expectedArg.equals(argumentName)) {
-            throw new IllegalArgumentException(
-                    "Expected argument '" + expectedArg + "' but received '" + argumentName + "'");
-        }
+        context.argument("expectedArg", expectedArg);
+        context.require(() -> expectedArg.equals(argumentName),
+                "Expected argument '${expectedArg}' but received '${argumentName}'");
         if (!currentArg.validate(this, value)) {
             return false;
         }
@@ -268,7 +257,8 @@ public class GameActionView extends View {
     }
 
     /**
-     * Evaluates the action state machine, transitioning to {@link GameActionState#READY} (or opening a cancel window)
+     * Evaluates the action state machine, transitioning to
+     * {@link GameActionState#READY} (or opening a cancel window)
      * when all arguments have been gathered.
      */
     public void advanceStateMachine() {
@@ -295,7 +285,8 @@ public class GameActionView extends View {
     }
 
     /**
-     * Cancels the parent action of this action in the nested action stack, if present.
+     * Cancels the parent action of this action in the nested action stack, if
+     * present.
      */
     public void cancelParent() {
         GameActionView p = parent();
@@ -360,14 +351,19 @@ public class GameActionView extends View {
     /**
      * Sets the subject entity identifier.
      *
-     * @param subjectId the subject UUID
+     * @param subjectId the subject UUID, must not be null
+     * @throws EngineInvalidArgument if {@code subjectId} is null
      */
     public void setSubject(UUID subjectId) {
+        TraceContext.of(this, "setSubject")
+                .argument("subjectId", subjectId)
+                .requireNonNull(subjectId, "SubjectId is null");
         set(Attributes.SUBJECT, subjectId);
     }
 
     /**
-     * Resolves and returns the parent {@link GameActionView} in the nested action stack, or {@code null} if root.
+     * Resolves and returns the parent {@link GameActionView} in the nested action
+     * stack, or {@code null} if root.
      *
      * @return the parent action view, or null
      */
@@ -380,9 +376,13 @@ public class GameActionView extends View {
     /**
      * Sets the parent action identifier in the nested action stack.
      *
-     * @param parentActionId the parent action UUID
+     * @param parentActionId the parent action UUID, must not be null
+     * @throws EngineInvalidArgument if {@code parentActionId} is null
      */
     public void setParent(UUID parentActionId) {
+        TraceContext.of(this, "setParent")
+                .argument("parentActionId", parentActionId)
+                .requireNonNull(parentActionId, "ParentActionId is null");
         set(Attributes.PARENT, parentActionId);
     }
 
@@ -404,7 +404,8 @@ public class GameActionView extends View {
     }
 
     /**
-     * Fluent builder for constructing and registering {@link GameActionView} instances.
+     * Fluent builder for constructing and registering {@link GameActionView}
+     * instances.
      */
     public static final class Builder {
         private Game game;
@@ -509,7 +510,7 @@ public class GameActionView extends View {
         /**
          * Sets an attribute on the action entity.
          *
-         * @param name attribute name, must not be null
+         * @param name  attribute name, must not be null
          * @param value attribute value, must not be null
          * @return this builder
          * @throws NullPointerException if {@code name} or {@code value} is null
@@ -526,7 +527,7 @@ public class GameActionView extends View {
          *
          * @return the constructed game action view
          * @throws IllegalStateException if {@code game} is null
-         * @throws EntityException if action definition cannot be found
+         * @throws EntityException       if action definition cannot be found
          */
         public GameActionView build() {
             if (game == null) {

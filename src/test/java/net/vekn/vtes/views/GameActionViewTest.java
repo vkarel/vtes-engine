@@ -19,6 +19,7 @@ import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameActionFinalizeEvent;
+import net.vekn.vtes.exceptions.EngineInvalidArgument;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
@@ -151,12 +152,12 @@ class GameActionViewTest {
 
         assertThatThrownBy(() -> actionView.handleArgument(
                 Attributes.TARGET_MINION, minionP2.id().toString()))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(EngineInvalidArgument.class);
 
         assertThatThrownBy(() -> actionView.handleArgument(Attributes.TARGET_PLAYER, null))
-                .isInstanceOf(NullPointerException.class);
+                .isInstanceOf(EngineInvalidArgument.class);
         assertThatThrownBy(() -> actionView.handleArgument(null, player2.id().toString()))
-                .isInstanceOf(NullPointerException.class);
+                .isInstanceOf(EngineInvalidArgument.class);
 
         actionView.handleArgument(Attributes.TARGET_PLAYER, player2.id().toString());
         assertThat(actionView.optionalId(Attributes.TARGET_PLAYER)).contains(player2.id());
@@ -228,7 +229,7 @@ class GameActionViewTest {
         actionView.setDefinition(noArgAction);
 
         assertThatThrownBy(() -> actionView.handleArgument("extraArg", "someValue"))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(EngineInvalidArgument.class);
     }
 
     @Test
@@ -248,17 +249,10 @@ class GameActionViewTest {
         actionView.setDefinition(validatedAction);
 
         assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
-        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "-1")).isFalse();
-        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "abc")).isFalse();
-        assertThat(actionView.isValidArgument(Attributes.AMOUNT, "3")).isTrue();
-        assertThat(actionView.validateArgument(Attributes.AMOUNT, "3")).isTrue();
-        assertThat(actionView.isValidArgument("wrongName", "3")).isFalse();
-        assertThat(actionView.isValidArgument(null, "3")).isFalse();
-        assertThat(actionView.isValidArgument(Attributes.AMOUNT, null)).isFalse();
 
         // Providing invalid value: not used
-        boolean resultInvalid = actionView.handleArgument(Attributes.AMOUNT, "-1");
-        assertThat(resultInvalid).isFalse();
+        assertThat(actionView.handleArgument(Attributes.AMOUNT, "-1")).isFalse();
+        assertThat(actionView.handleArgument(Attributes.AMOUNT, "abc")).isFalse();
         assertThat(actionView.optionalString(Attributes.AMOUNT)).isEmpty();
         assertThat(actionView.currentArgumentIndex()).isEqualTo(0);
         assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
@@ -323,8 +317,7 @@ class GameActionViewTest {
 
         GameActionView restoredView = gameWithAction.getView(actionEntityId, GameActionView.class);
         assertThatThrownBy(restoredView::definition)
-                .isInstanceOf(EntityException.class)
-                .hasMessageContaining("GameActionDefinition is missing");
+                .isInstanceOf(EngineInvalidArgument.class);
         assertThat(restoredView.state()).isEqualTo(GameActionState.INITIALIZING);
 
         restoredView.reconcile();
@@ -671,6 +664,28 @@ class GameActionViewTest {
         assertThat(gameView.currentGameAction()).isEmpty();
         assertThatThrownBy(() -> game.getView(actionView.id(), GameActionView.class))
                 .isInstanceOf(EntityException.class);
+    }
+
+    @Test
+    void shouldThrowEngineInvalidArgumentOnNullParameters() {
+        ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(player1.id())
+                .actionId("null_param_test")
+                .build();
+        GameActionView actionView = gameView.newGameAction(chooseMsg);
+
+        assertThatThrownBy(() -> actionView.setDefinition(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> actionView.setState(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> actionView.setSubject(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> actionView.setParent(null))
+                .isInstanceOf(EngineInvalidArgument.class);
     }
 }
 

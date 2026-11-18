@@ -16,6 +16,7 @@ import net.vekn.vtes.effects.GameActionDefinitionsRepository;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.GameMessage;
 import net.vekn.vtes.messages.GameOutput;
+import net.vekn.vtes.utils.TextFormatter;
 import net.vekn.vtes.views.Views;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,12 +39,14 @@ class EnvironmentTest {
         };
 
         ObjectMapper customMapper = new ObjectMapper();
+        TextFormatter customFormatter = TextFormatter.builder().fallback("CUSTOM").build();
         Environment env = Environment.builder()
                 .cards(cards)
                 .views(views)
                 .gameActionDefinitions(defs)
                 .output(output)
                 .objectMapper(customMapper)
+                .textFormatter(customFormatter)
                 .build();
 
         assertThat(env.cards()).isSameAs(cards);
@@ -52,6 +55,7 @@ class EnvironmentTest {
         assertThat(env.gameActionDefinitions().byId("hunt")).isSameAs(huntDef);
         assertThat(env.output()).isSameAs(output);
         assertThat(env.objectMapper()).isSameAs(customMapper);
+        assertThat(env.textFormatter()).isSameAs(customFormatter);
 
         UUID playerExternalId = UUID.randomUUID();
         GameMessage msg = ChooseGameAction.builder()
@@ -77,6 +81,7 @@ class EnvironmentTest {
         assertThat(env.gameActionDefinitions()).isNotNull();
         assertThat(env.output()).isNotNull();
         assertThat(env.objectMapper()).isNotNull();
+        assertThat(env.textFormatter()).isNotNull();
 
         UUID playerExternalId = UUID.randomUUID();
         GameMessage msg = ChooseGameAction.builder()
@@ -111,5 +116,9 @@ class EnvironmentTest {
         assertThatThrownBy(() -> Environment.builder().objectMapper(null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("ObjectMapper is null");
+
+        assertThatThrownBy(() -> Environment.builder().textFormatter(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("TextFormatter is null");
     }
 }
