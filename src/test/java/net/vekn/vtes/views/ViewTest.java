@@ -10,6 +10,8 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.exceptions.EngineInvalidArgument;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
@@ -179,11 +181,11 @@ class ViewTest {
 
         CardView bareCardView = gameWithBareCard.getView(bareEntity.id(), CardView.class);
         assertThatThrownBy(bareCardView::ownerId)
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("Conversion failed for attribute 'owner'");
 
         assertThatThrownBy(bareCardView::owner)
-                .isInstanceOf(EntityException.class);
+                .isInstanceOf(EngineNoSuchElementException.class);
     }
 
     @Test
@@ -204,11 +206,11 @@ class ViewTest {
 
         CardView bareCardView = gameWithBareCard.getView(bareEntity.id(), CardView.class);
         assertThatThrownBy(bareCardView::controllerId)
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("Conversion failed for attribute 'controller'");
 
         assertThatThrownBy(bareCardView::controller)
-                .isInstanceOf(EntityException.class);
+                .isInstanceOf(EngineNoSuchElementException.class);
     }
 
     @Test
@@ -333,12 +335,12 @@ class ViewTest {
         assertThat(cardView.mandatoryString("customText")).isEqualTo("hello");
 
         assertThatThrownBy(() -> cardView.mandatoryString("nonExistent"))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("Conversion failed for attribute 'nonExistent'");
 
         cardView.set("emptyText", "");
         assertThatThrownBy(() -> cardView.mandatoryString("emptyText"))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("Conversion failed for attribute 'emptyText'");
     }
 
@@ -348,12 +350,12 @@ class ViewTest {
         assertThat(cardView.mandatoryInteger("count")).isEqualTo(42);
 
         assertThatThrownBy(() -> cardView.mandatoryInteger("missingCount"))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("Conversion failed for attribute 'missingCount'");
 
         cardView.set("badCount", "not-a-number");
         assertThatThrownBy(() -> cardView.mandatoryInteger("badCount"))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineInvalidArgument.class)
                 .hasMessageContaining("Conversion failed for attribute 'badCount'");
     }
 
@@ -364,12 +366,12 @@ class ViewTest {
         assertThat(cardView.mandatoryId("targetId")).isEqualTo(randomId);
 
         assertThatThrownBy(() -> cardView.mandatoryId("missingTargetId"))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("Conversion failed for attribute 'missingTargetId'");
 
         cardView.set("badTargetId", "not-a-uuid");
         assertThatThrownBy(() -> cardView.mandatoryId("badTargetId"))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineInvalidArgument.class)
                 .hasMessageContaining("Conversion failed for attribute 'badTargetId'");
     }
 
@@ -379,12 +381,12 @@ class ViewTest {
         assertThat(cardView.mandatoryEnum("myRegion", Region.class)).isEqualTo(Region.TORPOR);
 
         assertThatThrownBy(() -> cardView.mandatoryEnum("missingRegion", Region.class))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("Conversion failed for attribute 'missingRegion'");
 
         cardView.set("badRegion", "UNKNOWN_REGION");
         assertThatThrownBy(() -> cardView.mandatoryEnum("badRegion", Region.class))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineInvalidArgument.class)
                 .hasMessageContaining("Conversion failed for attribute 'badRegion'");
     }
 
@@ -394,7 +396,7 @@ class ViewTest {
         assertThat(cardView.mandatoryBoolean("flag")).isTrue();
 
         assertThatThrownBy(() -> cardView.mandatoryBoolean("missingFlag"))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("Conversion failed for attribute 'missingFlag'");
     }
 
@@ -423,11 +425,11 @@ class ViewTest {
 
         cardView.set("badLevel", "xyz");
         assertThatThrownBy(() -> cardView.optionalInteger("badLevel"))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineInvalidArgument.class)
                 .hasMessageContaining("Conversion failed for attribute 'badLevel'");
 
         assertThatThrownBy(() -> cardView.optionalInteger("badLevel", 1))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineInvalidArgument.class)
                 .hasMessageContaining("Conversion failed for attribute 'badLevel'");
     }
 
@@ -444,11 +446,11 @@ class ViewTest {
 
         cardView.set("badRefId", "invalid-uuid");
         assertThatThrownBy(() -> cardView.optionalId("badRefId"))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineInvalidArgument.class)
                 .hasMessageContaining("Conversion failed for attribute 'badRefId'");
 
         assertThatThrownBy(() -> cardView.optionalId("badRefId", defaultId))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineInvalidArgument.class)
                 .hasMessageContaining("Conversion failed for attribute 'badRefId'");
     }
 
@@ -463,11 +465,11 @@ class ViewTest {
 
         cardView.set("badEnum", "INVALID");
         assertThatThrownBy(() -> cardView.optionalEnum("badEnum", Region.class))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineInvalidArgument.class)
                 .hasMessageContaining("Conversion failed for attribute 'badEnum'");
 
         assertThatThrownBy(() -> cardView.optionalEnum("badEnum", Region.class, Region.ASH_HEAP))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineInvalidArgument.class)
                 .hasMessageContaining("Conversion failed for attribute 'badEnum'");
     }
 
@@ -479,5 +481,42 @@ class ViewTest {
 
         assertThat(cardView.optionalBoolean("missingFlag")).isEmpty();
         assertThat(cardView.optionalBoolean("missingFlag", false)).isFalse();
+    }
+
+    @Test
+    void shouldThrowEngineInvalidArgumentOnInvalidAsCast() {
+        assertThatThrownBy(() -> cardView.as(PlayerView.class))
+                .isInstanceOf(EngineInvalidArgument.class)
+                .hasMessageContaining("Cannot cast to " + PlayerView.class.getName());
+
+        assertThatThrownBy(() -> cardView.as(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+    }
+
+    @Test
+    void shouldThrowEngineInvalidArgumentOnNullArgumentsInViewOperations() {
+        assertThatThrownBy(() -> cardView.moveTo(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> cardView.attachView(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> cardView.detachView(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> cardView.addAttributeEffect(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> cardView.removeAttributeEffect(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> cardView.value(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> cardView.enumValue("test", null, null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> cardView.set(null, "val"))
+                .isInstanceOf(EngineInvalidArgument.class);
     }
 }

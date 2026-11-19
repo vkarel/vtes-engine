@@ -39,6 +39,30 @@ public class EngineInvalidArgument extends EngineException {
             super(traceContext);
         }
 
+        /**
+         * Sets the exception detail message.
+         *
+         * @param message the detail message
+         * @return this builder
+         */
+        @Override
+        public Builder message(String message) {
+            super.message(message);
+            return this;
+        }
+
+        /**
+         * Sets the root cause of the exception.
+         *
+         * @param cause the root cause
+         * @return this builder
+         */
+        @Override
+        public Builder cause(Throwable cause) {
+            super.cause(cause);
+            return this;
+        }
+
         @Override
         public EngineInvalidArgument build() {
             return new EngineInvalidArgument(message(), cause());

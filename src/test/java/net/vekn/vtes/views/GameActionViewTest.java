@@ -20,6 +20,7 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameActionFinalizeEvent;
 import net.vekn.vtes.exceptions.EngineInvalidArgument;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
@@ -374,7 +375,7 @@ class GameActionViewTest {
         GameActionView viewWithoutActionId = gameWithDefs.getView(entityWithoutActionId.id(), GameActionView.class);
 
         assertThatThrownBy(viewWithoutActionId::reconcile)
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("Conversion failed for attribute 'gameActionId'");
     }
 
@@ -580,7 +581,7 @@ class GameActionViewTest {
         }
 
         assertThatThrownBy(() -> game.getView(actionB.id(), GameActionView.class))
-                .isInstanceOf(EntityException.class);
+                .isInstanceOf(EngineNoSuchElementException.class);
         assertThat(gameView.currentGameAction()).contains(actionA);
         assertThat(actionA.state()).isEqualTo(GameActionState.CANCELLED);
     }
@@ -628,7 +629,7 @@ class GameActionViewTest {
         assertThat(evaluated[0]).isTrue();
         assertThat(gameView.currentGameAction()).isEmpty();
         assertThatThrownBy(() -> game.getView(actionView.id(), GameActionView.class))
-                .isInstanceOf(EntityException.class);
+                .isInstanceOf(EngineNoSuchElementException.class);
     }
 
     @Test
@@ -663,7 +664,7 @@ class GameActionViewTest {
         assertThat(evaluated[0]).isFalse();
         assertThat(gameView.currentGameAction()).isEmpty();
         assertThatThrownBy(() -> game.getView(actionView.id(), GameActionView.class))
-                .isInstanceOf(EntityException.class);
+                .isInstanceOf(EngineNoSuchElementException.class);
     }
 
     @Test

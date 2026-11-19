@@ -15,7 +15,8 @@ import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.exceptions.EntityException;
+import net.vekn.vtes.exceptions.EngineInvalidArgument;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.exceptions.ValueFormatException;
 import net.vekn.vtes.model.AttributeProvider;
@@ -45,8 +46,9 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      *
      * @param game     the game instance, must not be null
      * @param entityId the UUID of the entity, must not be null
-     * @throws EntityException if the underlying entity type does not match this
-     *                         view
+     * @throws EngineInvalidArgument if {@code game} or {@code entityId} is null,
+     *                               or if the underlying entity type does not match
+     *                               this view
      */
     protected View(Game game, UUID entityId) {
         this.game = game;
@@ -105,10 +107,14 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * Sets a string attribute on the underlying entity, marking the entity dirty if
      * changed.
      *
-     * @param attribute the attribute name
+     * @param attribute the attribute name, must not be null
      * @param value     the string value to set, or {@code null} to remove
+     * @throws EngineInvalidArgument if {@code attribute} is null
      */
     public void set(String attribute, String value) {
+        TraceContext.of(this, "set")
+                .argument("attribute", attribute)
+                .requireNonNull(attribute, "attribute is null");
         String current = get(attribute);
         if (!Objects.equals(current, value)) {
             getEntity().set(attribute, value);
@@ -161,22 +167,28 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * Casts this view to the specified target view class.
      *
      * @param <U>       the target view type
-     * @param javaClass the class of the target view
+     * @param javaClass the class of the target view, must not be null
      * @return this view cast to {@code U}
-     * @throws EntityException if this view cannot be cast to the specified class
+     * @throws EngineInvalidArgument if {@code javaClass} is null or if this view
+     *                               cannot be cast to the specified class
      */
     public <U extends View> U as(Class<U> javaClass) {
+        TraceContext context = TraceContext.of(this, "as")
+                .argument("javaClass", javaClass != null ? javaClass.getName() : null)
+                .requireNonNull(javaClass, "Target class is null");
         if (javaClass.isInstance(this)) {
             return javaClass.cast(this);
         }
-        throw new EntityException(game.id(), entityId, String.format("Cannot cast to %s", javaClass.getName()));
+        throw context.invalidArgument("Cannot cast to ${class}")
+                .build();
     }
 
     /**
      * Returns the mandatory {@link Region} where this entity currently resides.
      *
      * @return the region
-     * @throws EntityException if the region attribute is missing or invalid
+     * @throws EngineNoSuchElementException if the region attribute is missing
+     * @throws EngineInvalidArgument        if the region attribute is invalid
      */
     public Region region() {
         return mandatoryEnum(Attributes.REGION, Region.class);
@@ -186,11 +198,16 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * Moves this entity to the specified game region.
      *
      * @param region the target region, must not be null
-     * @throws NullPointerException if {@code region} is null
+     * @throws EngineInvalidArgument if {@code region} is null
      */
     public void moveTo(Region region) {
-        Objects.requireNonNull(region, "Region is null");
+        TraceContext context = TraceContext.of(this, "moveTo")
+                .argument("region", region)
+                .requireNonNull(region, "Region is null")
+                .enter();
         set(Attributes.REGION, region);
+        context.fine("Moved to region " + region);
+        context.leave();
     }
 
     /**
@@ -219,15 +236,18 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * Marks this entity as contested and moves it to {@link Region#CONTESTED}.
      */
     public void contest() {
+        TraceContext context = TraceContext.of(this, "contest").enter();
         moveTo(Region.CONTESTED);
         set(Attributes.CONTESTED, true);
+        context.fine("Marked as contested");
+        context.leave();
     }
 
     /**
      * Returns the mandatory card definition identifier associated with this entity.
      *
      * @return the card ID string
-     * @throws EntityException if the cardId attribute is missing
+     * @throws EngineNoSuchElementException if the cardId attribute is missing
      */
     public String cardId() {
         return mandatoryString(Attributes.CARD_ID);
@@ -237,7 +257,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * Returns the mandatory owner player UUID.
      *
      * @return the owner UUID
-     * @throws EntityException if the owner attribute is missing or invalid
+     * @throws EngineNoSuchElementException if the owner attribute is missing
+     * @throws EngineInvalidArgument        if the owner attribute is invalid
      */
     public UUID ownerId() {
         return mandatoryId(Attributes.OWNER);
@@ -247,7 +268,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * Returns the mandatory controller player UUID.
      *
      * @return the controller UUID
-     * @throws EntityException if the controller attribute is missing or invalid
+     * @throws EngineNoSuchElementException if the controller attribute is missing
+     * @throws EngineInvalidArgument        if the controller attribute is invalid
      */
     public UUID controllerId() {
         return mandatoryId(Attributes.CONTROLLER);
@@ -298,47 +320,63 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * Attaches another view to this entity.
      *
      * @param view the view to attach, must not be null
-     * @throws NullPointerException if {@code view} is null
+     * @throws EngineInvalidArgument if {@code view} is null
      */
     public void attachView(View view) {
-        Objects.requireNonNull(view, "View is null");
+        TraceContext context = TraceContext.of(this, "attachView")
+                .argument("view", view)
+                .requireNonNull(view, "View is null")
+                .enter();
         view.set(Attributes.ATTACHED_TO, id());
         if (!attachedViews.contains(view)) {
             attachedViews.add(view);
         }
+        context.fine("Attached view " + view.id());
+        context.leave();
     }
 
     /**
      * Detaches a view from this entity.
      *
      * @param view the view to detach, must not be null
-     * @throws NullPointerException if {@code view} is null
+     * @throws EngineInvalidArgument if {@code view} is null
      */
     public void detachView(View view) {
-        Objects.requireNonNull(view, "View is null");
+        TraceContext context = TraceContext.of(this, "detachView")
+                .argument("view", view)
+                .requireNonNull(view, "View is null")
+                .enter();
         if (Optional.of(id()).equals(view.optionalId(Attributes.ATTACHED_TO))) {
             view.set(Attributes.ATTACHED_TO, (String) null);
         }
         attachedViews.remove(view);
+        context.fine("Detached view " + view.id());
+        context.leave();
     }
 
     /**
      * Registers an attribute effect directly on this view.
      *
      * @param effect the attribute effect to add, must not be null
-     * @throws NullPointerException if {@code effect} is null
+     * @throws EngineInvalidArgument if {@code effect} is null
      */
     public void addAttributeEffect(AttributeEffect effect) {
-        Objects.requireNonNull(effect, "effect is null");
+        TraceContext.of(this, "addAttributeEffect")
+                .argument("effect", effect)
+                .requireNonNull(effect, "effect is null");
         this.attributeEffects.add(effect);
     }
 
     /**
      * Removes an attribute effect from this view.
      *
-     * @param effect the attribute effect to remove
+     * @param effect the attribute effect to remove, must not be null
+     * @throws EngineInvalidArgument if {@code effect} is null
      */
     public void removeAttributeEffect(AttributeEffect effect) {
+        TraceContext.of(this, "removeAttributeEffect")
+                .argument("effect", effect)
+                .requireNonNull(effect, "effect is null");
         this.attributeEffects.remove(effect);
     }
 
@@ -418,10 +456,12 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @param attribute    the attribute name, must not be null
      * @param defaultValue the fallback value if the attribute is absent
      * @return the evaluated {@link Value}
-     * @throws NullPointerException if {@code attribute} is null
+     * @throws EngineInvalidArgument if {@code attribute} is null
      */
     public Value<String> value(String attribute, String defaultValue) {
-        Objects.requireNonNull(attribute, "attribute is null");
+        TraceContext.of(this, "value")
+                .argument("attribute", attribute)
+                .requireNonNull(attribute, "attribute is null");
 
         if (isContested()) {
             return Value.of(defaultValue, defaultValue != null ? "Contested (default value)" : null);
@@ -476,10 +516,12 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @param enumClass    the enum class, must not be null
      * @param defaultValue default enum constant
      * @return the evaluated enum {@link Value}
-     * @throws NullPointerException if {@code enumClass} is null
+     * @throws EngineInvalidArgument if {@code enumClass} is null
      */
     public <E extends Enum<E>> Value<E> enumValue(String attribute, Class<E> enumClass, E defaultValue) {
-        Objects.requireNonNull(enumClass, "enumClass is null");
+        TraceContext.of(this, "enumValue")
+                .argument("enumClass", enumClass)
+                .requireNonNull(enumClass, "enumClass is null");
         Value<String> raw = value(attribute, defaultValue != null ? defaultValue.name() : null);
         return raw.map(v -> v != null ? Conversions.toEnum(v, enumClass) : defaultValue);
     }
@@ -564,20 +606,25 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     }
 
     private <T> T convert(String attribute, Function<String, T> converter) {
+        TraceContext context = TraceContext.of(this, "convert")
+                .argument("attribute", attribute);
         String raw = get(attribute);
         if (raw == null || raw.isEmpty()) {
-            throw new EntityException(game.id(), entityId,
-                    String.format("Conversion failed for attribute '%s'", attribute));
+            throw context.noSuchElement("Conversion failed for attribute '${attribute}'")
+                    .build();
         }
         try {
             return converter.apply(raw);
         } catch (ValueFormatException e) {
-            throw new EntityException(game.id(), entityId,
-                    String.format("Conversion failed for attribute '%s'", attribute), e);
+            throw context.invalidArgument("Conversion failed for attribute '${attribute}'")
+                    .cause(e)
+                    .build();
         }
     }
 
     private <T> Optional<T> convertOptional(String attribute, Function<String, T> converter) {
+        TraceContext context = TraceContext.of(this, "convertOptional")
+                .argument("attribute", attribute);
         String raw = get(attribute);
         if (raw == null || raw.isEmpty()) {
             return Optional.empty();
@@ -585,8 +632,9 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         try {
             return Optional.of(converter.apply(raw));
         } catch (ValueFormatException e) {
-            throw new EntityException(game.id(), entityId,
-                    String.format("Conversion failed for attribute '%s'", attribute), e);
+            throw context.invalidArgument("Conversion failed for attribute '${attribute}'")
+                    .cause(e)
+                    .build();
         }
     }
 
@@ -595,7 +643,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      *
      * @param attribute the attribute name
      * @return the string value
-     * @throws EntityException if absent
+     * @throws EngineNoSuchElementException if absent
      */
     public String mandatoryString(String attribute) {
         return convert(attribute, Function.identity());
@@ -607,7 +655,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      *
      * @param attribute the attribute name
      * @return the integer value
-     * @throws EntityException if absent or not an integer
+     * @throws EngineNoSuchElementException if absent
+     * @throws EngineInvalidArgument        if not an integer
      */
     public Integer mandatoryInteger(String attribute) {
         return convert(attribute, Conversions::toInteger);
@@ -619,7 +668,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      *
      * @param attribute the attribute name
      * @return the UUID value
-     * @throws EntityException if absent or not a UUID
+     * @throws EngineNoSuchElementException if absent
+     * @throws EngineInvalidArgument        if not a UUID
      */
     public UUID mandatoryId(String attribute) {
         return convert(attribute, Conversions::toId);
@@ -633,7 +683,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @param attribute the attribute name
      * @param enumClass the enum class
      * @return the enum constant
-     * @throws EntityException if absent or invalid
+     * @throws EngineNoSuchElementException if absent
+     * @throws EngineInvalidArgument        if invalid
      */
     public <E extends Enum<E>> E mandatoryEnum(String attribute, Class<E> enumClass) {
         return convert(attribute, raw -> Conversions.toEnum(raw, enumClass));
@@ -644,7 +695,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      *
      * @param attribute the attribute name
      * @return the boolean value
-     * @throws EntityException if absent
+     * @throws EngineNoSuchElementException if absent
      */
     public Boolean mandatoryBoolean(String attribute) {
         return convert(attribute, Boolean::valueOf);
@@ -772,9 +823,11 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * state.
      */
     public void reconcile() {
+        TraceContext context = TraceContext.of(this, "reconcile").enter();
         attachedViews.clear();
         game.views()
                 .filter(view -> Optional.of(entityId).equals(view.optionalId(Attributes.ATTACHED_TO)))
                 .forEach(attachedViews::add);
+        context.leave();
     }
 }

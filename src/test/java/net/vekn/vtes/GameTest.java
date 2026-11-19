@@ -13,6 +13,8 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.events.GameEventHandler;
+import net.vekn.vtes.exceptions.EngineInvalidArgument;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.exceptions.GameException;
 import net.vekn.vtes.messages.ChooseGameAction;
@@ -152,23 +154,20 @@ class GameTest {
     void shouldThrowWhenMarkingNonExistentEntityDirty() {
         UUID nonExistentId = UUID.randomUUID();
         assertThatThrownBy(() -> game.markDirty(nonExistentId))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("Entity not found");
     }
 
     @Test
     void shouldThrowWhenMarkingNullDirty() {
         assertThatThrownBy(() -> game.markDirty((UUID) null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessageContaining("Entity ID is null");
+                .isInstanceOf(EngineInvalidArgument.class);
 
         assertThatThrownBy(() -> game.markDirty((View) null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessageContaining("View is null");
+                .isInstanceOf(EngineInvalidArgument.class);
 
         assertThatThrownBy(() -> game.markDirty((Entity) null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessageContaining("Entity is null");
+                .isInstanceOf(EngineInvalidArgument.class);
     }
 
     @Test
@@ -416,10 +415,10 @@ class GameTest {
         assertThat(emptyAfterAction3).isFalse();
         assertThat(gameView.currentGameAction()).contains(action2);
         assertThatThrownBy(() -> game.getView(action3.id(), GameActionView.class))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("View not found");
         assertThatThrownBy(() -> game.getEntity(action3.id()))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("Entity not found");
 
         // Remove middle action via Game by UUID
@@ -427,10 +426,10 @@ class GameTest {
         assertThat(emptyAfterAction2).isFalse();
         assertThat(gameView.currentGameAction()).contains(action1);
         assertThatThrownBy(() -> game.getView(action2.id(), GameActionView.class))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("View not found");
         assertThatThrownBy(() -> game.getEntity(action2.id()))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("Entity not found");
 
         // Remove root action via Game
@@ -438,19 +437,60 @@ class GameTest {
         assertThat(emptyAfterAction1).isTrue();
         assertThat(gameView.currentGameAction()).isEmpty();
         assertThatThrownBy(() -> game.getView(action1.id(), GameActionView.class))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("View not found");
         assertThatThrownBy(() -> game.getEntity(action1.id()))
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("Entity not found");
 
         assertThatThrownBy(() -> game.removeGameAction((GameActionView) null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessage("GameActionView is null");
+                .isInstanceOf(EngineInvalidArgument.class);
 
         assertThatThrownBy(() -> game.removeGameAction((UUID) null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessage("Action ID is null");
+                .isInstanceOf(EngineInvalidArgument.class);
+    }
+
+    @Test
+    void shouldThrowEngineInvalidArgumentOnNullParameters() {
+        assertThatThrownBy(() -> game.getView((UUID) null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> game.getView(UUID.randomUUID(), null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> game.getEntity(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> game.applyOperation(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> game.registerEntity(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> game.checkContest(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> game.removeEntity(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> game.handleEvent(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+    }
+
+    @Test
+    void shouldThrowEngineNoSuchElementExceptionWhenEntityOrViewNotFound() {
+        UUID nonExistentId = UUID.randomUUID();
+        assertThatThrownBy(() -> game.getView(nonExistentId))
+                .isInstanceOf(EngineNoSuchElementException.class)
+                .hasMessageContaining("View not found");
+
+        assertThatThrownBy(() -> game.getView(nonExistentId, GameActionView.class))
+                .isInstanceOf(EngineNoSuchElementException.class)
+                .hasMessageContaining("View not found");
+
+        assertThatThrownBy(() -> game.getEntity(nonExistentId))
+                .isInstanceOf(EngineNoSuchElementException.class)
+                .hasMessageContaining("Entity not found");
     }
 
     @Test

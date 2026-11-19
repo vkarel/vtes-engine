@@ -10,6 +10,7 @@ import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.exceptions.EngineInvalidArgument;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 
@@ -75,8 +76,7 @@ class GameViewTest {
     @Test
     void shouldThrowWhenRandomOrderCalledBeforeReconcile() {
         assertThatThrownBy(() -> gameView.randomOrder())
-                .isInstanceOf(NullPointerException.class)
-                .hasMessage("Players is null");
+                .isInstanceOf(EngineInvalidArgument.class);
     }
 
     @Test
@@ -110,8 +110,7 @@ class GameViewTest {
     @Test
     void shouldThrowWhenOustPlayerIsNull() {
         assertThatThrownBy(() -> gameView.oustPlayer(null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessage("Player is null");
+                .isInstanceOf(EngineInvalidArgument.class);
     }
 
     @Test
@@ -207,8 +206,7 @@ class GameViewTest {
         assertThat(gameView.phase()).isEqualTo(Phase.MINION);
 
         assertThatThrownBy(() -> gameView.setPhase(null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessage("Phase is null");
+                .isInstanceOf(EngineInvalidArgument.class);
     }
 
     @Test
@@ -250,5 +248,26 @@ class GameViewTest {
         gameView.nextTurn();
         assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
         assertThat(gameView.activePlayer()).isSameAs(thirdActive);
+    }
+
+    @Test
+    void shouldThrowEngineInvalidArgumentOnNullArguments() {
+        assertThatThrownBy(() -> gameView.player(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> gameView.setActivePlayer(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> gameView.setWindow(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> gameView.newGameAction(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> gameView.openCancelWindow(null))
+                .isInstanceOf(EngineInvalidArgument.class);
+
+        assertThatThrownBy(() -> gameView.closeCancelWindow(null))
+                .isInstanceOf(EngineInvalidArgument.class);
     }
 }

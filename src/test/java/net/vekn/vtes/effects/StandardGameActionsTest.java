@@ -16,6 +16,7 @@ import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.Events;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.ProvideGameActionArgument;
@@ -106,7 +107,7 @@ class StandardGameActionsTest {
 
         assertThat(gameView.currentGameAction()).isEmpty();
         assertThatThrownBy(() -> game.getView(actionView.id(), GameActionView.class))
-                .isInstanceOf(EntityException.class);
+                .isInstanceOf(EngineNoSuchElementException.class);
         assertThat(player.hand()).hasSize(1);
         assertThat(player.hand().getFirst().id()).isEqualTo(expectedTopCard.id());
         assertThat(player.hand().getFirst().region()).isEqualTo(Region.HAND);
@@ -139,7 +140,7 @@ class StandardGameActionsTest {
 
         assertThat(gameView.currentGameAction()).isEmpty();
         assertThatThrownBy(() -> game.getView(actionView.id(), GameActionView.class))
-                .isInstanceOf(EntityException.class);
+                .isInstanceOf(EngineNoSuchElementException.class);
         assertThat(player.hand()).isEmpty();
     }
 

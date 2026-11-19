@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -24,11 +25,17 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.events.GameEventQueue;
+import net.vekn.vtes.exceptions.EngineInvalidArgument;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.exceptions.GameException;
+import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.messages.GameInput;
 import net.vekn.vtes.messages.GameMessageHandler;
 import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.model.GameProvider;
+import net.vekn.vtes.model.IdProvider;
+import net.vekn.vtes.model.LoggerProvider;
 import net.vekn.vtes.utils.TextFormatter;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
@@ -40,7 +47,9 @@ import net.vekn.vtes.views.View;
  * Manages game state entities, cached views, the event queue, messaging, and
  * rule evaluation.
  */
-public class Game implements EntitiesProvider {
+public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerProvider {
+    private static final Logger LOG = Logger.getLogger(Game.class.getName());
+
     private static final TypeReference<List<Entity>> ENTITY_LIST_TYPE = new TypeReference<>() {
     };
     private final Environment environment;
@@ -90,10 +99,16 @@ public class Game implements EntitiesProvider {
     /**
      * Dispatches an event to the game event handler.
      *
-     * @param event the event to handle
+     * @param event the event to handle, must not be null
+     * @throws EngineInvalidArgument if {@code event} is null
      */
     protected void handleEvent(GameEvent event) {
+        TraceContext context = TraceContext.of(this, "handleEvent")
+                .argument("event", event)
+                .requireNonNull(event, "Event is null")
+                .enter();
         event.handle(this, handler);
+        context.leave();
     }
 
     /**
@@ -101,8 +116,29 @@ public class Game implements EntitiesProvider {
      *
      * @return the game UUID
      */
+    @Override
     public UUID id() {
         return id;
+    }
+
+    /**
+     * Returns this game instance.
+     *
+     * @return this game
+     */
+    @Override
+    public Game game() {
+        return this;
+    }
+
+    /**
+     * Returns the logger associated with this game.
+     *
+     * @return the logger
+     */
+    @Override
+    public Logger logger() {
+        return LOG;
     }
 
     /**
@@ -153,13 +189,17 @@ public class Game implements EntitiesProvider {
     /**
      * Retrieves the {@link View} for an entity by its identifier.
      *
-     * @param entityId the UUID of the entity
+     * @param entityId the UUID of the entity, must not be null
      * @return the corresponding view
-     * @throws EntityException if no view exists for the given ID
+     * @throws EngineInvalidArgument        if {@code entityId} is null
+     * @throws EngineNoSuchElementException if no view exists for the given ID
      */
     public View getView(UUID entityId) {
+        TraceContext context = TraceContext.of(this, "getView")
+                .argument("entityId", entityId)
+                .requireNonNull(entityId, "Entity ID is null");
         if (!views.containsKey(entityId)) {
-            throw new EntityException(id, entityId, "View not found");
+            throw context.noSuchElement("View not found").build();
         }
         return views.get(entityId);
     }
@@ -169,25 +209,36 @@ public class Game implements EntitiesProvider {
      * the specified view type.
      *
      * @param <T>      the target view type
-     * @param entityId the UUID of the entity
-     * @param type     the target class of the view
+     * @param entityId the UUID of the entity, must not be null
+     * @param type     the target class of the view, must not be null
      * @return the typed view
-     * @throws EntityException if no view exists for the ID or if casting fails
+     * @throws EngineInvalidArgument        if {@code entityId} or {@code type} is
+     *                                      null
+     * @throws EngineNoSuchElementException if no view exists for the ID
      */
     public <T extends View> T getView(UUID entityId, Class<T> type) {
+        TraceContext.of(this, "getView")
+                .argument("entityId", entityId)
+                .argument("type", type)
+                .requireNonNull(entityId, "Entity ID is null")
+                .requireNonNull(type, "Type is null");
         return getView(entityId).as(type);
     }
 
     /**
      * Retrieves the underlying raw {@link Entity} by its identifier.
      *
-     * @param entityId the UUID of the entity
+     * @param entityId the UUID of the entity, must not be null
      * @return the entity
-     * @throws EntityException if no entity exists for the given ID
+     * @throws EngineInvalidArgument        if {@code entityId} is null
+     * @throws EngineNoSuchElementException if no entity exists for the given ID
      */
     public Entity getEntity(UUID entityId) {
+        TraceContext context = TraceContext.of(this, "getEntity")
+                .argument("entityId", entityId)
+                .requireNonNull(entityId, "Entity ID is null");
         if (!entities.containsKey(entityId)) {
-            throw new EntityException(id, entityId, "Entity not found");
+            throw context.noSuchElement("Entity not found").build();
         }
         return entities.get(entityId);
     }
@@ -196,25 +247,31 @@ public class Game implements EntitiesProvider {
      * Marks an entity as dirty, indicating that its serialized attributes have been
      * modified.
      *
-     * @param entityId the UUID of the entity to mark dirty
-     * @throws NullPointerException if {@code entityId} is null
-     * @throws EntityException      if the entity is not found
+     * @param entityId the UUID of the entity to mark dirty, must not be null
+     * @throws EngineInvalidArgument        if {@code entityId} is null
+     * @throws EngineNoSuchElementException if the entity is not found
      */
     public void markDirty(UUID entityId) {
-        Objects.requireNonNull(entityId, "Entity ID is null");
+        TraceContext context = TraceContext.of(this, "markDirty")
+                .argument("entityId", entityId)
+                .requireNonNull(entityId, "Entity ID is null");
         if (!entities.containsKey(entityId)) {
-            throw new EntityException(id, entityId, "Entity not found");
+            throw context.noSuchElement("Entity not found").build();
         }
         dirtyEntities.add(entityId);
     }
 
     void markDirty(View view) {
-        Objects.requireNonNull(view, "View is null");
+        TraceContext.of(this, "markDirty")
+                .argument("view", view)
+                .requireNonNull(view, "View is null");
         markDirty(view.id());
     }
 
     void markDirty(Entity entity) {
-        Objects.requireNonNull(entity, "Entity is null");
+        TraceContext.of(this, "markDirty")
+                .argument("entity", entity)
+                .requireNonNull(entity, "Entity is null");
         markDirty(entity.id());
     }
 
@@ -250,9 +307,15 @@ public class Game implements EntitiesProvider {
      * Applies a functional operation to this game instance.
      *
      * @param operation the operation to apply, must not be null
+     * @throws EngineInvalidArgument if {@code operation} is null
      */
     public void applyOperation(GameOperation operation) {
+        TraceContext context = TraceContext.of(this, "applyOperation")
+                .argument("operation", operation)
+                .requireNonNull(operation, "Operation is null")
+                .enter();
         operation.apply(this);
+        context.leave();
     }
 
     /**
@@ -260,13 +323,18 @@ public class Game implements EntitiesProvider {
      * it dirty.
      *
      * @param entity the entity to register, must not be null
-     * @throws NullPointerException if {@code entity} is null
+     * @throws EngineInvalidArgument if {@code entity} is null
      */
     public void registerEntity(Entity entity) {
-        Objects.requireNonNull(entity, "Entity is null");
+        TraceContext context = TraceContext.of(this, "registerEntity")
+                .argument("entity", entity)
+                .requireNonNull(entity, "Entity is null")
+                .enter();
         entities.put(entity.id(), entity);
         views.put(entity.id(), environment.views().get(this, entity));
         markDirty(entity.id());
+        context.fine("Registered entity " + entity.id() + " of type " + entity.type());
+        context.leave();
     }
 
     /**
@@ -275,15 +343,18 @@ public class Game implements EntitiesProvider {
      * If matches are found, marks both existing views and the entering view as
      * contested.
      *
-     * @param enteringView the view of the card entering play
+     * @param enteringView the view of the card entering play, must not be null
      * @return {@code true} if a contest was initiated; {@code false} otherwise
-     * @throws NullPointerException if {@code enteringView} is null
+     * @throws EngineInvalidArgument if {@code enteringView} is null
      */
     public boolean checkContest(View enteringView) {
-        Objects.requireNonNull(enteringView, "enteringView is null");
+        TraceContext context = TraceContext.of(this, "checkContest")
+                .argument("enteringView", enteringView)
+                .requireNonNull(enteringView, "enteringView is null")
+                .enter();
         Card card = enteringView.card();
         if (card == null || !card.isUnique()) {
-            return false;
+            return context.leave(false);
         }
 
         String cardId = enteringView.cardId();
@@ -298,22 +369,27 @@ public class Game implements EntitiesProvider {
                 match.contest();
             }
             enteringView.contest();
-            return true;
+            context.fine("Contest initiated for unique card " + enteringView.cardId());
+            return context.leave(true);
         }
-        return false;
+        return context.leave(false);
     }
 
     /**
      * Completely removes an entity and its associated view from the game.
      *
-     * @param entityId the UUID of the entity to remove
-     * @throws NullPointerException if {@code entityId} is null
+     * @param entityId the UUID of the entity to remove, must not be null
+     * @throws EngineInvalidArgument if {@code entityId} is null
      */
     public void removeEntity(UUID entityId) {
-        Objects.requireNonNull(entityId, "Entity ID is null");
+        TraceContext context = TraceContext.of(this, "removeEntity")
+                .argument("entityId", entityId)
+                .requireNonNull(entityId, "Entity ID is null")
+                .enter();
         entities.remove(entityId);
         views.remove(entityId);
         dirtyEntities.remove(entityId);
+        context.leave();
     }
 
     /**
@@ -325,10 +401,13 @@ public class Game implements EntitiesProvider {
      * @param action the game action view to remove, must not be null
      * @return {@code true} if the game action stack is now empty; {@code false} if
      *         parent actions remain
-     * @throws NullPointerException if {@code action} is null
+     * @throws EngineInvalidArgument if {@code action} is null
      */
     public boolean removeGameAction(GameActionView action) {
-        Objects.requireNonNull(action, "GameActionView is null");
+        TraceContext context = TraceContext.of(this, "removeGameAction")
+                .argument("action", action)
+                .requireNonNull(action, "GameActionView is null")
+                .enter();
         GameView gameView = view();
         UUID parentId = action.optionalId(Attributes.PARENT).orElse(null);
         if (gameView.optionalId(Attributes.GAME_ACTION).map(currActionId -> currActionId.equals(action.id()))
@@ -339,11 +418,12 @@ public class Game implements EntitiesProvider {
                 gameView.clearGameAction();
             }
         } else {
-            // TODO: broken game state
+            context.warning("Action being removed is not the current game action: " + action.id());
         }
         action.set(Attributes.PARENT, (UUID) null);
         removeEntity(action.id());
-        return gameView.optionalId(Attributes.GAME_ACTION).isEmpty();
+        boolean empty = gameView.optionalId(Attributes.GAME_ACTION).isEmpty();
+        return context.leave(empty);
     }
 
     /**
@@ -352,11 +432,13 @@ public class Game implements EntitiesProvider {
      * @param actionId the UUID of the game action, must not be null
      * @return {@code true} if the game action stack is now empty; {@code false} if
      *         parent actions remain
-     * @throws NullPointerException if {@code actionId} is null
-     * @throws EntityException      if no game action view exists for the ID
+     * @throws EngineInvalidArgument        if {@code actionId} is null
+     * @throws EngineNoSuchElementException if no game action view exists for the ID
      */
     public boolean removeGameAction(UUID actionId) {
-        Objects.requireNonNull(actionId, "Action ID is null");
+        TraceContext.of(this, "removeGameAction")
+                .argument("actionId", actionId)
+                .requireNonNull(actionId, "Action ID is null");
         return removeGameAction(getView(actionId, GameActionView.class));
     }
 
@@ -385,7 +467,9 @@ public class Game implements EntitiesProvider {
      * Must be called after entity state changes or deserialization.
      */
     public void reconcile() {
+        TraceContext context = TraceContext.of(this, "reconcile").enter();
         views.values().forEach(View::reconcile);
+        context.leave();
     }
 
     /**

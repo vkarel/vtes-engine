@@ -122,8 +122,10 @@ public class GameActionView extends View {
     public void setState(GameActionState state) {
         TraceContext.of(this, "setState")
                 .argument("state", state)
-                .requireNonNull(state, "GameActionState is null");
+                .requireNonNull(state, "GameActionState is null")
+                .enter();
         set(Attributes.ACTION_STATE, state);
+
     }
 
     /**
@@ -234,7 +236,8 @@ public class GameActionView extends View {
                 .argument("argumentName", argumentName)
                 .argument("value", value)
                 .requireNonNull(argumentName, "ArgumentName is null")
-                .requireNonNull(value, "Value is null");
+                .requireNonNull(value, "Value is null")
+                .enter();
 
         context.require(() -> state() == GameActionState.GATHERING_ARGUMENTS,
                 "GameAction is not gathering arguments. Current state: ${this.actionState}");
@@ -248,12 +251,12 @@ public class GameActionView extends View {
         context.require(() -> expectedArg.equals(argumentName),
                 "Expected argument '${expectedArg}' but received '${argumentName}'");
         if (!currentArg.validate(this, value)) {
-            return false;
+            return context.leave(false);
         }
         set(argumentName, value);
         set(Attributes.CURRENT_ARGUMENT_INDEX, currentArgumentIndex() + 1);
         advanceStateMachine();
-        return true;
+        return context.leave(true);
     }
 
     /**
@@ -310,24 +313,6 @@ public class GameActionView extends View {
     @Override
     public View controller() {
         return game().getView(controllerId());
-    }
-
-    /**
-     * Returns the target entity identifier if set on this action.
-     *
-     * @return optional target UUID
-     */
-    public Optional<UUID> targetId() {
-        return optionalId(Attributes.TARGET);
-    }
-
-    /**
-     * Resolves and returns the target view if set on this action.
-     *
-     * @return optional target view
-     */
-    public Optional<View> target() {
-        return targetId().map(game()::getView);
     }
 
     /**

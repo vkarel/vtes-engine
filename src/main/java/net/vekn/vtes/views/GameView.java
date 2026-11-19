@@ -3,7 +3,6 @@ package net.vekn.vtes.views;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -14,6 +13,8 @@ import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.events.Events;
+import net.vekn.vtes.exceptions.EngineInvalidArgument;
+import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 
@@ -49,10 +50,14 @@ public class GameView extends View {
     /**
      * Retrieves the {@link PlayerView} for a player by their UUID.
      *
-     * @param playerId the UUID of the player
+     * @param playerId the UUID of the player, must not be null
      * @return the player view
+     * @throws EngineInvalidArgument if {@code playerId} is null
      */
     public PlayerView player(UUID playerId) {
+        TraceContext.of(this, "player")
+                .argument("playerId", playerId)
+                .requireNonNull(playerId, "PlayerId is null");
         return game().getView(playerId, PlayerView.class);
     }
 
@@ -78,10 +83,12 @@ public class GameView extends View {
      * Sets the currently active player by their UUID.
      *
      * @param playerId the UUID of the active player, must not be null
-     * @throws NullPointerException if {@code playerId} is null
+     * @throws EngineInvalidArgument if {@code playerId} is null
      */
     public void setActivePlayer(UUID playerId) {
-        Objects.requireNonNull(playerId, "PlayerId is null");
+        TraceContext.of(this, "setActivePlayer")
+                .argument("playerId", playerId)
+                .requireNonNull(playerId, "PlayerId is null");
         set(Attributes.ACTIVE_PLAYER, playerId);
     }
 
@@ -99,10 +106,12 @@ public class GameView extends View {
      * Sets the current turn phase.
      *
      * @param phase the new phase, must not be null
-     * @throws NullPointerException if {@code phase} is null
+     * @throws EngineInvalidArgument if {@code phase} is null
      */
     public void setPhase(Phase phase) {
-        Objects.requireNonNull(phase, "Phase is null");
+        TraceContext.of(this, "setPhase")
+                .argument("phase", phase)
+                .requireNonNull(phase, "Phase is null");
         set(Attributes.PHASE, phase);
         // AGENT: this is wrong, this must be a trigger registered to each player
         if (phase == Phase.INFLUENCE) {
@@ -125,10 +134,12 @@ public class GameView extends View {
      * Sets the current game window.
      *
      * @param window the game window, must not be null
-     * @throws NullPointerException if {@code window} is null
+     * @throws EngineInvalidArgument if {@code window} is null
      */
     public void setWindow(GameWindow window) {
-        Objects.requireNonNull(window, "GameWindow is null");
+        TraceContext.of(this, "setWindow")
+                .argument("window", window)
+                .requireNonNull(window, "GameWindow is null");
         set(Attributes.GAME_WINDOW, window);
     }
 
@@ -169,10 +180,12 @@ public class GameView extends View {
      *
      * @param message the action selection message, must not be null
      * @return the created game action view
-     * @throws NullPointerException if {@code message} is null
+     * @throws EngineInvalidArgument if {@code message} is null
      */
     public GameActionView newGameAction(ChooseGameAction message) {
-        Objects.requireNonNull(message, "Message is null");
+        TraceContext.of(this, "newGameAction")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null");
 
         UUID actionEntityId = UUID.randomUUID();
         UUID controllerId = message.playerId();
@@ -257,10 +270,12 @@ public class GameView extends View {
      * and awarding initial priority according to the controller's cancel order.
      *
      * @param action the game action being played, must not be null
-     * @throws NullPointerException if {@code action} is null
+     * @throws EngineInvalidArgument if {@code action} is null
      */
     public void openCancelWindow(GameActionView action) {
-        Objects.requireNonNull(action, "GameActionView is null");
+        TraceContext.of(this, "openCancelWindow")
+                .argument("action", action)
+                .requireNonNull(action, "GameActionView is null");
         set(Attributes.GAME_ACTION, action.id());
         set(Attributes.PREVIOUS_GAME_WINDOW, currentWindow());
         action.set(Attributes.PREVIOUS_GAME_WINDOW, currentWindow());
@@ -319,9 +334,13 @@ public class GameView extends View {
      * transitions non-cancelled actions to {@link GameActionState#READY}, and
      * queues finalization.
      *
-     * @param action the game action closing its cancel window
+     * @param action the game action closing its cancel window, must not be null
+     * @throws EngineInvalidArgument if {@code action} is null
      */
     public void closeCancelWindow(GameActionView action) {
+        TraceContext.of(this, "closeCancelWindow")
+                .argument("action", action)
+                .requireNonNull(action, "GameActionView is null");
         set(Attributes.PRIORITY_PLAYER, (UUID) null);
         GameWindow prevWindow = action.optionalEnum(Attributes.PREVIOUS_GAME_WINDOW, GameWindow.class,
                 optionalEnum(Attributes.PREVIOUS_GAME_WINDOW, GameWindow.class, GameWindow.MINION_PHASE_ACTION));
@@ -364,10 +383,11 @@ public class GameView extends View {
      * Randomizes player seating order, establishes circular predator/prey links,
      * and sets the first seated player as the active player.
      *
-     * @throws NullPointerException if players collection is null
+     * @throws EngineInvalidArgument if players collection is null
      */
     public void randomOrder() {
-        Objects.requireNonNull(players, "Players is null");
+        TraceContext.of(this, "randomOrder")
+                .requireNonNull(players, "Players is null");
         Collections.shuffle(players);
         for (int i = 0; i < players.size(); i++) {
             if (i == 0)
@@ -382,10 +402,12 @@ public class GameView extends View {
      * victory points.
      *
      * @param player the player view being ousted, must not be null
-     * @throws NullPointerException if {@code player} is null
+     * @throws EngineInvalidArgument if {@code player} is null
      */
     public void oustPlayer(PlayerView player) {
-        Objects.requireNonNull(player, "Player is null");
+        TraceContext.of(this, "oustPlayer")
+                .argument("player", player)
+                .requireNonNull(player, "Player is null");
 
         int victoryPoints = 1;
         UUID oustedPlayerId = player.id();

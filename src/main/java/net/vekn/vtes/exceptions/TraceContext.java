@@ -91,6 +91,7 @@ public final class TraceContext {
      */
     public TraceContext argument(String name, Object value) {
         if (name != null) {
+            arguments.add(name);
             traceEntity.set(name, value != null ? value.toString() : null);
         }
         return this;
@@ -123,7 +124,12 @@ public final class TraceContext {
      * @param message the error message template
      */
     public TraceContext requireNonNull(Object value, String message) {
-        return require(() -> value != null, message);
+        if (value == null) {
+            throw invalidArgument()
+                    .message(format(PREFIX + message))
+                    .build();
+        }
+        return this;
     }
 
     /**
@@ -189,10 +195,56 @@ public final class TraceContext {
         return result;
     }
 
+    /**
+     * Creates a new builder for constructing an {@link EngineInvalidArgument}.
+     *
+     * @return an exception builder
+     */
     public EngineInvalidArgument.Builder invalidArgument() {
         return exception(EngineInvalidArgument::builder);
     }
 
+    /**
+     * Creates a new builder for constructing an {@link EngineInvalidArgument} with
+     * a formatted message.
+     *
+     * @param message the error message template
+     * @return an exception builder
+     */
+    public EngineInvalidArgument.Builder invalidArgument(String message) {
+        return invalidArgument().message(format(PREFIX + message));
+    }
+
+    /**
+     * Creates a new builder for constructing an
+     * {@link EngineNoSuchElementException}.
+     *
+     * @return an exception builder
+     */
+    public EngineNoSuchElementException.Builder noSuchElement() {
+        return exception(EngineNoSuchElementException::builder);
+    }
+
+    /**
+     * Creates a new builder for constructing an
+     * {@link EngineNoSuchElementException} with a formatted message.
+     *
+     * @param message the error message template
+     * @return an exception builder
+     */
+    public EngineNoSuchElementException.Builder noSuchElement(String message) {
+        return noSuchElement().message(format(PREFIX + message));
+    }
+
+    /**
+     * Creates a new exception builder of the specified type bound to this trace
+     * context.
+     *
+     * @param <T>             the exception type
+     * @param <U>             the builder type
+     * @param builderFunction the factory function producing the builder
+     * @return the bound exception builder
+     */
     public <T extends EngineException, U extends EngineException.Builder<T>> U exception(
             Function<TraceContext, U> builderFunction) {
         return builderFunction.apply(this);

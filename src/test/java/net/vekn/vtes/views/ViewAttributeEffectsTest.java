@@ -23,6 +23,7 @@ import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.exceptions.EngineInvalidArgument;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 
@@ -185,12 +186,10 @@ class ViewAttributeEffectsTest {
         MinionView minion = createMinion();
 
         assertThatThrownBy(() -> minion.addAttributeEffect(null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessage("effect is null");
+                .isInstanceOf(EngineInvalidArgument.class);
 
         assertThatThrownBy(() -> minion.value(null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessage("attribute is null");
+                .isInstanceOf(EngineInvalidArgument.class);
     }
 
     @Test
