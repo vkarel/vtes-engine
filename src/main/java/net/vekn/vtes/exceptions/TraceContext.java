@@ -21,6 +21,7 @@ import net.vekn.vtes.utils.TextFormatter;
  * message formatting.
  */
 public final class TraceContext {
+    /** Default message template prefix including game ID, entity ID, class, and method name. */
     public static final String PREFIX = "[${game}]::[${this}] - ${fullClass}::${method} => ";
 
     private final TextFormatter textFormatter;
@@ -124,6 +125,8 @@ public final class TraceContext {
      *
      * @param value   the value to check
      * @param message the error message template
+     * @return this trace context
+     * @throws EngineInvalidArgumentException if {@code value} is null
      */
     public TraceContext requireNonNull(Object value, String message) {
         if (value == null) {
@@ -141,6 +144,8 @@ public final class TraceContext {
      *
      * @param predicate the condition supplier
      * @param message   the error message template
+     * @return this trace context
+     * @throws EngineInvalidArgumentException if the predicate evaluates to {@code false}
      */
     public TraceContext require(Supplier<Boolean> predicate, String message) {
         if (!predicate.get()) {
@@ -151,48 +156,112 @@ public final class TraceContext {
         return this;
     }
 
+    /**
+     * Logs an {@link Level#INFO} message formatted with the trace prefix.
+     *
+     * @param message the message template
+     * @return this trace context
+     */
     public TraceContext info(String message) {
         return log(Level.INFO, message);
     }
 
+    /**
+     * Logs a debug ({@link Level#FINE}) message formatted with the trace prefix.
+     *
+     * @param message the message template
+     * @return this trace context
+     */
     public TraceContext debug(String message) {
         return log(Level.FINE, message);
     }
 
+    /**
+     * Logs a {@link Level#FINE} message formatted with the trace prefix.
+     *
+     * @param message the message template
+     * @return this trace context
+     */
     public TraceContext fine(String message) {
         return log(Level.FINE, message);
     }
 
+    /**
+     * Logs a {@link Level#FINER} message formatted with the trace prefix.
+     *
+     * @param message the message template
+     * @return this trace context
+     */
     public TraceContext finer(String message) {
         return log(Level.FINER, message);
     }
 
+    /**
+     * Logs a {@link Level#FINEST} message formatted with the trace prefix.
+     *
+     * @param message the message template
+     * @return this trace context
+     */
     public TraceContext finest(String message) {
         return log(Level.FINEST, message);
     }
 
+    /**
+     * Logs a {@link Level#WARNING} message formatted with the trace prefix.
+     *
+     * @param message the message template
+     * @return this trace context
+     */
     public TraceContext warning(String message) {
         return log(Level.WARNING, message);
     }
 
+    /**
+     * Logs a {@link Level#SEVERE} error message formatted with the trace prefix.
+     *
+     * @param message the message template
+     * @return this trace context
+     */
     public TraceContext error(String message) {
         return log(Level.SEVERE, message);
     }
 
+    /**
+     * Logs a message at the specified level formatted with the trace prefix.
+     *
+     * @param level   the logging level
+     * @param message the message template
+     * @return this trace context
+     */
     public TraceContext log(Level level, String message) {
         logger.log(level, format(PREFIX + message));
         return this;
     }
 
+    /**
+     * Logs method entry with recorded arguments at {@link Level#FINER}.
+     *
+     * @return this trace context
+     */
     public TraceContext enter() {
         logger.log(Level.FINER, format(PREFIX + arguments()));
         return this;
     }
 
+    /**
+     * Logs void method exit at {@link Level#FINER}.
+     */
     public void leave() {
         logger.log(Level.FINER, format(PREFIX + "void"));
     }
 
+    /**
+     * Logs method exit along with its return value at {@link Level#FINER}.
+     *
+     * @param <T>    the return value type
+     * @param result the return value
+     * @return the unchanged {@code result}
+     */
     public <T> T leave(T result) {
         logger.log(Level.FINER, format(PREFIX + result));
         return result;
@@ -255,6 +324,11 @@ public final class TraceContext {
         return builderFunction.apply(this);
     }
 
+    /**
+     * Formats the recorded argument templates for method entry tracing.
+     *
+     * @return the formatted argument template list enclosed in parentheses
+     */
     protected String arguments() {
         return arguments.stream()
                 .map(arg -> String.format("%s='${%s}'", arg, arg))

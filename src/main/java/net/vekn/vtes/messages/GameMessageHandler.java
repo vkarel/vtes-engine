@@ -19,7 +19,7 @@ import net.vekn.vtes.views.PlayerView;
  * Message handler that authenticates, validates, and processes incoming {@link GameMessage}
  * instances against the target {@link Game}.
  */
-public class GameMessageHandler implements GameInput, GameProvider, LoggerProvider {
+public final class GameMessageHandler implements GameInput, GameProvider, LoggerProvider {
     private static final Logger LOG = Logger.getLogger(GameMessageHandler.class.getName());
 
     private final Game game;

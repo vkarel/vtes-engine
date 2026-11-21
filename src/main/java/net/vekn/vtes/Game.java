@@ -28,7 +28,6 @@ import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.events.GameEventQueue;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
-import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.exceptions.GameException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.messages.GameInput;

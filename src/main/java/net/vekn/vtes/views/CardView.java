@@ -4,7 +4,6 @@ import java.util.UUID;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.Region;
 
 /**
  * View projection representing an individual card entity residing in a player's library,

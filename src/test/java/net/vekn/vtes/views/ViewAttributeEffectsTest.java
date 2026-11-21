@@ -673,7 +673,6 @@ class ViewAttributeEffectsTest {
                 .subjectId(cardView.id())
                 .build());
         infAction.set(Attributes.ACTING_MINION, minion.id());
-        infAction.setDefinition(playInferior);
         gameView.passCancelPriority();
         customGame.handleEvent();
 
@@ -690,7 +689,6 @@ class ViewAttributeEffectsTest {
                 .subjectId(cardView.id())
                 .build());
         supAction.set(Attributes.ACTING_MINION, minion.id());
-        supAction.setDefinition(playSuperior);
         gameView.passCancelPriority();
         customGame.handleEvent();
 

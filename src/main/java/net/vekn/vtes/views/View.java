@@ -54,6 +54,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      *                                        not match
      *                                        this view
      */
+    @SuppressWarnings("this-escape")
     protected View(Game game, UUID entityId) {
         this.game = game;
         this.entityId = entityId;
@@ -213,6 +214,9 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .requireNonNull(region, "Region is null")
                 .enter();
         set(Attributes.REGION, region);
+        if (region != Region.CONTESTED && optionalBoolean(Attributes.CONTESTED, false)) {
+            set(Attributes.CONTESTED, false);
+        }
         context.fine("Moved to region " + region);
         context.leave();
     }
@@ -506,11 +510,10 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .argument("attribute", attribute)
                 .requireNonNull(attribute, "attribute is null");
 
-        if (isContested()) {
-            return Value.of(defaultValue, defaultValue != null ? "Contested (default value)" : null);
-        }
-
         Value<String> current = resolveBaseValue(attribute, defaultValue);
+        if (isContested()) {
+            return current;
+        }
         for (AttributeEffect effect : attributeEffects) {
             if (effect.appliesTo(attribute, this, this)) {
                 current = effect.alter(current);

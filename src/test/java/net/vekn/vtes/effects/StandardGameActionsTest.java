@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.decks.Deck;
@@ -18,7 +19,6 @@ import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.messages.ChooseGameAction;
@@ -99,7 +99,6 @@ class StandardGameActionsTest {
                 .build();
 
         GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(StandardGameActions.drawCard());
 
         // Action transitions immediately to READY because it is a USE action with 0 arguments
         assertThat(actionView.state()).isEqualTo(GameActionState.READY);
@@ -137,7 +136,6 @@ class StandardGameActionsTest {
                 .build();
 
         GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(StandardGameActions.drawCard());
 
         game.handleEvent();
 
@@ -231,7 +229,6 @@ class StandardGameActionsTest {
                 .build();
 
         GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(StandardGameActions.influenceTo());
         assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
         assertThat(actionView.subjectId()).contains(uncontrolledCard.id());
         assertThat(actionView.subject()).isPresent();
@@ -299,7 +296,6 @@ class StandardGameActionsTest {
                 .build();
 
         GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(StandardGameActions.influenceFrom());
 
         ProvideGameActionArgument argMsg = ProvideGameActionArgument.builder()
                 .gameId(gameId)
@@ -432,7 +428,6 @@ class StandardGameActionsTest {
                 .build();
 
         GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(StandardGameActions.influenceTo());
         ProvideGameActionArgument argMsg = ProvideGameActionArgument.builder()
                 .gameId(gameId)
                 .playerId(player.id())
@@ -483,7 +478,6 @@ class StandardGameActionsTest {
                 .build();
 
         GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(StandardGameActions.influenceTo());
 
         ProvideGameActionArgument argMsg = ProvideGameActionArgument.builder()
                 .gameId(gameId)
@@ -536,7 +530,6 @@ class StandardGameActionsTest {
                 .build();
 
         GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(StandardGameActions.influenceTo());
 
         ProvideGameActionArgument argMsg = ProvideGameActionArgument.builder()
                 .gameId(gameId)
@@ -562,7 +555,6 @@ class StandardGameActionsTest {
                 .build();
 
         GameActionView actionFromView = gameView.newGameAction(chooseFromMsg);
-        actionFromView.setDefinition(StandardGameActions.influenceFrom());
 
         ProvideGameActionArgument argFromMsg = ProvideGameActionArgument.builder()
                 .gameId(gameId)
@@ -620,7 +612,6 @@ class StandardGameActionsTest {
                 .build();
 
         GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(StandardGameActions.influenceOut());
 
         // Influence out has no arguments -> ready immediately
         assertThat(actionView.state()).isEqualTo(GameActionState.READY);
@@ -830,7 +821,6 @@ class StandardGameActionsTest {
                 .build();
 
         GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(StandardGameActions.influenceOut());
 
         assertThatThrownBy(game::handleEvent)
                 .isInstanceOf(EntityException.class)
@@ -937,7 +927,6 @@ class StandardGameActionsTest {
                 .subjectId(auspexCard.id())
                 .build();
         GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(auspexDef);
 
         assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
         assertThat(actionView.currentArgumentName()).contains(Attributes.TARGET_MINION);
@@ -1009,7 +998,6 @@ class StandardGameActionsTest {
                 .subjectId(secondAuspexCard.id())
                 .build();
         GameActionView secondActionView = gameView.newGameAction(secondChooseMsg);
-        secondActionView.setDefinition(auspexDef);
         assertThat(targetArg.validate(secondActionView, targetVampire.id().toString())).isTrue();
         secondActionView.handleArgument(Attributes.TARGET_MINION, targetVampire.id().toString());
         gameView.passCancelPriority();
@@ -1090,14 +1078,12 @@ class StandardGameActionsTest {
         CardView striga = game.getView(strigaEntity.id(), CardView.class);
 
         // Play first Maleficia (101149)
-        GameActionDefinition maleficiaDef = environment.gameActionDefinitions().byId("101149");
         GameActionView action1 = gameView.newGameAction(ChooseGameAction.builder()
                 .gameId(gameId)
                 .playerId(player.id())
                 .actionId("101149")
                 .subjectId(maleficia1.id())
                 .build());
-        action1.setDefinition(maleficiaDef);
         action1.handleArgument(Attributes.TARGET_MINION, vampire.id().toString());
         gameView.passCancelPriority();
         game.handleEvent();
@@ -1114,7 +1100,6 @@ class StandardGameActionsTest {
                 .actionId("101149")
                 .subjectId(maleficia2Entity.id())
                 .build());
-        action2.setDefinition(maleficiaDef);
         action2.handleArgument(Attributes.TARGET_MINION, vampire.id().toString());
         gameView.passCancelPriority();
         game.handleEvent();
@@ -1124,14 +1109,12 @@ class StandardGameActionsTest {
         assertThat(vampire.capacity()).isEqualTo(4);
 
         // Play Striga (101884) -> grants Striga INFERIOR, capacity still unchanged (4)
-        GameActionDefinition strigaDef = environment.gameActionDefinitions().byId("101884");
         GameActionView action3 = gameView.newGameAction(ChooseGameAction.builder()
                 .gameId(gameId)
                 .playerId(player.id())
                 .actionId("101884")
                 .subjectId(striga.id())
                 .build());
-        action3.setDefinition(strigaDef);
         action3.handleArgument(Attributes.TARGET_MINION, vampire.id().toString());
         gameView.passCancelPriority();
         game.handleEvent();
@@ -1177,13 +1160,180 @@ class StandardGameActionsTest {
                 .actionId("100114")
                 .build();
         GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(auspexDef);
         actionView.handleArgument(Attributes.TARGET_MINION, vampireEntity.id().toString());
         gameView.passCancelPriority();
 
         assertThatThrownBy(game::handleEvent)
                 .isInstanceOf(EntityException.class)
                 .hasMessageContaining("Subject is missing for discipline master action");
+    }
+
+    @Test
+    void shouldTrackAuspexMasterEffectsAcrossAttachContestRestoreAndRemoval() {
+        // 1. Choose vampire without Auspex: Aabbt Kindred (200001), base capacity 4, disciplines pre ser
+        Entity vampireEntity = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
+
+        Entity auspex1Entity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "100114")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+
+        Entity auspex2Entity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "100114")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 1)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(vampireEntity)
+                .entity(auspex1Entity)
+                .entity(auspex2Entity)
+                .build();
+
+        game.reconcile();
+        GameView gameView = game.view();
+        gameView.randomOrder();
+        gameView.setActivePlayer(playerEntity.id());
+        gameView.setPhase(Phase.MASTER);
+
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        MinionView vampire = game.getView(vampireEntity.id(), MinionView.class);
+        CardView auspex1 = game.getView(auspex1Entity.id(), CardView.class);
+        CardView auspex2 = game.getView(auspex2Entity.id(), CardView.class);
+        GameActionDefinition auspexDef = environment.gameActionDefinitions().byId("100114");
+        GameActionArgument targetArg = auspexDef.arguments().getFirst();
+
+        // Initial baseline: no Auspex, base capacity 4, nothing attached
+        assertThat(vampire.enumValue(Disciplines.AUSPEX, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.NONE);
+        assertThat(vampire.capacity()).isEqualTo(4);
+        assertThat(vampire.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(4);
+        assertThat(vampire.attachedViews()).isEmpty();
+        assertThat(CardRequirements.hasDiscipline("aus").test(game, vampire)).isFalse();
+
+        // 2. Attach first Auspex master card via action invocation -> INFERIOR Auspex and capacity 5
+        invokeDisciplineMaster(game, gameView, player, auspexDef, auspex1, vampire);
+
+        assertThat(auspex1.region()).isEqualTo(Region.IN_PLAY);
+        assertThat(auspex1.attachedToId()).contains(vampire.id());
+        assertThat(vampire.attachedViews()).containsExactly(auspex1);
+        assertThat(vampire.enumValue(Disciplines.AUSPEX, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.INFERIOR);
+        assertThat(vampire.capacity()).isEqualTo(5);
+        assertThat(vampire.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(5);
+        assertThat(CardRequirements.hasDiscipline("aus").test(game, vampire)).isTrue();
+        assertThat(CardRequirements.hasSuperiorDiscipline("aus").test(game, vampire)).isFalse();
+
+        // 3. Attach second Auspex master card -> SUPERIOR Auspex and capacity 6
+        invokeDisciplineMaster(game, gameView, player, auspexDef, auspex2, vampire);
+
+        assertThat(auspex2.region()).isEqualTo(Region.IN_PLAY);
+        assertThat(auspex2.attachedToId()).contains(vampire.id());
+        assertThat(vampire.attachedViews()).containsExactly(auspex1, auspex2);
+        assertThat(vampire.enumValue(Disciplines.AUSPEX, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.SUPERIOR);
+        assertThat(vampire.capacity()).isEqualTo(6);
+        assertThat(vampire.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(6);
+        assertThat(CardRequirements.hasSuperiorDiscipline("aus").test(game, vampire)).isTrue();
+
+        GameActionView checkAction = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId("100114")
+                .build());
+        assertThat(targetArg.validate(checkAction, vampire.id().toString())).isFalse();
+        game.removeGameAction(checkAction);
+
+        // 4. Move vampire into CONTESTED -> capacity and disciplines revert to base (not affected by master cards)
+        vampire.moveTo(Region.CONTESTED);
+
+        assertThat(vampire.region()).isEqualTo(Region.CONTESTED);
+        assertThat(vampire.isContested()).isTrue();
+        assertThat(vampire.isInPlay()).isFalse();
+        assertThat(vampire.allAttributeEffects()).isEmpty();
+        assertThat(vampire.capacity()).isEqualTo(4);
+        assertThat(vampire.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(4);
+        assertThat(vampire.enumValue(Disciplines.AUSPEX, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.NONE);
+
+        // 5. Move vampire back to READY -> attached effects take place again (SUPERIOR Auspex, capacity 6)
+        vampire.moveTo(Region.READY);
+
+        assertThat(vampire.region()).isEqualTo(Region.READY);
+        assertThat(vampire.isContested()).isFalse();
+        assertThat(vampire.isInPlay()).isTrue();
+        assertThat(vampire.attachedViews()).containsExactly(auspex1, auspex2);
+        assertThat(vampire.allAttributeEffects()).hasSize(4);
+        assertThat(vampire.enumValue(Disciplines.AUSPEX, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.SUPERIOR);
+        assertThat(vampire.capacity()).isEqualTo(6);
+        assertThat(vampire.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(6);
+
+        // 6. Remove one Auspex master card -> drops back to INFERIOR Auspex and capacity 5
+        vampire.detachView(auspex1);
+        auspex1.moveTo(Region.REMOVED);
+
+        assertThat(auspex1.region()).isEqualTo(Region.REMOVED);
+        assertThat(auspex1.attachedToId()).isEmpty();
+        assertThat(auspex1.providedAttributeEffects(vampire)).isEmpty();
+        assertThat(vampire.attachedViews()).containsExactly(auspex2);
+        assertThat(vampire.allAttributeEffects()).hasSize(2);
+        assertThat(vampire.enumValue(Disciplines.AUSPEX, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.INFERIOR);
+        assertThat(vampire.capacity()).isEqualTo(5);
+        assertThat(vampire.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(5);
+        assertThat(CardRequirements.hasDiscipline("aus").test(game, vampire)).isTrue();
+        assertThat(CardRequirements.hasSuperiorDiscipline("aus").test(game, vampire)).isFalse();
+
+        GameActionView recheckAction = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId("100114")
+                .build());
+        assertThat(targetArg.validate(recheckAction, vampire.id().toString())).isTrue();
+        game.removeGameAction(recheckAction);
+    }
+
+    private void invokeDisciplineMaster(
+            Game game,
+            GameView gameView,
+            PlayerView player,
+            GameActionDefinition definition,
+            CardView masterCard,
+            MinionView targetMinion) {
+        GameActionView actionView = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId(definition.id())
+                .subjectId(masterCard.id())
+                .build());
+        game.input().receive(player.playerExternalId(), ProvideGameActionArgument.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .gameActionId(actionView.id())
+                .argumentName(Attributes.TARGET_MINION)
+                .value(targetMinion.id().toString())
+                .build());
+        game.handleEvent();
+        gameView.passCancelPriority();
+        game.handleEvent();
     }
 }
 

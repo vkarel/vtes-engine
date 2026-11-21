@@ -21,7 +21,6 @@ import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 
@@ -394,14 +393,11 @@ public final class StandardGameActions {
                             .orElseThrow(() -> new EntityException(game.id(), actionView.id(),
                                     "Subject is missing for discipline master action"));
                     View targetMinion = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
-                    boolean hasCardEffects = card.optionalCard().map(c -> !c.attributeEffects().isEmpty()).orElse(false);
-                    if (!hasCardEffects && card.attributeEffects().isEmpty()) {
-                        String sourceName = card.optionalCard().map(Card::name).orElse(null);
-                        for (AttributeEffect effect : disciplineMasterEffects(discipline, sourceName)) {
-                            card.addAttributeEffect(effect);
-                        }
-                    }
                     card.moveTo(Region.IN_PLAY);
+                    if (card.providedAttributeEffects(targetMinion).isEmpty()) {
+                        String sourceName = card.optionalCard().map(Card::name).orElse(null);
+                        disciplineMasterEffects(discipline, sourceName).forEach(card::addAttributeEffect);
+                    }
                     targetMinion.attachView(card);
                     if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
                         card.controller().reconcile();

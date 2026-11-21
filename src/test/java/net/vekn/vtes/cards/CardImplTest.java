@@ -6,7 +6,6 @@ import java.util.Map;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Sect;

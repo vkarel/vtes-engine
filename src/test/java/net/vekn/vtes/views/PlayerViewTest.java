@@ -14,7 +14,6 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.DrawToHandSizeEvent;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameEvent;
-import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 

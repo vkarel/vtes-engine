@@ -15,14 +15,13 @@ import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
-import net.vekn.vtes.exceptions.EntityException;
-import net.vekn.vtes.exceptions.GameException;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
@@ -329,7 +328,7 @@ class GameTest {
                 GameActionView actionView = GameActionView.builder(originalGame)
                                 .ownerId(p1.id())
                                 .controllerId(p1.id())
-                                .definition(huntDef)
+                                .gameActionId("hunt")
                                 .build();
                 originalGame.getView(gameId, GameView.class).set(Attributes.GAME_ACTION, actionView.id());
 
@@ -387,32 +386,25 @@ class GameTest {
 
         @Test
         void shouldRemoveGameActionFromChainOnGameLevel() {
-                var def1 = GameActionDefinitionBuilder.create("action_1").use().build();
-                var def2 = GameActionDefinitionBuilder.create("action_2").use().build();
-                var def3 = GameActionDefinitionBuilder.create("action_3").use().build();
-
                 GameView gameView = game.view();
 
                 GameActionView action1 = gameView.newGameAction(ChooseGameAction.builder()
                                 .gameId(game.id())
                                 .playerId(playerEntity.id())
-                                .actionId("action_1")
+                                .actionId(StandardGameActions.INFLUENCE_TO)
                                 .build());
-                action1.setDefinition(def1);
 
                 GameActionView action2 = gameView.newGameAction(ChooseGameAction.builder()
                                 .gameId(game.id())
                                 .playerId(playerEntity.id())
-                                .actionId("action_2")
+                                .actionId(StandardGameActions.INFLUENCE_FROM)
                                 .build());
-                action2.setDefinition(def2);
 
                 GameActionView action3 = gameView.newGameAction(ChooseGameAction.builder()
                                 .gameId(game.id())
                                 .playerId(playerEntity.id())
-                                .actionId("action_3")
+                                .actionId(StandardGameActions.INFLUENCE_OUT)
                                 .build());
-                action3.setDefinition(def3);
 
                 assertThat(gameView.currentGameAction()).contains(action3);
                 assertThat(action3.parent()).isSameAs(action2);

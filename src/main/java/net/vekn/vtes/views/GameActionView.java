@@ -15,10 +15,9 @@ import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.events.Events;
-import net.vekn.vtes.events.GameActionArgumentEvent;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.Entity;
@@ -67,10 +66,10 @@ public class GameActionView extends View {
      * arguments, and evaluator.
      *
      * @return the game action definition
-     * @throws EntityException if the definition has not been set
+     * @throws EngineInvalidArgumentException if the definition has not been set
      */
     public GameActionDefinition definition() {
-        TraceContext context = TraceContext.of(this, "definition")
+        TraceContext.of(this, "definition")
                 .requireNonNull(this.definition, "GameAction definition is missing");
         return definition;
     }
@@ -85,23 +84,48 @@ public class GameActionView extends View {
     }
 
     /**
-     * Binds a {@link GameActionDefinition} to this action, advancing its state
-     * machine.
+     * Resolves the {@link GameActionDefinition} for this view from the game's
+     * repository
+     * using {@link Attributes#GAME_ACTION_ID}.
      *
-     * @param definition the action definition, must not be null
-     * @throws EngineInvalidArgumentException if {@code definition} is null
+     * @return the resolved game action definition
+     * @throws EngineNoSuchElementException if {@code gameActionId} is missing or
+     *                                      its definition is not registered in the
+     *                                      game
      */
-    @Deprecated
-    public void setDefinition(GameActionDefinition definition) {
-        TraceContext.of(this, "setDefinition")
-                .argument("definition", definition)
-                .requireNonNull(definition, "GameActionDefinition is null");
-        this.definition = definition;
-        set(Attributes.GAME_ACTION_ID, definition.id());
-        if (state() == GameActionState.INITIALIZING) {
-            setState(GameActionState.GATHERING_ARGUMENTS);
+    private GameActionDefinition resolveDefinition() {
+        String gameActionId = mandatoryString(Attributes.GAME_ACTION_ID);
+        TraceContext context = TraceContext.of(this, "resolveDefinition")
+                .argument("gameActionId", gameActionId);
+        try {
+            return game().gameActionDefinitions().byId(gameActionId);
+        } catch (NoSuchElementException e) {
+            throw context.noSuchElement("GameActionDefinition '${gameActionId}' not found")
+                    .cause(e)
+                    .build();
         }
+    }
+
+    /**
+     * Initializes this game action view from its registered definition, sets
+     * initial state attributes,
+     * and advances the action state machine. Must be invoked precisely once during
+     * construction.
+     *
+     * @throws EngineInvalidArgumentException if the action has already been
+     *                                        initialized
+     * @throws EngineNoSuchElementException   if {@code gameActionId} or its
+     *                                        definition cannot be resolved
+     */
+    void initGameAction() {
+        TraceContext context = TraceContext.of(this, "initGameAction").enter();
+        context.require(() -> this.definition == null && state() == GameActionState.INITIALIZING,
+                "GameAction is already initialized");
+        this.definition = resolveDefinition();
+        set(Attributes.CURRENT_ARGUMENT_INDEX, 0);
+        setState(GameActionState.GATHERING_ARGUMENTS);
         advanceStateMachine();
+        context.leave();
     }
 
     /**
@@ -374,13 +398,7 @@ public class GameActionView extends View {
     @Override
     public void reconcile() {
         super.reconcile();
-        String gameActionId = mandatoryString(Attributes.GAME_ACTION_ID);
-        try {
-            this.definition = game().gameActionDefinitions().byId(gameActionId);
-        } catch (NoSuchElementException e) {
-            throw new EntityException(game().id(), id(),
-                    "GameActionDefinition '" + gameActionId + "' not found", e);
-        }
+        this.definition = resolveDefinition();
     }
 
     @Override
@@ -398,7 +416,6 @@ public class GameActionView extends View {
         private UUID ownerId;
         private UUID controllerId;
         private UUID parentId;
-        private GameActionDefinition definition;
         private String gameActionId;
         private final Map<String, String> attributes = new HashMap<>();
 
@@ -468,19 +485,6 @@ public class GameActionView extends View {
         }
 
         /**
-         * Sets the action definition.
-         *
-         * @param definition the action definition, must not be null
-         * @return this builder
-         * @throws NullPointerException if {@code definition} is null
-         */
-        public Builder definition(GameActionDefinition definition) {
-            this.definition = Objects.requireNonNull(definition, "GameActionDefinition is null");
-            this.gameActionId = definition.id();
-            return this;
-        }
-
-        /**
          * Sets the action definition identifier string.
          *
          * @param gameActionId the action definition ID, must not be null
@@ -519,17 +523,14 @@ public class GameActionView extends View {
                 throw new IllegalStateException("Game is null");
             }
             UUID entityId = id != null ? id : UUID.randomUUID();
-            GameActionDefinition resolvedDef = definition;
-            if (resolvedDef == null) {
-                if (gameActionId == null || gameActionId.isEmpty()) {
-                    throw new EntityException(game.id(), entityId, "GameActionDefinition is missing");
-                }
-                try {
-                    resolvedDef = game.gameActionDefinitions().byId(gameActionId);
-                } catch (NoSuchElementException e) {
-                    throw new EntityException(game.id(), entityId,
-                            "GameActionDefinition '" + gameActionId + "' not found", e);
-                }
+            if (gameActionId == null || gameActionId.isEmpty()) {
+                throw new EntityException(game.id(), entityId, "GameActionDefinition is missing");
+            }
+            try {
+                game.gameActionDefinitions().byId(gameActionId);
+            } catch (NoSuchElementException e) {
+                throw new EntityException(game.id(), entityId,
+                        "GameActionDefinition '" + gameActionId + "' not found", e);
             }
 
             UUID resolvedOwner = ownerId != null ? ownerId : (controllerId != null ? controllerId : game.id());
@@ -541,7 +542,7 @@ public class GameActionView extends View {
                     .attributes(attributes)
                     .attribute(Attributes.OWNER, resolvedOwner)
                     .attribute(Attributes.CONTROLLER, resolvedController)
-                    .attribute(Attributes.GAME_ACTION_ID, resolvedDef.id())
+                    .attribute(Attributes.GAME_ACTION_ID, gameActionId)
                     .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
                     .attribute(Attributes.CURRENT_ARGUMENT_INDEX, "0");
 
@@ -553,7 +554,7 @@ public class GameActionView extends View {
             game.registerEntity(entity);
 
             GameActionView view = game.getView(entityId, GameActionView.class);
-            view.setDefinition(resolvedDef);
+            view.initGameAction();
             return view;
         }
     }

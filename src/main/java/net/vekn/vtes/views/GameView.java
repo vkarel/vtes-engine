@@ -3,6 +3,7 @@ package net.vekn.vtes.views;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -14,6 +15,7 @@ import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
+import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
@@ -188,6 +190,17 @@ public class GameView extends View {
                 .requireNonNull(message, "Message is null");
 
         UUID actionEntityId = UUID.randomUUID();
+        String actionId = message.actionId();
+        if (actionId == null || actionId.isEmpty()) {
+            throw new EntityException(game().id(), actionEntityId, "GameActionDefinition is missing");
+        }
+        try {
+            game().gameActionDefinitions().byId(actionId);
+        } catch (NoSuchElementException e) {
+            throw new EntityException(game().id(), actionEntityId,
+                    "GameActionDefinition '" + actionId + "' not found", e);
+        }
+
         UUID controllerId = message.playerId();
 
         Entity.Builder builder = Entity.builder()
@@ -195,7 +208,7 @@ public class GameView extends View {
                 .type(EntityType.GAME_ACTION)
                 .attribute(Attributes.OWNER, controllerId)
                 .attribute(Attributes.CONTROLLER, controllerId)
-                .attribute(Attributes.GAME_ACTION_ID, message.actionId())
+                .attribute(Attributes.GAME_ACTION_ID, actionId)
                 .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
                 .attribute(Attributes.CURRENT_ARGUMENT_INDEX, "0");
 
@@ -212,7 +225,9 @@ public class GameView extends View {
 
         set(Attributes.GAME_ACTION, actionEntityId);
 
-        return game().getView(actionEntityId, GameActionView.class);
+        GameActionView actionView = game().getView(actionEntityId, GameActionView.class);
+        actionView.initGameAction();
+        return actionView;
     }
 
     /**

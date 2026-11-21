@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.events.GameActionArgumentEvent;
 import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
@@ -90,7 +91,7 @@ class GameMessageHandlerTest {
         GameActionView currentAction = gameView.newGameAction(ChooseGameAction.builder()
                 .gameId(game.id())
                 .playerId(playerEntity.id())
-                .actionId("bleed")
+                .actionId(StandardGameActions.BLEED)
                 .build());
 
         ProvideGameActionArgument message = ProvideGameActionArgument.builder()

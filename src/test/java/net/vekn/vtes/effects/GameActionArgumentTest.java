@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
-import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.Conversions;
@@ -60,7 +59,7 @@ class GameActionArgumentTest {
         ChooseGameAction chooseMsg = ChooseGameAction.builder()
                 .gameId(game.id())
                 .playerId(player.id())
-                .actionId("action")
+                .actionId(StandardGameActions.INFLUENCE_TO)
                 .build();
         GameActionView actionView = gameView.newGameAction(chooseMsg);
 
@@ -91,7 +90,7 @@ class GameActionArgumentTest {
         ChooseGameAction chooseMsg = ChooseGameAction.builder()
                 .gameId(game.id())
                 .playerId(player.id())
-                .actionId("action")
+                .actionId(StandardGameActions.INFLUENCE_TO)
                 .build();
         GameActionView actionView = gameView.newGameAction(chooseMsg);
 
@@ -115,7 +114,7 @@ class GameActionArgumentTest {
         ChooseGameAction chooseMsg = ChooseGameAction.builder()
                 .gameId(game.id())
                 .playerId(player.id())
-                .actionId("action")
+                .actionId(StandardGameActions.INFLUENCE_TO)
                 .build();
         GameActionView actionView = gameView.newGameAction(chooseMsg);
 

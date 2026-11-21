@@ -1,6 +1,5 @@
 package net.vekn.vtes.utils;
 
-import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;

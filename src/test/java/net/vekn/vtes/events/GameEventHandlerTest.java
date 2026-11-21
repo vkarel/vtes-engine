@@ -12,6 +12,8 @@ import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.decks.Deck;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.GameActionDefinitionsRepository;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
@@ -72,16 +74,20 @@ class GameEventHandlerTest {
         UUID gameId = UUID.randomUUID();
         Entity gameEntity = EntityUtils.createTestGame(gameId);
         Entity playerEntity = EntityUtils.player("Alice", gameId);
-        Game game = new Game.Builder()
-                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
-                .id(gameId)
-                .entity(gameEntity)
-                .entity(playerEntity)
-                .build();
-
         GameActionDefinition def = GameActionDefinitionBuilder.create("action")
                 .use()
                 .argument(Attributes.AMOUNT, a -> {})
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(Environment.builder()
+                        .cards(StandardCards.create())
+                        .views(Views.instance())
+                        .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(def)))
+                        .build())
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
                 .build();
 
         GameView gameView = game.view();
@@ -90,7 +96,6 @@ class GameEventHandlerTest {
                 .playerId(playerEntity.id())
                 .actionId("action")
                 .build());
-        actionView.setDefinition(def);
 
         GameEventHandler handler = new GameEventHandler(game);
         GameActionArgumentEvent event = new GameActionArgumentEvent(actionView.id(), Attributes.AMOUNT, "3");
@@ -202,17 +207,12 @@ class GameEventHandlerTest {
                 .hasMessage("Game is not in CANCEL_WINDOW");
 
         // Start card action to open cancel window
-        GameActionDefinition cardAction = GameActionDefinitionBuilder.create("action_test")
-                .action()
-                .window(GameWindow.MINION_PHASE_ACTION)
-                .build();
         ChooseGameAction chooseMsg = ChooseGameAction.builder()
                 .gameId(game.id())
                 .playerId(player1.id())
-                .actionId("action_test")
+                .actionId(StandardGameActions.BLEED)
                 .build();
         GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(cardAction);
 
         assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
         assertThat(gameView.priorityPlayerId()).contains(player2.id());
