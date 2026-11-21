@@ -47,6 +47,8 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     String BANNED = "banned";
     /** Uniqueness attribute key. */
     String UNIQUE = "unique";
+    /** Path of Enlightenment attribute key. */
+    String PATH = "path";
 
     /**
      * The unique card identifier.

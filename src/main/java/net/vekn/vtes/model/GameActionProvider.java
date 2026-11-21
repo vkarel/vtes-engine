@@ -21,6 +21,16 @@ public interface GameActionProvider {
     List<String> gameActionIds();
 
     /**
+     * Returns any inline {@link GameActionDefinition} instances declared directly
+     * on this provider.
+     *
+     * @return unmodifiable list of inline game action definitions
+     */
+    default List<GameActionDefinition> definedGameActions() {
+        return List.of();
+    }
+
+    /**
      * Resolves and returns a stream of intrinsic {@link GameActionDefinition}
      * instances for this object within the specified game.
      *
@@ -28,9 +38,7 @@ public interface GameActionProvider {
      * @return stream of resolved self game action definitions
      */
     default Stream<GameActionDefinition> gameActions(Game game) {
-        return gameActionIds().stream()
-                .map(gaId -> game.gameActionDefinitions().findById(gaId))
-                .flatMap(Optional::stream);
+        return resolveGameActions(game, gameActionIds());
     }
 
     /**
@@ -52,8 +60,27 @@ public interface GameActionProvider {
      * @return stream of resolved provided game action definitions
      */
     default Stream<GameActionDefinition> providedGameActions(Game game) {
-        return providedGameActionIds().stream()
-                .map(gaId -> game.gameActionDefinitions().findById(gaId))
+        return resolveGameActions(game, providedGameActionIds());
+    }
+
+    private Stream<GameActionDefinition> resolveGameActions(Game game, List<String> actionIds) {
+        return actionIds.stream()
+                .map(gaId -> findGameAction(game, gaId))
                 .flatMap(Optional::stream);
+    }
+
+    private Optional<GameActionDefinition> findGameAction(Game game, String actionId) {
+        if (actionId == null) {
+            return Optional.empty();
+        }
+        Optional<GameActionDefinition> fromRepo = (game != null && game.gameActionDefinitions() != null)
+                ? game.gameActionDefinitions().findById(actionId)
+                : Optional.empty();
+        if (fromRepo.isPresent()) {
+            return fromRepo;
+        }
+        return definedGameActions().stream()
+                .filter(def -> actionId.equals(def.id()))
+                .findFirst();
     }
 }

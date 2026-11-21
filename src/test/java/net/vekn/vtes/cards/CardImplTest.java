@@ -4,6 +4,8 @@ import java.lang.reflect.Method;
 import java.util.Map;
 
 import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.DisciplineLevel;
@@ -191,6 +193,20 @@ class CardImplTest {
         assertThat(equipment.isVampire()).isFalse();
         assertThat(equipment.gameActionIds()).containsExactly("equip_from_hand");
         assertThat(equipment.providedGameActionIds()).containsExactly("shoot_magnum");
+
+        Card withInlineDefs = CardBuilder.create("900099")
+                .name("Inline Card")
+                .type("Equipment")
+                .gameAction(GameActionDefinitionBuilder.create().action())
+                .providedGameAction(GameActionDefinitionBuilder.create().use())
+                .build();
+
+        assertThat(withInlineDefs.definedGameActions()).hasSize(2);
+        assertThat(withInlineDefs.gameActionIds()).containsExactly("900099");
+        assertThat(withInlineDefs.providedGameActionIds()).containsExactly("900099_2");
+        assertThat(withInlineDefs.definedGameActions())
+                .extracting(GameActionDefinition::name)
+                .containsExactly("Inline Card", "Inline Card");
     }
 
     @SuppressWarnings("unchecked")

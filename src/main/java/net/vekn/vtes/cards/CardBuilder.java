@@ -1,14 +1,18 @@
 package net.vekn.vtes.cards;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.EnumAttributeEffect;
+import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.Clan;
@@ -24,7 +28,12 @@ public final class CardBuilder {
     private final Map<String, String> attributes = new LinkedHashMap<>();
     private final List<String> gameActionIds = new ArrayList<>();
     private final List<String> providedGameActionIds = new ArrayList<>();
+    private final List<GameActionDefinition> definedGameActions = new ArrayList<>();
+    private final List<PendingAction> pendingGameActions = new ArrayList<>();
     private final List<AttributeEffect> attributeEffects = new ArrayList<>();
+
+    private record PendingAction(GameActionDefinitionBuilder builder, boolean provided) {
+    }
 
     private CardBuilder() {
     }
@@ -599,6 +608,54 @@ public final class CardBuilder {
     }
 
     /**
+     * Registers a {@link GameActionDefinition} directly on the card as an intrinsic
+     * self game action.
+     *
+     * @param definition action definition, must not be null
+     * @return this builder
+     */
+    public CardBuilder withGameAction(GameActionDefinition definition) {
+        Objects.requireNonNull(definition, "definition is null");
+        this.definedGameActions.add(definition);
+        return withGameAction(definition.id());
+    }
+
+    /**
+     * Registers a {@link GameActionDefinition} directly on the card as an intrinsic
+     * self game action.
+     *
+     * @param definition action definition, must not be null
+     * @return this builder
+     */
+    public CardBuilder gameAction(GameActionDefinition definition) {
+        return withGameAction(definition);
+    }
+
+    /**
+     * Registers a {@link GameActionDefinitionBuilder} directly on the card as an
+     * intrinsic self game action, defaulting missing ID and name from the card.
+     *
+     * @param builder action definition builder, must not be null
+     * @return this builder
+     */
+    public CardBuilder withGameAction(GameActionDefinitionBuilder builder) {
+        Objects.requireNonNull(builder, "builder is null");
+        this.pendingGameActions.add(new PendingAction(builder, false));
+        return this;
+    }
+
+    /**
+     * Registers a {@link GameActionDefinitionBuilder} directly on the card as an
+     * intrinsic self game action, defaulting missing ID and name from the card.
+     *
+     * @param builder action definition builder, must not be null
+     * @return this builder
+     */
+    public CardBuilder gameAction(GameActionDefinitionBuilder builder) {
+        return withGameAction(builder);
+    }
+
+    /**
      * Associates a game action ID provided by this card while in play to
      * attached hosts or qualifying in-play permanents.
      *
@@ -620,6 +677,56 @@ public final class CardBuilder {
      */
     public CardBuilder providedGameAction(String gameAction) {
         return withProvidedGameAction(gameAction);
+    }
+
+    /**
+     * Registers a {@link GameActionDefinition} provided by this card while in play
+     * to attached hosts or qualifying in-play permanents.
+     *
+     * @param definition provided action definition, must not be null
+     * @return this builder
+     */
+    public CardBuilder withProvidedGameAction(GameActionDefinition definition) {
+        Objects.requireNonNull(definition, "definition is null");
+        this.definedGameActions.add(definition);
+        return withProvidedGameAction(definition.id());
+    }
+
+    /**
+     * Registers a {@link GameActionDefinition} provided by this card while in play
+     * to attached hosts or qualifying in-play permanents.
+     *
+     * @param definition provided action definition, must not be null
+     * @return this builder
+     */
+    public CardBuilder providedGameAction(GameActionDefinition definition) {
+        return withProvidedGameAction(definition);
+    }
+
+    /**
+     * Registers a {@link GameActionDefinitionBuilder} provided by this card while in
+     * play to attached hosts or qualifying in-play permanents, defaulting missing ID
+     * and name from the card.
+     *
+     * @param builder provided action definition builder, must not be null
+     * @return this builder
+     */
+    public CardBuilder withProvidedGameAction(GameActionDefinitionBuilder builder) {
+        Objects.requireNonNull(builder, "builder is null");
+        this.pendingGameActions.add(new PendingAction(builder, true));
+        return this;
+    }
+
+    /**
+     * Registers a {@link GameActionDefinitionBuilder} provided by this card while in
+     * play to attached hosts or qualifying in-play permanents, defaulting missing ID
+     * and name from the card.
+     *
+     * @param builder provided action definition builder, must not be null
+     * @return this builder
+     */
+    public CardBuilder providedGameAction(GameActionDefinitionBuilder builder) {
+        return withProvidedGameAction(builder);
     }
 
     /**
@@ -786,6 +893,28 @@ public final class CardBuilder {
     }
 
     /**
+     * Sets the Path of Enlightenment required or followed by the card.
+     *
+     * @param path the path name, must not be null
+     * @return this builder
+     */
+    public CardBuilder withPath(String path) {
+        Objects.requireNonNull(path, "path is null");
+        this.attributes.put(Card.PATH, path);
+        return this;
+    }
+
+    /**
+     * Sets the Path of Enlightenment required or followed by the card.
+     *
+     * @param path the path name, must not be null
+     * @return this builder
+     */
+    public CardBuilder path(String path) {
+        return withPath(path);
+    }
+
+    /**
      * Builds and returns an immutable {@link Card} instance, automatically attaching
      * standard crypt and vampire game actions based on card classification.
      *
@@ -793,6 +922,36 @@ public final class CardBuilder {
      */
     public Card build() {
         List<String> resolvedGameActions = new ArrayList<>(gameActionIds);
+        List<String> resolvedProvidedActions = new ArrayList<>(providedGameActionIds);
+        List<GameActionDefinition> resolvedDefinitions = new ArrayList<>(definedGameActions);
+        Set<String> usedDefinitionIds = new HashSet<>();
+        for (GameActionDefinition existing : resolvedDefinitions) {
+            usedDefinitionIds.add(existing.id());
+        }
+        String cardId = attributes.get(Card.ID);
+        String cardName = attributes.get(Card.NAME);
+        for (PendingAction pending : pendingGameActions) {
+            GameActionDefinitionBuilder actionBuilder = pending.builder();
+            if (actionBuilder.name() == null && cardName != null) {
+                actionBuilder.name(cardName);
+            }
+            if (actionBuilder.id() == null) {
+                Objects.requireNonNull(cardId, "Card ID must be set when adding an unnamed GameActionDefinitionBuilder");
+                String candidateId = cardId;
+                if (usedDefinitionIds.contains(candidateId)) {
+                    candidateId = cardId + "_" + (resolvedDefinitions.size() + 1);
+                }
+                actionBuilder.id(candidateId);
+            }
+            GameActionDefinition def = actionBuilder.build();
+            usedDefinitionIds.add(def.id());
+            resolvedDefinitions.add(def);
+            if (pending.provided()) {
+                addUnique(resolvedProvidedActions, def.id());
+            } else {
+                addUnique(resolvedGameActions, def.id());
+            }
+        }
         String type = attributes.get(Card.TYPE);
         boolean isVampire = "Vampire".equals(type);
         boolean isCrypt = isVampire || "Imbued".equals(type) || attributes.get(Card.GROUP) != null;
@@ -807,7 +966,12 @@ public final class CardBuilder {
             addUnique(resolvedGameActions, StandardGameActions.RESCUE);
             addUnique(resolvedGameActions, StandardGameActions.DIABLERIE);
         }
-        return new CardImpl(attributes, resolvedGameActions, providedGameActionIds, attributeEffects);
+        return new CardImpl(
+                attributes,
+                resolvedGameActions,
+                resolvedProvidedActions,
+                attributeEffects,
+                resolvedDefinitions);
     }
 
     private static void addUnique(List<String> list, String value) {

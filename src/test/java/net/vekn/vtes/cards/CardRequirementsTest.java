@@ -1,0 +1,339 @@
+package net.vekn.vtes.cards;
+
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import net.vekn.vtes.Environment;
+import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.utils.EntityUtils;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.GameView;
+import net.vekn.vtes.views.MinionView;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.Views;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class CardRequirementsTest {
+
+    private Game game;
+    private GameView gameView;
+    private PlayerView player1;
+    private PlayerView player2;
+    private MinionView caineVampire;
+    private MinionView camarillaPrince;
+    private View imbuedView;
+    private View allyView;
+
+    @BeforeEach
+    void setUp() {
+        Card caineCard = CardBuilder.create("v_caine")
+                .name("Aríete (G6)")
+                .type("Vampire")
+                .clan("Tzimisce")
+                .capacity(8)
+                .group(6)
+                .sect(Sect.SABBAT)
+                .title(Title.BISHOP)
+                .path("Caine")
+                .disciplines("ANI CEL PRO tha")
+                .build();
+
+        Card princeCard = CardBuilder.create("v_prince")
+                .name("Anneke (G1)")
+                .type("Vampire")
+                .clan("Toreador")
+                .capacity(10)
+                .group(1)
+                .sect(Sect.CAMARILLA)
+                .title(Title.PRINCE)
+                .disciplines("dom AUS CEL PRE")
+                .build();
+
+        Card imbuedCard = CardBuilder.create("i_martyr")
+                .name("Anna Suljic")
+                .type("Imbued")
+                .clan("Martyr")
+                .capacity(6)
+                .group(4)
+                .disciplines("mar red viz")
+                .build();
+
+        Card allyCard = CardBuilder.create("a_carlton")
+                .name("Carlton Van Wyk")
+                .type("Ally")
+                .poolCost(2)
+                .build();
+
+        Cards repo = new CardsRepository(Map.of(
+                caineCard.id(), caineCard,
+                princeCard.id(), princeCard,
+                imbuedCard.id(), imbuedCard,
+                allyCard.id(), allyCard));
+        Environment env = Environment.builder()
+                .cards(repo)
+                .views(Views.instance())
+                .build();
+
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity p2 = EntityUtils.player("Bob", gameId);
+
+        UUID v1Id = UUID.randomUUID();
+        Entity v1 = Entity.builder()
+                .id(v1Id)
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, p1.id().toString())
+                .attribute(Attributes.CONTROLLER, p1.id().toString())
+                .attribute(Attributes.CARD_ID, "v_caine")
+                .attribute(Attributes.REGION, Region.READY.name())
+                .attribute(Attributes.BLOOD, "5")
+                .attribute(Attributes.LOCKED, "false")
+                .attribute("blackHand", "true")
+                .attribute("infernal", "true")
+                .build();
+
+        UUID v2Id = UUID.randomUUID();
+        Entity v2 = Entity.builder()
+                .id(v2Id)
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, p1.id().toString())
+                .attribute(Attributes.CONTROLLER, p1.id().toString())
+                .attribute(Attributes.CARD_ID, "v_prince")
+                .attribute(Attributes.REGION, Region.READY.name())
+                .attribute(Attributes.BLOOD, "4")
+                .attribute(Attributes.LOCKED, "true")
+                .attribute("seraph", "true")
+                .attribute("redList", "true")
+                .attribute("sterile", "true")
+                .build();
+
+        UUID imbId = UUID.randomUUID();
+        Entity imb = Entity.builder()
+                .id(imbId)
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, p2.id().toString())
+                .attribute(Attributes.CONTROLLER, p2.id().toString())
+                .attribute(Attributes.CARD_ID, "i_martyr")
+                .attribute(Attributes.REGION, Region.READY.name())
+                .attribute("conviction", "2")
+                .attribute(Attributes.LOCKED, "false")
+                .build();
+
+        UUID allyId = UUID.randomUUID();
+        Entity ally = Entity.builder()
+                .id(allyId)
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, p2.id().toString())
+                .attribute(Attributes.CONTROLLER, p2.id().toString())
+                .attribute(Attributes.CARD_ID, "a_carlton")
+                .attribute(Card.TYPE, "Ally")
+                .attribute(Attributes.REGION, Region.READY.name())
+                .attribute(Attributes.BLOOD, "1")
+                .attribute(Attributes.LOCKED, "false")
+                .build();
+
+        game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(p2)
+                .entity(v1)
+                .entity(v2)
+                .entity(imb)
+                .entity(ally)
+                .build();
+
+        game.queue().push(Events.gameInit());
+        game.handleEvent();
+
+        gameView = game.getView(gameId, GameView.class);
+        player1 = game.getView(p1.id(), PlayerView.class);
+        player2 = game.getView(p2.id(), PlayerView.class);
+        player1.set(Attributes.POOL, 12);
+        player2.set(Attributes.POOL, 3);
+        caineVampire = game.getView(v1Id, MinionView.class);
+        camarillaPrince = game.getView(v2Id, MinionView.class);
+        imbuedView = game.getView(imbId);
+        allyView = game.getView(allyId);
+    }
+
+    @Test
+    void shouldCheckCombinatorsAndEntityTypes() {
+        assertThat(CardRequirements.allOf(CardRequirements.isVampire(), CardRequirements.hasSect(Sect.SABBAT))
+                .test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.allOf(CardRequirements.isVampire(), CardRequirements.hasSect(Sect.CAMARILLA))
+                .test(game, caineVampire)).isFalse();
+
+        assertThat(CardRequirements.anyOf(CardRequirements.isImbued(), CardRequirements.isAlly())
+                .test(game, allyView)).isTrue();
+        assertThat(CardRequirements.anyOf(CardRequirements.isImbued(), CardRequirements.isAlly())
+                .test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.not(CardRequirements.isRedList()).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.not(CardRequirements.isRedList()).test(game, camarillaPrince)).isFalse();
+
+        assertThat(CardRequirements.isPlayer().test(game, player1)).isTrue();
+        assertThat(CardRequirements.isPlayer().test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.isPlayer().test(game, null)).isFalse();
+
+        assertThat(CardRequirements.isMinion().test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.isMinion().test(game, imbuedView)).isTrue();
+        assertThat(CardRequirements.isMinion().test(game, allyView)).isTrue();
+        assertThat(CardRequirements.isMinion().test(game, player1)).isFalse();
+
+        assertThat(CardRequirements.isCrypt().test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.isCrypt().test(game, imbuedView)).isTrue();
+        assertThat(CardRequirements.isCrypt().test(game, allyView)).isFalse();
+
+        assertThat(CardRequirements.isVampire().test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.isVampire().test(game, imbuedView)).isFalse();
+        assertThat(CardRequirements.isImbued().test(game, imbuedView)).isTrue();
+        assertThat(CardRequirements.isImbued().test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.isAlly().test(game, allyView)).isTrue();
+        assertThat(CardRequirements.isAlly().test(game, caineVampire)).isFalse();
+    }
+
+    @Test
+    void shouldCheckControlsMinionMatching() {
+        assertThat(CardRequirements.controlsMinionMatching(CardRequirements.hasClan("Toreador"))
+                .test(game, player1)).isTrue();
+        assertThat(CardRequirements.controlsMinionMatching(CardRequirements.hasClan("Toreador"))
+                .test(game, player2)).isFalse();
+        assertThat(CardRequirements.controlsMinionMatching(CardRequirements.hasClan("Toreador"))
+                .test(game, caineVampire)).isFalse();
+
+        assertThat(CardRequirements.controlsMinionsMatching(2,
+                CardRequirements.allOf(CardRequirements.isReady(), CardRequirements.isVampire()))
+                .test(game, player1)).isTrue();
+        assertThat(CardRequirements.controlsMinionsMatching(3,
+                CardRequirements.allOf(CardRequirements.isReady(), CardRequirements.isVampire()))
+                .test(game, player1)).isFalse();
+        assertThat(CardRequirements.controlsMinionsMatching(0, CardRequirements.hasClan("Nobody"))
+                .test(game, player1)).isTrue();
+    }
+
+    @Test
+    void shouldCheckDisciplinesClanPathSectTitleAndCapacity() {
+        assertThat(CardRequirements.hasDiscipline("ani").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasDiscipline(Disciplines.BLOOD_SORCERY).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasSuperiorDiscipline("ANI").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasSuperiorDiscipline("tha").test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.hasAnyDiscipline("obf", "pro").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasAnySuperiorDiscipline("obf", "PRO").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasAnySuperiorDiscipline("obf", "tha").test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.hasAllDisciplines("ani", "CEL", "tha").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasAllDisciplines("ani", "dom").test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.hasAllSuperiorDisciplines("ANI", "CEL").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasAllSuperiorDisciplines("ANI", "tha").test(game, caineVampire)).isFalse();
+
+        assertThat(CardRequirements.hasClan("Tzimisce").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasAnyClan("Gangrel", "Tzimisce").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasNotClan("Caitiff").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasNotClan("Tzimisce").test(game, caineVampire)).isFalse();
+
+        assertThat(CardRequirements.hasPath("Caine").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasPath("Caine").test(game, camarillaPrince)).isFalse();
+        assertThat(CardRequirements.hasAnyPath("Cathari", "Caine").test(game, caineVampire)).isTrue();
+
+        assertThat(CardRequirements.hasSect(Sect.SABBAT).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasAnySect(Sect.ANARCH, Sect.SABBAT).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasNotSect(Sect.CAMARILLA).test(game, caineVampire)).isTrue();
+
+        assertThat(CardRequirements.hasTitle(Title.BISHOP).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasAnyTitle(Title.PRINCE, Title.BISHOP).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.isTitled().test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.isNonTitled().test(game, imbuedView)).isTrue();
+        assertThat(CardRequirements.isNonTitled().test(game, caineVampire)).isFalse();
+
+        assertThat(CardRequirements.hasMinCapacity(8).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasMinCapacity(9).test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.hasMaxCapacity(8).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasMaxCapacity(7).test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.hasMaxCapacity(5).test(game, allyView)).isFalse();
+    }
+
+    @Test
+    void shouldCheckTraitsPhasesStatesAndCosts() {
+        assertThat(CardRequirements.isBlackHand().test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.isInfernal().test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.isSeraph().test(game, camarillaPrince)).isTrue();
+        assertThat(CardRequirements.isRedList().test(game, camarillaPrince)).isTrue();
+        assertThat(CardRequirements.isNonSterile().test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.isNonSterile().test(game, camarillaPrince)).isFalse();
+
+        gameView.setPhase(Phase.MINION);
+        gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
+        assertThat(CardRequirements.inPhase(Phase.MINION).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.inAnyPhase(Phase.MASTER, Phase.MINION).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.inPhase(Phase.MASTER).test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.inWindow(GameWindow.MINION_PHASE_ACTION).test(game, caineVampire)).isTrue();
+
+        assertThat(CardRequirements.inRegion(Region.READY).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.isReady().test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.isReadyAndUnlocked().test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.isUnlocked().test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.isLocked().test(game, camarillaPrince)).isTrue();
+        assertThat(CardRequirements.isReadyAndUnlocked().test(game, camarillaPrince)).isFalse();
+
+        caineVampire.set(Attributes.REGION, Region.TORPOR);
+        assertThat(CardRequirements.isInTorpor().test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.isReady().test(game, caineVampire)).isFalse();
+        caineVampire.set(Attributes.CONTESTED, true);
+        assertThat(CardRequirements.isInTorpor().test(game, caineVampire)).isFalse();
+
+        caineVampire.set(Attributes.REGION, Region.READY);
+        caineVampire.set(Attributes.CONTESTED, false);
+
+        assertThat(CardRequirements.canPayBlood(5).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.canPayBlood(6).test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.canPayPool(10).test(game, player1)).isTrue();
+        assertThat(CardRequirements.canPayPool(10).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.canPayPool(5).test(game, player2)).isFalse();
+        assertThat(CardRequirements.canPayConviction(2).test(game, imbuedView)).isTrue();
+        assertThat(CardRequirements.canPayConviction(3).test(game, imbuedView)).isFalse();
+    }
+
+    @Test
+    void shouldSupportPathAndGameActionDefinitionAssignableUsableChaining() {
+        GameActionDefinition defaultDef = GameActionDefinitionBuilder.create("ga_default").name("Default").build();
+        assertThat(defaultDef.isAssignable(game, caineVampire)).isTrue();
+        assertThat(defaultDef.isUsable(game, caineVampire)).isTrue();
+
+        Card chainedCard = CardBuilder.create("c_chained")
+                .name("Chained")
+                .path("Cathari")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(CardRequirements.isVampire())
+                        .assignable(v -> "Tzimisce".equals(v.value(Attributes.CLAN).value()))
+                        .usable(CardRequirements.isReady())
+                        .usable(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 5))
+                .build();
+
+        assertThat(chainedCard.get(Card.PATH)).isEqualTo("Cathari");
+        assertThat(chainedCard.definedGameActions()).hasSize(1);
+        GameActionDefinition def = chainedCard.definedGameActions().getFirst();
+        assertThat(def.id()).isEqualTo("c_chained");
+        assertThat(def.name()).isEqualTo("Chained");
+        assertThat(def.isAssignable(game, caineVampire)).isTrue();
+        assertThat(def.isAssignable(game, camarillaPrince)).isFalse();
+        assertThat(def.isUsable(game, caineVampire)).isTrue();
+        assertThat(def.isUsable(game, camarillaPrince)).isFalse();
+    }
+}

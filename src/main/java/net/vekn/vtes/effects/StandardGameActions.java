@@ -1,11 +1,14 @@
 package net.vekn.vtes.effects;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiPredicate;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.cards.Card;
-import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.cards.Cards;
+import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.EntityException;
@@ -14,6 +17,16 @@ import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
+
+import static net.vekn.vtes.cards.CardRequirements.allOf;
+import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
+import static net.vekn.vtes.cards.CardRequirements.canPayPool;
+import static net.vekn.vtes.cards.CardRequirements.inPhase;
+import static net.vekn.vtes.cards.CardRequirements.inRegion;
+import static net.vekn.vtes.cards.CardRequirements.isCrypt;
+import static net.vekn.vtes.cards.CardRequirements.isPlayer;
+import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
+import static net.vekn.vtes.cards.CardRequirements.isVampire;
 
 /**
  * Factory and registry of standard game actions defined by the VTES rules engine.
@@ -60,35 +73,17 @@ public final class StandardGameActions {
      */
     public static final String DIABLERIE = "standard_diablerie";
 
+    private static final BiPredicate<Game, View> READY_MINION_ACTION = allOf(
+            inPhase(Phase.MINION),
+            isReadyAndUnlocked());
+
     private StandardGameActions() {
     }
 
-    private static boolean isCryptSubject(View subject) {
-        if (subject == null) {
-            return false;
-        }
-        return subject.optionalCard()
-                .map(Card::isCrypt)
-                .orElse(subject.type() == EntityType.UNCONTROLLED || subject.type() == EntityType.MINION);
-    }
-
-    private static boolean isVampireSubject(View subject) {
-        if (subject == null) {
-            return false;
-        }
-        return subject.optionalCard()
-                .map(Card::isVampire)
-                .orElse(subject.type() == EntityType.MINION);
-    }
-
-    private static boolean isReadyUnlockedMinionInMinionPhase(Game game, View subject) {
-        if (game == null || game.view().phase() != Phase.MINION) {
-            return false;
-        }
-        return subject != null
-                && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && !subject.isContested()
-                && !subject.optionalBoolean(Attributes.LOCKED, false);
+    private static BiPredicate<Game, View> hasTransfers(int minTransfers) {
+        return (game, subject) -> subject != null
+                && subject.optionalId(Attributes.CONTROLLER).isPresent()
+                && subject.controller().as(PlayerView.class).transfers() >= minTransfers;
     }
 
     /**
@@ -100,8 +95,8 @@ public final class StandardGameActions {
         return GameActionDefinitionBuilder.create(DRAW_CARD)
                 .name("Draw Card")
                 .use()
-                .assignable((game, subject) -> subject != null && subject.type() == EntityType.PLAYER)
-                .usable((game, subject) -> subject != null && subject.type() == EntityType.PLAYER)
+                .assignable(isPlayer())
+                .usable(isPlayer())
                 .evaluate((game, actionView) -> {
                     PlayerView player = actionView.controller().as(PlayerView.class);
                     player.drawCard();
@@ -129,17 +124,12 @@ public final class StandardGameActions {
                     int transfersCost = amount;
                     return player.transfers() >= transfersCost && player.pool() >= amount;
                 })
-                .assignable((game, subject) -> isCryptSubject(subject))
-                .usable((game, subject) -> {
-                    if (game == null || game.view().phase() != Phase.INFLUENCE) {
-                        return false;
-                    }
-                    if (subject == null || subject.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED) {
-                        return false;
-                    }
-                    PlayerView player = subject.controller().as(PlayerView.class);
-                    return player.transfers() >= 1 && player.pool() >= 1;
-                })
+                .assignable(isCrypt())
+                .usable(allOf(
+                        inPhase(Phase.INFLUENCE),
+                        inRegion(Region.UNCONTROLLED),
+                        canPayPool(1),
+                        hasTransfers(1)))
                 .evaluate((game, actionView) -> {
                     View card = actionView.subject()
                             .orElseThrow(() -> new EntityException(game.id(), actionView.id(), "Subject is missing for influenceTo action"));
@@ -187,18 +177,12 @@ public final class StandardGameActions {
                     int currentBlood = card.optionalInteger(Attributes.BLOOD, 0);
                     return currentBlood >= amount;
                 })
-                .assignable((game, subject) -> isCryptSubject(subject))
-                .usable((game, subject) -> {
-                    if (game == null || game.view().phase() != Phase.INFLUENCE) {
-                        return false;
-                    }
-                    if (subject == null || subject.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED) {
-                        return false;
-                    }
-                    PlayerView player = subject.controller().as(PlayerView.class);
-                    int currentBlood = subject.optionalInteger(Attributes.BLOOD, 0);
-                    return player.transfers() >= 2 && currentBlood >= 1;
-                })
+                .assignable(isCrypt())
+                .usable(allOf(
+                        inPhase(Phase.INFLUENCE),
+                        inRegion(Region.UNCONTROLLED),
+                        canPayBlood(1),
+                        hasTransfers(2)))
                 .evaluate((game, actionView) -> {
                     View card = actionView.subject()
                             .orElseThrow(() -> new EntityException(game.id(), actionView.id(), "Subject is missing for influenceFrom action"));
@@ -229,18 +213,14 @@ public final class StandardGameActions {
         return GameActionDefinitionBuilder.create(INFLUENCE_OUT)
                 .name("Influence Out")
                 .use()
-                .assignable((game, subject) -> isCryptSubject(subject))
-                .usable((game, subject) -> {
-                    if (game == null || game.view().phase() != Phase.INFLUENCE) {
-                        return false;
-                    }
-                    if (subject == null || subject.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED) {
-                        return false;
-                    }
-                    int blood = subject.optionalInteger(Attributes.BLOOD, 0);
-                    int capacity = subject.optionalInteger(Attributes.CAPACITY, 0);
-                    return capacity > 0 && blood >= capacity;
-                })
+                .assignable(isCrypt())
+                .usable(allOf(
+                        inPhase(Phase.INFLUENCE),
+                        inRegion(Region.UNCONTROLLED),
+                        (game, subject) -> {
+                            int capacity = subject.optionalInteger(Attributes.CAPACITY, 0);
+                            return capacity > 0 && canPayBlood(capacity).test(game, subject);
+                        }))
                 .evaluate((game, actionView) -> {
                     View card = actionView.subject()
                             .orElseThrow(() -> new EntityException(game.id(), actionView.id(), "Subject is missing for influenceOut action"));
@@ -272,8 +252,8 @@ public final class StandardGameActions {
         return GameActionDefinitionBuilder.create(BLEED)
                 .name("Bleed")
                 .action()
-                .assignable((game, subject) -> isCryptSubject(subject))
-                .usable(StandardGameActions::isReadyUnlockedMinionInMinionPhase)
+                .assignable(isCrypt())
+                .usable(READY_MINION_ACTION)
                 .build();
     }
 
@@ -286,8 +266,8 @@ public final class StandardGameActions {
         return GameActionDefinitionBuilder.create(HUNT)
                 .name("Hunt")
                 .action()
-                .assignable((game, subject) -> isVampireSubject(subject))
-                .usable(StandardGameActions::isReadyUnlockedMinionInMinionPhase)
+                .assignable(isVampire())
+                .usable(READY_MINION_ACTION)
                 .build();
     }
 
@@ -300,8 +280,8 @@ public final class StandardGameActions {
         return GameActionDefinitionBuilder.create(RESCUE)
                 .name("Rescue")
                 .action()
-                .assignable((game, subject) -> isVampireSubject(subject))
-                .usable(StandardGameActions::isReadyUnlockedMinionInMinionPhase)
+                .assignable(isVampire())
+                .usable(READY_MINION_ACTION)
                 .build();
     }
 
@@ -314,18 +294,31 @@ public final class StandardGameActions {
         return GameActionDefinitionBuilder.create(DIABLERIE)
                 .name("Diablerie")
                 .action()
-                .assignable((game, subject) -> isVampireSubject(subject))
-                .usable(StandardGameActions::isReadyUnlockedMinionInMinionPhase)
+                .assignable(isVampire())
+                .usable(READY_MINION_ACTION)
                 .build();
     }
 
     /**
-     * Creates a {@link GameActionDefinitions} registry populated with standard game actions.
+     * Creates a {@link GameActionDefinitions} registry populated with standard game actions
+     * and all game actions defined on standard cards.
      *
      * @return the initialized standard game actions repository
      */
     public static GameActionDefinitions create() {
-        return new GameActionDefinitionsRepository(List.of(
+        return create(StandardCards.create());
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitions} registry populated with standard game actions
+     * and all game actions defined by the cards in {@code cards}.
+     *
+     * @param cards card repository whose card-level action definitions are included, must not be null
+     * @return the initialized game actions repository
+     */
+    public static GameActionDefinitions create(Cards cards) {
+        Objects.requireNonNull(cards, "Cards is null");
+        List<GameActionDefinition> definitions = new ArrayList<>(List.of(
                 drawCard(),
                 influenceTo(),
                 influenceFrom(),
@@ -334,5 +327,7 @@ public final class StandardGameActions {
                 hunt(),
                 rescue(),
                 diablerie()));
+        definitions.addAll(cards.gameActionDefinitions());
+        return new GameActionDefinitionsRepository(definitions);
     }
 }

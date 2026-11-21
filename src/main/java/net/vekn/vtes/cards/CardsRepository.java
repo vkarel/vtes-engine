@@ -1,7 +1,10 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+
+import net.vekn.vtes.effects.GameActionDefinition;
 
 /**
  * In-memory repository implementing {@link Cards} backed by a map.
@@ -24,5 +27,12 @@ public class CardsRepository implements Cards {
             return cards.get(id);
         }
         throw new NoSuchElementException(String.format("Card '" + id + "' not defined"));
+    }
+
+    @Override
+    public List<GameActionDefinition> gameActionDefinitions() {
+        return cards.values().stream()
+                .flatMap(card -> card.definedGameActions().stream())
+                .toList();
     }
 }

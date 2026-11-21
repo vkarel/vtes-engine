@@ -50,6 +50,24 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Returns the configured action identifier, or {@code null} if not yet set.
+     *
+     * @return the action identifier or {@code null}
+     */
+    public String id() {
+        return id;
+    }
+
+    /**
+     * Returns the configured human-readable action name, or {@code null} if not yet set.
+     *
+     * @return the action name or {@code null}
+     */
+    public String name() {
+        return name;
+    }
+
+    /**
      * Sets the identifier of the action.
      *
      * @param id the action identifier
@@ -271,51 +289,55 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures the assignment eligibility predicate checking whether this action
-     * can be assigned to a subject view.
+     * Configures or combines the assignment eligibility predicate checking whether
+     * this action can be assigned to a subject view.
      *
      * @param assignability the predicate checking assignment eligibility, must not be null
      * @return this builder
      */
     public GameActionDefinitionBuilder assignable(BiPredicate<Game, View> assignability) {
-        this.assignability = Objects.requireNonNull(assignability, "Assignability is null");
+        Objects.requireNonNull(assignability, "Assignability is null");
+        this.assignability = this.assignability == null
+                ? assignability
+                : this.assignability.and(assignability);
         return this;
     }
 
     /**
-     * Configures the assignment eligibility predicate based solely on the subject view.
+     * Configures or combines the assignment eligibility predicate based solely on the subject view.
      *
      * @param assignability the predicate checking subject eligibility, must not be null
      * @return this builder
      */
     public GameActionDefinitionBuilder assignable(Predicate<View> assignability) {
         Objects.requireNonNull(assignability, "Assignability is null");
-        this.assignability = (game, subject) -> assignability.test(subject);
-        return this;
+        return assignable((game, subject) -> assignability.test(subject));
     }
 
     /**
-     * Configures the usability predicate checking whether this action can be used in
-     * the current game state.
+     * Configures or combines the usability predicate checking whether this action can
+     * be used in the current game state.
      *
      * @param usability the predicate checking current usability, must not be null
      * @return this builder
      */
     public GameActionDefinitionBuilder usable(BiPredicate<Game, View> usability) {
-        this.usability = Objects.requireNonNull(usability, "Usability is null");
+        Objects.requireNonNull(usability, "Usability is null");
+        this.usability = this.usability == null
+                ? usability
+                : this.usability.and(usability);
         return this;
     }
 
     /**
-     * Configures the usability predicate based solely on the subject view.
+     * Configures or combines the usability predicate based solely on the subject view.
      *
      * @param usability the predicate checking current subject usability, must not be null
      * @return this builder
      */
     public GameActionDefinitionBuilder usable(Predicate<View> usability) {
         Objects.requireNonNull(usability, "Usability is null");
-        this.usability = (game, subject) -> usability.test(subject);
-        return this;
+        return usable((game, subject) -> usability.test(subject));
     }
 
     /**
