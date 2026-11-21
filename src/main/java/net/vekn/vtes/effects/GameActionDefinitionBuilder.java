@@ -24,7 +24,8 @@ public class GameActionDefinitionBuilder {
     private GameActionType type = GameActionType.ACTION;
     private final List<GameActionArgument> arguments = new ArrayList<>();
     private BiConsumer<Game, GameActionView> evaluator = (game, actionView) -> {};
-    private BiPredicate<Game, View> applicability;
+    private BiPredicate<Game, View> assignability;
+    private BiPredicate<Game, View> usability;
 
     private GameActionDefinitionBuilder() {
     }
@@ -270,13 +271,50 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures an applicability predicate for this action based on game state and subject.
+     * Configures the assignment eligibility predicate checking whether this action
+     * can be assigned to a subject view.
      *
-     * @param applicability the predicate checking applicability
+     * @param assignability the predicate checking assignment eligibility, must not be null
      * @return this builder
      */
-    public GameActionDefinitionBuilder applicable(BiPredicate<Game, View> applicability) {
-        this.applicability = Objects.requireNonNull(applicability, "Applicability is null");
+    public GameActionDefinitionBuilder assignable(BiPredicate<Game, View> assignability) {
+        this.assignability = Objects.requireNonNull(assignability, "Assignability is null");
+        return this;
+    }
+
+    /**
+     * Configures the assignment eligibility predicate based solely on the subject view.
+     *
+     * @param assignability the predicate checking subject eligibility, must not be null
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder assignable(Predicate<View> assignability) {
+        Objects.requireNonNull(assignability, "Assignability is null");
+        this.assignability = (game, subject) -> assignability.test(subject);
+        return this;
+    }
+
+    /**
+     * Configures the usability predicate checking whether this action can be used in
+     * the current game state.
+     *
+     * @param usability the predicate checking current usability, must not be null
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder usable(BiPredicate<Game, View> usability) {
+        this.usability = Objects.requireNonNull(usability, "Usability is null");
+        return this;
+    }
+
+    /**
+     * Configures the usability predicate based solely on the subject view.
+     *
+     * @param usability the predicate checking current subject usability, must not be null
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder usable(Predicate<View> usability) {
+        Objects.requireNonNull(usability, "Usability is null");
+        this.usability = (game, subject) -> usability.test(subject);
         return this;
     }
 
@@ -319,7 +357,8 @@ public class GameActionDefinitionBuilder {
         // final GameWindow actionWindow = this.window;
         final List<GameActionArgument> actionArgs = List.copyOf(this.arguments);
         final BiConsumer<Game, GameActionView> actionEvaluator = this.evaluator;
-        final BiPredicate<Game, View> actionApplicability = this.applicability;
+        final BiPredicate<Game, View> actionAssignability = this.assignability;
+        final BiPredicate<Game, View> actionUsability = this.usability;
 
         return new GameActionDefinition() {
             @Override
@@ -343,9 +382,17 @@ public class GameActionDefinitionBuilder {
             }
 
             @Override
-            public boolean isApplicable(Game game, View subject) {
-                if (actionApplicability != null) {
-                    return actionApplicability.test(game, subject);
+            public boolean isAssignable(Game game, View subject) {
+                if (actionAssignability != null) {
+                    return actionAssignability.test(game, subject);
+                }
+                return true;
+            }
+
+            @Override
+            public boolean isUsable(Game game, View subject) {
+                if (actionUsability != null) {
+                    return actionUsability.test(game, subject);
                 }
                 return true;
             }

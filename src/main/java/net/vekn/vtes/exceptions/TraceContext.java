@@ -37,7 +37,7 @@ public final class TraceContext {
      * @param methodName    the executing method name
      */
     protected TraceContext(TextFormatter textFormatter, Object instance, String methodName) {
-        this.textFormatter = textFormatter;
+        this.textFormatter = textFormatter != null ? textFormatter : TextFormatter.builder().build();
         this.arguments = new ArrayList<>();
 
         Builder builder = Entity.builder()
@@ -45,7 +45,7 @@ public final class TraceContext {
                 .attribute("method", methodName)
                 .attribute("class", instance.getClass().getSimpleName())
                 .attribute("fullClass", instance.getClass().getName());
-        if (instance instanceof GameProvider gameProvider) {
+        if (instance instanceof GameProvider gameProvider && gameProvider.game() != null) {
             builder.attribute("game", gameProvider.game().id());
         }
         if (instance instanceof IdProvider idProvider) {
@@ -67,7 +67,8 @@ public final class TraceContext {
      * @param methodName   the executing method name
      */
     protected TraceContext(GameProvider gameProvider, String methodName) {
-        this(gameProvider.game().textFormatter(), gameProvider, methodName);
+        this(gameProvider != null && gameProvider.game() != null ? gameProvider.game().textFormatter() : null,
+                gameProvider, methodName);
     }
 
     /**
@@ -117,7 +118,8 @@ public final class TraceContext {
     }
 
     /**
-     * Asserts that a value is non-null, throwing an {@link EngineInvalidArgument}
+     * Asserts that a value is non-null, throwing an
+     * {@link EngineInvalidArgumentException}
      * if null.
      *
      * @param value   the value to check
@@ -133,7 +135,8 @@ public final class TraceContext {
     }
 
     /**
-     * Asserts that a condition is true, throwing an {@link EngineInvalidArgument}
+     * Asserts that a condition is true, throwing an
+     * {@link EngineInvalidArgumentException}
      * if false.
      *
      * @param predicate the condition supplier
@@ -196,22 +199,24 @@ public final class TraceContext {
     }
 
     /**
-     * Creates a new builder for constructing an {@link EngineInvalidArgument}.
+     * Creates a new builder for constructing an
+     * {@link EngineInvalidArgumentException}.
      *
      * @return an exception builder
      */
-    public EngineInvalidArgument.Builder invalidArgument() {
-        return exception(EngineInvalidArgument::builder);
+    public EngineInvalidArgumentException.Builder invalidArgument() {
+        return exception(EngineInvalidArgumentException::builder);
     }
 
     /**
-     * Creates a new builder for constructing an {@link EngineInvalidArgument} with
+     * Creates a new builder for constructing an
+     * {@link EngineInvalidArgumentException} with
      * a formatted message.
      *
      * @param message the error message template
      * @return an exception builder
      */
-    public EngineInvalidArgument.Builder invalidArgument(String message) {
+    public EngineInvalidArgumentException.Builder invalidArgument(String message) {
         return invalidArgument().message(format(PREFIX + message));
     }
 

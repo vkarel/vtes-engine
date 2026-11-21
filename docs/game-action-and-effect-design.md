@@ -195,3 +195,37 @@ Update `GameActionView` to evaluate active arguments sequentially and await argu
 - Validate incoming argument names against `currentArgument().name()`.
 - Emit `GameActionArgumentEvent` upon argument resolution and transition to `READY` once all arguments are satisfied.
 - Update and expand test suites (`GameActionDefinitionTest`, `GameActionStateMachineTest`, `BasicGameActionsTest`, `ProvideGameActionArgumentTest`) to verify end-to-end argument evaluation and execution.
+
+---
+
+# Game Action Assignment, Usability, and View Lifecycle
+
+### Two-Phase Applicability Model (`isAssignable` vs `isUsable`)
+`GameActionDefinition` splits `isApplicable(Game, View)` into two orthogonal checks so that views can track potential abilities independently from transient turn-window/state availability:
+
+1. **`isAssignable(Game game, View subject)`**:
+   - Evaluates whether `subject` is structurally eligible to hold this action (now or eventually).
+   - Evaluated during `View` construction, region entry, attachment/detachment, attribute/effect mutations, and `reconcile()`.
+   - Checks static/semi-static characteristics: card/entity type (`isCrypt()`, `isVampire()`, `isImbued()`, `PLAYER`), clan, sect, title, capacity thresholds, discipline presence, and faction traits.
+2. **`isUsable(Game game, View subject)`**:
+   - Evaluates whether an already-assigned action on `subject` can legally be initiated in the current game state.
+   - Evaluated dynamically when querying `View.usableGameActions()` or validating action execution.
+   - Checks transient game state: current `Phase` / `GameWindow`, subject `Region` (`UNCONTROLLED`, `READY`, `TORPOR`), locked/contested flags, and resource costs (transfers, pool, blood, conviction).
+
+### Self Actions vs. Provided Actions (`GameActionProvider` & `GameActionMap`)
+- **Self Actions (`gameActionIds()` / `gameActions(Game)`)**:
+  - Assigned to the card's own `View` (`providerId = view.id()`).
+  - Crypt cards (`isCrypt()`) automatically register `INFLUENCE_TO`, `INFLUENCE_FROM`, `INFLUENCE_OUT`, and `BLEED`.
+  - Vampire cards (`isVampire()`) additionally register `HUNT`, `RESCUE`, and `DIABLERIE`.
+- **Provided Actions (`providedGameActionIds()` / `providedGameActions(Game)`)**:
+  - Cards in play (`isInPlay() && !isContested()`) can assign actions to target permanents satisfying `isAssignable`:
+    - **Attached cards** assign to their host permanent (`attachedTo()`), if the host is in play and not contested.
+    - **Unattached in-play cards** assign to all other in-play, uncontested permanents satisfying `isAssignable`.
+- **`GameActionMap`**:
+  - Each `View` manages its assigned actions in a `GameActionMap` keyed by `(UUID providerId, String gameActionId)`.
+  - Keying by `providerId` ensures deterministic cleanup (`removeByProvider(providerId)`): burning (`ASH_HEAP`), removing (`REMOVED` / `Game.removeEntity`), contesting (`contest()`), or detaching (`detachView`) a provider immediately revokes only the actions it provided without disturbing other providers or making `reconcile()` order-dependent.
+
+### Control Flow & Lifecycle Synchronization
+- **Initialization**: `View` constructor resolves self-actions from `optionalCard()` and assigns those passing `isAssignable`. `Game` constructor refreshes in-play provided actions once all views are registered (without invoking `GameActionView.reconcile()` prematurely).
+- **Entering Play / Attachment / Reconcile**: Moving into an in-play region, calling `attachView`, modifying attributes/attribute effects, or calling `reconcile()` pushes provided actions to qualifying targets and pulls provided actions from attached and global in-play providers.
+- **Leaving Play / Detachment / Removal**: Moving to a non-play region, calling `contest()`, calling `detachView`, or calling `Game.removeEntity(UUID)` revokes all actions keyed by the leaving provider's UUID across affected views.

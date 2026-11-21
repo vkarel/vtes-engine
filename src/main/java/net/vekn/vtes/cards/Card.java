@@ -82,6 +82,24 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     }
 
     /**
+     * Checks if this card is a Vampire crypt card.
+     *
+     * @return {@code true} if vampire card, {@code false} otherwise
+     */
+    default boolean isVampire() {
+        return "Vampire".equals(get(TYPE));
+    }
+
+    /**
+     * Checks if this card is an Imbued crypt card.
+     *
+     * @return {@code true} if imbued card, {@code false} otherwise
+     */
+    default boolean isImbued() {
+        return "Imbued".equals(get(TYPE));
+    }
+
+    /**
      * Checks whether this card is unique in play.
      *
      * @return {@code true} if unique, {@code false} otherwise

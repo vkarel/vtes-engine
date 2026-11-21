@@ -23,7 +23,7 @@ import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.exceptions.EngineInvalidArgument;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 
@@ -133,8 +133,7 @@ class ViewAttributeEffectsTest {
         assertThat(alteredCapacity.description()).containsExactly(
                 "Base from card Adrianne (G1)",
                 "+1 from Blood Doll",
-                "+2 from Discipline Master"
-        );
+                "+2 from Discipline Master");
     }
 
     @Test
@@ -186,10 +185,10 @@ class ViewAttributeEffectsTest {
         MinionView minion = createMinion();
 
         assertThatThrownBy(() -> minion.addAttributeEffect(null))
-                .isInstanceOf(EngineInvalidArgument.class);
+                .isInstanceOf(EngineInvalidArgumentException.class);
 
         assertThatThrownBy(() -> minion.value(null))
-                .isInstanceOf(EngineInvalidArgument.class);
+                .isInstanceOf(EngineInvalidArgumentException.class);
     }
 
     @Test
@@ -199,14 +198,14 @@ class ViewAttributeEffectsTest {
         assertThat(initialSect.value()).isEqualTo(Sect.CAMARILLA);
         assertThat(initialSect.description()).containsExactly("Base from card Adrianne (G1)");
 
-        minion.addAttributeEffect(EnumAttributeEffect.set(Attributes.SECT, Sect.ANARCH, "Became Anarch via The Red Sign"));
+        minion.addAttributeEffect(
+                EnumAttributeEffect.set(Attributes.SECT, Sect.ANARCH, "Became Anarch via The Red Sign"));
 
         Value<Sect> alteredSect = minion.enumValue(Attributes.SECT, Sect.class);
         assertThat(alteredSect.value()).isEqualTo(Sect.ANARCH);
         assertThat(alteredSect.description()).containsExactly(
                 "Base from card Adrianne (G1)",
-                "Became Anarch via The Red Sign"
-        );
+                "Became Anarch via The Red Sign");
     }
 
     @Test
@@ -221,29 +220,28 @@ class ViewAttributeEffectsTest {
         assertThat(alteredClan.value()).isEqualTo(Clan.BRUJAH);
         assertThat(alteredClan.description()).containsExactly(
                 "Entity attribute",
-                "Turned Brujah"
-        );
+                "Turned Brujah");
     }
 
     @Test
     void shouldAlterDisciplineLevelEnum() {
         MinionView minion = createMinion();
-        Value<DisciplineLevel> initialAuspex = minion.enumValue(Disciplines.AUSPEX, DisciplineLevel.class, DisciplineLevel.NONE);
+        Value<DisciplineLevel> initialAuspex = minion.enumValue(Disciplines.AUSPEX, DisciplineLevel.class,
+                DisciplineLevel.NONE);
         assertThat(initialAuspex.value()).isEqualTo(DisciplineLevel.INFERIOR);
 
         minion.addAttributeEffect(EnumAttributeEffect.of(
                 Disciplines.AUSPEX,
                 DisciplineLevel.class,
                 level -> level != null ? level.addLevel() : DisciplineLevel.INFERIOR,
-                "+1 Auspex level from Auspex Master"
-        ));
+                "+1 Auspex level from Auspex Master"));
 
-        Value<DisciplineLevel> alteredAuspex = minion.enumValue(Disciplines.AUSPEX, DisciplineLevel.class, DisciplineLevel.NONE);
+        Value<DisciplineLevel> alteredAuspex = minion.enumValue(Disciplines.AUSPEX, DisciplineLevel.class,
+                DisciplineLevel.NONE);
         assertThat(alteredAuspex.value()).isEqualTo(DisciplineLevel.SUPERIOR);
         assertThat(alteredAuspex.description()).containsExactly(
                 "Base from card Adrianne (G1)",
-                "+1 Auspex level from Auspex Master"
-        );
+                "+1 Auspex level from Auspex Master");
     }
 
     @Test
@@ -264,7 +262,8 @@ class ViewAttributeEffectsTest {
         MinionView minion = createMinion();
         assertThat(minion.value(Attributes.BLEED_AMOUNT, "1").value()).isEqualTo("1");
 
-        AttributeEffect equipmentEffect = NumericAttributeEffect.delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Camera Phone");
+        AttributeEffect equipmentEffect = NumericAttributeEffect.delta(Attributes.BLEED_AMOUNT, 1,
+                "+1 bleed from Camera Phone");
         CardView equipment = createAttachedCard(minion, "100001", equipmentEffect);
 
         Value<String> alteredBleed = minion.value(Attributes.BLEED_AMOUNT, "1");
@@ -283,9 +282,12 @@ class ViewAttributeEffectsTest {
     void shouldAccumulateEffectsFromMultipleAttachedViewsAndDirectModifiers() {
         MinionView minion = createMinion();
 
-        AttributeEffect directEffect = NumericAttributeEffect.delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Action Modifier");
-        AttributeEffect equipEffect = NumericAttributeEffect.delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Equipment");
-        AttributeEffect retainerEffect = NumericAttributeEffect.delta(Attributes.BLEED_AMOUNT, 2, "+2 bleed from Retainer");
+        AttributeEffect directEffect = NumericAttributeEffect.delta(Attributes.BLEED_AMOUNT, 1,
+                "+1 bleed from Action Modifier");
+        AttributeEffect equipEffect = NumericAttributeEffect.delta(Attributes.BLEED_AMOUNT, 1,
+                "+1 bleed from Equipment");
+        AttributeEffect retainerEffect = NumericAttributeEffect.delta(Attributes.BLEED_AMOUNT, 2,
+                "+2 bleed from Retainer");
 
         minion.addAttributeEffect(directEffect);
         createAttachedCard(minion, "100001", equipEffect);
@@ -297,8 +299,7 @@ class ViewAttributeEffectsTest {
                 "Default value",
                 "+1 bleed from Action Modifier",
                 "+1 bleed from Equipment",
-                "+2 bleed from Retainer"
-        );
+                "+2 bleed from Retainer");
         assertThat(minion.attributeEffects()).containsExactly(directEffect);
         assertThat(minion.allAttributeEffects()).containsExactly(directEffect, equipEffect, retainerEffect);
     }
@@ -320,8 +321,7 @@ class ViewAttributeEffectsTest {
         assertThat(totalBleed.value()).isEqualTo("2");
         assertThat(totalBleed.description()).containsExactly(
                 "Default value",
-                "+1 bleedAmount from Camera Phone"
-        );
+                "+1 bleedAmount from Camera Phone");
         assertThat(minion.allAttributeEffects()).containsExactlyElementsOf(cameraPhone.attributeEffects());
 
         minion.detachView(equip);
@@ -344,8 +344,10 @@ class ViewAttributeEffectsTest {
                 .build();
 
         Game customGame = createGameWithCards(erebusMask, alcoanHarbinger);
-        MinionView toreador = createMinionInGame(customGame, ADRIANNE_ID, b -> b.attribute(Attributes.CLAN, "Toreador"));
-        MinionView harbinger = createMinionInGame(customGame, "200042", b -> b.attribute(Attributes.CLAN, "Harbinger of Skulls"));
+        MinionView toreador = createMinionInGame(customGame, ADRIANNE_ID,
+                b -> b.attribute(Attributes.CLAN, "Toreador"));
+        MinionView harbinger = createMinionInGame(customGame, "200042",
+                b -> b.attribute(Attributes.CLAN, "Harbinger of Skulls"));
 
         CardView mask = createAttachedCardInGame(customGame, toreador, "100657");
         assertThat(toreador.integerValue(Attributes.STEALTH, 0).value()).isEqualTo(0);
@@ -423,7 +425,8 @@ class ViewAttributeEffectsTest {
         customGame.registerEntity(p2);
 
         MinionView minion1 = createMinionInGame(customGame, ADRIANNE_ID, null);
-        MinionView minion2 = createMinionInGame(customGame, ADRIANNE_ID, b -> b.attribute(Attributes.CONTROLLER, p2.id()));
+        MinionView minion2 = createMinionInGame(customGame, ADRIANNE_ID,
+                b -> b.attribute(Attributes.CONTROLLER, p2.id()));
 
         // Player 1 equips Sport Bike (READY region)
         CardView bike1 = createAttachedCardInGame(customGame, minion1, "101856");
@@ -475,7 +478,8 @@ class ViewAttributeEffectsTest {
         customGame.registerEntity(p2);
 
         MinionView minion1 = createMinionInGame(customGame, ADRIANNE_ID, null);
-        MinionView minion2 = createMinionInGame(customGame, ADRIANNE_ID, b -> b.attribute(Attributes.CONTROLLER, p2.id()));
+        MinionView minion2 = createMinionInGame(customGame, ADRIANNE_ID,
+                b -> b.attribute(Attributes.CONTROLLER, p2.id()));
 
         CardView gun1 = createAttachedCardInGame(customGame, minion1, "100999");
         assertThat(customGame.checkContest(gun1)).isFalse();

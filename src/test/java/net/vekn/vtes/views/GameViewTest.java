@@ -10,7 +10,7 @@ import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.exceptions.EngineInvalidArgument;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 
@@ -76,7 +76,7 @@ class GameViewTest {
     @Test
     void shouldThrowWhenRandomOrderCalledBeforeReconcile() {
         assertThatThrownBy(() -> gameView.randomOrder())
-                .isInstanceOf(EngineInvalidArgument.class);
+                .isInstanceOf(EngineInvalidArgumentException.class);
     }
 
     @Test
@@ -101,7 +101,8 @@ class GameViewTest {
             assertThat(current.predator()).isSameAs(expectedPredator);
             assertThat(current.prey()).isSameAs(expectedPrey);
 
-            // Verify circle consistency: predator's prey is current, prey's predator is current
+            // Verify circle consistency: predator's prey is current, prey's predator is
+            // current
             assertThat(expectedPredator.preyId()).isEqualTo(current.id());
             assertThat(expectedPrey.predatorId()).isEqualTo(current.id());
         }
@@ -110,7 +111,7 @@ class GameViewTest {
     @Test
     void shouldThrowWhenOustPlayerIsNull() {
         assertThatThrownBy(() -> gameView.oustPlayer(null))
-                .isInstanceOf(EngineInvalidArgument.class);
+                .isInstanceOf(EngineInvalidArgumentException.class);
     }
 
     @Test
@@ -206,7 +207,7 @@ class GameViewTest {
         assertThat(gameView.phase()).isEqualTo(Phase.MINION);
 
         assertThatThrownBy(() -> gameView.setPhase(null))
-                .isInstanceOf(EngineInvalidArgument.class);
+                .isInstanceOf(EngineInvalidArgumentException.class);
     }
 
     @Test
@@ -220,7 +221,8 @@ class GameViewTest {
 
         assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
 
-        // First player's turn phases: UNLOCK -> MASTER -> MINION -> INFLUENCE -> DISCARD
+        // First player's turn phases: UNLOCK -> MASTER -> MINION -> INFLUENCE ->
+        // DISCARD
         gameView.nextPhase();
         assertThat(gameView.phase()).isEqualTo(Phase.MASTER);
         assertThat(gameView.activePlayer()).isSameAs(firstActive);
@@ -237,13 +239,15 @@ class GameViewTest {
         assertThat(gameView.phase()).isEqualTo(Phase.DISCARD);
         assertThat(gameView.activePlayer()).isSameAs(firstActive);
 
-        // Ending DISCARD phase ends the player's turn: pushes EndOfTurnEvent which advances to next turn
+        // Ending DISCARD phase ends the player's turn: pushes EndOfTurnEvent which
+        // advances to next turn
         gameView.nextPhase();
         game.handleEvent();
         assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
         assertThat(gameView.activePlayer()).isSameAs(secondActive);
 
-        // Explicit nextTurn() also advances active player to prey and resets phase to UNLOCK
+        // Explicit nextTurn() also advances active player to prey and resets phase to
+        // UNLOCK
         gameView.setPhase(Phase.MINION);
         gameView.nextTurn();
         assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
@@ -253,21 +257,21 @@ class GameViewTest {
     @Test
     void shouldThrowEngineInvalidArgumentOnNullArguments() {
         assertThatThrownBy(() -> gameView.player(null))
-                .isInstanceOf(EngineInvalidArgument.class);
+                .isInstanceOf(EngineInvalidArgumentException.class);
 
         assertThatThrownBy(() -> gameView.setActivePlayer(null))
-                .isInstanceOf(EngineInvalidArgument.class);
+                .isInstanceOf(EngineInvalidArgumentException.class);
 
         assertThatThrownBy(() -> gameView.setWindow(null))
-                .isInstanceOf(EngineInvalidArgument.class);
+                .isInstanceOf(EngineInvalidArgumentException.class);
 
         assertThatThrownBy(() -> gameView.newGameAction(null))
-                .isInstanceOf(EngineInvalidArgument.class);
+                .isInstanceOf(EngineInvalidArgumentException.class);
 
         assertThatThrownBy(() -> gameView.openCancelWindow(null))
-                .isInstanceOf(EngineInvalidArgument.class);
+                .isInstanceOf(EngineInvalidArgumentException.class);
 
         assertThatThrownBy(() -> gameView.closeCancelWindow(null))
-                .isInstanceOf(EngineInvalidArgument.class);
+                .isInstanceOf(EngineInvalidArgumentException.class);
     }
 }

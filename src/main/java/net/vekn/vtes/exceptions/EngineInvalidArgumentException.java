@@ -1,22 +1,24 @@
 package net.vekn.vtes.exceptions;
 
 /**
- * Exception thrown when an argument passed to an engine operation or state transition is invalid.
+ * Exception thrown when an argument passed to an engine operation or state
+ * transition is invalid.
  */
-public class EngineInvalidArgument extends EngineException {
+public class EngineInvalidArgumentException extends EngineException {
 
     /**
      * Constructs a new engine invalid argument exception with a message and cause.
      *
      * @param message the detail message
-     * @param cause the root cause
+     * @param cause   the root cause
      */
-    public EngineInvalidArgument(String message, Throwable cause) {
+    public EngineInvalidArgumentException(String message, Throwable cause) {
         super(message, cause);
     }
 
     /**
-     * Creates a new builder for constructing an {@link EngineInvalidArgument}.
+     * Creates a new builder for constructing an
+     * {@link EngineInvalidArgumentException}.
      *
      * @param traceContext the trace context
      * @return a new builder
@@ -26,9 +28,9 @@ public class EngineInvalidArgument extends EngineException {
     }
 
     /**
-     * Builder for constructing {@link EngineInvalidArgument} instances.
+     * Builder for constructing {@link EngineInvalidArgumentException} instances.
      */
-    public static class Builder extends EngineException.Builder<EngineInvalidArgument> {
+    public static class Builder extends EngineException.Builder<EngineInvalidArgumentException> {
 
         /**
          * Constructs a builder bound to the given trace context.
@@ -64,8 +66,8 @@ public class EngineInvalidArgument extends EngineException {
         }
 
         @Override
-        public EngineInvalidArgument build() {
-            return new EngineInvalidArgument(message(), cause());
+        public EngineInvalidArgumentException build() {
+            return new EngineInvalidArgumentException(message(), cause());
         }
     }
 }

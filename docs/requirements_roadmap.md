@@ -205,7 +205,17 @@ public interface Requirement {
 }
 ```
 
-### Proposed Domain Enums / Predicates
+### Proposed Domain Enums / Predicates & Two-Phase Action Checks
+All card and action requirements map onto two distinct evaluation methods on `GameActionDefinition`:
+- **`isAssignable(Game game, View subject)`**: Static/structural eligibility evaluated when assigning actions to a `View` (on initialization, entry to play, attachment, attribute/effect updates, and `reconcile()`). Covers:
+  - Card/Entity identity (`isCrypt()`, `isVampire()`, `isImbued()`, `PLAYER`)
+  - Clan, Sect, Title, Path, Capacity thresholds (§1.3–2.3)
+  - Discipline presence/level (§1.2) and trait tags (§2.4)
+- **`isUsable(Game game, View subject)`**: Dynamic state eligibility evaluated via `View.usableGameActions()` in the live game state. Covers:
+  - Phase & timing windows (§5)
+  - Region & minion state: `READY`, `UNCONTROLLED`, `TORPOR`, `!isLocked()`, `!isContested()` (§3)
+  - Resource availability: transfers, pool, blood, conviction (§1.1)
+
 1. `ActorRequirements`:
    - `DisciplineRequirement(discipline, level)`
    - `ClanRequirement(clans)`

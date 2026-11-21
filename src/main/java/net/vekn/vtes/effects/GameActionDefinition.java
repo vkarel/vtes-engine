@@ -48,13 +48,27 @@ public interface GameActionDefinition {
     }
 
     /**
-     * Tests whether this action can be initiated or performed by/on the specified subject.
+     * Tests whether this action can be assigned to the specified subject view
+     * (i.e., whether the subject is structurally eligible to possess or perform
+     * this action now or eventually).
+     *
+     * @param game    the current game instance
+     * @param subject the subject view to potentially assign this action to
+     * @return {@code true} if assignable, {@code false} otherwise
+     */
+    default boolean isAssignable(Game game, View subject) {
+        return true;
+    }
+
+    /**
+     * Tests whether this action can currently be initiated or used by the
+     * specified subject in the current game state.
      *
      * @param game    the current game instance
      * @param subject the subject view initiating or affected by the action
-     * @return {@code true} if applicable, {@code false} otherwise
+     * @return {@code true} if usable right now, {@code false} otherwise
      */
-    default boolean isApplicable(Game game, View subject) {
+    default boolean isUsable(Game game, View subject) {
         return true;
     }
 

@@ -10,6 +10,7 @@ import java.util.function.Predicate;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.EnumAttributeEffect;
 import net.vekn.vtes.effects.NumericAttributeEffect;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Sect;
@@ -22,6 +23,7 @@ import net.vekn.vtes.views.View;
 public final class CardBuilder {
     private final Map<String, String> attributes = new LinkedHashMap<>();
     private final List<String> gameActionIds = new ArrayList<>();
+    private final List<String> providedGameActionIds = new ArrayList<>();
     private final List<AttributeEffect> attributeEffects = new ArrayList<>();
 
     private CardBuilder() {
@@ -575,14 +577,49 @@ public final class CardBuilder {
     }
 
     /**
-     * Associates a game action ID with the card.
+     * Associates an intrinsic self game action ID with the card.
      *
-     * @param gameAction action definition ID
+     * @param gameAction action definition ID, must not be null
      * @return this builder
      */
     public CardBuilder withGameAction(String gameAction) {
-        this.gameActionIds.add(gameAction);
+        Objects.requireNonNull(gameAction, "gameAction is null");
+        addUnique(this.gameActionIds, gameAction);
         return this;
+    }
+
+    /**
+     * Associates an intrinsic self game action ID with the card.
+     *
+     * @param gameAction action definition ID, must not be null
+     * @return this builder
+     */
+    public CardBuilder gameAction(String gameAction) {
+        return withGameAction(gameAction);
+    }
+
+    /**
+     * Associates a game action ID provided by this card while in play to
+     * attached hosts or qualifying in-play permanents.
+     *
+     * @param gameAction provided action definition ID, must not be null
+     * @return this builder
+     */
+    public CardBuilder withProvidedGameAction(String gameAction) {
+        Objects.requireNonNull(gameAction, "gameAction is null");
+        addUnique(this.providedGameActionIds, gameAction);
+        return this;
+    }
+
+    /**
+     * Associates a game action ID provided by this card while in play to
+     * attached hosts or qualifying in-play permanents.
+     *
+     * @param gameAction provided action definition ID, must not be null
+     * @return this builder
+     */
+    public CardBuilder providedGameAction(String gameAction) {
+        return withProvidedGameAction(gameAction);
     }
 
     /**
@@ -749,11 +786,33 @@ public final class CardBuilder {
     }
 
     /**
-     * Builds and returns an immutable {@link Card} instance.
+     * Builds and returns an immutable {@link Card} instance, automatically attaching
+     * standard crypt and vampire game actions based on card classification.
      *
      * @return the constructed card
      */
     public Card build() {
-        return new CardImpl(attributes, gameActionIds, attributeEffects);
+        List<String> resolvedGameActions = new ArrayList<>(gameActionIds);
+        String type = attributes.get(Card.TYPE);
+        boolean isVampire = "Vampire".equals(type);
+        boolean isCrypt = isVampire || "Imbued".equals(type) || attributes.get(Card.GROUP) != null;
+        if (isCrypt) {
+            addUnique(resolvedGameActions, StandardGameActions.INFLUENCE_TO);
+            addUnique(resolvedGameActions, StandardGameActions.INFLUENCE_FROM);
+            addUnique(resolvedGameActions, StandardGameActions.INFLUENCE_OUT);
+            addUnique(resolvedGameActions, StandardGameActions.BLEED);
+        }
+        if (isVampire) {
+            addUnique(resolvedGameActions, StandardGameActions.HUNT);
+            addUnique(resolvedGameActions, StandardGameActions.RESCUE);
+            addUnique(resolvedGameActions, StandardGameActions.DIABLERIE);
+        }
+        return new CardImpl(attributes, resolvedGameActions, providedGameActionIds, attributeEffects);
+    }
+
+    private static void addUnique(List<String> list, String value) {
+        if (!list.contains(value)) {
+            list.add(value);
+        }
     }
 }

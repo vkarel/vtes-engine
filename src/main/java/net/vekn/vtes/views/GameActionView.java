@@ -18,7 +18,7 @@ import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameActionArgumentEvent;
-import net.vekn.vtes.exceptions.EngineInvalidArgument;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.Entity;
@@ -89,7 +89,7 @@ public class GameActionView extends View {
      * machine.
      *
      * @param definition the action definition, must not be null
-     * @throws EngineInvalidArgument if {@code definition} is null
+     * @throws EngineInvalidArgumentException if {@code definition} is null
      */
     @Deprecated
     public void setDefinition(GameActionDefinition definition) {
@@ -117,7 +117,7 @@ public class GameActionView extends View {
      * Sets the lifecycle state of this action.
      *
      * @param state the new action state, must not be null
-     * @throws EngineInvalidArgument if {@code state} is null
+     * @throws EngineInvalidArgumentException if {@code state} is null
      */
     public void setState(GameActionState state) {
         TraceContext.of(this, "setState")
@@ -218,18 +218,18 @@ public class GameActionView extends View {
      * @param value        the serialized value, must not be null
      * @return {@code true} if the argument value was valid and used, {@code false}
      *         otherwise
-     * @throws EngineInvalidArgument if
-     *                               {@code argumentName}
-     *                               or {@code value} is
-     *                               null,
-     *                               if this action is not
-     *                               gathering arguments,
-     *                               if no further
-     *                               arguments are
-     *                               expected, or if
-     *                               {@code argumentName}
-     *                               does not match the
-     *                               expected argument
+     * @throws EngineInvalidArgumentException if
+     *                                        {@code argumentName}
+     *                                        or {@code value} is
+     *                                        null,
+     *                                        if this action is not
+     *                                        gathering arguments,
+     *                                        if no further
+     *                                        arguments are
+     *                                        expected, or if
+     *                                        {@code argumentName}
+     *                                        does not match the
+     *                                        expected argument
      */
     public boolean handleArgument(String argumentName, String value) {
         TraceContext context = TraceContext.of(this, "handleArgument")
@@ -337,7 +337,7 @@ public class GameActionView extends View {
      * Sets the subject entity identifier.
      *
      * @param subjectId the subject UUID, must not be null
-     * @throws EngineInvalidArgument if {@code subjectId} is null
+     * @throws EngineInvalidArgumentException if {@code subjectId} is null
      */
     public void setSubject(UUID subjectId) {
         TraceContext.of(this, "setSubject")
@@ -362,7 +362,7 @@ public class GameActionView extends View {
      * Sets the parent action identifier in the nested action stack.
      *
      * @param parentActionId the parent action UUID, must not be null
-     * @throws EngineInvalidArgument if {@code parentActionId} is null
+     * @throws EngineInvalidArgumentException if {@code parentActionId} is null
      */
     public void setParent(UUID parentActionId) {
         TraceContext.of(this, "setParent")

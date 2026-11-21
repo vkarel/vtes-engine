@@ -5,6 +5,7 @@ import java.util.Map;
 
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.NumericAttributeEffect;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.views.Attributes;
@@ -140,6 +141,56 @@ class CardImplTest {
                 .build();
         assertThat(uniqueWeapon.isCrypt()).isFalse();
         assertThat(uniqueWeapon.isUnique()).isTrue();
+    }
+
+    @Test
+    void shouldAssignIntrinsicAndProvidedGameActionsByCardType() {
+        Card vampire = CardBuilder.create("200016")
+                .name("Adrianne (G1)")
+                .type("Vampire")
+                .group(1)
+                .build();
+
+        assertThat(vampire.isCrypt()).isTrue();
+        assertThat(vampire.isVampire()).isTrue();
+        assertThat(vampire.isImbued()).isFalse();
+        assertThat(vampire.gameActionIds()).containsExactlyInAnyOrder(
+                StandardGameActions.INFLUENCE_TO,
+                StandardGameActions.INFLUENCE_FROM,
+                StandardGameActions.INFLUENCE_OUT,
+                StandardGameActions.BLEED,
+                StandardGameActions.HUNT,
+                StandardGameActions.RESCUE,
+                StandardGameActions.DIABLERIE);
+        assertThat(vampire.providedGameActionIds()).isEmpty();
+
+        Card imbued = CardBuilder.create("200102")
+                .name("Anna (G4)")
+                .type("Imbued")
+                .group(4)
+                .build();
+
+        assertThat(imbued.isCrypt()).isTrue();
+        assertThat(imbued.isVampire()).isFalse();
+        assertThat(imbued.isImbued()).isTrue();
+        assertThat(imbued.gameActionIds()).containsExactlyInAnyOrder(
+                StandardGameActions.INFLUENCE_TO,
+                StandardGameActions.INFLUENCE_FROM,
+                StandardGameActions.INFLUENCE_OUT,
+                StandardGameActions.BLEED);
+        assertThat(imbued.providedGameActionIds()).isEmpty();
+
+        Card equipment = CardBuilder.create("100001")
+                .name(".44 Magnum")
+                .type("Equipment")
+                .gameAction("equip_from_hand")
+                .providedGameAction("shoot_magnum")
+                .build();
+
+        assertThat(equipment.isCrypt()).isFalse();
+        assertThat(equipment.isVampire()).isFalse();
+        assertThat(equipment.gameActionIds()).containsExactly("equip_from_hand");
+        assertThat(equipment.providedGameActionIds()).containsExactly("shoot_magnum");
     }
 
     @SuppressWarnings("unchecked")

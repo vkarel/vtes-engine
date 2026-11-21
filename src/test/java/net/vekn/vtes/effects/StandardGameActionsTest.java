@@ -358,38 +358,42 @@ class StandardGameActionsTest {
         GameActionDefinition toDef = StandardGameActions.influenceTo();
         GameActionDefinition fromDef = StandardGameActions.influenceFrom();
 
-        // When subject is not in UNCONTROLLED region -> false
+        // When subject is not in UNCONTROLLED region -> assignable is true (minion/crypt), usable is false
         gameView.setPhase(Phase.INFLUENCE);
-        assertThat(toDef.isApplicable(game, readyView)).isFalse();
-        assertThat(fromDef.isApplicable(game, readyView)).isFalse();
+        assertThat(toDef.isAssignable(game, readyView)).isTrue();
+        assertThat(fromDef.isAssignable(game, readyView)).isTrue();
+        assertThat(toDef.isUsable(game, readyView)).isFalse();
+        assertThat(fromDef.isUsable(game, readyView)).isFalse();
 
-        // When phase is not INFLUENCE -> false
+        // When phase is not INFLUENCE -> assignable is true, usable is false
         gameView.setPhase(Phase.UNLOCK);
-        assertThat(toDef.isApplicable(game, subjectCard)).isFalse();
-        assertThat(fromDef.isApplicable(game, subjectCard)).isFalse();
+        assertThat(toDef.isAssignable(game, subjectCard)).isTrue();
+        assertThat(fromDef.isAssignable(game, subjectCard)).isTrue();
+        assertThat(toDef.isUsable(game, subjectCard)).isFalse();
+        assertThat(fromDef.isUsable(game, subjectCard)).isFalse();
 
-        // Switch to INFLUENCE with 4 transfers, 10 pool, 2 blood -> true
+        // Switch to INFLUENCE with 4 transfers, 10 pool, 2 blood -> usable is true
         gameView.setPhase(Phase.INFLUENCE);
         player.set(Attributes.TRANSFERS, 4);
         player.set(Attributes.POOL, 10);
-        assertThat(toDef.isApplicable(game, subjectCard)).isTrue();
-        assertThat(fromDef.isApplicable(game, subjectCard)).isTrue();
+        assertThat(toDef.isUsable(game, subjectCard)).isTrue();
+        assertThat(fromDef.isUsable(game, subjectCard)).isTrue();
 
-        // 1 transfer -> influenceTo applicable (cost 1), influenceFrom not applicable (cost 2)
+        // 1 transfer -> influenceTo usable (cost 1), influenceFrom not usable (cost 2)
         player.set(Attributes.TRANSFERS, 1);
-        assertThat(toDef.isApplicable(game, subjectCard)).isTrue();
-        assertThat(fromDef.isApplicable(game, subjectCard)).isFalse();
+        assertThat(toDef.isUsable(game, subjectCard)).isTrue();
+        assertThat(fromDef.isUsable(game, subjectCard)).isFalse();
 
-        // 0 transfers -> neither applicable
+        // 0 transfers -> neither usable
         player.set(Attributes.TRANSFERS, 0);
-        assertThat(toDef.isApplicable(game, subjectCard)).isFalse();
-        assertThat(fromDef.isApplicable(game, subjectCard)).isFalse();
+        assertThat(toDef.isUsable(game, subjectCard)).isFalse();
+        assertThat(fromDef.isUsable(game, subjectCard)).isFalse();
 
-        // 0 blood -> influenceFrom not applicable
+        // 0 blood -> influenceFrom not usable
         player.set(Attributes.TRANSFERS, 4);
         subjectCard.set(Attributes.BLOOD, 0);
-        assertThat(toDef.isApplicable(game, subjectCard)).isTrue();
-        assertThat(fromDef.isApplicable(game, subjectCard)).isFalse();
+        assertThat(toDef.isUsable(game, subjectCard)).isTrue();
+        assertThat(fromDef.isUsable(game, subjectCard)).isFalse();
     }
 
     @Test
@@ -661,28 +665,133 @@ class StandardGameActionsTest {
         CardView readyCardView = game.getView(readyCard.id(), CardView.class);
         GameActionDefinition def = StandardGameActions.influenceOut();
 
-        // Blood 5 < capacity 6 -> false
+        // Blood 5 < capacity 6 -> assignable true, usable false
         gameView.setPhase(Phase.INFLUENCE);
-        assertThat(def.isApplicable(game, subjectCard)).isFalse();
+        assertThat(def.isAssignable(game, subjectCard)).isTrue();
+        assertThat(def.isUsable(game, subjectCard)).isFalse();
 
-        // Blood 6 >= capacity 6 -> true
+        // Blood 6 >= capacity 6 -> usable true
         subjectCard.set(Attributes.BLOOD, 6);
-        assertThat(def.isApplicable(game, subjectCard)).isTrue();
+        assertThat(def.isUsable(game, subjectCard)).isTrue();
 
-        // Blood 7 > capacity 6 -> true
+        // Blood 7 > capacity 6 -> usable true
         subjectCard.set(Attributes.BLOOD, 7);
-        assertThat(def.isApplicable(game, subjectCard)).isTrue();
+        assertThat(def.isUsable(game, subjectCard)).isTrue();
 
-        // Wrong phase (UNLOCK) -> false
+        // Wrong phase (UNLOCK) -> usable false
         gameView.setPhase(Phase.UNLOCK);
-        assertThat(def.isApplicable(game, subjectCard)).isFalse();
+        assertThat(def.isUsable(game, subjectCard)).isFalse();
 
-        // Wrong region (READY) -> false
+        // Wrong region (READY) -> usable false
         gameView.setPhase(Phase.INFLUENCE);
-        assertThat(def.isApplicable(game, readyCardView)).isFalse();
+        assertThat(def.isUsable(game, readyCardView)).isFalse();
 
-        // Null subject -> false
-        assertThat(def.isApplicable(game, null)).isFalse();
+        // Null subject -> false for both
+        assertThat(def.isAssignable(game, null)).isFalse();
+        assertThat(def.isUsable(game, null)).isFalse();
+    }
+
+    @Test
+    void shouldDefineAndCheckAssignabilityAndUsabilityForBleedHuntRescueAndDiablerie() {
+        Entity vampireEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200016") // Adrianne (Vampire)
+                .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+
+        Entity imbuedEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200102") // Anna (Imbued)
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+
+        Entity equipmentEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "100001") // .44 Magnum (Equipment)
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(vampireEntity)
+                .entity(imbuedEntity)
+                .entity(equipmentEntity)
+                .build();
+
+        GameView gameView = game.view();
+        CardView vampireView = game.getView(vampireEntity.id(), CardView.class);
+        CardView imbuedView = game.getView(imbuedEntity.id(), CardView.class);
+        CardView equipmentView = game.getView(equipmentEntity.id(), CardView.class);
+
+        GameActionDefinition bleedDef = environment.gameActionDefinitions().byId(StandardGameActions.BLEED);
+        GameActionDefinition huntDef = environment.gameActionDefinitions().byId(StandardGameActions.HUNT);
+        GameActionDefinition rescueDef = environment.gameActionDefinitions().byId(StandardGameActions.RESCUE);
+        GameActionDefinition diablerieDef = environment.gameActionDefinitions().byId(StandardGameActions.DIABLERIE);
+
+        assertThat(bleedDef.type()).isEqualTo(GameActionType.ACTION);
+        assertThat(huntDef.type()).isEqualTo(GameActionType.ACTION);
+        assertThat(rescueDef.type()).isEqualTo(GameActionType.ACTION);
+        assertThat(diablerieDef.type()).isEqualTo(GameActionType.ACTION);
+
+        // Assignability: Vampire gets all four; Imbued gets bleed only; Equipment gets none
+        assertThat(bleedDef.isAssignable(game, vampireView)).isTrue();
+        assertThat(huntDef.isAssignable(game, vampireView)).isTrue();
+        assertThat(rescueDef.isAssignable(game, vampireView)).isTrue();
+        assertThat(diablerieDef.isAssignable(game, vampireView)).isTrue();
+
+        assertThat(bleedDef.isAssignable(game, imbuedView)).isTrue();
+        assertThat(huntDef.isAssignable(game, imbuedView)).isFalse();
+        assertThat(rescueDef.isAssignable(game, imbuedView)).isFalse();
+        assertThat(diablerieDef.isAssignable(game, imbuedView)).isFalse();
+
+        assertThat(bleedDef.isAssignable(game, equipmentView)).isFalse();
+        assertThat(huntDef.isAssignable(game, equipmentView)).isFalse();
+        assertThat(rescueDef.isAssignable(game, equipmentView)).isFalse();
+        assertThat(diablerieDef.isAssignable(game, equipmentView)).isFalse();
+
+        // Usability: vampire in UNCONTROLLED -> false even in MINION phase
+        gameView.setPhase(Phase.MINION);
+        assertThat(bleedDef.isUsable(game, vampireView)).isFalse();
+        assertThat(huntDef.isUsable(game, vampireView)).isFalse();
+
+        // Imbued in READY and MINION phase -> bleed usable
+        assertThat(bleedDef.isUsable(game, imbuedView)).isTrue();
+
+        // Vampire moved to READY during INFLUENCE -> not usable
+        vampireView.moveTo(Region.READY);
+        gameView.setPhase(Phase.INFLUENCE);
+        assertThat(bleedDef.isUsable(game, vampireView)).isFalse();
+        assertThat(huntDef.isUsable(game, vampireView)).isFalse();
+
+        // In MINION phase while ready and unlocked -> all usable
+        gameView.setPhase(Phase.MINION);
+        assertThat(bleedDef.isUsable(game, vampireView)).isTrue();
+        assertThat(huntDef.isUsable(game, vampireView)).isTrue();
+        assertThat(rescueDef.isUsable(game, vampireView)).isTrue();
+        assertThat(diablerieDef.isUsable(game, vampireView)).isTrue();
+
+        // Locked -> not usable
+        vampireView.set(Attributes.LOCKED, true);
+        assertThat(bleedDef.isUsable(game, vampireView)).isFalse();
+        assertThat(huntDef.isUsable(game, vampireView)).isFalse();
+
+        // Contested -> not usable
+        vampireView.set(Attributes.LOCKED, false);
+        vampireView.contest();
+        assertThat(bleedDef.isUsable(game, vampireView)).isFalse();
+        assertThat(diablerieDef.isUsable(game, vampireView)).isFalse();
     }
 
     @Test

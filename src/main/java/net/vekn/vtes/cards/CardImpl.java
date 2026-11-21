@@ -17,15 +17,25 @@ import net.vekn.vtes.utils.Conversions;
 class CardImpl implements Card {
     private final Map<String, String> attributes;
     private final List<String> gameActionIds;
+    private final List<String> providedGameActionIds;
     private final List<AttributeEffect> attributeEffects;
 
     CardImpl(Map<String, String> attributes, List<String> gameActionIds) {
-        this(attributes, gameActionIds, List.of());
+        this(attributes, gameActionIds, List.of(), List.of());
     }
 
     CardImpl(Map<String, String> attributes, List<String> gameActionIds, List<AttributeEffect> attributeEffects) {
+        this(attributes, gameActionIds, List.of(), attributeEffects);
+    }
+
+    CardImpl(
+            Map<String, String> attributes,
+            List<String> gameActionIds,
+            List<String> providedGameActionIds,
+            List<AttributeEffect> attributeEffects) {
         this.attributes = Map.copyOf(attributes);
         this.gameActionIds = gameActionIds != null ? List.copyOf(gameActionIds) : List.of();
+        this.providedGameActionIds = providedGameActionIds != null ? List.copyOf(providedGameActionIds) : List.of();
         this.attributeEffects = attributeEffects != null ? List.copyOf(attributeEffects) : List.of();
     }
 
@@ -37,6 +47,11 @@ class CardImpl implements Card {
     @Override
     public List<String> gameActionIds() {
         return gameActionIds;
+    }
+
+    @Override
+    public List<String> providedGameActionIds() {
+        return providedGameActionIds;
     }
 
     @Override

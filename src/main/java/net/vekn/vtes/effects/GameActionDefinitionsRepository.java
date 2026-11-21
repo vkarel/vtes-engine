@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Immutable in-memory repository for storing and looking up {@link GameActionDefinition}s.
@@ -42,6 +43,11 @@ public class GameActionDefinitionsRepository implements GameActionDefinitions {
             return definitions.get(id);
         }
         throw new NoSuchElementException("GameActionDefinition '" + id + "' not defined");
+    }
+
+    @Override
+    public Optional<GameActionDefinition> findById(String id) {
+        return id != null ? Optional.ofNullable(definitions.get(id)) : Optional.empty();
     }
 }
 

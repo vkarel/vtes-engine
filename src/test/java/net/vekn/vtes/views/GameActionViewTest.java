@@ -19,7 +19,7 @@ import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameActionFinalizeEvent;
-import net.vekn.vtes.exceptions.EngineInvalidArgument;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.messages.ChooseGameAction;
@@ -31,662 +31,673 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class GameActionViewTest {
-    private Game game;
-    private GameView gameView;
-    private PlayerView player1;
-    private PlayerView player2;
-    private PlayerView player3;
-    private MinionView minionP1;
-    private MinionView minionP2;
-
-    @BeforeEach
-    void setUp() {
-        var views = Views.instance();
-        var cards = StandardCards.create();
-        var environment = Environment.builder().cards(cards).views(views).build();
-
-        UUID gameId = UUID.randomUUID();
-        Entity gameEntity = EntityUtils.createTestGame(gameId);
-        Entity p1 = EntityUtils.player("Alice", gameId);
-        Entity p2 = EntityUtils.player("Bob", gameId);
-        Entity p3 = EntityUtils.player("Charlie", gameId);
-
-        UUID m1Id = UUID.randomUUID();
-        Entity m1 = Entity.builder()
-                .id(m1Id)
-                .type(EntityType.MINION)
-                .attribute(Attributes.OWNER, p1.id().toString())
-                .attribute(Attributes.CONTROLLER, p1.id().toString())
-                .attribute(Attributes.CARD_ID, "100001")
-                .attribute(Attributes.REGION, Region.READY.name())
-                .attribute(Attributes.BLOOD, "3")
-                .attribute(Attributes.CAPACITY, "6")
-                .attribute(Attributes.LOCKED, "false")
-                .build();
-
-        UUID m2Id = UUID.randomUUID();
-        Entity m2 = Entity.builder()
-                .id(m2Id)
-                .type(EntityType.MINION)
-                .attribute(Attributes.OWNER, p2.id().toString())
-                .attribute(Attributes.CONTROLLER, p2.id().toString())
-                .attribute(Attributes.CARD_ID, "100002")
-                .attribute(Attributes.REGION, Region.READY.name())
-                .attribute(Attributes.BLOOD, "2")
-                .attribute(Attributes.CAPACITY, "5")
-                .attribute(Attributes.LOCKED, "false")
-                .build();
-
-        UUID m3Id = UUID.randomUUID();
-        Entity m3 = Entity.builder()
-                .id(m3Id)
-                .type(EntityType.MINION)
-                .attribute(Attributes.OWNER, p3.id().toString())
-                .attribute(Attributes.CONTROLLER, p3.id().toString())
-                .attribute(Attributes.CARD_ID, "100003")
-                .attribute(Attributes.REGION, Region.READY.name())
-                .attribute(Attributes.BLOOD, "4")
-                .attribute(Attributes.CAPACITY, "8")
-                .attribute(Attributes.LOCKED, "false")
-                .build();
-
-        game = new Game.Builder()
-                .environment(environment)
-                .id(gameId)
-                .entity(gameEntity)
-                .entity(p1)
-                .entity(p2)
-                .entity(p3)
-                .entity(m1)
-                .entity(m2)
-                .entity(m3)
-                .build();
-
-        gameView = game.getView(gameId, GameView.class);
-        player1 = game.getView(p1.id(), PlayerView.class);
-        player2 = game.getView(p2.id(), PlayerView.class);
-        player3 = game.getView(p3.id(), PlayerView.class);
-        minionP1 = game.getView(m1Id, MinionView.class);
-        minionP2 = game.getView(m2Id, MinionView.class);
-
-        game.queue().push(Events.gameInit());
-        game.handleEvent();
-
-        player1.set(Attributes.PREY, player2.id());
-        player2.set(Attributes.PREY, player3.id());
-        player3.set(Attributes.PREY, player1.id());
-        player1.set(Attributes.PREDATOR, player3.id());
-        player2.set(Attributes.PREDATOR, player1.id());
-        player3.set(Attributes.PREDATOR, player2.id());
-        gameView.setActivePlayer(player1.id());
-        gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
-
-        while (game.queue().size() > 0) {
-            game.queue().poll();
-        }
-    }
-
-    @Test
-    void shouldDriveArgumentStateMachineAndHandleEvents() {
-        GameActionDefinition customAction = GameActionDefinitionBuilder.create("directed_assault")
-                .name("Directed Assault")
-                .window(GameWindow.MINION_PHASE_ACTION)
-                .argument(Attributes.TARGET_PLAYER, view -> {})
-                .argument(Attributes.TARGET_MINION, view -> {})
-                .build();
-
-        ChooseGameAction chooseMsg = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player1.id())
-                .actionId("directed_assault")
-                .build();
-        GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.set(Attributes.ACTING_MINION, minionP1.id());
-        actionView.setDefinition(customAction);
-
-        assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
-        assertThat(actionView.optionalId(Attributes.ACTING_MINION)).contains(minionP1.id());
-
-        assertThat(actionView.currentArgumentIndex()).isEqualTo(0);
-        assertThat(actionView.currentArgumentName()).contains(Attributes.TARGET_PLAYER);
-        assertThat(actionView.remainingArgumentNames()).containsExactly(Attributes.TARGET_PLAYER, Attributes.TARGET_MINION);
-
-        assertThatThrownBy(() -> actionView.handleArgument(
-                Attributes.TARGET_MINION, minionP2.id().toString()))
-                .isInstanceOf(EngineInvalidArgument.class);
-
-        assertThatThrownBy(() -> actionView.handleArgument(Attributes.TARGET_PLAYER, null))
-                .isInstanceOf(EngineInvalidArgument.class);
-        assertThatThrownBy(() -> actionView.handleArgument(null, player2.id().toString()))
-                .isInstanceOf(EngineInvalidArgument.class);
-
-        actionView.handleArgument(Attributes.TARGET_PLAYER, player2.id().toString());
-        assertThat(actionView.optionalId(Attributes.TARGET_PLAYER)).contains(player2.id());
-
-        assertThat(actionView.currentArgumentIndex()).isEqualTo(1);
-        assertThat(actionView.currentArgumentName()).contains(Attributes.TARGET_MINION);
-
-        actionView.handleArgument(Attributes.TARGET_MINION, minionP2.id().toString());
-        assertThat(actionView.optionalId(Attributes.TARGET_MINION)).contains(minionP2.id());
-
-        // Card play action enters cancel window
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
-        assertThat(gameView.priorityPlayerId()).contains(player2.id());
-
-        // Player 2 passes priority to player 3
-        gameView.passCancelPriority();
-        assertThat(gameView.priorityPlayerId()).contains(player3.id());
-
-        // Player 3 passes priority -> cancel window closes
-        gameView.passCancelPriority();
-
-        assertThat(actionView.state()).isEqualTo(GameActionState.READY);
-        assertThat(actionView.isReady()).isTrue();
-        assertThat(actionView.currentArgument()).isEmpty();
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
-        assertThat(game.queue().stream()
-                .anyMatch(e -> e instanceof GameActionFinalizeEvent ev && ev.gameActionId().equals(actionView.id())))
-                .isTrue();
-    }
-
-    @Test
-    void shouldTransitionDirectlyToReadyWhenActionHasNoArguments() {
-        GameActionDefinition noArgAction = GameActionDefinitionBuilder.create("hunt")
-                .name("Hunt")
-                .use()
-                .window(GameWindow.MINION_PHASE_ACTION)
-                .build();
-        ChooseGameAction chooseMsg = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player1.id())
-                .actionId("hunt")
-                .build();
-        GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.set(Attributes.ACTING_MINION, minionP1.id());
-        actionView.setDefinition(noArgAction);
-
-        assertThat(actionView.state()).isEqualTo(GameActionState.READY);
-        assertThat(actionView.isReady()).isTrue();
-        assertThat(actionView.optionalId(Attributes.ACTING_MINION)).contains(minionP1.id());
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
-        assertThat(game.queue().stream()
-                .anyMatch(e -> e instanceof GameActionFinalizeEvent ev && ev.gameActionId().equals(actionView.id())))
-                .isTrue();
-    }
-
-    @Test
-    void shouldRejectArgumentsWhenActionAlreadyReady() {
-        GameActionDefinition noArgAction = GameActionDefinitionBuilder.create("hunt")
-                .name("Hunt")
-                .use()
-                .window(GameWindow.MINION_PHASE_ACTION)
-                .build();
-        ChooseGameAction chooseMsg = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player1.id())
-                .actionId("hunt")
-                .build();
-        GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(noArgAction);
-
-        assertThatThrownBy(() -> actionView.handleArgument("extraArg", "someValue"))
-                .isInstanceOf(EngineInvalidArgument.class);
-    }
-
-    @Test
-    void shouldValidateArgumentAndOnlyUseValidValue() {
-        GameActionDefinition validatedAction = GameActionDefinitionBuilder.create("validated_action")
-                .name("Validated Action")
-                .use()
-                .argumentValidator(Attributes.AMOUNT, val -> Conversions.optionalInteger(val).filter(n -> n > 0).isPresent())
-                .build();
-
-        ChooseGameAction chooseMsg = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player1.id())
-                .actionId("validated_action")
-                .build();
-        GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(validatedAction);
-
-        assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
-
-        // Providing invalid value: not used
-        assertThat(actionView.handleArgument(Attributes.AMOUNT, "-1")).isFalse();
-        assertThat(actionView.handleArgument(Attributes.AMOUNT, "abc")).isFalse();
-        assertThat(actionView.optionalString(Attributes.AMOUNT)).isEmpty();
-        assertThat(actionView.currentArgumentIndex()).isEqualTo(0);
-        assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
-
-        // Providing valid value: used, index increments, state machine advances
-        boolean resultValid = actionView.handleArgument(Attributes.AMOUNT, "3");
-        assertThat(resultValid).isTrue();
-        assertThat(actionView.get(Attributes.AMOUNT)).isEqualTo("3");
-        assertThat(actionView.currentArgumentIndex()).isEqualTo(1);
-        assertThat(actionView.state()).isEqualTo(GameActionState.READY);
-    }
-
-    @Test
-    void shouldLinkParentGameAction() {
-        GameActionDefinition bleedDef = GameActionDefinitionBuilder.create("bleed_action").build();
-        GameActionView parentView = GameActionView.builder(game)
-                .definition(bleedDef)
-                .ownerId(player1.id())
-                .controllerId(player1.id())
-                .build();
-        GameActionView childView = GameActionView.builder(game)
-                .definition(bleedDef)
-                .ownerId(player1.id())
-                .controllerId(player1.id())
-                .build();
-
-        childView.setParent(parentView.id());
-        assertThat(childView.parent()).isSameAs(parentView);
-    }
-
-    @Test
-    void shouldReconcileDefinitionFromRepositoryWithoutAlteringState() {
-        GameActionDefinition bleedDef = GameActionDefinitionBuilder.create("bleed_action")
-                .name("Bleed")
-                .build();
-        GameActionDefinitionsRepository repository = new GameActionDefinitionsRepository(Map.of("bleed_action", bleedDef));
-
-        Environment env = Environment.builder()
-                .cards(StandardCards.create())
-                .views(Views.instance())
-                .gameActionDefinitions(repository)
-                .build();
-
-        UUID gameId = UUID.randomUUID();
-        Entity gameEntity = EntityUtils.createTestGame(gameId);
-        UUID actionEntityId = UUID.randomUUID();
-        Entity serializedActionEntity = Entity.builder()
-                .id(actionEntityId)
-                .type(EntityType.GAME_ACTION)
-                .attribute(Attributes.OWNER, gameId.toString())
-                .attribute(Attributes.CONTROLLER, gameId.toString())
-                .attribute(Attributes.GAME_ACTION_ID, "bleed_action")
-                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING.name())
-                .build();
-
-        Game gameWithAction = new Game.Builder()
-                .environment(env)
-                .id(gameId)
-                .entity(gameEntity)
-                .entity(serializedActionEntity)
-                .build();
-
-        GameActionView restoredView = gameWithAction.getView(actionEntityId, GameActionView.class);
-        assertThatThrownBy(restoredView::definition)
-                .isInstanceOf(EngineInvalidArgument.class);
-        assertThat(restoredView.state()).isEqualTo(GameActionState.INITIALIZING);
-
-        restoredView.reconcile();
-
-        assertThat(restoredView.definition()).isSameAs(bleedDef);
-        assertThat(restoredView.state()).isEqualTo(GameActionState.INITIALIZING);
-    }
-
-    @Test
-    void shouldBuildGameActionViewViaBuilderAndThrowWhenDefinitionIsMissing() {
-        GameActionDefinition bleedDef = GameActionDefinitionBuilder.create("bleed_action")
-                .name("Bleed")
-                .build();
-        GameActionDefinitionsRepository repository = new GameActionDefinitionsRepository(Map.of("bleed_action", bleedDef));
-
-        Environment env = Environment.builder()
-                .cards(StandardCards.create())
-                .views(Views.instance())
-                .gameActionDefinitions(repository)
-                .build();
-
-        UUID gameId = UUID.randomUUID();
-        Entity gameEntity = EntityUtils.createTestGame(gameId);
-        Game gameWithDefs = new Game.Builder()
-                .environment(env)
-                .id(gameId)
-                .entity(gameEntity)
-                .build();
-
-        GameActionView builtView = GameActionView.builder(gameWithDefs)
-                .gameActionId("bleed_action")
-                .ownerId(gameId)
-                .controllerId(gameId)
-                .build();
-
-        assertThat(builtView.definition()).isSameAs(bleedDef);
-        assertThat(builtView.get(Attributes.GAME_ACTION_ID)).isEqualTo("bleed_action");
-        assertThat(builtView.actionType()).isEqualTo(GameActionType.ACTION);
-
-        assertThatThrownBy(() -> GameActionView.builder(gameWithDefs).build())
-                .isInstanceOf(EntityException.class)
-                .hasMessageContaining("GameActionDefinition is missing");
-
-        assertThatThrownBy(() -> GameActionView.builder(gameWithDefs).gameActionId("missing_id").build())
-                .isInstanceOf(EntityException.class)
-                .hasMessageContaining("GameActionDefinition 'missing_id' not found");
-
-        Entity entityWithoutActionId = Entity.builder()
-                .type(EntityType.GAME_ACTION)
-                .attribute(Attributes.OWNER, gameId.toString())
-                .attribute(Attributes.CONTROLLER, gameId.toString())
-                .build();
-        gameWithDefs.registerEntity(entityWithoutActionId);
-        GameActionView viewWithoutActionId = gameWithDefs.getView(entityWithoutActionId.id(), GameActionView.class);
-
-        assertThatThrownBy(viewWithoutActionId::reconcile)
-                .isInstanceOf(EngineNoSuchElementException.class)
-                .hasMessageContaining("Conversion failed for attribute 'gameActionId'");
-    }
-
-    @Test
-    void shouldImmediatelyEvaluateAndReadyForUseActionWithArguments() {
-        GameActionDefinition useAction = GameActionDefinitionBuilder.create("use_equipment")
-                .name("Use Equipment")
-                .use()
-                .window(GameWindow.MINION_PHASE_ACTION)
-                .argument(Attributes.TARGET_MINION, view -> {})
-                .build();
-
-        ChooseGameAction chooseMsg = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player1.id())
-                .actionId("use_equipment")
-                .build();
-        GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(useAction);
-
-        assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
-        assertThat(actionView.actionType()).isEqualTo(GameActionType.USE);
-
-        actionView.handleArgument(Attributes.TARGET_MINION, minionP2.id().toString());
-
-        // Moves directly to READY without cancel window
-        assertThat(actionView.state()).isEqualTo(GameActionState.READY);
-        assertThat(actionView.isReady()).isTrue();
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
-        assertThat(gameView.priorityPlayerId()).isEmpty();
-        assertThat(game.queue().stream()
-                .anyMatch(e -> e instanceof GameActionFinalizeEvent ev && ev.gameActionId().equals(actionView.id())))
-                .isTrue();
-    }
-
-    @Test
-    void shouldFollowCancelOrderInFivePlayerGame() {
-        Entity p4 = EntityUtils.player("Dave", game.id());
-        Entity p5 = EntityUtils.player("Eve", game.id());
-        game.registerEntity(p4);
-        game.registerEntity(p5);
-
-        PlayerView player4 = game.getView(p4.id(), PlayerView.class);
-        PlayerView player5 = game.getView(p5.id(), PlayerView.class);
-
-        // Circle: 1 -> 2 -> 3 -> 4 -> 5 -> 1
-        player1.set(Attributes.PREY, player2.id());
-        player1.set(Attributes.PREDATOR, player5.id());
-
-        player2.set(Attributes.PREY, player3.id());
-        player2.set(Attributes.PREDATOR, player1.id());
-
-        player3.set(Attributes.PREY, player4.id());
-        player3.set(Attributes.PREDATOR, player2.id());
-
-        player4.set(Attributes.PREY, player5.id());
-        player4.set(Attributes.PREDATOR, player3.id());
-
-        player5.set(Attributes.PREY, player1.id());
-        player5.set(Attributes.PREDATOR, player4.id());
-
-        assertThat(player1.cancelOrder()).containsExactly(player2, player5, player3, player4);
-
-        GameActionDefinition cardAction = GameActionDefinitionBuilder.create("bleed_action")
-                .name("Bleed")
-                .action()
-                .window(GameWindow.MINION_PHASE_ACTION)
-                .build();
-
-        ChooseGameAction chooseMsg = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player1.id())
-                .actionId("bleed_action")
-                .build();
-        GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(cardAction);
-
-        // Cancel window opened
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
-        assertThat(gameView.priorityPlayerId()).contains(player2.id());
-
-        // Prey passes -> Predator
-        gameView.passCancelPriority();
-        assertThat(gameView.priorityPlayerId()).contains(player5.id());
-
-        // Predator passes -> Grandprey
-        gameView.passCancelPriority();
-        assertThat(gameView.priorityPlayerId()).contains(player3.id());
-
-        // Grandprey passes -> Grandpredator
-        gameView.passCancelPriority();
-        assertThat(gameView.priorityPlayerId()).contains(player4.id());
-
-        // Grandpredator passes -> window closes and action is ready
-        gameView.passCancelPriority();
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
-        assertThat(gameView.priorityPlayerId()).isEmpty();
-        assertThat(actionView.state()).isEqualTo(GameActionState.READY);
-    }
-
-    @Test
-    void shouldCancelParentActionWhenCancelActionEvaluates() {
-        GameActionDefinition mainActionDef = GameActionDefinitionBuilder.create("main_action")
-                .name("Main Action")
-                .action()
-                .window(GameWindow.MINION_PHASE_ACTION)
-                .build();
-
-        GameActionDefinition cancelActionDef = GameActionDefinitionBuilder.create("direct_intervention")
-                .name("Direct Intervention")
-                .reaction()
-                .window(GameWindow.CANCEL_WINDOW)
-                .build();
-
-        ChooseGameAction chooseMain = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player1.id())
-                .actionId("main_action")
-                .build();
-        GameActionView mainAction = gameView.newGameAction(chooseMain);
-        mainAction.setDefinition(mainActionDef);
-
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
-        assertThat(mainAction.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
-
-        // Player 2 plays cancel action targeting main action
-        ChooseGameAction chooseCancel = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player2.id())
-                .actionId("direct_intervention")
-                .build();
-        GameActionView cancelAction = gameView.newGameAction(chooseCancel);
-        cancelAction.setParent(mainAction.id());
-        cancelAction.setDefinition(cancelActionDef);
-
-        assertThat(cancelAction.parent()).isSameAs(mainAction);
-
-        // When cancel action evaluates and cancels parent
-        cancelAction.cancelParent();
-
-        assertThat(mainAction.state()).isEqualTo(GameActionState.CANCELLED);
-        assertThat(mainAction.isReady()).isFalse();
-
-        // Closing cancel window on a cancelled action should not transition it to READY
-        gameView.closeCancelWindow(mainAction);
-        assertThat(mainAction.state()).isEqualTo(GameActionState.CANCELLED);
-    }
-
-    @Test
-    void shouldSupportRecursiveCancelWindow() {
-        GameActionDefinition mainActionDef = GameActionDefinitionBuilder.create("action_a")
-                .action()
-                .window(GameWindow.MINION_PHASE_ACTION)
-                .build();
-
-        GameActionDefinition cancelActionDef = GameActionDefinitionBuilder.create("cancel_b")
-                .reaction()
-                .window(GameWindow.CANCEL_WINDOW)
-                .build();
-
-        ChooseGameAction chooseA = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player1.id())
-                .actionId("action_a")
-                .build();
-        GameActionView actionA = gameView.newGameAction(chooseA);
-        actionA.setDefinition(mainActionDef);
-
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
-        assertThat(gameView.currentGameAction()).contains(actionA);
-        assertThat(gameView.priorityPlayerId()).contains(player2.id());
-
-        // Player 2 plays Cancel action B targeting A
-        ChooseGameAction chooseB = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player2.id())
-                .actionId("cancel_b")
-                .build();
-        GameActionView actionB = gameView.newGameAction(chooseB);
-        actionB.setParent(actionA.id());
-        actionB.setDefinition(cancelActionDef);
-
-        // Cancel window now open for B
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
-        assertThat(gameView.currentGameAction()).contains(actionB);
-        // Player 2's cancel order starts with player 3 (prey of player 2)
-        assertThat(gameView.priorityPlayerId()).contains(player3.id());
-
-        // Player 3 and player 1 pass cancel priority for B
-        gameView.passCancelPriority();
-        gameView.passCancelPriority();
-
-        // B cancel window closed -> B becomes READY and dispatches GameActionFinalizeEvent
-        assertThat(actionB.state()).isEqualTo(GameActionState.READY);
-        assertThat(gameView.currentGameAction()).contains(actionB);
-
-        // Action B cancels parent
-        actionB.cancelParent();
-
-        // Process finalize event for action B
-        while (game.queue().size() > 0) {
-            game.handleEvent();
+        private Game game;
+        private GameView gameView;
+        private PlayerView player1;
+        private PlayerView player2;
+        private PlayerView player3;
+        private MinionView minionP1;
+        private MinionView minionP2;
+
+        @BeforeEach
+        void setUp() {
+                var views = Views.instance();
+                var cards = StandardCards.create();
+                var environment = Environment.builder().cards(cards).views(views).build();
+
+                UUID gameId = UUID.randomUUID();
+                Entity gameEntity = EntityUtils.createTestGame(gameId);
+                Entity p1 = EntityUtils.player("Alice", gameId);
+                Entity p2 = EntityUtils.player("Bob", gameId);
+                Entity p3 = EntityUtils.player("Charlie", gameId);
+
+                UUID m1Id = UUID.randomUUID();
+                Entity m1 = Entity.builder()
+                                .id(m1Id)
+                                .type(EntityType.MINION)
+                                .attribute(Attributes.OWNER, p1.id().toString())
+                                .attribute(Attributes.CONTROLLER, p1.id().toString())
+                                .attribute(Attributes.CARD_ID, "100001")
+                                .attribute(Attributes.REGION, Region.READY.name())
+                                .attribute(Attributes.BLOOD, "3")
+                                .attribute(Attributes.CAPACITY, "6")
+                                .attribute(Attributes.LOCKED, "false")
+                                .build();
+
+                UUID m2Id = UUID.randomUUID();
+                Entity m2 = Entity.builder()
+                                .id(m2Id)
+                                .type(EntityType.MINION)
+                                .attribute(Attributes.OWNER, p2.id().toString())
+                                .attribute(Attributes.CONTROLLER, p2.id().toString())
+                                .attribute(Attributes.CARD_ID, "100002")
+                                .attribute(Attributes.REGION, Region.READY.name())
+                                .attribute(Attributes.BLOOD, "2")
+                                .attribute(Attributes.CAPACITY, "5")
+                                .attribute(Attributes.LOCKED, "false")
+                                .build();
+
+                UUID m3Id = UUID.randomUUID();
+                Entity m3 = Entity.builder()
+                                .id(m3Id)
+                                .type(EntityType.MINION)
+                                .attribute(Attributes.OWNER, p3.id().toString())
+                                .attribute(Attributes.CONTROLLER, p3.id().toString())
+                                .attribute(Attributes.CARD_ID, "100003")
+                                .attribute(Attributes.REGION, Region.READY.name())
+                                .attribute(Attributes.BLOOD, "4")
+                                .attribute(Attributes.CAPACITY, "8")
+                                .attribute(Attributes.LOCKED, "false")
+                                .build();
+
+                game = new Game.Builder()
+                                .environment(environment)
+                                .id(gameId)
+                                .entity(gameEntity)
+                                .entity(p1)
+                                .entity(p2)
+                                .entity(p3)
+                                .entity(m1)
+                                .entity(m2)
+                                .entity(m3)
+                                .build();
+
+                gameView = game.getView(gameId, GameView.class);
+                player1 = game.getView(p1.id(), PlayerView.class);
+                player2 = game.getView(p2.id(), PlayerView.class);
+                player3 = game.getView(p3.id(), PlayerView.class);
+                minionP1 = game.getView(m1Id, MinionView.class);
+                minionP2 = game.getView(m2Id, MinionView.class);
+
+                game.queue().push(Events.gameInit());
+                game.handleEvent();
+
+                player1.set(Attributes.PREY, player2.id());
+                player2.set(Attributes.PREY, player3.id());
+                player3.set(Attributes.PREY, player1.id());
+                player1.set(Attributes.PREDATOR, player3.id());
+                player2.set(Attributes.PREDATOR, player1.id());
+                player3.set(Attributes.PREDATOR, player2.id());
+                gameView.setActivePlayer(player1.id());
+                gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
+
+                while (game.queue().size() > 0) {
+                        game.queue().poll();
+                }
         }
 
-        assertThatThrownBy(() -> game.getView(actionB.id(), GameActionView.class))
-                .isInstanceOf(EngineNoSuchElementException.class);
-        assertThat(gameView.currentGameAction()).contains(actionA);
-        assertThat(actionA.state()).isEqualTo(GameActionState.CANCELLED);
-    }
+        @Test
+        void shouldDriveArgumentStateMachineAndHandleEvents() {
+                GameActionDefinition customAction = GameActionDefinitionBuilder.create("directed_assault")
+                                .name("Directed Assault")
+                                .window(GameWindow.MINION_PHASE_ACTION)
+                                .argument(Attributes.TARGET_PLAYER, view -> {
+                                })
+                                .argument(Attributes.TARGET_MINION, view -> {
+                                })
+                                .build();
 
-    @Test
-    void shouldHandleGameActionFinalizeEventWhenReady() {
-        boolean[] evaluated = new boolean[] { false };
-        GameActionDefinition testDef = GameActionDefinitionBuilder.create("finalize_ready_test")
-                .use()
-                .evaluate((g, a) -> evaluated[0] = true)
-                .build();
-        ChooseGameAction chooseMsg = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player1.id())
-                .actionId("finalize_ready_test")
-                .build();
-        GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(testDef);
+                ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player1.id())
+                                .actionId("directed_assault")
+                                .build();
+                GameActionView actionView = gameView.newGameAction(chooseMsg);
+                actionView.set(Attributes.ACTING_MINION, minionP1.id());
+                actionView.setDefinition(customAction);
 
-        UUID actionId = actionView.id();
-        GameActionFinalizeEvent event = Events.gameActionFinalize(actionId);
+                assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
+                assertThat(actionView.optionalId(Attributes.ACTING_MINION)).contains(minionP1.id());
 
-        assertThat(event.gameActionId()).isEqualTo(actionId);
-        assertThat(event).isEqualTo(new GameActionFinalizeEvent(actionId));
-        assertThat(event.hashCode()).isEqualTo(new GameActionFinalizeEvent(actionId).hashCode());
-        assertThat(event.toString()).contains(actionId.toString());
+                assertThat(actionView.currentArgumentIndex()).isEqualTo(0);
+                assertThat(actionView.currentArgumentName()).contains(Attributes.TARGET_PLAYER);
+                assertThat(actionView.remainingArgumentNames()).containsExactly(Attributes.TARGET_PLAYER,
+                                Attributes.TARGET_MINION);
 
-        assertThatThrownBy(() -> new GameActionFinalizeEvent(null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessage("GameActionId is null");
+                assertThatThrownBy(() -> actionView.handleArgument(
+                                Attributes.TARGET_MINION, minionP2.id().toString()))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
 
-        // Clear existing events in queue (from gameInit and action creation)
-        while (game.queue().size() > 0) {
-            game.queue().poll();
+                assertThatThrownBy(() -> actionView.handleArgument(Attributes.TARGET_PLAYER, null))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+                assertThatThrownBy(() -> actionView.handleArgument(null, player2.id().toString()))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+
+                actionView.handleArgument(Attributes.TARGET_PLAYER, player2.id().toString());
+                assertThat(actionView.optionalId(Attributes.TARGET_PLAYER)).contains(player2.id());
+
+                assertThat(actionView.currentArgumentIndex()).isEqualTo(1);
+                assertThat(actionView.currentArgumentName()).contains(Attributes.TARGET_MINION);
+
+                actionView.handleArgument(Attributes.TARGET_MINION, minionP2.id().toString());
+                assertThat(actionView.optionalId(Attributes.TARGET_MINION)).contains(minionP2.id());
+
+                // Card play action enters cancel window
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+                assertThat(gameView.priorityPlayerId()).contains(player2.id());
+
+                // Player 2 passes priority to player 3
+                gameView.passCancelPriority();
+                assertThat(gameView.priorityPlayerId()).contains(player3.id());
+
+                // Player 3 passes priority -> cancel window closes
+                gameView.passCancelPriority();
+
+                assertThat(actionView.state()).isEqualTo(GameActionState.READY);
+                assertThat(actionView.isReady()).isTrue();
+                assertThat(actionView.currentArgument()).isEmpty();
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
+                assertThat(game.queue().stream()
+                                .anyMatch(e -> e instanceof GameActionFinalizeEvent ev
+                                                && ev.gameActionId().equals(actionView.id())))
+                                .isTrue();
         }
 
-        assertThat(actionView.state()).isEqualTo(GameActionState.READY);
-        assertThat(gameView.currentGameAction()).contains(actionView);
+        @Test
+        void shouldTransitionDirectlyToReadyWhenActionHasNoArguments() {
+                GameActionDefinition noArgAction = GameActionDefinitionBuilder.create("hunt")
+                                .name("Hunt")
+                                .use()
+                                .window(GameWindow.MINION_PHASE_ACTION)
+                                .build();
+                ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player1.id())
+                                .actionId("hunt")
+                                .build();
+                GameActionView actionView = gameView.newGameAction(chooseMsg);
+                actionView.set(Attributes.ACTING_MINION, minionP1.id());
+                actionView.setDefinition(noArgAction);
 
-        game.queue().push(event);
-        assertThat(game.queue().size()).isEqualTo(1);
-        game.handleEvent();
-        assertThat(game.queue().size()).isEqualTo(0);
-
-        assertThat(evaluated[0]).isTrue();
-        assertThat(gameView.currentGameAction()).isEmpty();
-        assertThatThrownBy(() -> game.getView(actionView.id(), GameActionView.class))
-                .isInstanceOf(EngineNoSuchElementException.class);
-    }
-
-    @Test
-    void shouldHandleGameActionFinalizeEventWhenCancelled() {
-        boolean[] evaluated = new boolean[] { false };
-        GameActionDefinition testDef = GameActionDefinitionBuilder.create("finalize_cancelled_test")
-                .action()
-                .evaluate((g, a) -> evaluated[0] = true)
-                .build();
-        ChooseGameAction chooseMsg = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player1.id())
-                .actionId("finalize_cancelled_test")
-                .build();
-        GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.setDefinition(testDef);
-        actionView.cancel();
-
-        assertThat(actionView.state()).isEqualTo(GameActionState.CANCELLED);
-        assertThat(gameView.currentGameAction()).contains(actionView);
-
-        // Clear queue
-        while (game.queue().size() > 0) {
-            game.queue().poll();
+                assertThat(actionView.state()).isEqualTo(GameActionState.READY);
+                assertThat(actionView.isReady()).isTrue();
+                assertThat(actionView.optionalId(Attributes.ACTING_MINION)).contains(minionP1.id());
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
+                assertThat(game.queue().stream()
+                                .anyMatch(e -> e instanceof GameActionFinalizeEvent ev
+                                                && ev.gameActionId().equals(actionView.id())))
+                                .isTrue();
         }
 
-        GameActionFinalizeEvent event = Events.gameActionFinalize(actionView.id());
-        game.queue().push(event);
-        game.handleEvent();
+        @Test
+        void shouldRejectArgumentsWhenActionAlreadyReady() {
+                GameActionDefinition noArgAction = GameActionDefinitionBuilder.create("hunt")
+                                .name("Hunt")
+                                .use()
+                                .window(GameWindow.MINION_PHASE_ACTION)
+                                .build();
+                ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player1.id())
+                                .actionId("hunt")
+                                .build();
+                GameActionView actionView = gameView.newGameAction(chooseMsg);
+                actionView.setDefinition(noArgAction);
 
-        // Should not evaluate definition, and removes from current game action and game
-        assertThat(evaluated[0]).isFalse();
-        assertThat(gameView.currentGameAction()).isEmpty();
-        assertThatThrownBy(() -> game.getView(actionView.id(), GameActionView.class))
-                .isInstanceOf(EngineNoSuchElementException.class);
-    }
+                assertThatThrownBy(() -> actionView.handleArgument("extraArg", "someValue"))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+        }
 
-    @Test
-    void shouldThrowEngineInvalidArgumentOnNullParameters() {
-        ChooseGameAction chooseMsg = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player1.id())
-                .actionId("null_param_test")
-                .build();
-        GameActionView actionView = gameView.newGameAction(chooseMsg);
+        @Test
+        void shouldValidateArgumentAndOnlyUseValidValue() {
+                GameActionDefinition validatedAction = GameActionDefinitionBuilder.create("validated_action")
+                                .name("Validated Action")
+                                .use()
+                                .argumentValidator(Attributes.AMOUNT,
+                                                val -> Conversions.optionalInteger(val).filter(n -> n > 0).isPresent())
+                                .build();
 
-        assertThatThrownBy(() -> actionView.setDefinition(null))
-                .isInstanceOf(EngineInvalidArgument.class);
+                ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player1.id())
+                                .actionId("validated_action")
+                                .build();
+                GameActionView actionView = gameView.newGameAction(chooseMsg);
+                actionView.setDefinition(validatedAction);
 
-        assertThatThrownBy(() -> actionView.setState(null))
-                .isInstanceOf(EngineInvalidArgument.class);
+                assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
 
-        assertThatThrownBy(() -> actionView.setSubject(null))
-                .isInstanceOf(EngineInvalidArgument.class);
+                // Providing invalid value: not used
+                assertThat(actionView.handleArgument(Attributes.AMOUNT, "-1")).isFalse();
+                assertThat(actionView.handleArgument(Attributes.AMOUNT, "abc")).isFalse();
+                assertThat(actionView.optionalString(Attributes.AMOUNT)).isEmpty();
+                assertThat(actionView.currentArgumentIndex()).isEqualTo(0);
+                assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
 
-        assertThatThrownBy(() -> actionView.setParent(null))
-                .isInstanceOf(EngineInvalidArgument.class);
-    }
+                // Providing valid value: used, index increments, state machine advances
+                boolean resultValid = actionView.handleArgument(Attributes.AMOUNT, "3");
+                assertThat(resultValid).isTrue();
+                assertThat(actionView.get(Attributes.AMOUNT)).isEqualTo("3");
+                assertThat(actionView.currentArgumentIndex()).isEqualTo(1);
+                assertThat(actionView.state()).isEqualTo(GameActionState.READY);
+        }
+
+        @Test
+        void shouldLinkParentGameAction() {
+                GameActionDefinition bleedDef = GameActionDefinitionBuilder.create("bleed_action").build();
+                GameActionView parentView = GameActionView.builder(game)
+                                .definition(bleedDef)
+                                .ownerId(player1.id())
+                                .controllerId(player1.id())
+                                .build();
+                GameActionView childView = GameActionView.builder(game)
+                                .definition(bleedDef)
+                                .ownerId(player1.id())
+                                .controllerId(player1.id())
+                                .build();
+
+                childView.setParent(parentView.id());
+                assertThat(childView.parent()).isSameAs(parentView);
+        }
+
+        @Test
+        void shouldReconcileDefinitionFromRepositoryWithoutAlteringState() {
+                GameActionDefinition bleedDef = GameActionDefinitionBuilder.create("bleed_action")
+                                .name("Bleed")
+                                .build();
+                GameActionDefinitionsRepository repository = new GameActionDefinitionsRepository(
+                                Map.of("bleed_action", bleedDef));
+
+                Environment env = Environment.builder()
+                                .cards(StandardCards.create())
+                                .views(Views.instance())
+                                .gameActionDefinitions(repository)
+                                .build();
+
+                UUID gameId = UUID.randomUUID();
+                Entity gameEntity = EntityUtils.createTestGame(gameId);
+                UUID actionEntityId = UUID.randomUUID();
+                Entity serializedActionEntity = Entity.builder()
+                                .id(actionEntityId)
+                                .type(EntityType.GAME_ACTION)
+                                .attribute(Attributes.OWNER, gameId.toString())
+                                .attribute(Attributes.CONTROLLER, gameId.toString())
+                                .attribute(Attributes.GAME_ACTION_ID, "bleed_action")
+                                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING.name())
+                                .build();
+
+                Game gameWithAction = new Game.Builder()
+                                .environment(env)
+                                .id(gameId)
+                                .entity(gameEntity)
+                                .entity(serializedActionEntity)
+                                .build();
+
+                GameActionView restoredView = gameWithAction.getView(actionEntityId, GameActionView.class);
+                assertThatThrownBy(restoredView::definition)
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+                assertThat(restoredView.state()).isEqualTo(GameActionState.INITIALIZING);
+
+                restoredView.reconcile();
+
+                assertThat(restoredView.definition()).isSameAs(bleedDef);
+                assertThat(restoredView.state()).isEqualTo(GameActionState.INITIALIZING);
+        }
+
+        @Test
+        void shouldBuildGameActionViewViaBuilderAndThrowWhenDefinitionIsMissing() {
+                GameActionDefinition bleedDef = GameActionDefinitionBuilder.create("bleed_action")
+                                .name("Bleed")
+                                .build();
+                GameActionDefinitionsRepository repository = new GameActionDefinitionsRepository(
+                                Map.of("bleed_action", bleedDef));
+
+                Environment env = Environment.builder()
+                                .cards(StandardCards.create())
+                                .views(Views.instance())
+                                .gameActionDefinitions(repository)
+                                .build();
+
+                UUID gameId = UUID.randomUUID();
+                Entity gameEntity = EntityUtils.createTestGame(gameId);
+                Game gameWithDefs = new Game.Builder()
+                                .environment(env)
+                                .id(gameId)
+                                .entity(gameEntity)
+                                .build();
+
+                GameActionView builtView = GameActionView.builder(gameWithDefs)
+                                .gameActionId("bleed_action")
+                                .ownerId(gameId)
+                                .controllerId(gameId)
+                                .build();
+
+                assertThat(builtView.definition()).isSameAs(bleedDef);
+                assertThat(builtView.get(Attributes.GAME_ACTION_ID)).isEqualTo("bleed_action");
+                assertThat(builtView.actionType()).isEqualTo(GameActionType.ACTION);
+
+                assertThatThrownBy(() -> GameActionView.builder(gameWithDefs).build())
+                                .isInstanceOf(EntityException.class)
+                                .hasMessageContaining("GameActionDefinition is missing");
+
+                assertThatThrownBy(() -> GameActionView.builder(gameWithDefs).gameActionId("missing_id").build())
+                                .isInstanceOf(EntityException.class)
+                                .hasMessageContaining("GameActionDefinition 'missing_id' not found");
+
+                Entity entityWithoutActionId = Entity.builder()
+                                .type(EntityType.GAME_ACTION)
+                                .attribute(Attributes.OWNER, gameId.toString())
+                                .attribute(Attributes.CONTROLLER, gameId.toString())
+                                .build();
+                gameWithDefs.registerEntity(entityWithoutActionId);
+                GameActionView viewWithoutActionId = gameWithDefs.getView(entityWithoutActionId.id(),
+                                GameActionView.class);
+
+                assertThatThrownBy(viewWithoutActionId::reconcile)
+                                .isInstanceOf(EngineNoSuchElementException.class)
+                                .hasMessageContaining("Conversion failed for attribute 'gameActionId'");
+        }
+
+        @Test
+        void shouldImmediatelyEvaluateAndReadyForUseActionWithArguments() {
+                GameActionDefinition useAction = GameActionDefinitionBuilder.create("use_equipment")
+                                .name("Use Equipment")
+                                .use()
+                                .window(GameWindow.MINION_PHASE_ACTION)
+                                .argument(Attributes.TARGET_MINION, view -> {
+                                })
+                                .build();
+
+                ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player1.id())
+                                .actionId("use_equipment")
+                                .build();
+                GameActionView actionView = gameView.newGameAction(chooseMsg);
+                actionView.setDefinition(useAction);
+
+                assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
+                assertThat(actionView.actionType()).isEqualTo(GameActionType.USE);
+
+                actionView.handleArgument(Attributes.TARGET_MINION, minionP2.id().toString());
+
+                // Moves directly to READY without cancel window
+                assertThat(actionView.state()).isEqualTo(GameActionState.READY);
+                assertThat(actionView.isReady()).isTrue();
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
+                assertThat(gameView.priorityPlayerId()).isEmpty();
+                assertThat(game.queue().stream()
+                                .anyMatch(e -> e instanceof GameActionFinalizeEvent ev
+                                                && ev.gameActionId().equals(actionView.id())))
+                                .isTrue();
+        }
+
+        @Test
+        void shouldFollowCancelOrderInFivePlayerGame() {
+                Entity p4 = EntityUtils.player("Dave", game.id());
+                Entity p5 = EntityUtils.player("Eve", game.id());
+                game.registerEntity(p4);
+                game.registerEntity(p5);
+
+                PlayerView player4 = game.getView(p4.id(), PlayerView.class);
+                PlayerView player5 = game.getView(p5.id(), PlayerView.class);
+
+                // Circle: 1 -> 2 -> 3 -> 4 -> 5 -> 1
+                player1.set(Attributes.PREY, player2.id());
+                player1.set(Attributes.PREDATOR, player5.id());
+
+                player2.set(Attributes.PREY, player3.id());
+                player2.set(Attributes.PREDATOR, player1.id());
+
+                player3.set(Attributes.PREY, player4.id());
+                player3.set(Attributes.PREDATOR, player2.id());
+
+                player4.set(Attributes.PREY, player5.id());
+                player4.set(Attributes.PREDATOR, player3.id());
+
+                player5.set(Attributes.PREY, player1.id());
+                player5.set(Attributes.PREDATOR, player4.id());
+
+                assertThat(player1.cancelOrder()).containsExactly(player2, player5, player3, player4);
+
+                GameActionDefinition cardAction = GameActionDefinitionBuilder.create("bleed_action")
+                                .name("Bleed")
+                                .action()
+                                .window(GameWindow.MINION_PHASE_ACTION)
+                                .build();
+
+                ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player1.id())
+                                .actionId("bleed_action")
+                                .build();
+                GameActionView actionView = gameView.newGameAction(chooseMsg);
+                actionView.setDefinition(cardAction);
+
+                // Cancel window opened
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+                assertThat(gameView.priorityPlayerId()).contains(player2.id());
+
+                // Prey passes -> Predator
+                gameView.passCancelPriority();
+                assertThat(gameView.priorityPlayerId()).contains(player5.id());
+
+                // Predator passes -> Grandprey
+                gameView.passCancelPriority();
+                assertThat(gameView.priorityPlayerId()).contains(player3.id());
+
+                // Grandprey passes -> Grandpredator
+                gameView.passCancelPriority();
+                assertThat(gameView.priorityPlayerId()).contains(player4.id());
+
+                // Grandpredator passes -> window closes and action is ready
+                gameView.passCancelPriority();
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
+                assertThat(gameView.priorityPlayerId()).isEmpty();
+                assertThat(actionView.state()).isEqualTo(GameActionState.READY);
+        }
+
+        @Test
+        void shouldCancelParentActionWhenCancelActionEvaluates() {
+                GameActionDefinition mainActionDef = GameActionDefinitionBuilder.create("main_action")
+                                .name("Main Action")
+                                .action()
+                                .window(GameWindow.MINION_PHASE_ACTION)
+                                .build();
+
+                GameActionDefinition cancelActionDef = GameActionDefinitionBuilder.create("direct_intervention")
+                                .name("Direct Intervention")
+                                .reaction()
+                                .window(GameWindow.CANCEL_WINDOW)
+                                .build();
+
+                ChooseGameAction chooseMain = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player1.id())
+                                .actionId("main_action")
+                                .build();
+                GameActionView mainAction = gameView.newGameAction(chooseMain);
+                mainAction.setDefinition(mainActionDef);
+
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+                assertThat(mainAction.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
+
+                // Player 2 plays cancel action targeting main action
+                ChooseGameAction chooseCancel = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player2.id())
+                                .actionId("direct_intervention")
+                                .build();
+                GameActionView cancelAction = gameView.newGameAction(chooseCancel);
+                cancelAction.setParent(mainAction.id());
+                cancelAction.setDefinition(cancelActionDef);
+
+                assertThat(cancelAction.parent()).isSameAs(mainAction);
+
+                // When cancel action evaluates and cancels parent
+                cancelAction.cancelParent();
+
+                assertThat(mainAction.state()).isEqualTo(GameActionState.CANCELLED);
+                assertThat(mainAction.isReady()).isFalse();
+
+                // Closing cancel window on a cancelled action should not transition it to READY
+                gameView.closeCancelWindow(mainAction);
+                assertThat(mainAction.state()).isEqualTo(GameActionState.CANCELLED);
+        }
+
+        @Test
+        void shouldSupportRecursiveCancelWindow() {
+                GameActionDefinition mainActionDef = GameActionDefinitionBuilder.create("action_a")
+                                .action()
+                                .window(GameWindow.MINION_PHASE_ACTION)
+                                .build();
+
+                GameActionDefinition cancelActionDef = GameActionDefinitionBuilder.create("cancel_b")
+                                .reaction()
+                                .window(GameWindow.CANCEL_WINDOW)
+                                .build();
+
+                ChooseGameAction chooseA = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player1.id())
+                                .actionId("action_a")
+                                .build();
+                GameActionView actionA = gameView.newGameAction(chooseA);
+                actionA.setDefinition(mainActionDef);
+
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+                assertThat(gameView.currentGameAction()).contains(actionA);
+                assertThat(gameView.priorityPlayerId()).contains(player2.id());
+
+                // Player 2 plays Cancel action B targeting A
+                ChooseGameAction chooseB = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player2.id())
+                                .actionId("cancel_b")
+                                .build();
+                GameActionView actionB = gameView.newGameAction(chooseB);
+                actionB.setParent(actionA.id());
+                actionB.setDefinition(cancelActionDef);
+
+                // Cancel window now open for B
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+                assertThat(gameView.currentGameAction()).contains(actionB);
+                // Player 2's cancel order starts with player 3 (prey of player 2)
+                assertThat(gameView.priorityPlayerId()).contains(player3.id());
+
+                // Player 3 and player 1 pass cancel priority for B
+                gameView.passCancelPriority();
+                gameView.passCancelPriority();
+
+                // B cancel window closed -> B becomes READY and dispatches
+                // GameActionFinalizeEvent
+                assertThat(actionB.state()).isEqualTo(GameActionState.READY);
+                assertThat(gameView.currentGameAction()).contains(actionB);
+
+                // Action B cancels parent
+                actionB.cancelParent();
+
+                // Process finalize event for action B
+                while (game.queue().size() > 0) {
+                        game.handleEvent();
+                }
+
+                assertThatThrownBy(() -> game.getView(actionB.id(), GameActionView.class))
+                                .isInstanceOf(EngineNoSuchElementException.class);
+                assertThat(gameView.currentGameAction()).contains(actionA);
+                assertThat(actionA.state()).isEqualTo(GameActionState.CANCELLED);
+        }
+
+        @Test
+        void shouldHandleGameActionFinalizeEventWhenReady() {
+                boolean[] evaluated = new boolean[] { false };
+                GameActionDefinition testDef = GameActionDefinitionBuilder.create("finalize_ready_test")
+                                .use()
+                                .evaluate((g, a) -> evaluated[0] = true)
+                                .build();
+                ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player1.id())
+                                .actionId("finalize_ready_test")
+                                .build();
+                GameActionView actionView = gameView.newGameAction(chooseMsg);
+                actionView.setDefinition(testDef);
+
+                UUID actionId = actionView.id();
+                GameActionFinalizeEvent event = Events.gameActionFinalize(actionId);
+
+                assertThat(event.gameActionId()).isEqualTo(actionId);
+                assertThat(event).isEqualTo(new GameActionFinalizeEvent(actionId));
+                assertThat(event.hashCode()).isEqualTo(new GameActionFinalizeEvent(actionId).hashCode());
+                assertThat(event.toString()).contains(actionId.toString());
+
+                assertThatThrownBy(() -> new GameActionFinalizeEvent(null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("GameActionId is null");
+
+                // Clear existing events in queue (from gameInit and action creation)
+                while (game.queue().size() > 0) {
+                        game.queue().poll();
+                }
+
+                assertThat(actionView.state()).isEqualTo(GameActionState.READY);
+                assertThat(gameView.currentGameAction()).contains(actionView);
+
+                game.queue().push(event);
+                assertThat(game.queue().size()).isEqualTo(1);
+                game.handleEvent();
+                assertThat(game.queue().size()).isEqualTo(0);
+
+                assertThat(evaluated[0]).isTrue();
+                assertThat(gameView.currentGameAction()).isEmpty();
+                assertThatThrownBy(() -> game.getView(actionView.id(), GameActionView.class))
+                                .isInstanceOf(EngineNoSuchElementException.class);
+        }
+
+        @Test
+        void shouldHandleGameActionFinalizeEventWhenCancelled() {
+                boolean[] evaluated = new boolean[] { false };
+                GameActionDefinition testDef = GameActionDefinitionBuilder.create("finalize_cancelled_test")
+                                .action()
+                                .evaluate((g, a) -> evaluated[0] = true)
+                                .build();
+                ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player1.id())
+                                .actionId("finalize_cancelled_test")
+                                .build();
+                GameActionView actionView = gameView.newGameAction(chooseMsg);
+                actionView.setDefinition(testDef);
+                actionView.cancel();
+
+                assertThat(actionView.state()).isEqualTo(GameActionState.CANCELLED);
+                assertThat(gameView.currentGameAction()).contains(actionView);
+
+                // Clear queue
+                while (game.queue().size() > 0) {
+                        game.queue().poll();
+                }
+
+                GameActionFinalizeEvent event = Events.gameActionFinalize(actionView.id());
+                game.queue().push(event);
+                game.handleEvent();
+
+                // Should not evaluate definition, and removes from current game action and game
+                assertThat(evaluated[0]).isFalse();
+                assertThat(gameView.currentGameAction()).isEmpty();
+                assertThatThrownBy(() -> game.getView(actionView.id(), GameActionView.class))
+                                .isInstanceOf(EngineNoSuchElementException.class);
+        }
+
+        @Test
+        void shouldThrowEngineInvalidArgumentOnNullParameters() {
+                ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(player1.id())
+                                .actionId("null_param_test")
+                                .build();
+                GameActionView actionView = gameView.newGameAction(chooseMsg);
+
+                assertThatThrownBy(() -> actionView.setDefinition(null))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+
+                assertThatThrownBy(() -> actionView.setState(null))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+
+                assertThatThrownBy(() -> actionView.setSubject(null))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+
+                assertThatThrownBy(() -> actionView.setParent(null))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+        }
 }
-

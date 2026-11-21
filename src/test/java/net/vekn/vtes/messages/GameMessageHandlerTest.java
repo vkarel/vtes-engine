@@ -9,7 +9,8 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.events.GameActionArgumentEvent;
 import net.vekn.vtes.events.GameEvent;
-import net.vekn.vtes.exceptions.GameException;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.Attributes;
@@ -25,7 +26,7 @@ class GameMessageHandlerTest {
     @Test
     void shouldExposeGameAndRejectNullGame() {
         assertThatThrownBy(() -> new GameMessageHandler(null))
-                .isInstanceOf(NullPointerException.class)
+                .isInstanceOf(EngineInvalidArgumentException.class)
                 .hasMessageContaining("Game is null");
 
         Entity gameEntity = EntityUtils.createTestGame();
@@ -37,6 +38,7 @@ class GameMessageHandlerTest {
         GameMessageHandler handler = new GameMessageHandler(game);
 
         assertThat(handler.game()).isSameAs(game);
+        assertThat(handler.logger()).isNotNull();
     }
 
     @Test
@@ -127,8 +129,151 @@ class GameMessageHandlerTest {
                 .build();
 
         assertThatThrownBy(() -> game.input().receive(playerExternalId, message))
-                .isInstanceOf(GameException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("No active game action found");
     }
-}
 
+    @Test
+    void shouldRejectNullArgumentsInReceive() {
+        Entity gameEntity = EntityUtils.createTestGame();
+        UUID playerExternalId = UUID.randomUUID();
+        Entity playerEntity = EntityUtils.player("Alice", gameEntity.id(), playerExternalId);
+        Game game = new Game.Builder()
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
+                .id(gameEntity.id())
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .build();
+
+        ProvideGameActionArgument message = ProvideGameActionArgument.builder()
+                .gameId(game.id())
+                .playerId(playerEntity.id())
+                .argumentName(Attributes.TARGET_PLAYER)
+                .value("player-2")
+                .build();
+
+        assertThatThrownBy(() -> game.input().receive(null, message))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("PlayerExternalId is null");
+
+        assertThatThrownBy(() -> game.input().receive(playerExternalId, null))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("Message is null");
+    }
+
+    @Test
+    void shouldRejectInvalidGameId() {
+        Entity gameEntity = EntityUtils.createTestGame();
+        UUID playerExternalId = UUID.randomUUID();
+        Entity playerEntity = EntityUtils.player("Alice", gameEntity.id(), playerExternalId);
+        Game game = new Game.Builder()
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
+                .id(gameEntity.id())
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .build();
+
+        UUID otherGameId = UUID.randomUUID();
+        ProvideGameActionArgument message = ProvideGameActionArgument.builder()
+                .gameId(otherGameId)
+                .playerId(playerEntity.id())
+                .argumentName(Attributes.TARGET_PLAYER)
+                .value("player-2")
+                .build();
+
+        assertThatThrownBy(() -> game.input().receive(playerExternalId, message))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("Invalid game ID: " + otherGameId);
+    }
+
+    @Test
+    void shouldThrowWhenPlayerNotFoundForExternalId() {
+        Entity gameEntity = EntityUtils.createTestGame();
+        UUID playerExternalId = UUID.randomUUID();
+        Entity playerEntity = EntityUtils.player("Alice", gameEntity.id(), playerExternalId);
+        Game game = new Game.Builder()
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
+                .id(gameEntity.id())
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .build();
+
+        UUID unknownExternalId = UUID.randomUUID();
+        ProvideGameActionArgument message = ProvideGameActionArgument.builder()
+                .gameId(game.id())
+                .playerId(playerEntity.id())
+                .argumentName(Attributes.TARGET_PLAYER)
+                .value("player-2")
+                .build();
+
+        assertThatThrownBy(() -> game.input().receive(unknownExternalId, message))
+                .isInstanceOf(EngineNoSuchElementException.class)
+                .hasMessageContaining("Player not found for external ID: " + unknownExternalId);
+    }
+
+    @Test
+    void shouldThrowWhenPlayerIdMismatch() {
+        Entity gameEntity = EntityUtils.createTestGame();
+        UUID playerExternalId = UUID.randomUUID();
+        Entity playerEntity = EntityUtils.player("Alice", gameEntity.id(), playerExternalId);
+        Game game = new Game.Builder()
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
+                .id(gameEntity.id())
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .build();
+
+        UUID differentPlayerId = UUID.randomUUID();
+        ProvideGameActionArgument message = ProvideGameActionArgument.builder()
+                .gameId(game.id())
+                .playerId(differentPlayerId)
+                .argumentName(Attributes.TARGET_PLAYER)
+                .value("player-2")
+                .build();
+
+        assertThatThrownBy(() -> game.input().receive(playerExternalId, message))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("Player ID mismatch for external ID: " + playerExternalId);
+    }
+
+    @Test
+    void shouldRejectNullMessageInHandlerMethods() {
+        Entity gameEntity = EntityUtils.createTestGame();
+        Game game = new Game.Builder()
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
+                .id(gameEntity.id())
+                .entity(gameEntity)
+                .build();
+
+        GameMessageHandler handler = new GameMessageHandler(game);
+
+        assertThatThrownBy(() -> handler.handleChooseGameAction(null))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("Message is null");
+
+        assertThatThrownBy(() -> handler.handleGameActionArgument(null))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("Message is null");
+    }
+
+    @Test
+    void shouldHandleChooseGameActionSuccessfully() {
+        Entity gameEntity = EntityUtils.createTestGame();
+        UUID playerExternalId = UUID.randomUUID();
+        Entity playerEntity = EntityUtils.player("Alice", gameEntity.id(), playerExternalId);
+        Game game = new Game.Builder()
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
+                .id(gameEntity.id())
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .build();
+
+        ChooseGameAction message = ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(playerEntity.id())
+                .actionId("bleed")
+                .build();
+
+        game.input().receive(playerExternalId, message);
+    }
+}

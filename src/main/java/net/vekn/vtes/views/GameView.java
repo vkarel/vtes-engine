@@ -13,7 +13,7 @@ import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.events.Events;
-import net.vekn.vtes.exceptions.EngineInvalidArgument;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
@@ -52,7 +52,7 @@ public class GameView extends View {
      *
      * @param playerId the UUID of the player, must not be null
      * @return the player view
-     * @throws EngineInvalidArgument if {@code playerId} is null
+     * @throws EngineInvalidArgumentException if {@code playerId} is null
      */
     public PlayerView player(UUID playerId) {
         TraceContext.of(this, "player")
@@ -83,7 +83,7 @@ public class GameView extends View {
      * Sets the currently active player by their UUID.
      *
      * @param playerId the UUID of the active player, must not be null
-     * @throws EngineInvalidArgument if {@code playerId} is null
+     * @throws EngineInvalidArgumentException if {@code playerId} is null
      */
     public void setActivePlayer(UUID playerId) {
         TraceContext.of(this, "setActivePlayer")
@@ -106,7 +106,7 @@ public class GameView extends View {
      * Sets the current turn phase.
      *
      * @param phase the new phase, must not be null
-     * @throws EngineInvalidArgument if {@code phase} is null
+     * @throws EngineInvalidArgumentException if {@code phase} is null
      */
     public void setPhase(Phase phase) {
         TraceContext.of(this, "setPhase")
@@ -134,7 +134,7 @@ public class GameView extends View {
      * Sets the current game window.
      *
      * @param window the game window, must not be null
-     * @throws EngineInvalidArgument if {@code window} is null
+     * @throws EngineInvalidArgumentException if {@code window} is null
      */
     public void setWindow(GameWindow window) {
         TraceContext.of(this, "setWindow")
@@ -180,7 +180,7 @@ public class GameView extends View {
      *
      * @param message the action selection message, must not be null
      * @return the created game action view
-     * @throws EngineInvalidArgument if {@code message} is null
+     * @throws EngineInvalidArgumentException if {@code message} is null
      */
     public GameActionView newGameAction(ChooseGameAction message) {
         TraceContext.of(this, "newGameAction")
@@ -270,7 +270,7 @@ public class GameView extends View {
      * and awarding initial priority according to the controller's cancel order.
      *
      * @param action the game action being played, must not be null
-     * @throws EngineInvalidArgument if {@code action} is null
+     * @throws EngineInvalidArgumentException if {@code action} is null
      */
     public void openCancelWindow(GameActionView action) {
         TraceContext.of(this, "openCancelWindow")
@@ -335,7 +335,7 @@ public class GameView extends View {
      * queues finalization.
      *
      * @param action the game action closing its cancel window, must not be null
-     * @throws EngineInvalidArgument if {@code action} is null
+     * @throws EngineInvalidArgumentException if {@code action} is null
      */
     public void closeCancelWindow(GameActionView action) {
         TraceContext.of(this, "closeCancelWindow")
@@ -383,7 +383,7 @@ public class GameView extends View {
      * Randomizes player seating order, establishes circular predator/prey links,
      * and sets the first seated player as the active player.
      *
-     * @throws EngineInvalidArgument if players collection is null
+     * @throws EngineInvalidArgumentException if players collection is null
      */
     public void randomOrder() {
         TraceContext.of(this, "randomOrder")
@@ -402,7 +402,7 @@ public class GameView extends View {
      * victory points.
      *
      * @param player the player view being ousted, must not be null
-     * @throws EngineInvalidArgument if {@code player} is null
+     * @throws EngineInvalidArgumentException if {@code player} is null
      */
     public void oustPlayer(PlayerView player) {
         TraceContext.of(this, "oustPlayer")

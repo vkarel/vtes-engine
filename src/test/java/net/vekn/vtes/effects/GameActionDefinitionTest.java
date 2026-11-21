@@ -112,7 +112,8 @@ class GameActionDefinitionTest {
                                 .window(GameWindow.MINION_PHASE_ACTION)
                                 .argument(Attributes.TARGET_PLAYER, view -> {
                                 })
-                                .applicable((g, act) -> act.optionalId(Attributes.ACTING_MINION)
+                                .assignable((g, subject) -> subject != null && subject.type() == EntityType.GAME_ACTION)
+                                .usable((g, act) -> act.optionalId(Attributes.ACTING_MINION)
                                                 .map(id -> g.getView(id, MinionView.class))
                                                 .map(m -> !m.isLocked())
                                                 .orElse(false))
@@ -124,11 +125,14 @@ class GameActionDefinitionTest {
                 assertThat(def.arguments()).extracting(GameActionArgument::name)
                                 .containsExactly(Attributes.TARGET_PLAYER);
 
+                assertThat(def.isAssignable(game, actionView)).isTrue();
+                assertThat(def.isAssignable(game, minion1)).isFalse();
+
                 actionView.set(Attributes.ACTING_MINION, minion1.id());
-                assertThat(def.isApplicable(game, actionView)).isTrue();
+                assertThat(def.isUsable(game, actionView)).isTrue();
 
                 actionView.set(Attributes.ACTING_MINION, minion2.id()); // minion2 is locked
-                // assertThat(def.isApplicable(game, actionView)).isFalse();
+                assertThat(def.isUsable(game, actionView)).isFalse();
         }
 
         @Test

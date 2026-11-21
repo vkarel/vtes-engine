@@ -3,6 +3,9 @@ package net.vekn.vtes.effects;
 import java.util.List;
 import java.util.Optional;
 
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.EntityException;
@@ -37,7 +40,55 @@ public final class StandardGameActions {
      */
     public static final String INFLUENCE_OUT = "standard_influence_out";
 
+    /**
+     * Standard game action identifier for bleeding a Methuselah with a ready crypt minion.
+     */
+    public static final String BLEED = "standard_bleed";
+
+    /**
+     * Standard game action identifier for hunting to gain 1 blood with a ready vampire.
+     */
+    public static final String HUNT = "standard_hunt";
+
+    /**
+     * Standard game action identifier for rescuing a vampire from torpor.
+     */
+    public static final String RESCUE = "standard_rescue";
+
+    /**
+     * Standard game action identifier for committing diablerie on a vampire in torpor.
+     */
+    public static final String DIABLERIE = "standard_diablerie";
+
     private StandardGameActions() {
+    }
+
+    private static boolean isCryptSubject(View subject) {
+        if (subject == null) {
+            return false;
+        }
+        return subject.optionalCard()
+                .map(Card::isCrypt)
+                .orElse(subject.type() == EntityType.UNCONTROLLED || subject.type() == EntityType.MINION);
+    }
+
+    private static boolean isVampireSubject(View subject) {
+        if (subject == null) {
+            return false;
+        }
+        return subject.optionalCard()
+                .map(Card::isVampire)
+                .orElse(subject.type() == EntityType.MINION);
+    }
+
+    private static boolean isReadyUnlockedMinionInMinionPhase(Game game, View subject) {
+        if (game == null || game.view().phase() != Phase.MINION) {
+            return false;
+        }
+        return subject != null
+                && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !subject.isContested()
+                && !subject.optionalBoolean(Attributes.LOCKED, false);
     }
 
     /**
@@ -49,6 +100,8 @@ public final class StandardGameActions {
         return GameActionDefinitionBuilder.create(DRAW_CARD)
                 .name("Draw Card")
                 .use()
+                .assignable((game, subject) -> subject != null && subject.type() == EntityType.PLAYER)
+                .usable((game, subject) -> subject != null && subject.type() == EntityType.PLAYER)
                 .evaluate((game, actionView) -> {
                     PlayerView player = actionView.controller().as(PlayerView.class);
                     player.drawCard();
@@ -76,11 +129,12 @@ public final class StandardGameActions {
                     int transfersCost = amount;
                     return player.transfers() >= transfersCost && player.pool() >= amount;
                 })
-                .applicable((game, subject) -> {
-                    if (game.view().phase() != Phase.INFLUENCE) {
+                .assignable((game, subject) -> isCryptSubject(subject))
+                .usable((game, subject) -> {
+                    if (game == null || game.view().phase() != Phase.INFLUENCE) {
                         return false;
                     }
-                    if (subject == null || subject.region() != Region.UNCONTROLLED) {
+                    if (subject == null || subject.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED) {
                         return false;
                     }
                     PlayerView player = subject.controller().as(PlayerView.class);
@@ -133,11 +187,12 @@ public final class StandardGameActions {
                     int currentBlood = card.optionalInteger(Attributes.BLOOD, 0);
                     return currentBlood >= amount;
                 })
-                .applicable((game, subject) -> {
-                    if (game.view().phase() != Phase.INFLUENCE) {
+                .assignable((game, subject) -> isCryptSubject(subject))
+                .usable((game, subject) -> {
+                    if (game == null || game.view().phase() != Phase.INFLUENCE) {
                         return false;
                     }
-                    if (subject == null || subject.region() != Region.UNCONTROLLED) {
+                    if (subject == null || subject.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED) {
                         return false;
                     }
                     PlayerView player = subject.controller().as(PlayerView.class);
@@ -174,11 +229,12 @@ public final class StandardGameActions {
         return GameActionDefinitionBuilder.create(INFLUENCE_OUT)
                 .name("Influence Out")
                 .use()
-                .applicable((game, subject) -> {
-                    if (game.view().phase() != Phase.INFLUENCE) {
+                .assignable((game, subject) -> isCryptSubject(subject))
+                .usable((game, subject) -> {
+                    if (game == null || game.view().phase() != Phase.INFLUENCE) {
                         return false;
                     }
-                    if (subject == null || subject.region() != Region.UNCONTROLLED) {
+                    if (subject == null || subject.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED) {
                         return false;
                     }
                     int blood = subject.optionalInteger(Attributes.BLOOD, 0);
@@ -208,11 +264,75 @@ public final class StandardGameActions {
     }
 
     /**
+     * Creates the definition for the standard bleed action performed by a crypt minion.
+     *
+     * @return the {@link GameActionDefinition} for bleeding
+     */
+    public static GameActionDefinition bleed() {
+        return GameActionDefinitionBuilder.create(BLEED)
+                .name("Bleed")
+                .action()
+                .assignable((game, subject) -> isCryptSubject(subject))
+                .usable(StandardGameActions::isReadyUnlockedMinionInMinionPhase)
+                .build();
+    }
+
+    /**
+     * Creates the definition for the standard hunt action performed by a vampire.
+     *
+     * @return the {@link GameActionDefinition} for hunting
+     */
+    public static GameActionDefinition hunt() {
+        return GameActionDefinitionBuilder.create(HUNT)
+                .name("Hunt")
+                .action()
+                .assignable((game, subject) -> isVampireSubject(subject))
+                .usable(StandardGameActions::isReadyUnlockedMinionInMinionPhase)
+                .build();
+    }
+
+    /**
+     * Creates the definition for the standard rescue action performed by a vampire.
+     *
+     * @return the {@link GameActionDefinition} for rescuing a vampire from torpor
+     */
+    public static GameActionDefinition rescue() {
+        return GameActionDefinitionBuilder.create(RESCUE)
+                .name("Rescue")
+                .action()
+                .assignable((game, subject) -> isVampireSubject(subject))
+                .usable(StandardGameActions::isReadyUnlockedMinionInMinionPhase)
+                .build();
+    }
+
+    /**
+     * Creates the definition for the standard diablerie action performed by a vampire.
+     *
+     * @return the {@link GameActionDefinition} for committing diablerie
+     */
+    public static GameActionDefinition diablerie() {
+        return GameActionDefinitionBuilder.create(DIABLERIE)
+                .name("Diablerie")
+                .action()
+                .assignable((game, subject) -> isVampireSubject(subject))
+                .usable(StandardGameActions::isReadyUnlockedMinionInMinionPhase)
+                .build();
+    }
+
+    /**
      * Creates a {@link GameActionDefinitions} registry populated with standard game actions.
      *
      * @return the initialized standard game actions repository
      */
     public static GameActionDefinitions create() {
-        return new GameActionDefinitionsRepository(List.of(drawCard(), influenceTo(), influenceFrom(), influenceOut()));
+        return new GameActionDefinitionsRepository(List.of(
+                drawCard(),
+                influenceTo(),
+                influenceFrom(),
+                influenceOut(),
+                bleed(),
+                hunt(),
+                rescue(),
+                diablerie()));
     }
 }
