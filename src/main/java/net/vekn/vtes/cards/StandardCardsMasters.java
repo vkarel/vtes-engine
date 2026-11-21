@@ -3871,9 +3871,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101896")
                 .name("Sudden Reversal")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())));
+                .gameAction(StandardGameActions.suddenReversal()));
 
         add(cards, CardBuilder.create("101904")
                 .name("Sunset Strip, Hollywood")

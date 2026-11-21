@@ -57,5 +57,11 @@ public enum Region {
     /**
      * Contested cards area where unique titles/cards in conflict reside.
      */
-    CONTESTED
+    CONTESTED,
+
+    /**
+     * Temporary region for cards with an open game action currently being played
+     * (removed from hand, not yet in play or in the ash heap).
+     */
+    AS_IS_PLAYED
 }

@@ -5,8 +5,10 @@ import java.util.UUID;
 
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
@@ -60,7 +62,10 @@ public class GameEventHandler {
     /**
      * Handles finalizing a game action. If the action is in the {@link GameActionState#READY} state,
      * evaluates its definition and transitions it to {@link GameActionState#RESOLVED}.
-     * Cleans up the action from the game stack and entity repository in all cases.
+     * If the action is {@link GameActionState#CANCELLED} and its subject is a card in
+     * {@link Region#AS_IS_PLAYED}, moves that card to {@link Region#ASH_HEAP}.
+     * Cleans up the action from the game stack and entity repository in all cases, and closes
+     * any restored {@link GameActionState#CANCELLED} parent action window so it also finalizes.
      *
      * @param game the game instance
      * @param event the game action finalize event
@@ -70,8 +75,21 @@ public class GameEventHandler {
         if (actionView.state() == GameActionState.READY) {
             actionView.definition().evaluate(game, actionView);
             actionView.setState(GameActionState.RESOLVED);
+        } else if (actionView.state() == GameActionState.CANCELLED) {
+            actionView.subject()
+                    .filter(subject -> subject.type() == EntityType.CARD
+                            && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED)
+                    .ifPresent(card -> {
+                        card.moveTo(Region.ASH_HEAP);
+                        if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
+                            card.controller().reconcile();
+                        }
+                    });
         }
         game.removeGameAction(actionView);
+        game.view().currentGameAction()
+                .filter(parent -> parent.state() == GameActionState.CANCELLED)
+                .ifPresent(game.view()::closeCancelWindow);
     }
 
     /**

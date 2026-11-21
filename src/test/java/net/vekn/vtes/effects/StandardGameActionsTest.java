@@ -1335,5 +1335,314 @@ class StandardGameActionsTest {
         gameView.passCancelPriority();
         game.handleEvent();
     }
+
+    @Test
+    void shouldCancelOtherPlayersMasterCardWithSuddenReversal() {
+        Entity p2Entity = EntityUtils.player("Bob", gameId);
+        Entity p3Entity = EntityUtils.player("Charlie", gameId);
+        Entity vampireEntity = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
+        Entity auspexEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "100114")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        Entity suddenEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, p2Entity.id())
+                .attribute(Attributes.CONTROLLER, p2Entity.id())
+                .attribute(Attributes.CARD_ID, "101896")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(p2Entity)
+                .entity(p3Entity)
+                .entity(vampireEntity)
+                .entity(auspexEntity)
+                .entity(suddenEntity)
+                .build();
+
+        game.reconcile();
+        GameView gameView = game.view();
+        PlayerView p1 = game.getView(playerEntity.id(), PlayerView.class);
+        PlayerView p2 = game.getView(p2Entity.id(), PlayerView.class);
+        PlayerView p3 = game.getView(p3Entity.id(), PlayerView.class);
+        p1.set(Attributes.PREY, p2.id());
+        p1.set(Attributes.PREDATOR, p3.id());
+        p2.set(Attributes.PREY, p3.id());
+        p2.set(Attributes.PREDATOR, p1.id());
+        p3.set(Attributes.PREY, p1.id());
+        p3.set(Attributes.PREDATOR, p2.id());
+
+        gameView.setActivePlayer(p1.id());
+        gameView.setPhase(Phase.MASTER);
+        gameView.setWindow(GameWindow.MASTER_PHASE);
+
+        MinionView vampire = game.getView(vampireEntity.id(), MinionView.class);
+        CardView auspexCard = game.getView(auspexEntity.id(), CardView.class);
+        CardView suddenCard = game.getView(suddenEntity.id(), CardView.class);
+        GameActionDefinition suddenDef = environment.gameActionDefinitions().byId("101896");
+
+        assertThat(suddenDef.type()).isEqualTo(GameActionType.MASTER);
+        assertThat(suddenDef.isAssignable(game, p2)).isTrue();
+        assertThat(suddenDef.isAssignable(game, vampire)).isFalse();
+        assertThat(suddenDef.isUsable(game, p2)).isFalse();
+
+        // Non-master action (bleed) in CANCEL_WINDOW cannot be targeted by Sudden Reversal
+        GameActionView bleedAction = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p1.id())
+                .actionId(StandardGameActions.BLEED)
+                .subjectId(vampire.id())
+                .build());
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+        assertThat(suddenDef.isUsable(game, p2)).isFalse();
+        bleedAction.cancel();
+        gameView.closeCancelWindow(bleedAction);
+        game.handleEvent();
+        gameView.setWindow(GameWindow.MASTER_PHASE);
+
+        // Player 1 plays Auspex Master card targeting vampire
+        GameActionView auspexAction = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p1.id())
+                .actionId("100114")
+                .subjectId(auspexCard.id())
+                .build());
+        assertThat(auspexCard.region()).isEqualTo(Region.AS_IS_PLAYED);
+        assertThat(p1.hand()).isEmpty();
+        auspexAction.handleArgument(Attributes.TARGET_MINION, vampire.id().toString());
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+        assertThat(gameView.priorityPlayerId()).contains(p2.id());
+
+        // Only p2 (priority player, not p1's own master action, not p3 without priority) can use Sudden Reversal
+        assertThat(suddenDef.isUsable(game, p1)).isFalse();
+        assertThat(suddenDef.isUsable(game, p2)).isTrue();
+        assertThat(suddenDef.isUsable(game, p3)).isFalse();
+
+        // Player 2 plays Sudden Reversal -> opens nested cancel window with p3 holding priority
+        GameActionView suddenAction = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p2.id())
+                .actionId("101896")
+                .subjectId(suddenCard.id())
+                .build());
+        assertThat(suddenCard.region()).isEqualTo(Region.AS_IS_PLAYED);
+        assertThat(p2.hand()).isEmpty();
+        assertThat(suddenAction.parent()).isSameAs(auspexAction);
+        assertThat(gameView.priorityPlayerId()).contains(p3.id());
+
+        // p3 and p1 pass cancel priority on Sudden Reversal -> transitions READY and finalizes
+        gameView.passCancelPriority();
+        gameView.passCancelPriority();
+        assertThat(suddenAction.state()).isEqualTo(GameActionState.READY);
+
+        game.handleEvent();
+
+        // Sudden Reversal moved itself to p2's ash heap, marked auspexAction CANCELLED, and closed auspexAction's cancel window
+        assertThat(suddenCard.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(p2.hand()).isEmpty();
+        assertThat(p2.ashHeap()).containsExactly(suddenCard);
+        assertThat(auspexAction.state()).isEqualTo(GameActionState.CANCELLED);
+        assertThat(gameView.currentGameAction()).contains(auspexAction);
+        assertThat(auspexCard.region()).isEqualTo(Region.AS_IS_PLAYED);
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MASTER_PHASE);
+
+        // Finalize auto-queued cancelled Auspex action -> moves auspexCard to p1 ash heap
+        game.handleEvent();
+
+        assertThat(gameView.currentGameAction()).isEmpty();
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MASTER_PHASE);
+        assertThat(auspexCard.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(p1.hand()).isEmpty();
+        assertThat(p1.ashHeap()).containsExactly(auspexCard);
+        assertThat(vampire.enumValue(Disciplines.AUSPEX, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.NONE);
+        assertThat(vampire.capacity()).isEqualTo(4);
+        assertThat(vampire.attachedViews()).isEmpty();
+    }
+
+    @Test
+    void shouldAllowCancellingSuddenReversalWithAnotherSuddenReversal() {
+        Entity p2Entity = EntityUtils.player("Bob", gameId);
+        Entity p3Entity = EntityUtils.player("Charlie", gameId);
+        Entity vampireEntity = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
+        Entity auspexEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "100114")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        Entity sudden1Entity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, p2Entity.id())
+                .attribute(Attributes.CONTROLLER, p2Entity.id())
+                .attribute(Attributes.CARD_ID, "101896")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        Entity sudden2Entity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, p3Entity.id())
+                .attribute(Attributes.CONTROLLER, p3Entity.id())
+                .attribute(Attributes.CARD_ID, "101896")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(p2Entity)
+                .entity(p3Entity)
+                .entity(vampireEntity)
+                .entity(auspexEntity)
+                .entity(sudden1Entity)
+                .entity(sudden2Entity)
+                .build();
+
+        game.reconcile();
+        GameView gameView = game.view();
+        PlayerView p1 = game.getView(playerEntity.id(), PlayerView.class);
+        PlayerView p2 = game.getView(p2Entity.id(), PlayerView.class);
+        PlayerView p3 = game.getView(p3Entity.id(), PlayerView.class);
+        p1.set(Attributes.PREY, p2.id());
+        p1.set(Attributes.PREDATOR, p3.id());
+        p2.set(Attributes.PREY, p3.id());
+        p2.set(Attributes.PREDATOR, p1.id());
+        p3.set(Attributes.PREY, p1.id());
+        p3.set(Attributes.PREDATOR, p2.id());
+
+        gameView.setActivePlayer(p1.id());
+        gameView.setPhase(Phase.MASTER);
+        gameView.setWindow(GameWindow.MASTER_PHASE);
+
+        MinionView vampire = game.getView(vampireEntity.id(), MinionView.class);
+        CardView auspexCard = game.getView(auspexEntity.id(), CardView.class);
+        CardView sudden1Card = game.getView(sudden1Entity.id(), CardView.class);
+        CardView sudden2Card = game.getView(sudden2Entity.id(), CardView.class);
+        GameActionDefinition suddenDef = environment.gameActionDefinitions().byId("101896");
+
+        // p1 plays Auspex
+        GameActionView auspexAction = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p1.id())
+                .actionId("100114")
+                .subjectId(auspexCard.id())
+                .build());
+        assertThat(auspexCard.region()).isEqualTo(Region.AS_IS_PLAYED);
+        auspexAction.handleArgument(Attributes.TARGET_MINION, vampire.id().toString());
+
+        // p2 plays Sudden Reversal #1
+        assertThat(suddenDef.isUsable(game, p2)).isTrue();
+        GameActionView sudden1Action = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p2.id())
+                .actionId("101896")
+                .subjectId(sudden1Card.id())
+                .build());
+        assertThat(sudden1Card.region()).isEqualTo(Region.AS_IS_PLAYED);
+
+        // p3 cancels Sudden Reversal #1 with Sudden Reversal #2
+        assertThat(suddenDef.isUsable(game, p3)).isTrue();
+        GameActionView sudden2Action = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p3.id())
+                .actionId("101896")
+                .subjectId(sudden2Card.id())
+                .build());
+        assertThat(sudden2Card.region()).isEqualTo(Region.AS_IS_PLAYED);
+
+        // p1 and p2 pass cancel priority on Sudden Reversal #2 -> finalize Sudden Reversal #2
+        gameView.passCancelPriority();
+        gameView.passCancelPriority();
+        assertThat(sudden2Action.state()).isEqualTo(GameActionState.READY);
+        game.handleEvent();
+
+        assertThat(sudden2Card.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(p3.ashHeap()).containsExactly(sudden2Card);
+        assertThat(sudden1Action.state()).isEqualTo(GameActionState.CANCELLED);
+        assertThat(sudden1Card.region()).isEqualTo(Region.AS_IS_PLAYED);
+        assertThat(auspexAction.state()).isNotEqualTo(GameActionState.CANCELLED);
+
+        // Finalize auto-queued cancelled Sudden Reversal #1
+        game.handleEvent();
+
+        assertThat(sudden1Card.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(p2.ashHeap()).containsExactly(sudden1Card);
+        assertThat(gameView.currentGameAction()).contains(auspexAction);
+        assertThat(auspexCard.region()).isEqualTo(Region.AS_IS_PLAYED);
+
+        // Close and finalize uncancelled Auspex action -> resolves normally
+        gameView.closeCancelWindow(auspexAction);
+        assertThat(auspexAction.state()).isEqualTo(GameActionState.READY);
+        game.handleEvent();
+
+        assertThat(gameView.currentGameAction()).isEmpty();
+        assertThat(auspexCard.region()).isEqualTo(Region.IN_PLAY);
+        assertThat(vampire.enumValue(Disciplines.AUSPEX, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.INFERIOR);
+        assertThat(vampire.capacity()).isEqualTo(5);
+    }
+
+    @Test
+    void shouldNotMoveNonHandSubjectToAshHeapWhenActionIsCancelled() {
+        Entity vampireEntity = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(vampireEntity)
+                .build();
+
+        game.reconcile();
+        GameView gameView = game.view();
+        MinionView vampire = game.getView(vampireEntity.id(), MinionView.class);
+
+        GameActionView bleedAction = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(playerEntity.id())
+                .actionId(StandardGameActions.BLEED)
+                .subjectId(vampire.id())
+                .build());
+        bleedAction.cancel();
+        gameView.closeCancelWindow(bleedAction);
+        game.handleEvent();
+
+        assertThat(gameView.currentGameAction()).isEmpty();
+        assertThat(vampire.region()).isEqualTo(Region.READY);
+    }
 }
 

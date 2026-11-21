@@ -603,15 +603,22 @@ class GameActionViewTest {
                 // Action B cancels parent
                 actionB.cancelParent();
 
-                // Process finalize event for action B
-                while (game.queue().size() > 0) {
-                        game.handleEvent();
-                }
+                // Process finalize event for action B -> auto-closes cancelled action A and queues its finalize event
+                game.handleEvent();
 
                 assertThatThrownBy(() -> game.getView(actionB.id(), GameActionView.class))
                                 .isInstanceOf(EngineNoSuchElementException.class);
                 assertThat(gameView.currentGameAction()).contains(actionA);
                 assertThat(actionA.state()).isEqualTo(GameActionState.CANCELLED);
+                assertThat(game.queue().size()).isEqualTo(1);
+
+                // Process auto-queued finalize event for cancelled action A
+                game.handleEvent();
+
+                assertThat(gameView.currentGameAction()).isEmpty();
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
+                assertThatThrownBy(() -> game.getView(actionA.id(), GameActionView.class))
+                                .isInstanceOf(EngineNoSuchElementException.class);
         }
 
         @Test

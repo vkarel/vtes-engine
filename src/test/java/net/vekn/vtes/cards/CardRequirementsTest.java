@@ -12,14 +12,17 @@ import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.events.Events;
+import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.MinionView;
 import net.vekn.vtes.views.PlayerView;
@@ -335,5 +338,42 @@ class CardRequirementsTest {
         assertThat(def.isAssignable(game, camarillaPrince)).isFalse();
         assertThat(def.isUsable(game, caineVampire)).isTrue();
         assertThat(def.isUsable(game, camarillaPrince)).isFalse();
+    }
+
+    @Test
+    void shouldCheckCurrentActionTypeOtherPlayerAndPriority() {
+        assertThat(CardRequirements.currentActionType(GameActionType.MASTER).test(game, player1)).isFalse();
+        assertThat(CardRequirements.currentActionType(GameActionType.MASTER).test(null, player1)).isFalse();
+        assertThat(CardRequirements.currentActionByOtherPlayer().test(game, player2)).isFalse();
+        assertThat(CardRequirements.currentActionByOtherPlayer().test(game, null)).isFalse();
+        assertThat(CardRequirements.hasPriority().test(game, player2)).isFalse();
+        assertThat(CardRequirements.hasPriority().test(game, null)).isFalse();
+
+        player1.set(Attributes.PREY, player2.id());
+        player1.set(Attributes.PREDATOR, player2.id());
+        GameActionView masterAction = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(player1.id())
+                .actionId("101893")
+                .build());
+
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+        assertThat(gameView.priorityPlayerId()).contains(player2.id());
+
+        assertThat(CardRequirements.currentActionType(GameActionType.MASTER).test(game, player1)).isTrue();
+        assertThat(CardRequirements.currentActionType(GameActionType.ACTION).test(game, player1)).isFalse();
+
+        assertThat(CardRequirements.currentActionByOtherPlayer().test(game, player1)).isFalse();
+        assertThat(CardRequirements.currentActionByOtherPlayer().test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.currentActionByOtherPlayer().test(game, player2)).isTrue();
+        assertThat(CardRequirements.currentActionByOtherPlayer().test(game, allyView)).isTrue();
+
+        assertThat(CardRequirements.hasPriority().test(game, player1)).isFalse();
+        assertThat(CardRequirements.hasPriority().test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.hasPriority().test(game, player2)).isTrue();
+        assertThat(CardRequirements.hasPriority().test(game, allyView)).isTrue();
+
+        masterAction.cancel();
+        assertThat(CardRequirements.currentActionType(GameActionType.MASTER).test(game, player1)).isFalse();
     }
 }

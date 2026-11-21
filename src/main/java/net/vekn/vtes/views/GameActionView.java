@@ -15,6 +15,7 @@ import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
@@ -107,10 +108,10 @@ public class GameActionView extends View {
     }
 
     /**
-     * Initializes this game action view from its registered definition, sets
-     * initial state attributes,
-     * and advances the action state machine. Must be invoked precisely once during
-     * construction.
+     * Initializes this game action view from its registered definition, moves any
+     * subject card currently in {@link Region#HAND} to {@link Region#AS_IS_PLAYED},
+     * sets initial state attributes, and advances the action state machine. Must be
+     * invoked precisely once during construction.
      *
      * @throws EngineInvalidArgumentException if the action has already been
      *                                        initialized
@@ -122,6 +123,15 @@ public class GameActionView extends View {
         context.require(() -> this.definition == null && state() == GameActionState.INITIALIZING,
                 "GameAction is already initialized");
         this.definition = resolveDefinition();
+        subject()
+                .filter(s -> s.type() == EntityType.CARD
+                        && s.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND)
+                .ifPresent(card -> {
+                    card.moveTo(Region.AS_IS_PLAYED);
+                    if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
+                        card.controller().reconcile();
+                    }
+                });
         set(Attributes.CURRENT_ARGUMENT_INDEX, 0);
         setState(GameActionState.GATHERING_ARGUMENTS);
         advanceStateMachine();

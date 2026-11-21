@@ -15,6 +15,8 @@ import net.vekn.vtes.cards.DisciplineHelper;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.enums.DisciplineLevel;
+import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
@@ -27,9 +29,13 @@ import net.vekn.vtes.views.View;
 import static net.vekn.vtes.cards.CardRequirements.allOf;
 import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
 import static net.vekn.vtes.cards.CardRequirements.canPayPool;
+import static net.vekn.vtes.cards.CardRequirements.currentActionByOtherPlayer;
+import static net.vekn.vtes.cards.CardRequirements.currentActionType;
+import static net.vekn.vtes.cards.CardRequirements.hasPriority;
 import static net.vekn.vtes.cards.CardRequirements.hasSuperiorDiscipline;
 import static net.vekn.vtes.cards.CardRequirements.inPhase;
 import static net.vekn.vtes.cards.CardRequirements.inRegion;
+import static net.vekn.vtes.cards.CardRequirements.inWindow;
 import static net.vekn.vtes.cards.CardRequirements.isCrypt;
 import static net.vekn.vtes.cards.CardRequirements.isPlayer;
 import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
@@ -402,6 +408,37 @@ public final class StandardGameActions {
                     if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
                         card.controller().reconcile();
                     }
+                });
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for the Sudden Reversal Master card
+     * (out-of-turn cancellation of another player's Master card).
+     * Usable only during a {@link GameWindow#CANCEL_WINDOW} for a non-cancelled
+     * {@link GameActionType#MASTER} action played by another player while the subject
+     * player holds priority.
+     * On evaluation, cancels the parent game action and moves the Sudden Reversal card to
+     * the ash heap.
+     *
+     * @return a configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder suddenReversal() {
+        return GameActionDefinitionBuilder.create()
+                .master()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        inWindow(GameWindow.CANCEL_WINDOW),
+                        currentActionType(GameActionType.MASTER),
+                        currentActionByOtherPlayer(),
+                        hasPriority()))
+                .evaluate((game, actionView) -> {
+                    actionView.cancelParent();
+                    actionView.subject().ifPresent(card -> {
+                        card.moveTo(Region.ASH_HEAP);
+                        if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
+                            card.controller().reconcile();
+                        }
+                    });
                 });
     }
 

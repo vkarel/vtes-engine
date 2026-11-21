@@ -2,12 +2,15 @@ package net.vekn.vtes.cards;
 
 import java.util.Arrays;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.function.BiPredicate;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionState;
+import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
@@ -685,6 +688,61 @@ public final class CardRequirements {
         return (game, subject) -> subject != null
                 && Math.max(subject.optionalInteger("conviction", 0),
                         subject.optionalInteger(Attributes.BLOOD, 0)) >= cost;
+    }
+
+    /**
+     * Requires the current top-of-stack game action to exist, not be cancelled, and
+     * match the specified {@link GameActionType}.
+     *
+     * @param actionType required game action type, must not be null
+     * @return current action type requirement predicate
+     */
+    public static BiPredicate<Game, View> currentActionType(GameActionType actionType) {
+        Objects.requireNonNull(actionType, "actionType is null");
+        return (game, subject) -> game != null && game.view().currentGameAction()
+                .filter(action -> action.state() != GameActionState.CANCELLED)
+                .map(action -> action.actionType() == actionType)
+                .orElse(false);
+    }
+
+    /**
+     * Requires the current top-of-stack game action to be controlled by a player
+     * other than the subject player (or the subject's controller).
+     *
+     * @return other-player current action requirement predicate
+     */
+    public static BiPredicate<Game, View> currentActionByOtherPlayer() {
+        return (game, subject) -> {
+            UUID playerId = resolvePlayerId(subject);
+            return game != null && playerId != null && game.view().currentGameAction()
+                    .map(action -> !playerId.equals(action.controllerId()))
+                    .orElse(false);
+        };
+    }
+
+    /**
+     * Requires the subject player (or the subject's controller) to currently hold
+     * cancel or reaction priority in the game.
+     *
+     * @return priority player requirement predicate
+     */
+    public static BiPredicate<Game, View> hasPriority() {
+        return (game, subject) -> {
+            UUID playerId = resolvePlayerId(subject);
+            return game != null && playerId != null && game.view().priorityPlayerId()
+                    .map(playerId::equals)
+                    .orElse(false);
+        };
+    }
+
+    private static UUID resolvePlayerId(View subject) {
+        if (subject == null) {
+            return null;
+        }
+        if (subject.type() == EntityType.PLAYER) {
+            return subject.id();
+        }
+        return subject.optionalId(Attributes.CONTROLLER).orElse(null);
     }
 
     private static String resolveDisciplineKey(String discipline) {
