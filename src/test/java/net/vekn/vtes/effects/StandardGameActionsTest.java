@@ -8,11 +8,14 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.decks.Deck;
+import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.Events;
@@ -832,6 +835,355 @@ class StandardGameActionsTest {
         assertThatThrownBy(game::handleEvent)
                 .isInstanceOf(EntityException.class)
                 .hasMessageContaining("Insufficient blood for influenceOut");
+    }
+
+    @Test
+    void shouldValidateTargetMinionAndEvaluateDisciplineMasterCard() {
+        // Anneke (200106): dom AUS CEL PRE -> has superior AUS, inferior dom
+        Entity superiorAusVampire = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200106")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
+
+        // Aabbt Kindred (200001): pre ser -> no AUS, inferior pre
+        Entity noAusVampire = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
+
+        // Anna (200102): Imbued (not a vampire)
+        Entity imbuedEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200102")
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+
+        // Equipment in play (not a vampire)
+        Entity equipmentEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "100001")
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+
+        // Auspex Master card (100114) in Alice's hand (plus second copy in hand)
+        Entity auspexEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "100114")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        Entity secondAuspexEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "100114")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 1)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(superiorAusVampire)
+                .entity(noAusVampire)
+                .entity(imbuedEntity)
+                .entity(equipmentEntity)
+                .entity(auspexEntity)
+                .entity(secondAuspexEntity)
+                .build();
+
+        game.reconcile();
+        GameView gameView = game.view();
+        gameView.randomOrder();
+        gameView.setActivePlayer(playerEntity.id());
+        gameView.setPhase(Phase.MASTER);
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        CardView auspexCard = game.getView(auspexEntity.id(), CardView.class);
+        CardView secondAuspexCard = game.getView(secondAuspexEntity.id(), CardView.class);
+        MinionView targetVampire = game.getView(noAusVampire.id(), MinionView.class);
+
+        assertThat(targetVampire.enumValue(Disciplines.AUSPEX, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.NONE);
+        assertThat(targetVampire.capacity()).isEqualTo(4);
+
+        GameActionDefinition auspexDef = environment.gameActionDefinitions().byId("100114");
+        assertThat(auspexDef.type()).isEqualTo(GameActionType.MASTER);
+        assertThat(auspexDef.arguments()).hasSize(1);
+        assertThat(auspexDef.arguments().getFirst().name()).isEqualTo(Attributes.TARGET_MINION);
+        assertThat(auspexDef.isAssignable(game, player)).isTrue();
+        assertThat(auspexDef.isUsable(game, player)).isTrue();
+
+        // Choose Auspex Master card in hand
+        ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId("100114")
+                .subjectId(auspexCard.id())
+                .build();
+        GameActionView actionView = gameView.newGameAction(chooseMsg);
+        actionView.setDefinition(auspexDef);
+
+        assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
+        assertThat(actionView.currentArgumentName()).contains(Attributes.TARGET_MINION);
+
+        GameActionArgument targetArg = auspexDef.arguments().getFirst();
+        assertThat(targetArg.validate(actionView, null)).isFalse();
+        assertThat(targetArg.validate(actionView, "   ")).isFalse();
+        assertThat(targetArg.validate(actionView, "not-a-uuid")).isFalse();
+        assertThat(targetArg.validate(actionView, UUID.randomUUID().toString())).isFalse();
+        assertThat(targetArg.validate(actionView, superiorAusVampire.id().toString())).isFalse();
+        assertThat(targetArg.validate(actionView, imbuedEntity.id().toString())).isFalse();
+        assertThat(targetArg.validate(actionView, equipmentEntity.id().toString())).isFalse();
+        assertThat(targetArg.validate(actionView, player.id().toString())).isFalse();
+        assertThat(targetArg.validate(actionView, targetVampire.id().toString())).isTrue();
+
+        // Vampire with only inferior Dominate can target Dominate Master card (100572)
+        GameActionDefinition dominateDef = environment.gameActionDefinitions().byId("100572");
+        assertThat(dominateDef.arguments().getFirst().validate(actionView, superiorAusVampire.id().toString())).isTrue();
+
+        // Invalid target supplied via argument message is rejected and state stays GATHERING_ARGUMENTS
+        ProvideGameActionArgument invalidTargetMsg = ProvideGameActionArgument.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .gameActionId(actionView.id())
+                .argumentName(Attributes.TARGET_MINION)
+                .value(superiorAusVampire.id().toString())
+                .build();
+        game.input().receive(player.playerExternalId(), invalidTargetMsg);
+        game.handleEvent();
+        assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
+        assertThat(actionView.optionalString(Attributes.TARGET_MINION)).isEmpty();
+
+        // Valid vampire without superior Auspex is accepted -> enters CANCEL_WINDOW
+        ProvideGameActionArgument validTargetMsg = ProvideGameActionArgument.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .gameActionId(actionView.id())
+                .argumentName(Attributes.TARGET_MINION)
+                .value(targetVampire.id().toString())
+                .build();
+        game.input().receive(player.playerExternalId(), validTargetMsg);
+        game.handleEvent();
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+
+        // Pass cancel priority so action transitions to READY and queues finalization
+        gameView.passCancelPriority();
+        assertThat(actionView.state()).isEqualTo(GameActionState.READY);
+
+        // Process GameActionFinalizeEvent -> evaluates Auspex, puts it into play attached to targetMinion
+        game.handleEvent();
+        assertThat(gameView.currentGameAction()).isEmpty();
+        assertThat(auspexCard.region()).isEqualTo(Region.IN_PLAY);
+        assertThat(auspexCard.attachedToId()).contains(targetVampire.id());
+        assertThat(targetVampire.attachedViews()).containsExactly(auspexCard);
+        assertThat(player.hand()).containsExactly(secondAuspexCard);
+
+        // In play: grants +1 Auspex level (NONE -> INFERIOR) and +1 capacity (4 -> 5)
+        assertThat(targetVampire.enumValue(Disciplines.AUSPEX, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.INFERIOR);
+        assertThat(targetVampire.capacity()).isEqualTo(5);
+        assertThat(targetVampire.integerValue(Attributes.CAPACITY, 0).description())
+                .containsExactly("Base from card Aabbt Kindred (G2)", "+1 capacity from Auspex");
+
+        // Second Auspex copy upgrades INFERIOR -> SUPERIOR and capacity 5 -> 6
+        ChooseGameAction secondChooseMsg = ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId("100114")
+                .subjectId(secondAuspexCard.id())
+                .build();
+        GameActionView secondActionView = gameView.newGameAction(secondChooseMsg);
+        secondActionView.setDefinition(auspexDef);
+        assertThat(targetArg.validate(secondActionView, targetVampire.id().toString())).isTrue();
+        secondActionView.handleArgument(Attributes.TARGET_MINION, targetVampire.id().toString());
+        gameView.passCancelPriority();
+        game.handleEvent();
+
+        assertThat(secondAuspexCard.region()).isEqualTo(Region.IN_PLAY);
+        assertThat(targetVampire.enumValue(Disciplines.AUSPEX, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.SUPERIOR);
+        assertThat(targetVampire.capacity()).isEqualTo(6);
+        assertThat(player.hand()).isEmpty();
+
+        // Once vampire reaches SUPERIOR Auspex, another Auspex master cannot target them
+        assertThat(targetArg.validate(secondActionView, targetVampire.id().toString())).isFalse();
+
+        // Moving first Auspex out of play removes its effects -> back to INFERIOR and capacity 5
+        auspexCard.moveTo(Region.ASH_HEAP);
+        assertThat(targetVampire.enumValue(Disciplines.AUSPEX, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.INFERIOR);
+        assertThat(targetVampire.capacity()).isEqualTo(5);
+        assertThat(targetArg.validate(secondActionView, targetVampire.id().toString())).isTrue();
+    }
+
+    @Test
+    void shouldApplyMaleficiaAndStrigaEffectsWithoutCapacityIncrease() {
+        // Aabbt Kindred (200001): capacity 4, pre ser
+        Entity vampireEntity = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
+
+        Entity maleficia1Entity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "101149")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        Entity maleficia2Entity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "101149")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 1)
+                .build();
+        Entity strigaEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "101884")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 2)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(vampireEntity)
+                .entity(maleficia1Entity)
+                .entity(maleficia2Entity)
+                .entity(strigaEntity)
+                .build();
+
+        game.reconcile();
+        GameView gameView = game.view();
+        gameView.randomOrder();
+        gameView.setActivePlayer(playerEntity.id());
+        gameView.setPhase(Phase.MASTER);
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        MinionView vampire = game.getView(vampireEntity.id(), MinionView.class);
+        CardView maleficia1 = game.getView(maleficia1Entity.id(), CardView.class);
+        CardView striga = game.getView(strigaEntity.id(), CardView.class);
+
+        // Play first Maleficia (101149)
+        GameActionDefinition maleficiaDef = environment.gameActionDefinitions().byId("101149");
+        GameActionView action1 = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId("101149")
+                .subjectId(maleficia1.id())
+                .build());
+        action1.setDefinition(maleficiaDef);
+        action1.handleArgument(Attributes.TARGET_MINION, vampire.id().toString());
+        gameView.passCancelPriority();
+        game.handleEvent();
+
+        assertThat(maleficia1.region()).isEqualTo(Region.IN_PLAY);
+        assertThat(vampire.enumValue(Disciplines.MALEFICIA, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.INFERIOR);
+        assertThat(vampire.capacity()).isEqualTo(4);
+
+        // Play second Maleficia -> upgrades Maleficia to SUPERIOR, capacity still unchanged (4)
+        GameActionView action2 = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId("101149")
+                .subjectId(maleficia2Entity.id())
+                .build());
+        action2.setDefinition(maleficiaDef);
+        action2.handleArgument(Attributes.TARGET_MINION, vampire.id().toString());
+        gameView.passCancelPriority();
+        game.handleEvent();
+
+        assertThat(vampire.enumValue(Disciplines.MALEFICIA, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.SUPERIOR);
+        assertThat(vampire.capacity()).isEqualTo(4);
+
+        // Play Striga (101884) -> grants Striga INFERIOR, capacity still unchanged (4)
+        GameActionDefinition strigaDef = environment.gameActionDefinitions().byId("101884");
+        GameActionView action3 = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId("101884")
+                .subjectId(striga.id())
+                .build());
+        action3.setDefinition(strigaDef);
+        action3.handleArgument(Attributes.TARGET_MINION, vampire.id().toString());
+        gameView.passCancelPriority();
+        game.handleEvent();
+
+        assertThat(striga.region()).isEqualTo(Region.IN_PLAY);
+        assertThat(vampire.enumValue(Disciplines.STRIGA, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.INFERIOR);
+        assertThat(vampire.capacity()).isEqualTo(4);
+
+        // Moving Striga out of play removes the Striga effect
+        striga.moveTo(Region.ASH_HEAP);
+        assertThat(vampire.enumValue(Disciplines.STRIGA, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.NONE);
+    }
+
+    @Test
+    void shouldThrowWhenDisciplineMasterSubjectIsMissing() {
+        Entity vampireEntity = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(vampireEntity)
+                .build();
+
+        game.reconcile();
+        GameView gameView = game.view();
+        gameView.randomOrder();
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        GameActionDefinition auspexDef = environment.gameActionDefinitions().byId("100114");
+
+        ChooseGameAction chooseMsg = ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId("100114")
+                .build();
+        GameActionView actionView = gameView.newGameAction(chooseMsg);
+        actionView.setDefinition(auspexDef);
+        actionView.handleArgument(Attributes.TARGET_MINION, vampireEntity.id().toString());
+        gameView.passCancelPriority();
+
+        assertThatThrownBy(game::handleEvent)
+                .isInstanceOf(EntityException.class)
+                .hasMessageContaining("Subject is missing for discipline master action");
     }
 }
 

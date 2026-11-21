@@ -339,7 +339,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             attachedViews.add(view);
         }
         view.assignProvidedGameActions();
-        receiveProvidedGameActions();
+        refreshGameActions();
         context.fine("Attached view " + view.id());
         context.leave();
     }
@@ -361,6 +361,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         attachedViews.remove(view);
         removeGameActionsFrom(view.id());
         view.revokeProvidedGameActions();
+        refreshGameActions();
         context.fine("Detached view " + view.id());
         context.leave();
     }
@@ -414,18 +415,18 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     /**
      * Returns the list of attribute effects provided by this view to a host view
      * (e.g. when attached).
-     * Returns an empty list if this view is contested.
+     * Returns an empty list if this view is out of play or contested.
      *
      * @param host the host view receiving the effects
      * @return list of provided attribute effects
      */
     public List<AttributeEffect> providedAttributeEffects(View host) {
-        if (isContested()) {
+        if (isContested() || (optionalEnum(Attributes.REGION, Region.class, null) != null && !isInPlay())) {
             return List.of();
         }
         List<AttributeEffect> effects = new ArrayList<>(this.attributeEffects);
         Optional<String> cId = optionalString(Attributes.CARD_ID);
-        if (cId.isPresent()) {
+        if (cId.isPresent() && game() != null && game().cards() != null) {
             Card card = game().cards().byId(cId.get());
             if (card != null) {
                 effects.addAll(card.attributeEffects());
@@ -562,7 +563,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         }
 
         Optional<String> cId = optionalString(Attributes.CARD_ID);
-        if (cId.isPresent()) {
+        if (cId.isPresent() && game() != null && game().cards() != null) {
             Card card = game().cards().byId(cId.get());
             if (card != null) {
                 String cardValue = card.get(attribute);
@@ -786,7 +787,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (Attributes.CARD_ID.equals(attribute)
                 || Attributes.REGION.equals(attribute)
                 || Attributes.CONTESTED.equals(attribute)) {
-            refreshGameActions();
+            refreshAffectedGameActions();
         } else if (Attributes.ATTACHED_TO.equals(attribute)) {
             if (value != null) {
                 assignProvidedGameActions();

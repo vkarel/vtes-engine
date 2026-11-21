@@ -344,5 +344,30 @@ class StandardCardsTest {
 
         // StandardGameActions.create() exposes card action definitions automatically
         assertThat(StandardGameActions.create().byId("100001").name()).isEqualTo(".44 Magnum");
+
+        // All 19 Discipline Master cards expose targetMinion and define discipline + capacity effects
+        for (String discMasterId : java.util.List.of(
+                "100009", "100070", "100114", "100312", "100342", "100521", "100572",
+                "100774", "101267", "101310", "102277", "101312", "101424", "101480",
+                "101498", "101534", "101728", "101965", "102116")) {
+            GameActionDefinition discDef = cardActionDefs.byId(discMasterId);
+            assertThat(discDef.type()).isEqualTo(GameActionType.MASTER);
+            assertThat(discDef.arguments()).hasSize(1);
+            assertThat(discDef.arguments().getFirst().name()).isEqualTo(Attributes.TARGET_MINION);
+            Card discCard = cards.byId(discMasterId);
+            assertThat(discCard.attributeEffects()).hasSize(2);
+            assertThat(discCard.attributeEffects().get(1).attribute()).isEqualTo(Attributes.CAPACITY);
+        }
+
+        // Maleficia (101149) and Striga (101884) define discipline effect only (no capacity effect)
+        Card maleficiaCard = cards.byId("101149");
+        assertThat(maleficiaCard.attributeEffects()).hasSize(1);
+        assertThat(maleficiaCard.attributeEffects().getFirst().attribute()).isEqualTo(Disciplines.MALEFICIA);
+        assertThat(cardActionDefs.byId("101149").arguments()).hasSize(1);
+
+        Card strigaCard = cards.byId("101884");
+        assertThat(strigaCard.attributeEffects()).hasSize(1);
+        assertThat(strigaCard.attributeEffects().getFirst().attribute()).isEqualTo(Disciplines.STRIGA);
+        assertThat(cardActionDefs.byId("101884").arguments()).hasSize(1);
     }
 }

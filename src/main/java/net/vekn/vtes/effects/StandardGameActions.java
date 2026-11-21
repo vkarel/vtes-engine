@@ -1,16 +1,23 @@
 package net.vekn.vtes.effects;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.BiPredicate;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Cards;
+import net.vekn.vtes.cards.DisciplineHelper;
+import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.Attributes;
@@ -21,12 +28,14 @@ import net.vekn.vtes.views.View;
 import static net.vekn.vtes.cards.CardRequirements.allOf;
 import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
 import static net.vekn.vtes.cards.CardRequirements.canPayPool;
+import static net.vekn.vtes.cards.CardRequirements.hasSuperiorDiscipline;
 import static net.vekn.vtes.cards.CardRequirements.inPhase;
 import static net.vekn.vtes.cards.CardRequirements.inRegion;
 import static net.vekn.vtes.cards.CardRequirements.isCrypt;
 import static net.vekn.vtes.cards.CardRequirements.isPlayer;
 import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
 import static net.vekn.vtes.cards.CardRequirements.isVampire;
+import static net.vekn.vtes.cards.CardRequirements.not;
 
 /**
  * Factory and registry of standard game actions defined by the VTES rules engine.
@@ -297,6 +306,107 @@ public final class StandardGameActions {
                 .assignable(isVampire())
                 .usable(READY_MINION_ACTION)
                 .build();
+    }
+
+    /**
+     * Creates an {@link AttributeEffect} that increases a vampire's proficiency in {@code discipline} by one level.
+     *
+     * @param discipline the discipline name or 3-letter code, must not be null
+     * @param sourceName optional card or effect source name included in descriptions
+     * @return the discipline level {@link AttributeEffect}
+     */
+    public static AttributeEffect disciplineLevelEffect(String discipline, String sourceName) {
+        Objects.requireNonNull(discipline, "Discipline is null");
+        String disciplineName = discipline.length() == 3 ? DisciplineHelper.toDiscipline(discipline) : discipline;
+        String suffix = (sourceName != null && !sourceName.isBlank()) ? " from " + sourceName : "";
+        return EnumAttributeEffect.of(
+                disciplineName,
+                DisciplineLevel.class,
+                level -> level != null ? level.addLevel() : DisciplineLevel.INFERIOR,
+                "+1 " + disciplineName + " level" + suffix);
+    }
+
+    /**
+     * Creates the ongoing in-play {@link AttributeEffect}s for a Discipline Master card:
+     * one effect adding 1 level of {@code discipline}, and (for all disciplines other than
+     * Maleficia and Striga) a second effect adding 1 capacity.
+     *
+     * @param discipline the discipline name or 3-letter code, must not be null
+     * @return unmodifiable list of attribute effects provided by the card in play
+     */
+    public static List<AttributeEffect> disciplineMasterEffects(String discipline) {
+        return disciplineMasterEffects(discipline, null);
+    }
+
+    /**
+     * Creates the ongoing in-play {@link AttributeEffect}s for a Discipline Master card:
+     * one effect adding 1 level of {@code discipline}, and (for all disciplines other than
+     * Maleficia and Striga) a second effect adding 1 capacity.
+     *
+     * @param discipline the discipline name or 3-letter code, must not be null
+     * @param sourceName optional card name included in effect descriptions
+     * @return unmodifiable list of attribute effects provided by the card in play
+     */
+    public static List<AttributeEffect> disciplineMasterEffects(String discipline, String sourceName) {
+        Objects.requireNonNull(discipline, "Discipline is null");
+        String disciplineName = discipline.length() == 3 ? DisciplineHelper.toDiscipline(discipline) : discipline;
+        String suffix = (sourceName != null && !sourceName.isBlank()) ? " from " + sourceName : "";
+        List<AttributeEffect> effects = new ArrayList<>();
+        effects.add(disciplineLevelEffect(disciplineName, sourceName));
+        if (!Disciplines.MALEFICIA.equals(disciplineName) && !Disciplines.STRIGA.equals(disciplineName)) {
+            effects.add(NumericAttributeEffect.delta(
+                    Attributes.CAPACITY,
+                    1,
+                    "+1 " + Attributes.CAPACITY + suffix));
+        }
+        return Collections.unmodifiableList(effects);
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for a standard Discipline Master card
+     * targeting a single vampire that does not yet have the superior level of {@code discipline}.
+     * On evaluation, the card is moved into play and attached to {@code targetMinion}.
+     *
+     * @param discipline the discipline name or 3-letter code granted by this card, must not be null
+     * @return a configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder disciplineMaster(String discipline) {
+        Objects.requireNonNull(discipline, "Discipline is null");
+        BiPredicate<Game, View> validTarget = allOf(isVampire(), not(hasSuperiorDiscipline(discipline)));
+        return GameActionDefinitionBuilder.create()
+                .master()
+                .assignable(isPlayer())
+                .usable(inPhase(Phase.MASTER))
+                .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) -> {
+                    if (valueStr == null || valueStr.isBlank()) {
+                        return false;
+                    }
+                    try {
+                        UUID targetId = UUID.fromString(valueStr.trim());
+                        View target = actionView.game().getView(targetId);
+                        return validTarget.test(actionView.game(), target);
+                    } catch (IllegalArgumentException | EngineNoSuchElementException e) {
+                        return false;
+                    }
+                })
+                .evaluate((game, actionView) -> {
+                    View card = actionView.subject()
+                            .orElseThrow(() -> new EntityException(game.id(), actionView.id(),
+                                    "Subject is missing for discipline master action"));
+                    View targetMinion = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    boolean hasCardEffects = card.optionalCard().map(c -> !c.attributeEffects().isEmpty()).orElse(false);
+                    if (!hasCardEffects && card.attributeEffects().isEmpty()) {
+                        String sourceName = card.optionalCard().map(Card::name).orElse(null);
+                        for (AttributeEffect effect : disciplineMasterEffects(discipline, sourceName)) {
+                            card.addAttributeEffect(effect);
+                        }
+                    }
+                    card.moveTo(Region.IN_PLAY);
+                    targetMinion.attachView(card);
+                    if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
+                        card.controller().reconcile();
+                    }
+                });
     }
 
     /**

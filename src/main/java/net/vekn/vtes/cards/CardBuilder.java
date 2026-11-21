@@ -854,6 +854,55 @@ public final class CardBuilder {
     }
 
     /**
+     * Adds an ongoing attribute effect increasing a vampire's discipline proficiency by one level.
+     *
+     * @param discipline the discipline name or 3-letter code, must not be null
+     * @return this builder
+     */
+    public CardBuilder withDisciplineEffect(String discipline) {
+        Objects.requireNonNull(discipline, "discipline is null");
+        return withAttributeEffect(StandardGameActions.disciplineLevelEffect(discipline, attributes.get(Card.NAME)));
+    }
+
+    /**
+     * Adds an ongoing attribute effect increasing a vampire's discipline proficiency by one level.
+     *
+     * @param discipline the discipline name or 3-letter code, must not be null
+     * @return this builder
+     */
+    public CardBuilder disciplineEffect(String discipline) {
+        return withDisciplineEffect(discipline);
+    }
+
+    /**
+     * Adds the ongoing attribute effects for a Discipline Master card (one increasing
+     * {@code discipline} by one level, and for non-Maleficia/non-Striga cards one increasing
+     * capacity by 1).
+     *
+     * @param discipline the discipline name or 3-letter code, must not be null
+     * @return this builder
+     */
+    public CardBuilder withDisciplineMasterEffects(String discipline) {
+        Objects.requireNonNull(discipline, "discipline is null");
+        for (AttributeEffect effect : StandardGameActions.disciplineMasterEffects(discipline, attributes.get(Card.NAME))) {
+            withAttributeEffect(effect);
+        }
+        return this;
+    }
+
+    /**
+     * Adds the ongoing attribute effects for a Discipline Master card (one increasing
+     * {@code discipline} by one level, and for non-Maleficia/non-Striga cards one increasing
+     * capacity by 1).
+     *
+     * @param discipline the discipline name or 3-letter code, must not be null
+     * @return this builder
+     */
+    public CardBuilder disciplineMasterEffects(String discipline) {
+        return withDisciplineMasterEffects(discipline);
+    }
+
+    /**
      * Sets whether this card is unique.
      *
      * @param unique uniqueness status

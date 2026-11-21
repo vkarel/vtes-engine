@@ -40,12 +40,12 @@ public class MinionView extends View {
     }
 
     /**
-     * Returns the starting or current capacity of this vampire.
+     * Returns the starting or current capacity of this vampire, including active attribute effects.
      *
      * @return capacity
      */
     public int capacity() {
-        return optionalInteger(Attributes.CAPACITY, 0);
+        return integerValue(Attributes.CAPACITY, 0).value();
     }
 
     /**

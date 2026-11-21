@@ -2,6 +2,7 @@ package net.vekn.vtes.cards;
 
 import java.util.Map;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
@@ -42,10 +43,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100009")
                 .name("Abombwe")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("abo")
+                .gameAction(StandardGameActions.disciplineMaster("abo")));
 
         add(cards, CardBuilder.create("100012")
                 .name("Absolution of the Diabolist")
@@ -229,10 +228,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100070")
                 .name("Animalism")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("ani")
+                .gameAction(StandardGameActions.disciplineMaster("ani")));
 
         add(cards, CardBuilder.create("100073")
                 .name("Antediluvian Awakening")
@@ -330,10 +327,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100114")
                 .name("Auspex")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("aus")
+                .gameAction(StandardGameActions.disciplineMaster("aus")));
 
         add(cards, CardBuilder.create("100120")
                 .name("Aye")
@@ -767,10 +762,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100312")
                 .name("Celerity")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("cel")
+                .gameAction(StandardGameActions.disciplineMaster("cel")));
 
         add(cards, CardBuilder.create("100314")
                 .name("Census Taker")
@@ -841,10 +834,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100342")
                 .name("Chimerstry")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("chi")
+                .gameAction(StandardGameActions.disciplineMaster("chi")));
     }
 
     private static void registerPart3(Map<String, Card> cards) {
@@ -1145,10 +1136,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100521")
                 .name("Dementation")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("dem")
+                .gameAction(StandardGameActions.disciplineMaster("dem")));
 
         add(cards, CardBuilder.create("100522")
                 .name("Demonstration")
@@ -1224,10 +1213,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100572")
                 .name("Dominate")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("dom")
+                .gameAction(StandardGameActions.disciplineMaster("dom")));
 
         add(cards, CardBuilder.create("100574")
                 .name("Dominion")
@@ -1526,10 +1513,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100774")
                 .name("Fortitude")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("for")
+                .gameAction(StandardGameActions.disciplineMaster("for")));
 
         add(cards, CardBuilder.create("100775")
                 .name("Fortschritt Library")
@@ -2470,10 +2455,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101149")
                 .name("Maleficia")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("mal")
+                .gameAction(StandardGameActions.disciplineMaster("mal")));
 
         add(cards, CardBuilder.create("101150")
                 .name("Malkavian Dementia")
@@ -2719,10 +2702,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101267")
                 .name("Necromancy")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("nec")
+                .gameAction(StandardGameActions.disciplineMaster("nec")));
 
         add(cards, CardBuilder.create("101277")
                 .name("New Carthage")
@@ -2809,20 +2790,16 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101310")
                 .name("Obfuscate")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("obf")
+                .gameAction(StandardGameActions.disciplineMaster("obf")));
     }
 
     private static void registerPart8(Map<String, Card> cards) {
         add(cards, CardBuilder.create("102277")
                 .name("Oblivion")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("obl")
+                .gameAction(StandardGameActions.disciplineMaster("obl")));
 
         add(cards, CardBuilder.create("101311")
                 .name("Obsession")
@@ -2836,10 +2813,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101312")
                 .name("Obtenebration")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("obt")
+                .gameAction(StandardGameActions.disciplineMaster("obt")));
 
         add(cards, CardBuilder.create("101326")
                 .name("Opium Den")
@@ -3116,10 +3091,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101424")
                 .name("Potence")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("pot")
+                .gameAction(StandardGameActions.disciplineMaster("pot")));
 
         add(cards, CardBuilder.create("101430")
                 .name("Power Structure")
@@ -3286,10 +3259,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101480")
                 .name("Presence")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("pre")
+                .gameAction(StandardGameActions.disciplineMaster("pre")));
 
         add(cards, CardBuilder.create("101487")
                 .name("Priority Contract")
@@ -3327,10 +3298,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101498")
                 .name("Protean")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("pro")
+                .gameAction(StandardGameActions.disciplineMaster("pro")));
 
         add(cards, CardBuilder.create("101500")
                 .name("Protected Resources")
@@ -3385,10 +3354,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101534")
                 .name("Quietus")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("qui")
+                .gameAction(StandardGameActions.disciplineMaster("qui")));
 
         add(cards, CardBuilder.create("101548")
                 .name("Ravager")
@@ -3631,10 +3598,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101728")
                 .name("Serpentis")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("ser")
+                .gameAction(StandardGameActions.disciplineMaster("ser")));
 
         add(cards, CardBuilder.create("101729")
                 .name("Servitor of Irad")
@@ -3884,10 +3849,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101884")
                 .name("Striga")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("str")
+                .gameAction(StandardGameActions.disciplineMaster("str")));
 
         add(cards, CardBuilder.create("101890")
                 .name("Subdued by the Blood")
@@ -4044,10 +4007,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101965")
                 .name("Thaumaturgy")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("tha")
+                .gameAction(StandardGameActions.disciplineMaster("tha")));
 
         add(cards, CardBuilder.create("100023")
                 .name("The Admonitions")
@@ -5006,10 +4967,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102116")
                 .name("Vicissitude")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .disciplineMasterEffects("vic")
+                .gameAction(StandardGameActions.disciplineMaster("vic")));
 
         add(cards, CardBuilder.create("102117")
                 .name("Vicissitude Poisoning")

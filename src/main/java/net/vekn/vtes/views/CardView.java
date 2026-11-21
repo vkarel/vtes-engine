@@ -56,11 +56,11 @@ public class CardView extends View {
     }
 
     /**
-     * Returns the capacity of this vampire card.
+     * Returns the capacity of this vampire card, including active attribute effects.
      *
      * @return the vampire capacity, or 0 if not defined
      */
     public int capacity() {
-        return optionalInteger(Attributes.CAPACITY, 0);
+        return integerValue(Attributes.CAPACITY, 0).value();
     }
 }
