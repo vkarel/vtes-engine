@@ -1,6 +1,7 @@
 package net.vekn.vtes.views;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -17,6 +18,9 @@ import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.EnumAttributeEffect;
+import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.GameActionDefinitionsRepository;
 import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.DisciplineLevel;
@@ -24,6 +28,7 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
+import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 
@@ -514,6 +519,185 @@ class ViewAttributeEffectsTest {
         assertThat(adrianne1.region()).isEqualTo(Region.CONTESTED);
         assertThat(adrianne2.isContested()).isTrue();
         assertThat(adrianne2.region()).isEqualTo(Region.CONTESTED);
+    }
+
+    @Test
+    void shouldFilterCardEffectsByEffectLevelAndPreserveThroughJsonSerialization() {
+        // Heart of the City (100904): +1 bleed at inferior, +2 bleed at superior
+        MinionView minion = createMinion(b -> b.attribute(Attributes.REGION, Region.READY));
+
+        Entity heartEntity = Entity.builder()
+                .id(UUID.randomUUID())
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "100904")
+                .attribute(Attributes.REGION, Region.IN_PLAY)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        game.registerEntity(heartEntity);
+        CardView heartCard = game.getView(heartEntity.id(), CardView.class);
+        minion.attachView(heartCard);
+
+        // No effectLevel set -> neither inferior nor superior bleed effect applies
+        assertThat(heartCard.effectLevel()).isEmpty();
+        assertThat(heartCard.providedAttributeEffects(minion)).isEmpty();
+        assertThat(minion.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(1);
+
+        // Marked as inferior -> +1 bleed applies
+        heartCard.setEffectLevel(Attributes.EFFECT_LEVEL_INFERIOR);
+        assertThat(heartCard.effectLevel()).contains(Attributes.EFFECT_LEVEL_INFERIOR);
+        assertThat(heartCard.providedAttributeEffects(minion)).hasSize(1);
+        Value<Integer> infBleed = minion.integerValue(Attributes.BLEED_AMOUNT, 1);
+        assertThat(infBleed.value()).isEqualTo(2);
+        assertThat(infBleed.description()).containsExactly("Default value", "+1 bleedAmount from Heart of the City");
+
+        // Serialize to JSON, reconstruct Game, and reconcile -> inferior marker and +1 bleed persist
+        String jsonInferior = game.toJson();
+        assertThat(jsonInferior).contains("\"effectLevel\":\"inferior\"");
+
+        Game restoredInfGame = new Game.Builder()
+                .environment(environment)
+                .fromJson(jsonInferior)
+                .build();
+        restoredInfGame.reconcile();
+        MinionView restoredInfMinion = restoredInfGame.getView(minion.id(), MinionView.class);
+        CardView restoredInfHeart = restoredInfGame.getView(heartCard.id(), CardView.class);
+        assertThat(restoredInfHeart.effectLevel()).contains(Attributes.EFFECT_LEVEL_INFERIOR);
+        assertThat(restoredInfMinion.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(2);
+
+        // Marked as superior -> +2 bleed applies instead
+        heartCard.setEffectLevel(Attributes.EFFECT_LEVEL_SUPERIOR);
+        assertThat(heartCard.effectLevel()).contains(Attributes.EFFECT_LEVEL_SUPERIOR);
+        assertThat(heartCard.providedAttributeEffects(minion)).hasSize(1);
+        Value<Integer> supBleed = minion.integerValue(Attributes.BLEED_AMOUNT, 1);
+        assertThat(supBleed.value()).isEqualTo(3);
+        assertThat(supBleed.description()).containsExactly("Default value", "+2 bleedAmount from Heart of the City");
+
+        // Serialize and restore superior state as well
+        String jsonSuperior = game.toJson();
+        assertThat(jsonSuperior).contains("\"effectLevel\":\"superior\"");
+
+        Game restoredSupGame = new Game.Builder()
+                .environment(environment)
+                .fromJson(jsonSuperior)
+                .build();
+        restoredSupGame.reconcile();
+        MinionView restoredSupMinion = restoredSupGame.getView(minion.id(), MinionView.class);
+        CardView restoredSupHeart = restoredSupGame.getView(heartCard.id(), CardView.class);
+        assertThat(restoredSupHeart.effectLevel()).contains(Attributes.EFFECT_LEVEL_SUPERIOR);
+        assertThat(restoredSupMinion.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(3);
+    }
+
+    @Test
+    void shouldSetEffectLevelDuringActionEvaluationAndSupportMixedConditionalEffects() {
+        Card dualCard = CardBuilder.create("900904")
+                .name("Dual Mode Permanent")
+                .type("Action")
+                .attributeEffect(Attributes.INTERCEPT, 1)
+                .attributeEffect(Attributes.BLEED_AMOUNT, 1, Attributes.EFFECT_LEVEL_INFERIOR)
+                .attributeEffect(Attributes.BLEED_AMOUNT, 2, Attributes.EFFECT_LEVEL_SUPERIOR)
+                .attributeEffect(Attributes.SECT, Sect.ANARCH,
+                        host -> "Toreador".equals(host.get(Attributes.CLAN)),
+                        Attributes.EFFECT_LEVEL_SUPERIOR)
+                .build();
+
+        GameActionDefinition playInferior = GameActionDefinitionBuilder.create("play_dual_inf")
+                .action()
+                .evaluate((g, actionView) -> {
+                    CardView subjectCard = actionView.subject().orElseThrow().as(CardView.class);
+                    View host = g.getView(actionView.mandatoryId(Attributes.ACTING_MINION));
+                    subjectCard.setEffectLevel(Attributes.EFFECT_LEVEL_INFERIOR);
+                    subjectCard.moveTo(Region.IN_PLAY);
+                    host.attachView(subjectCard);
+                })
+                .build();
+
+        GameActionDefinition playSuperior = GameActionDefinitionBuilder.create("play_dual_sup")
+                .action()
+                .evaluate((g, actionView) -> {
+                    CardView subjectCard = actionView.subject().orElseThrow().as(CardView.class);
+                    View host = g.getView(actionView.mandatoryId(Attributes.ACTING_MINION));
+                    subjectCard.setEffectLevel(Attributes.EFFECT_LEVEL_SUPERIOR);
+                    subjectCard.moveTo(Region.IN_PLAY);
+                    host.attachView(subjectCard);
+                })
+                .build();
+
+        Environment customEnv = Environment.builder()
+                .cards(new CardsRepository(Map.of(
+                        ADRIANNE_ID, environment.cards().byId(ADRIANNE_ID),
+                        "900904", dualCard)))
+                .views(Views.instance())
+                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(playInferior, playSuperior)))
+                .build();
+
+        UUID gId = UUID.randomUUID();
+        Game customGame = new Game.Builder()
+                .environment(customEnv)
+                .id(gId)
+                .entity(EntityUtils.createTestGame(gId))
+                .entity(playerEntity)
+                .build();
+        customGame.reconcile();
+        GameView gameView = customGame.view();
+        gameView.randomOrder();
+
+        Entity minionEntity = Entity.builder()
+                .id(UUID.randomUUID())
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, ADRIANNE_ID)
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
+        Entity card1Entity = Entity.builder()
+                .id(UUID.randomUUID())
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "900904")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        customGame.registerEntity(minionEntity);
+        customGame.registerEntity(card1Entity);
+        MinionView minion = customGame.getView(minionEntity.id(), MinionView.class);
+        CardView cardView = customGame.getView(card1Entity.id(), CardView.class);
+
+        // Execute inferior mode evaluation
+        GameActionView infAction = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gId)
+                .playerId(playerEntity.id())
+                .actionId("play_dual_inf")
+                .subjectId(cardView.id())
+                .build());
+        infAction.set(Attributes.ACTING_MINION, minion.id());
+        infAction.setDefinition(playInferior);
+        gameView.passCancelPriority();
+        customGame.handleEvent();
+
+        assertThat(cardView.effectLevel()).contains(Attributes.EFFECT_LEVEL_INFERIOR);
+        assertThat(minion.integerValue(Attributes.INTERCEPT, 0).value()).isEqualTo(1);
+        assertThat(minion.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(2);
+        assertThat(minion.enumValue(Attributes.SECT, Sect.class).value()).isEqualTo(Sect.CAMARILLA);
+
+        // Execute superior mode evaluation -> +1 intercept, +2 bleed, and SECT -> ANARCH for Toreador
+        GameActionView supAction = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gId)
+                .playerId(playerEntity.id())
+                .actionId("play_dual_sup")
+                .subjectId(cardView.id())
+                .build());
+        supAction.set(Attributes.ACTING_MINION, minion.id());
+        supAction.setDefinition(playSuperior);
+        gameView.passCancelPriority();
+        customGame.handleEvent();
+
+        assertThat(cardView.effectLevel()).contains(Attributes.EFFECT_LEVEL_SUPERIOR);
+        assertThat(minion.integerValue(Attributes.INTERCEPT, 0).value()).isEqualTo(1);
+        assertThat(minion.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(3);
+        assertThat(minion.enumValue(Attributes.SECT, Sect.class).value()).isEqualTo(Sect.ANARCH);
     }
 
 }

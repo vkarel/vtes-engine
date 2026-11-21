@@ -1,5 +1,6 @@
 package net.vekn.vtes.effects;
 
+import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.Value;
 import net.vekn.vtes.views.View;
 
@@ -27,6 +28,32 @@ public interface AttributeEffect {
     }
 
     /**
+     * Returns the optional effect level marker required on the providing view
+     * (e.g. {@link Attributes#EFFECT_LEVEL_INFERIOR} or {@link Attributes#EFFECT_LEVEL_SUPERIOR}),
+     * or {@code null} if this effect applies regardless of effect level.
+     *
+     * @return required effect level marker, or {@code null}
+     */
+    default String effectLevel() {
+        return null;
+    }
+
+    /**
+     * Tests whether the providing view's {@link Attributes#EFFECT_LEVEL} attribute
+     * matches {@link #effectLevel()}.
+     *
+     * @param provider the view providing this effect
+     * @return {@code true} if no effect level is required or if the provider matches
+     */
+    default boolean matchesEffectLevel(View provider) {
+        String required = effectLevel();
+        if (required == null) {
+            return true;
+        }
+        return provider != null && required.equalsIgnoreCase(provider.get(Attributes.EFFECT_LEVEL));
+    }
+
+    /**
      * Evaluates a predicate condition against the host view where this effect is attached.
      *
      * @param host the view possessing or hosting the effect
@@ -34,6 +61,17 @@ public interface AttributeEffect {
      */
     default boolean test(View host) {
         return true;
+    }
+
+    /**
+     * Evaluates both the providing view's effect level requirement and the host condition.
+     *
+     * @param provider the view providing this effect
+     * @param host     the host view receiving this effect
+     * @return {@code true} if both provider effect level and host condition are satisfied
+     */
+    default boolean test(View provider, View host) {
+        return matchesEffectLevel(provider) && test(host);
     }
 
     /**
@@ -46,6 +84,19 @@ public interface AttributeEffect {
     default boolean appliesTo(String attribute, View host) {
         String target = attribute();
         return (target == null || target.equals(attribute)) && test(host);
+    }
+
+    /**
+     * Tests whether this effect applies to the given attribute name for a provider and host view pair.
+     *
+     * @param attribute the attribute name being resolved
+     * @param provider  the view providing this effect
+     * @param host      the host view receiving this effect
+     * @return {@code true} if this effect applies, {@code false} otherwise
+     */
+    default boolean appliesTo(String attribute, View provider, View host) {
+        String target = attribute();
+        return (target == null || target.equals(attribute)) && test(provider, host);
     }
 
     /**

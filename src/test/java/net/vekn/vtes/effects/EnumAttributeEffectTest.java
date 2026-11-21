@@ -78,5 +78,34 @@ class EnumAttributeEffectTest {
 
         assertThat(effect.appliesTo(Attributes.SECT)).isTrue();
     }
+
+    @Test
+    void shouldSupportEffectLevelMarkerOnEnumAttributeEffect() {
+        EnumAttributeEffect<Sect> inferiorSet = EnumAttributeEffect.set(
+                Attributes.SECT,
+                Sect.ANARCH,
+                "Became Anarch",
+                Attributes.EFFECT_LEVEL_INFERIOR
+        );
+        EnumAttributeEffect<DisciplineLevel> superiorTransform = EnumAttributeEffect.of(
+                "Auspex",
+                DisciplineLevel.class,
+                level -> level != null ? level.addLevel() : DisciplineLevel.INFERIOR,
+                "+1 Auspex",
+                Attributes.EFFECT_LEVEL_SUPERIOR
+        );
+        EnumAttributeEffect<Clan> conditional = EnumAttributeEffect.set(
+                Attributes.CLAN,
+                Clan.TOREADOR,
+                "Turned Toreador",
+                host -> host != null,
+                Attributes.EFFECT_LEVEL_SUPERIOR
+        );
+
+        assertThat(inferiorSet.effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_INFERIOR);
+        assertThat(inferiorSet.matchesEffectLevel(null)).isFalse();
+        assertThat(superiorTransform.effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_SUPERIOR);
+        assertThat(conditional.effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_SUPERIOR);
+    }
 }
 

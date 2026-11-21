@@ -5,6 +5,7 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.views.Attributes;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
 
@@ -2352,6 +2353,8 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("pre")
                 .bloodCost(2)
+                .attributeEffect(Attributes.BLEED_AMOUNT, 1, Attributes.EFFECT_LEVEL_INFERIOR)
+                .attributeEffect(Attributes.BLEED_AMOUNT, 2, Attributes.EFFECT_LEVEL_SUPERIOR)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))

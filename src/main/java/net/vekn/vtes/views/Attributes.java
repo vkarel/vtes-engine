@@ -21,6 +21,12 @@ public interface Attributes {
     // Permanent attributes
     /** Attribute key for the entity UUID that this permanent is attached to. */
     String ATTACHED_TO = "attachedTo";
+    /** Attribute key for the play-mode effect level marker (e.g. inferior, superior). */
+    String EFFECT_LEVEL = "effectLevel";
+    /** Standard effect level marker value indicating inferior play mode. */
+    String EFFECT_LEVEL_INFERIOR = "inferior";
+    /** Standard effect level marker value indicating superior play mode. */
+    String EFFECT_LEVEL_SUPERIOR = "superior";
 
     // Player attributes
     /** Attribute key for the player's display name. */

@@ -59,5 +59,29 @@ class AttributeEffectTest {
 
         assertThat(conditionalEffect.appliesTo(Attributes.INTERCEPT)).isTrue();
     }
+
+    @Test
+    void shouldSupportEffectLevelMarkerOnNumericAttributeEffect() {
+        NumericAttributeEffect inferior = NumericAttributeEffect.delta(
+                Attributes.BLEED_AMOUNT,
+                1,
+                "+1 bleed",
+                Attributes.EFFECT_LEVEL_INFERIOR
+        );
+        NumericAttributeEffect superiorConditional = NumericAttributeEffect.delta(
+                Attributes.BLEED_AMOUNT,
+                2,
+                "+2 bleed if ready",
+                view -> !view.optionalBoolean(Attributes.LOCKED, false),
+                Attributes.EFFECT_LEVEL_SUPERIOR
+        );
+
+        assertThat(inferior.effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_INFERIOR);
+        assertThat(inferior.matchesEffectLevel(null)).isFalse();
+        assertThat(inferior.appliesTo(Attributes.BLEED_AMOUNT, null, null)).isFalse();
+
+        assertThat(superiorConditional.effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_SUPERIOR);
+        assertThat(superiorConditional.matchesEffectLevel(null)).isFalse();
+    }
 }
 

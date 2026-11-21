@@ -17,13 +17,15 @@ import net.vekn.vtes.views.View;
  * @param modifier    the unary transformation applied to the enum
  * @param description explanatory text describing this effect
  * @param condition   optional predicate required on the host view
+ * @param effectLevel optional effect level marker required on the provider view
  */
 public record EnumAttributeEffect<E extends Enum<E>>(
         String attribute,
         Class<E> enumClass,
         UnaryOperator<E> modifier,
         String description,
-        Predicate<View> condition
+        Predicate<View> condition,
+        String effectLevel
 ) implements AttributeEffect {
 
     /**
@@ -36,7 +38,7 @@ public record EnumAttributeEffect<E extends Enum<E>>(
     }
 
     /**
-     * Convenience constructor without host condition.
+     * Convenience constructor without host condition or effect level filter.
      *
      * @param attribute   the target attribute name
      * @param enumClass   the class of the enum type
@@ -48,7 +50,25 @@ public record EnumAttributeEffect<E extends Enum<E>>(
             Class<E> enumClass,
             UnaryOperator<E> modifier,
             String description) {
-        this(attribute, enumClass, modifier, description, null);
+        this(attribute, enumClass, modifier, description, null, null);
+    }
+
+    /**
+     * Convenience constructor without effect level filter.
+     *
+     * @param attribute   the target attribute name
+     * @param enumClass   the class of the enum type
+     * @param modifier    the unary transformation applied to the enum
+     * @param description explanatory text describing this effect
+     * @param condition   optional predicate required on the host view
+     */
+    public EnumAttributeEffect(
+            String attribute,
+            Class<E> enumClass,
+            UnaryOperator<E> modifier,
+            String description,
+            Predicate<View> condition) {
+        this(attribute, enumClass, modifier, description, condition, null);
     }
 
     /**
@@ -64,7 +84,25 @@ public record EnumAttributeEffect<E extends Enum<E>>(
             String attribute,
             E newValue,
             String description) {
-        return set(attribute, newValue, description, null);
+        return set(attribute, newValue, description, (Predicate<View>) null, null);
+    }
+
+    /**
+     * Creates an effect that overrides an enum attribute with a constant value for a specific effect level.
+     *
+     * @param <E>         the enum type
+     * @param attribute   the target attribute name
+     * @param newValue    the new enum value to set
+     * @param description explanatory text
+     * @param effectLevel required effect level marker on the provider view, or {@code null}
+     * @return the enum attribute effect
+     */
+    public static <E extends Enum<E>> EnumAttributeEffect<E> set(
+            String attribute,
+            E newValue,
+            String description,
+            String effectLevel) {
+        return set(attribute, newValue, description, null, effectLevel);
     }
 
     /**
@@ -82,10 +120,30 @@ public record EnumAttributeEffect<E extends Enum<E>>(
             E newValue,
             String description,
             Predicate<View> condition) {
+        return set(attribute, newValue, description, condition, null);
+    }
+
+    /**
+     * Creates an effect that overrides an enum attribute with a constant value conditionally for a specific effect level.
+     *
+     * @param <E>         the enum type
+     * @param attribute   the target attribute name
+     * @param newValue    the new enum value to set
+     * @param description explanatory text
+     * @param condition   predicate to test on host view
+     * @param effectLevel required effect level marker on the provider view, or {@code null}
+     * @return the enum attribute effect
+     */
+    public static <E extends Enum<E>> EnumAttributeEffect<E> set(
+            String attribute,
+            E newValue,
+            String description,
+            Predicate<View> condition,
+            String effectLevel) {
         Objects.requireNonNull(newValue, "newValue is null");
         @SuppressWarnings("unchecked")
         Class<E> clazz = (Class<E>) newValue.getClass();
-        return new EnumAttributeEffect<>(attribute, clazz, existing -> newValue, description, condition);
+        return new EnumAttributeEffect<>(attribute, clazz, existing -> newValue, description, condition, effectLevel);
     }
 
     /**
@@ -103,7 +161,27 @@ public record EnumAttributeEffect<E extends Enum<E>>(
             Class<E> enumClass,
             UnaryOperator<E> modifier,
             String description) {
-        return new EnumAttributeEffect<>(attribute, enumClass, modifier, description, null);
+        return new EnumAttributeEffect<>(attribute, enumClass, modifier, description, null, null);
+    }
+
+    /**
+     * Creates an effect that transforms an enum attribute for a specific effect level.
+     *
+     * @param <E>         the enum type
+     * @param attribute   the target attribute name
+     * @param enumClass   the class of the enum type
+     * @param modifier    the unary transformation operator
+     * @param description explanatory text
+     * @param effectLevel required effect level marker on the provider view, or {@code null}
+     * @return the enum attribute effect
+     */
+    public static <E extends Enum<E>> EnumAttributeEffect<E> of(
+            String attribute,
+            Class<E> enumClass,
+            UnaryOperator<E> modifier,
+            String description,
+            String effectLevel) {
+        return new EnumAttributeEffect<>(attribute, enumClass, modifier, description, null, effectLevel);
     }
 
     /**
@@ -123,7 +201,29 @@ public record EnumAttributeEffect<E extends Enum<E>>(
             UnaryOperator<E> modifier,
             String description,
             Predicate<View> condition) {
-        return new EnumAttributeEffect<>(attribute, enumClass, modifier, description, condition);
+        return new EnumAttributeEffect<>(attribute, enumClass, modifier, description, condition, null);
+    }
+
+    /**
+     * Creates an effect that transforms an enum attribute conditionally for a specific effect level.
+     *
+     * @param <E>         the enum type
+     * @param attribute   the target attribute name
+     * @param enumClass   the class of the enum type
+     * @param modifier    the unary transformation operator
+     * @param description explanatory text
+     * @param condition   predicate to test on host view
+     * @param effectLevel required effect level marker on the provider view, or {@code null}
+     * @return the enum attribute effect
+     */
+    public static <E extends Enum<E>> EnumAttributeEffect<E> of(
+            String attribute,
+            Class<E> enumClass,
+            UnaryOperator<E> modifier,
+            String description,
+            Predicate<View> condition,
+            String effectLevel) {
+        return new EnumAttributeEffect<>(attribute, enumClass, modifier, description, condition, effectLevel);
     }
 
     @Override

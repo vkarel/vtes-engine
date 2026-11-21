@@ -759,7 +759,19 @@ public final class CardBuilder {
      * @return this builder
      */
     public CardBuilder withAttributeEffect(String attribute, int delta) {
-        return withAttributeEffect(attribute, delta, null);
+        return withAttributeEffect(attribute, delta, null, null);
+    }
+
+    /**
+     * Adds a numeric delta attribute effect scoped to a play-mode effect level.
+     *
+     * @param attribute   target attribute
+     * @param delta       numeric delta
+     * @param effectLevel required effect level marker on the card entity, or {@code null}
+     * @return this builder
+     */
+    public CardBuilder withAttributeEffect(String attribute, int delta, String effectLevel) {
+        return withAttributeEffect(attribute, delta, null, effectLevel);
     }
 
     /**
@@ -771,10 +783,23 @@ public final class CardBuilder {
      * @return this builder
      */
     public CardBuilder withAttributeEffect(String attribute, int delta, Predicate<View> condition) {
+        return withAttributeEffect(attribute, delta, condition, null);
+    }
+
+    /**
+     * Adds a numeric delta attribute effect conditionally and scoped to an effect level.
+     *
+     * @param attribute   target attribute
+     * @param delta       numeric delta
+     * @param condition   predicate condition on host view, or {@code null}
+     * @param effectLevel required effect level marker on the card entity, or {@code null}
+     * @return this builder
+     */
+    public CardBuilder withAttributeEffect(String attribute, int delta, Predicate<View> condition, String effectLevel) {
         String cardName = attributes.get(Card.NAME);
         String desc = (delta >= 0 ? "+" + delta : String.valueOf(delta)) + " " + attribute +
                 (cardName != null ? " from " + cardName : "");
-        return withAttributeEffect(NumericAttributeEffect.delta(attribute, delta, desc, condition));
+        return withAttributeEffect(NumericAttributeEffect.delta(attribute, delta, desc, condition, effectLevel));
     }
 
     /**
@@ -786,6 +811,18 @@ public final class CardBuilder {
      */
     public CardBuilder attributeEffect(String attribute, int delta) {
         return withAttributeEffect(attribute, delta);
+    }
+
+    /**
+     * Adds a numeric delta attribute effect scoped to a play-mode effect level.
+     *
+     * @param attribute   target attribute
+     * @param delta       numeric delta
+     * @param effectLevel required effect level marker on the card entity, or {@code null}
+     * @return this builder
+     */
+    public CardBuilder attributeEffect(String attribute, int delta, String effectLevel) {
+        return withAttributeEffect(attribute, delta, effectLevel);
     }
 
     /**
@@ -801,6 +838,19 @@ public final class CardBuilder {
     }
 
     /**
+     * Adds a numeric delta attribute effect conditionally and scoped to an effect level.
+     *
+     * @param attribute   target attribute
+     * @param delta       numeric delta
+     * @param condition   predicate condition on host view, or {@code null}
+     * @param effectLevel required effect level marker on the card entity, or {@code null}
+     * @return this builder
+     */
+    public CardBuilder attributeEffect(String attribute, int delta, Predicate<View> condition, String effectLevel) {
+        return withAttributeEffect(attribute, delta, condition, effectLevel);
+    }
+
+    /**
      * Adds an enum override attribute effect unconditionally.
      *
      * @param <E>       enum type
@@ -809,7 +859,20 @@ public final class CardBuilder {
      * @return this builder
      */
     public <E extends Enum<E>> CardBuilder withAttributeEffect(String attribute, E enumValue) {
-        return withAttributeEffect(attribute, enumValue, null);
+        return withAttributeEffect(attribute, enumValue, null, null);
+    }
+
+    /**
+     * Adds an enum override attribute effect scoped to a play-mode effect level.
+     *
+     * @param <E>         enum type
+     * @param attribute   target attribute
+     * @param enumValue   new enum value
+     * @param effectLevel required effect level marker on the card entity, or {@code null}
+     * @return this builder
+     */
+    public <E extends Enum<E>> CardBuilder withAttributeEffect(String attribute, E enumValue, String effectLevel) {
+        return withAttributeEffect(attribute, enumValue, null, effectLevel);
     }
 
     /**
@@ -822,10 +885,28 @@ public final class CardBuilder {
      * @return this builder
      */
     public <E extends Enum<E>> CardBuilder withAttributeEffect(String attribute, E enumValue, Predicate<View> condition) {
+        return withAttributeEffect(attribute, enumValue, condition, null);
+    }
+
+    /**
+     * Adds an enum override attribute effect conditionally and scoped to an effect level.
+     *
+     * @param <E>         enum type
+     * @param attribute   target attribute
+     * @param enumValue   new enum value
+     * @param condition   predicate condition on host view, or {@code null}
+     * @param effectLevel required effect level marker on the card entity, or {@code null}
+     * @return this builder
+     */
+    public <E extends Enum<E>> CardBuilder withAttributeEffect(
+            String attribute,
+            E enumValue,
+            Predicate<View> condition,
+            String effectLevel) {
         String cardName = attributes.get(Card.NAME);
         String desc = attribute + " set to " + enumValue +
                 (cardName != null ? " by " + cardName : "");
-        return withAttributeEffect(EnumAttributeEffect.set(attribute, enumValue, desc, condition));
+        return withAttributeEffect(EnumAttributeEffect.set(attribute, enumValue, desc, condition, effectLevel));
     }
 
     /**
@@ -841,6 +922,19 @@ public final class CardBuilder {
     }
 
     /**
+     * Adds an enum override attribute effect scoped to a play-mode effect level.
+     *
+     * @param <E>         enum type
+     * @param attribute   target attribute
+     * @param enumValue   new enum value
+     * @param effectLevel required effect level marker on the card entity, or {@code null}
+     * @return this builder
+     */
+    public <E extends Enum<E>> CardBuilder attributeEffect(String attribute, E enumValue, String effectLevel) {
+        return withAttributeEffect(attribute, enumValue, effectLevel);
+    }
+
+    /**
      * Adds an enum override attribute effect conditionally.
      *
      * @param <E>       enum type
@@ -851,6 +945,24 @@ public final class CardBuilder {
      */
     public <E extends Enum<E>> CardBuilder attributeEffect(String attribute, E enumValue, Predicate<View> condition) {
         return withAttributeEffect(attribute, enumValue, condition);
+    }
+
+    /**
+     * Adds an enum override attribute effect conditionally and scoped to an effect level.
+     *
+     * @param <E>         enum type
+     * @param attribute   target attribute
+     * @param enumValue   new enum value
+     * @param condition   predicate condition on host view, or {@code null}
+     * @param effectLevel required effect level marker on the card entity, or {@code null}
+     * @return this builder
+     */
+    public <E extends Enum<E>> CardBuilder attributeEffect(
+            String attribute,
+            E enumValue,
+            Predicate<View> condition,
+            String effectLevel) {
+        return withAttributeEffect(attribute, enumValue, condition, effectLevel);
     }
 
     /**

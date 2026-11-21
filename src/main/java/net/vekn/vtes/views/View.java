@@ -297,6 +297,25 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     public abstract View controller();
 
     /**
+     * Returns the optional effect level marker stored on this entity (e.g.
+     * {@link Attributes#EFFECT_LEVEL_INFERIOR} or {@link Attributes#EFFECT_LEVEL_SUPERIOR}).
+     *
+     * @return optional effect level marker
+     */
+    public Optional<String> effectLevel() {
+        return optionalString(Attributes.EFFECT_LEVEL);
+    }
+
+    /**
+     * Sets the effect level marker on the underlying entity.
+     *
+     * @param effectLevel the effect level marker, or {@code null} to clear
+     */
+    public void setEffectLevel(String effectLevel) {
+        set(Attributes.EFFECT_LEVEL, effectLevel);
+    }
+
+    /**
      * Returns an unmodifiable list of views currently attached to this entity.
      *
      * @return list of attached views
@@ -424,12 +443,21 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (isContested() || (optionalEnum(Attributes.REGION, Region.class, null) != null && !isInPlay())) {
             return List.of();
         }
-        List<AttributeEffect> effects = new ArrayList<>(this.attributeEffects);
+        List<AttributeEffect> effects = new ArrayList<>();
+        for (AttributeEffect effect : this.attributeEffects) {
+            if (effect.matchesEffectLevel(this)) {
+                effects.add(effect);
+            }
+        }
         Optional<String> cId = optionalString(Attributes.CARD_ID);
         if (cId.isPresent() && game() != null && game().cards() != null) {
             Card card = game().cards().byId(cId.get());
             if (card != null) {
-                effects.addAll(card.attributeEffects());
+                for (AttributeEffect effect : card.attributeEffects()) {
+                    if (effect.matchesEffectLevel(this)) {
+                        effects.add(effect);
+                    }
+                }
             }
         }
         return Collections.unmodifiableList(effects);
@@ -484,13 +512,13 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
 
         Value<String> current = resolveBaseValue(attribute, defaultValue);
         for (AttributeEffect effect : attributeEffects) {
-            if (effect.appliesTo(attribute, this)) {
+            if (effect.appliesTo(attribute, this, this)) {
                 current = effect.alter(current);
             }
         }
         for (View attached : attachedViews()) {
             for (AttributeEffect effect : attached.providedAttributeEffects(this)) {
-                if (effect.appliesTo(attribute, this)) {
+                if (effect.appliesTo(attribute, attached, this)) {
                     current = effect.alter(current);
                 }
             }
@@ -786,7 +814,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         }
         if (Attributes.CARD_ID.equals(attribute)
                 || Attributes.REGION.equals(attribute)
-                || Attributes.CONTESTED.equals(attribute)) {
+                || Attributes.CONTESTED.equals(attribute)
+                || Attributes.EFFECT_LEVEL.equals(attribute)) {
             refreshAffectedGameActions();
         } else if (Attributes.ATTACHED_TO.equals(attribute)) {
             if (value != null) {
