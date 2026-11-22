@@ -14,9 +14,11 @@ import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
@@ -171,6 +173,14 @@ class GameEventHandlerTest {
         Entity p2 = EntityUtils.player("Bob", gameId);
         Entity p3 = EntityUtils.player("Charlie", gameId);
 
+        Entity vampireEntity = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, p1.id())
+                .attribute(Attributes.CONTROLLER, p1.id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
+
         Environment env = Environment.builder()
                 .cards(StandardCards.create())
                 .views(Views.instance())
@@ -183,6 +193,7 @@ class GameEventHandlerTest {
                 .entity(p1)
                 .entity(p2)
                 .entity(p3)
+                .entity(vampireEntity)
                 .build();
 
         GameView gameView = game.view();
@@ -197,6 +208,8 @@ class GameEventHandlerTest {
         player3.set(Attributes.PREY, player1.id());
         player3.set(Attributes.PREDATOR, player2.id());
 
+        gameView.setActivePlayer(player1.id());
+        gameView.setPhase(Phase.MINION);
         gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
 
         GameEventHandler handler = new GameEventHandler(game);
@@ -211,6 +224,7 @@ class GameEventHandlerTest {
                 .gameId(game.id())
                 .playerId(player1.id())
                 .actionId(StandardGameActions.BLEED)
+                .subjectId(vampireEntity.id())
                 .build();
         GameActionView actionView = gameView.newGameAction(chooseMsg);
 

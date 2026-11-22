@@ -351,6 +351,8 @@ class CardRequirementsTest {
 
         player1.set(Attributes.PREY, player2.id());
         player1.set(Attributes.PREDATOR, player2.id());
+        gameView.setActivePlayer(player1.id());
+        gameView.setPhase(Phase.MASTER);
         GameActionView masterAction = gameView.newGameAction(ChooseGameAction.builder()
                 .gameId(game.id())
                 .playerId(player1.id())
@@ -375,5 +377,30 @@ class CardRequirementsTest {
 
         masterAction.cancel();
         assertThat(CardRequirements.currentActionType(GameActionType.MASTER).test(game, player1)).isFalse();
+    }
+
+    @Test
+    void shouldCheckActivePlayerAndMasterActions() {
+        assertThat(CardRequirements.isActivePlayer().test(null, player1)).isFalse();
+        assertThat(CardRequirements.isActivePlayer().test(game, null)).isFalse();
+        assertThat(CardRequirements.hasMasterAction().test(null, player1)).isFalse();
+        assertThat(CardRequirements.hasMasterAction().test(game, null)).isFalse();
+
+        gameView.setActivePlayer(player1.id());
+        assertThat(CardRequirements.isActivePlayer().test(game, player1)).isTrue();
+        assertThat(CardRequirements.isActivePlayer().test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.isActivePlayer().test(game, player2)).isFalse();
+        assertThat(CardRequirements.isActivePlayer().test(game, allyView)).isFalse();
+
+        player1.set(Attributes.MASTER_ACTIONS, 1);
+        player2.set(Attributes.MASTER_ACTIONS, 0);
+        assertThat(CardRequirements.hasMasterAction().test(game, player1)).isTrue();
+        assertThat(CardRequirements.hasMasterAction().test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasMasterAction().test(game, player2)).isFalse();
+        assertThat(CardRequirements.hasMasterAction().test(game, allyView)).isFalse();
+        assertThat(CardRequirements.hasMasterActions(2).test(game, player1)).isFalse();
+
+        player1.set(Attributes.MASTER_ACTIONS, 2);
+        assertThat(CardRequirements.hasMasterActions(2).test(game, player1)).isTrue();
     }
 }

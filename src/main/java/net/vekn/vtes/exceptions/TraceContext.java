@@ -311,6 +311,27 @@ public final class TraceContext {
     }
 
     /**
+     * Creates a new builder for constructing an
+     * {@link EngineSerializationException}.
+     *
+     * @return an exception builder
+     */
+    public EngineSerializationException.Builder serialization() {
+        return exception(EngineSerializationException::builder);
+    }
+
+    /**
+     * Creates a new builder for constructing an
+     * {@link EngineSerializationException} with a formatted message.
+     *
+     * @param message the error message template
+     * @return an exception builder
+     */
+    public EngineSerializationException.Builder serialization(String message) {
+        return serialization().message(format(PREFIX + message));
+    }
+
+    /**
      * Creates a new exception builder of the specified type bound to this trace
      * context.
      *

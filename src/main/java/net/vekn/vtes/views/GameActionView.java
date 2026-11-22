@@ -19,7 +19,6 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
-import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.Entity;
 
@@ -109,7 +108,8 @@ public class GameActionView extends View {
 
     /**
      * Initializes this game action view from its registered definition, moves any
-     * subject card currently in {@link Region#HAND} to {@link Region#AS_IS_PLAYED},
+     * subject card currently in {@link Region#HAND} to {@link Region#AS_IS_PLAYED}
+     * (consuming 1 master phase action when playing a {@link GameActionType#MASTER} card),
      * sets initial state attributes, and advances the action state machine. Must be
      * invoked precisely once during construction.
      *
@@ -128,6 +128,9 @@ public class GameActionView extends View {
                         && s.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND)
                 .ifPresent(card -> {
                     card.moveTo(Region.AS_IS_PLAYED);
+                    if (actionType() == GameActionType.MASTER && controller() instanceof PlayerView player) {
+                        player.set(Attributes.MASTER_ACTIONS, player.masterActions() - 1);
+                    }
                     if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
                         card.controller().reconcile();
                     }
@@ -525,22 +528,25 @@ public class GameActionView extends View {
          * Builds, registers, and initializes the {@link GameActionView}.
          *
          * @return the constructed game action view
-         * @throws IllegalStateException if {@code game} is null
-         * @throws EntityException       if action definition cannot be found
+         * @throws IllegalStateException          if {@code game} is null
+         * @throws EngineNoSuchElementException   if action definition cannot be found
          */
         public GameActionView build() {
             if (game == null) {
                 throw new IllegalStateException("Game is null");
             }
             UUID entityId = id != null ? id : UUID.randomUUID();
+            TraceContext context = TraceContext.of(game, "GameActionView.Builder.build")
+                    .argument("gameActionId", gameActionId);
             if (gameActionId == null || gameActionId.isEmpty()) {
-                throw new EntityException(game.id(), entityId, "GameActionDefinition is missing");
+                throw context.noSuchElement("GameActionDefinition is missing").build();
             }
             try {
                 game.gameActionDefinitions().byId(gameActionId);
             } catch (NoSuchElementException e) {
-                throw new EntityException(game.id(), entityId,
-                        "GameActionDefinition '" + gameActionId + "' not found", e);
+                throw context.noSuchElement("GameActionDefinition '${gameActionId}' not found")
+                        .cause(e)
+                        .build();
             }
 
             UUID resolvedOwner = ownerId != null ? ownerId : (controllerId != null ? controllerId : game.id());

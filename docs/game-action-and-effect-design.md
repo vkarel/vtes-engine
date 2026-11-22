@@ -2,101 +2,49 @@
 sessionId: session-261106-215718-1dbl
 ---
 
-# Requirements Roadmap
+# VTES Rules Engine Design: Game Actions, Effects & Lifecycle
 
-### Overview & Roadmap Alignment
-This roadmap captures the systematic progression of rules engine capabilities required to support all 4,149 cards in VTES (`vtes.json`) while maintaining deterministic execution and 100% serializable game state.
+## 1. Overview & Architectural Principles
 
-### Core Architectural Pillars
-1. **Game Windows & Turn Progression (`GameView`)**:
-   - `GameView` acts as the primary coordinator for the active player and active `GameWindow` (e.g., Unlock, Master, Minion Action, Reaction, Combat Steps, Influence, Discard).
-   - Allows extensible window hierarchies (sub-windows for reaction opportunities, block attempts, and combat rounds).
-2. **Contextual Action Invocations (`GameActionView`)**:
-   - Active action state instantiated whenever an entity or player invokes an action, plays a card, or triggers an ability.
-   - Gathers both explicit arguments (e.g. chosen target, disciple mode) and implied arguments (acting minion, active player, default target).
-3. **Multi-Action Providers (`GameActionProvider`)**:
-   - Individual cards and permanents can provide one or more action definitions (e.g., basic vs. superior discipline options, tap abilities, discard/burn options).
-   - Action providers are assigned to their appropriate `View`s (`PlayerView` for Master cards, `MinionView` for Minion actions/disciplines, `PermanentView` for Location/Equipment triggers, `CardView` for in-hand modifiers).
-4. **Ordered Card Effects & Incremental Interaction Evaluation (`CardEffect`)**:
-   - Every active action maintains an ordered sequence of `CardEffect`s.
-   - As new effects (e.g. action modifiers, reaction cards) are added to the action chain, the engine executes an evaluation pass across all accumulated effects to calculate cumulative totals (stealth vs. intercept, bleed modifiers, damage amounts, costs) before atomic resolution.
-5. **Atomic State Mutations (`Effect`)**:
-   - Fundamental operations (`ModifyPoolEffect`, `ModifyBloodEffect`, `ChangeLockStateEffect`, `MoveCardEffect`, `DrawCardEffect`, `DamageEffect`) apply directly to `Game` entities, triggering dirty tracking and ensuring continuous serializability.
+The VTES rules engine models *Vampire: The Eternal Struggle* rules over **4,212 registered cards** across 17 `StandardCards*` classes assembled by `StandardCards.create()` (sourced from `vtes.json`), built on deterministic event processing and 100% serializable state.
 
-### Requirement Milestone Phases
-- **Phase 1: Action Definition, Action Providers & Effect Architecture** *(Current Focus)*
-  - Establish `GameWindow`, `GameActionProvider`, `GameActionDefinition`, `GameActionView`, and ordered `CardEffect` evaluation pipeline.
-  - Implement basic built-in game actions (Bleed, Hunt, Equip, Leave Torpor, Unlock).
-- **Phase 2: Card Header & Resource Requirements**
-  - Implement cost deductions (Blood, Pool, Conviction) and burn option triggers.
-  - Implement single, multi-discipline choice (`multidisc`), and combo discipline (`combo`) checks.
-  - Implement clan and path play validation against acting minions.
-- **Phase 3: Actor Identity & Trait Validation**
-  - Evaluate Sect requirements (Anarch, Sabbat, Camarilla, Laibon, Independent, and negative/inverted sects).
-  - Evaluate Title requirements (Prince, Justicar, Archbishop, Cardinal, Baron, Titled vs. Non-titled).
-  - Evaluate Capacity thresholds (e.g. capacity >= 8, capacity <= 4, relative capacity).
-  - Evaluate traits & archetypes (Black Hand, Seraph, Infernal, Red List, Non-Sterile).
-- **Phase 4: Minion State, Target & Timing Windows**
-  - Validate minion state predicates (Ready, Locked, In Torpor, Being Burned).
-  - Validate attachment and targeting constraints (controller match, card type target, clan/capacity filters).
-  - Enforce phase timing, combat range (close/long), and situational trigger windows.
+- **Entity-Backed Persistence (`Entity`)**: All durable game state lives in `Entity` objects (`id`, `type`, string attribute map). References to other entities or static definitions (`Card`, `GameActionDefinition`) are stored strictly as `UUID` or `String` IDs inside `Entity` attributes.
+- **Typed Domain Projections (`View`)**: Views (`GameView`, `PlayerView`, `CardView`, `MinionView`, `UncontrolledView`, `PermanentView`, `ActionView`, `GameActionView`) wrap entities to expose typed accessors, dirty tracking (`Game.markDirty`), attribute-modifier evaluation, and action management.
+- **Non-Mutating Reconciliation (`reconcile()`)**: Cached transient state on views—such as `GameView.players`, `PlayerView` region lists (`hand`, `library`, `crypt`, `uncontrolled`, `ashHeap`), `View.attachedViews`, `GameActionView.definition`, and `View.gameActions` (`GameActionMap`)—is rebuilt by `View.reconcile()` and `Game.reconcile()` after deserialization or entity mutations without mutating serialized `Entity` attributes.
 
-# Requirements
+---
 
-### Overview & Goals
-Refactor action argument handling so that `GameActionDefinition` exposes arguments as a list of `GameActionArgument` instances rather than plain strings. Each `GameActionArgument` declares its name and an `evaluate(GameActionView)` method. When `GameActionView` steps through its arguments during action initialization and resolution, it invokes `evaluate(GameActionView)` on the current argument and awaits the corresponding value event or message.
+## 2. Turn Phases, Game Windows & Master Phase Management
 
-### Scope
-- **In Scope**:
-  - `GameActionArgument` interface with `String name()` and `default void evaluate(GameActionView actionView)`.
-  - Update `GameActionDefinition.arguments()` to return `List<GameActionArgument>`.
-  - Update `GameActionDefinitionBuilder` to accept `GameActionArgument` instances (with convenience helpers for string names and functional evaluators).
-  - Update `GameActionView` argument state machine: when entering or advancing through `GATHERING_ARGUMENTS`, invoke `evaluate(this)` on the current `GameActionArgument` and await the value input.
-  - Refactor `BasicGameActions` (Bleed, Equip, Unlock) to use `GameActionArgument`.
-  - Unit tests verifying `evaluate(GameActionView)` invocation, argument sequencing, and state transitions.
-- **Out of Scope**:
-  - Complex UI prompt generation outside of event queue emission.
-  - Complex card play requirement validation (disciplines/clans).
+- **Turn Phase Progression (`Phase`)**: Turns progress through `UNLOCK` -> `MASTER` -> `MINION` -> `INFLUENCE` -> `DISCARD`. Advancing past `DISCARD` in `GameView.nextPhase()` pushes `Events.endOfTurn(activePlayerId())`, and `GameView.nextTurn()` shifts `Attributes.ACTIVE_PLAYER` to `active.preyId()` and resets the phase to `Phase.UNLOCK`.
+- **Opportunity & Priority Windows (`GameWindow`)**:
+  - `UNLOCK_PHASE`, `MASTER_PHASE`, `MINION_PHASE_ACTION`, `ACTION_DECLARATION`, `REACTION_WINDOW`, `COMBAT_ROUND`, `INFLUENCE_PHASE`, `DISCARD_PHASE`, and `CANCEL_WINDOW`.
+- **Game Initialization (`GameEventHandler.handleGameInit`)**:
+  - Reconciles views, shuffles each player's library and crypt, sets `VICTORY_POINTS = 0`, `POOL = Constants.STARTING_POOL` (`30`), `HAND_SIZE = Constants.HAND_SIZE` (`7`), and `MASTER_ACTIONS = Constants.MASTER_PHASE_ACTIONS` (`1`), draws `Constants.STARTING_UNCONTROLLED_SIZE` (`4`) crypt cards to `Region.UNCONTROLLED`, and pushes `DrawToHandSizeEvent` per player.
+  - Note: `GameEventHandler.handleDrawToHandSize` is currently unimplemented and throws `UnsupportedOperationException`.
+- **Phase-Transition Refills (`GameView.setPhase(Phase)`)**:
+  - Leaving `Phase.MASTER` (`previous == Phase.MASTER && phase != Phase.MASTER`) resets the active player's `Attributes.MASTER_ACTIONS` to `Constants.MASTER_PHASE_ACTIONS` (`1`, never accumulating past `1`).
+  - Entering `Phase.INFLUENCE` sets the active player's `Attributes.TRANSFERS` to `Constants.INFLUENCE_TRANSFERS` (`4`).
+  - *Future Trigger Migration (`// AGENT:`)*: `GameView.setPhase` carries an explicit `// AGENT: move phase-transition refills to player triggers in the future` note indicating these phase-transition refills will migrate into a general player trigger mechanism once `TriggerFunction` (currently a marker interface) is expanded (see [triggers-design.md](triggers-design.md)).
 
-### User Stories
-- As an action author, I want to attach evaluation logic directly to a `GameActionArgument`, so that argument-specific constraints, candidate calculations, or implied lookups can be evaluated when the argument becomes active.
-- As a game action state machine, I want to call `argument.evaluate(actionView)` and wait for the value event, ensuring a standardized, predictable flow across all action arguments.
+---
 
-### Functional Requirements
-1. **GameActionArgument Interface**: Must declare `String name()` and `void evaluate(GameActionView actionView)`.
-2. **Definition Arguments**: `GameActionDefinition.arguments()` returns `List<GameActionArgument>`.
-3. **Sequential Evaluation**: When `GameActionView` sets a definition or completes an argument, it automatically calls `evaluate(this)` on the next active argument.
-4. **Value Consumption**: Calling `handleArgument(argumentName, value)` or receiving `ProvideGameActionArgument` validates against the current active argument, applies the value, pushes `GameActionArgumentEvent`, and triggers evaluation of the next argument or transitions to `READY`.
+## 3. Game Action Definitions, Arguments & Standard Actions
 
-# Technical Design
+### 3.1 `GameActionDefinition` & `GameActionType`
 
-### Current Implementation
-- `net.vekn.vtes.effects.GameActionDefinition`: Currently returns `List<String> arguments()`.
-- `net.vekn.vtes.effects.GameActionDefinitionBuilder`: Collects argument names as `List<String>`.
-- `net.vekn.vtes.views.GameActionView`: Iterates over string indices in `currentArgument()`, without invoking argument evaluation callbacks.
-- `net.vekn.vtes.effects.BasicGameActions`: Declares argument names using string keys (e.g. `Attributes.TARGET_PLAYER`, `"equipCard"`).
+`GameActionDefinition` declares metadata, type classification (`GameActionType`: `ACTION`, `MODIFIER`, `REACTION`, `COMBAT`, `MASTER`, `EVENT`, `USE`), required arguments (`List<GameActionArgument>`), structural assignability (`isAssignable(Game, View)`), dynamic usability (`isUsable(Game, View)`), and resolution logic (`evaluate(Game, GameActionView)`).
 
-### Key Decisions
-- **Interface Contract**: Define `GameActionArgument` with `String name()` and `default void evaluate(GameActionView actionView) {}`.
-- **Static Factory Helpers**: Provide `GameActionArgument.of(String name)` and `GameActionArgument.of(String name, Consumer<GameActionView> evaluator)` to keep basic actions concise while allowing custom evaluation behavior when needed.
-- **State Machine Integration**: `GameActionView` triggers `evaluate(this)` on the active argument upon transitioning to `GATHERING_ARGUMENTS` (in `setDefinition`) and after each successful `handleArgument(...)` step until all arguments are resolved.
+### 3.2 `GameActionArgument` Contract
 
-### Proposed Changes
-- Create `net.vekn.vtes.effects.GameActionArgument` interface.
-- Update `GameActionDefinition` to change `default List<GameActionArgument> arguments()`.
-- Update `GameActionDefinitionBuilder` with methods for `GameActionArgument`, including overloaded string helpers that delegate to `GameActionArgument.of(...)`.
-- Update `GameActionView`:
-  - `currentArgument()` returns `Optional<GameActionArgument>`.
-  - `currentArgumentName()` returns `Optional<String>`.
-  - Add `evaluateCurrentArgument()` called upon initial definition assignment and after advancing argument index.
-- Update `BasicGameActions` definitions to use `GameActionArgument`.
-- Update all affected unit tests to verify `evaluate(GameActionView)` lifecycle.
+Actions declare ordered argument specifications via `GameActionArgument`, combining pre-collection evaluation hooks (`evaluate(GameActionView)`) with synchronous/action-aware input validation (`validate` / `isValid`):
 
-### Data Models / Contracts
 ```java
 package net.vekn.vtes.effects;
 
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.vekn.vtes.views.GameActionView;
 
 public interface GameActionArgument {
@@ -105,127 +53,158 @@ public interface GameActionArgument {
     default void evaluate(GameActionView actionView) {
     }
 
-    static GameActionArgument of(String name) {
-        return of(name, actionView -> {});
+    default boolean validate(GameActionView actionView, String value) {
+        return isValid(actionView, value);
     }
 
-    static GameActionArgument of(String name, Consumer<GameActionView> evaluator) {
-        return new GameActionArgument() {
-            @Override
-            public String name() {
-                return name;
-            }
-
-            @Override
-            public void evaluate(GameActionView actionView) {
-                if (evaluator != null) {
-                    evaluator.accept(actionView);
-                }
-            }
-        };
+    default boolean isValid(GameActionView actionView, String value) {
+        return isValid(value);
     }
+
+    default boolean validate(String value) {
+        return isValid(value);
+    }
+
+    default boolean isValid(String value) {
+        return true;
+    }
+
+    static GameActionArgument of(String name, Consumer<GameActionView> evaluator) { ... }
+    static GameActionArgument validator(String name, Predicate<String> validator) { ... }
+    static GameActionArgument validator(String name, BiPredicate<GameActionView, String> validator) { ... }
+    static GameActionArgument of(String name, Consumer<GameActionView> evaluator, Predicate<String> validator) { ... }
+    static GameActionArgument of(String name, Consumer<GameActionView> evaluator,
+            BiPredicate<GameActionView, String> validator) { ... }
 }
 ```
 
-### File Structure
-- `src/main/java/net/vekn/vtes/effects/`
-  - `GameActionArgument.java` (new interface)
-  - `GameActionDefinition.java` (updated to `List<GameActionArgument>`)
-  - `GameActionDefinitionBuilder.java` (updated argument builder methods)
-  - `BasicGameActions.java` (updated to use `GameActionArgument`)
-- `src/main/java/net/vekn/vtes/views/`
-  - `GameActionView.java` (updated to evaluate arguments sequentially)
-- `src/test/java/net/vekn/vtes/effects/`
-  - `GameActionDefinitionTest.java` (updated test cases)
-  - `GameActionStateMachineTest.java` (updated and expanded for `evaluate(...)`)
-  - `BasicGameActionsTest.java` (updated for `GameActionArgument`)
+### 3.3 `GameActionDefinitionBuilder` & Master Baseline Usability
 
-### Architecture Diagram
-```mermaid
-graph LR
-    Def[GameActionDefinition] -->|List of| Arg[GameActionArgument]
-    GAV[GameActionView] -->|Calls on active arg| Eval[arg.evaluate actionView]
-    Eval -->|Awaits| Event[ProvideGameActionArgument / Event]
-    Event -->|handleArgument| GAV
-    GAV -->|Next Arg / Ready| State[GameActionState.READY]
-```
+`GameActionDefinitionBuilder` provides a fluent API for `.id`, `.name`, type selectors (`.type`, `.action`, `.modifier`, `.reaction`, `.combat`, `.master`, `.masterOutOfTurn`, `.event`, `.use`), argument builders (`.argument`, `.argumentValidator`, `.arguments`), `.assignable(...)` / `.usable(...)` (repeated calls combine with logical AND), and `.evaluate(...)`. Note that `.window(GameWindow)` is currently a no-op stub.
 
-### Risks
-- **Infinite Evaluation Loops**: If `evaluate(GameActionView)` recursively triggers state machine progression synchronously instead of waiting for external/event input.
-  - *Mitigation*: Ensure `evaluate(...)` is purely preparatory or emits prompt events; state advancement only occurs when `handleArgument(...)` receives the value.
+For `GameActionType.MASTER`, `GameActionDefinitionBuilder.build()` automatically prepends baseline usability checks ahead of any custom `.usable(...)` predicate:
+- **Normal Master (`.master()`, `outOfTurn = false`)**:
+  `CardRequirements.allOf(CardRequirements.inPhase(Phase.MASTER), CardRequirements.isActivePlayer(), CardRequirements.hasMasterAction())`
+- **Out-of-Turn Master (`.masterOutOfTurn()`, `outOfTurn = true`)**:
+  `CardRequirements.allOf(CardRequirements.not(CardRequirements.isActivePlayer()), CardRequirements.hasPriority(), CardRequirements.hasMasterAction())`
 
-# Testing
+### 3.4 `StandardGameActions`
 
-### Validation Approach
-Verify argument definition, builder construction, `evaluate(GameActionView)` invocation order, value assignment, event emission, and transition to `READY` state using JUnit 5 tests.
-
-### Key Scenarios
-- **Argument Evaluation Trigger**:
-  - `setDefinition` with arguments triggers `evaluate(this)` on argument index 0.
-  - Subsequent `handleArgument` calls trigger `evaluate(this)` on argument index 1, 2, etc.
-- **Action State Transitions**:
-  - Action with 0 arguments transitions immediately to `READY`.
-  - Action with N arguments transitions to `GATHERING_ARGUMENTS`, invokes `evaluate(...)` on each, and reaches `READY` after N valid arguments.
-- **Argument Name Matching & Rejection**:
-  - Supplying an argument name that does not match `currentArgument().name()` throws `IllegalArgumentException`.
-- **Basic Game Actions**:
-  - Bleed, Hunt, Equip, Leave Torpor, and Unlock correctly define and resolve their arguments.
-
-### Test Changes
-- Update `GameActionDefinitionTest.java`.
-- Update and add evaluation verification tests in `GameActionStateMachineTest.java`.
-- Update `BasicGameActionsTest.java`.
-- Ensure all 114+ tests pass cleanly (`mvn clean test`).
-
-# Delivery Steps
-
-### * Step 1: GameActionArgument Contract and GameActionDefinition Update
-Introduce the `GameActionArgument` interface and update action definition and builder contracts.
-
-- Create `net.vekn.vtes.effects.GameActionArgument` with `String name()` and `void evaluate(GameActionView actionView)`.
-- Provide static factory methods `GameActionArgument.of(String)` and `GameActionArgument.of(String, Consumer<GameActionView>)`.
-- Update `GameActionDefinition.arguments()` to return `List<GameActionArgument>`.
-- Update `GameActionDefinitionBuilder` to support `GameActionArgument` instances and fluent argument builders.
-- Update `BasicGameActions` to build definitions with `GameActionArgument`.
-
-###   Step 2: GameActionView Argument Evaluation Lifecycle and State Machine
-Update `GameActionView` to evaluate active arguments sequentially and await argument value events.
-
-- Update `GameActionView` to track active `GameActionArgument` and call `evaluate(this)` when gathering arguments begins or advances.
-- Validate incoming argument names against `currentArgument().name()`.
-- Emit `GameActionArgumentEvent` upon argument resolution and transition to `READY` once all arguments are satisfied.
-- Update and expand test suites (`GameActionDefinitionTest`, `GameActionStateMachineTest`, `BasicGameActionsTest`, `ProvideGameActionArgumentTest`) to verify end-to-end argument evaluation and execution.
+- **Built-in Action IDs**: `DRAW_CARD`, `INFLUENCE_TO`, `INFLUENCE_FROM`, `INFLUENCE_OUT`, `BLEED`, `HUNT`, `RESCUE`, and `DIABLERIE`.
+- **Reusable Card Action Builders**:
+  - `disciplineMaster(String discipline)`: Used by **21** Discipline Master cards. Configures `.master()`, `.assignable(isPlayer())`, `.usable(inPhase(Phase.MASTER))`, validates `Attributes.TARGET_MINION` is a vampire without the superior level of `discipline`, moves the card to `Region.IN_PLAY`, attaches ongoing discipline effects if not yet present, attaches the card to `targetMinion`, and reconciles the controller.
+  - `suddenReversal()`: Configures `.masterOutOfTurn()`, `.assignable(isPlayer())`, `.usable(allOf(inWindow(GameWindow.CANCEL_WINDOW), currentActionType(GameActionType.MASTER), currentActionByOtherPlayer()))`, and on evaluation cancels the parent action (`actionView.cancelParent()`) and moves Sudden Reversal to `Region.ASH_HEAP`.
+- **Ongoing Effect Helpers**: `disciplineLevelEffect(String, String)` and `disciplineMasterEffects(String, String)` (+1 discipline level and +1 capacity, excluding the capacity bonus for `Maleficia` and `Striga`).
+- **Registry Merge**: `StandardGameActions.create(Cards)` registers all built-in definitions alongside inline `cards.gameActionDefinitions()` across `StandardCards*` (**3,567** card-level `.gameAction(...)` definitions, including **475** `.master()`, **39** `.masterOutOfTurn()`, **21** `disciplineMaster(...)`, and **1** `suddenReversal()`).
 
 ---
 
-# Game Action Assignment, Usability, and View Lifecycle
+## 4. Action Creation, Play Guard, Lifecycle & Cancellation
 
-### Two-Phase Applicability Model (`isAssignable` vs `isUsable`)
-`GameActionDefinition` splits `isApplicable(Game, View)` into two orthogonal checks so that views can track potential abilities independently from transient turn-window/state availability:
+### 4.1 Generalized Play Guard (`GameView.newGameAction(ChooseGameAction)`)
 
-1. **`isAssignable(Game game, View subject)`**:
-   - Evaluates whether `subject` is structurally eligible to hold this action (now or eventually).
-   - Evaluated during `View` construction, region entry, attachment/detachment, attribute/effect mutations, and `reconcile()`.
-   - Checks static/semi-static characteristics: card/entity type (`isCrypt()`, `isVampire()`, `isImbued()`, `PLAYER`), clan, sect, title, capacity thresholds, discipline presence, and faction traits.
-2. **`isUsable(Game game, View subject)`**:
-   - Evaluates whether an already-assigned action on `subject` can legally be initiated in the current game state.
-   - Evaluated dynamically when querying `View.usableGameActions()` or validating action execution.
-   - Checks transient game state: current `Phase` / `GameWindow`, subject `Region` (`UNCONTROLLED`, `READY`, `TORPOR`), locked/contested flags, and resource costs (transfers, pool, blood, conviction).
+Before any `GameActionView` entity is registered or state is mutated, `GameView.newGameAction(ChooseGameAction)` validates the request fail-fast:
+1. Requires non-null `message` via `TraceContext`.
+2. Requires a non-empty, registered `actionId` (`EngineNoSuchElementException` if missing or unknown).
+3. Resolves `playerView` (`message.playerId()`) and optional `subjectView` (`message.subjectId()`).
+4. If `subjectView` is an `EntityType.CARD` in `Region.HAND`, requires `controllerId.equals(subjectView.controllerId())`.
+5. Determines `usabilityTarget = (subjectView != null && def.isAssignable(game(), subjectView)) ? subjectView : playerView` and requires `def.isAssignable(game(), usabilityTarget) && def.isUsable(game(), usabilityTarget)` via `TraceContext`, throwing `EngineInvalidArgumentException` otherwise.
+6. Links `Attributes.PARENT` if an active `Attributes.GAME_ACTION` is already on the stack, registers the `EntityType.GAME_ACTION` entity in `GameActionState.INITIALIZING`, sets `Attributes.GAME_ACTION` to the new action ID, and calls `actionView.initGameAction()`.
 
-### Self Actions vs. Provided Actions (`GameActionProvider` & `GameActionMap`)
-- **Self Actions (`gameActionIds()` / `gameActions(Game)`)**:
-  - Assigned to the card's own `View` (`providerId = view.id()`).
-  - Crypt cards (`isCrypt()`) automatically register `INFLUENCE_TO`, `INFLUENCE_FROM`, `INFLUENCE_OUT`, and `BLEED`.
-  - Vampire cards (`isVampire()`) additionally register `HUNT`, `RESCUE`, and `DIABLERIE`.
-- **Provided Actions (`providedGameActionIds()` / `providedGameActions(Game)`)**:
-  - Cards in play (`isInPlay() && !isContested()`) can assign actions to target permanents satisfying `isAssignable`:
-    - **Attached cards** assign to their host permanent (`attachedTo()`), if the host is in play and not contested.
-    - **Unattached in-play cards** assign to all other in-play, uncontested permanents satisfying `isAssignable`.
-- **`GameActionMap`**:
-  - Each `View` manages its assigned actions in a `GameActionMap` keyed by `(UUID providerId, String gameActionId)`.
-  - Keying by `providerId` ensures deterministic cleanup (`removeByProvider(providerId)`): burning (`ASH_HEAP`), removing (`REMOVED` / `Game.removeEntity`), contesting (`contest()`), or detaching (`detachView`) a provider immediately revokes only the actions it provided without disturbing other providers or making `reconcile()` order-dependent.
+### 4.2 Initialization vs. Deserialization (`initGameAction()` vs. `reconcile()`)
 
-### Control Flow & Lifecycle Synchronization
-- **Initialization**: `View` constructor resolves self-actions from `optionalCard()` and assigns those passing `isAssignable`. `Game` constructor refreshes in-play provided actions once all views are registered (without invoking `GameActionView.reconcile()` prematurely).
-- **Entering Play / Attachment / Reconcile**: Moving into an in-play region, calling `attachView`, modifying attributes/attribute effects, or calling `reconcile()` pushes provided actions to qualifying targets and pulls provided actions from attached and global in-play providers.
-- **Leaving Play / Detachment / Removal**: Moving to a non-play region, calling `contest()`, calling `detachView`, or calling `Game.removeEntity(UUID)` revokes all actions keyed by the leaving provider's UUID across affected views.
+- **Construction (`GameActionView.initGameAction()`)**: Package-private initialization called once during construction (`GameView.newGameAction` or `GameActionView.Builder.build()`). Requires `this.definition == null && state() == GameActionState.INITIALIZING`.
+  - Resolves `this.definition = resolveDefinition()` (throws `EngineNoSuchElementException` via `TraceContext` if `gameActionId` is missing or unknown).
+  - If `subject()` is an `EntityType.CARD` in `Region.HAND`, moves it immediately to `Region.AS_IS_PLAYED`, deducts `1` from `player.masterActions()` when `actionType() == GameActionType.MASTER && controller() instanceof PlayerView player`, and reconciles the card's controller. Thus cancelled Master cards still consume the master phase action and cannot be replayed from hand.
+  - Sets `CURRENT_ARGUMENT_INDEX = 0`, transitions to `GATHERING_ARGUMENTS`, and invokes `advanceStateMachine()`.
+- **JSON Deserialization (`GameActionView.reconcile()`)**: Calls `super.reconcile()` and `this.definition = resolveDefinition()`, re-binding the transient definition reference without mutating attributes or double-deducting master actions.
+
+### 4.3 Argument Gathering & State Machine (`GameActionView`)
+
+- Client inputs arrive via `ProvideGameActionArgument` -> `GameMessageHandler.handleGameActionArgument` (resolving explicit `gameActionId` or falling back to `gameView.currentGameAction()`) -> `GameActionArgumentEvent` -> `GameEventHandler.handleGameActionArgument` -> `GameActionView.handleArgument(argumentName, value)`.
+- `handleArgument` checks via `TraceContext` (`EngineInvalidArgumentException`) that arguments are non-null, `state() == GATHERING_ARGUMENTS`, an argument is active, and `expectedArg.equals(argumentName)`. It then runs `currentArg.validate(this, value)`: returning `false` leaves state unchanged; returning `true` stores the attribute, increments `CURRENT_ARGUMENT_INDEX`, and calls `advanceStateMachine()`.
+- `advanceStateMachine()`: while arguments remain, invokes `evaluateCurrentArgument()`; once all arguments are satisfied:
+  - `GameActionType.USE` transitions directly to `GameActionState.READY` and pushes `Events.gameActionFinalize(id())`.
+  - All other action types open a cancel window via `game().view().openCancelWindow(this)`.
+
+### 4.4 Cancel Window, Nested Stack & Finalization
+
+- `GameView.openCancelWindow(action)` saves `PREVIOUS_GAME_WINDOW` on both `GameView` and `action`, switches to `GameWindow.CANCEL_WINDOW`, and assigns `PRIORITY_PLAYER` to the first player in the controller's `PlayerView.cancelOrder()` (`Prey -> Predator -> Grandprey -> Grandpredator`, deduplicated and excluding self).
+- `PassCancelPriorityEvent` -> `GameEventHandler.handlePassCancelPriority` -> `GameView.passCancelPriority()` advances `PRIORITY_PLAYER` along the cancel order or calls `closeCancelWindow(action)`.
+- `GameView.closeCancelWindow(action)` clears `PRIORITY_PLAYER`, restores the saved previous window, sets non-`CANCELLED` actions to `READY`, and pushes `GameActionFinalizeEvent`.
+- Nested actions (such as *Sudden Reversal*) open on top of the active stack with `PARENT` pointing to the interrupted action; calling `actionView.cancelParent()` marks the parent `GameActionState.CANCELLED`.
+- `GameEventHandler.handleGameActionFinalize`:
+  - `READY`: executes `actionView.definition().evaluate(game, actionView)` and transitions to `RESOLVED`.
+  - `CANCELLED`: if `subject()` is an `EntityType.CARD` in `Region.AS_IS_PLAYED`, moves it to `Region.ASH_HEAP` and reconciles its controller.
+  - Removes the action via `game.removeGameAction(actionView)` (restoring `PARENT` or clearing `GAME_ACTION` and deleting the action entity/view). If the restored parent action is `CANCELLED`, immediately calls `game.view().closeCancelWindow(parent)` so the cancelled parent also finalizes and discards its `AS_IS_PLAYED` card.
+
+```mermaid
+flowchart TD
+    Msg["ChooseGameAction"] --> NewGA["GameView.newGameAction: Play Guard & Stack Registration"]
+    NewGA --> Init["GameActionView.initGameAction"]
+    Init --> HandCheck{"Subject Card in HAND?"}
+    HandCheck -- Yes --> PlayZone["Move to AS_IS_PLAYED; Deduct 1 MASTER_ACTIONS if MASTER"]
+    HandCheck -- No --> Gather["State = GATHERING_ARGUMENTS"]
+    PlayZone --> Gather
+    Gather --> ArgsDone{"All Arguments Gathered?"}
+    ArgsDone -- No --> WaitArg["evaluateCurrentArgument -> Await GameActionArgumentEvent"]
+    WaitArg --> Gather
+    ArgsDone -- Yes --> TypeCheck{"actionType == USE?"}
+    TypeCheck -- Yes --> Ready["State = READY -> Push GameActionFinalizeEvent"]
+    TypeCheck -- No --> CancelWin["openCancelWindow -> CANCEL_WINDOW"]
+    CancelWin --> NestedPlay["Child Action Cancels Parent? (e.g. Sudden Reversal)"]
+    NestedPlay --> PassPrio["PassCancelPriority -> closeCancelWindow"]
+    PassPrio --> Finalize["handleGameActionFinalize"]
+    Ready --> Finalize
+    Finalize --> FinalState{"State == READY?"}
+    FinalState -- Yes --> Eval["Evaluate Definition -> RESOLVED -> Remove Action"]
+    FinalState -- No --> Cancelled["CANCELLED: Move AS_IS_PLAYED Card to ASH_HEAP -> Remove Action"]
+    Eval --> ParentCheck{"Restored Parent CANCELLED?"}
+    Cancelled --> ParentCheck
+    ParentCheck -- Yes --> PassPrio
+```
+
+---
+
+## 5. Two-Phase Applicability, Assignment & View Lifecycle
+
+### 5.1 `isAssignable` vs. `isUsable`
+
+- **`isAssignable(Game game, View subject)`**: Evaluates structural eligibility (card/entity type, clan, sect, title, path, capacity thresholds, disciplines, traits). Evaluated during `View` construction, region entry, attachment/detachment, attribute/effect updates, and `reconcile()`.
+- **`isUsable(Game game, View subject)`**: Evaluates transient game state (`Phase`, `GameWindow`, `Region`, lock/contest state, active player, priority, master actions, pool/blood/conviction/transfer resources, current stack action). Enforced by `View.usableGameActions()` and fail-fast in `GameView.newGameAction` (see [possible-actions-and-mandatory-rules-design.md](possible-actions-and-mandatory-rules-design.md) for player-wide gathering, hand-card selection, and mandatory-action enforcement).
+
+### 5.2 Self Actions vs. Provided Actions (`GameActionProvider` & `GameActionMap`)
+
+- **Self Actions (`gameActionIds()` / `gameActions(Game)`)**: Assigned to the card's own `View` (`providerId = view.id()`). `CardBuilder` supports inline `GameActionDefinition` and `GameActionDefinitionBuilder` (defaulting ID to card ID or `cardId_N` and name to card name), and automatically attaches standard crypt actions (`INFLUENCE_TO`, `INFLUENCE_FROM`, `INFLUENCE_OUT`, `BLEED`) and vampire actions (`HUNT`, `RESCUE`, `DIABLERIE`).
+- **Provided Actions (`providedGameActionIds()` / `providedGameActions(Game)`)**: In-play, uncontested cards (`isInPlay() && !isContested()`) grant actions to attached hosts (`attachedTo()`) or—when not `Equipment`/`Retainer` (`requiresAttachment()`)—to all other qualifying in-play uncontested views.
+- **`GameActionMap`**: Keyed by `(UUID providerId, String gameActionId)`. `View.onAttributeChanged` refreshes affected action maps automatically on changes to `CARD_ID`, `REGION`, `CONTESTED`, `EFFECT_LEVEL`, `ATTACHED_TO`, and on direct `AttributeEffect` mutations. Calling `removeByProvider(providerId)` during region exit, `contest()`, `detachView()`, or `Game.removeEntity(UUID)` cleanly revokes only actions from that provider.
+
+---
+
+## 6. Ongoing Attribute Effects & Play-Mode Effect Level
+
+- **Evaluated Pipeline (`View.value`, `integerValue`, `enumValue`, `booleanValue`)**: Resolves the base value (`Entity` attribute -> `Card` attribute -> default) into a `Value<T>` carrying its modification explanation trail, then applies direct `attributeEffects` and attached views' `providedAttributeEffects(this)` (skipped if contested or out of play).
+- **Modifier Contracts**: `AttributeEffect` (extended by `NumericAttributeEffect` and `EnumAttributeEffect`) supports optional host predicates (`Predicate<View> condition`) and play-mode filtering (`effectLevel` matching the provider view's `Attributes.EFFECT_LEVEL`, e.g., `Attributes.EFFECT_LEVEL_INFERIOR` or `Attributes.EFFECT_LEVEL_SUPERIOR`, via `View.effectLevel()` / `setEffectLevel(String)`).
+- **Implemented Examples**:
+  - **21 Discipline Master Cards**: Use `disciplineMasterEffects(discipline)` / `CardBuilder.disciplineMasterEffects(...)` for +1 discipline level and +1 capacity (except `Maleficia` and `Striga`, which omit capacity).
+  - **Heart of the City (`100904`)**: Registers inferior (`+1 bleedAmount`) and superior (`+2 bleedAmount`) effects gated by `Attributes.EFFECT_LEVEL`.
+
+---
+
+## 7. Diagnostics & Error Handling
+
+`TraceContext` wraps diagnostic tracing (`PREFIX = "[${game}]::[${this}] - ${fullClass}::${method} => "`), template interpolation, `enter`/`leave` logging, validation helpers (`requireNonNull`, `require`), and structured exception construction (`EngineInvalidArgumentException`, `EngineNoSuchElementException`, `EngineSerializationException`).
+
+---
+
+## 8. Current Implementation Status & Pending Components
+
+- **Verified Test Suite**: **292 unit tests** passing across 35 test classes (`mvn -o clean test`), including `GameActionArgumentTest`, `GameActionDefinitionTest`, `GameActionViewTest`, `GameWindowTest`, `StandardGameActionsTest`, `ViewAttributeEffectsTest`, `CardRequirementsTest`, `StandardCardsTest`, `GameViewTest`, `GameEventHandlerTest`, `GameMessageHandlerTest`, and `GameActionMapTest`.
+- **Pending / Planned Components**:
+  - **Ordered Action-Chain `CardEffect` Pipeline**: `CardEffect` interface exists (`isApplicable`, `evaluate`, `apply`) but is not yet wired into `GameActionView` chains (action modifiers, reactions, stealth/intercept accumulation).
+  - **Concrete Atomic `Effect` Operations**: Only the `Effect` interface extending `GameOperation` exists.
+  - **Trigger Framework**: `TriggerFunction` is currently a marker interface; once implemented per [triggers-design.md](triggers-design.md), it will subsume `GameView.setPhase` refills, Step 1 unlock triggers, usage-tracker clearing, and card triggers.
+  - **Possible Actions & Mandatory Rules**: Gathering playable actions across `PlayerView`, controlled permanents, and `hand()`, NRA/per-action/combat/once-per-game usage tracking, and Minion/phase-end mandatory guards are designed in [possible-actions-and-mandatory-rules-design.md](possible-actions-and-mandatory-rules-design.md).
+  - **Cleanup & Core Gaps**: Refactoring/dead-stub cleanup (`CardBuilder.with*`, `View` composition, `Title`/`Clan`, `ActionView`) and fixing verified core gaps (`handleChooseGameAction`, `handleDrawToHandSize`, `openCancelWindow` empty `cancelOrder()`, `oustPlayer` cleanup, `GameTextFormatter` link resolver, `StandardGameActions` `isActivePlayer()` + minion evaluators, `StandardDeckValidator` 60–90 library bounds) are tracked in [cleanup-and-refactoring-plan.md](cleanup-and-refactoring-plan.md).
+  - **Inbound Message & Draw Queue Handlers**: `GameMessageHandler.handleChooseGameAction` currently only traces the message (not yet wired to `GameView.newGameAction`), and `GameEventHandler.handleDrawToHandSize` throws `UnsupportedOperationException`.
+  - **Individual Card Evaluators**: Most library cards already define `assignable`/`usable` requirements; card-specific `evaluate(...)` effects beyond built-in standard actions, the 21 Discipline Masters, and Sudden Reversal remain incremental work.

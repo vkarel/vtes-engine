@@ -244,18 +244,34 @@ class StandardCardsTest {
         View imbuedMinion = game.getView(imbId);
         View allyMinion = game.getView(allyId);
 
-        // Masters: phase + pool + controlled minion requirement
+        // Masters: phase + active player + master actions + pool + controlled minion requirement
         GameActionDefinition abombwe = cardActionDefs.byId("100009");
         GameActionDefinition achingBeauty = cardActionDefs.byId("100018");
         GameActionDefinition absolution = cardActionDefs.byId("100012");
         assertThat(abombwe.type()).isEqualTo(GameActionType.MASTER);
         assertThat(abombwe.isAssignable(game, alice)).isTrue();
         assertThat(achingBeauty.isAssignable(game, alice)).isTrue();
+        gameView.setActivePlayer(alice.id());
         gameView.setPhase(Phase.MASTER);
         assertThat(abombwe.isUsable(game, alice)).isTrue();
+        assertThat(abombwe.isUsable(game, bob)).isFalse(); // Bob is not active player
+        alice.set(Attributes.MASTER_ACTIONS, 0);
+        assertThat(abombwe.isUsable(game, alice)).isFalse(); // Alice has 0 master actions
+        alice.set(Attributes.MASTER_ACTIONS, 1);
         assertThat(achingBeauty.isUsable(game, alice)).isTrue(); // Alice controls Toreador (vPrince) and has pool 10 >= 2
         assertThat(achingBeauty.isUsable(game, bob)).isFalse(); // Bob lacks Toreador and pool >= 2
+        assertThat(absolution.isUsable(game, alice)).isFalse(); // Out-of-turn master unusable for active player
+
+        // Out-of-turn master: usable for non-active player holding priority and master action
+        gameView.setActivePlayer(bob.id());
+        assertThat(absolution.isUsable(game, alice)).isFalse(); // Alice lacks priority
+        gameView.setPriorityPlayer(alice.id());
         assertThat(absolution.isUsable(game, alice)).isTrue(); // out-of-turn Justicar ready controlled by Alice
+        alice.set(Attributes.MASTER_ACTIONS, 0);
+        assertThat(absolution.isUsable(game, alice)).isFalse(); // Alice has 0 master actions
+        alice.set(Attributes.MASTER_ACTIONS, 1);
+        gameView.setPriorityPlayer(null);
+        gameView.setActivePlayer(alice.id());
 
         // Minion phase: Actions, Political Actions, Equipment, Allies
         gameView.setPhase(Phase.MINION);

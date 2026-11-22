@@ -9,12 +9,10 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
-import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.Views;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,7 +21,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class GameActionArgumentTest {
 
     private Game game;
-    private GameView gameView;
     private Entity player;
 
     @BeforeEach
@@ -43,8 +40,6 @@ class GameActionArgumentTest {
                 .entity(gameEntity)
                 .entity(player)
                 .build();
-
-        gameView = game.getView(gameId, GameView.class);
     }
 
     @Test
@@ -56,12 +51,11 @@ class GameActionArgumentTest {
         assertThat(arg.isValid("anyValue")).isTrue();
         assertThat(arg.validate("anyValue")).isTrue();
 
-        ChooseGameAction chooseMsg = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player.id())
-                .actionId(StandardGameActions.INFLUENCE_TO)
+        GameActionView actionView = GameActionView.builder(game)
+                .gameActionId(StandardGameActions.INFLUENCE_TO)
+                .ownerId(player.id())
+                .controllerId(player.id())
                 .build();
-        GameActionView actionView = gameView.newGameAction(chooseMsg);
 
         assertThat(arg.isValid(actionView, "anyValue")).isTrue();
         assertThat(arg.validate(actionView, "anyValue")).isTrue();
@@ -87,12 +81,11 @@ class GameActionArgumentTest {
         GameActionArgument arg = GameActionArgument.validator("amount",
                 (actionView, val) -> actionView != null && "valid".equals(val));
 
-        ChooseGameAction chooseMsg = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player.id())
-                .actionId(StandardGameActions.INFLUENCE_TO)
+        GameActionView actionView = GameActionView.builder(game)
+                .gameActionId(StandardGameActions.INFLUENCE_TO)
+                .ownerId(player.id())
+                .controllerId(player.id())
                 .build();
-        GameActionView actionView = gameView.newGameAction(chooseMsg);
 
         assertThat(arg.isValid(actionView, "valid")).isTrue();
         assertThat(arg.validate(actionView, "valid")).isTrue();
@@ -111,12 +104,11 @@ class GameActionArgumentTest {
         assertThat(arg.isValid("10")).isTrue();
         assertThat(arg.isValid("5")).isFalse();
 
-        ChooseGameAction chooseMsg = ChooseGameAction.builder()
-                .gameId(game.id())
-                .playerId(player.id())
-                .actionId(StandardGameActions.INFLUENCE_TO)
+        GameActionView actionView = GameActionView.builder(game)
+                .gameActionId(StandardGameActions.INFLUENCE_TO)
+                .ownerId(player.id())
+                .controllerId(player.id())
                 .build();
-        GameActionView actionView = gameView.newGameAction(chooseMsg);
 
         arg.evaluate(actionView);
         assertThat(evaluated.get()).isTrue();

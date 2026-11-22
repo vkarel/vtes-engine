@@ -20,9 +20,10 @@ import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
-import net.vekn.vtes.exceptions.EntityException;
+import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 
@@ -31,7 +32,6 @@ import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
 import static net.vekn.vtes.cards.CardRequirements.canPayPool;
 import static net.vekn.vtes.cards.CardRequirements.currentActionByOtherPlayer;
 import static net.vekn.vtes.cards.CardRequirements.currentActionType;
-import static net.vekn.vtes.cards.CardRequirements.hasPriority;
 import static net.vekn.vtes.cards.CardRequirements.hasSuperiorDiscipline;
 import static net.vekn.vtes.cards.CardRequirements.inPhase;
 import static net.vekn.vtes.cards.CardRequirements.inRegion;
@@ -100,6 +100,19 @@ public final class StandardGameActions {
                 && subject.controller().as(PlayerView.class).transfers() >= minTransfers;
     }
 
+    private static View requireUncontrolledSubject(GameActionView actionView, String actionName) {
+        TraceContext actionContext = TraceContext.of(actionView, actionName);
+        View card = actionView.subject()
+                .orElseThrow(() -> actionContext.noSuchElement("Subject is missing for " + actionName + " action").build());
+        TraceContext cardContext = TraceContext.of(card, actionName);
+        cardContext.require(() -> card.region() == Region.UNCONTROLLED,
+                "Subject card must be in the uncontrolled region: ${this}");
+        PlayerView player = actionView.controller().as(PlayerView.class);
+        cardContext.require(() -> card.controllerId().equals(player.id()),
+                "Subject card must be controlled by acting player: ${this}");
+        return card;
+    }
+
     /**
      * Creates the definition for the standard draw card game action.
      *
@@ -145,15 +158,8 @@ public final class StandardGameActions {
                         canPayPool(1),
                         hasTransfers(1)))
                 .evaluate((game, actionView) -> {
-                    View card = actionView.subject()
-                            .orElseThrow(() -> new EntityException(game.id(), actionView.id(), "Subject is missing for influenceTo action"));
-                    if (card.region() != Region.UNCONTROLLED) {
-                        throw new EntityException(game.id(), card.id(), "Subject card must be in the uncontrolled region: " + card.id());
-                    }
+                    View card = requireUncontrolledSubject(actionView, "influenceTo");
                     PlayerView player = actionView.controller().as(PlayerView.class);
-                    if (!card.controllerId().equals(player.id())) {
-                        throw new EntityException(game.id(), card.id(), "Subject card must be controlled by acting player: " + card.id());
-                    }
                     int amount = actionView.optionalInteger(Attributes.AMOUNT, 1);
                     int transfersCost = amount;
                     player.set(Attributes.TRANSFERS, player.transfers() - transfersCost);
@@ -198,15 +204,8 @@ public final class StandardGameActions {
                         canPayBlood(1),
                         hasTransfers(2)))
                 .evaluate((game, actionView) -> {
-                    View card = actionView.subject()
-                            .orElseThrow(() -> new EntityException(game.id(), actionView.id(), "Subject is missing for influenceFrom action"));
-                    if (card.region() != Region.UNCONTROLLED) {
-                        throw new EntityException(game.id(), card.id(), "Subject card must be in the uncontrolled region: " + card.id());
-                    }
+                    View card = requireUncontrolledSubject(actionView, "influenceFrom");
                     PlayerView player = actionView.controller().as(PlayerView.class);
-                    if (!card.controllerId().equals(player.id())) {
-                        throw new EntityException(game.id(), card.id(), "Subject card must be controlled by acting player: " + card.id());
-                    }
                     int amount = actionView.optionalInteger(Attributes.AMOUNT, 1);
                     int transfersCost = amount * 2;
                     int currentBlood = card.optionalInteger(Attributes.BLOOD, 0);
@@ -236,21 +235,15 @@ public final class StandardGameActions {
                             return capacity > 0 && canPayBlood(capacity).test(game, subject);
                         }))
                 .evaluate((game, actionView) -> {
-                    View card = actionView.subject()
-                            .orElseThrow(() -> new EntityException(game.id(), actionView.id(), "Subject is missing for influenceOut action"));
-                    if (card.region() != Region.UNCONTROLLED) {
-                        throw new EntityException(game.id(), card.id(), "Subject card must be in the uncontrolled region: " + card.id());
-                    }
+                    View card = requireUncontrolledSubject(actionView, "influenceOut");
                     PlayerView player = actionView.controller().as(PlayerView.class);
-                    if (!card.controllerId().equals(player.id())) {
-                        throw new EntityException(game.id(), card.id(), "Subject card must be controlled by acting player: " + card.id());
-                    }
                     int blood = card.optionalInteger(Attributes.BLOOD, 0);
                     int capacity = card.optionalInteger(Attributes.CAPACITY, 0);
-                    if (capacity <= 0 || blood < capacity) {
-                        throw new EntityException(game.id(), card.id(),
-                                "Insufficient blood for influenceOut: blood=" + blood + ", capacity=" + capacity);
-                    }
+                    TraceContext.of(card, "influenceOut")
+                            .argument("blood", blood)
+                            .argument("capacity", capacity)
+                            .require(() -> capacity > 0 && blood >= capacity,
+                                    "Insufficient blood for influenceOut: blood=${blood}, capacity=${capacity}");
                     card.moveTo(Region.READY);
                     player.reconcile();
                 })
@@ -396,8 +389,9 @@ public final class StandardGameActions {
                 })
                 .evaluate((game, actionView) -> {
                     View card = actionView.subject()
-                            .orElseThrow(() -> new EntityException(game.id(), actionView.id(),
-                                    "Subject is missing for discipline master action"));
+                            .orElseThrow(() -> TraceContext.of(actionView, "disciplineMaster")
+                                    .noSuchElement("Subject is missing for discipline master action")
+                                    .build());
                     View targetMinion = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
                     card.moveTo(Region.IN_PLAY);
                     if (card.providedAttributeEffects(targetMinion).isEmpty()) {
@@ -415,8 +409,8 @@ public final class StandardGameActions {
      * Creates a {@link GameActionDefinitionBuilder} for the Sudden Reversal Master card
      * (out-of-turn cancellation of another player's Master card).
      * Usable only during a {@link GameWindow#CANCEL_WINDOW} for a non-cancelled
-     * {@link GameActionType#MASTER} action played by another player while the subject
-     * player holds priority.
+     * {@link GameActionType#MASTER} action played by another player while the reacting
+     * player holds priority and has a remaining master phase action.
      * On evaluation, cancels the parent game action and moves the Sudden Reversal card to
      * the ash heap.
      *
@@ -424,13 +418,12 @@ public final class StandardGameActions {
      */
     public static GameActionDefinitionBuilder suddenReversal() {
         return GameActionDefinitionBuilder.create()
-                .master()
+                .masterOutOfTurn()
                 .assignable(isPlayer())
                 .usable(allOf(
                         inWindow(GameWindow.CANCEL_WINDOW),
                         currentActionType(GameActionType.MASTER),
-                        currentActionByOtherPlayer(),
-                        hasPriority()))
+                        currentActionByOtherPlayer()))
                 .evaluate((game, actionView) -> {
                     actionView.cancelParent();
                     actionView.subject().ifPresent(card -> {

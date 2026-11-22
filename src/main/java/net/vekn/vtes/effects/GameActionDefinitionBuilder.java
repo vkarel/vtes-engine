@@ -10,8 +10,10 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.View;
 
@@ -22,6 +24,7 @@ public class GameActionDefinitionBuilder {
     private String id;
     private String name;
     private GameActionType type = GameActionType.ACTION;
+    private boolean outOfTurn;
     private final List<GameActionArgument> arguments = new ArrayList<>();
     private BiConsumer<Game, GameActionView> evaluator = (game, actionView) -> {};
     private BiPredicate<Game, View> assignability;
@@ -140,11 +143,24 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures the action type as {@link GameActionType#MASTER}.
+     * Configures the action type as a normal turn-phase {@link GameActionType#MASTER},
+     * enforcing master phase, active player, and remaining master phase action usability.
      *
      * @return this builder
      */
     public GameActionDefinitionBuilder master() {
+        this.outOfTurn = false;
+        return type(GameActionType.MASTER);
+    }
+
+    /**
+     * Configures the action type as an out-of-turn {@link GameActionType#MASTER},
+     * enforcing non-active player, cancel/reaction priority, and remaining master phase action usability.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder masterOutOfTurn() {
+        this.outOfTurn = true;
         return type(GameActionType.MASTER);
     }
 
@@ -380,7 +396,23 @@ public class GameActionDefinitionBuilder {
         final List<GameActionArgument> actionArgs = List.copyOf(this.arguments);
         final BiConsumer<Game, GameActionView> actionEvaluator = this.evaluator;
         final BiPredicate<Game, View> actionAssignability = this.assignability;
-        final BiPredicate<Game, View> actionUsability = this.usability;
+        final BiPredicate<Game, View> baselineUsability = actionType == GameActionType.MASTER
+                ? (this.outOfTurn
+                        ? CardRequirements.allOf(
+                                CardRequirements.not(CardRequirements.isActivePlayer()),
+                                CardRequirements.hasPriority(),
+                                CardRequirements.hasMasterAction())
+                        : CardRequirements.allOf(
+                                CardRequirements.inPhase(Phase.MASTER),
+                                CardRequirements.isActivePlayer(),
+                                CardRequirements.hasMasterAction()))
+                : null;
+        final BiPredicate<Game, View> actionUsability;
+        if (baselineUsability != null && this.usability != null) {
+            actionUsability = baselineUsability.and(this.usability);
+        } else {
+            actionUsability = baselineUsability != null ? baselineUsability : this.usability;
+        }
 
         return new GameActionDefinition() {
             @Override

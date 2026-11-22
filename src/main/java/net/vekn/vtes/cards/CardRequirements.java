@@ -735,6 +735,46 @@ public final class CardRequirements {
         };
     }
 
+    /**
+     * Requires the subject player (or the subject's controller) to be the currently
+     * active player in the game.
+     *
+     * @return active-player requirement predicate
+     */
+    public static BiPredicate<Game, View> isActivePlayer() {
+        return (game, subject) -> {
+            UUID playerId = resolvePlayerId(subject);
+            return game != null && playerId != null && game.view().optionalId(Attributes.ACTIVE_PLAYER)
+                    .map(playerId::equals)
+                    .orElse(false);
+        };
+    }
+
+    /**
+     * Requires the subject player (or the subject's controller) to have at least
+     * 1 master phase action remaining.
+     *
+     * @return master action requirement predicate
+     */
+    public static BiPredicate<Game, View> hasMasterAction() {
+        return hasMasterActions(1);
+    }
+
+    /**
+     * Requires the subject player (or the subject's controller) to have at least
+     * {@code minCount} master phase actions remaining.
+     *
+     * @param minCount minimum required master phase actions
+     * @return master actions count requirement predicate
+     */
+    public static BiPredicate<Game, View> hasMasterActions(int minCount) {
+        return (game, subject) -> {
+            UUID playerId = resolvePlayerId(subject);
+            return game != null && playerId != null
+                    && game.getView(playerId, PlayerView.class).masterActions() >= minCount;
+        };
+    }
+
     private static UUID resolvePlayerId(View subject) {
         if (subject == null) {
             return null;

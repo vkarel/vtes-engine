@@ -8,6 +8,9 @@ import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.GameActionArgumentEvent;
 import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
@@ -79,19 +82,29 @@ class GameMessageHandlerTest {
         Entity gameEntity = EntityUtils.createTestGame();
         UUID playerExternalId = UUID.randomUUID();
         Entity playerEntity = EntityUtils.player("Alice", gameEntity.id(), playerExternalId);
+        Entity vampireEntity = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
         Game game = new Game.Builder()
                 .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
                 .id(gameEntity.id())
                 .entity(gameEntity)
                 .entity(playerEntity)
+                .entity(vampireEntity)
                 .build();
 
         GameView gameView = game.getView(game.id(), GameView.class);
         gameView.setActivePlayer(playerEntity.id());
+        gameView.setPhase(Phase.MINION);
         GameActionView currentAction = gameView.newGameAction(ChooseGameAction.builder()
                 .gameId(game.id())
                 .playerId(playerEntity.id())
                 .actionId(StandardGameActions.BLEED)
+                .subjectId(vampireEntity.id())
                 .build());
 
         ProvideGameActionArgument message = ProvideGameActionArgument.builder()

@@ -28,7 +28,7 @@ import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.events.GameEventQueue;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
-import net.vekn.vtes.exceptions.GameException;
+import net.vekn.vtes.exceptions.EngineSerializationException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.messages.GameInput;
 import net.vekn.vtes.messages.GameMessageHandler;
@@ -495,13 +495,16 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      * Serializes all game entities to a JSON string.
      *
      * @return JSON representation of all entities
-     * @throws GameException if serialization fails
+     * @throws EngineSerializationException if serialization fails
      */
     public String toJson() {
         try {
             return environment.objectMapper().writeValueAsString(entities.values());
         } catch (JsonProcessingException e) {
-            throw new GameException(id, "Failed to serialize game entities to JSON", e);
+            throw TraceContext.of(this, "toJson")
+                    .serialization("Failed to serialize game entities to JSON")
+                    .cause(e)
+                    .build();
         }
     }
 
@@ -640,9 +643,9 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
          *
          * @param json the JSON string containing a serialized list of entities
          * @return this builder
-         * @throws NullPointerException     if {@code json} is null
-         * @throws IllegalStateException    if {@code environment} has not been set
-         * @throws IllegalArgumentException if JSON parsing fails
+         * @throws NullPointerException         if {@code json} is null
+         * @throws IllegalStateException        if {@code environment} has not been set
+         * @throws EngineSerializationException if JSON parsing fails
          */
         public Builder fromJson(String json) {
             Objects.requireNonNull(json, "JSON is null");
@@ -653,7 +656,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                 List<Entity> parsed = environment.objectMapper().readValue(json, ENTITY_LIST_TYPE);
                 return entities(parsed);
             } catch (JsonProcessingException e) {
-                throw new IllegalArgumentException("Failed to deserialize game entities from JSON", e);
+                throw new EngineSerializationException("Failed to deserialize game entities from JSON", e);
             }
         }
 

@@ -127,7 +127,7 @@ public class GameEventHandler {
             p.set(Attributes.VICTORY_POINTS, 0);
             p.set(Attributes.POOL, Constants.STARTING_POOL);
             p.set(Attributes.HAND_SIZE, Constants.HAND_SIZE);
-            p.set(Attributes.MASTER_ACTIONS, 1);
+            p.set(Attributes.MASTER_ACTIONS, Constants.MASTER_PHASE_ACTIONS);
             p.drawCryptCards(Constants.STARTING_UNCONTROLLED_SIZE);
             game.queue().push(Events.drawToHandsize(p.id()));
         });

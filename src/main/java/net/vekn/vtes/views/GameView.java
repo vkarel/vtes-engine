@@ -9,13 +9,15 @@ import java.util.UUID;
 
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
-import net.vekn.vtes.exceptions.EntityException;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
@@ -114,8 +116,14 @@ public class GameView extends View {
         TraceContext.of(this, "setPhase")
                 .argument("phase", phase)
                 .requireNonNull(phase, "Phase is null");
+        Phase previous = phase();
         set(Attributes.PHASE, phase);
-        // AGENT: this is wrong, this must be a trigger registered to each player
+        // AGENT: move phase-transition refills to player triggers in the future
+        if (previous == Phase.MASTER && phase != Phase.MASTER) {
+            optionalId(Attributes.ACTIVE_PLAYER)
+                    .map(id -> game().getView(id, PlayerView.class))
+                    .ifPresent(p -> p.set(Attributes.MASTER_ACTIONS, Constants.MASTER_PHASE_ACTIONS));
+        }
         if (phase == Phase.INFLUENCE) {
             optionalId(Attributes.ACTIVE_PLAYER)
                     .map(id -> game().getView(id, PlayerView.class))
@@ -182,26 +190,44 @@ public class GameView extends View {
      *
      * @param message the action selection message, must not be null
      * @return the created game action view
-     * @throws EngineInvalidArgumentException if {@code message} is null
+     * @throws EngineInvalidArgumentException if {@code message} is null, the action is not assignable/usable,
+     *                                        or a hand-card subject is not controlled by {@code message.playerId()}
+     * @throws EngineNoSuchElementException   if {@code actionId} is missing or not registered, or if
+     *                                        {@code message.playerId()} or {@code message.subjectId()} does not exist
      */
     public GameActionView newGameAction(ChooseGameAction message) {
-        TraceContext.of(this, "newGameAction")
+        TraceContext context = TraceContext.of(this, "newGameAction")
                 .argument("message", message)
                 .requireNonNull(message, "Message is null");
 
         UUID actionEntityId = UUID.randomUUID();
         String actionId = message.actionId();
+        context.argument("actionId", actionId);
         if (actionId == null || actionId.isEmpty()) {
-            throw new EntityException(game().id(), actionEntityId, "GameActionDefinition is missing");
+            throw context.noSuchElement("GameActionDefinition is missing").build();
         }
+        GameActionDefinition def;
         try {
-            game().gameActionDefinitions().byId(actionId);
+            def = game().gameActionDefinitions().byId(actionId);
         } catch (NoSuchElementException e) {
-            throw new EntityException(game().id(), actionEntityId,
-                    "GameActionDefinition '" + actionId + "' not found", e);
+            throw context.noSuchElement("GameActionDefinition '${actionId}' not found")
+                    .cause(e)
+                    .build();
         }
 
         UUID controllerId = message.playerId();
+        View playerView = game().getView(controllerId);
+        View subjectView = message.subjectId() != null ? game().getView(message.subjectId()) : null;
+        if (subjectView != null && subjectView.type() == EntityType.CARD
+                && subjectView.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND) {
+            context.require(() -> controllerId.equals(subjectView.controllerId()),
+                    "Player does not control subject card in hand");
+        }
+        View usabilityTarget = (subjectView != null && def.isAssignable(game(), subjectView))
+                ? subjectView
+                : playerView;
+        context.require(() -> def.isAssignable(game(), usabilityTarget) && def.isUsable(game(), usabilityTarget),
+                "GameAction '${actionId}' is not usable");
 
         Entity.Builder builder = Entity.builder()
                 .id(actionEntityId)

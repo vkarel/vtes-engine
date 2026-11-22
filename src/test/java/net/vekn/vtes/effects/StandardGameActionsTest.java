@@ -19,8 +19,9 @@ import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
-import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.ProvideGameActionArgument;
 import net.vekn.vtes.model.Entity;
@@ -419,7 +420,7 @@ class StandardGameActionsTest {
         PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
         player.set(Attributes.POOL, 10);
 
-        // Subject not in uncontrolled region
+        // Subject not in uncontrolled region fails usability check in newGameAction
         ChooseGameAction chooseMsg = ChooseGameAction.builder()
                 .gameId(gameId)
                 .playerId(player.id())
@@ -427,11 +428,22 @@ class StandardGameActionsTest {
                 .subjectId(readyMinion.id())
                 .build();
 
-        GameActionView actionView = gameView.newGameAction(chooseMsg);
+        assertThatThrownBy(() -> gameView.newGameAction(chooseMsg))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("is not usable");
+        assertThat(gameView.currentGameAction()).isEmpty();
+
+        // Direct evaluator invocation still guards against invalid region
+        GameActionView builtAction = GameActionView.builder(game)
+                .gameActionId(StandardGameActions.INFLUENCE_TO)
+                .ownerId(player.id())
+                .controllerId(player.id())
+                .attribute(Attributes.SUBJECT, readyMinion.id())
+                .build();
         ProvideGameActionArgument argMsg = ProvideGameActionArgument.builder()
                 .gameId(gameId)
                 .playerId(player.id())
-                .gameActionId(actionView.id())
+                .gameActionId(builtAction.id())
                 .argumentName(Attributes.AMOUNT)
                 .value("1")
                 .build();
@@ -439,7 +451,7 @@ class StandardGameActionsTest {
 
         game.handleEvent();
         assertThatThrownBy(game::handleEvent)
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineInvalidArgumentException.class)
                 .hasMessageContaining("Subject card must be in the uncontrolled region");
     }
 
@@ -820,10 +832,21 @@ class StandardGameActionsTest {
                 .subjectId(uncontrolledCard.id())
                 .build();
 
-        GameActionView actionView = gameView.newGameAction(chooseMsg);
+        assertThatThrownBy(() -> gameView.newGameAction(chooseMsg))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("is not usable");
+        assertThat(gameView.currentGameAction()).isEmpty();
+
+        // Direct evaluator invocation still guards against insufficient blood
+        GameActionView.builder(game)
+                .gameActionId(StandardGameActions.INFLUENCE_OUT)
+                .ownerId(player.id())
+                .controllerId(player.id())
+                .attribute(Attributes.SUBJECT, uncontrolledCard.id())
+                .build();
 
         assertThatThrownBy(game::handleEvent)
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineInvalidArgumentException.class)
                 .hasMessageContaining("Insufficient blood for influenceOut");
     }
 
@@ -904,6 +927,7 @@ class StandardGameActionsTest {
         gameView.setActivePlayer(playerEntity.id());
         gameView.setPhase(Phase.MASTER);
         PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        player.set(Attributes.MASTER_ACTIONS, 1);
         CardView auspexCard = game.getView(auspexEntity.id(), CardView.class);
         CardView secondAuspexCard = game.getView(secondAuspexEntity.id(), CardView.class);
         MinionView targetVampire = game.getView(noAusVampire.id(), MinionView.class);
@@ -918,6 +942,9 @@ class StandardGameActionsTest {
         assertThat(auspexDef.arguments().getFirst().name()).isEqualTo(Attributes.TARGET_MINION);
         assertThat(auspexDef.isAssignable(game, player)).isTrue();
         assertThat(auspexDef.isUsable(game, player)).isTrue();
+        player.set(Attributes.MASTER_ACTIONS, 0);
+        assertThat(auspexDef.isUsable(game, player)).isFalse();
+        player.set(Attributes.MASTER_ACTIONS, 1);
 
         // Choose Auspex Master card in hand
         ChooseGameAction chooseMsg = ChooseGameAction.builder()
@@ -989,6 +1016,12 @@ class StandardGameActionsTest {
         assertThat(targetVampire.capacity()).isEqualTo(5);
         assertThat(targetVampire.integerValue(Attributes.CAPACITY, 0).description())
                 .containsExactly("Base from card Aabbt Kindred (G2)", "+1 capacity from Auspex");
+        assertThat(player.masterActions()).isZero();
+
+        // Advance past MASTER phase and start next MASTER phase to replenish 1 master action
+        gameView.nextPhase();
+        gameView.setPhase(Phase.MASTER);
+        assertThat(player.masterActions()).isEqualTo(1);
 
         // Second Auspex copy upgrades INFERIOR -> SUPERIOR and capacity 5 -> 6
         ChooseGameAction secondChooseMsg = ChooseGameAction.builder()
@@ -1073,6 +1106,7 @@ class StandardGameActionsTest {
         gameView.setActivePlayer(playerEntity.id());
         gameView.setPhase(Phase.MASTER);
         PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        player.set(Attributes.MASTER_ACTIONS, 1);
         MinionView vampire = game.getView(vampireEntity.id(), MinionView.class);
         CardView maleficia1 = game.getView(maleficia1Entity.id(), CardView.class);
         CardView striga = game.getView(strigaEntity.id(), CardView.class);
@@ -1094,6 +1128,8 @@ class StandardGameActionsTest {
         assertThat(vampire.capacity()).isEqualTo(4);
 
         // Play second Maleficia -> upgrades Maleficia to SUPERIOR, capacity still unchanged (4)
+        gameView.nextPhase();
+        gameView.setPhase(Phase.MASTER);
         GameActionView action2 = gameView.newGameAction(ChooseGameAction.builder()
                 .gameId(gameId)
                 .playerId(player.id())
@@ -1109,6 +1145,8 @@ class StandardGameActionsTest {
         assertThat(vampire.capacity()).isEqualTo(4);
 
         // Play Striga (101884) -> grants Striga INFERIOR, capacity still unchanged (4)
+        gameView.nextPhase();
+        gameView.setPhase(Phase.MASTER);
         GameActionView action3 = gameView.newGameAction(ChooseGameAction.builder()
                 .gameId(gameId)
                 .playerId(player.id())
@@ -1151,7 +1189,10 @@ class StandardGameActionsTest {
         game.reconcile();
         GameView gameView = game.view();
         gameView.randomOrder();
+        gameView.setActivePlayer(playerEntity.id());
+        gameView.setPhase(Phase.MASTER);
         PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        player.set(Attributes.MASTER_ACTIONS, 1);
         GameActionDefinition auspexDef = environment.gameActionDefinitions().byId("100114");
 
         ChooseGameAction chooseMsg = ChooseGameAction.builder()
@@ -1164,7 +1205,7 @@ class StandardGameActionsTest {
         gameView.passCancelPriority();
 
         assertThatThrownBy(game::handleEvent)
-                .isInstanceOf(EntityException.class)
+                .isInstanceOf(EngineNoSuchElementException.class)
                 .hasMessageContaining("Subject is missing for discipline master action");
     }
 
@@ -1214,6 +1255,7 @@ class StandardGameActionsTest {
         gameView.setPhase(Phase.MASTER);
 
         PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        player.set(Attributes.MASTER_ACTIONS, 1);
         MinionView vampire = game.getView(vampireEntity.id(), MinionView.class);
         CardView auspex1 = game.getView(auspex1Entity.id(), CardView.class);
         CardView auspex2 = game.getView(auspex2Entity.id(), CardView.class);
@@ -1242,6 +1284,8 @@ class StandardGameActionsTest {
         assertThat(CardRequirements.hasSuperiorDiscipline("aus").test(game, vampire)).isFalse();
 
         // 3. Attach second Auspex master card -> SUPERIOR Auspex and capacity 6
+        gameView.nextPhase();
+        gameView.setPhase(Phase.MASTER);
         invokeDisciplineMaster(game, gameView, player, auspexDef, auspex2, vampire);
 
         assertThat(auspex2.region()).isEqualTo(Region.IN_PLAY);
@@ -1253,11 +1297,11 @@ class StandardGameActionsTest {
         assertThat(vampire.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(6);
         assertThat(CardRequirements.hasSuperiorDiscipline("aus").test(game, vampire)).isTrue();
 
-        GameActionView checkAction = gameView.newGameAction(ChooseGameAction.builder()
-                .gameId(gameId)
-                .playerId(player.id())
-                .actionId("100114")
-                .build());
+        GameActionView checkAction = GameActionView.builder(game)
+                .gameActionId("100114")
+                .ownerId(player.id())
+                .controllerId(player.id())
+                .build();
         assertThat(targetArg.validate(checkAction, vampire.id().toString())).isFalse();
         game.removeGameAction(checkAction);
 
@@ -1302,11 +1346,11 @@ class StandardGameActionsTest {
         assertThat(CardRequirements.hasDiscipline("aus").test(game, vampire)).isTrue();
         assertThat(CardRequirements.hasSuperiorDiscipline("aus").test(game, vampire)).isFalse();
 
-        GameActionView recheckAction = gameView.newGameAction(ChooseGameAction.builder()
-                .gameId(gameId)
-                .playerId(player.id())
-                .actionId("100114")
-                .build());
+        GameActionView recheckAction = GameActionView.builder(game)
+                .gameActionId("100114")
+                .ownerId(player.id())
+                .controllerId(player.id())
+                .build();
         assertThat(targetArg.validate(recheckAction, vampire.id().toString())).isTrue();
         game.removeGameAction(recheckAction);
     }
@@ -1381,6 +1425,9 @@ class StandardGameActionsTest {
         PlayerView p1 = game.getView(playerEntity.id(), PlayerView.class);
         PlayerView p2 = game.getView(p2Entity.id(), PlayerView.class);
         PlayerView p3 = game.getView(p3Entity.id(), PlayerView.class);
+        p1.set(Attributes.MASTER_ACTIONS, 1);
+        p2.set(Attributes.MASTER_ACTIONS, 1);
+        p3.set(Attributes.MASTER_ACTIONS, 1);
         p1.set(Attributes.PREY, p2.id());
         p1.set(Attributes.PREDATOR, p3.id());
         p2.set(Attributes.PREY, p3.id());
@@ -1403,6 +1450,7 @@ class StandardGameActionsTest {
         assertThat(suddenDef.isUsable(game, p2)).isFalse();
 
         // Non-master action (bleed) in CANCEL_WINDOW cannot be targeted by Sudden Reversal
+        gameView.setPhase(Phase.MINION);
         GameActionView bleedAction = gameView.newGameAction(ChooseGameAction.builder()
                 .gameId(gameId)
                 .playerId(p1.id())
@@ -1414,15 +1462,17 @@ class StandardGameActionsTest {
         bleedAction.cancel();
         gameView.closeCancelWindow(bleedAction);
         game.handleEvent();
+        gameView.setPhase(Phase.MASTER);
         gameView.setWindow(GameWindow.MASTER_PHASE);
 
-        // Player 1 plays Auspex Master card targeting vampire
+        // Player 1 plays Auspex Master card targeting vampire (spends 1 master action)
         GameActionView auspexAction = gameView.newGameAction(ChooseGameAction.builder()
                 .gameId(gameId)
                 .playerId(p1.id())
                 .actionId("100114")
                 .subjectId(auspexCard.id())
                 .build());
+        assertThat(p1.masterActions()).isZero();
         assertThat(auspexCard.region()).isEqualTo(Region.AS_IS_PLAYED);
         assertThat(p1.hand()).isEmpty();
         auspexAction.handleArgument(Attributes.TARGET_MINION, vampire.id().toString());
@@ -1433,14 +1483,18 @@ class StandardGameActionsTest {
         assertThat(suddenDef.isUsable(game, p1)).isFalse();
         assertThat(suddenDef.isUsable(game, p2)).isTrue();
         assertThat(suddenDef.isUsable(game, p3)).isFalse();
+        p2.set(Attributes.MASTER_ACTIONS, 0);
+        assertThat(suddenDef.isUsable(game, p2)).isFalse();
+        p2.set(Attributes.MASTER_ACTIONS, 1);
 
-        // Player 2 plays Sudden Reversal -> opens nested cancel window with p3 holding priority
+        // Player 2 plays Sudden Reversal -> spends p2's master action and opens nested cancel window with p3 holding priority
         GameActionView suddenAction = gameView.newGameAction(ChooseGameAction.builder()
                 .gameId(gameId)
                 .playerId(p2.id())
                 .actionId("101896")
                 .subjectId(suddenCard.id())
                 .build());
+        assertThat(p2.masterActions()).isZero();
         assertThat(suddenCard.region()).isEqualTo(Region.AS_IS_PLAYED);
         assertThat(p2.hand()).isEmpty();
         assertThat(suddenAction.parent()).isSameAs(auspexAction);
@@ -1462,7 +1516,7 @@ class StandardGameActionsTest {
         assertThat(auspexCard.region()).isEqualTo(Region.AS_IS_PLAYED);
         assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MASTER_PHASE);
 
-        // Finalize auto-queued cancelled Auspex action -> moves auspexCard to p1 ash heap
+        // Finalize auto-queued cancelled Auspex action -> moves auspexCard to p1 ash heap, master action remains spent
         game.handleEvent();
 
         assertThat(gameView.currentGameAction()).isEmpty();
@@ -1470,6 +1524,7 @@ class StandardGameActionsTest {
         assertThat(auspexCard.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(p1.hand()).isEmpty();
         assertThat(p1.ashHeap()).containsExactly(auspexCard);
+        assertThat(p1.masterActions()).isZero();
         assertThat(vampire.enumValue(Disciplines.AUSPEX, DisciplineLevel.class, DisciplineLevel.NONE).value())
                 .isEqualTo(DisciplineLevel.NONE);
         assertThat(vampire.capacity()).isEqualTo(4);
@@ -1530,6 +1585,9 @@ class StandardGameActionsTest {
         PlayerView p1 = game.getView(playerEntity.id(), PlayerView.class);
         PlayerView p2 = game.getView(p2Entity.id(), PlayerView.class);
         PlayerView p3 = game.getView(p3Entity.id(), PlayerView.class);
+        p1.set(Attributes.MASTER_ACTIONS, 1);
+        p2.set(Attributes.MASTER_ACTIONS, 1);
+        p3.set(Attributes.MASTER_ACTIONS, 1);
         p1.set(Attributes.PREY, p2.id());
         p1.set(Attributes.PREDATOR, p3.id());
         p2.set(Attributes.PREY, p3.id());
@@ -1554,6 +1612,7 @@ class StandardGameActionsTest {
                 .actionId("100114")
                 .subjectId(auspexCard.id())
                 .build());
+        assertThat(p1.masterActions()).isZero();
         assertThat(auspexCard.region()).isEqualTo(Region.AS_IS_PLAYED);
         auspexAction.handleArgument(Attributes.TARGET_MINION, vampire.id().toString());
 
@@ -1565,6 +1624,7 @@ class StandardGameActionsTest {
                 .actionId("101896")
                 .subjectId(sudden1Card.id())
                 .build());
+        assertThat(p2.masterActions()).isZero();
         assertThat(sudden1Card.region()).isEqualTo(Region.AS_IS_PLAYED);
 
         // p3 cancels Sudden Reversal #1 with Sudden Reversal #2
@@ -1575,6 +1635,7 @@ class StandardGameActionsTest {
                 .actionId("101896")
                 .subjectId(sudden2Card.id())
                 .build());
+        assertThat(p3.masterActions()).isZero();
         assertThat(sudden2Card.region()).isEqualTo(Region.AS_IS_PLAYED);
 
         // p1 and p2 pass cancel priority on Sudden Reversal #2 -> finalize Sudden Reversal #2
@@ -1594,6 +1655,7 @@ class StandardGameActionsTest {
 
         assertThat(sudden1Card.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(p2.ashHeap()).containsExactly(sudden1Card);
+        assertThat(p2.masterActions()).isZero();
         assertThat(gameView.currentGameAction()).contains(auspexAction);
         assertThat(auspexCard.region()).isEqualTo(Region.AS_IS_PLAYED);
 
@@ -1629,6 +1691,8 @@ class StandardGameActionsTest {
 
         game.reconcile();
         GameView gameView = game.view();
+        gameView.setActivePlayer(playerEntity.id());
+        gameView.setPhase(Phase.MINION);
         MinionView vampire = game.getView(vampireEntity.id(), MinionView.class);
 
         GameActionView bleedAction = gameView.newGameAction(ChooseGameAction.builder()
@@ -1643,6 +1707,228 @@ class StandardGameActionsTest {
 
         assertThat(gameView.currentGameAction()).isEmpty();
         assertThat(vampire.region()).isEqualTo(Region.READY);
+    }
+
+    @Test
+    void shouldEnforceMasterPhaseActionsAcrossNormalPlayRefillAndOutOfTurnCancel() {
+        Entity p2Entity = EntityUtils.player("Bob", gameId);
+        Entity vampireEntity = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
+        Entity auspex1Entity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "100114")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        Entity auspex2Entity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "100114")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 1)
+                .build();
+        Entity suddenEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, p2Entity.id())
+                .attribute(Attributes.CONTROLLER, p2Entity.id())
+                .attribute(Attributes.CARD_ID, "101896")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        Entity bobAuspexEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, p2Entity.id())
+                .attribute(Attributes.CONTROLLER, p2Entity.id())
+                .attribute(Attributes.CARD_ID, "100114")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 1)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(p2Entity)
+                .entity(vampireEntity)
+                .entity(auspex1Entity)
+                .entity(auspex2Entity)
+                .entity(suddenEntity)
+                .entity(bobAuspexEntity)
+                .build();
+
+        game.queue().push(Events.gameInit());
+        game.handleEvent();
+        while (!game.queue().isEmpty()) {
+            game.queue().poll();
+        }
+
+        GameView gameView = game.view();
+        PlayerView p1 = game.getView(playerEntity.id(), PlayerView.class);
+        PlayerView p2 = game.getView(p2Entity.id(), PlayerView.class);
+        p1.set(Attributes.PREY, p2.id());
+        p1.set(Attributes.PREDATOR, p2.id());
+        p2.set(Attributes.PREY, p1.id());
+        p2.set(Attributes.PREDATOR, p1.id());
+
+        assertThat(p1.masterActions()).isEqualTo(1);
+        assertThat(p2.masterActions()).isEqualTo(1);
+
+        MinionView vampire = game.getView(vampireEntity.id(), MinionView.class);
+        CardView auspex1 = game.getView(auspex1Entity.id(), CardView.class);
+        CardView auspex2 = game.getView(auspex2Entity.id(), CardView.class);
+        CardView suddenCard = game.getView(suddenEntity.id(), CardView.class);
+        CardView bobAuspex = game.getView(bobAuspexEntity.id(), CardView.class);
+        GameActionDefinition auspexDef = environment.gameActionDefinitions().byId("100114");
+
+        // p1 plays 1st Master card during p1's MASTER phase -> masterActions drops 1 -> 0
+        gameView.setActivePlayer(p1.id());
+        gameView.setPhase(Phase.MASTER);
+        GameActionView action1 = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p1.id())
+                .actionId("100114")
+                .subjectId(auspex1.id())
+                .build());
+        assertThat(p1.masterActions()).isZero();
+        action1.handleArgument(Attributes.TARGET_MINION, vampire.id().toString());
+        gameView.passCancelPriority();
+        game.handleEvent();
+
+        // Attempting 2nd Master card in the same MASTER phase fails fast without moving card or registering action
+        int entityCount = game.entities().size();
+        ChooseGameAction secondMasterMsg = ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p1.id())
+                .actionId("100114")
+                .subjectId(auspex2.id())
+                .build();
+        assertThat(auspexDef.isUsable(game, p1)).isFalse();
+        assertThatThrownBy(() -> gameView.newGameAction(secondMasterMsg))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("is not usable");
+        assertThat(auspex2.region()).isEqualTo(Region.HAND);
+        assertThat(game.entities()).hasSize(entityCount);
+        assertThat(gameView.currentGameAction()).isEmpty();
+
+        // Ending p1's MASTER phase resets p1's master actions to 1
+        gameView.nextPhase();
+        assertThat(gameView.phase()).isEqualTo(Phase.MINION);
+        assertThat(p1.masterActions()).isEqualTo(1);
+
+        // Next turn/round for p1: p1 plays auspex2 and p2 cancels out-of-turn with Sudden Reversal (spending p2's master action)
+        gameView.setPhase(Phase.MASTER);
+        GameActionView action2 = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p1.id())
+                .actionId("100114")
+                .subjectId(auspex2.id())
+                .build());
+        action2.handleArgument(Attributes.TARGET_MINION, vampire.id().toString());
+        assertThat(p1.masterActions()).isZero();
+
+        gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p2.id())
+                .actionId("101896")
+                .subjectId(suddenCard.id())
+                .build());
+        assertThat(p2.masterActions()).isZero();
+        gameView.passCancelPriority();
+        game.handleEvent();
+        game.handleEvent();
+        assertThat(gameView.currentGameAction()).isEmpty();
+        gameView.nextPhase();
+        assertThat(p1.masterActions()).isEqualTo(1);
+
+        // On p2's subsequent MASTER phase, p2 has 0 master actions so cannot play a Master card
+        gameView.setActivePlayer(p2.id());
+        gameView.setPhase(Phase.MASTER);
+        assertThat(p2.masterActions()).isZero();
+        assertThat(auspexDef.isUsable(game, p2)).isFalse();
+        ChooseGameAction bobMasterMsg = ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p2.id())
+                .actionId("100114")
+                .subjectId(bobAuspex.id())
+                .build();
+        assertThatThrownBy(() -> gameView.newGameAction(bobMasterMsg))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("is not usable");
+        assertThat(bobAuspex.region()).isEqualTo(Region.HAND);
+
+        // Ending p2's MASTER phase refills p2's master actions to 1
+        gameView.nextPhase();
+        assertThat(p2.masterActions()).isEqualTo(1);
+    }
+
+    @Test
+    void shouldRejectUnusableNonMasterActionsInNewGameAction() {
+        Entity p2Entity = EntityUtils.player("Bob", gameId);
+        Entity vampireEntity = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
+        Entity p2CardEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, p2Entity.id())
+                .attribute(Attributes.CONTROLLER, p2Entity.id())
+                .attribute(Attributes.CARD_ID, "100114")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(p2Entity)
+                .entity(vampireEntity)
+                .entity(p2CardEntity)
+                .build();
+
+        game.reconcile();
+        GameView gameView = game.view();
+        PlayerView p1 = game.getView(playerEntity.id(), PlayerView.class);
+        p1.set(Attributes.MASTER_ACTIONS, 1);
+        gameView.setActivePlayer(p1.id());
+        gameView.setPhase(Phase.MASTER);
+
+        // BLEED is unusable in MASTER phase
+        ChooseGameAction bleedInMasterMsg = ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p1.id())
+                .actionId(StandardGameActions.BLEED)
+                .subjectId(vampireEntity.id())
+                .build();
+        assertThatThrownBy(() -> gameView.newGameAction(bleedInMasterMsg))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("is not usable");
+
+        // Player cannot play a hand card owned/controlled by another player
+        ChooseGameAction stealHandCardMsg = ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p1.id())
+                .actionId("100114")
+                .subjectId(p2CardEntity.id())
+                .build();
+        assertThatThrownBy(() -> gameView.newGameAction(stealHandCardMsg))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("does not control subject card in hand");
+
+        assertThat(gameView.currentGameAction()).isEmpty();
     }
 }
 

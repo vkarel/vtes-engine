@@ -8,6 +8,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardsRepository;
@@ -17,11 +20,13 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
+import net.vekn.vtes.exceptions.EngineSerializationException;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
@@ -38,6 +43,9 @@ import net.vekn.vtes.views.Views;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class GameTest {
         private Environment environment;
@@ -376,7 +384,7 @@ class GameTest {
                                 .build();
 
                 assertThatThrownBy(() -> new Game.Builder().environment(environment).fromJson("not-valid-json"))
-                                .isInstanceOf(IllegalArgumentException.class)
+                                .isInstanceOf(EngineSerializationException.class)
                                 .hasMessageContaining("Failed to deserialize game entities from JSON");
 
                 assertThatThrownBy(() -> new Game.Builder().fromJson("[]"))
@@ -385,25 +393,68 @@ class GameTest {
         }
 
         @Test
+        void shouldThrowEngineSerializationExceptionWhenToJsonFails() throws JsonProcessingException {
+                ObjectMapper failingMapper = mock(ObjectMapper.class);
+                when(failingMapper.writeValueAsString(any()))
+                                .thenThrow(new JsonProcessingException("boom") {
+                                });
+                Environment env = Environment.builder()
+                                .cards(StandardCards.create())
+                                .views(Views.instance())
+                                .objectMapper(failingMapper)
+                                .build();
+                UUID customGameId = UUID.randomUUID();
+                Game customGame = new Game.Builder()
+                                .environment(env)
+                                .id(customGameId)
+                                .entity(EntityUtils.createTestGame(customGameId))
+                                .build();
+
+                assertThatThrownBy(customGame::toJson)
+                                .isInstanceOf(EngineSerializationException.class)
+                                .hasMessageContaining("Failed to serialize game entities to JSON")
+                                .hasCauseInstanceOf(JsonProcessingException.class);
+        }
+
+        @Test
         void shouldRemoveGameActionFromChainOnGameLevel() {
+                Entity uncontrolledCard = Entity.builder()
+                                .type(EntityType.CARD)
+                                .attribute(Attributes.OWNER, playerEntity.id())
+                                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                                .attribute(Attributes.CARD_ID, "200016")
+                                .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                                .attribute(Attributes.INDEX, 0)
+                                .attribute(Attributes.BLOOD, 6)
+                                .build();
+                game.registerEntity(uncontrolledCard);
+
                 GameView gameView = game.view();
+                gameView.setActivePlayer(playerEntity.id());
+                gameView.setPhase(Phase.INFLUENCE);
+                PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+                player.set(Attributes.POOL, 10);
+                player.set(Attributes.TRANSFERS, 4);
 
                 GameActionView action1 = gameView.newGameAction(ChooseGameAction.builder()
                                 .gameId(game.id())
                                 .playerId(playerEntity.id())
                                 .actionId(StandardGameActions.INFLUENCE_TO)
+                                .subjectId(uncontrolledCard.id())
                                 .build());
 
                 GameActionView action2 = gameView.newGameAction(ChooseGameAction.builder()
                                 .gameId(game.id())
                                 .playerId(playerEntity.id())
                                 .actionId(StandardGameActions.INFLUENCE_FROM)
+                                .subjectId(uncontrolledCard.id())
                                 .build());
 
                 GameActionView action3 = gameView.newGameAction(ChooseGameAction.builder()
                                 .gameId(game.id())
                                 .playerId(playerEntity.id())
                                 .actionId(StandardGameActions.INFLUENCE_OUT)
+                                .subjectId(uncontrolledCard.id())
                                 .build());
 
                 assertThat(gameView.currentGameAction()).contains(action3);

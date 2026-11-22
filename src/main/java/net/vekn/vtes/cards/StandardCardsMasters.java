@@ -51,7 +51,7 @@ final class StandardCardsMasters {
                 .type("Master")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 canPayPool(1),
@@ -221,7 +221,7 @@ final class StandardCardsMasters {
                 .name("Angel of Berlin")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(controlsMinionMatching(allOf(isReady(), isImbued())))));
 
@@ -265,7 +265,7 @@ final class StandardCardsMasters {
                 .type("Master")
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(canPayPool(3))));
 
@@ -377,7 +377,7 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Osebo")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(controlsMinionMatching(allOf(isReady(), hasClan("Osebo"))))));
 
@@ -451,7 +451,7 @@ final class StandardCardsMasters {
                 .type("Master")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(canPayPool(1))));
 
@@ -598,7 +598,7 @@ final class StandardCardsMasters {
                 .name("Brujah Frenzy")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100268")
@@ -955,7 +955,7 @@ final class StandardCardsMasters {
                 .type("Master")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(canPayPool(1))));
 
@@ -1110,7 +1110,7 @@ final class StandardCardsMasters {
                 .type("Master")
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(canPayPool(2))));
 
@@ -1183,7 +1183,7 @@ final class StandardCardsMasters {
                 .type("Master")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(canPayPool(1))));
 
@@ -1269,7 +1269,7 @@ final class StandardCardsMasters {
                 .type("Master")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(canPayPool(1))));
 
@@ -1346,7 +1346,7 @@ final class StandardCardsMasters {
                 .name("Emergency Preparations")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100646")
@@ -1386,7 +1386,7 @@ final class StandardCardsMasters {
                 .name("Extremis Boon")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100691")
@@ -1584,7 +1584,7 @@ final class StandardCardsMasters {
                 .name("Frenzy")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100793")
@@ -1660,7 +1660,7 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Gangrel antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(controlsMinionMatching(
                                 allOf(isReady(), hasClan("Gangrel antitribu"))))));
@@ -1867,7 +1867,7 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Daughter of Cacophony")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(controlsMinionMatching(
                                 allOf(isReady(), hasClan("Daughter of Cacophony"))))));
@@ -2279,14 +2279,14 @@ final class StandardCardsMasters {
                 .name("Leadership Vacuum")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101084")
                 .name("Left for Dead")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101086")
@@ -2310,7 +2310,7 @@ final class StandardCardsMasters {
                 .name("Lesser Boon")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101097")
@@ -2351,7 +2351,7 @@ final class StandardCardsMasters {
                 .name("Life Boon")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101104")
@@ -2449,7 +2449,7 @@ final class StandardCardsMasters {
                 .name("Major Boon")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101149")
@@ -2545,7 +2545,7 @@ final class StandardCardsMasters {
                 .name("Masquerade Endangered")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101189")
@@ -2608,7 +2608,7 @@ final class StandardCardsMasters {
                 .name("Minor Boon")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101225")
@@ -2696,7 +2696,7 @@ final class StandardCardsMasters {
                 .name("Mundane")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101267")
@@ -2775,7 +2775,7 @@ final class StandardCardsMasters {
                 .type("Master")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(canPayPool(1))));
 
@@ -2894,7 +2894,7 @@ final class StandardCardsMasters {
                 .name("Pallid")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101350")
@@ -3324,7 +3324,7 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Giovanni")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(controlsMinionMatching(allOf(isReady(), hasClan("Giovanni"))))));
 
@@ -3421,7 +3421,7 @@ final class StandardCardsMasters {
                 .name("Redline")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101584")
@@ -3429,7 +3429,7 @@ final class StandardCardsMasters {
                 .type("Master")
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(canPayPool(2))));
 
@@ -3503,7 +3503,7 @@ final class StandardCardsMasters {
                 .name("R\u00f6tschreck")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("102257")
@@ -3762,7 +3762,7 @@ final class StandardCardsMasters {
                 .name("Special Report")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101842")
@@ -3856,7 +3856,7 @@ final class StandardCardsMasters {
                 .name("Subdued by the Blood")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101893")
@@ -4129,7 +4129,7 @@ final class StandardCardsMasters {
                 .name("The Diamond Thunderbolt")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100656")
@@ -4382,7 +4382,7 @@ final class StandardCardsMasters {
                 .clan("Salubri")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 canPayPool(1),
@@ -4804,7 +4804,7 @@ final class StandardCardsMasters {
                 .name("Two Wrongs")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("102055")
@@ -5017,7 +5017,7 @@ final class StandardCardsMasters {
                 .type("Master")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())
                         .usable(canPayPool(1))));
 
@@ -5025,7 +5025,7 @@ final class StandardCardsMasters {
                 .name("Vox Senis")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("102134")
@@ -5059,7 +5059,7 @@ final class StandardCardsMasters {
                 .name("Warning Sirens")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("102149")
@@ -5092,7 +5092,7 @@ final class StandardCardsMasters {
                 .name("Wash")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("102152")
@@ -5200,7 +5200,7 @@ final class StandardCardsMasters {
                 .name("XTC-Laced Blood")
                 .type("Master")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                        .masterOutOfTurn()
                         .assignable(isPlayer())));
     }
 

@@ -23,7 +23,6 @@ import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameActionFinalizeEvent;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
-import net.vekn.vtes.exceptions.EntityException;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.Conversions;
@@ -408,11 +407,11 @@ class GameActionViewTest {
                 assertThat(builtView.actionType()).isEqualTo(GameActionType.ACTION);
 
                 assertThatThrownBy(() -> GameActionView.builder(gameWithDefs).build())
-                                .isInstanceOf(EntityException.class)
+                                .isInstanceOf(EngineNoSuchElementException.class)
                                 .hasMessageContaining("GameActionDefinition is missing");
 
                 assertThatThrownBy(() -> GameActionView.builder(gameWithDefs).gameActionId("missing_id").build())
-                                .isInstanceOf(EntityException.class)
+                                .isInstanceOf(EngineNoSuchElementException.class)
                                 .hasMessageContaining("GameActionDefinition 'missing_id' not found");
 
                 Entity entityWithoutActionId = Entity.builder()
@@ -751,7 +750,7 @@ class GameActionViewTest {
                                 .build();
 
                 assertThatThrownBy(() -> gameView.newGameAction(unknownMsg))
-                                .isInstanceOf(EntityException.class)
+                                .isInstanceOf(EngineNoSuchElementException.class)
                                 .hasMessageContaining("GameActionDefinition 'unknown_action_id' not found");
 
                 assertThat(game.entities()).hasSize(entityCountBefore);

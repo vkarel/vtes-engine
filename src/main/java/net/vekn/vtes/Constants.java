@@ -25,6 +25,11 @@ public interface Constants {
     int STARTING_UNCONTROLLED_SIZE = 4;
 
     /**
+     * Standard number of master phase actions granted per player round.
+     */
+    int MASTER_PHASE_ACTIONS = 1;
+
+    /**
      * Standard uncontrolled region size.
      */
     int UNCONTROLLED_SIZE = STARTING_UNCONTROLLED_SIZE;
