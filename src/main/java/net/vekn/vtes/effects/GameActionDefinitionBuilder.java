@@ -11,6 +11,7 @@ import java.util.function.Predicate;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
@@ -24,6 +25,7 @@ public class GameActionDefinitionBuilder {
     private String id;
     private String name;
     private GameActionType type = GameActionType.ACTION;
+    private DrawActionRole drawRole = DrawActionRole.NONE;
     private boolean outOfTurn;
     private final List<GameActionArgument> arguments = new ArrayList<>();
     private BiConsumer<Game, GameActionView> evaluator = (game, actionView) -> {};
@@ -180,6 +182,37 @@ public class GameActionDefinitionBuilder {
      */
     public GameActionDefinitionBuilder use() {
         return type(GameActionType.USE);
+    }
+
+    /**
+     * Configures how this action participates in automatic draw-to-hand-size resolution.
+     *
+     * @param drawRole the draw action role, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code drawRole} is null
+     */
+    public GameActionDefinitionBuilder drawRole(DrawActionRole drawRole) {
+        this.drawRole = Objects.requireNonNull(drawRole, "DrawActionRole is null");
+        return this;
+    }
+
+    /**
+     * Configures this action as a {@link DrawActionRole#STANDARD} draw action.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder standardDraw() {
+        return drawRole(DrawActionRole.STANDARD);
+    }
+
+    /**
+     * Configures this action as a {@link DrawActionRole#REPLACEMENT} draw action
+     * that overrides standard drawing while usable.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder replacementDraw() {
+        return drawRole(DrawActionRole.REPLACEMENT);
     }
 
     /**
@@ -392,6 +425,7 @@ public class GameActionDefinitionBuilder {
         final String actionId = this.id;
         final String actionName = this.name != null ? this.name : this.id;
         final GameActionType actionType = this.type;
+        final DrawActionRole actionDrawRole = this.drawRole;
         // final GameWindow actionWindow = this.window;
         final List<GameActionArgument> actionArgs = List.copyOf(this.arguments);
         final BiConsumer<Game, GameActionView> actionEvaluator = this.evaluator;
@@ -428,6 +462,11 @@ public class GameActionDefinitionBuilder {
             @Override
             public GameActionType type() {
                 return actionType;
+            }
+
+            @Override
+            public DrawActionRole drawRole() {
+                return actionDrawRole;
             }
 
             @Override

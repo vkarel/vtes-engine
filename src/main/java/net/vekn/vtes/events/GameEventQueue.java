@@ -46,6 +46,19 @@ public class GameEventQueue implements Iterable<GameEvent> {
     }
 
     /**
+     * Prepends an event to the head of this queue so it executes ahead of existing queued events.
+     *
+     * @param event the event to prepend, must not be null
+     * @return this event queue
+     * @throws NullPointerException if {@code event} is null
+     */
+    public GameEventQueue pushFirst(GameEvent event) {
+        Objects.requireNonNull(event, "Event cannot be null");
+        queue.addFirst(event);
+        return this;
+    }
+
+    /**
      * Retrieves and removes the head of this queue, or returns {@code null} if empty.
      *
      * @return the head event, or {@code null} if empty

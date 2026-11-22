@@ -45,6 +45,8 @@ public interface Attributes {
     String VICTORY_POINTS = "victoryPoints";
     /** Attribute key for the player's remaining transfers during the influence phase. */
     String TRANSFERS = "transfers";
+    /** Attribute key indicating whether the player has been ousted from the game. */
+    String OUSTED = "ousted";
 
     // Game attributes
     /** Attribute key for the current round number. */
@@ -73,6 +75,8 @@ public interface Attributes {
     String TARGET_PLAYER = "targetPlayer";
     /** Attribute key for the target minion UUID. */
     String TARGET_MINION = "targetMinion";
+    /** Attribute key for the target card entity UUID. */
+    String TARGET_CARD = "targetCard";
     /** Attribute key for the game action definition ID string. */
     String GAME_ACTION_ID = "gameActionId";
     /** Attribute key for the current action lifecycle state. */

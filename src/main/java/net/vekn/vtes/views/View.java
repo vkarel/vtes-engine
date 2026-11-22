@@ -15,6 +15,8 @@ import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.events.BurnPermanentEvent;
+import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
@@ -252,6 +254,68 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         set(Attributes.CONTESTED, true);
         context.fine("Marked as contested");
         context.leave();
+    }
+
+    /**
+     * Initiates burning this view into {@link Region#ASH_HEAP}.
+     * <p>
+     * First recursively initiates burning all attached views, then pushes a {@link BurnPermanentEvent}
+     * for this entity onto the game event queue.
+     */
+    public void burn() {
+        burn(Region.ASH_HEAP);
+    }
+
+    /**
+     * Initiates burning this view into {@code targetRegion}.
+     * <p>
+     * Attached views are burned recursively before this view so their burn events strictly precede
+     * this entity's burn event on the queue. Duplicate burn events for the same permanent ID are not
+     * queued twice, and views already in {@link Region#ASH_HEAP}, {@link Region#REMOVED}, or
+     * {@code targetRegion} are ignored.
+     *
+     * @param targetRegion destination region for this entity ({@link Region#ASH_HEAP} or {@link Region#REMOVED})
+     * @throws EngineInvalidArgumentException if {@code targetRegion} is null
+     */
+    public void burn(Region targetRegion) {
+        TraceContext context = TraceContext.of(this, "burn")
+                .argument("targetRegion", targetRegion)
+                .enter();
+        if (targetRegion == null) {
+            throw context.invalidArgument("Target region must not be null").build();
+        }
+        Region currentRegion = optionalEnum(Attributes.REGION, Region.class, null);
+        if (currentRegion == Region.ASH_HEAP || currentRegion == Region.REMOVED || currentRegion == targetRegion) {
+            context.leave();
+            return;
+        }
+        for (View attached : List.copyOf(attachedViews())) {
+            Region attachedTarget = resolveAttachedBurnRegion(attached, targetRegion);
+            attached.burn(attachedTarget);
+        }
+        boolean alreadyQueued = game().queue().stream()
+                .anyMatch(existing -> existing instanceof BurnPermanentEvent burnEvent
+                        && burnEvent.permanentId().equals(id()));
+        if (!alreadyQueued) {
+            game().queue().push(Events.burnPermanent(id(), targetRegion));
+            context.fine("Queued burn event");
+        }
+        context.leave();
+    }
+
+    private Region resolveAttachedBurnRegion(View attached, Region hostTargetRegion) {
+        if (hostTargetRegion != Region.REMOVED) {
+            return Region.ASH_HEAP;
+        }
+        boolean controlledByOusted = attached.optionalId(Attributes.CONTROLLER)
+                .flatMap(controllerId -> game().views()
+                        .filter(v -> controllerId.equals(v.id()))
+                        .filter(PlayerView.class::isInstance)
+                        .map(PlayerView.class::cast)
+                        .findFirst())
+                .map(PlayerView::isOusted)
+                .orElse(false);
+        return controlledByOusted ? Region.REMOVED : Region.ASH_HEAP;
     }
 
     /**
@@ -729,6 +793,28 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .orElse(false);
     }
 
+    /**
+     * Returns the list of standard/intrinsic game action definition identifiers
+     * belonging directly to this view type even without a static {@link Card} backing.
+     * Subclasses such as {@link PlayerView} may override this hook.
+     *
+     * @return unmodifiable list of intrinsic game action IDs
+     */
+    protected List<String> intrinsicGameActionIds() {
+        return List.of();
+    }
+
+    /**
+     * Returns {@code true} if this view is eligible to receive game actions provided
+     * by in-play cards (an uncontested in-play entity or an active non-ousted player).
+     *
+     * @return {@code true} if this view can receive provided game actions; {@code false} otherwise
+     */
+    protected boolean canReceiveProvidedGameActions() {
+        return (isInPlay() && !isContested())
+                || (this instanceof PlayerView player && !player.isOusted());
+    }
+
     private void assignSelfGameActions() {
         if (game == null || game.gameActionDefinitions() == null) {
             return;
@@ -737,6 +823,11 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         optionalCard().ifPresent(card -> card.gameActions(game)
                 .filter(def -> def.isAssignable(game, this))
                 .forEach(def -> gameActions.add(entityId, def)));
+        for (String actionId : intrinsicGameActionIds()) {
+            game.gameActionDefinitions().findById(actionId)
+                    .filter(def -> def.isAssignable(game, this))
+                    .ifPresent(def -> gameActions.add(entityId, def));
+        }
     }
 
     private void assignProvidedGameActions() {
@@ -757,14 +848,14 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (hostId.isPresent()) {
             game.views()
                     .filter(target -> target.id().equals(hostId.get()))
-                    .filter(target -> target.isInPlay() && !target.isContested())
+                    .filter(View::canReceiveProvidedGameActions)
                     .findFirst()
                     .ifPresent(host -> provided.stream()
                             .filter(def -> def.isAssignable(game, host))
                             .forEach(def -> host.gameActions.add(entityId, def)));
         } else if (!requiresAttachment()) {
             for (View target : game.views().toList()) {
-                if (!target.id().equals(entityId) && target.isInPlay() && !target.isContested()) {
+                if (!target.id().equals(entityId) && target.canReceiveProvidedGameActions()) {
                     provided.stream()
                             .filter(def -> def.isAssignable(game, target))
                             .forEach(def -> target.gameActions.add(entityId, def));
@@ -778,7 +869,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             return;
         }
         gameActions.removeExternalProviders(entityId);
-        if (!isInPlay() || isContested()) {
+        if (!canReceiveProvidedGameActions()) {
             return;
         }
         for (View provider : game.views().toList()) {

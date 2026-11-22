@@ -21,6 +21,7 @@ import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.model.Entity;
@@ -794,5 +795,207 @@ class ViewTest {
                 assertThat(bike2.isContested()).isTrue();
                 assertThat(minion1.gameActions()).isEmpty();
                 assertThat(minion2.gameActions()).isEmpty();
+        }
+
+        @Test
+        void shouldAssignIntrinsicDrawAndDiscardActionsToPlayerAcrossReconcile() {
+                Environment stdEnv = Environment.builder()
+                                .cards(environment.cards())
+                                .views(Views.instance())
+                                .gameActionDefinitions(StandardGameActions.create(environment.cards()))
+                                .build();
+
+                Entity p1 = EntityUtils.player("Alice", gameEntity.id());
+                Game stdGame = new Game.Builder()
+                                .environment(stdEnv)
+                                .id(gameEntity.id())
+                                .entity(gameEntity)
+                                .entity(p1)
+                                .build();
+
+                PlayerView alice = stdGame.getView(p1.id(), PlayerView.class);
+                assertThat(alice.gameActions())
+                                .extracting(GameActionDefinition::id)
+                                .containsExactlyInAnyOrder(
+                                                StandardGameActions.DRAW_CARD,
+                                                StandardGameActions.DISCARD_CARD);
+
+                stdGame.reconcile();
+                assertThat(alice.gameActions())
+                                .extracting(GameActionDefinition::id)
+                                .containsExactlyInAnyOrder(
+                                                StandardGameActions.DRAW_CARD,
+                                                StandardGameActions.DISCARD_CARD);
+        }
+
+        @Test
+        void shouldGrantAndRevokeProvidedGameActionsForPlayerView() {
+                GameActionDefinition playerDrawReplacement = GameActionDefinitionBuilder
+                                .create("player_capuchin_draw")
+                                .name("Capuchin Replacement")
+                                .use()
+                                .replacementDraw()
+                                .assignable(subject -> subject != null && subject.type() == EntityType.PLAYER)
+                                .build();
+
+                Card capuchin = CardBuilder.create("900003")
+                                .name("Test Capuchin")
+                                .type("Master")
+                                .unique()
+                                .providedGameAction("player_capuchin_draw")
+                                .build();
+
+                Map<String, Card> cardMap = new HashMap<>();
+                cardMap.put("900003", capuchin);
+
+                List<GameActionDefinition> allDefs = List.of(
+                                StandardGameActions.drawCard(),
+                                StandardGameActions.discardCard(),
+                                playerDrawReplacement);
+
+                Environment customEnv = Environment.builder()
+                                .cards(new CardsRepository(cardMap))
+                                .views(Views.instance())
+                                .gameActionDefinitions(new GameActionDefinitionsRepository(allDefs))
+                                .build();
+
+                Entity p1 = EntityUtils.player("Alice", gameEntity.id());
+                Entity cardInHand = EntityUtils.card("900003", Region.HAND, p1.id());
+
+                Game customGame = new Game.Builder()
+                                .environment(customEnv)
+                                .id(gameEntity.id())
+                                .entity(gameEntity)
+                                .entity(p1)
+                                .entity(cardInHand)
+                                .build();
+
+                PlayerView alice = customGame.getView(p1.id(), PlayerView.class);
+                CardView capuchinView = customGame.getView(cardInHand.id(), CardView.class);
+
+                assertThat(alice.gameActions())
+                                .extracting(GameActionDefinition::id)
+                                .doesNotContain("player_capuchin_draw");
+
+                capuchinView.moveTo(Region.IN_PLAY);
+                assertThat(alice.gameActions())
+                                .extracting(GameActionDefinition::id)
+                                .contains("player_capuchin_draw");
+
+                customGame.reconcile();
+                assertThat(alice.gameActions())
+                                .extracting(GameActionDefinition::id)
+                                .contains("player_capuchin_draw");
+
+                capuchinView.contest();
+                assertThat(alice.gameActions())
+                                .extracting(GameActionDefinition::id)
+                                .doesNotContain("player_capuchin_draw");
+
+                capuchinView.moveTo(Region.IN_PLAY);
+                assertThat(alice.gameActions())
+                                .extracting(GameActionDefinition::id)
+                                .contains("player_capuchin_draw");
+
+                capuchinView.moveTo(Region.ASH_HEAP);
+                assertThat(alice.gameActions())
+                                .extracting(GameActionDefinition::id)
+                                .doesNotContain("player_capuchin_draw");
+        }
+
+        @Test
+        void shouldBurnQueueNestedAttachmentsBeforeHostAndDeduplicate() {
+                UUID gameId = UUID.randomUUID();
+                Entity gEntity = EntityUtils.createTestGame(gameId);
+                Entity p1 = EntityUtils.player("Alice", gameId);
+                Entity p2 = EntityUtils.player("Bob", gameId);
+                Entity hostE = EntityUtils.card("200001", Region.READY, p1.id());
+                Entity childE = EntityUtils.card("100001", Region.IN_PLAY, p1.id());
+                Entity grandchildE = EntityUtils.card("100002", Region.IN_PLAY, p2.id());
+
+                Game customGame = new Game.Builder()
+                                .environment(environment)
+                                .id(gameId)
+                                .entity(gEntity)
+                                .entity(p1)
+                                .entity(p2)
+                                .entity(hostE)
+                                .entity(childE)
+                                .entity(grandchildE)
+                                .build();
+
+                View host = customGame.getView(hostE.id());
+                View child = customGame.getView(childE.id());
+                View grandchild = customGame.getView(grandchildE.id());
+
+                child.attachView(grandchild);
+                host.attachView(child);
+
+                host.burn();
+                assertThat(customGame.queue().toList()).containsExactly(
+                                Events.burnPermanent(grandchild.id(), Region.ASH_HEAP),
+                                Events.burnPermanent(child.id(), Region.ASH_HEAP),
+                                Events.burnPermanent(host.id(), Region.ASH_HEAP));
+
+                host.burn();
+                child.burn(Region.REMOVED);
+                assertThat(customGame.queue().toList()).containsExactly(
+                                Events.burnPermanent(grandchild.id(), Region.ASH_HEAP),
+                                Events.burnPermanent(child.id(), Region.ASH_HEAP),
+                                Events.burnPermanent(host.id(), Region.ASH_HEAP));
+        }
+
+        @Test
+        void shouldBurnToRemovedRouteOustedAndSurvivingAttachmentsAndIgnoreTerminalOrSameRegion() {
+                UUID gameId = UUID.randomUUID();
+                Entity gEntity = EntityUtils.createTestGame(gameId);
+                Entity p1 = EntityUtils.player("Alice", gameId);
+                Entity p2 = EntityUtils.player("Bob", gameId);
+                Entity bobHostE = EntityUtils.card("200001", Region.READY, p2.id());
+                Entity bobAttachE = EntityUtils.card("100001", Region.IN_PLAY, p2.id());
+                Entity aliceAttachE = EntityUtils.card("100002", Region.IN_PLAY, p1.id());
+                Entity ashE = EntityUtils.card("100001", Region.ASH_HEAP, p1.id());
+                Entity removedE = EntityUtils.card("100002", Region.REMOVED, p1.id());
+
+                Game customGame = new Game.Builder()
+                                .environment(environment)
+                                .id(gameId)
+                                .entity(gEntity)
+                                .entity(p1)
+                                .entity(p2)
+                                .entity(bobHostE)
+                                .entity(bobAttachE)
+                                .entity(aliceAttachE)
+                                .entity(ashE)
+                                .entity(removedE)
+                                .build();
+
+                customGame.getView(p2.id()).set(Attributes.OUSTED, true);
+                View bobHost = customGame.getView(bobHostE.id());
+                View bobAttach = customGame.getView(bobAttachE.id());
+                View aliceAttach = customGame.getView(aliceAttachE.id());
+                View alreadyAsh = customGame.getView(ashE.id());
+                View alreadyRemoved = customGame.getView(removedE.id());
+
+                bobHost.attachView(bobAttach);
+                bobHost.attachView(aliceAttach);
+
+                alreadyAsh.burn();
+                alreadyRemoved.burn(Region.ASH_HEAP);
+                bobHost.burn(Region.READY);
+                assertThat(customGame.queue().isEmpty()).isTrue();
+
+                bobHost.burn(Region.REMOVED);
+                assertThat(customGame.queue().toList()).containsExactly(
+                                Events.burnPermanent(bobAttach.id(), Region.REMOVED),
+                                Events.burnPermanent(aliceAttach.id(), Region.ASH_HEAP),
+                                Events.burnPermanent(bobHost.id(), Region.REMOVED));
+        }
+
+        @Test
+        void shouldBurnRejectNullTargetRegion() {
+                assertThatThrownBy(() -> cardView.burn(null))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+                assertThat(game.queue().isEmpty()).isTrue();
         }
 }

@@ -307,8 +307,9 @@ public class GameView extends View {
 
     /**
      * Opens a cancel window for the specified game action, saving the previous game
-     * window
-     * and awarding initial priority according to the controller's cancel order.
+     * window and awarding initial priority according to the controller's cancel order.
+     * If no other player exists in the cancel order (or controller is not a player),
+     * closes the cancel window immediately so the action proceeds directly to finalization.
      *
      * @param action the game action being played, must not be null
      * @throws EngineInvalidArgumentException if {@code action} is null
@@ -327,8 +328,10 @@ public class GameView extends View {
             List<PlayerView> order = player.cancelOrder();
             if (!order.isEmpty()) {
                 setPriorityPlayer(order.get(0).id());
+                return;
             }
         }
+        closeCancelWindow(action);
     }
 
     /**
@@ -391,17 +394,18 @@ public class GameView extends View {
         if (action.state() != GameActionState.CANCELLED) {
             action.setState(GameActionState.READY);
         }
-        game().queue().push(Events.gameActionFinalize(action.id()));
+        game().queue().pushFirst(Events.gameActionFinalize(action.id()));
     }
 
     /**
-     * Queries and returns all player views currently registered in the game.
+     * Queries and returns all active (non-ousted) player views currently registered in the game.
      *
-     * @return list of player views
+     * @return list of active player views
      */
     protected List<PlayerView> fetchPlayers() {
         return game().views().filter(view -> view.type().equals(EntityType.PLAYER))
                 .map(v -> v.as(PlayerView.class))
+                .filter(player -> !player.isOusted())
                 .toList();
     }
 
@@ -439,16 +443,22 @@ public class GameView extends View {
     }
 
     /**
-     * Ousts a player from the game, rewiring the predator/prey circle and awarding
-     * victory points.
+     * Ousts a player from the game, marking them ousted, rewiring the predator/prey circle,
+     * moving non-permanent controlled cards directly to {@link Region#REMOVED}, calling
+     * {@link View#burn(Region)} with {@link Region#REMOVED} on every permanent they control
+     * (and with {@link Region#ASH_HEAP} on surviving players' cards attached directly to the
+     * ousted player), excluding them from active players, and awarding victory points to
+     * their predator.
      *
-     * @param player the player view being ousted, must not be null
-     * @throws EngineInvalidArgumentException if {@code player} is null
+     * @param player the player view being ousted, must not be null or already ousted
+     * @throws EngineInvalidArgumentException if {@code player} is null or already ousted
      */
     public void oustPlayer(PlayerView player) {
-        TraceContext.of(this, "oustPlayer")
+        TraceContext context = TraceContext.of(this, "oustPlayer")
                 .argument("player", player)
-                .requireNonNull(player, "Player is null");
+                .requireNonNull(player, "Player is null")
+                .enter();
+        context.require(() -> !player.isOusted(), "Player is already ousted");
 
         int victoryPoints = 1;
         UUID oustedPlayerId = player.id();
@@ -457,20 +467,51 @@ public class GameView extends View {
 
         PlayerView predator = player(predatorId);
 
+        player.set(Attributes.OUSTED, true);
+        player.set(Attributes.PREDATOR, (UUID) null);
+        player.set(Attributes.PREY, (UUID) null);
+
         // remove ousted player from circle
         predator.set(Attributes.PREY, preyId);
         player(preyId).set(Attributes.PREDATOR, predatorId);
 
-        if (oustedPlayerId.equals(activePlayerId())) {
+        if (Optional.of(oustedPlayerId).equals(optionalId(Attributes.ACTIVE_PLAYER))) {
             set(Attributes.ACTIVE_PLAYER, preyId);
         }
 
-        // clear everything controlled by ousted player
+        // Partition controlled entities: permanents go through async burn -> REMOVED;
+        // non-permanent zones move directly to REMOVED.
+        List<View> controlledViews = game().views()
+                .filter(view -> !view.id().equals(oustedPlayerId))
+                .filter(view -> view.type() != EntityType.GAME && view.type() != EntityType.GAME_ACTION)
+                .filter(view -> Optional.of(oustedPlayerId).equals(view.optionalId(Attributes.CONTROLLER)))
+                .toList();
+        for (View controlled : controlledViews) {
+            if (controlled.isInPlay() || controlled.isContested()) {
+                controlled.burn(Region.REMOVED);
+            } else {
+                controlled.attachedTo().ifPresent(host -> host.detachView(controlled));
+                controlled.revokeProvidedGameActions();
+                controlled.moveTo(Region.REMOVED);
+            }
+        }
+        for (View attached : List.copyOf(player.attachedViews())) {
+            if (!Optional.of(oustedPlayerId).equals(attached.optionalId(Attributes.CONTROLLER))) {
+                attached.burn(Region.ASH_HEAP);
+            }
+        }
+
+        player.reconcile();
+        if (this.players != null) {
+            this.players.removeIf(p -> p.id().equals(oustedPlayerId));
+        }
+
         if (predatorId.equals(preyId)) {
             victoryPoints += 1;
         }
 
         // award victory points to predator
         predator.set(Attributes.VICTORY_POINTS, predator.victoryPoints() + victoryPoints);
+        context.leave();
     }
 }

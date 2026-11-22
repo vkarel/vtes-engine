@@ -83,6 +83,33 @@ class GameEventQueueTest {
     }
 
     @Test
+    void shouldPrependEventsOnPushFirstAndPreserveLifoFrontOrder() {
+        queue.push(event1).push(event2);
+        assertThat(queue.pushFirst(event3)).isSameAs(queue);
+
+        GameEvent event0 = new TestEvent("ImmediatePriority");
+        queue.pushFirst(event0);
+
+        assertThat(queue.toList()).containsExactly(event0, event3, event1, event2);
+        assertThat(queue.poll()).isSameAs(event0);
+        assertThat(queue.poll()).isSameAs(event3);
+        assertThat(queue.poll()).isSameAs(event1);
+        assertThat(queue.poll()).isSameAs(event2);
+        assertThat(queue.isEmpty()).isTrue();
+    }
+
+    @Test
+    void shouldPushFirstOntoEmptyQueueAndRejectNull() {
+        queue.pushFirst(event1);
+        assertThat(queue.peek()).isSameAs(event1);
+        assertThat(queue.poll()).isSameAs(event1);
+
+        assertThatThrownBy(() -> queue.pushFirst(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("Event cannot be null");
+    }
+
+    @Test
     void shouldRejectNullCollectionInConstructor() {
         assertThatThrownBy(() -> new GameEventQueue(null))
                 .isInstanceOf(NullPointerException.class)

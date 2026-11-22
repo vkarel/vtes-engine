@@ -11,8 +11,12 @@ import java.util.stream.IntStream;
 import com.google.common.base.Predicate;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
+import net.vekn.vtes.exceptions.TraceContext;
 
 /**
  * Player-level view managing player state including pool, hand, library, crypt, ash heap,
@@ -146,6 +150,15 @@ public class PlayerView extends View {
     }
 
     /**
+     * Returns {@code true} if this player has been ousted from the game.
+     *
+     * @return {@code true} if ousted; {@code false} otherwise
+     */
+    public boolean isOusted() {
+        return optionalBoolean(Attributes.OUSTED, false);
+    }
+
+    /**
      * Returns the player's current pool count.
      *
      * @return pool count
@@ -164,12 +177,12 @@ public class PlayerView extends View {
     }
 
     /**
-     * Returns the player's maximum hand size.
+     * Returns the player's effective maximum hand size, including active attribute effects.
      *
-     * @return hand size
+     * @return effective hand size
      */
     public int handSize() {
-        return optionalInteger(Attributes.HAND_SIZE, 0);
+        return integerValue(Attributes.HAND_SIZE, 0).value();
     }
 
     /**
@@ -215,6 +228,11 @@ public class PlayerView extends View {
      */
     public List<CardView> uncontrolled() {
         return uncontrolled != null ? uncontrolled : fetchUncontrolled();
+    }
+
+    @Override
+    protected List<String> intrinsicGameActionIds() {
+        return List.of(StandardGameActions.DRAW_CARD, StandardGameActions.DISCARD_CARD);
     }
 
     @Override
@@ -332,6 +350,52 @@ public class PlayerView extends View {
         topCard.set(Attributes.INDEX, nextHandIndex);
         reconcile();
         return Optional.of(topCard);
+    }
+
+    /**
+     * Discards a card identified by UUID from this player's hand into their ash heap,
+     * re-indexing remaining hand cards and reconciling cached view references.
+     *
+     * @param cardId the UUID of the card in hand to discard, must not be null
+     * @return the discarded card view
+     * @throws EngineInvalidArgumentException if {@code cardId} is null, is not a card entity,
+     *                                        is not controlled by this player, or is not in hand
+     * @throws EngineNoSuchElementException   if no card entity exists for {@code cardId}
+     */
+    public CardView discardCard(UUID cardId) {
+        TraceContext.of(this, "discardCard")
+                .argument("cardId", cardId)
+                .requireNonNull(cardId, "CardId is null");
+        return discardCard(game().getView(cardId, CardView.class));
+    }
+
+    /**
+     * Discards the specified card from this player's hand into their ash heap,
+     * re-indexing remaining hand cards contiguously and reconciling cached view references.
+     *
+     * @param card the card view in hand to discard, must not be null
+     * @return the discarded card view
+     * @throws EngineInvalidArgumentException if {@code card} is null, is not controlled by
+     *                                        this player, or is not currently in {@link Region#HAND}
+     */
+    public CardView discardCard(CardView card) {
+        TraceContext context = TraceContext.of(this, "discardCard")
+                .argument("card", card)
+                .requireNonNull(card, "Card is null")
+                .enter();
+        context.require(() -> Optional.of(id()).equals(card.optionalId(Attributes.CONTROLLER)),
+                "Card is not controlled by player");
+        context.require(() -> card.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND,
+                "Card must be in HAND to discard");
+
+        int nextAshHeapIndex = ashHeap().size();
+        card.set(Attributes.INDEX, nextAshHeapIndex);
+        card.moveTo(Region.ASH_HEAP);
+
+        List<CardView> remainingHand = fetchHand();
+        IntStream.range(0, remainingHand.size()).forEach(i -> remainingHand.get(i).set(Attributes.INDEX, i));
+        reconcile();
+        return context.leave(card);
     }
 
     /**

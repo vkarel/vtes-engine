@@ -13,12 +13,14 @@ import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.decks.Deck;
 import net.vekn.vtes.enums.DisciplineLevel;
+import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.events.DrawToHandSizeEvent;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
@@ -63,6 +65,7 @@ class StandardGameActionsTest {
         assertThat(drawDef.id()).isEqualTo(StandardGameActions.DRAW_CARD);
         assertThat(drawDef.name()).isEqualTo("Draw Card");
         assertThat(drawDef.type()).isEqualTo(GameActionType.USE);
+        assertThat(drawDef.drawRole()).isEqualTo(DrawActionRole.STANDARD);
         assertThat(drawDef.arguments()).isEmpty();
 
         GameActionDefinitions defs = StandardGameActions.create();
@@ -118,7 +121,7 @@ class StandardGameActionsTest {
     }
 
     @Test
-    void shouldHandleDrawCardWhenLibraryIsEmpty() {
+    void shouldRejectDrawCardWhenLibraryIsEmpty() {
         Game game = new Game.Builder()
                 .environment(environment)
                 .id(gameId)
@@ -129,6 +132,7 @@ class StandardGameActionsTest {
         GameView gameView = game.view();
         PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
         assertThat(player.library()).isEmpty();
+        assertThat(StandardGameActions.drawCard().isUsable(game, player)).isFalse();
 
         ChooseGameAction chooseMsg = ChooseGameAction.builder()
                 .gameId(gameId)
@@ -136,14 +140,157 @@ class StandardGameActionsTest {
                 .actionId(StandardGameActions.DRAW_CARD)
                 .build();
 
-        GameActionView actionView = gameView.newGameAction(chooseMsg);
-
-        game.handleEvent();
-
+        assertThatThrownBy(() -> gameView.newGameAction(chooseMsg))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("is not usable");
         assertThat(gameView.currentGameAction()).isEmpty();
-        assertThatThrownBy(() -> game.getView(actionView.id(), GameActionView.class))
-                .isInstanceOf(EngineNoSuchElementException.class);
         assertThat(player.hand()).isEmpty();
+    }
+
+    @Test
+    void shouldDefineRequirementFreeDiscardCardAction() {
+        GameActionDefinition discardDef = StandardGameActions.discardCard();
+
+        assertThat(discardDef.id()).isEqualTo(StandardGameActions.DISCARD_CARD);
+        assertThat(discardDef.name()).isEqualTo("Discard Card");
+        assertThat(discardDef.type()).isEqualTo(GameActionType.USE);
+        assertThat(discardDef.drawRole()).isEqualTo(DrawActionRole.NONE);
+        assertThat(discardDef.arguments()).hasSize(1);
+        assertThat(discardDef.arguments().getFirst().name()).isEqualTo(Attributes.TARGET_CARD);
+        assertThat(environment.gameActionDefinitions().byId(StandardGameActions.DISCARD_CARD)).isNotNull();
+
+        Entity p2Entity = EntityUtils.player("Bob", gameId);
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(p2Entity)
+                .build();
+
+        GameView gameView = game.view();
+        PlayerView p1 = game.getView(playerEntity.id(), PlayerView.class);
+        PlayerView p2 = game.getView(p2Entity.id(), PlayerView.class);
+        gameView.setActivePlayer(p1.id());
+
+        assertThat(discardDef.isAssignable(game, p1)).isTrue();
+        assertThat(discardDef.isAssignable(game, gameView)).isFalse();
+
+        for (Phase phase : Phase.values()) {
+            gameView.setPhase(phase);
+            assertThat(discardDef.isUsable(game, p1)).isTrue();
+            assertThat(discardDef.isUsable(game, p2)).isTrue();
+        }
+    }
+
+    @Test
+    void shouldValidateHandCardArgumentForDiscardCard() {
+        Entity p2Entity = EntityUtils.player("Bob", gameId);
+        Entity p1HandCard = EntityUtils.card("100001", Region.HAND, playerEntity.id());
+        Entity p1LibraryCard = EntityUtils.card("100001", Region.LIBRARY, playerEntity.id());
+        Entity p1AshHeapCard = EntityUtils.card("100002", Region.ASH_HEAP, playerEntity.id());
+        Entity p2HandCard = EntityUtils.card("100001", Region.HAND, p2Entity.id());
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(p2Entity)
+                .entity(p1HandCard)
+                .entity(p1LibraryCard)
+                .entity(p1AshHeapCard)
+                .entity(p2HandCard)
+                .build();
+
+        GameView gameView = game.view();
+        PlayerView p1 = game.getView(playerEntity.id(), PlayerView.class);
+        GameActionView actionView = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p1.id())
+                .actionId(StandardGameActions.DISCARD_CARD)
+                .build());
+
+        var validator = StandardGameActions.handCardArgumentValidator();
+        assertThat(validator.test(null, p1HandCard.id().toString())).isFalse();
+        assertThat(validator.test(actionView, null)).isFalse();
+        assertThat(validator.test(actionView, "   ")).isFalse();
+        assertThat(validator.test(actionView, "not-a-uuid")).isFalse();
+        assertThat(validator.test(actionView, UUID.randomUUID().toString())).isFalse();
+        assertThat(validator.test(actionView, p1.id().toString())).isFalse();
+        assertThat(validator.test(actionView, p2HandCard.id().toString())).isFalse();
+        assertThat(validator.test(actionView, p1LibraryCard.id().toString())).isFalse();
+        assertThat(validator.test(actionView, p1AshHeapCard.id().toString())).isFalse();
+        assertThat(validator.test(actionView, p1HandCard.id().toString())).isTrue();
+
+        assertThat(actionView.handleArgument(Attributes.TARGET_CARD, p2HandCard.id().toString())).isFalse();
+        assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
+        assertThat(game.queue().isEmpty()).isTrue();
+    }
+
+    @Test
+    void shouldExecuteDiscardCardAndImmediatelyEnqueueDrawToHandSize() {
+        Deck deck = Deck.builder()
+                .card("200016", 6)
+                .card("200001", 6)
+                .card("100001", 3)
+                .card("100002", 4)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .playerDeck(playerEntity.id(), deck)
+                .build();
+
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        player.set(Attributes.HAND_SIZE, 3);
+        CardView c0 = player.drawCard().orElseThrow();
+        CardView c1 = player.drawCard().orElseThrow();
+        CardView c2 = player.drawCard().orElseThrow();
+        CardView expectedReplacement = player.library().getFirst();
+
+        // Execute DISCARD_CARD during UNLOCK phase to verify no phase requirements block it
+        game.view().setPhase(Phase.UNLOCK);
+        GameActionView actionView = game.view().newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .actionId(StandardGameActions.DISCARD_CARD)
+                .build());
+        assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
+        assertThat(actionView.currentArgumentName()).contains(Attributes.TARGET_CARD);
+
+        game.input().receive(player.playerExternalId(), ProvideGameActionArgument.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .gameActionId(actionView.id())
+                .argumentName(Attributes.TARGET_CARD)
+                .value(c1.id().toString())
+                .build());
+
+        // Process argument event -> READY + Finalize event at head
+        game.handleEvent();
+        assertThat(actionView.state()).isEqualTo(GameActionState.READY);
+
+        // Process GameActionFinalizeEvent -> discards c1 and immediately pushes DrawToHandSizeEvent
+        game.handleEvent();
+        assertThat(c1.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(player.ashHeap()).containsExactly(c1);
+        assertThat(player.hand()).containsExactly(c0, c2);
+        assertThat(game.view().currentGameAction()).isEmpty();
+        assertThat(game.queue().peek())
+                .isInstanceOf(DrawToHandSizeEvent.class)
+                .isEqualTo(Events.drawToHandsize(player.id()));
+        assertThat(game.queue().size()).isEqualTo(1);
+
+        // Drain DrawToHandSizeEvent -> DRAW_CARD refills hand back to 3
+        while (game.handleEvent()) {
+            // drain
+        }
+        assertThat(player.hand()).containsExactly(c0, c2, expectedReplacement);
+        assertThat(player.library()).hasSize(3);
     }
 
     @Test
@@ -986,7 +1133,7 @@ class StandardGameActionsTest {
         assertThat(actionView.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
         assertThat(actionView.optionalString(Attributes.TARGET_MINION)).isEmpty();
 
-        // Valid vampire without superior Auspex is accepted -> enters CANCEL_WINDOW
+        // Valid vampire without superior Auspex is accepted -> single-player cancel window closes immediately
         ProvideGameActionArgument validTargetMsg = ProvideGameActionArgument.builder()
                 .gameId(gameId)
                 .playerId(player.id())
@@ -996,10 +1143,7 @@ class StandardGameActionsTest {
                 .build();
         game.input().receive(player.playerExternalId(), validTargetMsg);
         game.handleEvent();
-        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
-
-        // Pass cancel priority so action transitions to READY and queues finalization
-        gameView.passCancelPriority();
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.UNLOCK_PHASE);
         assertThat(actionView.state()).isEqualTo(GameActionState.READY);
 
         // Process GameActionFinalizeEvent -> evaluates Auspex, puts it into play attached to targetMinion

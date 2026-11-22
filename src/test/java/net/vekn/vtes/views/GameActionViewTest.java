@@ -660,7 +660,11 @@ class GameActionViewTest {
                 customGame.queue().push(event);
                 assertThat(customGame.queue().size()).isEqualTo(1);
                 customGame.handleEvent();
-                assertThat(customGame.queue().size()).isEqualTo(0);
+                assertThat(customGame.queue().peek()).isEqualTo(Events.drawToHandsize(player1.id()));
+                assertThat(customGame.queue().toList()).containsExactlyInAnyOrder(
+                                Events.drawToHandsize(player1.id()),
+                                Events.drawToHandsize(player2.id()),
+                                Events.drawToHandsize(player3.id()));
 
                 assertThat(evaluated[0]).isTrue();
                 assertThat(customGameView.currentGameAction()).isEmpty();

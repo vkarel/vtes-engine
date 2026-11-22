@@ -15,10 +15,12 @@ import net.vekn.vtes.cards.DisciplineHelper;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.enums.DisciplineLevel;
+import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.utils.Conversions;
@@ -32,6 +34,7 @@ import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
 import static net.vekn.vtes.cards.CardRequirements.canPayPool;
 import static net.vekn.vtes.cards.CardRequirements.currentActionByOtherPlayer;
 import static net.vekn.vtes.cards.CardRequirements.currentActionType;
+import static net.vekn.vtes.cards.CardRequirements.hasCardsInLibrary;
 import static net.vekn.vtes.cards.CardRequirements.hasSuperiorDiscipline;
 import static net.vekn.vtes.cards.CardRequirements.inPhase;
 import static net.vekn.vtes.cards.CardRequirements.inRegion;
@@ -50,6 +53,11 @@ public final class StandardGameActions {
      * Standard game action identifier for drawing a card from the library.
      */
     public static final String DRAW_CARD = "standard_draw_card";
+
+    /**
+     * Standard game action identifier for discarding a card from hand to the ash heap.
+     */
+    public static final String DISCARD_CARD = "standard_discard_card";
 
     /**
      * Standard game action identifier for transferring pool to a vampire in the uncontrolled region.
@@ -122,11 +130,57 @@ public final class StandardGameActions {
         return GameActionDefinitionBuilder.create(DRAW_CARD)
                 .name("Draw Card")
                 .use()
+                .standardDraw()
                 .assignable(isPlayer())
-                .usable(isPlayer())
+                .usable(allOf(isPlayer(), hasCardsInLibrary()))
                 .evaluate((game, actionView) -> {
                     PlayerView player = actionView.controller().as(PlayerView.class);
                     player.drawCard();
+                })
+                .build();
+    }
+
+    /**
+     * Returns a reusable argument validator requiring a non-blank UUID referencing
+     * a {@link EntityType#CARD} controlled by the acting player in {@link Region#HAND}.
+     *
+     * @return action-aware hand-card argument validation predicate
+     */
+    public static BiPredicate<GameActionView, String> handCardArgumentValidator() {
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            try {
+                UUID cardId = UUID.fromString(valueStr.trim());
+                View target = actionView.game().getView(cardId);
+                return target.type() == EntityType.CARD
+                        && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                        && actionView.controllerId().equals(target.controllerId());
+            } catch (IllegalArgumentException | EngineNoSuchElementException e) {
+                return false;
+            }
+        };
+    }
+
+    /**
+     * Creates the definition for the requirement-free standard discard card game action,
+     * moving a chosen card from hand to the ash heap and immediately enqueueing
+     * {@link net.vekn.vtes.events.DrawToHandSizeEvent}.
+     *
+     * @return the {@link GameActionDefinition} for discarding a card from hand
+     */
+    public static GameActionDefinition discardCard() {
+        return GameActionDefinitionBuilder.create(DISCARD_CARD)
+                .name("Discard Card")
+                .use()
+                .assignable(isPlayer())
+                .argumentValidator(Attributes.TARGET_CARD, handCardArgumentValidator())
+                .evaluate((game, actionView) -> {
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    UUID cardId = actionView.mandatoryId(Attributes.TARGET_CARD);
+                    player.discardCard(cardId);
+                    GameEventHandler.enqueueDrawToHandSize(game, player.id());
                 })
                 .build();
     }
@@ -456,6 +510,7 @@ public final class StandardGameActions {
         Objects.requireNonNull(cards, "Cards is null");
         List<GameActionDefinition> definitions = new ArrayList<>(List.of(
                 drawCard(),
+                discardCard(),
                 influenceTo(),
                 influenceFrom(),
                 influenceOut(),

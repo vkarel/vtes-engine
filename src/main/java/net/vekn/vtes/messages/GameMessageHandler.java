@@ -89,16 +89,22 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
     }
 
     /**
-     * Handles a {@link ChooseGameAction} message from a player.
+     * Handles a {@link ChooseGameAction} message from a player by creating and initializing
+     * the corresponding {@link GameActionView} in the game.
      *
      * @param message the action selection message, must not be null
-     * @throws EngineInvalidArgumentException if {@code message} is null
+     * @throws EngineInvalidArgumentException if {@code message} is null, the action is not assignable/usable,
+     *                                        or a hand-card subject is not controlled by {@code message.playerId()}
+     * @throws EngineNoSuchElementException   if {@code actionId} is missing or unknown, or if the player or
+     *                                        subject entity does not exist
      */
     public void handleChooseGameAction(ChooseGameAction message) {
         TraceContext context = TraceContext.of(this, "handleChooseGameAction")
                 .argument("message", message)
                 .requireNonNull(message, "Message is null")
                 .enter();
+        GameActionView actionView = game.view().newGameAction(message);
+        context.fine("Created game action " + actionView.id());
         context.leave();
     }
 

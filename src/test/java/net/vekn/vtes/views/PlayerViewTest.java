@@ -10,10 +10,13 @@ import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.decks.Deck;
+import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.DrawToHandSizeEvent;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameEvent;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 
@@ -250,6 +253,129 @@ class PlayerViewTest {
         var drawnOpt = player.drawCryptCard();
         assertThat(drawnOpt).isEmpty();
         assertThat(player.uncontrolled()).isEmpty();
+    }
+
+    @Test
+    void shouldComputeDynamicHandSizeIncludingAttributeEffects() {
+        Entity bonusCardEntity = EntityUtils.card("100001", Region.IN_PLAY, playerEntity.id());
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(bonusCardEntity)
+                .build();
+
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        player.set(Attributes.HAND_SIZE, Constants.HAND_SIZE);
+        assertThat(player.handSize()).isEqualTo(7);
+
+        player.addAttributeEffect(NumericAttributeEffect.delta(Attributes.HAND_SIZE, 2, "+2 hand size direct"));
+        assertThat(player.handSize()).isEqualTo(9);
+
+        CardView bonusCard = game.getView(bonusCardEntity.id(), CardView.class);
+        bonusCard.addAttributeEffect(NumericAttributeEffect.delta(Attributes.HAND_SIZE, 4, "+4 hand size attached"));
+        player.attachView(bonusCard);
+        assertThat(player.handSize()).isEqualTo(13);
+
+        bonusCard.moveTo(Region.ASH_HEAP);
+        assertThat(player.handSize()).isEqualTo(9);
+    }
+
+    @Test
+    void shouldDiscardCardToAshHeapAndCompactRemainingHandIndices() {
+        Deck deck = Deck.builder()
+                .card("200016", 6)
+                .card("200001", 6)
+                .card("100001", 3)
+                .card("100002", 4)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .playerDeck(playerEntity.id(), deck)
+                .build();
+
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        CardView c0 = player.drawCard().orElseThrow();
+        CardView c1 = player.drawCard().orElseThrow();
+        CardView c2 = player.drawCard().orElseThrow();
+
+        // Discard middle card by CardView -> ash heap index 0, remaining hand re-indexed 0..1
+        CardView discarded1 = player.discardCard(c1);
+        assertThat(discarded1).isSameAs(c1);
+        assertThat(c1.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(c1.index()).isZero();
+        assertThat(player.ashHeap()).containsExactly(c1);
+        assertThat(player.hand()).containsExactly(c0, c2);
+        assertThat(c0.index()).isZero();
+        assertThat(c2.index()).isEqualTo(1);
+
+        // Subsequent draw uses compacted next hand index 2 without collision
+        CardView c3 = player.drawCard().orElseThrow();
+        assertThat(c3.index()).isEqualTo(2);
+        assertThat(player.hand()).containsExactly(c0, c2, c3);
+
+        // Discard first card by UUID -> ash heap index 1, remaining hand re-indexed 0..1
+        CardView discarded2 = player.discardCard(c0.id());
+        assertThat(discarded2).isSameAs(c0);
+        assertThat(c0.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(c0.index()).isEqualTo(1);
+        assertThat(player.ashHeap()).containsExactly(c1, c0);
+        assertThat(player.hand()).containsExactly(c2, c3);
+        assertThat(c2.index()).isZero();
+        assertThat(c3.index()).isEqualTo(1);
+    }
+
+    @Test
+    void shouldRejectInvalidDiscardCardRequests() {
+        Entity otherPlayerEntity = EntityUtils.player("Bob", gameId);
+        Entity otherHandCard = EntityUtils.card("100001", Region.HAND, otherPlayerEntity.id());
+        Entity libraryCard = EntityUtils.card("100001", Region.LIBRARY, playerEntity.id());
+        Entity ashHeapCard = EntityUtils.card("100002", Region.ASH_HEAP, playerEntity.id());
+
+        Game game = new Game.Builder()
+                .environment(environment)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(otherPlayerEntity)
+                .entity(otherHandCard)
+                .entity(libraryCard)
+                .entity(ashHeapCard)
+                .build();
+
+        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+        CardView opponentsCard = game.getView(otherHandCard.id(), CardView.class);
+        CardView inLibrary = game.getView(libraryCard.id(), CardView.class);
+        CardView inAshHeap = game.getView(ashHeapCard.id(), CardView.class);
+
+        assertThatThrownBy(() -> player.discardCard((UUID) null))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("CardId is null");
+        assertThatThrownBy(() -> player.discardCard((CardView) null))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("Card is null");
+        assertThatThrownBy(() -> player.discardCard(UUID.randomUUID()))
+                .isInstanceOf(EngineNoSuchElementException.class);
+        assertThatThrownBy(() -> player.discardCard(player.id()))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("Cannot cast");
+        assertThatThrownBy(() -> player.discardCard(opponentsCard))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("not controlled by player");
+        assertThatThrownBy(() -> player.discardCard(inLibrary))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("must be in HAND");
+        assertThatThrownBy(() -> player.discardCard(inAshHeap))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("must be in HAND");
+        assertThat(player.ashHeap()).containsExactly(inAshHeap);
+        assertThat(opponentsCard.region()).isEqualTo(Region.HAND);
+        assertThat(inLibrary.region()).isEqualTo(Region.LIBRARY);
     }
 }
 

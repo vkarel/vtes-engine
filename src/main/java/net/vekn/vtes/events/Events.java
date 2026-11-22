@@ -3,6 +3,7 @@ package net.vekn.vtes.events;
 import java.util.UUID;
 
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
 
 /**
  * Static factory class for creating standard {@link GameEvent} instances.
@@ -89,5 +90,26 @@ public class Events {
      */
     public static EndOfTurnEvent endOfTurn(UUID playerId) {
         return new EndOfTurnEvent(playerId);
+    }
+
+    /**
+     * Creates a new event to asynchronously burn a permanent and its attached cards into {@link Region#ASH_HEAP}.
+     *
+     * @param permanentId the UUID of the permanent to burn, must not be null
+     * @return a new {@link BurnPermanentEvent}
+     */
+    public static BurnPermanentEvent burnPermanent(UUID permanentId) {
+        return new BurnPermanentEvent(permanentId, Region.ASH_HEAP);
+    }
+
+    /**
+     * Creates a new event to asynchronously burn a permanent and its attached cards into {@code targetRegion}.
+     *
+     * @param permanentId  the UUID of the permanent to burn, must not be null
+     * @param targetRegion the destination region after burning, must not be null
+     * @return a new {@link BurnPermanentEvent}
+     */
+    public static BurnPermanentEvent burnPermanent(UUID permanentId, Region targetRegion) {
+        return new BurnPermanentEvent(permanentId, targetRegion);
     }
 }

@@ -308,7 +308,7 @@ public class GameActionView extends View {
         if (currentArgumentIndex() >= definition().arguments().size()) {
             if (actionType() == GameActionType.USE) {
                 setState(GameActionState.READY);
-                game().queue().push(Events.gameActionFinalize(id()));
+                game().queue().pushFirst(Events.gameActionFinalize(id()));
             } else {
                 game().view().openCancelWindow(this);
             }

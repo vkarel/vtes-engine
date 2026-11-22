@@ -95,6 +95,18 @@ public final class CardRequirements {
     }
 
     /**
+     * Requires the subject to be a {@link EntityType#PLAYER} view with at least one card
+     * remaining in its library.
+     *
+     * @return non-empty library requirement predicate
+     */
+    public static BiPredicate<Game, View> hasCardsInLibrary() {
+        return (game, subject) -> subject != null
+                && subject.type() == EntityType.PLAYER
+                && !subject.as(PlayerView.class).library().isEmpty();
+    }
+
+    /**
      * Requires the subject player to control at least one minion matching
      * {@code minionRequirement}.
      *

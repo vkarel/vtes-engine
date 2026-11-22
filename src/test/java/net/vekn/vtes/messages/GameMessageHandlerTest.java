@@ -82,36 +82,27 @@ class GameMessageHandlerTest {
         Entity gameEntity = EntityUtils.createTestGame();
         UUID playerExternalId = UUID.randomUUID();
         Entity playerEntity = EntityUtils.player("Alice", gameEntity.id(), playerExternalId);
-        Entity vampireEntity = Entity.builder()
-                .type(EntityType.MINION)
-                .attribute(Attributes.OWNER, playerEntity.id())
-                .attribute(Attributes.CONTROLLER, playerEntity.id())
-                .attribute(Attributes.CARD_ID, "200001")
-                .attribute(Attributes.REGION, Region.READY)
-                .build();
+        Entity cardEntity = EntityUtils.card("100001", Region.HAND, playerEntity.id());
         Game game = new Game.Builder()
                 .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
                 .id(gameEntity.id())
                 .entity(gameEntity)
                 .entity(playerEntity)
-                .entity(vampireEntity)
+                .entity(cardEntity)
                 .build();
 
         GameView gameView = game.getView(game.id(), GameView.class);
-        gameView.setActivePlayer(playerEntity.id());
-        gameView.setPhase(Phase.MINION);
         GameActionView currentAction = gameView.newGameAction(ChooseGameAction.builder()
                 .gameId(game.id())
                 .playerId(playerEntity.id())
-                .actionId(StandardGameActions.BLEED)
-                .subjectId(vampireEntity.id())
+                .actionId(StandardGameActions.DISCARD_CARD)
                 .build());
 
         ProvideGameActionArgument message = ProvideGameActionArgument.builder()
                 .gameId(game.id())
                 .playerId(playerEntity.id())
-                .argumentName(Attributes.TARGET_PLAYER)
-                .value("player-2")
+                .argumentName(Attributes.TARGET_CARD)
+                .value(cardEntity.id().toString())
                 .build();
 
         game.input().receive(playerExternalId, message);
@@ -119,8 +110,8 @@ class GameMessageHandlerTest {
         assertThat(game.queue().size()).isEqualTo(1);
         GameActionArgumentEvent argEvent = (GameActionArgumentEvent) game.queue().poll();
         assertThat(argEvent.gameActionId()).isEqualTo(currentAction.id());
-        assertThat(argEvent.argumentName()).isEqualTo(Attributes.TARGET_PLAYER);
-        assertThat(argEvent.value()).isEqualTo("player-2");
+        assertThat(argEvent.argumentName()).isEqualTo(Attributes.TARGET_CARD);
+        assertThat(argEvent.value()).isEqualTo(cardEntity.id().toString());
     }
 
     @Test
@@ -275,19 +266,80 @@ class GameMessageHandlerTest {
         Entity gameEntity = EntityUtils.createTestGame();
         UUID playerExternalId = UUID.randomUUID();
         Entity playerEntity = EntityUtils.player("Alice", gameEntity.id(), playerExternalId);
+        Entity vampireEntity = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
         Game game = new Game.Builder()
                 .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
                 .id(gameEntity.id())
                 .entity(gameEntity)
                 .entity(playerEntity)
+                .entity(vampireEntity)
                 .build();
+
+        GameView gameView = game.view();
+        gameView.setActivePlayer(playerEntity.id());
+        gameView.setPhase(Phase.MINION);
 
         ChooseGameAction message = ChooseGameAction.builder()
                 .gameId(game.id())
                 .playerId(playerEntity.id())
-                .actionId("bleed")
+                .actionId(StandardGameActions.BLEED)
+                .subjectId(vampireEntity.id())
                 .build();
 
         game.input().receive(playerExternalId, message);
+
+        GameActionView created = gameView.currentGameAction().orElseThrow();
+        assertThat(created.definition().id()).isEqualTo(StandardGameActions.BLEED);
+        assertThat(created.controllerId()).isEqualTo(playerEntity.id());
+        assertThat(created.subjectId()).contains(vampireEntity.id());
+    }
+
+    @Test
+    void shouldRejectUnknownOrUnusableChooseGameActionViaInput() {
+        Entity gameEntity = EntityUtils.createTestGame();
+        UUID playerExternalId = UUID.randomUUID();
+        Entity playerEntity = EntityUtils.player("Alice", gameEntity.id(), playerExternalId);
+        Entity vampireEntity = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
+        Game game = new Game.Builder()
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
+                .id(gameEntity.id())
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(vampireEntity)
+                .build();
+
+        game.view().setActivePlayer(playerEntity.id());
+        game.view().setPhase(Phase.MASTER);
+
+        ChooseGameAction unknownAction = ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(playerEntity.id())
+                .actionId("non_existent_action")
+                .build();
+        assertThatThrownBy(() -> game.input().receive(playerExternalId, unknownAction))
+                .isInstanceOf(EngineNoSuchElementException.class);
+
+        ChooseGameAction unusableBleed = ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(playerEntity.id())
+                .actionId(StandardGameActions.BLEED)
+                .subjectId(vampireEntity.id())
+                .build();
+        assertThatThrownBy(() -> game.input().receive(playerExternalId, unusableBleed))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("is not usable");
+        assertThat(game.view().currentGameAction()).isEmpty();
     }
 }

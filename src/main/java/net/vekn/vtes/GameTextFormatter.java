@@ -8,7 +8,7 @@ class GameTextFormatter {
 
     static TextFormatter create(Game game) {
         return TextFormatter.builder()
-                .linkResolver(game::getEntity)
+                .linkResolver(game)
                 .build();
     }
 }

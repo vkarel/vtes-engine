@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
@@ -212,5 +213,22 @@ class GameActionDefinitionTest {
                                 .evaluate((java.util.function.BiConsumer<Game, GameActionView>) null))
                                 .isInstanceOf(NullPointerException.class)
                                 .hasMessage("Evaluator is null");
+        }
+
+        @Test
+        void shouldSupportDrawActionRoleInBuilder() {
+                assertThat(GameActionDefinitionBuilder.create("normal").use().build().drawRole())
+                                .isEqualTo(DrawActionRole.NONE);
+                assertThat(GameActionDefinitionBuilder.create("std").use().standardDraw().build().drawRole())
+                                .isEqualTo(DrawActionRole.STANDARD);
+                assertThat(GameActionDefinitionBuilder.create("repl").use().replacementDraw().build().drawRole())
+                                .isEqualTo(DrawActionRole.REPLACEMENT);
+                assertThat(GameActionDefinitionBuilder.create("explicit").use()
+                                .drawRole(DrawActionRole.REPLACEMENT).build().drawRole())
+                                .isEqualTo(DrawActionRole.REPLACEMENT);
+
+                assertThatThrownBy(() -> GameActionDefinitionBuilder.create("invalid").drawRole(null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("DrawActionRole is null");
         }
 }

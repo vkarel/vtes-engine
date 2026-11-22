@@ -1,6 +1,8 @@
 package net.vekn.vtes.events;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -8,11 +10,15 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.cards.CardBuilder;
+import net.vekn.vtes.cards.CardsRepository;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.decks.Deck;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
+import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
@@ -20,11 +26,14 @@ import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.messages.ChooseGameAction;
+import net.vekn.vtes.messages.ProvideGameActionArgument;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
+import net.vekn.vtes.views.MinionView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.Views;
 
@@ -32,6 +41,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class GameEventHandlerTest {
+
+    private static Entity indexedCard(String cardId, Region region, UUID playerId, int index) {
+        return Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.CARD_ID, cardId)
+                .attribute(Attributes.REGION, region)
+                .attribute(Attributes.OWNER, playerId)
+                .attribute(Attributes.CONTROLLER, playerId)
+                .attribute(Attributes.INDEX, index)
+                .build();
+    }
 
     @Test
     void shouldExposeGame() {
@@ -47,13 +67,517 @@ class GameEventHandlerTest {
     }
 
     @Test
-    void shouldThrowOnUnimplementedHandleDrawToHandSize() {
-        GameEventHandler handler = new GameEventHandler(null);
-        DrawToHandSizeEvent event = new DrawToHandSizeEvent(java.util.UUID.randomUUID());
+    void shouldDrawCardsUpToHandSizeViaDrawActions() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Environment env = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .gameActionDefinitions(StandardGameActions.create())
+                .build();
 
-        assertThatThrownBy(() -> handler.handleDrawToHandSize(null, event))
-                .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessage("Unimplemented method 'handleDrawToHandSize'");
+        Deck deck = Deck.builder()
+                .card("200016", 6)
+                .card("200001", 6)
+                .card("100001", 5)
+                .card("100002", 5)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .playerDeck(p1.id(), deck)
+                .build();
+
+        PlayerView player = game.getView(p1.id(), PlayerView.class);
+        player.set(Attributes.HAND_SIZE, Constants.HAND_SIZE);
+
+        game.queue().push(Events.drawToHandsize(player.id()));
+        while (game.handleEvent()) {
+            // drain
+        }
+
+        assertThat(player.hand()).hasSize(Constants.HAND_SIZE);
+        assertThat(player.library()).hasSize(3);
+        assertThat(game.view().currentGameAction()).isEmpty();
+        assertThat(game.queue().isEmpty()).isTrue();
+    }
+
+    @Test
+    void shouldRefillAllPlayersSequentiallyAfterGameInit() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity p2 = EntityUtils.player("Bob", gameId);
+        Environment env = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .gameActionDefinitions(StandardGameActions.create())
+                .build();
+
+        Deck deck = Deck.builder()
+                .card("200016", 6)
+                .card("200001", 6)
+                .card("100001", 4)
+                .card("100002", 5)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(p2)
+                .playerDeck(p1.id(), deck)
+                .playerDeck(p2.id(), deck)
+                .build();
+
+        game.queue().push(Events.gameInit());
+        while (game.handleEvent()) {
+            // drain opening initialization and all draws
+        }
+
+        PlayerView player1 = game.getView(p1.id(), PlayerView.class);
+        PlayerView player2 = game.getView(p2.id(), PlayerView.class);
+
+        assertThat(player1.hand()).hasSize(Constants.HAND_SIZE);
+        assertThat(player1.library()).hasSize(2);
+        assertThat(player2.hand()).hasSize(Constants.HAND_SIZE);
+        assertThat(player2.library()).hasSize(2);
+        assertThat(game.view().currentGameAction()).isEmpty();
+        assertThat(game.queue().isEmpty()).isTrue();
+    }
+
+    @Test
+    void shouldStopCleanlyWhenLibraryRunsEmptyAndNoOpAtHandSize() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity lib1 = indexedCard("100001", Region.LIBRARY, p1.id(), 0);
+        Entity lib2 = indexedCard("100002", Region.LIBRARY, p1.id(), 1);
+        Environment env = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .gameActionDefinitions(StandardGameActions.create())
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(lib1)
+                .entity(lib2)
+                .build();
+
+        PlayerView player = game.getView(p1.id(), PlayerView.class);
+        player.set(Attributes.HAND_SIZE, Constants.HAND_SIZE);
+
+        game.queue().push(Events.drawToHandsize(player.id()));
+        while (game.handleEvent()) {
+            // drain short library without looping forever
+        }
+
+        assertThat(player.hand()).hasSize(2);
+        assertThat(player.library()).isEmpty();
+        assertThat(game.queue().isEmpty()).isTrue();
+
+        // Already at or above hand size -> no-op without drawing from newly added card
+        Entity lib3 = indexedCard("100001", Region.LIBRARY, p1.id(), 0);
+        game.registerEntity(lib3);
+        player.set(Attributes.HAND_SIZE, 2);
+        player.reconcile();
+
+        game.queue().push(Events.drawToHandsize(player.id()));
+        while (game.handleEvent()) {
+            // drain
+        }
+
+        assertThat(player.hand()).hasSize(2);
+        assertThat(player.library()).hasSize(1);
+    }
+
+    @Test
+    void shouldPreferReplacementDrawActionAndFallbackToStandardDraw() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity lib1 = indexedCard("100001", Region.LIBRARY, p1.id(), 0);
+        Entity lib2 = indexedCard("100002", Region.LIBRARY, p1.id(), 1);
+        Entity hand1 = indexedCard("100001", Region.HAND, p1.id(), 0);
+        Entity hand2 = indexedCard("100002", Region.HAND, p1.id(), 1);
+
+        int[] counters = new int[] { 1 };
+        GameActionDefinition capuchinReplacement = GameActionDefinitionBuilder.create("900010")
+                .name("Capuchin Burn Counter")
+                .use()
+                .replacementDraw()
+                .assignable(subject -> subject != null && subject.type() == EntityType.PLAYER)
+                .usable((g, subject) -> counters[0] > 0)
+                .evaluate((g, actionView) -> {
+                    counters[0]--;
+                    if (counters[0] == 0) {
+                        PlayerView controller = actionView.controller().as(PlayerView.class);
+                        g.views().filter(v -> v.type() == EntityType.CARD
+                                        && "900010".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                        && v.region() == Region.IN_PLAY)
+                                .findFirst()
+                                .ifPresent(card -> {
+                                    controller.detachView(card);
+                                    card.moveTo(Region.ASH_HEAP);
+                                });
+                    }
+                })
+                .build();
+
+        Card capuchinCard = CardBuilder.create("900010")
+                .name("Test Capuchin")
+                .type("Master")
+                .unique()
+                .attributeEffect(NumericAttributeEffect.delta(Attributes.HAND_SIZE, 1, "+1 hand size"))
+                .providedGameAction("900010")
+                .build();
+
+        Map<String, Card> cards = new HashMap<>();
+        cards.put("100001", StandardCards.create().byId("100001"));
+        cards.put("100002", StandardCards.create().byId("100002"));
+        cards.put("900010", capuchinCard);
+
+        Environment env = Environment.builder()
+                .cards(new CardsRepository(cards))
+                .views(Views.instance())
+                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(
+                        StandardGameActions.drawCard(),
+                        StandardGameActions.discardCard(),
+                        capuchinReplacement)))
+                .build();
+
+        Entity capuchinEntity = EntityUtils.card("900010", Region.IN_PLAY, p1.id());
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(lib1)
+                .entity(lib2)
+                .entity(hand1)
+                .entity(hand2)
+                .entity(capuchinEntity)
+                .build();
+
+        PlayerView player = game.getView(p1.id(), PlayerView.class);
+        player.set(Attributes.HAND_SIZE, 3);
+        CardView capuchinView = game.getView(capuchinEntity.id(), CardView.class);
+        player.attachView(capuchinView);
+        assertThat(player.handSize()).isEqualTo(4); // 3 base + 1 Capuchin
+
+        // Trigger drawToHandsize (hand = 2 < 4): REPLACEMENT runs instead of DRAW_CARD,
+        // burning counter 1 -> 0 and burning Capuchin (handSize drops 4 -> 3).
+        // Subsequent DrawToHandSizeEvent falls back to STANDARD DRAW_CARD to go 2 -> 3.
+        game.queue().push(Events.drawToHandsize(player.id()));
+        while (game.handleEvent()) {
+            // drain
+        }
+
+        assertThat(counters[0]).isZero();
+        assertThat(capuchinView.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(player.handSize()).isEqualTo(3);
+        assertThat(player.hand()).hasSize(3);
+        assertThat(player.library()).hasSize(1);
+    }
+
+    @Test
+    void shouldSupportReplacementDrawActionWithArgumentsBeforeResuming() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity lib1 = indexedCard("100001", Region.LIBRARY, p1.id(), 0);
+        Entity lib2 = indexedCard("100002", Region.LIBRARY, p1.id(), 1);
+        Entity hand1 = indexedCard("100001", Region.HAND, p1.id(), 0);
+
+        boolean[] pursuitActive = new boolean[] { true };
+        GameActionDefinition pursuitDraw = GameActionDefinitionBuilder.create("900011")
+                .name("Infernal Pursuit Replacement")
+                .use()
+                .replacementDraw()
+                .assignable(subject -> subject != null && subject.type() == EntityType.PLAYER)
+                .usable((g, subject) -> pursuitActive[0])
+                .argumentValidator(Attributes.TARGET_CARD, StandardGameActions.handCardArgumentValidator())
+                .evaluate((g, actionView) -> {
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    player.drawCard();
+                    player.drawCard();
+                    player.discardCard(actionView.mandatoryId(Attributes.TARGET_CARD));
+                    pursuitActive[0] = false;
+                })
+                .build();
+
+        Card pursuitCard = CardBuilder.create("900011")
+                .name("Test Infernal Pursuit")
+                .type("Master")
+                .providedGameAction("900011")
+                .build();
+
+        Map<String, Card> cards = new HashMap<>();
+        cards.put("100001", StandardCards.create().byId("100001"));
+        cards.put("100002", StandardCards.create().byId("100002"));
+        cards.put("900011", pursuitCard);
+
+        Environment env = Environment.builder()
+                .cards(new CardsRepository(cards))
+                .views(Views.instance())
+                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(
+                        StandardGameActions.drawCard(),
+                        StandardGameActions.discardCard(),
+                        pursuitDraw)))
+                .build();
+
+        Entity pursuitEntity = EntityUtils.card("900011", Region.IN_PLAY, p1.id());
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(lib1)
+                .entity(lib2)
+                .entity(hand1)
+                .entity(pursuitEntity)
+                .build();
+
+        PlayerView player = game.getView(p1.id(), PlayerView.class);
+        player.set(Attributes.HAND_SIZE, 2);
+
+        game.queue().push(Events.drawToHandsize(player.id()));
+        game.handleEvent();
+
+        // Initiated replacement action pauses in GATHERING_ARGUMENTS without looping
+        GameActionView inFlight = game.view().currentGameAction().orElseThrow();
+        assertThat(inFlight.definition().id()).isEqualTo("900011");
+        assertThat(inFlight.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
+        assertThat(game.queue().isEmpty()).isTrue();
+
+        game.input().receive(player.playerExternalId(), ProvideGameActionArgument.builder()
+                .gameId(gameId)
+                .playerId(player.id())
+                .gameActionId(inFlight.id())
+                .argumentName(Attributes.TARGET_CARD)
+                .value(hand1.id().toString())
+                .build());
+
+        while (game.handleEvent()) {
+            // resolves argument + finalize + trailing DrawToHandSizeEvent no-op
+        }
+
+        assertThat(game.view().currentGameAction()).isEmpty();
+        assertThat(player.hand()).hasSize(2);
+        assertThat(player.ashHeap()).hasSize(1);
+        assertThat(player.library()).isEmpty();
+    }
+
+    @Test
+    void shouldEnqueueDrawToHandSizeOnlyWhenLastStackActionFinalizes() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity p2 = EntityUtils.player("Bob", gameId);
+        Entity vampire = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, p1.id())
+                .attribute(Attributes.CONTROLLER, p1.id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
+        Entity auspexEntity = indexedCard("100114", Region.HAND, p1.id(), 0);
+        Entity suddenEntity = indexedCard("101896", Region.HAND, p2.id(), 0);
+        Entity p1Lib1 = indexedCard("100001", Region.LIBRARY, p1.id(), 0);
+        Entity p1Lib2 = indexedCard("100002", Region.LIBRARY, p1.id(), 1);
+        Entity p2Lib1 = indexedCard("100001", Region.LIBRARY, p2.id(), 0);
+
+        Environment env = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .gameActionDefinitions(StandardGameActions.create())
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(p2)
+                .entity(vampire)
+                .entity(auspexEntity)
+                .entity(suddenEntity)
+                .entity(p1Lib1)
+                .entity(p1Lib2)
+                .entity(p2Lib1)
+                .build();
+
+        game.reconcile();
+        GameView gameView = game.view();
+        PlayerView alice = game.getView(p1.id(), PlayerView.class);
+        PlayerView bob = game.getView(p2.id(), PlayerView.class);
+        alice.set(Attributes.PREY, bob.id());
+        alice.set(Attributes.PREDATOR, bob.id());
+        bob.set(Attributes.PREY, alice.id());
+        bob.set(Attributes.PREDATOR, alice.id());
+        alice.set(Attributes.HAND_SIZE, 2);
+        bob.set(Attributes.HAND_SIZE, 1);
+        alice.set(Attributes.MASTER_ACTIONS, 1);
+        bob.set(Attributes.MASTER_ACTIONS, 1);
+        gameView.setActivePlayer(alice.id());
+        gameView.setPhase(Phase.MASTER);
+        gameView.setWindow(GameWindow.MASTER_PHASE);
+
+        MinionView vampView = game.getView(vampire.id(), MinionView.class);
+        GameActionView auspexAction = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(alice.id())
+                .actionId("100114")
+                .subjectId(auspexEntity.id())
+                .build());
+        auspexAction.handleArgument(Attributes.TARGET_MINION, vampView.id().toString());
+
+        gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(bob.id())
+                .actionId("101896")
+                .subjectId(suddenEntity.id())
+                .build());
+        gameView.passCancelPriority();
+
+        // Finalize Sudden Reversal -> stack NOT empty yet (cancelled Auspex still remains)
+        game.handleEvent();
+        assertThat(gameView.currentGameAction()).contains(auspexAction);
+        assertThat(alice.hand()).isEmpty();
+        assertThat(bob.hand()).isEmpty();
+
+        // Finalize cancelled Auspex -> stack is now empty, DrawToHandSizeEvents enqueued
+        game.handleEvent();
+        assertThat(gameView.currentGameAction()).isEmpty();
+        assertThat(game.queue().toList()).containsExactly(
+                Events.drawToHandsize(alice.id()),
+                Events.drawToHandsize(bob.id()));
+
+        while (game.handleEvent()) {
+            // drain
+        }
+
+        assertThat(alice.hand()).hasSize(2);
+        assertThat(bob.hand()).hasSize(1);
+    }
+
+    @Test
+    void shouldNotReplaceCardsWhileCancelWindowIsOpen() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity p2 = EntityUtils.player("Bob", gameId);
+        Entity p3 = EntityUtils.player("Charlie", gameId);
+        Entity vampire = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, p1.id())
+                .attribute(Attributes.CONTROLLER, p1.id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .build();
+        Entity auspexEntity = indexedCard("100114", Region.HAND, p1.id(), 0);
+        Entity otherHandEntity = indexedCard("100001", Region.HAND, p1.id(), 1);
+        Entity lib1 = indexedCard("100001", Region.LIBRARY, p1.id(), 0);
+        Entity lib2 = indexedCard("100002", Region.LIBRARY, p1.id(), 1);
+
+        Environment env = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .gameActionDefinitions(StandardGameActions.create())
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(p2)
+                .entity(p3)
+                .entity(vampire)
+                .entity(auspexEntity)
+                .entity(otherHandEntity)
+                .entity(lib1)
+                .entity(lib2)
+                .build();
+
+        game.reconcile();
+        GameView gameView = game.view();
+        PlayerView alice = game.getView(p1.id(), PlayerView.class);
+        PlayerView bob = game.getView(p2.id(), PlayerView.class);
+        PlayerView charlie = game.getView(p3.id(), PlayerView.class);
+        alice.set(Attributes.PREY, bob.id());
+        alice.set(Attributes.PREDATOR, charlie.id());
+        bob.set(Attributes.PREY, charlie.id());
+        bob.set(Attributes.PREDATOR, alice.id());
+        charlie.set(Attributes.PREY, alice.id());
+        charlie.set(Attributes.PREDATOR, bob.id());
+
+        alice.set(Attributes.HAND_SIZE, 2);
+        alice.set(Attributes.MASTER_ACTIONS, 1);
+        gameView.setActivePlayer(alice.id());
+        gameView.setPhase(Phase.MASTER);
+        gameView.setWindow(GameWindow.MASTER_PHASE);
+
+        CardView auspexCard = game.getView(auspexEntity.id(), CardView.class);
+        CardView otherHandCard = game.getView(otherHandEntity.id(), CardView.class);
+        MinionView vampView = game.getView(vampire.id(), MinionView.class);
+
+        GameActionView auspexAction = gameView.newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(alice.id())
+                .actionId("100114")
+                .subjectId(auspexCard.id())
+                .build());
+        auspexAction.handleArgument(Attributes.TARGET_MINION, vampView.id().toString());
+
+        assertThat(auspexCard.region()).isEqualTo(Region.AS_IS_PLAYED);
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+        assertThat(gameView.priorityPlayerId()).contains(bob.id());
+        assertThat(game.queue().isEmpty()).isTrue();
+        assertThat(alice.hand()).containsExactly(otherHandCard);
+        assertThat(alice.library()).hasSize(2);
+
+        // First reacting player passes priority -> cancel window remains open for Charlie, still no replacement
+        game.queue().push(Events.passCancelPriority(bob.id()));
+        game.handleEvent();
+
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+        assertThat(gameView.priorityPlayerId()).contains(charlie.id());
+        assertThat(alice.hand()).containsExactly(otherHandCard);
+        assertThat(alice.library()).hasSize(2);
+
+        // Even an explicit DrawToHandSizeEvent does not replace cards while CANCEL_WINDOW is open
+        game.queue().push(Events.drawToHandsize(alice.id()));
+        game.handleEvent();
+
+        assertThat(alice.hand()).containsExactly(otherHandCard);
+        assertThat(alice.library()).hasSize(2);
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+        assertThat(gameView.priorityPlayerId()).contains(charlie.id());
+        assertThat(gameView.currentGameAction()).contains(auspexAction);
+        assertThat(game.queue().isEmpty()).isTrue();
+
+        // Final reacting player passes priority -> cancel window closes, Auspex resolves, and Alice replaces 1 card
+        game.queue().push(Events.passCancelPriority(charlie.id()));
+        while (game.handleEvent()) {
+            // drain pass priority -> finalize Auspex -> draw replacement card
+        }
+
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MASTER_PHASE);
+        assertThat(gameView.currentGameAction()).isEmpty();
+        assertThat(auspexCard.region()).isEqualTo(Region.IN_PLAY);
+        assertThat(alice.hand()).hasSize(2);
+        assertThat(alice.library()).hasSize(1);
     }
 
     @Test
@@ -338,5 +862,219 @@ class GameEventHandlerTest {
         game.handleEvent();
         assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
         assertThat(gameView.activePlayerId()).isEqualTo(player2.id());
+    }
+
+    @Test
+    void shouldBurnNormalOrStolenPermanentToAshHeapResettingTransientState() {
+        GameActionDefinition playerAbility = GameActionDefinitionBuilder.create("stolen_ability")
+                .name("Stolen Ability")
+                .use()
+                .assignable(subject -> subject != null && subject.type() == EntityType.PLAYER)
+                .build();
+        Card equipmentCard = CardBuilder.create("900030")
+                .name("Test Equipment")
+                .type("Master")
+                .providedGameAction("stolen_ability")
+                .build();
+
+        Map<String, Card> cardMap = new HashMap<>();
+        cardMap.put("100001", StandardCards.create().byId("100001"));
+        cardMap.put("900030", equipmentCard);
+
+        Environment env = Environment.builder()
+                .cards(new CardsRepository(cardMap))
+                .views(Views.instance())
+                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(
+                        StandardGameActions.drawCard(),
+                        StandardGameActions.discardCard(),
+                        playerAbility)))
+                .build();
+
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity p2 = EntityUtils.player("Bob", gameId);
+        Entity existingAsh = indexedCard("100001", Region.ASH_HEAP, p1.id(), 0);
+        Entity stolenPermanentEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.CARD_ID, "900030")
+                .attribute(Attributes.OWNER, p1.id())
+                .attribute(Attributes.CONTROLLER, p2.id())
+                .attribute(Attributes.REGION, Region.IN_PLAY)
+                .attribute(Attributes.LOCKED, true)
+                .attribute(Attributes.BLOOD, 3)
+                .attribute(Attributes.CONTESTED, true)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(p2)
+                .entity(existingAsh)
+                .entity(stolenPermanentEntity)
+                .build();
+
+        PlayerView alice = game.getView(p1.id(), PlayerView.class);
+        PlayerView bob = game.getView(p2.id(), PlayerView.class);
+        CardView stolenCard = game.getView(stolenPermanentEntity.id(), CardView.class);
+
+        // Clear CONTESTED temporarily to verify provided action gets revoked cleanly, then re-set attributes
+        stolenCard.set(Attributes.CONTESTED, false);
+        assertThat(bob.gameActions()).extracting(GameActionDefinition::id).contains("stolen_ability");
+        stolenCard.set(Attributes.CONTESTED, true);
+        stolenCard.set(Attributes.LOCKED, true);
+        stolenCard.set(Attributes.BLOOD, 3);
+
+        game.queue().push(Events.burnPermanent(stolenCard.id()));
+        game.handleEvent();
+
+        assertThat(stolenCard.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(stolenCard.index()).isEqualTo(1);
+        assertThat(stolenCard.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        assertThat(stolenCard.blood()).isZero();
+        assertThat(stolenCard.isContested()).isFalse();
+        assertThat(stolenCard.controllerId()).isEqualTo(alice.id());
+        assertThat(alice.ashHeap()).containsExactly(game.getView(existingAsh.id(), CardView.class), stolenCard);
+        assertThat(alice.gameActions()).extracting(GameActionDefinition::id).doesNotContain("stolen_ability");
+        assertThat(bob.gameActions()).extracting(GameActionDefinition::id).doesNotContain("stolen_ability");
+    }
+
+    @Test
+    void shouldBurnNestedAttachmentsBeforeBurningHostPermanent() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity hostEntity = EntityUtils.card("200001", Region.READY, p1.id());
+        Entity childEntity = EntityUtils.card("100001", Region.IN_PLAY, p1.id());
+        Entity grandchildEntity = EntityUtils.card("100002", Region.IN_PLAY, p1.id());
+
+        Game game = new Game.Builder()
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(hostEntity)
+                .entity(childEntity)
+                .entity(grandchildEntity)
+                .build();
+
+        PlayerView alice = game.getView(p1.id(), PlayerView.class);
+        CardView host = game.getView(hostEntity.id(), CardView.class);
+        CardView child = game.getView(childEntity.id(), CardView.class);
+        CardView grandchild = game.getView(grandchildEntity.id(), CardView.class);
+
+        host.attachView(child);
+        child.attachView(grandchild);
+
+        host.burn();
+        assertThat(game.queue().toList()).containsExactly(
+                Events.burnPermanent(grandchild.id(), Region.ASH_HEAP),
+                Events.burnPermanent(child.id(), Region.ASH_HEAP),
+                Events.burnPermanent(host.id(), Region.ASH_HEAP));
+
+        // Step 1: grandchild burns first
+        game.handleEvent();
+        assertThat(grandchild.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(child.attachedViews()).isEmpty();
+        assertThat(child.region()).isEqualTo(Region.IN_PLAY);
+        assertThat(host.region()).isEqualTo(Region.READY);
+
+        // Step 2: child burns second
+        game.handleEvent();
+        assertThat(child.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(host.attachedViews()).isEmpty();
+        assertThat(host.region()).isEqualTo(Region.READY);
+
+        // Step 3: host burns last
+        game.handleEvent();
+        assertThat(host.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(alice.ashHeap()).containsExactly(grandchild, child, host);
+        assertThat(grandchild.index()).isZero();
+        assertThat(child.index()).isEqualTo(1);
+        assertThat(host.index()).isEqualTo(2);
+        assertThat(game.queue().isEmpty()).isTrue();
+    }
+
+    @Test
+    void shouldBurnPermanentToRemovedWhileRoutingSurvivingAttachedCardsToAshHeap() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity p2 = EntityUtils.player("Bob", gameId);
+        Entity bobHostEntity = EntityUtils.card("200001", Region.READY, p2.id());
+        Entity bobAttachEntity = EntityUtils.card("100001", Region.IN_PLAY, p2.id());
+        Entity aliceAttachEntity = EntityUtils.card("100002", Region.IN_PLAY, p1.id());
+
+        Game game = new Game.Builder()
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(p2)
+                .entity(bobHostEntity)
+                .entity(bobAttachEntity)
+                .entity(aliceAttachEntity)
+                .build();
+
+        PlayerView alice = game.getView(p1.id(), PlayerView.class);
+        PlayerView bob = game.getView(p2.id(), PlayerView.class);
+        bob.set(Attributes.OUSTED, true);
+
+        CardView bobHost = game.getView(bobHostEntity.id(), CardView.class);
+        CardView bobAttach = game.getView(bobAttachEntity.id(), CardView.class);
+        CardView aliceAttach = game.getView(aliceAttachEntity.id(), CardView.class);
+        bobHost.attachView(bobAttach);
+        bobHost.attachView(aliceAttach);
+
+        bobHost.burn(Region.REMOVED);
+        while (game.handleEvent()) {
+            // drain
+        }
+
+        assertThat(bobAttach.region()).isEqualTo(Region.REMOVED);
+        assertThat(aliceAttach.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(aliceAttach.index()).isZero();
+        assertThat(alice.ashHeap()).containsExactly(aliceAttach);
+        assertThat(bobHost.region()).isEqualTo(Region.REMOVED);
+        assertThat(bob.ashHeap()).isEmpty();
+    }
+
+    @Test
+    void shouldBeIdempotentForMissingOrAlreadyBurnedPermanentsAndRejectNulls() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity ashEntity = indexedCard("100001", Region.ASH_HEAP, p1.id(), 0);
+        Entity removedEntity = indexedCard("100002", Region.REMOVED, p1.id(), 0);
+
+        Game game = new Game.Builder()
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(ashEntity)
+                .entity(removedEntity)
+                .build();
+
+        GameEventHandler handler = new GameEventHandler(game);
+        BurnPermanentEvent missingEvent = Events.burnPermanent(UUID.randomUUID());
+        BurnPermanentEvent ashEvent = Events.burnPermanent(ashEntity.id(), Region.REMOVED);
+        BurnPermanentEvent removedEvent = Events.burnPermanent(removedEntity.id(), Region.ASH_HEAP);
+
+        handler.handleBurnPermanent(game, missingEvent);
+        handler.handleBurnPermanent(game, ashEvent);
+        handler.handleBurnPermanent(game, removedEvent);
+
+        assertThat(game.getView(ashEntity.id()).region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(game.getView(removedEntity.id()).region()).isEqualTo(Region.REMOVED);
+
+        assertThatThrownBy(() -> handler.handleBurnPermanent(null, ashEvent))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("Game is null");
+        assertThatThrownBy(() -> handler.handleBurnPermanent(game, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("Event is null");
     }
 }

@@ -209,11 +209,16 @@ class GameTest {
                 ChooseGameAction message = ChooseGameAction.builder()
                                 .gameId(game.id())
                                 .playerId(playerEntity.id())
-                                .actionId("hunt")
+                                .actionId(StandardGameActions.DISCARD_CARD)
                                 .build();
 
                 assertThatCode(() -> game.input().receive(playerExternalId, message))
                                 .doesNotThrowAnyException();
+                assertThat(game.view().currentGameAction())
+                                .isPresent()
+                                .get()
+                                .satisfies(action -> assertThat(action.definition().id())
+                                                .isEqualTo(StandardGameActions.DISCARD_CARD));
         }
 
         @Test
@@ -678,5 +683,31 @@ class GameTest {
 
                 assertThat(vamp.attachedViews()).isEmpty();
                 assertThat(vamp.gameActions()).isEmpty();
+        }
+
+        @Test
+        void shouldFormatMissingOrRemovedEntityLinksSafelyWithoutThrowing() {
+                Game game = new Game.Builder()
+                                .environment(environment)
+                                .id(gameEntity.id())
+                                .entity(gameEntity)
+                                .entity(playerEntity)
+                                .build();
+
+                UUID missingId = UUID.randomUUID();
+                Entity source = Entity.builder()
+                                .type(EntityType.CONTEXT)
+                                .attribute("target", playerEntity.id().toString())
+                                .attribute("missing", missingId.toString())
+                                .build();
+
+                assertThat(game.textFormatter().resolveLink(missingId)).isNull();
+                assertThat(game.textFormatter().format("Target=${target.name}, Missing=${missing.name}", source))
+                                .isEqualTo("Target=Alice, Missing=");
+
+                // Removing an existing entity leaves dangling references formatting safely too
+                game.removeEntity(playerEntity.id());
+                assertThat(game.textFormatter().format("Removed=${target.name}", source))
+                                .isEqualTo("Removed=");
         }
 }

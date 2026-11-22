@@ -403,4 +403,25 @@ class CardRequirementsTest {
         player1.set(Attributes.MASTER_ACTIONS, 2);
         assertThat(CardRequirements.hasMasterActions(2).test(game, player1)).isTrue();
     }
+
+    @Test
+    void shouldCheckHasCardsInLibrary() {
+        assertThat(CardRequirements.hasCardsInLibrary().test(game, null)).isFalse();
+        assertThat(CardRequirements.hasCardsInLibrary().test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.hasCardsInLibrary().test(game, player1)).isFalse();
+
+        Entity libraryCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, player1.id())
+                .attribute(Attributes.CONTROLLER, player1.id())
+                .attribute(Attributes.CARD_ID, "v_caine")
+                .attribute(Attributes.REGION, Region.LIBRARY)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        game.registerEntity(libraryCard);
+        player1.reconcile();
+
+        assertThat(CardRequirements.hasCardsInLibrary().test(game, player1)).isTrue();
+        assertThat(CardRequirements.hasCardsInLibrary().test(game, player2)).isFalse();
+    }
 }

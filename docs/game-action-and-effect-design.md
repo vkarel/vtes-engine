@@ -21,7 +21,7 @@ The VTES rules engine models *Vampire: The Eternal Struggle* rules over **4,212 
   - `UNLOCK_PHASE`, `MASTER_PHASE`, `MINION_PHASE_ACTION`, `ACTION_DECLARATION`, `REACTION_WINDOW`, `COMBAT_ROUND`, `INFLUENCE_PHASE`, `DISCARD_PHASE`, and `CANCEL_WINDOW`.
 - **Game Initialization (`GameEventHandler.handleGameInit`)**:
   - Reconciles views, shuffles each player's library and crypt, sets `VICTORY_POINTS = 0`, `POOL = Constants.STARTING_POOL` (`30`), `HAND_SIZE = Constants.HAND_SIZE` (`7`), and `MASTER_ACTIONS = Constants.MASTER_PHASE_ACTIONS` (`1`), draws `Constants.STARTING_UNCONTROLLED_SIZE` (`4`) crypt cards to `Region.UNCONTROLLED`, and pushes `DrawToHandSizeEvent` per player.
-  - Note: `GameEventHandler.handleDrawToHandSize` is currently unimplemented and throws `UnsupportedOperationException`.
+  - Note: `GameEventHandler.handleDrawToHandSize` resolves `DrawToHandSizeEvent` step-by-step via usable `DrawActionRole` actions assigned to the player (defaulting to `StandardGameActions.DRAW_CARD`), as specified in [draw-and-discard-design.md](draw-and-discard-design.md).
 - **Phase-Transition Refills (`GameView.setPhase(Phase)`)**:
   - Leaving `Phase.MASTER` (`previous == Phase.MASTER && phase != Phase.MASTER`) resets the active player's `Attributes.MASTER_ACTIONS` to `Constants.MASTER_PHASE_ACTIONS` (`1`, never accumulating past `1`).
   - Entering `Phase.INFLUENCE` sets the active player's `Attributes.TRANSFERS` to `Constants.INFLUENCE_TRANSFERS` (`4`).
@@ -90,8 +90,9 @@ For `GameActionType.MASTER`, `GameActionDefinitionBuilder.build()` automatically
 
 ### 3.4 `StandardGameActions`
 
-- **Built-in Action IDs**: `DRAW_CARD`, `INFLUENCE_TO`, `INFLUENCE_FROM`, `INFLUENCE_OUT`, `BLEED`, `HUNT`, `RESCUE`, and `DIABLERIE`.
-- **Reusable Card Action Builders**:
+- **Built-in Action IDs**: `DRAW_CARD`, `DISCARD_CARD`, `INFLUENCE_TO`, `INFLUENCE_FROM`, `INFLUENCE_OUT`, `BLEED`, `HUNT`, `RESCUE`, and `DIABLERIE`.
+- **Reusable Card Action & Validator Helpers**:
+  - `handCardArgumentValidator()`: Reusable action-aware validator requiring a valid UUID of an `EntityType.CARD` controlled by the acting player in `Region.HAND` (used by requirement-free `DISCARD_CARD`).
   - `disciplineMaster(String discipline)`: Used by **21** Discipline Master cards. Configures `.master()`, `.assignable(isPlayer())`, `.usable(inPhase(Phase.MASTER))`, validates `Attributes.TARGET_MINION` is a vampire without the superior level of `discipline`, moves the card to `Region.IN_PLAY`, attaches ongoing discipline effects if not yet present, attaches the card to `targetMinion`, and reconciles the controller.
   - `suddenReversal()`: Configures `.masterOutOfTurn()`, `.assignable(isPlayer())`, `.usable(allOf(inWindow(GameWindow.CANCEL_WINDOW), currentActionType(GameActionType.MASTER), currentActionByOtherPlayer()))`, and on evaluation cancels the parent action (`actionView.cancelParent()`) and moves Sudden Reversal to `Region.ASH_HEAP`.
 - **Ongoing Effect Helpers**: `disciplineLevelEffect(String, String)` and `disciplineMasterEffects(String, String)` (+1 discipline level and +1 capacity, excluding the capacity bonus for `Maleficia` and `Striga`).
@@ -124,19 +125,19 @@ Before any `GameActionView` entity is registered or state is mutated, `GameView.
 - Client inputs arrive via `ProvideGameActionArgument` -> `GameMessageHandler.handleGameActionArgument` (resolving explicit `gameActionId` or falling back to `gameView.currentGameAction()`) -> `GameActionArgumentEvent` -> `GameEventHandler.handleGameActionArgument` -> `GameActionView.handleArgument(argumentName, value)`.
 - `handleArgument` checks via `TraceContext` (`EngineInvalidArgumentException`) that arguments are non-null, `state() == GATHERING_ARGUMENTS`, an argument is active, and `expectedArg.equals(argumentName)`. It then runs `currentArg.validate(this, value)`: returning `false` leaves state unchanged; returning `true` stores the attribute, increments `CURRENT_ARGUMENT_INDEX`, and calls `advanceStateMachine()`.
 - `advanceStateMachine()`: while arguments remain, invokes `evaluateCurrentArgument()`; once all arguments are satisfied:
-  - `GameActionType.USE` transitions directly to `GameActionState.READY` and pushes `Events.gameActionFinalize(id())`.
+  - `GameActionType.USE` transitions directly to `GameActionState.READY` and prepends `Events.gameActionFinalize(id())` via `GameEventQueue.pushFirst(...)`.
   - All other action types open a cancel window via `game().view().openCancelWindow(this)`.
 
 ### 4.4 Cancel Window, Nested Stack & Finalization
 
-- `GameView.openCancelWindow(action)` saves `PREVIOUS_GAME_WINDOW` on both `GameView` and `action`, switches to `GameWindow.CANCEL_WINDOW`, and assigns `PRIORITY_PLAYER` to the first player in the controller's `PlayerView.cancelOrder()` (`Prey -> Predator -> Grandprey -> Grandpredator`, deduplicated and excluding self).
+- `GameView.openCancelWindow(action)` saves `PREVIOUS_GAME_WINDOW` on both `GameView` and `action`, switches to `GameWindow.CANCEL_WINDOW`, and assigns `PRIORITY_PLAYER` to the first player in the controller's `PlayerView.cancelOrder()` (`Prey -> Predator -> Grandprey -> Grandpredator`, deduplicated and excluding self). If `cancelOrder()` is empty (e.g., 1-player game or last surviving player) or the controller is non-player, it calls `closeCancelWindow(action)` immediately so the action transitions to `READY` and queues finalization without stalling.
 - `PassCancelPriorityEvent` -> `GameEventHandler.handlePassCancelPriority` -> `GameView.passCancelPriority()` advances `PRIORITY_PLAYER` along the cancel order or calls `closeCancelWindow(action)`.
-- `GameView.closeCancelWindow(action)` clears `PRIORITY_PLAYER`, restores the saved previous window, sets non-`CANCELLED` actions to `READY`, and pushes `GameActionFinalizeEvent`.
+- `GameView.closeCancelWindow(action)` clears `PRIORITY_PLAYER`, restores the saved previous window, sets non-`CANCELLED` actions to `READY`, and prepends `GameActionFinalizeEvent` via `GameEventQueue.pushFirst(...)`.
 - Nested actions (such as *Sudden Reversal*) open on top of the active stack with `PARENT` pointing to the interrupted action; calling `actionView.cancelParent()` marks the parent `GameActionState.CANCELLED`.
 - `GameEventHandler.handleGameActionFinalize`:
   - `READY`: executes `actionView.definition().evaluate(game, actionView)` and transitions to `RESOLVED`.
   - `CANCELLED`: if `subject()` is an `EntityType.CARD` in `Region.AS_IS_PLAYED`, moves it to `Region.ASH_HEAP` and reconciles its controller.
-  - Removes the action via `game.removeGameAction(actionView)` (restoring `PARENT` or clearing `GAME_ACTION` and deleting the action entity/view). If the restored parent action is `CANCELLED`, immediately calls `game.view().closeCancelWindow(parent)` so the cancelled parent also finalizes and discards its `AS_IS_PLAYED` card.
+  - Removes the action via `game.removeGameAction(actionView)` (restoring `PARENT` or clearing `GAME_ACTION` and deleting the action entity/view). When the last action exits the stack (`stackEmpty == true`), pushes deduplicated `DrawToHandSizeEvent`s for players below `handSize()` (prioritizing the action's controller); otherwise, if the restored parent action is `CANCELLED`, immediately calls `game.view().closeCancelWindow(parent)` so the cancelled parent also finalizes and discards its `AS_IS_PLAYED` card.
 
 ```mermaid
 flowchart TD
@@ -199,12 +200,13 @@ flowchart TD
 
 ## 8. Current Implementation Status & Pending Components
 
-- **Verified Test Suite**: **292 unit tests** passing across 35 test classes (`mvn -o clean test`), including `GameActionArgumentTest`, `GameActionDefinitionTest`, `GameActionViewTest`, `GameWindowTest`, `StandardGameActionsTest`, `ViewAttributeEffectsTest`, `CardRequirementsTest`, `StandardCardsTest`, `GameViewTest`, `GameEventHandlerTest`, `GameMessageHandlerTest`, and `GameActionMapTest`.
+- **Verified Test Suite**: All JUnit 5 test suites passing (`mvn -o clean test`), including `GameActionArgumentTest`, `GameActionDefinitionTest`, `GameActionViewTest`, `GameWindowTest`, `StandardGameActionsTest`, `ViewAttributeEffectsTest`, `CardRequirementsTest`, `StandardCardsTest`, `GameViewTest`, `GameEventHandlerTest`, `GameEventQueueTest`, `PlayerViewTest`, `ViewTest`, `GameMessageHandlerTest`, `GameActionMapTest`, and `EngineSerializationExceptionTest`.
+- **Implemented Draw & Discard Orchestration**: `GameEventHandler.handleDrawToHandSize`, `StandardGameActions.DISCARD_CARD`, `DrawActionRole` (`STANDARD` / `REPLACEMENT`), dynamic `PlayerView.handSize()`, and post-action stack-drain refill are implemented per [draw-and-discard-design.md](draw-and-discard-design.md).
+- **Implemented Core Wiring, Ousting & Burn Events**: `GameMessageHandler.handleChooseGameAction` dispatches to `GameView.newGameAction(message)`, `GameView.openCancelWindow` closes immediately on empty `cancelOrder()`, `GameTextFormatter` resolves entity links safely via `linkResolver(game)`, `View.burn()` / `View.burn(Region)` recursively queue burn events for attached cards before their host permanent into configurable target regions (`ASH_HEAP` or `REMOVED`) processed atomically by `GameEventHandler.handleBurnPermanent`, and `GameView.oustPlayer` marks the player `OUSTED`, excludes them from `players()`, moves non-permanent cards directly to `Region.REMOVED`, and invokes `burn(Region.REMOVED)` on controlled permanents (and `burn(Region.ASH_HEAP)` on surviving players' cards attached to the ousted player).
 - **Pending / Planned Components**:
   - **Ordered Action-Chain `CardEffect` Pipeline**: `CardEffect` interface exists (`isApplicable`, `evaluate`, `apply`) but is not yet wired into `GameActionView` chains (action modifiers, reactions, stealth/intercept accumulation).
   - **Concrete Atomic `Effect` Operations**: Only the `Effect` interface extending `GameOperation` exists.
   - **Trigger Framework**: `TriggerFunction` is currently a marker interface; once implemented per [triggers-design.md](triggers-design.md), it will subsume `GameView.setPhase` refills, Step 1 unlock triggers, usage-tracker clearing, and card triggers.
   - **Possible Actions & Mandatory Rules**: Gathering playable actions across `PlayerView`, controlled permanents, and `hand()`, NRA/per-action/combat/once-per-game usage tracking, and Minion/phase-end mandatory guards are designed in [possible-actions-and-mandatory-rules-design.md](possible-actions-and-mandatory-rules-design.md).
-  - **Cleanup & Core Gaps**: Refactoring/dead-stub cleanup (`CardBuilder.with*`, `View` composition, `Title`/`Clan`, `ActionView`) and fixing verified core gaps (`handleChooseGameAction`, `handleDrawToHandSize`, `openCancelWindow` empty `cancelOrder()`, `oustPlayer` cleanup, `GameTextFormatter` link resolver, `StandardGameActions` `isActivePlayer()` + minion evaluators, `StandardDeckValidator` 60–90 library bounds) are tracked in [cleanup-and-refactoring-plan.md](cleanup-and-refactoring-plan.md).
-  - **Inbound Message & Draw Queue Handlers**: `GameMessageHandler.handleChooseGameAction` currently only traces the message (not yet wired to `GameView.newGameAction`), and `GameEventHandler.handleDrawToHandSize` throws `UnsupportedOperationException`.
+  - **Cleanup & Remaining Core Gaps**: Refactoring/dead-stub cleanup (`CardBuilder.with*`, `View` composition, `Title`/`Clan`, `ActionView`) and remaining gaps (`StandardGameActions` `isActivePlayer()` + minion evaluators, cost deduction, `StandardDeckValidator` 60–90 library bounds, crypt traits) are tracked in [cleanup-and-refactoring-plan.md](cleanup-and-refactoring-plan.md).
   - **Individual Card Evaluators**: Most library cards already define `assignable`/`usable` requirements; card-specific `evaluate(...)` effects beyond built-in standard actions, the 21 Discipline Masters, and Sudden Reversal remain incremental work.

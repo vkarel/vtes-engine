@@ -3,6 +3,7 @@ package net.vekn.vtes.effects;
 import java.util.List;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.View;
@@ -36,6 +37,16 @@ public interface GameActionDefinition {
      */
     default GameActionType type() {
         return GameActionType.ACTION;
+    }
+
+    /**
+     * Specifies how this action participates in automatic draw-to-hand-size resolution.
+     * Defaults to {@link DrawActionRole#NONE}.
+     *
+     * @return the draw action role
+     */
+    default DrawActionRole drawRole() {
+        return DrawActionRole.NONE;
     }
 
     /**

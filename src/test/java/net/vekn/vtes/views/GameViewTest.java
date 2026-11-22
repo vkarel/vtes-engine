@@ -1,6 +1,8 @@
 package net.vekn.vtes.views;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -8,9 +10,25 @@ import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.cards.CardBuilder;
+import net.vekn.vtes.cards.CardsRepository;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.GameActionDefinitionsRepository;
+import net.vekn.vtes.effects.NumericAttributeEffect;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionState;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.events.BurnPermanentEvent;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.events.GameActionFinalizeEvent;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
+import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 
@@ -304,5 +322,237 @@ class GameViewTest {
 
         assertThatThrownBy(() -> gameView.closeCancelWindow(null))
                 .isInstanceOf(EngineInvalidArgumentException.class);
+    }
+
+    @Test
+    void shouldCloseCancelWindowImmediatelyWhenCancelOrderIsEmpty() {
+        UUID singleGameId = UUID.randomUUID();
+        Entity singleGameEntity = EntityUtils.createTestGame(singleGameId);
+        Entity aliceEntity = EntityUtils.player("Alice", singleGameId);
+        Entity vampEntity = EntityUtils.card("200001", Region.READY, aliceEntity.id());
+
+        Environment singleEnv = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .build();
+
+        Game singleGame = new Game.Builder()
+                .environment(singleEnv)
+                .id(singleGameId)
+                .entity(singleGameEntity)
+                .entity(aliceEntity)
+                .entity(vampEntity)
+                .build();
+
+        GameView singleView = singleGame.view();
+        singleView.setActivePlayer(aliceEntity.id());
+        singleView.setPhase(Phase.MINION);
+        singleView.setWindow(GameWindow.MINION_PHASE_ACTION);
+
+        GameActionView actionView = singleView.newGameAction(ChooseGameAction.builder()
+                .gameId(singleGameId)
+                .playerId(aliceEntity.id())
+                .actionId(StandardGameActions.BLEED)
+                .subjectId(vampEntity.id())
+                .build());
+
+        assertThat(singleView.currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
+        assertThat(singleView.priorityPlayerId()).isEmpty();
+        assertThat(actionView.state()).isEqualTo(GameActionState.READY);
+        assertThat(singleGame.queue().peek())
+                .isInstanceOf(GameActionFinalizeEvent.class)
+                .isEqualTo(Events.gameActionFinalize(actionView.id()));
+    }
+
+    @Test
+    void shouldOustPlayerCleanUpControlledEntitiesAttachmentsActionsAndDraws() {
+        GameActionDefinition playerBonus = GameActionDefinitionBuilder.create("player_bonus")
+                .name("Player Bonus")
+                .use()
+                .assignable(subject -> subject != null && subject.type() == EntityType.PLAYER)
+                .build();
+        Card auraCard = CardBuilder.create("900020")
+                .name("Ousted Aura")
+                .type("Master")
+                .attributeEffect(NumericAttributeEffect.delta(Attributes.CAPACITY, 2, "+2 cap"))
+                .build();
+        Card tableMaster = CardBuilder.create("900021")
+                .name("Ousted Table Master")
+                .type("Master")
+                .providedGameAction("player_bonus")
+                .build();
+
+        Card baseCards = StandardCards.create().byId("200001"); // Aabbt Kindred (capacity 4)
+        Card otherCard = StandardCards.create().byId("100001");
+        Map<String, Card> customCards = new HashMap<>();
+        customCards.put("200001", baseCards);
+        customCards.put("100001", otherCard);
+        customCards.put("900020", auraCard);
+        customCards.put("900021", tableMaster);
+
+        Environment customEnv = Environment.builder()
+                .cards(new CardsRepository(customCards))
+                .views(Views.instance())
+                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(
+                        StandardGameActions.drawCard(),
+                        StandardGameActions.discardCard(),
+                        playerBonus)))
+                .build();
+
+        UUID gId = UUID.randomUUID();
+        Entity gEntity = EntityUtils.createTestGame(gId);
+        Entity p1E = EntityUtils.player("Alice", gId);
+        Entity p2E = EntityUtils.player("Bob", gId);
+        Entity p3E = EntityUtils.player("Charlie", gId);
+
+        Entity oustedVampE = EntityUtils.card("200001", Region.READY, p2E.id());
+        Entity survivorVampE = EntityUtils.card("200001", Region.READY, p1E.id());
+        Entity oustedAuraE = EntityUtils.card("900020", Region.IN_PLAY, p2E.id());
+        Entity survivorAttachE = EntityUtils.card("100001", Region.IN_PLAY, p1E.id());
+        Entity bobAttachOnVampE = EntityUtils.card("100001", Region.IN_PLAY, p2E.id());
+        Entity oustedProvidedMasterE = EntityUtils.card("900021", Region.IN_PLAY, p2E.id());
+        Entity oustedHandE = Entity.builder().type(EntityType.CARD).attribute(Attributes.CARD_ID, "100001")
+                .attribute(Attributes.REGION, Region.HAND).attribute(Attributes.OWNER, p2E.id())
+                .attribute(Attributes.CONTROLLER, p2E.id()).attribute(Attributes.INDEX, 0).build();
+        Entity oustedLibE = Entity.builder().type(EntityType.CARD).attribute(Attributes.CARD_ID, "100001")
+                .attribute(Attributes.REGION, Region.LIBRARY).attribute(Attributes.OWNER, p2E.id())
+                .attribute(Attributes.CONTROLLER, p2E.id()).attribute(Attributes.INDEX, 0).build();
+        Entity oustedCryptE = Entity.builder().type(EntityType.CARD).attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.CRYPT).attribute(Attributes.OWNER, p2E.id())
+                .attribute(Attributes.CONTROLLER, p2E.id()).attribute(Attributes.INDEX, 0).build();
+        Entity oustedUncontrolledE = Entity.builder().type(EntityType.CARD).attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.UNCONTROLLED).attribute(Attributes.OWNER, p2E.id())
+                .attribute(Attributes.CONTROLLER, p2E.id()).attribute(Attributes.INDEX, 0).build();
+        Entity oustedAshE = Entity.builder().type(EntityType.CARD).attribute(Attributes.CARD_ID, "100001")
+                .attribute(Attributes.REGION, Region.ASH_HEAP).attribute(Attributes.OWNER, p2E.id())
+                .attribute(Attributes.CONTROLLER, p2E.id()).attribute(Attributes.INDEX, 0).build();
+        Entity oustedContestedE = EntityUtils.card("200001", Region.CONTESTED, p2E.id());
+
+        Game customGame = new Game.Builder()
+                .environment(customEnv)
+                .id(gId)
+                .entity(gEntity)
+                .entity(p1E)
+                .entity(p2E)
+                .entity(p3E)
+                .entity(oustedVampE)
+                .entity(survivorVampE)
+                .entity(oustedAuraE)
+                .entity(survivorAttachE)
+                .entity(bobAttachOnVampE)
+                .entity(oustedProvidedMasterE)
+                .entity(oustedHandE)
+                .entity(oustedLibE)
+                .entity(oustedCryptE)
+                .entity(oustedUncontrolledE)
+                .entity(oustedAshE)
+                .entity(oustedContestedE)
+                .build();
+
+        GameView customGameView = customGame.view();
+        customGame.reconcile();
+        PlayerView alice = customGame.getView(p1E.id(), PlayerView.class);
+        PlayerView bob = customGame.getView(p2E.id(), PlayerView.class);
+        PlayerView charlie = customGame.getView(p3E.id(), PlayerView.class);
+        alice.set(Attributes.PREY, bob.id());
+        alice.set(Attributes.PREDATOR, charlie.id());
+        bob.set(Attributes.PREY, charlie.id());
+        bob.set(Attributes.PREDATOR, alice.id());
+        charlie.set(Attributes.PREY, alice.id());
+        charlie.set(Attributes.PREDATOR, bob.id());
+        customGameView.setActivePlayer(alice.id());
+
+        CardView oustedVamp = customGame.getView(oustedVampE.id(), CardView.class);
+        CardView survivorVamp = customGame.getView(survivorVampE.id(), CardView.class);
+        CardView oustedAura = customGame.getView(oustedAuraE.id(), CardView.class);
+        CardView survivorAttach = customGame.getView(survivorAttachE.id(), CardView.class);
+        CardView bobAttachOnVamp = customGame.getView(bobAttachOnVampE.id(), CardView.class);
+
+        survivorVamp.attachView(oustedAura);
+        oustedVamp.attachView(survivorAttach);
+        oustedVamp.attachView(bobAttachOnVamp);
+        assertThat(survivorVamp.capacity()).isEqualTo(6);
+        assertThat(alice.gameActions()).extracting(GameActionDefinition::id).contains("player_bonus");
+
+        // Oust Bob (predator = Alice, prey = Charlie)
+        customGameView.oustPlayer(bob);
+
+        assertThat(bob.isOusted()).isTrue();
+        assertThat(bob.optionalId(Attributes.PREDATOR)).isEmpty();
+        assertThat(bob.optionalId(Attributes.PREY)).isEmpty();
+        assertThat(alice.victoryPoints()).isEqualTo(1);
+
+        // Ousting an already ousted player fails cleanly
+        assertThatThrownBy(() -> customGameView.oustPlayer(bob))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("already ousted");
+
+        // Active players list excludes Bob both immediately and after reconcile
+        assertThat(customGameView.players()).containsExactlyInAnyOrder(alice, charlie);
+        customGame.reconcile();
+        assertThat(customGameView.players()).containsExactlyInAnyOrder(alice, charlie);
+
+        // Non-permanent zones (HAND, LIBRARY, CRYPT, UNCONTROLLED, ASH_HEAP) moved immediately to REMOVED
+        for (Entity e : List.of(oustedHandE, oustedLibE, oustedCryptE, oustedUncontrolledE, oustedAshE)) {
+            assertThat(customGame.getView(e.id()).region()).isEqualTo(Region.REMOVED);
+        }
+        assertThat(bob.hand()).isEmpty();
+        assertThat(bob.library()).isEmpty();
+        assertThat(bob.crypt()).isEmpty();
+        assertThat(bob.uncontrolled()).isEmpty();
+        assertThat(bob.ashHeap()).isEmpty();
+
+        // Controlled permanents go through async burn -> REMOVED, with attachments queued ahead of host
+        List<BurnPermanentEvent> queuedBurns = customGame.queue().stream()
+                .filter(BurnPermanentEvent.class::isInstance)
+                .map(BurnPermanentEvent.class::cast)
+                .toList();
+        assertThat(queuedBurns).containsExactlyInAnyOrder(
+                Events.burnPermanent(oustedVampE.id(), Region.REMOVED),
+                Events.burnPermanent(oustedAuraE.id(), Region.REMOVED),
+                Events.burnPermanent(bobAttachOnVampE.id(), Region.REMOVED),
+                Events.burnPermanent(survivorAttachE.id(), Region.ASH_HEAP),
+                Events.burnPermanent(oustedProvidedMasterE.id(), Region.REMOVED),
+                Events.burnPermanent(oustedContestedE.id(), Region.REMOVED));
+        assertThat(queuedBurns.indexOf(Events.burnPermanent(bobAttachOnVampE.id(), Region.REMOVED)))
+                .isLessThan(queuedBurns.indexOf(Events.burnPermanent(oustedVampE.id(), Region.REMOVED)));
+        assertThat(queuedBurns.indexOf(Events.burnPermanent(survivorAttachE.id(), Region.ASH_HEAP)))
+                .isLessThan(queuedBurns.indexOf(Events.burnPermanent(oustedVampE.id(), Region.REMOVED)));
+
+        // Process queued BurnPermanentEvents: attachments always finish burning before host permanent
+        while (customGame.handleEvent()) {
+            if (oustedVamp.region() == Region.REMOVED) {
+                assertThat(survivorAttach.region()).isEqualTo(Region.ASH_HEAP);
+                assertThat(bobAttachOnVamp.region()).isEqualTo(Region.REMOVED);
+            }
+        }
+
+        // All permanents controlled by Bob are now REMOVED
+        for (Entity e : List.of(oustedVampE, oustedAuraE, bobAttachOnVampE, oustedProvidedMasterE, oustedContestedE)) {
+            assertThat(customGame.getView(e.id()).region()).isEqualTo(Region.REMOVED);
+        }
+
+        // Bob's aura detached from Alice's vampire, reverting capacity 6 -> 4
+        assertThat(survivorVamp.attachedViews()).isEmpty();
+        assertThat(oustedAura.attachedToId()).isEmpty();
+        assertThat(survivorVamp.capacity()).isEqualTo(4);
+
+        // Alice's card attached to Bob's burned vampire moved to Alice's ash heap with valid index
+        assertThat(survivorAttach.attachedToId()).isEmpty();
+        assertThat(survivorAttach.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(survivorAttach.index()).isZero();
+        assertThat(alice.ashHeap()).containsExactly(survivorAttach);
+
+        // Provided action revoked from surviving players and ousted player
+        assertThat(alice.gameActions()).extracting(GameActionDefinition::id).doesNotContain("player_bonus");
+        assertThat(bob.gameActions()).extracting(GameActionDefinition::id).doesNotContain("player_bonus");
+
+        // DrawToHandSizeEvent is a no-op for an ousted player
+        bob.set(Attributes.HAND_SIZE, 7);
+        customGame.queue().push(Events.drawToHandsize(bob.id()));
+        while (customGame.handleEvent()) {
+            // drain
+        }
+        assertThat(bob.hand()).isEmpty();
     }
 }
