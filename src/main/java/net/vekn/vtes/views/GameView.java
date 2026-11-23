@@ -191,13 +191,20 @@ public class GameView extends View {
      *
      * @param message the action selection message, must not be null
      * @return the created game action view
-     * @throws EngineInvalidArgumentException if {@code message} is null, the action is not assignable/usable,
-     *                                        a hand-card subject or provider is not controlled by {@code message.playerId()},
-     *                                        or a new {@link GameActionType#ACTION} is initiated while another minion
+     * @throws EngineInvalidArgumentException if {@code message} is null, the action
+     *                                        is not assignable/usable,
+     *                                        a hand-card subject or provider is not
+     *                                        controlled by
+     *                                        {@code message.playerId()},
+     *                                        or a new {@link GameActionType#ACTION}
+     *                                        is initiated while another minion
      *                                        action is already active
-     * @throws EngineNoSuchElementException   if {@code actionId} is missing or not registered, or if
-     *                                        {@code message.playerId()}, {@code message.subjectId()}, or
-     *                                        {@code message.providerId()} does not exist
+     * @throws EngineNoSuchElementException   if {@code actionId} is missing or not
+     *                                        registered, or if
+     *                                        {@code message.playerId()},
+     *                                        {@code message.subjectId()}, or
+     *                                        {@code message.providerId()} does not
+     *                                        exist
      */
     public GameActionView newGameAction(ChooseGameAction message) {
         TraceContext context = TraceContext.of(this, "newGameAction")
@@ -310,7 +317,8 @@ public class GameView extends View {
     }
 
     /**
-     * Resolves and returns the currently ongoing minion {@link ActionView}, safely returning
+     * Resolves and returns the currently ongoing minion {@link ActionView}, safely
+     * returning
      * empty if absent or if the underlying entity has already been removed.
      *
      * @return optional current action view
@@ -363,9 +371,12 @@ public class GameView extends View {
 
     /**
      * Opens a cancel window for the specified game action, saving the previous game
-     * window and awarding initial priority according to the controller's cancel order.
-     * If no other player exists in the cancel order (or controller is not a player),
-     * closes the cancel window immediately so the action proceeds directly to finalization.
+     * window and awarding initial priority according to the controller's cancel
+     * order.
+     * If no other player exists in the cancel order (or controller is not a
+     * player),
+     * closes the cancel window immediately so the action proceeds directly to
+     * finalization.
      *
      * @param action the game action being played, must not be null
      * @throws EngineInvalidArgumentException if {@code action} is null
@@ -454,7 +465,8 @@ public class GameView extends View {
     }
 
     /**
-     * Queries and returns all active (non-ousted) player views currently registered in the game.
+     * Queries and returns all active (non-ousted) player views currently registered
+     * in the game.
      *
      * @return list of active player views
      */
@@ -499,15 +511,22 @@ public class GameView extends View {
     }
 
     /**
-     * Ousts a player from the game, marking them ousted, rewiring the predator/prey circle,
-     * moving non-permanent controlled cards directly to {@link Region#REMOVED}, calling
-     * {@link View#burn(Region)} with {@link Region#REMOVED} on every permanent they control
-     * (and with {@link Region#ASH_HEAP} on surviving players' cards attached directly to the
-     * ousted player), excluding them from active players, and awarding victory points to
+     * Ousts a player from the game, marking them ousted, rewiring the predator/prey
+     * circle,
+     * moving non-permanent controlled cards directly to {@link Region#REMOVED},
+     * calling
+     * {@link View#burn(Region)} with {@link Region#REMOVED} on every permanent they
+     * control
+     * (and with {@link Region#ASH_HEAP} on surviving players' cards attached
+     * directly to the
+     * ousted player), excluding them from active players, and awarding victory
+     * points to
      * their predator.
      *
-     * @param player the player view being ousted, must not be null or already ousted
-     * @throws EngineInvalidArgumentException if {@code player} is null or already ousted
+     * @param player the player view being ousted, must not be null or already
+     *               ousted
+     * @throws EngineInvalidArgumentException if {@code player} is null or already
+     *                                        ousted
      */
     public void oustPlayer(PlayerView player) {
         TraceContext context = TraceContext.of(this, "oustPlayer")
