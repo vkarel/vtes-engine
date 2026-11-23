@@ -371,8 +371,8 @@ public class GameView extends View {
 
     /**
      * Opens a cancel window for the specified game action, saving the previous game
-     * window and awarding initial priority according to the controller's cancel
-     * order.
+     * window (and any interrupted parent cancel window's priority player) and
+     * awarding initial priority according to the controller's cancel order.
      * If no other player exists in the cancel order (or controller is not a
      * player),
      * closes the cancel window immediately so the action proceeds directly to
@@ -385,6 +385,9 @@ public class GameView extends View {
         TraceContext.of(this, "openCancelWindow")
                 .argument("action", action)
                 .requireNonNull(action, "GameActionView is null");
+        if (currentWindow() == GameWindow.CANCEL_WINDOW && action.parent() != null) {
+            priorityPlayerId().ifPresent(id -> action.parent().set(Attributes.PRIORITY_PLAYER, id));
+        }
         set(Attributes.GAME_ACTION, action.id());
         set(Attributes.PREVIOUS_GAME_WINDOW, currentWindow());
         action.set(Attributes.PREVIOUS_GAME_WINDOW, currentWindow());

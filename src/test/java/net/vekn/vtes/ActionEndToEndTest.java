@@ -111,7 +111,7 @@ class ActionEndToEndTest {
                         .reaction()
                         .usable(allOf(
                                 isVampire(),
-                                inActionState(ActionState.SELECT_BLOCKERS),
+                                inActionState(ActionState.BLOCKS_DECLINED),
                                 isBleedAction(),
                                 isDirectedAtController()))
                         .argumentValidator(Attributes.TARGET_PLAYER, (av, val) -> {
@@ -363,6 +363,20 @@ class ActionEndToEndTest {
         drainQueue(f.game());
     }
 
+    private static void passBlocksDeclined(
+            Game game,
+            UUID aliceId,
+            UUID aliceExtId,
+            UUID defenderId,
+            UUID defenderExtId) {
+        game.input().receive(aliceExtId, PassActionImpulse.builder()
+                .gameId(game.id()).playerId(aliceId).build());
+        drainQueue(game);
+        game.input().receive(defenderExtId, PassActionImpulse.builder()
+                .gameId(game.id()).playerId(defenderId).build());
+        drainQueue(game);
+    }
+
     private static void drainQueueUntilCancelWindow(Game game) {
         while (game.handleEvent() && game.view().currentWindow() != GameWindow.CANCEL_WINDOW) {
             // advance argument event until cancel window opens
@@ -428,7 +442,27 @@ class ActionEndToEndTest {
         assertThat(reloadedAction.bleedAmount()).isEqualTo(3);
         assertThat(m1Def.isUsable(reloaded, rActor)).isFalse();
 
-        // 4. Alice passes impulse -> Bob's unlocked B1 plays Deflection targeting Charles
+        // 4. Alice passes impulse -> Deflection is NOT usable yet in SELECT_BLOCKERS; Bob declines blocks ->
+        // BLOCKS_DECLINED opens -> Alice passes impulse -> Bob's unlocked B1 plays Deflection targeting Charles
+        reloaded.input().receive(f.aliceExtId(), PassActionImpulse.builder()
+                .gameId(reloaded.id())
+                .playerId(rAlice.id())
+                .build());
+        drainQueue(reloaded);
+        assertThat(reloadedAction.impulsePlayerId()).contains(rBob.id());
+        assertThat(reloaded.view().currentWindow()).isEqualTo(GameWindow.REACTION_WINDOW);
+        GameActionDefinition deflectDef = f.env().gameActionDefinitions().byId("990302");
+        assertThat(deflectDef.isUsable(reloaded, reloaded.getView(f.bobBlocker1().id()))).isFalse();
+
+        reloaded.input().receive(f.bobExtId(), DeclineBlocks.builder()
+                .gameId(reloaded.id())
+                .playerId(rBob.id())
+                .build());
+        drainQueue(reloaded);
+        assertThat(reloadedAction.state()).isEqualTo(ActionState.BLOCKS_DECLINED);
+        assertThat(reloadedAction.impulsePlayerId()).contains(rAlice.id());
+        assertThat(reloaded.view().currentWindow()).isEqualTo(GameWindow.ACTION_DECLARATION);
+
         reloaded.input().receive(f.aliceExtId(), PassActionImpulse.builder()
                 .gameId(reloaded.id())
                 .playerId(rAlice.id())
@@ -463,7 +497,7 @@ class ActionEndToEndTest {
         assertThat(reloadedAction.impulsePlayerId()).contains(rAlice.id());
         assertThat(reloaded.view().currentWindow()).isEqualTo(GameWindow.ACTION_DECLARATION);
 
-        // 5. Alice & Charles both pass -> ResolveActionEvent drains 4 pool -> Charles is ousted, Bob gains 1 VP
+        // 5. Alice & Charles pass in SELECT_BLOCKERS -> BLOCKS_DECLINED -> Alice & Charles pass again -> ResolveActionEvent drains 4 pool -> Charles is ousted, Bob gains 1 VP
         reloaded.input().receive(f.aliceExtId(), PassActionImpulse.builder()
                 .gameId(reloaded.id())
                 .playerId(rAlice.id())
@@ -474,6 +508,9 @@ class ActionEndToEndTest {
                 .playerId(rCharles.id())
                 .build());
         drainQueue(reloaded);
+        assertThat(reloadedAction.state()).isEqualTo(ActionState.BLOCKS_DECLINED);
+
+        passBlocksDeclined(reloaded, rAlice.id(), f.aliceExtId(), rCharles.id(), f.charlesExtId());
 
         assertThat(rCharles.isOusted()).isTrue();
         assertThat(rBob.pool()).isEqualTo(10);
@@ -770,6 +807,7 @@ class ActionEndToEndTest {
         f.game().input().receive(f.charlesExtId(), DeclineBlocks.builder()
                 .gameId(f.game().id()).playerId(f.charles().id()).build());
         drainQueue(f.game());
+        passBlocksDeclined(f.game(), f.alice().id(), f.aliceExtId(), f.charles().id(), f.charlesExtId());
 
         assertThat(f.actor().optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
 
@@ -813,6 +851,7 @@ class ActionEndToEndTest {
         f.game().input().receive(f.charlesExtId(), DeclineBlocks.builder()
                 .gameId(f.game().id()).playerId(f.charles().id()).build());
         drainQueue(f.game());
+        passBlocksDeclined(f.game(), f.alice().id(), f.aliceExtId(), f.charles().id(), f.charlesExtId());
 
         assertThat(f.game().getView(ownTorporE.id()).region()).isEqualTo(Region.READY);
 
@@ -845,6 +884,7 @@ class ActionEndToEndTest {
         f.game().input().receive(f.bobExtId(), DeclineBlocks.builder()
                 .gameId(f.game().id()).playerId(f.bob().id()).build());
         drainQueue(f.game());
+        passBlocksDeclined(f.game(), f.alice().id(), f.aliceExtId(), f.bob().id(), f.bobExtId());
 
         assertThat(f.actor().optionalInteger(Attributes.BLOOD, 0)).isEqualTo(6); // 4 + 2 drained from victim
         assertThat(f.game().getView(equipE.id()).region()).isEqualTo(Region.ASH_HEAP);

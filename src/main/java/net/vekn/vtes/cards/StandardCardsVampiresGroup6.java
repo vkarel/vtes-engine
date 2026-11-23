@@ -53,7 +53,8 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.SABBAT)
                 .title(Title.CARDINAL)
                 .disciplines("ANI DOM FOR POT PRE")
-                .path("Power and the Inner Voice"));
+                .path("Power and the Inner Voice")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201734")
                 .name("Abderrahim, Death's Hand (G6)")
@@ -63,7 +64,8 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.SABBAT)
                 .disciplines("tha AUS DOM OBL POT")
-                .path("Death and the Soul"));
+                .path("Death and the Soul")
+                .strength(2));
 
         add(cards, CardBuilder.create("200007")
                 .name("Abid bin Haji, Scholar of Mirrors (G6)")
@@ -151,7 +153,8 @@ final class StandardCardsVampiresGroup6 {
                 .title(Title.ARCHBISHOP)
                 .city("Gdansk")
                 .disciplines("for pot AUS OBF PRE PRO")
-                .path("Cathari"));
+                .path("Cathari")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201708")
                 .name("Aintzane Arriaga (G6)")
@@ -329,7 +332,8 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.SABBAT)
                 .title(Title.BISHOP)
                 .disciplines("dom ANI PRO THA")
-                .path("Caine"));
+                .path("Caine")
+                .strength(2));
 
         add(cards, CardBuilder.create("200119")
                 .name("Anu Diptinatpa (G6)")
@@ -376,7 +380,8 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_1)
-                .disciplines("DAI OBF PRE"));
+                .disciplines("DAI OBF PRE")
+                .infernal());
 
         add(cards, CardBuilder.create("201655")
                 .name("Arjun Shah (G6)")
@@ -405,7 +410,8 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.SABBAT)
                 .title(Title.CARDINAL)
                 .disciplines("AUS DOM FOR OBL THA")
-                .path("Death and the Soul"));
+                .path("Death and the Soul")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201578")
                 .name("Asmin Kobane (G6)")
@@ -616,7 +622,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(10)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("dom pre AUS FOR NEC OBF"));
+                .disciplines("dom pre AUS FOR NEC OBF")
+                .stealth(1));
 
         add(cards, CardBuilder.create("200241")
                 .name("Cao Nguyen (G6)")
@@ -647,7 +654,8 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Buenos Aires")
-                .disciplines("for AUS CEL PRE"));
+                .disciplines("for AUS CEL PRE")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201626")
                 .name("Cedrick Calhoun (G6)")
@@ -693,7 +701,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("CEL POT PRE"));
+                .disciplines("CEL POT PRE")
+                .strength(2));
 
         add(cards, CardBuilder.create("201669")
                 .name("Clara Hjortsh\u00f8j (G6)")
@@ -743,7 +752,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(10)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("NEC OBF PRE SER THA"));
+                .disciplines("NEC OBF PRE SER THA")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201745")
                 .name("Crossbreaker (G6)")
@@ -880,7 +890,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(4)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("for san vic"));
+                .disciplines("for san vic")
+                .sterile());
 
         add(cards, CardBuilder.create("200371")
                 .name("Dovey Ebfwe (G6)")
@@ -889,7 +900,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("ani for PRE SPI"));
+                .disciplines("ani for PRE SPI")
+                .blackHand()
+                .sterile());
 
         add(cards, CardBuilder.create("200382")
                 .name("Dr. Oliver Genet (G6)")
@@ -927,7 +940,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(8)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("pro DOM OBL POT"));
+                .disciplines("pro DOM OBL POT")
+                .strength(2));
 
         add(cards, CardBuilder.create("201749")
                 .name("El Monse\u00f1or (G6)")
@@ -996,7 +1010,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(8)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("cel obf POT PRE PRO"));
+                .disciplines("cel obf POT PRE PRO")
+                .strength(2));
 
         add(cards, CardBuilder.create("201616")
                 .name("Fiorenza Savona (G6)")
@@ -1046,7 +1061,8 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Paris")
-                .disciplines("ani obf pot AUS CEL PRE"));
+                .disciplines("ani obf pot AUS CEL PRE")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201752")
                 .name("Frau Sch\u00e4del (G6)")
@@ -1065,7 +1081,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(5)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("for SAN VIC"));
+                .disciplines("for SAN VIC")
+                .sterile());
 
         add(cards, CardBuilder.create("201527")
                 .name("Gabriel Tremblay (G6)")
@@ -1074,7 +1091,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(4)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("aus pot pro"));
+                .disciplines("aus pot pro")
+                .stealth(-1));
 
         add(cards, CardBuilder.create("201718")
                 .name("Gebeyehu Abdu (G6)")
@@ -1181,7 +1199,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(10)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("for AUS DOM PRE THA"));
+                .disciplines("for AUS DOM PRE THA")
+                .bleed(3));
 
         add(cards, CardBuilder.create("200541")
                 .name("Grotesque (G6)")
@@ -1190,7 +1209,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(3)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("for pot vis"));
+                .disciplines("for pot vis")
+                .nonUnique());
 
         add(cards, CardBuilder.create("201642")
                 .name("Gwenllian Arwyn (G6)")
@@ -1199,7 +1219,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(9)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("ani dom for CEL POT PRE"));
+                .disciplines("ani dom for CEL POT PRE")
+                .strength(2));
 
         add(cards, CardBuilder.create("200563")
                 .name("Handsome Dan (G6)")
@@ -1254,7 +1275,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(4)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("cel obf pre spi"));
+                .disciplines("cel obf pre spi")
+                .sterile());
 
         add(cards, CardBuilder.create("201591")
                 .name("Hesha Ruhadze (G6)")
@@ -1320,7 +1342,8 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.SABBAT)
                 .disciplines("obf tha AUS FOR OBL")
-                .path("Death and the Soul"));
+                .path("Death and the Soul")
+                .bleed(2));
 
         add(cards, CardBuilder.create("200615")
                 .name("Iago Castille (G6)")
@@ -1329,7 +1352,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(8)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("ANI CHI FOR OBT"));
+                .disciplines("ANI CHI FOR OBT")
+                .intercept(1));
 
         add(cards, CardBuilder.create("200630")
                 .name("Imanna (G6)")
@@ -1380,7 +1404,8 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("pre AUS DOM OBF"));
+                .disciplines("pre AUS DOM OBF")
+                .bleed(2));
     }
 
     private static void registerPart3(Map<String, Card> cards) {
@@ -1460,7 +1485,8 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.SABBAT)
                 .title(Title.BISHOP)
                 .disciplines("obf pot ANI CEL THA")
-                .path("Caine"));
+                .path("Caine")
+                .strength(2));
 
         add(cards, CardBuilder.create("201713")
                 .name("Kamaluddin (G6)")
@@ -1479,7 +1505,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(5)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("ani for PRO"));
+                .disciplines("ani for PRO")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201621")
                 .name("Karl Schrekt (G6)")
@@ -1489,7 +1516,8 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.CAMARILLA)
                 .title(Title.VOTES_2)
-                .disciplines("AUS DOM FOR PRE THA"));
+                .disciplines("AUS DOM FOR PRE THA")
+                .intercept(1));
 
         add(cards, CardBuilder.create("200756")
                 .name("Karmenita Yoryari (G6)")
@@ -1510,7 +1538,8 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.CAMARILLA)
                 .title(Title.JUSTICAR)
-                .disciplines("aus pot CEL OBF THA"));
+                .disciplines("aus pot CEL OBF THA")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201604")
                 .name("Kassandra Tassaki (G6)")
@@ -1569,7 +1598,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(8)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("AUS FOR NEC POT"));
+                .disciplines("AUS FOR NEC POT")
+                .strength(3));
 
         add(cards, CardBuilder.create("201574")
                 .name("Kuy\u00e9n (G6)")
@@ -1666,7 +1696,8 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("obf pot pre ANI"));
+                .disciplines("obf pot pre ANI")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201526")
                 .name("Leumeah (G6)")
@@ -1782,7 +1813,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(9)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("FOR NEC OBF THN"));
+                .disciplines("FOR NEC OBF THN")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201600")
                 .name("Marcel (G6)")
@@ -1800,7 +1832,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(9)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("dom ANI AUS FOR OBL"));
+                .disciplines("dom ANI AUS FOR OBL")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201677")
                 .name("Marialena (G6)")
@@ -1867,7 +1900,8 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.ANARCH)
                 .title(Title.BARON)
                 .city("Belo Horizonte")
-                .disciplines("pro ANI FOR"));
+                .disciplines("pro ANI FOR")
+                .strength(2));
 
         add(cards, CardBuilder.create("201558")
                 .name("Massimo Falconi (G6)")
@@ -1986,7 +2020,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(11)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("DOM FOR POT PRE THA"));
+                .disciplines("DOM FOR POT PRE THA")
+                .bleed(3)
+                .strength(2));
 
         add(cards, CardBuilder.create("201561")
                 .name("Mkhokheli (G6)")
@@ -2015,7 +2051,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("ani AUS FOR OBL"));
+                .disciplines("ani AUS FOR OBL")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201028")
                 .name("Myrna Goldman (G6)")
@@ -2024,7 +2061,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(9)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("ANI DOM MYT OBT"));
+                .disciplines("ANI DOM MYT OBT")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201784")
                 .name("M\u00e1ddji, Mistress of Szlachtas (G6)")
@@ -2052,7 +2090,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(10)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("for pre AUS OBE OBF VAL"));
+                .disciplines("for pre AUS OBE OBF VAL")
+                .bleed(2));
     }
 
     private static void registerPart4(Map<String, Card> cards) {
@@ -2146,7 +2185,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(8)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("for OBF PRE PRO"));
+                .disciplines("for OBF PRE PRO")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201069")
                 .name("Nuriel (G6)")
@@ -2212,7 +2252,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(8)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("cel pot ANI OBF"));
+                .disciplines("cel pot ANI OBF")
+                .stealth(1));
 
         add(cards, CardBuilder.create("201767")
                 .name("Osvaldo K\u00fchnemann (G6)")
@@ -2289,7 +2330,8 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("London")
-                .disciplines("aus obf DOM FOR PRE"));
+                .disciplines("aus obf DOM FOR PRE")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201660")
                 .name("Ragnar Nordstrom (G6)")
@@ -2358,7 +2400,8 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("pre DOM OBL POT"));
+                .disciplines("pre DOM OBL POT")
+                .intercept(1));
 
         add(cards, CardBuilder.create("201732")
                 .name("Roger de Camden (G6)")
@@ -2605,7 +2648,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(9)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("aus vic ANI PRE PRO SPI"));
+                .disciplines("aus vic ANI PRE PRO SPI")
+                .sterile());
 
         add(cards, CardBuilder.create("201571")
                 .name("Tamoszius (G6)")
@@ -2624,7 +2668,8 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.CAMARILLA)
                 .title(Title.VOTES_2)
-                .disciplines("AUS CEL FOR PRE THA"));
+                .disciplines("AUS CEL FOR PRE THA")
+                .strength(2));
 
         add(cards, CardBuilder.create("201545")
                 .name("The Dowager (G6)")
@@ -2652,7 +2697,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(3)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("dai obf pre"));
+                .disciplines("dai obf pre")
+                .infernal()
+                .nonUnique());
 
         add(cards, CardBuilder.create("201411")
                 .name("The unnamed (G6)")
@@ -2661,7 +2708,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(10)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("CEL DAI OBF PRE PRO"));
+                .disciplines("CEL DAI OBF PRE PRO")
+                .infernal());
 
         add(cards, CardBuilder.create("201613")
                 .name("Theo Bell (G6)")
@@ -2670,7 +2718,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(8)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("aus dom CEL POT PRE"));
+                .disciplines("aus dom CEL POT PRE")
+                .strength(2));
 
         add(cards, CardBuilder.create("201728")
                 .name("Tommaso Sforza (G6)")
@@ -2697,7 +2746,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(9)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus cel pot DOM FOR PRE"));
+                .disciplines("aus cel pot DOM FOR PRE")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201614")
                 .name("Valeriya Zinovieva (G6)")
@@ -2708,7 +2758,8 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.ANARCH)
                 .title(Title.BARON)
                 .city("Moscow")
-                .disciplines("cel pre pro POT"));
+                .disciplines("cel pre pro POT")
+                .strength(2));
 
         add(cards, CardBuilder.create("201433")
                 .name("Veejay Vinod (G6)")
@@ -2740,7 +2791,8 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.SABBAT)
                 .title(Title.PRISCUS)
-                .disciplines("ANI CHI FOR PRE THA"));
+                .disciplines("ANI CHI FOR PRE THA")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201453")
                 .name("Viri (G6)")
@@ -2749,7 +2801,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(3)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("san vic"));
+                .disciplines("san vic")
+                .sterile());
 
         add(cards, CardBuilder.create("201615")
                 .name("Vivian VI (G6)")
@@ -2828,7 +2881,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("ani dai pro OBF PRE"));
+                .disciplines("ani dai pro OBF PRE")
+                .infernal());
 
         add(cards, CardBuilder.create("201778")
                 .name("Ximena (G6)")
@@ -2878,7 +2932,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(3)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("san vic"));
+                .disciplines("san vic")
+                .sterile());
 
         add(cards, CardBuilder.create("200021")
                 .name("\u00c1gi (G6)")
@@ -2887,7 +2942,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(6)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("FOR SAN VIC"));
+                .disciplines("FOR SAN VIC")
+                .sterile());
 
         add(cards, CardBuilder.create("201665")
                 .name("\u00c1ngel Guerrero (G6)")
@@ -3053,7 +3109,8 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Juiz de Fora")
-                .disciplines("CEL POT"));
+                .disciplines("CEL POT")
+                .strength(2));
 
         add(cards, CardBuilder.create("201817")
                 .name("Tereza Rossi (G6)")
@@ -3066,7 +3123,8 @@ final class StandardCardsVampiresGroup6 {
                 .city("Curitiba")
                 .path("Power and the Inner Voice")
                 .disciplines("for DOM POT PRE")
-                .path("Power and the Inner Voice"));
+                .path("Power and the Inner Voice")
+                .strength(2));
 
         add(cards, CardBuilder.create("201818")
                 .name("Tharmas (G6)")
@@ -3094,7 +3152,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("aus ANI DOM PRO"));
+                .disciplines("aus ANI DOM PRO")
+                .strength(2));
     }
 
     private static void add(Map<String, Card> cards, CardBuilder builder) {

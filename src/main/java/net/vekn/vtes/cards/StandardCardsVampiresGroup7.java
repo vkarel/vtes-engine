@@ -83,7 +83,8 @@ final class StandardCardsVampiresGroup7 {
                 .group(7)
                 .sect(Sect.CAMARILLA)
                 .title(Title.JUSTICAR)
-                .disciplines("AUS CEL FOR PRE"));
+                .disciplines("AUS CEL FOR PRE")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201782")
                 .name("Djeneba (G7)")
@@ -92,7 +93,8 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(9)
                 .group(7)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("obf ANI AUS DOM FOR"));
+                .disciplines("obf ANI AUS DOM FOR")
+                .stealth(1));
 
         add(cards, CardBuilder.create("201670")
                 .name("Doc Martina (G7)")
@@ -128,7 +130,8 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(7)
                 .group(7)
                 .sect(Sect.ANARCH)
-                .disciplines("pot ANI OBF PRE"));
+                .disciplines("pot ANI OBF PRE")
+                .intercept(1));
 
         add(cards, CardBuilder.create("201697")
                 .name("Ian Carfax (G7)")
@@ -138,7 +141,8 @@ final class StandardCardsVampiresGroup7 {
                 .group(7)
                 .sect(Sect.CAMARILLA)
                 .title(Title.JUSTICAR)
-                .disciplines("for pro AUS DOM THA"));
+                .disciplines("for pro AUS DOM THA")
+                .intercept(1));
 
         add(cards, CardBuilder.create("201673")
                 .name("Ilonka (G7)")
@@ -205,7 +209,8 @@ final class StandardCardsVampiresGroup7 {
                 .group(7)
                 .sect(Sect.CAMARILLA)
                 .title(Title.JUSTICAR)
-                .disciplines("obf pot tha DOM FOR PRE"));
+                .disciplines("obf pot tha DOM FOR PRE")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201676")
                 .name("Malachi (G7)")
@@ -246,7 +251,8 @@ final class StandardCardsVampiresGroup7 {
                 .group(7)
                 .sect(Sect.CAMARILLA)
                 .title(Title.JUSTICAR)
-                .disciplines("ANI OBF POT PRO"));
+                .disciplines("ANI OBF POT PRO")
+                .strength(2));
 
         add(cards, CardBuilder.create("201052")
                 .name("New Blood (ANY)")
@@ -255,7 +261,8 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(2)
                 .group("ANY")
                 .sect(Sect.SABBAT)
-                .disciplines("san"));
+                .disciplines("san")
+                .sterile());
 
         add(cards, CardBuilder.create("201785")
                 .name("Noluthando (G7)")
@@ -354,7 +361,8 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(8)
                 .group(7)
                 .sect(Sect.ANARCH)
-                .disciplines("ANI FOR OBF PRE"));
+                .disciplines("ANI FOR OBF PRE")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201689")
                 .name("Trung Chau Pham (G7)")
@@ -381,7 +389,8 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(6)
                 .group(7)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus cel dom PRE"));
+                .disciplines("aus cel dom PRE")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201691")
                 .name("Yael (G7)")
@@ -487,7 +496,8 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(8)
                 .group(7)
                 .sect(Sect.CAMARILLA)
-                .disciplines("CEL FOR POT PRE"));
+                .disciplines("CEL FOR POT PRE")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201805")
                 .name("Luana do Lago (G7)")

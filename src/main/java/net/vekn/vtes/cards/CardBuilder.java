@@ -310,6 +310,48 @@ public final class CardBuilder {
     }
 
     /**
+     * Sets minion base stealth modifier.
+     *
+     * @param stealth base stealth
+     * @return this builder
+     */
+    public CardBuilder withStealth(int stealth) {
+        attributes.put(Card.STEALTH, Integer.toString(stealth));
+        return this;
+    }
+
+    /**
+     * Sets minion base stealth modifier.
+     *
+     * @param stealth base stealth
+     * @return this builder
+     */
+    public CardBuilder stealth(int stealth) {
+        return withStealth(stealth);
+    }
+
+    /**
+     * Sets minion base intercept modifier.
+     *
+     * @param intercept base intercept
+     * @return this builder
+     */
+    public CardBuilder withIntercept(int intercept) {
+        attributes.put(Card.INTERCEPT, Integer.toString(intercept));
+        return this;
+    }
+
+    /**
+     * Sets minion base intercept modifier.
+     *
+     * @param intercept base intercept
+     * @return this builder
+     */
+    public CardBuilder intercept(int intercept) {
+        return withIntercept(intercept);
+    }
+
+    /**
      * Sets vampire base capacity.
      *
      * @param capacity vampire capacity
@@ -1051,6 +1093,156 @@ public final class CardBuilder {
      */
     public CardBuilder nonUnique() {
         return withUnique(false);
+    }
+
+    /**
+     * Sets whether the vampire has the Black Hand trait.
+     *
+     * @param blackHand whether card has the Black Hand trait
+     * @return this builder
+     */
+    public CardBuilder withBlackHand(boolean blackHand) {
+        attributes.put(Card.BLACK_HAND, Boolean.toString(blackHand));
+        return this;
+    }
+
+    /**
+     * Sets whether the vampire has the Black Hand trait.
+     *
+     * @param blackHand whether card has the Black Hand trait
+     * @return this builder
+     */
+    public CardBuilder blackHand(boolean blackHand) {
+        return withBlackHand(blackHand);
+    }
+
+    /**
+     * Marks the vampire as having the Black Hand trait.
+     *
+     * @return this builder
+     */
+    public CardBuilder blackHand() {
+        return withBlackHand(true);
+    }
+
+    /**
+     * Sets whether the vampire has the Seraph trait.
+     *
+     * @param seraph whether card has the Seraph trait
+     * @return this builder
+     */
+    public CardBuilder withSeraph(boolean seraph) {
+        attributes.put(Card.SERAPH, Boolean.toString(seraph));
+        return this;
+    }
+
+    /**
+     * Sets whether the vampire has the Seraph trait.
+     *
+     * @param seraph whether card has the Seraph trait
+     * @return this builder
+     */
+    public CardBuilder seraph(boolean seraph) {
+        return withSeraph(seraph);
+    }
+
+    /**
+     * Marks the vampire as having the Seraph trait.
+     *
+     * @return this builder
+     */
+    public CardBuilder seraph() {
+        return withSeraph(true);
+    }
+
+    /**
+     * Sets whether the vampire has the Infernal trait.
+     *
+     * @param infernal whether card has the Infernal trait
+     * @return this builder
+     */
+    public CardBuilder withInfernal(boolean infernal) {
+        attributes.put(Card.INFERNAL, Boolean.toString(infernal));
+        return this;
+    }
+
+    /**
+     * Sets whether the vampire has the Infernal trait.
+     *
+     * @param infernal whether card has the Infernal trait
+     * @return this builder
+     */
+    public CardBuilder infernal(boolean infernal) {
+        return withInfernal(infernal);
+    }
+
+    /**
+     * Marks the vampire as having the Infernal trait.
+     *
+     * @return this builder
+     */
+    public CardBuilder infernal() {
+        return withInfernal(true);
+    }
+
+    /**
+     * Sets whether the vampire has the Red List trait.
+     *
+     * @param redList whether card has the Red List trait
+     * @return this builder
+     */
+    public CardBuilder withRedList(boolean redList) {
+        attributes.put(Card.RED_LIST, Boolean.toString(redList));
+        return this;
+    }
+
+    /**
+     * Sets whether the vampire has the Red List trait.
+     *
+     * @param redList whether card has the Red List trait
+     * @return this builder
+     */
+    public CardBuilder redList(boolean redList) {
+        return withRedList(redList);
+    }
+
+    /**
+     * Marks the vampire as having the Red List trait.
+     *
+     * @return this builder
+     */
+    public CardBuilder redList() {
+        return withRedList(true);
+    }
+
+    /**
+     * Sets whether the vampire has the Sterile trait.
+     *
+     * @param sterile whether card has the Sterile trait
+     * @return this builder
+     */
+    public CardBuilder withSterile(boolean sterile) {
+        attributes.put(Card.STERILE, Boolean.toString(sterile));
+        return this;
+    }
+
+    /**
+     * Sets whether the vampire has the Sterile trait.
+     *
+     * @param sterile whether card has the Sterile trait
+     * @return this builder
+     */
+    public CardBuilder sterile(boolean sterile) {
+        return withSterile(sterile);
+    }
+
+    /**
+     * Marks the vampire as having the Sterile trait.
+     *
+     * @return this builder
+     */
+    public CardBuilder sterile() {
+        return withSterile(true);
     }
 
     /**

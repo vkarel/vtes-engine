@@ -10,13 +10,18 @@ import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
+import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Cards;
+import net.vekn.vtes.cards.CardsRepository;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionResolutionTiming;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.ActionEffectView;
@@ -24,6 +29,7 @@ import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.Value;
+import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -148,6 +154,7 @@ class ActionEffectsTest {
         assertThat(bare.blockRestrictions()).isEmpty();
         assertThat(bare.resolutionEffects()).isEmpty();
         assertThat(bare.requiresBlockDeclaration()).isFalse();
+        assertThat(bare.isLimitedBleed()).isFalse();
         bare.onAttach(null, null, null);
 
         List<String> calls = new ArrayList<>();
@@ -384,5 +391,152 @@ class ActionEffectsTest {
         assertThat(actionView.integerValue(Attributes.STEALTH, 0).value()).isEqualTo(1);
         assertThat(actionView.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isZero();
         assertThat(stealthEffect.providedAttributeEffects(actionView)).hasSize(1);
+    }
+
+    @Test
+    void shouldEnforceOncePerActionLimitedBleedModifiersAndSurviveSerialization() {
+        GameActionDefinition condMod = GameActionDefinitionBuilder.create("991001")
+                .cardId("991001")
+                .modifier()
+                .limitedBleed()
+                .actionDelta(Attributes.BLEED_AMOUNT, 2, "+2 bleed (limited)")
+                .build();
+        GameActionDefinition bondMod = GameActionDefinitionBuilder.create("991002")
+                .cardId("991002")
+                .modifier()
+                .limitedBleed(false)
+                .limitedBleed()
+                .actionDelta(Attributes.BLEED_AMOUNT, 1, "+1 bleed (limited)")
+                .build();
+        GameActionDefinition cmdMod = GameActionDefinitionBuilder.create("991003")
+                .cardId("991003")
+                .modifier()
+                .limitedBleed(false)
+                .actionDelta(Attributes.BLEED_AMOUNT, 1, "+1 bleed (unlimited)")
+                .build();
+
+        assertThat(condMod.isLimitedBleed()).isTrue();
+        assertThat(bondMod.isLimitedBleed()).isTrue();
+        assertThat(cmdMod.isLimitedBleed()).isFalse();
+
+        Cards std = StandardCards.create();
+        Cards cards = new CardsRepository(java.util.Map.of(
+                "200001", std.byId("200001"),
+                "991001", CardBuilder.create("991001").name("Lim Bleed A").type("Action Modifier").build(),
+                "991002", CardBuilder.create("991002").name("Lim Bleed B").type("Action Modifier").build(),
+                "991003", CardBuilder.create("991003").name("Unlim Bleed C").type("Action Modifier").build()));
+        Environment env = Environment.builder()
+                .cards(cards)
+                .views(Views.instance())
+                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(condMod, bondMod, cmdMod)))
+                .build();
+
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity p2 = EntityUtils.player("Bob", gameId);
+        p1.set(Attributes.PREY, p2.id().toString());
+        p2.set(Attributes.PREDATOR, p1.id().toString());
+        Entity actorE = EntityUtils.card("200001", Region.READY, p1.id());
+        Entity condCardE = EntityUtils.card("991001", Region.HAND, p1.id());
+        condCardE.set(Attributes.INDEX, "0");
+        Entity cmdCardE = EntityUtils.card("991003", Region.HAND, p1.id());
+        cmdCardE.set(Attributes.INDEX, "1");
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(p2)
+                .entity(actorE)
+                .entity(condCardE)
+                .entity(cmdCardE)
+                .build();
+        game.reconcile();
+
+        ActionView actionView = ActionView.builder(game)
+                .actingMinionId(actorE.id())
+                .actingPlayerId(p1.id())
+                .actionKind(ActionKind.BLEED)
+                .directed(true)
+                .blockingOrder(List.of(p2.id()))
+                .argument(Attributes.TARGET_PLAYER, p2.id())
+                .build();
+        game.view().set(Attributes.CURRENT_ACTION, actionView.id());
+        actionView.set(Attributes.CURRENT_BLOCKING_PLAYER, p2.id());
+        actionView.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+        actionView.set(Attributes.IMPULSE_PLAYER, p1.id());
+        game.view().setWindow(GameWindow.ACTION_DECLARATION);
+
+        // Blank-definition ActionEffectView never invokes definition() and returns isLimitedBleed() == false
+        Entity blankEffectE = Entity.builder()
+                .type(EntityType.ACTION_EFFECT)
+                .attribute(Attributes.OWNER, gameId)
+                .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ATTACHED_TO, actionView.id())
+                .attribute(Attributes.GAME_ACTION_ID, "  ")
+                .build();
+        game.registerEntity(blankEffectE);
+        actionView.reconcile();
+        assertThat(game.getView(blankEffectE.id(), ActionEffectView.class).isLimitedBleed()).isFalse();
+        assertThat(actionView.hasPlayedLimitedBleedModifier()).isFalse();
+        assertThat(CardRequirements.notPlayedLimitedBleedModifier().test(game, game.getView(actorE.id()))).isTrue();
+        game.removeEntity(blankEffectE.id());
+
+        View actor = game.getView(actorE.id());
+        assertThat(condMod.isUsable(game, actor)).isTrue();
+        assertThat(bondMod.isUsable(game, actor)).isTrue();
+        assertThat(cmdMod.isUsable(game, actor)).isTrue();
+
+        // Finalize condMod via GameView.newGameAction + handleGameActionFinalize
+        GameActionView condPlay = game.view().newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p1.id())
+                .actionId("991001")
+                .providerId(condCardE.id())
+                .subjectId(actorE.id())
+                .build());
+        game.view().passCancelPriority();
+        assertThat(game.handleEvent()).isTrue(); // finalizes condPlay -> attaches LIMITED_BLEED ActionEffectView
+
+        assertThat(actionView.hasPlayedLimitedBleedModifier()).isTrue();
+        assertThat(actionView.bleedAmount()).isEqualTo(3);
+        assertThat(CardRequirements.notPlayedLimitedBleedModifier().test(game, actor)).isFalse();
+        assertThat(condMod.isUsable(game, actor)).isFalse();
+        assertThat(bondMod.isUsable(game, actor)).isFalse(); // blocked by (limited) rule even though different cardId
+        assertThat(cmdMod.isUsable(game, actor)).isTrue(); // non-limited modifier remains usable
+
+        // Unlimited modifier can still be played afterward
+        game.view().newGameAction(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(p1.id())
+                .actionId("991003")
+                .providerId(cmdCardE.id())
+                .subjectId(actorE.id())
+                .build());
+        game.view().passCancelPriority();
+        assertThat(game.handleEvent()).isTrue();
+        assertThat(actionView.bleedAmount()).isEqualTo(4);
+
+        // Serialization preserves limited-bleed state
+        Game reloaded = new Game.Builder()
+                .environment(env)
+                .fromJson(game.toJson())
+                .build();
+        reloaded.reconcile();
+        ActionView reloadedAction = reloaded.view().currentAction().orElseThrow();
+        View reloadedActor = reloaded.getView(actorE.id());
+        assertThat(reloadedAction.hasPlayedLimitedBleedModifier()).isTrue();
+        assertThat(bondMod.isUsable(reloaded, reloadedActor)).isFalse();
+
+        // Builder explicit limitedBleed(true) overrides even if definition has isLimitedBleed() == false
+        ActionEffectView explicitLimited = ActionEffectView.builder(game)
+                .actionId(actionView.id())
+                .gameActionId("991003")
+                .limitedBleed(true)
+                .index(99)
+                .build();
+        assertThat(explicitLimited.isLimitedBleed()).isTrue();
     }
 }

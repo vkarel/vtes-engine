@@ -227,8 +227,9 @@ public class GameEventHandler {
      * {@link GameActionState#RESOLVED}. If the action is {@link GameActionState#CANCELLED}, moves
      * any played provider or subject card still in {@link Region#AS_IS_PLAYED} to
      * {@link Region#ASH_HEAP}. Cleans up the action from the stack in all cases, enqueueing
-     * {@link DrawToHandSizeEvent} when the stack drains or closing any restored
-     * {@link GameActionState#CANCELLED} parent window.
+     * {@link DrawToHandSizeEvent} when the stack drains, closing any restored
+     * {@link GameActionState#CANCELLED} parent window, or restoring a non-cancelled parent's
+     * saved cancel priority when returning to an open {@link GameWindow#CANCEL_WINDOW}.
      *
      * @param game  the game instance
      * @param event the game action finalize event
@@ -248,9 +249,15 @@ public class GameEventHandler {
         if (stackEmpty) {
             enqueueDrawsAfterStackDrain(game, controllerId, controllerView);
         } else {
-            game.view().currentGameAction()
-                    .filter(parent -> parent.state() == GameActionState.CANCELLED)
-                    .ifPresent(game.view()::closeCancelWindow);
+            game.view().currentGameAction().ifPresent(parent -> {
+                if (parent.state() == GameActionState.CANCELLED) {
+                    game.view().closeCancelWindow(parent);
+                } else if (game.view().currentWindow() == GameWindow.CANCEL_WINDOW
+                        && game.view().priorityPlayerId().isEmpty()) {
+                    parent.optionalId(Attributes.PRIORITY_PLAYER)
+                            .ifPresent(game.view()::setPriorityPlayer);
+                }
+            });
         }
     }
 
@@ -283,7 +290,8 @@ public class GameEventHandler {
                     .effectKind(type)
                     .effectPlayerId(actionView.controllerId())
                     .blockAttempt(ongoing.blockAttempt())
-                    .index(ongoing.nextEffectSequence());
+                    .index(ongoing.nextEffectSequence())
+                    .limitedBleed(def.isLimitedBleed());
             if (cardId != null) {
                 effectBuilder.cardId(cardId);
             }

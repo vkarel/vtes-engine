@@ -3,9 +3,14 @@ package net.vekn.vtes.cards;
 import java.util.Map;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
 
@@ -301,7 +306,12 @@ final class StandardCardsMasters {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable(inPhase(Phase.MASTER))
+                        .evaluate((game, actionView) -> {
+                            PlayerView player = actionView.controller().as(PlayerView.class);
+                            player.set(Attributes.POOL, player.pool() + 1);
+                            StandardGameActions.discardPlayedMasterCard(game, actionView);
+                        })));
 
         add(cards, CardBuilder.create("100106")
                 .name("Ashur Tablets")
@@ -396,10 +406,22 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100154")
                 .name("Bestial Visage")
                 .type("Master")
+                .attributeEffect(Attributes.STEALTH, -1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable(allOf(
+                                inPhase(Phase.MASTER),
+                                existsViewMatching(allOf(
+                                        isVampire(),
+                                        hasClan("Gangrel antitribu"),
+                                        anyOf(isReady(), isInTorpor())))))
+                        .argumentValidator(Attributes.TARGET_MINION, StandardGameActions.minionTargetValidator(
+                                allOf(isVampire(), hasClan("Gangrel antitribu"), anyOf(isReady(), isInTorpor()))))
+                        .evaluate((game, actionView) -> StandardGameActions.putPlayedMasterInPlay(
+                                game,
+                                actionView,
+                                game.getView(actionView.mandatoryId(Attributes.TARGET_MINION))))));
 
         add(cards, CardBuilder.create("100156")
                 .name("Betrayer")
@@ -1185,7 +1207,15 @@ final class StandardCardsMasters {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurn()
                         .assignable(isPlayer())
-                        .usable(canPayPool(1))));
+                        .usable(allOf(
+                                inWindow(GameWindow.CANCEL_WINDOW),
+                                currentActionIsMinionCard(),
+                                canPayPool(1)))
+                        .evaluate((game, actionView) -> {
+                            StandardGameActions.payPool(game, actionView.controller().as(PlayerView.class), 1);
+                            actionView.cancelParent();
+                            StandardGameActions.discardPlayedMasterCard(game, actionView);
+                        })));
 
         add(cards, CardBuilder.create("100546")
                 .name("Dirty Contract")
@@ -1292,16 +1322,27 @@ final class StandardCardsMasters {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable(allOf(inPhase(Phase.MASTER), hasCardsInCrypt()))
+                        .evaluate((game, actionView) -> {
+                            actionView.controller().as(PlayerView.class).drawCryptCard();
+                            StandardGameActions.discardPlayedMasterCard(game, actionView);
+                        })));
 
         add(cards, CardBuilder.create("100620")
                 .name("Elder Library")
                 .type("Master")
                 .poolCost(1)
+                .unique()
+                .attributeEffect(Attributes.HAND_SIZE, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))
+                        .evaluate((game, actionView) -> {
+                            PlayerView player = actionView.controller().as(PlayerView.class);
+                            StandardGameActions.payPool(game, player, 1);
+                            StandardGameActions.putPlayedMasterInPlay(game, actionView, player);
+                        })));
 
         add(cards, CardBuilder.create("100629")
                 .name("Elysian Fields")
@@ -1650,10 +1691,22 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100804")
                 .name("Gangrel Atavism")
                 .type("Master")
+                .attributeEffect(Attributes.BLEED_AMOUNT, -1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable(allOf(
+                                inPhase(Phase.MASTER),
+                                existsViewMatching(allOf(
+                                        isVampire(),
+                                        hasClan("Gangrel"),
+                                        anyOf(isReady(), isInTorpor())))))
+                        .argumentValidator(Attributes.TARGET_MINION, StandardGameActions.minionTargetValidator(
+                                allOf(isVampire(), hasClan("Gangrel"), anyOf(isReady(), isInTorpor()))))
+                        .evaluate((game, actionView) -> StandardGameActions.putPlayedMasterInPlay(
+                                game,
+                                actionView,
+                                game.getView(actionView.mandatoryId(Attributes.TARGET_MINION))))));
 
         add(cards, CardBuilder.create("100805")
                 .name("Gangrel Conspiracy")
@@ -2602,7 +2655,26 @@ final class StandardCardsMasters {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable(allOf(
+                                inPhase(Phase.MASTER),
+                                controlsMinionMatching(allOf(
+                                        isVampire(),
+                                        anyOf(isReady(), isInTorpor()),
+                                        canPayBlood(1)))))
+                        .argumentValidator(Attributes.TARGET_MINION, StandardGameActions.controlledVampireTargetValidator(
+                                allOf(anyOf(isReady(), isInTorpor()), canPayBlood(1))))
+                        .argumentValidator(Attributes.AMOUNT, StandardGameActions.minionTapAmountValidator())
+                        .evaluate((game, actionView) -> {
+                            PlayerView player = actionView.controller().as(PlayerView.class);
+                            View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                            int requested = actionView.optionalInteger(Attributes.AMOUNT, 0);
+                            int moved = Math.min(Math.max(0, requested), target.optionalInteger(Attributes.BLOOD, 0));
+                            if (moved > 0) {
+                                StandardGameActions.payBlood(target, moved);
+                                player.set(Attributes.POOL, player.pool() + moved);
+                            }
+                            StandardGameActions.discardPlayedMasterCard(game, actionView);
+                        })));
 
         add(cards, CardBuilder.create("101219")
                 .name("Minor Boon")
@@ -2618,7 +2690,17 @@ final class StandardCardsMasters {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                        .usable(allOf(
+                                inPhase(Phase.MASTER),
+                                canPayPool(1),
+                                existsViewMatching(allOf(isMinion(), isReadyAndUnlocked()))))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.minionTargetValidator(isReadyAndUnlocked()))
+                        .evaluate((game, actionView) -> {
+                            StandardGameActions.payPool(game, actionView.controller().as(PlayerView.class), 1);
+                            game.getView(actionView.mandatoryId(Attributes.TARGET_MINION)).set(Attributes.LOCKED, true);
+                            StandardGameActions.discardPlayedMasterCard(game, actionView);
+                        })));
 
         add(cards, CardBuilder.create("101228")
                 .name("Mistrust")
@@ -3671,12 +3753,20 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Salubri")
                 .burnOption()
+                .unique()
+                .attributeEffect(Attributes.INTERCEPT, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 inPhase(Phase.MASTER),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Salubri")))))));
+                                controlsMinionMatching(allOf(isReady(), hasClan("Salubri")))))
+                        .argumentValidator(Attributes.TARGET_MINION, StandardGameActions.controlledVampireTargetValidator(
+                                allOf(hasClan("Salubri"), anyOf(isReady(), isInTorpor()))))
+                        .evaluate((game, actionView) -> StandardGameActions.putPlayedMasterInPlay(
+                                game,
+                                actionView,
+                                game.getView(actionView.mandatoryId(Attributes.TARGET_MINION))))));
 
         add(cards, CardBuilder.create("101802")
                 .name("Slave Auction")
@@ -4660,7 +4750,26 @@ final class StandardCardsMasters {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable(inPhase(Phase.MASTER))
+                        .evaluate((game, actionView) -> {
+                            PlayerView player = actionView.controller().as(PlayerView.class);
+                            int gained = 0;
+                            for (View v : game.views()
+                                    .filter(v -> v.optionalId(Attributes.CONTROLLER)
+                                            .map(player.id()::equals)
+                                            .orElse(false))
+                                    .filter(v -> isVampire().test(game, v)
+                                            && isReady().test(game, v)
+                                            && v.optionalInteger(Attributes.BLOOD, 0) >= 1)
+                                    .toList()) {
+                                StandardGameActions.payBlood(v, 1);
+                                gained++;
+                            }
+                            if (gained > 0) {
+                                player.set(Attributes.POOL, player.pool() + gained);
+                            }
+                            StandardGameActions.discardPlayedMasterCard(game, actionView);
+                        })));
 
         add(cards, CardBuilder.create("102027")
                 .name("Trophy: Chosen")
@@ -5236,7 +5345,20 @@ final class StandardCardsMasters {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(5)))));
+                        .usable(allOf(
+                                inPhase(Phase.MASTER),
+                                canPayPool(5),
+                                hasUncontrolledVampireMatching(hasMinCapacity(8))))
+                        .argumentValidator(Attributes.TARGET_CARD,
+                                StandardGameActions.uncontrolledVampireTargetValidator(hasMinCapacity(8)))
+                        .evaluate((game, actionView) -> {
+                            StandardGameActions.payPool(game, actionView.controller().as(PlayerView.class), 5);
+                            View target = game.getView(actionView.mandatoryId(Attributes.TARGET_CARD));
+                            if (target.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED) {
+                                StandardGameActions.gainBlood(target, 4);
+                            }
+                            StandardGameActions.discardPlayedMasterCard(game, actionView);
+                        })));
 
         add(cards, CardBuilder.create("102211")
                 .name("Zoning Board")

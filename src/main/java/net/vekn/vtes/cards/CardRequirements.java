@@ -802,6 +802,21 @@ public final class CardRequirements {
     }
 
     /**
+     * Requires an active ongoing minion action still at its announcement step
+     * ({@link ActionState#SELECT_BLOCKERS}, no blocking minion declared, and zero block attempts
+     * initiated so far).
+     *
+     * @return action-announced requirement predicate
+     */
+    public static BiPredicate<Game, View> asActionIsAnnounced() {
+        return (game, subject) -> game != null && game.view().currentAction()
+                .map(action -> action.state() == ActionState.SELECT_BLOCKERS
+                        && action.blockingMinionId().isEmpty()
+                        && action.blockAttempt() == 0)
+                .orElse(false);
+    }
+
+    /**
      * Requires an active ongoing minion action whose current {@link ActionState} matches any
      * value in {@code states}.
      *
@@ -1101,6 +1116,235 @@ public final class CardRequirements {
         return (game, subject) -> game != null && subject != null && game.view().currentAction()
                 .map(action -> !action.hasPlayedReaction(subject.id(), cardId))
                 .orElse(false);
+    }
+
+    /**
+     * Requires an active ongoing minion action whose acting minion exists and satisfies
+     * {@code requirement}.
+     *
+     * @param requirement predicate tested against the acting minion, must not be null
+     * @return acting-minion requirement predicate
+     */
+    public static BiPredicate<Game, View> actingMinionMatches(BiPredicate<Game, View> requirement) {
+        Objects.requireNonNull(requirement, "requirement is null");
+        return (game, subject) -> game != null && game.view().currentAction()
+                .flatMap(ActionView::actingMinion)
+                .map(acting -> requirement.test(game, acting))
+                .orElse(false);
+    }
+
+    /**
+     * Requires an active ongoing minion action whose acting minion is a vampire with evaluated
+     * capacity strictly less than {@code subject}'s evaluated capacity.
+     *
+     * @return younger-acting-vampire requirement predicate
+     */
+    public static BiPredicate<Game, View> actingMinionIsYoungerVampire() {
+        return (game, subject) -> game != null && subject != null && game.view().currentAction()
+                .flatMap(ActionView::actingMinion)
+                .filter(acting -> isVampire().test(game, acting))
+                .map(acting -> acting.integerValue(Attributes.CAPACITY, 0).value()
+                        < subject.integerValue(Attributes.CAPACITY, 0).value())
+                .orElse(false);
+    }
+
+    /**
+     * Requires an active ongoing minion action to have at least one active, non-ousted Methuselah
+     * eligible as a new bleed redirection target (distinct from both the acting player and the
+     * current target player).
+     *
+     * @return bleed-redirect target availability requirement predicate
+     */
+    public static BiPredicate<Game, View> hasBleedRedirectTarget() {
+        return (game, subject) -> {
+            if (game == null) {
+                return false;
+            }
+            ActionView action = game.view().currentAction().orElse(null);
+            if (action == null) {
+                return false;
+            }
+            Optional<UUID> actingPlayerId = action.actingPlayerId();
+            Optional<UUID> targetPlayerId = action.targetPlayerId();
+            return game.views()
+                    .filter(PlayerView.class::isInstance)
+                    .map(PlayerView.class::cast)
+                    .anyMatch(p -> !p.isOusted()
+                            && !Optional.of(p.id()).equals(actingPlayerId)
+                            && !Optional.of(p.id()).equals(targetPlayerId));
+        };
+    }
+
+    /**
+     * Requires an active ongoing minion action initiated by a minion controlled by the reacting
+     * controller's predator, with at least three non-ousted Methuselahs remaining so the predator's
+     * predator is a distinct active player.
+     *
+     * @return predator's-predator bleed redirect requirement predicate
+     */
+    public static BiPredicate<Game, View> canRedirectToPredatorsPredator() {
+        return (game, subject) -> {
+            UUID controllerId = resolvePlayerId(subject);
+            if (game == null || controllerId == null) {
+                return false;
+            }
+            ActionView action = game.view().currentAction().orElse(null);
+            if (action == null) {
+                return false;
+            }
+            Optional<PlayerView> controllerOpt = game.views()
+                    .filter(v -> controllerId.equals(v.id()))
+                    .filter(PlayerView.class::isInstance)
+                    .map(PlayerView.class::cast)
+                    .findFirst();
+            if (controllerOpt.isEmpty()) {
+                return false;
+            }
+            UUID predatorId = controllerOpt.get().optionalId(Attributes.PREDATOR).orElse(null);
+            if (predatorId == null || !Optional.of(predatorId).equals(action.actingPlayerId())) {
+                return false;
+            }
+            Optional<PlayerView> predatorOpt = game.views()
+                    .filter(v -> predatorId.equals(v.id()))
+                    .filter(PlayerView.class::isInstance)
+                    .map(PlayerView.class::cast)
+                    .findFirst()
+                    .filter(p -> !p.isOusted());
+            if (predatorOpt.isEmpty()) {
+                return false;
+            }
+            UUID predatorsPredatorId = predatorOpt.get().optionalId(Attributes.PREDATOR).orElse(null);
+            return predatorsPredatorId != null
+                    && !predatorsPredatorId.equals(controllerId)
+                    && !predatorsPredatorId.equals(predatorId)
+                    && game.views()
+                            .filter(v -> predatorsPredatorId.equals(v.id()))
+                            .filter(PlayerView.class::isInstance)
+                            .map(PlayerView.class::cast)
+                            .anyMatch(p -> !p.isOusted());
+        };
+    }
+
+    /**
+     * Requires an active ongoing minion action during which no {@code (limited)} bleed-increasing
+     * modifier has yet been played.
+     *
+     * @return limited-bleed-modifier requirement predicate
+     */
+    public static BiPredicate<Game, View> notPlayedLimitedBleedModifier() {
+        return (game, subject) -> game != null && game.view().currentAction()
+                .map(action -> !action.hasPlayedLimitedBleedModifier())
+                .orElse(false);
+    }
+
+    /**
+     * Requires the acting player (or controller of {@code subject}) to have at least one
+     * vampire in {@link Region#UNCONTROLLED} matching {@code vampireRequirement}.
+     *
+     * @param vampireRequirement additional predicate tested against each uncontrolled vampire,
+     *                           must not be null
+     * @return uncontrolled-vampire requirement predicate
+     */
+    public static BiPredicate<Game, View> hasUncontrolledVampireMatching(
+            BiPredicate<Game, View> vampireRequirement) {
+        Objects.requireNonNull(vampireRequirement, "vampireRequirement is null");
+        BiPredicate<Game, View> vampireCheck = isVampire();
+        BiPredicate<Game, View> uncontrolledCheck = inRegion(Region.UNCONTROLLED);
+        return (game, subject) -> {
+            UUID playerId = resolvePlayerId(subject);
+            if (game == null || playerId == null) {
+                return false;
+            }
+            return game.views()
+                    .filter(v -> v.optionalId(Attributes.CONTROLLER).map(playerId::equals).orElse(false))
+                    .filter(v -> vampireCheck.test(game, v) && uncontrolledCheck.test(game, v))
+                    .anyMatch(v -> vampireRequirement.test(game, v));
+        };
+    }
+
+    /**
+     * Requires the acting player (or controller of {@code subject}) to have at least one
+     * vampire in {@link Region#UNCONTROLLED} whose evaluated capacity is strictly less than
+     * {@code subject}'s evaluated capacity.
+     *
+     * @return younger uncontrolled-vampire requirement predicate
+     */
+    public static BiPredicate<Game, View> hasYoungerUncontrolledVampire() {
+        BiPredicate<Game, View> vampireCheck = isVampire();
+        BiPredicate<Game, View> uncontrolledCheck = inRegion(Region.UNCONTROLLED);
+        return (game, subject) -> {
+            UUID playerId = resolvePlayerId(subject);
+            if (game == null || subject == null || playerId == null) {
+                return false;
+            }
+            int actorCapacity = subject.integerValue(Attributes.CAPACITY, 0).value();
+            return game.views()
+                    .filter(v -> v.optionalId(Attributes.CONTROLLER).map(playerId::equals).orElse(false))
+                    .filter(v -> vampireCheck.test(game, v) && uncontrolledCheck.test(game, v))
+                    .anyMatch(v -> v.integerValue(Attributes.CAPACITY, 0).value() < actorCapacity);
+        };
+    }
+
+    /**
+     * Requires the subject player (or controller) to have at least one card remaining in its crypt.
+     *
+     * @return non-empty crypt requirement predicate
+     */
+    public static BiPredicate<Game, View> hasCardsInCrypt() {
+        return (game, subject) -> {
+            UUID playerId = resolvePlayerId(subject);
+            return game != null && playerId != null
+                    && !game.getView(playerId, PlayerView.class).crypt().isEmpty();
+        };
+    }
+
+    /**
+     * Requires at least one view in the game to satisfy {@code requirement}.
+     *
+     * @param requirement predicate tested against every view in the game, must not be null
+     * @return global view-existence requirement predicate
+     */
+    public static BiPredicate<Game, View> existsViewMatching(BiPredicate<Game, View> requirement) {
+        Objects.requireNonNull(requirement, "requirement is null");
+        return (game, subject) -> game != null && game.views().anyMatch(v -> requirement.test(game, v));
+    }
+
+    /**
+     * Requires {@code subject} not to currently have any attached card matching static {@code cardId}.
+     *
+     * @param cardId static card identifier to forbid duplicates of, must not be null
+     * @return no-duplicate-attached-card requirement predicate
+     */
+    public static BiPredicate<Game, View> notHasAttachedCard(String cardId) {
+        Objects.requireNonNull(cardId, "cardId is null");
+        return (game, subject) -> subject != null && subject.attachedViews().stream()
+                .noneMatch(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+    }
+
+    /**
+     * Requires the current top-of-stack game action to exist, not be cancelled, be a minion library
+     * card type ({@link GameActionType#ACTION}, {@link GameActionType#MODIFIER},
+     * {@link GameActionType#REACTION}, or {@link GameActionType#COMBAT}), and have its provider or
+     * subject card currently residing in {@link Region#AS_IS_PLAYED}.
+     *
+     * @return played minion-card requirement predicate
+     */
+    public static BiPredicate<Game, View> currentActionIsMinionCard() {
+        return (game, subject) -> game != null && game.view().currentGameAction()
+                .filter(action -> action.state() != GameActionState.CANCELLED)
+                .filter(action -> switch (action.actionType()) {
+                    case ACTION, MODIFIER, REACTION, COMBAT -> true;
+                    default -> false;
+                })
+                .filter(action -> isPlayedLibraryCard(action.provider().orElse(null))
+                        || isPlayedLibraryCard(action.subject().orElse(null)))
+                .isPresent();
+    }
+
+    private static boolean isPlayedLibraryCard(View view) {
+        return view != null
+                && view.type() == EntityType.CARD
+                && view.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED;
     }
 
     private static Optional<UUID> resolveDirectedTargetController(Game game, ActionView action) {

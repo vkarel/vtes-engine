@@ -30,7 +30,8 @@ final class StandardCardsVampiresGroup1 {
                 .capacity(6)
                 .group(1)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus cel pot pre"));
+                .disciplines("aus cel pot pre")
+                .bleed(2));
 
         add(cards, CardBuilder.create("200022")
                 .name("Agrippina (G1)")
@@ -86,7 +87,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.JUSTICAR)
-                .disciplines("cel for pot ANI PRO"));
+                .disciplines("cel for pot ANI PRO")
+                .strength(2));
 
         add(cards, CardBuilder.create("200106")
                 .name("Anneke (G1)")
@@ -96,7 +98,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.JUSTICAR)
-                .disciplines("dom AUS CEL PRE"));
+                .disciplines("dom AUS CEL PRE")
+                .bleed(2));
 
         add(cards, CardBuilder.create("200107")
                 .name("Anson (G1)")
@@ -136,7 +139,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("for pot CEL PRE"));
+                .disciplines("for pot CEL PRE")
+                .bleed(2));
 
         add(cards, CardBuilder.create("200148")
                 .name("Astrid Thomas (G1)")
@@ -183,7 +187,8 @@ final class StandardCardsVampiresGroup1 {
                 .capacity(6)
                 .group(1)
                 .sect(Sect.CAMARILLA)
-                .disciplines("pot pre CEL"));
+                .disciplines("pot pre CEL")
+                .strength(2));
 
         add(cards, CardBuilder.create("200201")
                 .name("Black Cat (G1)")
@@ -231,7 +236,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("cel pre AUS DOM THA"));
+                .disciplines("cel pre AUS DOM THA")
+                .strength(2));
 
         add(cards, CardBuilder.create("200271")
                 .name("Chester DuBois (G1)")
@@ -269,7 +275,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("for CEL POT PRE"));
+                .disciplines("for CEL POT PRE")
+                .strength(2));
 
         add(cards, CardBuilder.create("200312")
                 .name("Dan Murdock (G1)")
@@ -296,7 +303,8 @@ final class StandardCardsVampiresGroup1 {
                 .capacity(6)
                 .group(1)
                 .sect(Sect.CAMARILLA)
-                .disciplines("cel obf AUS"));
+                .disciplines("cel obf AUS")
+                .strength(2));
 
         add(cards, CardBuilder.create("200330")
                 .name("Delilah Easton (G1)")
@@ -324,7 +332,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.JUSTICAR)
-                .disciplines("aus cel for DOM PRE"));
+                .disciplines("aus cel for DOM PRE")
+                .bleed(2));
 
         add(cards, CardBuilder.create("200343")
                 .name("Didi Meyers (G1)")
@@ -435,7 +444,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("aus cel PRE"));
+                .disciplines("aus cel PRE")
+                .strength(2));
 
         add(cards, CardBuilder.create("200419")
                 .name("Emerson Bridges (G1)")
@@ -549,7 +559,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("cel for DOM POT PRE"));
+                .disciplines("cel for DOM POT PRE")
+                .bleed(2));
 
         add(cards, CardBuilder.create("200623")
                 .name("Ignatius (G1)")
@@ -642,7 +653,8 @@ final class StandardCardsVampiresGroup1 {
                 .capacity(6)
                 .group(1)
                 .sect(Sect.CAMARILLA)
-                .disciplines("for pre DOM"));
+                .disciplines("for pre DOM")
+                .strength(2));
 
         add(cards, CardBuilder.create("200870")
                 .name("Lucian (G1)")
@@ -662,7 +674,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("aus cel for pot ANI OBF"));
+                .disciplines("aus cel for pot ANI OBF")
+                .stealth(1));
 
         add(cards, CardBuilder.create("200887")
                 .name("Lupo (G1)")
@@ -680,7 +693,8 @@ final class StandardCardsVampiresGroup1 {
                 .capacity(6)
                 .group(1)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus dom pre tha"));
+                .disciplines("aus dom pre tha")
+                .bleed(2));
     }
 
     private static void registerPart2(Map<String, Card> cards) {
@@ -730,7 +744,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("AUS CEL PRE"));
+                .disciplines("AUS CEL PRE")
+                .bleed(2));
 
         add(cards, CardBuilder.create("200973")
                 .name("Melissa Barton (G1)")
@@ -768,7 +783,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("cel dom pot FOR PRE"));
+                .disciplines("cel dom pot FOR PRE")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201039")
                 .name("Navar McClaren (G1)")
@@ -804,7 +820,8 @@ final class StandardCardsVampiresGroup1 {
                 .capacity(6)
                 .group(1)
                 .sect(Sect.CAMARILLA)
-                .disciplines("dom obf AUS"));
+                .disciplines("dom obf AUS")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201145")
                 .name("Quinton McDonnell (G1)")
@@ -814,7 +831,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("ani cel pro FOR"));
+                .disciplines("ani cel pro FOR")
+                .strength(2));
 
         add(cards, CardBuilder.create("201155")
                 .name("Rake (G1)")
@@ -934,7 +952,8 @@ final class StandardCardsVampiresGroup1 {
                 .capacity(7)
                 .group(1)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus obf pot ANI"));
+                .disciplines("aus obf pot ANI")
+                .strength(2));
 
         add(cards, CardBuilder.create("201262")
                 .name("Selma the Repugnant (G1)")
@@ -995,7 +1014,8 @@ final class StandardCardsVampiresGroup1 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Houston")
-                .disciplines("cel pre AUS"));
+                .disciplines("cel pre AUS")
+                .bleed(2));
 
         add(cards, CardBuilder.create("201368")
                 .name("Thomas Thorne (G1)")
@@ -1135,7 +1155,8 @@ final class StandardCardsVampiresGroup1 {
                 .capacity(6)
                 .group(1)
                 .sect(Sect.CAMARILLA)
-                .disciplines("ani for pot pro"));
+                .disciplines("ani for pot pro")
+                .strength(2));
 
         add(cards, CardBuilder.create("201503")
                 .name("Zebulon (G1)")

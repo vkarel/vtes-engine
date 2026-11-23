@@ -281,6 +281,16 @@ class ActionEventsTest {
 
         f.game().queue().pushFirst(Events.declineBlocks(f.bob().id()));
         assertThat(f.game().handleEvent()).isTrue();
+        assertThat(action.state()).isEqualTo(ActionState.BLOCKS_DECLINED);
+        assertThat(action.impulsePlayerId()).contains(f.alice().id());
+        assertThat(f.game().queue().peek()).isEqualTo(tailEvent);
+
+        f.game().queue().pushFirst(Events.passActionImpulse(f.alice().id()));
+        assertThat(f.game().handleEvent()).isTrue();
+        assertThat(action.impulsePlayerId()).contains(f.bob().id());
+
+        f.game().queue().pushFirst(Events.passActionImpulse(f.bob().id()));
+        assertThat(f.game().handleEvent()).isTrue();
         assertThat(action.state()).isEqualTo(ActionState.RESOLVING);
         assertThat(action.outcome()).contains(ActionOutcome.SUCCESSFUL);
 
@@ -461,7 +471,13 @@ class ActionEventsTest {
         assertThat(log).isEmpty();
         assertThat(f.game().views().map(View::id)).contains(equipAction.id());
 
-        // Both players pass twice -> resolves SUCCESSFUL -> runs ResolveActionEvent
+        // Both players pass twice -> transitions to BLOCKS_DECLINED, then two more passes run ResolveActionEvent
+        f.game().queue().push(Events.passActionImpulse(f.alice().id()));
+        f.game().queue().push(Events.passActionImpulse(f.bob().id()));
+        assertThat(f.game().handleEvent()).isTrue();
+        assertThat(f.game().handleEvent()).isTrue();
+        assertThat(equipAction.state()).isEqualTo(ActionState.BLOCKS_DECLINED);
+
         f.game().queue().push(Events.passActionImpulse(f.alice().id()));
         f.game().queue().push(Events.passActionImpulse(f.bob().id()));
         while (f.game().handleEvent()) {

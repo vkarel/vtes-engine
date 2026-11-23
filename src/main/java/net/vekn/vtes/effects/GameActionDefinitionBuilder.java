@@ -25,7 +25,8 @@ import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.View;
 
 /**
- * Fluent builder for constructing immutable {@link GameActionDefinition} instances.
+ * Fluent builder for constructing immutable {@link GameActionDefinition}
+ * instances.
  */
 public class GameActionDefinitionBuilder {
     private String id;
@@ -35,16 +36,19 @@ public class GameActionDefinitionBuilder {
     private DrawActionRole drawRole = DrawActionRole.NONE;
     private ActionKind actionKind;
     private int baseStealth;
+    private int baseBleed;
     private Boolean locksActingMinion;
     private boolean outOfTurn;
     private BiPredicate<Game, GameActionView> directedPredicate;
     private final List<GameActionArgument> arguments = new ArrayList<>();
-    private BiConsumer<Game, GameActionView> evaluator = (game, actionView) -> {};
+    private BiConsumer<Game, GameActionView> evaluator = (game, actionView) -> {
+    };
     private BiConsumer<Game, ActionView> actionResolver;
     private final List<AttributeEffect> actionAttributeEffects = new ArrayList<>();
     private final List<BlockRestrictionPredicate> blockRestrictions = new ArrayList<>();
     private final List<ActionResolutionEffect> resolutionEffects = new ArrayList<>();
     private boolean requiresBlockDeclaration;
+    private boolean limitedBleed;
     private ActionEffectConsumer onAttachEffect;
     private BiPredicate<Game, View> assignability;
     private BiPredicate<Game, View> usability;
@@ -81,7 +85,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Returns the configured human-readable action name, or {@code null} if not yet set.
+     * Returns the configured human-readable action name, or {@code null} if not yet
+     * set.
      *
      * @return the action name or {@code null}
      */
@@ -183,8 +188,10 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures the action type as a normal turn-phase {@link GameActionType#MASTER},
-     * enforcing master phase, active player, and remaining master phase action usability.
+     * Configures the action type as a normal turn-phase
+     * {@link GameActionType#MASTER},
+     * enforcing master phase, active player, and remaining master phase action
+     * usability.
      *
      * @return this builder
      */
@@ -195,7 +202,8 @@ public class GameActionDefinitionBuilder {
 
     /**
      * Configures the action type as an out-of-turn {@link GameActionType#MASTER},
-     * enforcing non-active player, cancel/reaction priority, and remaining master phase action usability.
+     * enforcing non-active player, cancel/reaction priority, and remaining master
+     * phase action usability.
      *
      * @return this builder
      */
@@ -223,7 +231,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures how this action participates in automatic draw-to-hand-size resolution.
+     * Configures how this action participates in automatic draw-to-hand-size
+     * resolution.
      *
      * @param drawRole the draw action role, must not be null
      * @return this builder
@@ -295,7 +304,7 @@ public class GameActionDefinitionBuilder {
      * Appends an argument definition with name and validator to the action.
      *
      * @param argumentName the argument name
-     * @param validator the validation predicate
+     * @param validator    the validation predicate
      * @return this builder
      */
     public GameActionDefinitionBuilder argumentValidator(String argumentName, Predicate<String> validator) {
@@ -306,13 +315,15 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Appends an argument definition with name and action-aware validator to the action.
+     * Appends an argument definition with name and action-aware validator to the
+     * action.
      *
      * @param argumentName the argument name
-     * @param validator the action-aware validation predicate
+     * @param validator    the action-aware validation predicate
      * @return this builder
      */
-    public GameActionDefinitionBuilder argumentValidator(String argumentName, BiPredicate<GameActionView, String> validator) {
+    public GameActionDefinitionBuilder argumentValidator(String argumentName,
+            BiPredicate<GameActionView, String> validator) {
         if (argumentName != null) {
             this.arguments.add(GameActionArgument.validator(argumentName, validator));
         }
@@ -320,14 +331,16 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Appends an argument definition with name, evaluator, and validator to the action.
+     * Appends an argument definition with name, evaluator, and validator to the
+     * action.
      *
      * @param argumentName the argument name
-     * @param evaluator the evaluation handler
-     * @param validator the validation predicate
+     * @param evaluator    the evaluation handler
+     * @param validator    the validation predicate
      * @return this builder
      */
-    public GameActionDefinitionBuilder argument(String argumentName, Consumer<GameActionView> evaluator, Predicate<String> validator) {
+    public GameActionDefinitionBuilder argument(String argumentName, Consumer<GameActionView> evaluator,
+            Predicate<String> validator) {
         if (argumentName != null) {
             this.arguments.add(GameActionArgument.of(argumentName, evaluator, validator));
         }
@@ -335,14 +348,16 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Appends an argument definition with name, evaluator, and action-aware validator to the action.
+     * Appends an argument definition with name, evaluator, and action-aware
+     * validator to the action.
      *
      * @param argumentName the argument name
-     * @param evaluator the evaluation handler
-     * @param validator the action-aware validation predicate
+     * @param evaluator    the evaluation handler
+     * @param validator    the action-aware validation predicate
      * @return this builder
      */
-    public GameActionDefinitionBuilder argument(String argumentName, Consumer<GameActionView> evaluator, BiPredicate<GameActionView, String> validator) {
+    public GameActionDefinitionBuilder argument(String argumentName, Consumer<GameActionView> evaluator,
+            BiPredicate<GameActionView, String> validator) {
         if (argumentName != null) {
             this.arguments.add(GameActionArgument.of(argumentName, evaluator, validator));
         }
@@ -379,7 +394,8 @@ public class GameActionDefinitionBuilder {
      * Configures or combines the assignment eligibility predicate checking whether
      * this action can be assigned to a subject view.
      *
-     * @param assignability the predicate checking assignment eligibility, must not be null
+     * @param assignability the predicate checking assignment eligibility, must not
+     *                      be null
      * @return this builder
      */
     public GameActionDefinitionBuilder assignable(BiPredicate<Game, View> assignability) {
@@ -391,9 +407,11 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures or combines the assignment eligibility predicate based solely on the subject view.
+     * Configures or combines the assignment eligibility predicate based solely on
+     * the subject view.
      *
-     * @param assignability the predicate checking subject eligibility, must not be null
+     * @param assignability the predicate checking subject eligibility, must not be
+     *                      null
      * @return this builder
      */
     public GameActionDefinitionBuilder assignable(Predicate<View> assignability) {
@@ -402,7 +420,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures or combines the usability predicate checking whether this action can
+     * Configures or combines the usability predicate checking whether this action
+     * can
      * be used in the current game state.
      *
      * @param usability the predicate checking current usability, must not be null
@@ -417,9 +436,11 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures or combines the usability predicate based solely on the subject view.
+     * Configures or combines the usability predicate based solely on the subject
+     * view.
      *
-     * @param usability the predicate checking current subject usability, must not be null
+     * @param usability the predicate checking current subject usability, must not
+     *                  be null
      * @return this builder
      */
     public GameActionDefinitionBuilder usable(Predicate<View> usability) {
@@ -463,13 +484,26 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures this action as a {@link GameActionType#ACTION} of kind {@link ActionKind#BLEED}.
+     * Configures this action as a {@link GameActionType#ACTION} of kind
+     * {@link ActionKind#BLEED}.
      *
      * @return this builder
      */
     public GameActionDefinitionBuilder bleed() {
         action();
         return actionKind(ActionKind.BLEED);
+    }
+
+    /**
+     * Configures this action as a {@link GameActionType#ACTION} of kind
+     * {@link ActionKind#BLEED}
+     * with an innate {@code bleedBonus}.
+     *
+     * @param bleedBonus innate base bleed bonus granted by this action
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder bleed(int bleedBonus) {
+        return bleed().baseBleed(bleedBonus);
     }
 
     /**
@@ -486,7 +520,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures this action as a {@link GameActionType#ACTION} of kind {@link ActionKind#RESCUE}.
+     * Configures this action as a {@link GameActionType#ACTION} of kind
+     * {@link ActionKind#RESCUE}.
      *
      * @return this builder
      */
@@ -496,7 +531,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures this action as a {@link GameActionType#ACTION} of kind {@link ActionKind#DIABLERIE}.
+     * Configures this action as a {@link GameActionType#ACTION} of kind
+     * {@link ActionKind#DIABLERIE}.
      *
      * @return this builder
      */
@@ -517,9 +553,21 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Sets the innate base bleed bonus granted by this action on declaration.
+     *
+     * @param baseBleed base bleed bonus value
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder baseBleed(int baseBleed) {
+        this.baseBleed = baseBleed;
+        return this;
+    }
+
+    /**
      * Sets whether committing this action locks the acting minion.
      *
-     * @param locksActingMinion {@code true} to lock the acting minion on declaration
+     * @param locksActingMinion {@code true} to lock the acting minion on
+     *                          declaration
      * @return this builder
      */
     public GameActionDefinitionBuilder locksActingMinion(boolean locksActingMinion) {
@@ -530,7 +578,8 @@ public class GameActionDefinitionBuilder {
     /**
      * Configures a fixed directedness flag for this action.
      *
-     * @param directed {@code true} if the action is always directed; {@code false} if undirected
+     * @param directed {@code true} if the action is always directed; {@code false}
+     *                 if undirected
      * @return this builder
      */
     public GameActionDefinitionBuilder directed(boolean directed) {
@@ -539,7 +588,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures a dynamic predicate computing whether an invocation of this action is directed.
+     * Configures a dynamic predicate computing whether an invocation of this action
+     * is directed.
      *
      * @param directedPredicate predicate evaluating directedness, must not be null
      * @return this builder
@@ -564,7 +614,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Sets the resolution handler operating directly on the ongoing {@link ActionView} when
+     * Sets the resolution handler operating directly on the ongoing
+     * {@link ActionView} when
      * the action resolves as {@link net.vekn.vtes.enums.ActionOutcome#SUCCESSFUL}.
      *
      * @param actionResolver the resolution consumer, must not be null
@@ -578,7 +629,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Appends an action-level {@link AttributeEffect} contributed when this modifier or reaction
+     * Appends an action-level {@link AttributeEffect} contributed when this
+     * modifier or reaction
      * attaches to an active {@link ActionView}.
      *
      * @param effect the attribute effect to add, must not be null
@@ -591,7 +643,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Appends multiple action-level {@link AttributeEffect}s contributed when this modifier or
+     * Appends multiple action-level {@link AttributeEffect}s contributed when this
+     * modifier or
      * reaction attaches to an active {@link ActionView}.
      *
      * @param effects list of attribute effects to add, must not be null
@@ -607,7 +660,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Appends an unconditional integer delta attribute effect applied to the active {@link ActionView}.
+     * Appends an unconditional integer delta attribute effect applied to the active
+     * {@link ActionView}.
      *
      * @param attribute   the target action attribute name, must not be null
      * @param delta       the integer delta to add
@@ -619,7 +673,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Appends a context-conditional integer delta attribute effect applied dynamically to the active
+     * Appends a context-conditional integer delta attribute effect applied
+     * dynamically to the active
      * {@link ActionView}.
      *
      * @param attribute   the target action attribute name, must not be null
@@ -638,7 +693,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Appends a {@link BlockRestrictionPredicate} preventing matching minions from blocking the
+     * Appends a {@link BlockRestrictionPredicate} preventing matching minions from
+     * blocking the
      * host action (or forcing them to cease blocking if already declared).
      *
      * @param predicate the block restriction predicate, must not be null
@@ -651,7 +707,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Appends a deferred {@link ActionResolutionEffect} executed during action resolution.
+     * Appends a deferred {@link ActionResolutionEffect} executed during action
+     * resolution.
      *
      * @param resolutionEffect the resolution effect to add, must not be null
      * @return this builder
@@ -675,7 +732,8 @@ public class GameActionDefinitionBuilder {
 
     /**
      * Appends a deferred effect executed whenever the action fails
-     * ({@link net.vekn.vtes.enums.ActionOutcome#BLOCKED} or {@link net.vekn.vtes.enums.ActionOutcome#FAILED}).
+     * ({@link net.vekn.vtes.enums.ActionOutcome#BLOCKED} or
+     * {@link net.vekn.vtes.enums.ActionOutcome#FAILED}).
      *
      * @param effect the effect consumer, must not be null
      * @return this builder
@@ -696,7 +754,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Appends a deferred effect executed only when the action fails without being blocked
+     * Appends a deferred effect executed only when the action fails without being
+     * blocked
      * ({@link net.vekn.vtes.enums.ActionOutcome#FAILED}).
      *
      * @param effect the effect consumer, must not be null
@@ -718,7 +777,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Marks this reaction as requiring its subject minion to declare a block upon attaching.
+     * Marks this reaction as requiring its subject minion to declare a block upon
+     * attaching.
      *
      * @return this builder
      */
@@ -727,7 +787,8 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures whether attaching this reaction requires declaring its subject minion as a blocker.
+     * Configures whether attaching this reaction requires declaring its subject
+     * minion as a blocker.
      *
      * @param requiresBlock {@code true} to require declaring a block on attach
      * @return this builder
@@ -738,7 +799,32 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures an immediate callback invoked when an {@link ActionEffectView} backed by this
+     * Marks this modifier as a {@code (limited)} bleed-increasing card (at most one
+     * such modifier
+     * may be played during a single action).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder limitedBleed() {
+        return limitedBleed(true);
+    }
+
+    /**
+     * Configures whether this modifier is a {@code (limited)} bleed-increasing
+     * card.
+     *
+     * @param limitedBleed {@code true} if limited to one bleed-increasing modifier
+     *                     per action
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder limitedBleed(boolean limitedBleed) {
+        this.limitedBleed = limitedBleed;
+        return this;
+    }
+
+    /**
+     * Configures an immediate callback invoked when an {@link ActionEffectView}
+     * backed by this
      * definition attaches to an active {@link ActionView}.
      *
      * @param onAttachEffect the attach callback consumer, must not be null
@@ -767,6 +853,7 @@ public class GameActionDefinitionBuilder {
         final DrawActionRole actionDrawRole = this.drawRole;
         final Optional<ActionKind> kind = Optional.ofNullable(this.actionKind);
         final int stealth = this.baseStealth;
+        final int bleedBonus = this.baseBleed;
         final boolean locksActor = this.locksActingMinion != null
                 ? this.locksActingMinion
                 : actionType == GameActionType.ACTION;
@@ -779,10 +866,11 @@ public class GameActionDefinitionBuilder {
         final List<BlockRestrictionPredicate> blockRules = List.copyOf(this.blockRestrictions);
         final List<ActionResolutionEffect> resEffects = List.copyOf(this.resolutionEffects);
         final boolean forceBlock = this.requiresBlockDeclaration;
+        final boolean isLimitedBleedMod = this.limitedBleed;
         final ActionEffectConsumer attachConsumer = this.onAttachEffect;
         final BiPredicate<Game, View> actionAssignability = this.assignability;
         final BiPredicate<Game, View> baselineUsability = buildBaselineUsability(
-                actionType, this.outOfTurn, actionCardId.orElse(null));
+                actionType, this.outOfTurn, actionCardId.orElse(null), this.limitedBleed);
         final BiPredicate<Game, View> actionUsability;
         if (baselineUsability != null && this.usability != null) {
             actionUsability = baselineUsability.and(this.usability);
@@ -824,6 +912,11 @@ public class GameActionDefinitionBuilder {
             @Override
             public int baseStealth() {
                 return stealth;
+            }
+
+            @Override
+            public int baseBleed() {
+                return bleedBonus;
             }
 
             @Override
@@ -872,6 +965,11 @@ public class GameActionDefinitionBuilder {
             }
 
             @Override
+            public boolean isLimitedBleed() {
+                return isLimitedBleedMod;
+            }
+
+            @Override
             public void onAttach(Game game, ActionView action, ActionEffectView effectView) {
                 if (attachConsumer != null) {
                     attachConsumer.accept(game, action, effectView);
@@ -911,7 +1009,8 @@ public class GameActionDefinitionBuilder {
     private static BiPredicate<Game, View> buildBaselineUsability(
             GameActionType actionType,
             boolean outOfTurn,
-            String cardId) {
+            String cardId,
+            boolean limitedBleed) {
         return switch (actionType) {
             case MASTER -> outOfTurn
                     ? CardRequirements.allOf(
@@ -925,17 +1024,27 @@ public class GameActionDefinitionBuilder {
             case MODIFIER -> {
                 BiPredicate<Game, View> base = CardRequirements.allOf(
                         CardRequirements.hasActiveAction(),
-                        CardRequirements.inActionState(ActionState.SELECT_BLOCKERS, ActionState.BLOCK_ATTEMPT),
+                        CardRequirements.inActionState(
+                                ActionState.SELECT_BLOCKERS,
+                                ActionState.BLOCK_ATTEMPT,
+                                ActionState.BLOCKS_DECLINED),
                         CardRequirements.hasImpulse(),
                         CardRequirements.isActingMinion());
-                yield cardId != null && !cardId.isBlank()
-                        ? base.and(CardRequirements.notPlayedModifierInAction(cardId))
-                        : base;
+                if (cardId != null && !cardId.isBlank()) {
+                    base = base.and(CardRequirements.notPlayedModifierInAction(cardId));
+                }
+                if (limitedBleed) {
+                    base = base.and(CardRequirements.notPlayedLimitedBleedModifier());
+                }
+                yield base;
             }
             case REACTION -> {
                 BiPredicate<Game, View> base = CardRequirements.allOf(
                         CardRequirements.hasActiveAction(),
-                        CardRequirements.inActionState(ActionState.SELECT_BLOCKERS, ActionState.BLOCK_ATTEMPT),
+                        CardRequirements.inActionState(
+                                ActionState.SELECT_BLOCKERS,
+                                ActionState.BLOCK_ATTEMPT,
+                                ActionState.BLOCKS_DECLINED),
                         CardRequirements.hasImpulse(),
                         CardRequirements.not(CardRequirements.isActingMinion()),
                         CardRequirements.isCurrentBlockingPlayer());

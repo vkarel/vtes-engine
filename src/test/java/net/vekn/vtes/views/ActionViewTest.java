@@ -362,8 +362,27 @@ class ActionViewTest {
                 .isInstanceOf(EngineInvalidArgumentException.class);
         f.game().view().setWindow(GameWindow.REACTION_WINDOW);
         openAction.declineBlocks(f.bob().id());
+        assertThat(openAction.state()).isEqualTo(ActionState.BLOCKS_DECLINED);
+        assertThat(openAction.currentBlockingPlayerId()).contains(f.bob().id());
+        assertThat(openAction.impulsePlayerId()).contains(f.alice().id());
+        assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.ACTION_DECLARATION);
+
+        assertThatThrownBy(() -> openAction.declineBlocks(f.bob().id()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
+        openAction.set(Attributes.IMPULSE_PLAYER, f.bob().id());
+        assertThatThrownBy(() -> openAction.declareBlock(f.bob().id(), f.bobBlocker1().id()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
+        openAction.set(Attributes.IMPULSE_PLAYER, f.alice().id());
+
+        openAction.passImpulse(f.alice().id());
+        assertThat(openAction.impulsePlayerId()).contains(f.bob().id());
+        assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.REACTION_WINDOW);
+
+        openAction.passImpulse(f.bob().id());
         assertThat(openAction.state()).isEqualTo(ActionState.RESOLVING);
         assertThat(openAction.outcome()).contains(ActionOutcome.SUCCESSFUL);
+        assertThat(openAction.currentBlockingPlayerId()).isEmpty();
+        assertThat(openAction.impulsePlayerId()).isEmpty();
     }
 
     @Test
@@ -554,5 +573,25 @@ class ActionViewTest {
         f.game().view().oustPlayer(f.charles());
         assertThat(bleed.state()).isEqualTo(ActionState.RESOLVING);
         assertThat(bleed.outcome()).contains(ActionOutcome.FAILED);
+
+        // Undirected hunt in BLOCKS_DECLINED resolves SUCCESSFUL if the current defending player is ousted
+        Fixture f2 = createTableFixture(List.of());
+        ActionView declinedHunt = ActionView.builder(f2.game())
+                .gameActionId("test_hunt")
+                .actingMinionId(f2.actor().id())
+                .actingPlayerId(f2.alice().id())
+                .actionKind(ActionKind.HUNT)
+                .directed(false)
+                .blockingOrder(List.of(f2.bob().id()))
+                .build();
+        f2.game().view().set(Attributes.CURRENT_ACTION, declinedHunt.id());
+        declinedHunt.set(Attributes.CURRENT_BLOCKING_PLAYER, f2.bob().id());
+        declinedHunt.set(Attributes.ACTION_STEP, ActionState.BLOCKS_DECLINED);
+        declinedHunt.set(Attributes.IMPULSE_PLAYER, f2.alice().id());
+
+        f2.game().view().oustPlayer(f2.bob());
+        assertThat(declinedHunt.state()).isEqualTo(ActionState.RESOLVING);
+        assertThat(declinedHunt.outcome()).contains(ActionOutcome.SUCCESSFUL);
+        assertThat(declinedHunt.currentBlockingPlayerId()).isEmpty();
     }
 }

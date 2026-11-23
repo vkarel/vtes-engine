@@ -42,7 +42,9 @@ import static net.vekn.vtes.cards.CardRequirements.inPhase;
 import static net.vekn.vtes.cards.CardRequirements.inRegion;
 import static net.vekn.vtes.cards.CardRequirements.inWindow;
 import static net.vekn.vtes.cards.CardRequirements.isCrypt;
+import static net.vekn.vtes.cards.CardRequirements.isMinion;
 import static net.vekn.vtes.cards.CardRequirements.isPlayer;
+import static net.vekn.vtes.cards.CardRequirements.isReady;
 import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
 import static net.vekn.vtes.cards.CardRequirements.isVampire;
 import static net.vekn.vtes.cards.CardRequirements.not;
@@ -312,7 +314,7 @@ public final class StandardGameActions {
      *
      * @return action-aware target player validation predicate for bleeding
      */
-    private static BiPredicate<GameActionView, String> bleedTargetValidator() {
+    public static BiPredicate<GameActionView, String> bleedTargetValidator() {
         return (actionView, valueStr) -> {
             if (actionView == null || valueStr == null || valueStr.isBlank()) {
                 return false;
@@ -372,6 +374,34 @@ public final class StandardGameActions {
     }
 
     /**
+     * Resolves a bleed action against the target Methuselah, deducting {@link ActionView#bleedAmount()}
+     * pool (floored at {@code 0} bleed) and ousting the target player if their pool drops to {@code 0} or less.
+     *
+     * @param game   the game instance, may be {@code null}
+     * @param action the ongoing bleed action view, may be {@code null}
+     * @return the positive bleed amount resolved against the target, or {@code 0} if none
+     */
+    public static int resolveBleedAction(Game game, ActionView action) {
+        if (game == null || action == null) {
+            return 0;
+        }
+        Optional<PlayerView> targetOpt = action.targetPlayer();
+        if (targetOpt.isEmpty() || targetOpt.get().isOusted()) {
+            return 0;
+        }
+        PlayerView target = targetOpt.get();
+        int amount = action.bleedAmount();
+        if (amount <= 0) {
+            return 0;
+        }
+        target.set(Attributes.POOL, target.pool() - amount);
+        if (target.pool() <= 0) {
+            game.view().oustPlayer(target);
+        }
+        return amount;
+    }
+
+    /**
      * Creates the definition for the standard bleed action performed by a crypt minion.
      *
      * @return the {@link GameActionDefinition} for bleeding
@@ -384,18 +414,7 @@ public final class StandardGameActions {
                 .argumentValidator(Attributes.TARGET_PLAYER, bleedTargetValidator())
                 .assignable(isCrypt())
                 .usable(READY_MINION_ACTION)
-                .resolveAction((game, action) -> action.targetPlayer().ifPresent(target -> {
-                    if (target.isOusted()) {
-                        return;
-                    }
-                    int amount = action.bleedAmount();
-                    if (amount > 0) {
-                        target.set(Attributes.POOL, target.pool() - amount);
-                    }
-                    if (target.pool() <= 0) {
-                        game.view().oustPlayer(target);
-                    }
-                }))
+                .resolveAction(StandardGameActions::resolveBleedAction)
                 .build();
     }
 
@@ -615,6 +634,551 @@ public final class StandardGameActions {
                         }
                     });
                 });
+    }
+
+    /**
+     * Deducts {@code amount} blood counters from {@code minion} (floored at {@code 0}).
+     *
+     * @param minion the minion paying blood, may be {@code null}
+     * @param amount the positive amount of blood to pay
+     */
+    public static void payBlood(View minion, int amount) {
+        if (minion == null || amount <= 0) {
+            return;
+        }
+        int current = minion.optionalInteger(Attributes.BLOOD, 0);
+        minion.set(Attributes.BLOOD, Math.max(0, current - amount));
+    }
+
+    /**
+     * Deducts {@code amount} blood counters from the {@code actionView}'s subject minion.
+     *
+     * @param actionView the committed game action view, may be {@code null}
+     * @param amount     the positive amount of blood to pay
+     */
+    public static void paySubjectBlood(GameActionView actionView, int amount) {
+        if (actionView == null || amount <= 0) {
+            return;
+        }
+        actionView.subject().ifPresent(subject -> payBlood(subject, amount));
+    }
+
+    /**
+     * Deducts {@code amount} pool counters from {@code player} and ousts the player if their
+     * pool drops to {@code 0} or less.
+     *
+     * @param game   the game instance, may be {@code null}
+     * @param player the player paying pool, may be {@code null}
+     * @param amount the positive amount of pool to pay
+     */
+    public static void payPool(Game game, PlayerView player, int amount) {
+        if (player == null || player.isOusted() || amount <= 0) {
+            return;
+        }
+        player.set(Attributes.POOL, player.pool() - amount);
+        if (game != null && player.pool() <= 0) {
+            game.view().oustPlayer(player);
+        }
+    }
+
+    /**
+     * Grants {@code amount} blood counters to {@code view} (no-op if non-positive).
+     *
+     * @param view   the minion or uncontrolled vampire gaining blood, may be {@code null}
+     * @param amount the positive amount of blood to add
+     */
+    public static void gainBlood(View view, int amount) {
+        if (view == null || amount <= 0) {
+            return;
+        }
+        view.set(Attributes.BLOOD, view.optionalInteger(Attributes.BLOOD, 0) + amount);
+    }
+
+    /**
+     * Deducts {@code amount} blood counters from the {@code action}'s acting minion.
+     *
+     * @param action the ongoing action view, may be {@code null}
+     * @param amount the positive amount of blood to pay
+     */
+    public static void payActingMinionBlood(ActionView action, int amount) {
+        if (action == null || amount <= 0) {
+            return;
+        }
+        action.actingMinion().ifPresent(minion -> payBlood(minion, amount));
+    }
+
+    /**
+     * Returns an argument validator requiring a non-blank UUID referencing a minion
+     * ({@link net.vekn.vtes.cards.CardRequirements#isMinion()}) satisfying {@code minionRequirement}.
+     *
+     * @param minionRequirement additional requirement tested against the minion target, must not be null
+     * @return action-aware minion target validation predicate
+     */
+    public static BiPredicate<GameActionView, String> minionTargetValidator(
+            BiPredicate<Game, View> minionRequirement) {
+        Objects.requireNonNull(minionRequirement, "minionRequirement is null");
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            try {
+                UUID targetId = UUID.fromString(valueStr.trim());
+                View target = actionView.game().getView(targetId);
+                return isMinion().test(actionView.game(), target)
+                        && minionRequirement.test(actionView.game(), target);
+            } catch (IllegalArgumentException | EngineNoSuchElementException e) {
+                return false;
+            }
+        };
+    }
+
+    /**
+     * Returns an argument validator requiring a non-blank UUID referencing a vampire controlled by
+     * the acting player that also satisfies {@code vampireRequirement}.
+     *
+     * @param vampireRequirement additional requirement tested against the vampire target, must not be null
+     * @return action-aware controlled vampire target validation predicate
+     */
+    public static BiPredicate<GameActionView, String> controlledVampireTargetValidator(
+            BiPredicate<Game, View> vampireRequirement) {
+        Objects.requireNonNull(vampireRequirement, "vampireRequirement is null");
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            try {
+                UUID targetId = UUID.fromString(valueStr.trim());
+                View target = actionView.game().getView(targetId);
+                UUID controllerId = actionView.controllerId();
+                return target.optionalId(Attributes.CONTROLLER).map(controllerId::equals).orElse(false)
+                        && isVampire().test(actionView.game(), target)
+                        && vampireRequirement.test(actionView.game(), target);
+            } catch (IllegalArgumentException | EngineNoSuchElementException e) {
+                return false;
+            }
+        };
+    }
+
+    /**
+     * Returns an argument validator requiring a strictly positive integer amount no greater than
+     * the current blood counters on the {@link Attributes#TARGET_MINION} gathered earlier in
+     * {@code actionView} (for cards like Minion Tap).
+     *
+     * @return action-aware Minion Tap amount validation predicate
+     */
+    public static BiPredicate<GameActionView, String> minionTapAmountValidator() {
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            Optional<Integer> amount = Conversions.optionalInteger(valueStr);
+            if (amount.isEmpty() || amount.get() <= 0) {
+                return false;
+            }
+            Optional<UUID> targetId = actionView.optionalId(Attributes.TARGET_MINION);
+            if (targetId.isEmpty()) {
+                return false;
+            }
+            try {
+                View target = actionView.game().getView(targetId.get());
+                return amount.get() <= target.optionalInteger(Attributes.BLOOD, 0);
+            } catch (EngineNoSuchElementException e) {
+                return false;
+            }
+        };
+    }
+
+    /**
+     * Moves the played library card backing a non-permanent Master {@link GameActionView} from
+     * {@link Region#AS_IS_PLAYED} to the owner's {@link Region#ASH_HEAP} and reconciles owner/controller.
+     *
+     * @param game       the game instance, may be {@code null}
+     * @param actionView the resolved Master game action view, may be {@code null}
+     */
+    public static void discardPlayedMasterCard(Game game, GameActionView actionView) {
+        if (game == null || actionView == null) {
+            return;
+        }
+        resolvePlayedCard(actionView).ifPresent(card -> {
+            UUID ownerId = card.optionalId(Attributes.OWNER).orElse(null);
+            UUID controllerId = card.optionalId(Attributes.CONTROLLER).orElse(null);
+            PlayerView ownerPlayer = resolvePlayerView(game, ownerId);
+            PlayerView controllerPlayer = resolvePlayerView(game, controllerId);
+            if (ownerPlayer != null) {
+                card.set(Attributes.INDEX, ownerPlayer.ashHeap().size());
+            }
+            card.moveTo(Region.ASH_HEAP);
+            if (ownerPlayer != null) {
+                ownerPlayer.reconcile();
+            }
+            if (controllerPlayer != null && !controllerPlayer.id().equals(ownerId)) {
+                controllerPlayer.reconcile();
+            }
+        });
+    }
+
+    /**
+     * Moves the played library card backing a permanent Master {@link GameActionView} into
+     * {@link Region#IN_PLAY}, attaches it to {@code host}, checks unique card contest status, and
+     * reconciles the controller.
+     *
+     * @param game       the game instance, may be {@code null}
+     * @param actionView the resolved Master game action view, may be {@code null}
+     * @param host       the host minion or player view receiving this permanent, may be {@code null}
+     */
+    public static void putPlayedMasterInPlay(Game game, GameActionView actionView, View host) {
+        if (game == null || actionView == null || host == null) {
+            return;
+        }
+        resolvePlayedCard(actionView).ifPresent(card -> {
+            card.moveTo(Region.IN_PLAY);
+            host.attachView(card);
+            game.checkContest(card);
+            card.optionalId(Attributes.CONTROLLER)
+                    .flatMap(id -> Optional.ofNullable(resolvePlayerView(game, id)))
+                    .ifPresent(PlayerView::reconcile);
+        });
+    }
+
+    /**
+     * Resolves a successful Equip Equipment or Employ Retainer minion action by deducting the
+     * blood/pool cost on success, setting optional {@code effectLevel} and {@link Attributes#LIFE},
+     * moving the card to {@link Region#IN_PLAY}, attaching it to the acting minion, checking
+     * unique card contest status, and reconciling affected players.
+     *
+     * @param game        the game instance, may be {@code null}
+     * @param action      the ongoing minion action view, may be {@code null}
+     * @param bloodCost   blood cost deducted from the acting minion on success
+     * @param poolCost    pool cost deducted from the acting player on success
+     * @param life        retainer starting life counters ({@code 0} if none/equipment)
+     * @param effectLevel play-mode effect level marker to persist on the card, or {@code null}
+     */
+    public static void resolveEquipOrEmployAction(
+            Game game,
+            ActionView action,
+            int bloodCost,
+            int poolCost,
+            int life,
+            String effectLevel) {
+        if (game == null || action == null) {
+            return;
+        }
+        if (bloodCost > 0) {
+            payActingMinionBlood(action, bloodCost);
+        }
+        if (poolCost > 0) {
+            action.actingPlayer().ifPresent(player -> payPool(game, player, poolCost));
+        }
+        Optional<View> sourceOpt = action.sourceCard();
+        Optional<View> actorOpt = action.actingMinion();
+        if (sourceOpt.isEmpty() || actorOpt.isEmpty()) {
+            return;
+        }
+        View card = sourceOpt.get();
+        View actingMinion = actorOpt.get();
+        if (effectLevel != null) {
+            card.setEffectLevel(effectLevel);
+        }
+        if (life > 0) {
+            card.set(Attributes.LIFE, life);
+        }
+        card.moveTo(Region.IN_PLAY);
+        actingMinion.attachView(card);
+        game.checkContest(card);
+        action.actingPlayer().ifPresent(PlayerView::reconcile);
+        card.optionalId(Attributes.CONTROLLER)
+                .flatMap(id -> Optional.ofNullable(resolvePlayerView(game, id)))
+                .filter(p -> action.actingPlayerId().map(actorPlayerId -> !actorPlayerId.equals(p.id())).orElse(true))
+                .ifPresent(PlayerView::reconcile);
+    }
+
+    private static Optional<View> resolvePlayedCard(GameActionView actionView) {
+        return actionView.provider()
+                .filter(v -> v.type() == EntityType.CARD
+                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED)
+                .or(() -> actionView.subject().filter(v -> v.type() == EntityType.CARD
+                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED))
+                .or(() -> actionView.provider().filter(v -> v.type() == EntityType.CARD))
+                .or(() -> actionView.subject().filter(v -> v.type() == EntityType.CARD));
+    }
+
+    private static PlayerView resolvePlayerView(Game game, UUID playerId) {
+        if (game == null || playerId == null) {
+            return null;
+        }
+        return game.views()
+                .filter(v -> playerId.equals(v.id()))
+                .filter(PlayerView.class::isInstance)
+                .map(PlayerView.class::cast)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Grants {@code amount} pool counters from the blood bank to the {@code action}'s acting player
+     * if still active (non-ousted).
+     *
+     * @param action the ongoing action view, may be {@code null}
+     * @param amount the positive amount of pool to gain
+     */
+    public static void gainActingPlayerPool(ActionView action, int amount) {
+        if (action == null || amount <= 0) {
+            return;
+        }
+        action.actingPlayer()
+                .filter(player -> !player.isOusted())
+                .ifPresent(player -> player.set(Attributes.POOL, player.pool() + amount));
+    }
+
+    /**
+     * Adds {@code amount} blood counters from the blood bank to {@code action}'s
+     * {@link Attributes#TARGET_CARD} if it remains in {@link Region#UNCONTROLLED} controlled
+     * by the acting player.
+     *
+     * @param action the ongoing action view, may be {@code null}
+     * @param amount the positive amount of blood to add
+     */
+    public static void addBloodToUncontrolledTarget(ActionView action, int amount) {
+        if (action == null || amount <= 0) {
+            return;
+        }
+        Optional<UUID> actingPlayerId = action.actingPlayerId();
+        if (actingPlayerId.isEmpty()) {
+            return;
+        }
+        action.targetCard()
+                .filter(target -> target.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
+                .filter(target -> target.optionalId(Attributes.CONTROLLER).map(actingPlayerId.get()::equals).orElse(false))
+                .ifPresent(target -> gainBlood(target, amount));
+    }
+
+    /**
+     * Returns an argument validator requiring a non-blank UUID referencing any active,
+     * non-ousted opponent {@link PlayerView} (distinct from the acting player).
+     *
+     * @return action-aware opponent target player validation predicate
+     */
+    public static BiPredicate<GameActionView, String> anyOpponentPlayerTargetValidator() {
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            try {
+                UUID targetId = UUID.fromString(valueStr.trim());
+                PlayerView target = actionView.game().getView(targetId, PlayerView.class);
+                return !target.isOusted() && !target.id().equals(actionView.controllerId());
+            } catch (IllegalArgumentException | EngineNoSuchElementException | EngineInvalidArgumentException e) {
+                return false;
+            }
+        };
+    }
+
+    /**
+     * Returns an argument validator requiring a non-blank UUID referencing a vampire in
+     * {@link Region#UNCONTROLLED} controlled by the acting player that also satisfies
+     * {@code vampireRequirement}.
+     *
+     * @param vampireRequirement additional predicate tested against the uncontrolled vampire target,
+     *                           must not be null
+     * @return action-aware uncontrolled vampire target validation predicate
+     */
+    public static BiPredicate<GameActionView, String> uncontrolledVampireTargetValidator(
+            BiPredicate<Game, View> vampireRequirement) {
+        Objects.requireNonNull(vampireRequirement, "vampireRequirement is null");
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            try {
+                UUID targetId = UUID.fromString(valueStr.trim());
+                View target = actionView.game().getView(targetId);
+                UUID controllerId = actionView.controllerId();
+                return target.optionalId(Attributes.CONTROLLER).map(controllerId::equals).orElse(false)
+                        && isVampire().test(actionView.game(), target)
+                        && inRegion(Region.UNCONTROLLED).test(actionView.game(), target)
+                        && vampireRequirement.test(actionView.game(), target);
+            } catch (IllegalArgumentException | EngineNoSuchElementException e) {
+                return false;
+            }
+        };
+    }
+
+    /**
+     * Returns an argument validator requiring a non-blank UUID referencing a vampire in
+     * {@link Region#UNCONTROLLED} controlled by the acting player whose evaluated capacity is
+     * strictly less than the acting minion's evaluated capacity.
+     *
+     * @return action-aware younger uncontrolled vampire target validation predicate
+     */
+    public static BiPredicate<GameActionView, String> youngerUncontrolledVampireTargetValidator() {
+        BiPredicate<GameActionView, String> uncontrolledVampire = uncontrolledVampireTargetValidator(isVampire());
+        return (actionView, valueStr) -> {
+            if (!uncontrolledVampire.test(actionView, valueStr)) {
+                return false;
+            }
+            Optional<View> actorOpt = actionView.optionalId(Attributes.ACTING_MINION)
+                    .flatMap(id -> actionView.game().views().filter(v -> id.equals(v.id())).findFirst())
+                    .or(actionView::subject);
+            if (actorOpt.isEmpty()) {
+                return false;
+            }
+            View target = actionView.game().getView(UUID.fromString(valueStr.trim()));
+            int targetCap = target.integerValue(Attributes.CAPACITY, 0).value();
+            int actorCap = actorOpt.get().integerValue(Attributes.CAPACITY, 0).value();
+            return targetCap < actorCap;
+        };
+    }
+
+    /**
+     * Returns an argument validator requiring a non-blank UUID referencing a ready vampire.
+     *
+     * @return action-aware ready vampire target validation predicate
+     */
+    public static BiPredicate<GameActionView, String> readyVampireTargetValidator() {
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            try {
+                UUID targetId = UUID.fromString(valueStr.trim());
+                View target = actionView.game().getView(targetId);
+                return isVampire().test(actionView.game(), target)
+                        && isReady().test(actionView.game(), target);
+            } catch (IllegalArgumentException | EngineNoSuchElementException e) {
+                return false;
+            }
+        };
+    }
+
+    /**
+     * Returns an argument validator requiring a non-blank UUID referencing a ready vampire whose
+     * evaluated capacity is strictly less than the acting minion's evaluated capacity.
+     *
+     * @return action-aware younger ready vampire target validation predicate
+     */
+    public static BiPredicate<GameActionView, String> youngerReadyVampireTargetValidator() {
+        BiPredicate<GameActionView, String> readyVampire = readyVampireTargetValidator();
+        return (actionView, valueStr) -> {
+            if (!readyVampire.test(actionView, valueStr)) {
+                return false;
+            }
+            Optional<View> actorOpt = actionView.optionalId(Attributes.ACTING_MINION)
+                    .flatMap(id -> actionView.game().views().filter(v -> id.equals(v.id())).findFirst())
+                    .or(actionView::subject);
+            if (actorOpt.isEmpty()) {
+                return false;
+            }
+            View target = actionView.game().getView(UUID.fromString(valueStr.trim()));
+            int targetCap = target.integerValue(Attributes.CAPACITY, 0).value();
+            int actorCap = actorOpt.get().integerValue(Attributes.CAPACITY, 0).value();
+            return targetCap < actorCap;
+        };
+    }
+
+    /**
+     * Returns a block restriction predicate forbidding the minion identified by
+     * {@link Attributes#TARGET_MINION} on the attached effect from blocking the host action.
+     *
+     * @return block restriction predicate matching {@link Attributes#TARGET_MINION}
+     */
+    public static BlockRestrictionPredicate forbidTargetMinionBlock() {
+        return (game, action, effectView, candidateMinion) -> effectView.optionalId(Attributes.TARGET_MINION)
+                .map(candidateMinion.id()::equals)
+                .orElse(false);
+    }
+
+    /**
+     * Returns an attach callback recording the currently declared blocking minion onto
+     * {@link Attributes#TARGET_MINION} of the attached effect so block restriction enforcement
+     * immediately fails the current block attempt and prevents re-blocking.
+     *
+     * @return attach callback causing the active block attempt to fail
+     */
+    public static ActionEffectConsumer failCurrentBlockOnAttach() {
+        return (game, action, effectView) -> action.blockingMinionId()
+                .ifPresent(blockerId -> effectView.set(Attributes.TARGET_MINION, blockerId));
+    }
+
+    /**
+     * Returns an action-context condition matching only while the current block attempt equals the
+     * attached effect's {@link net.vekn.vtes.views.ActionEffectView#blockAttempt()} and a blocker is active.
+     *
+     * @return active block-attempt condition predicate
+     */
+    public static ActionContextCondition currentBlockAttemptActive() {
+        return (game, action, effectView) -> action.blockAttempt() == effectView.blockAttempt()
+                && action.blockingMinionId().isPresent();
+    }
+
+    /**
+     * Returns an argument validator requiring a non-blank UUID referencing an active, non-ousted
+     * {@link PlayerView} distinct from the reacting controller, the current acting player, and the
+     * current target player.
+     *
+     * @return action-aware bleed redirection target player validator
+     */
+    public static BiPredicate<GameActionView, String> bleedRedirectTargetValidator() {
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            try {
+                UUID candidateId = UUID.fromString(valueStr.trim());
+                Game game = actionView.game();
+                PlayerView candidate = game.getView(candidateId, PlayerView.class);
+                if (candidate.isOusted() || candidateId.equals(actionView.controllerId())) {
+                    return false;
+                }
+                Optional<ActionView> currentAction = game.view().currentAction();
+                if (currentAction.isPresent()) {
+                    ActionView act = currentAction.get();
+                    if (Optional.of(candidateId).equals(act.actingPlayerId())
+                            || Optional.of(candidateId).equals(act.targetPlayerId())) {
+                        return false;
+                    }
+                }
+                return true;
+            } catch (IllegalArgumentException | EngineNoSuchElementException | EngineInvalidArgumentException e) {
+                return false;
+            }
+        };
+    }
+
+    /**
+     * Returns an attach callback for bleed-redirection reactions that optionally locks the reacting
+     * minion and changes the bleed action's target player to {@link Attributes#TARGET_PLAYER}.
+     *
+     * @param lockReactingMinion {@code true} to lock the reacting minion on attach
+     * @return attach callback redirecting the bleed target
+     */
+    public static ActionEffectConsumer redirectBleedOnAttach(boolean lockReactingMinion) {
+        return (game, action, effectView) -> {
+            if (lockReactingMinion) {
+                effectView.subject().ifPresent(subject -> subject.set(Attributes.LOCKED, true));
+            }
+            action.changeTargetPlayer(effectView.mandatoryId(Attributes.TARGET_PLAYER));
+        };
+    }
+
+    /**
+     * Returns an attach callback that locks the reacting minion and redirects the active bleed
+     * action to the reacting Methuselah's predator's predator.
+     *
+     * @return attach callback redirecting the bleed to predator's predator
+     */
+    public static ActionEffectConsumer redirectBleedToPredatorsPredatorOnAttach() {
+        return (game, action, effectView) -> {
+            effectView.subject().ifPresent(subject -> subject.set(Attributes.LOCKED, true));
+            UUID reactingPlayerId = effectView.subject()
+                    .flatMap(subject -> subject.optionalId(Attributes.CONTROLLER))
+                    .or(() -> effectView.optionalId(Attributes.EFFECT_PLAYER))
+                    .orElseThrow(() -> TraceContext.of(effectView, "redirectBleedToPredatorsPredatorOnAttach")
+                            .noSuchElement("Reacting player is missing")
+                            .build());
+            PlayerView reactingPlayer = game.getView(reactingPlayerId, PlayerView.class);
+            PlayerView predator = game.getView(reactingPlayer.predatorId(), PlayerView.class);
+            action.changeTargetPlayer(predator.predatorId());
+        };
     }
 
     /**

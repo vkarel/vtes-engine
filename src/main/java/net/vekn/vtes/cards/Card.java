@@ -30,7 +30,21 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     /** Minion strength attribute key. */
     String STRENGTH = "strength";
     /** Minion bleed attribute key. */
-    String BLEED = "bleed";
+    String BLEED = "bleedAmount";
+    /** Minion stealth attribute key. */
+    String STEALTH = "stealth";
+    /** Minion intercept attribute key. */
+    String INTERCEPT = "intercept";
+    /** Black Hand trait attribute key. */
+    String BLACK_HAND = "blackHand";
+    /** Seraph trait attribute key. */
+    String SERAPH = "seraph";
+    /** Infernal trait attribute key. */
+    String INFERNAL = "infernal";
+    /** Red List trait attribute key. */
+    String RED_LIST = "redList";
+    /** Sterile trait attribute key. */
+    String STERILE = "sterile";
     /** Vampire capacity attribute key. */
     String CAPACITY = "capacity";
     /** Ally/retainer life attribute key. */

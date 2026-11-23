@@ -117,6 +117,16 @@ public interface GameActionDefinition {
     }
 
     /**
+     * Returns the innate base bleed bonus granted by this action when declared
+     * (e.g., {@code 1} for Computer Hacking or {@code 2} for Govern the Unaligned).
+     *
+     * @return base bleed bonus, defaulting to {@code 0}
+     */
+    default int baseBleed() {
+        return 0;
+    }
+
+    /**
      * Returns {@code true} if committing this action locks the acting minion.
      * Defaults to {@code true} for {@link GameActionType#ACTION} definitions.
      *
@@ -216,6 +226,16 @@ public interface GameActionDefinition {
      * @return {@code true} if block declaration is required on attach
      */
     default boolean requiresBlockDeclaration() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this modifier definition is a {@code (limited)} bleed-increasing
+     * modifier (at most one such modifier may be played during a single action).
+     *
+     * @return {@code true} if subject to the limited bleed modifier restriction
+     */
+    default boolean isLimitedBleed() {
         return false;
     }
 

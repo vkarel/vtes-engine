@@ -27,6 +27,8 @@ public interface Attributes {
     String EFFECT_LEVEL_INFERIOR = "inferior";
     /** Standard effect level marker value indicating superior play mode. */
     String EFFECT_LEVEL_SUPERIOR = "superior";
+    /** Attribute key for the current life counters on an ally or retainer. */
+    String LIFE = "life";
 
     // Player attributes
     /** Attribute key for the player's display name. */
@@ -141,6 +143,8 @@ public interface Attributes {
     String EFFECT_PLAYER = "effectPlayer";
     /** Attribute key for the hunt blood gain amount. */
     String HUNT_AMOUNT = "huntAmount";
+    /** Attribute key indicating that an attached action effect counts toward the once-per-action limited bleed modifier limit. */
+    String LIMITED_BLEED = "limitedBleed";
 
     // Minion attributes
     /** Attribute key for the minion's current blood counters. */

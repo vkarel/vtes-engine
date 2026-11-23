@@ -2,9 +2,11 @@ package net.vekn.vtes.cards;
 
 import java.util.Map;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.views.Attributes;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
 
@@ -243,10 +245,16 @@ final class StandardCardsAlliesAndRetainers {
                 .type("Retainer")
                 .clan("Malkavian")
                 .poolCost(1)
+                .attributeEffect(Attributes.BLEED_AMOUNT, 1,
+                        host -> "Malkavian".equals(host.value(Attributes.CLAN).value()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
+                        .baseStealth(1)
+                        .directed(false)
                         .assignable(allOf(isVampire(), hasClan("Malkavian")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))
+                        .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                game, action, 0, 1, 1, null))));
 
         add(cards, CardBuilder.create("102234")
                 .name("City Star Taxi")
@@ -327,10 +335,16 @@ final class StandardCardsAlliesAndRetainers {
                 .type("Retainer")
                 .clan("Baali")
                 .burnOption()
+                .attributeEffect(Attributes.BLEED_AMOUNT, 1,
+                        host -> "Baali".equals(host.value(Attributes.CLAN).value()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
+                        .baseStealth(1)
+                        .directed(false)
                         .assignable(allOf(isVampire(), hasClan("Baali")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                game, action, 0, 0, 2, null))));
 
         add(cards, CardBuilder.create("102235")
                 .name("Dark Web Procurer")
@@ -823,10 +837,16 @@ final class StandardCardsAlliesAndRetainers {
         add(cards, CardBuilder.create("101015")
                 .name("J. S. Simmons, Esq.")
                 .type("Retainer")
+                .unique()
+                .attributeEffect(Attributes.BLEED_AMOUNT, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
+                        .baseStealth(1)
+                        .directed(false)
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                game, action, 0, 0, 1, null))));
 
         add(cards, CardBuilder.create("101017")
                 .name("Jackal")
@@ -962,10 +982,16 @@ final class StandardCardsAlliesAndRetainers {
         add(cards, CardBuilder.create("101249")
                 .name("Mr. Winthrop")
                 .type("Retainer")
+                .unique()
+                .attributeEffect(Attributes.INTERCEPT, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
+                        .baseStealth(1)
+                        .directed(false)
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                game, action, 0, 0, 1, null))));
 
         add(cards, CardBuilder.create("101250")
                 .name("Muddled Vampire Hunter")
@@ -1215,14 +1241,23 @@ final class StandardCardsAlliesAndRetainers {
                 .type("Retainer")
                 .disciplines("ani")
                 .bloodCost(1)
+                .attributeEffect(Attributes.INTERCEPT, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
+                        .baseStealth(1)
+                        .directed(false)
                         .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))
+                        .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                game, action, 1, 0, 1, Attributes.EFFECT_LEVEL_INFERIOR)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
+                        .baseStealth(1)
+                        .directed(false)
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))
+                        .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                game, action, 1, 0, 2, Attributes.EFFECT_LEVEL_SUPERIOR))));
 
         add(cards, CardBuilder.create("101556")
                 .name("Razor Bat")
@@ -1306,10 +1341,15 @@ final class StandardCardsAlliesAndRetainers {
                 .type("Retainer")
                 .clan("Tzimisce")
                 .bloodCost(1)
+                .attributeEffect(Attributes.INTERCEPT, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
+                        .baseStealth(1)
+                        .directed(false)
                         .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))
+                        .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                game, action, 1, 0, 2, null))));
 
         add(cards, CardBuilder.create("101644")
                 .name("Robert Carter")
@@ -1549,10 +1589,16 @@ final class StandardCardsAlliesAndRetainers {
         add(cards, CardBuilder.create("101943")
                 .name("Tasha Morgan")
                 .type("Retainer")
+                .unique()
+                .attributeEffect(Attributes.BLEED_AMOUNT, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
+                        .baseStealth(1)
+                        .directed(false)
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                game, action, 0, 0, 1, null))));
 
         add(cards, CardBuilder.create("101961")
                 .name("Terrorists")

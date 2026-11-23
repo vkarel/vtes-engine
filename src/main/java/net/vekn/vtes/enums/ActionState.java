@@ -20,6 +20,12 @@ public enum ActionState {
     BLOCK_ATTEMPT,
 
     /**
+     * All eligible blockers have declined to block and players exchange final impulse for post-decline
+     * modifiers and reactions (such as bleed redirection) prior to resolution.
+     */
+    BLOCKS_DECLINED,
+
+    /**
      * Action outcome has been decided and awaits resolution event execution.
      */
     RESOLVING,

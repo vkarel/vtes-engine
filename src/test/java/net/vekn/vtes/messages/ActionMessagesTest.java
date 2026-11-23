@@ -418,6 +418,28 @@ class ActionMessagesTest {
                 .isInstanceOf(EngineInvalidArgumentException.class)
                 .hasMessageContaining("stealth exceeds intercept");
 
+        // BLOCKS_DECLINED rejects DeclareBlock, CeaseBlock, DeclineBlocks, and DeclareBlocked
+        action.set(Attributes.ACTION_STEP, ActionState.BLOCKS_DECLINED);
+        action.set(Attributes.BLOCKING_MINION, f.bobBlocker2().id());
+        action.set(Attributes.IMPULSE_PLAYER, f.bob().id());
+        assertThatThrownBy(() -> f.game().input().receive(f.bobExtId(),
+                DeclareBlock.builder().gameId(f.game().id()).playerId(f.bob().id()).minionId(f.bobBlocker2().id()).build()))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("outside SELECT_BLOCKERS");
+        assertThatThrownBy(() -> f.game().input().receive(f.bobExtId(),
+                CeaseBlock.builder().gameId(f.game().id()).playerId(f.bob().id()).build()))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("outside BLOCK_ATTEMPT");
+        assertThatThrownBy(() -> f.game().input().receive(f.bobExtId(),
+                DeclineBlocks.builder().gameId(f.game().id()).playerId(f.bob().id()).build()))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("Cannot decline blocks in state BLOCKS_DECLINED");
+        action.set(Attributes.IMPULSE_PLAYER, f.alice().id());
+        assertThatThrownBy(() -> f.game().input().receive(f.aliceExtId(),
+                DeclareBlocked.builder().gameId(f.game().id()).playerId(f.alice().id()).build()))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("outside BLOCK_ATTEMPT");
+
         // DECLARED rejects PassActionImpulse and DeclineBlocks
         action.set(Attributes.ACTION_STEP, ActionState.DECLARED);
         assertThatThrownBy(() -> f.game().input().receive(f.aliceExtId(),
@@ -463,7 +485,18 @@ class ActionMessagesTest {
 
         f1.game().input().receive(f1.bobExtId(),
                 DeclineBlocks.builder().gameId(f1.game().id()).playerId(f1.bob().id()).build());
-        assertThat(f1.game().handleEvent()).isTrue(); // handles DeclineBlocksEvent -> pushes ResolveActionEvent
+        assertThat(f1.game().handleEvent()).isTrue(); // transitions a1 to BLOCKS_DECLINED
+        assertThat(a1.state()).isEqualTo(ActionState.BLOCKS_DECLINED);
+        assertThat(a1.impulsePlayerId()).contains(f1.alice().id());
+
+        f1.game().input().receive(f1.aliceExtId(),
+                PassActionImpulse.builder().gameId(f1.game().id()).playerId(f1.alice().id()).build());
+        assertThat(f1.game().handleEvent()).isTrue();
+        assertThat(a1.impulsePlayerId()).contains(f1.bob().id());
+
+        f1.game().input().receive(f1.bobExtId(),
+                PassActionImpulse.builder().gameId(f1.game().id()).playerId(f1.bob().id()).build());
+        assertThat(f1.game().handleEvent()).isTrue(); // pushes ResolveActionEvent
         assertThat(f1.game().handleEvent()).isTrue(); // handles ResolveActionEvent
 
         assertThat(log1).containsExactly("resolved:" + f1.bob().id());

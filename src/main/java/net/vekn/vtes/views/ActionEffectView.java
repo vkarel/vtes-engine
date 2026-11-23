@@ -157,6 +157,22 @@ public class ActionEffectView extends View {
     }
 
     /**
+     * Returns {@code true} if this attached effect counts against the action's {@code (limited)}
+     * bleed modifier limit.
+     *
+     * @return {@code true} if this effect is a limited bleed modifier
+     */
+    public boolean isLimitedBleed() {
+        if (optionalBoolean(Attributes.LIMITED_BLEED, false)) {
+            return true;
+        }
+        return optionalString(Attributes.GAME_ACTION_ID)
+                .filter(id -> !id.isBlank())
+                .map(id -> definition().isLimitedBleed())
+                .orElse(false);
+    }
+
+    /**
      * Resolves and returns the host {@link ActionView} to which this effect is attached.
      *
      * @return optional host action view
@@ -180,9 +196,11 @@ public class ActionEffectView extends View {
     /**
      * Returns attribute effects contributed by this applied action effect view to a host view.
      * Resolves direct effects on this view together with {@link GameActionDefinition#actionAttributeEffects()},
-     * filtering by play-mode {@link Attributes#EFFECT_LEVEL} and scoping {@link Attributes#INTERCEPT}
-     * effects to matching {@link Attributes#BLOCK_ATTEMPT} and {@link Attributes#BLOCKING_MINION} on
-     * {@link ActionView}. Permanent in-play card attribute effects are intentionally excluded.
+     * filtering by play-mode {@link Attributes#EFFECT_LEVEL}, requiring an active blocking minion for
+     * {@link GameActionType#MODIFIER} {@link Attributes#INTERCEPT} effects, and scoping
+     * {@link GameActionType#REACTION} {@link Attributes#INTERCEPT} effects to matching
+     * {@link Attributes#BLOCK_ATTEMPT} and {@link Attributes#BLOCKING_MINION} on {@link ActionView}.
+     * Permanent in-play card attribute effects are intentionally excluded.
      *
      * @param host the host view receiving effects
      * @return unmodifiable list of active attribute effects for {@code host}
@@ -199,14 +217,19 @@ public class ActionEffectView extends View {
                 continue;
             }
             if (Attributes.INTERCEPT.equals(effect.attribute()) && host instanceof ActionView action) {
-                int currentAttempt = action.optionalInteger(Attributes.BLOCK_ATTEMPT, 0);
                 Optional<UUID> blockingMinionId = action.optionalId(Attributes.BLOCKING_MINION);
-                if (currentAttempt <= 0 || blockAttempt() != currentAttempt || blockingMinionId.isEmpty()) {
+                if (blockingMinionId.isEmpty()) {
                     continue;
                 }
-                Optional<UUID> subject = subjectId();
-                if (subject.isPresent() && !subject.equals(blockingMinionId)) {
-                    continue;
+                if (effectKind() != GameActionType.MODIFIER) {
+                    int currentAttempt = action.optionalInteger(Attributes.BLOCK_ATTEMPT, 0);
+                    if (currentAttempt <= 0 || blockAttempt() != currentAttempt) {
+                        continue;
+                    }
+                    Optional<UUID> subject = subjectId();
+                    if (subject.isPresent() && !subject.equals(blockingMinionId)) {
+                        continue;
+                    }
                 }
             }
             active.add(effect);
@@ -260,6 +283,7 @@ public class ActionEffectView extends View {
         private String effectLevel;
         private int blockAttempt;
         private int index;
+        private boolean limitedBleed;
         private final Map<String, String> attributes = new HashMap<>();
 
         /**
@@ -394,6 +418,18 @@ public class ActionEffectView extends View {
         }
 
         /**
+         * Configures whether this effect counts toward the host action's {@code (limited)}
+         * bleed modifier limit.
+         *
+         * @param limitedBleed {@code true} if subject to the limited bleed restriction
+         * @return this builder
+         */
+        public Builder limitedBleed(boolean limitedBleed) {
+            this.limitedBleed = limitedBleed;
+            return this;
+        }
+
+        /**
          * Adds a serialized attribute (such as a gathered modifier/reaction argument) to store on
          * the constructed effect entity.
          *
@@ -463,6 +499,9 @@ public class ActionEffectView extends View {
             }
             if (effectLevel != null) {
                 entityBuilder.attribute(Attributes.EFFECT_LEVEL, effectLevel);
+            }
+            if (limitedBleed) {
+                entityBuilder.attribute(Attributes.LIMITED_BLEED, true);
             }
 
             Entity entity = entityBuilder.build();

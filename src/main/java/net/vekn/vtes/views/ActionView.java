@@ -44,8 +44,8 @@ import net.vekn.vtes.utils.Conversions;
  * stealth/intercept/bleed/hunt modifiers from attached
  * {@link ActionEffectView}s, and drives the
  * strict VTES impulse ping-pong state machine across
- * {@link ActionState#SELECT_BLOCKERS} and
- * {@link ActionState#BLOCK_ATTEMPT}.
+ * {@link ActionState#SELECT_BLOCKERS}, {@link ActionState#BLOCK_ATTEMPT}, and
+ * {@link ActionState#BLOCKS_DECLINED}.
  */
 public class ActionView extends View {
     private static final List<String> STANDARD_TARGET_ARGUMENTS = List.of(
@@ -139,6 +139,7 @@ public class ActionView extends View {
                 .actingPlayerId(actingPlayerId)
                 .actionKind(def.actionKind().orElse(ActionKind.OTHER))
                 .baseStealth(def.baseStealth())
+                .baseBleed(def.baseBleed())
                 .directed(def.isDirected(game, readyAction));
         if (resolvedCardId != null) {
             builder.cardId(resolvedCardId);
@@ -644,6 +645,16 @@ public class ActionView extends View {
         return hasPlayedEffect(GameActionType.REACTION, subjectId, cardId);
     }
 
+    /**
+     * Returns {@code true} if a {@code (limited)} bleed-increasing modifier has already been
+     * attached during this action.
+     *
+     * @return {@code true} if a limited bleed modifier was already played
+     */
+    public boolean hasPlayedLimitedBleedModifier() {
+        return attachedEffects().stream().anyMatch(ActionEffectView::isLimitedBleed);
+    }
+
     private boolean hasPlayedEffect(GameActionType kind, UUID subjectId, String cardId) {
         if (subjectId == null || cardId == null || cardId.isBlank()) {
             return false;
@@ -690,8 +701,8 @@ public class ActionView extends View {
     /**
      * Computes the live bleed amount for this action by combining the acting
      * minion's evaluated
-     * bleed amount (default {@code 1}) with all active action-level bleed
-     * modifiers, floored at {@code 0}.
+     * bleed amount (default {@code 1}), the action's innate bleed bonus, and all
+     * active action-level bleed modifiers, floored at {@code 0}.
      *
      * @return effective bleed amount
      */
@@ -973,10 +984,9 @@ public class ActionView extends View {
 
     /**
      * Declines blocking for the current defending player, clearing any active block
-     * attempt and
-     * advancing to the next player in {@link Attributes#BLOCKING_ORDER} or
-     * resolving the action
-     * as {@link ActionOutcome#SUCCESSFUL} when no eligible blockers remain.
+     * attempt and advancing to the next player in {@link Attributes#BLOCKING_ORDER}
+     * or entering {@link ActionState#BLOCKS_DECLINED} (or {@link ActionState#RESOLVING}
+     * if no active defending player remains).
      *
      * @param playerId the current blocking player declining blocks, must not be
      *                 null
@@ -1037,12 +1047,12 @@ public class ActionView extends View {
 
     /**
      * Passes action impulse between the acting player and the current blocking
-     * player. Two
-     * consecutive passes advance the step: moving to the next blocking player or
-     * {@link ActionOutcome#SUCCESSFUL} from {@link ActionState#SELECT_BLOCKERS}, or
-     * resolving as
+     * player. Two consecutive passes advance the step: moving to the next blocking
+     * player or {@link ActionState#BLOCKS_DECLINED} from
+     * {@link ActionState#SELECT_BLOCKERS}, resolving as
      * {@link ActionOutcome#BLOCKED} vs. failed block attempt from
-     * {@link ActionState#BLOCK_ATTEMPT}.
+     * {@link ActionState#BLOCK_ATTEMPT}, or resolving as
+     * {@link ActionOutcome#SUCCESSFUL} from {@link ActionState#BLOCKS_DECLINED}.
      *
      * @param playerId the player passing impulse, must not be null
      * @throws EngineInvalidArgumentException if not in an active step or caller
@@ -1054,7 +1064,9 @@ public class ActionView extends View {
                 .requireNonNull(playerId, "PlayerId is null")
                 .enter();
         requireNoOpenGameActionOrCancelWindow(context);
-        context.require(() -> state() == ActionState.SELECT_BLOCKERS || state() == ActionState.BLOCK_ATTEMPT,
+        context.require(() -> state() == ActionState.SELECT_BLOCKERS
+                || state() == ActionState.BLOCK_ATTEMPT
+                || state() == ActionState.BLOCKS_DECLINED,
                 "Cannot pass action impulse in state ${this.actionStep}");
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold action impulse");
@@ -1074,6 +1086,13 @@ public class ActionView extends View {
         if (state() == ActionState.SELECT_BLOCKERS) {
             set(Attributes.ATTEMPTED_BLOCKERS, (String) null);
             advanceToNextBlockingPlayerOrResolve();
+            context.leave();
+            return;
+        }
+
+        if (state() == ActionState.BLOCKS_DECLINED) {
+            set(Attributes.CURRENT_BLOCKING_PLAYER, (UUID) null);
+            enterResolving(ActionOutcome.SUCCESSFUL);
             context.leave();
             return;
         }
@@ -1112,7 +1131,9 @@ public class ActionView extends View {
             effectView.subject().ifPresent(this::declareBlockFromReaction);
         }
         def.onAttach(game(), this, effectView);
-        if (state() == ActionState.SELECT_BLOCKERS || state() == ActionState.BLOCK_ATTEMPT) {
+        if (state() == ActionState.SELECT_BLOCKERS
+                || state() == ActionState.BLOCK_ATTEMPT
+                || state() == ActionState.BLOCKS_DECLINED) {
             enforceBlockRestrictions();
             syncGameWindow();
         }
@@ -1128,7 +1149,8 @@ public class ActionView extends View {
         ActionState current = state();
         if (current == ActionState.DECLARED
                 || current == ActionState.SELECT_BLOCKERS
-                || current == ActionState.BLOCK_ATTEMPT) {
+                || current == ActionState.BLOCK_ATTEMPT
+                || current == ActionState.BLOCKS_DECLINED) {
             enterResolving(ActionOutcome.FAILED);
         }
     }
@@ -1148,7 +1170,8 @@ public class ActionView extends View {
         ActionState current = state();
         if (current != ActionState.DECLARED
                 && current != ActionState.SELECT_BLOCKERS
-                && current != ActionState.BLOCK_ATTEMPT) {
+                && current != ActionState.BLOCK_ATTEMPT
+                && current != ActionState.BLOCKS_DECLINED) {
             return;
         }
         if (Optional.of(oustedPlayerId).equals(actingPlayerId())
@@ -1159,7 +1182,12 @@ public class ActionView extends View {
         if (Optional.of(oustedPlayerId).equals(currentBlockingPlayerId())) {
             set(Attributes.BLOCKING_MINION, (UUID) null);
             set(Attributes.ATTEMPTED_BLOCKERS, (String) null);
-            advanceToNextBlockingPlayerOrResolve();
+            if (current == ActionState.BLOCKS_DECLINED) {
+                set(Attributes.CURRENT_BLOCKING_PLAYER, (UUID) null);
+                enterResolving(ActionOutcome.SUCCESSFUL);
+            } else {
+                advanceToNextBlockingPlayerOrResolve();
+            }
         }
     }
 
@@ -1197,6 +1225,16 @@ public class ActionView extends View {
             }
         }
         if (nextEligible == null) {
+            boolean activeDefendingPlayer = current != null && findPlayerView(game(), current)
+                    .map(p -> !p.isOusted())
+                    .orElse(false);
+            if (activeDefendingPlayer) {
+                set(Attributes.ACTION_STEP, ActionState.BLOCKS_DECLINED);
+                set(Attributes.CONSECUTIVE_PASSES, 0);
+                actingPlayerId().ifPresent(id -> set(Attributes.IMPULSE_PLAYER, id));
+                syncGameWindow();
+                return;
+            }
             set(Attributes.CURRENT_BLOCKING_PLAYER, (UUID) null);
             enterResolving(ActionOutcome.SUCCESSFUL);
             return;
@@ -1213,7 +1251,9 @@ public class ActionView extends View {
             return;
         }
         ActionState current = state();
-        if (current != ActionState.SELECT_BLOCKERS && current != ActionState.BLOCK_ATTEMPT) {
+        if (current != ActionState.SELECT_BLOCKERS
+                && current != ActionState.BLOCK_ATTEMPT
+                && current != ActionState.BLOCKS_DECLINED) {
             return;
         }
         Optional<UUID> impulse = impulsePlayerId();
@@ -1321,6 +1361,7 @@ public class ActionView extends View {
         private ActionKind actionKind = ActionKind.OTHER;
         private boolean directed;
         private int baseStealth;
+        private int baseBleed;
         private List<UUID> blockingOrder = List.of();
         private final List<String> argumentOrder = new ArrayList<>();
         private final Map<String, String> attributes = new HashMap<>();
@@ -1455,6 +1496,17 @@ public class ActionView extends View {
         }
 
         /**
+         * Sets the initial innate bleed bonus of this action.
+         *
+         * @param baseBleed base bleed bonus value
+         * @return this builder
+         */
+        public Builder baseBleed(int baseBleed) {
+            this.baseBleed = baseBleed;
+            return this;
+        }
+
+        /**
          * Sets the ordered list of eligible blocking player UUIDs.
          *
          * @param blockingOrder list of blocking player UUIDs, must not be null
@@ -1523,6 +1575,10 @@ public class ActionView extends View {
                     .attribute(Attributes.CONSECUTIVE_PASSES, 0)
                     .attribute(Attributes.EFFECT_SEQUENCE, 0)
                     .attribute(Attributes.STEALTH, baseStealth);
+
+            if (baseBleed != 0) {
+                entityBuilder.attribute(Attributes.BLEED_AMOUNT, baseBleed);
+            }
 
             if (gameActionId != null && !gameActionId.isBlank()) {
                 entityBuilder.attribute(Attributes.GAME_ACTION_ID, gameActionId);
