@@ -125,6 +125,9 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .requireNonNull(attribute, "attribute is null");
         String current = get(attribute);
         if (!Objects.equals(current, value)) {
+            if (!Attributes.INDEX.equals(attribute)) {
+                game.recordDirtyOrigin(this);
+            }
             getEntity().set(attribute, value);
             markDirty();
             onAttributeChanged(attribute, value);
@@ -427,6 +430,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         }
         view.assignProvidedGameActions();
         refreshGameActions();
+        markDirty();
         context.fine("Attached view " + view.id());
         context.leave();
     }
@@ -449,6 +453,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         removeGameActionsFrom(view.id());
         view.revokeProvidedGameActions();
         refreshGameActions();
+        markDirty();
         context.fine("Detached view " + view.id());
         context.leave();
     }
@@ -465,6 +470,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .requireNonNull(effect, "effect is null");
         this.attributeEffects.add(effect);
         refreshAffectedGameActions();
+        markDirty();
+        markHostDirty();
     }
 
     /**
@@ -479,6 +486,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .requireNonNull(effect, "effect is null");
         this.attributeEffects.remove(effect);
         refreshAffectedGameActions();
+        markDirty();
+        markHostDirty();
     }
 
     /**
@@ -487,6 +496,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     public void clearAttributeEffects() {
         this.attributeEffects.clear();
         refreshAffectedGameActions();
+        markDirty();
+        markHostDirty();
     }
 
     /**
@@ -731,6 +742,16 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     }
 
     /**
+     * Returns an unmodifiable list of assigned game action entries preserving their
+     * originating provider entity UUID alongside each definition.
+     *
+     * @return list of provider-action entries assigned to this view
+     */
+    public List<GameActionMap.GameActionEntry> gameActionEntries() {
+        return gameActions.entries();
+    }
+
+    /**
      * Returns an unmodifiable list of game action definitions currently assigned to
      * this view that are usable in the current game state.
      *
@@ -782,6 +803,14 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
 
     private boolean hasGameViews() {
         return game != null && game.views() != null;
+    }
+
+    private void markHostDirty() {
+        attachedToId().ifPresent(hostId -> {
+            if (hasGameViews() && game.views().anyMatch(v -> hostId.equals(v.id()))) {
+                game.markDirty(hostId);
+            }
+        });
     }
 
     private boolean requiresAttachment() {
@@ -911,6 +940,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 || Attributes.CONTESTED.equals(attribute)
                 || Attributes.EFFECT_LEVEL.equals(attribute)) {
             refreshAffectedGameActions();
+            markHostDirty();
         } else if (Attributes.ATTACHED_TO.equals(attribute)) {
             if (value != null) {
                 assignProvidedGameActions();

@@ -1,7 +1,9 @@
 package net.vekn.vtes;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -15,9 +17,13 @@ import java.util.stream.Stream;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Cards;
+import net.vekn.vtes.client.ClientGameUpdate;
+import net.vekn.vtes.client.ClientSerializationMode;
+import net.vekn.vtes.client.ClientStateSerializer;
 import net.vekn.vtes.decks.Deck;
 import net.vekn.vtes.decks.DeckValidator;
 import net.vekn.vtes.effects.GameActionDefinitions;
@@ -32,6 +38,8 @@ import net.vekn.vtes.exceptions.EngineSerializationException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.messages.GameInput;
 import net.vekn.vtes.messages.GameMessageHandler;
+import net.vekn.vtes.messages.GameOutput;
+import net.vekn.vtes.messages.GameStateMessage;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.model.GameProvider;
 import net.vekn.vtes.model.IdProvider;
@@ -40,6 +48,7 @@ import net.vekn.vtes.utils.TextFormatter;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
+import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 
 /**
@@ -57,6 +66,9 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
     private final Map<UUID, Entity> entities;
     private final Map<UUID, View> views;
     private final Set<UUID> dirtyEntities;
+    private final Map<UUID, DirtyOrigin> dirtyOrigins;
+    private final Map<UUID, DirtyOrigin> removedOrigins;
+    private final Set<UUID> createdEntities;
     private final GameEventQueue events;
     private final GameEventHandler handler;
     private final GameInput input;
@@ -68,6 +80,9 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         this.entities = Objects.requireNonNull(entities, "Entities is null");
         this.views = new HashMap<>();
         this.dirtyEntities = new HashSet<>();
+        this.dirtyOrigins = new HashMap<>();
+        this.removedOrigins = new HashMap<>();
+        this.createdEntities = new HashSet<>();
         this.events = new GameEventQueue();
         this.textFormatter = GameTextFormatter.create(this);
         this.handler = new GameEventHandler(this);
@@ -186,6 +201,33 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
     }
 
     /**
+     * Returns the configured JSON object mapper associated with this game's environment.
+     *
+     * @return the object mapper
+     */
+    public ObjectMapper objectMapper() {
+        return environment.objectMapper();
+    }
+
+    /**
+     * Returns the outbound message output channel associated with this game's environment.
+     *
+     * @return the game output channel
+     */
+    public GameOutput output() {
+        return environment.output();
+    }
+
+    /**
+     * Returns the viewer-scoped client state serializer associated with this game's environment.
+     *
+     * @return the client state serializer
+     */
+    public ClientStateSerializer clientStateSerializer() {
+        return environment.clientStateSerializer();
+    }
+
+    /**
      * Returns the text formatting utility associated with this game's environment.
      *
      * @return the text formatter
@@ -283,7 +325,13 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         markDirty(entity.id());
     }
 
-    boolean isDirty(UUID entityId) {
+    /**
+     * Returns {@code true} if the specified entity is marked dirty in the current cycle.
+     *
+     * @param entityId the entity UUID to check
+     * @return {@code true} if dirty; {@code false} otherwise
+     */
+    public boolean isDirty(UUID entityId) {
         return dirtyEntities.contains(entityId);
     }
 
@@ -295,20 +343,86 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         return entity != null && isDirty(entity.id());
     }
 
-    Set<UUID> dirtyEntities() {
+    /**
+     * Returns an unmodifiable snapshot set of entity UUIDs marked dirty in the current cycle.
+     *
+     * @return unmodifiable set of dirty entity UUIDs
+     */
+    public Set<UUID> dirtyEntities() {
         return Collections.unmodifiableSet(dirtyEntities);
     }
 
-    boolean hasDirtyEntities() {
+    /**
+     * Returns {@code true} if any entities are currently marked dirty in this cycle.
+     *
+     * @return {@code true} if one or more entities are dirty; {@code false} otherwise
+     */
+    public boolean hasDirtyEntities() {
         return !dirtyEntities.isEmpty();
     }
 
-    void clearDirty() {
+    /**
+     * Clears all dirty entity markers as well as transient pre-cycle origin, creation,
+     * and removal records for the completed delta cycle.
+     */
+    public void clearDirty() {
         dirtyEntities.clear();
+        dirtyOrigins.clear();
+        removedOrigins.clear();
+        createdEntities.clear();
     }
 
-    void clearDirty(UUID entityId) {
+    /**
+     * Clears the dirty marker and transient cycle tracking state for a single entity.
+     *
+     * @param entityId the entity UUID to clear
+     */
+    public void clearDirty(UUID entityId) {
         dirtyEntities.remove(entityId);
+        dirtyOrigins.remove(entityId);
+        removedOrigins.remove(entityId);
+        createdEntities.remove(entityId);
+    }
+
+    /**
+     * Captures the initial pre-cycle visibility metadata for an existing entity prior to
+     * its first mutation in the current dirty cycle. Entities newly registered during the
+     * current cycle are ignored so clients do not receive spurious removal deltas.
+     *
+     * @param view the view about to be mutated
+     */
+    public void recordDirtyOrigin(View view) {
+        if (view == null || createdEntities.contains(view.id())) {
+            return;
+        }
+        dirtyOrigins.putIfAbsent(view.id(), captureOrigin(view));
+    }
+
+    /**
+     * Returns an unmodifiable map of entity UUIDs to their initial metadata captured before
+     * their first non-index mutation in the current dirty cycle.
+     *
+     * @return unmodifiable map of pre-mutation entity origins
+     */
+    public Map<UUID, DirtyOrigin> dirtyOrigins() {
+        return Collections.unmodifiableMap(dirtyOrigins);
+    }
+
+    /**
+     * Returns an unmodifiable map of entity UUIDs removed during the current dirty cycle to
+     * their initial pre-cycle visibility metadata.
+     *
+     * @return unmodifiable map of removed entity origins
+     */
+    public Map<UUID, DirtyOrigin> removedOrigins() {
+        return Collections.unmodifiableMap(removedOrigins);
+    }
+
+    private static DirtyOrigin captureOrigin(View view) {
+        return new DirtyOrigin(
+                view.type(),
+                view.optionalEnum(Attributes.REGION, Region.class, null),
+                view.optionalId(Attributes.CONTROLLER).orElse(null));
     }
 
     /**
@@ -338,6 +452,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                 .argument("entity", entity)
                 .requireNonNull(entity, "Entity is null")
                 .enter();
+        createdEntities.add(entity.id());
         entities.put(entity.id(), entity);
         View view = environment.views().get(this, entity);
         views.put(entity.id(), view);
@@ -345,6 +460,9 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
             view.syncProvidedGameActions();
         }
         markDirty(entity.id());
+        view.attachedToId()
+                .filter(entities::containsKey)
+                .ifPresent(this::markDirty);
         context.fine("Registered entity " + entity.id() + " of type " + entity.type());
         context.leave();
     }
@@ -401,12 +519,22 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         View removed = views.get(entityId);
         Optional<UUID> hostId = removed != null ? removed.attachedToId() : Optional.empty();
         if (removed != null) {
+            if (!createdEntities.remove(entityId)) {
+                DirtyOrigin origin = dirtyOrigins.getOrDefault(entityId, captureOrigin(removed));
+                removedOrigins.putIfAbsent(entityId, origin);
+            }
             removed.revokeProvidedGameActions();
+        } else {
+            createdEntities.remove(entityId);
         }
         entities.remove(entityId);
         views.remove(entityId);
         dirtyEntities.remove(entityId);
-        hostId.map(views::get).ifPresent(View::reconcile);
+        dirtyOrigins.remove(entityId);
+        hostId.map(views::get).ifPresent(host -> {
+            host.reconcile();
+            markDirty(host.id());
+        });
         context.leave();
     }
 
@@ -524,6 +652,133 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      */
     public GameInput input() {
         return input;
+    }
+
+    /**
+     * Prepares and sends an incremental ({@link ClientSerializationMode#DIRTY})
+     * {@link GameStateMessage} to each player via {@link GameOutput#send(UUID, net.vekn.vtes.messages.GameMessage)},
+     * skipping players whose delta is empty, and clears all dirty tracking state once sent.
+     */
+    public void sendGameState() {
+        sendGameState(ClientSerializationMode.DIRTY);
+    }
+
+    /**
+     * Prepares and sends a viewer-specific {@link GameStateMessage} to every player registered in
+     * the game via {@link GameOutput#send(UUID, net.vekn.vtes.messages.GameMessage)}, skipping
+     * empty deltas when {@code mode} is {@link ClientSerializationMode#DIRTY}, and clears all
+     * dirty tracking state afterwards.
+     *
+     * @param mode full snapshot ({@code ALL}) or incremental delta ({@code DIRTY}), must not be null
+     * @throws EngineInvalidArgumentException if {@code mode} is null
+     */
+    public void sendGameState(ClientSerializationMode mode) {
+        TraceContext context = TraceContext.of(this, "sendGameState")
+                .argument("mode", mode)
+                .requireNonNull(mode, "Mode is null")
+                .enter();
+
+        List<PlayerView> orderedPlayers = new ArrayList<>();
+        Set<UUID> seenPlayerIds = new HashSet<>();
+        List<PlayerView> seated = view().players();
+        if (seated != null) {
+            for (PlayerView player : seated) {
+                if (seenPlayerIds.add(player.id())) {
+                    orderedPlayers.add(player);
+                }
+            }
+        }
+        views.values().stream()
+                .filter(v -> v.type() == EntityType.PLAYER)
+                .map(v -> v.as(PlayerView.class))
+                .filter(p -> seenPlayerIds.add(p.id()))
+                .sorted(Comparator.comparing(View::id))
+                .forEach(orderedPlayers::add);
+
+        for (PlayerView player : orderedPlayers) {
+            sendGameStateToPlayer(player, mode);
+        }
+        clearDirty();
+        context.leave();
+    }
+
+    /**
+     * Prepares and sends a viewer-specific {@link GameStateMessage} to a single player
+     * (e.g., for initial sync or reconnect with {@link ClientSerializationMode#ALL}), without
+     * clearing pending dirty tracking state for other players.
+     *
+     * @param playerId entity UUID of the target {@link PlayerView}, must not be null
+     * @param mode     full snapshot ({@code ALL}) or incremental delta ({@code DIRTY}), must not be null
+     * @throws EngineInvalidArgumentException if {@code playerId} or {@code mode} is null, or the entity is not a player
+     * @throws EngineNoSuchElementException   if no entity exists for {@code playerId}
+     */
+    public void sendGameState(UUID playerId, ClientSerializationMode mode) {
+        TraceContext context = TraceContext.of(this, "sendGameState")
+                .argument("playerId", playerId)
+                .argument("mode", mode)
+                .requireNonNull(playerId, "PlayerId is null")
+                .requireNonNull(mode, "Mode is null")
+                .enter();
+        PlayerView player = getView(playerId, PlayerView.class);
+        sendGameStateToPlayer(player, mode);
+        context.leave();
+    }
+
+    /**
+     * Prepares and sends a viewer-specific {@link GameStateMessage} to a single player view,
+     * without clearing pending dirty tracking state for other players.
+     *
+     * @param player the target player view, must not be null
+     * @param mode   full snapshot ({@code ALL}) or incremental delta ({@code DIRTY}), must not be null
+     * @throws EngineInvalidArgumentException if {@code player} or {@code mode} is null
+     * @throws EngineNoSuchElementException   if the player is not registered in this game
+     */
+    public void sendGameState(PlayerView player, ClientSerializationMode mode) {
+        TraceContext context = TraceContext.of(this, "sendGameState")
+                .argument("player", player)
+                .argument("mode", mode)
+                .requireNonNull(player, "Player is null")
+                .requireNonNull(mode, "Mode is null")
+                .enter();
+        sendGameStateToPlayer(getView(player.id(), PlayerView.class), mode);
+        context.leave();
+    }
+
+    private void sendGameStateToPlayer(PlayerView player, ClientSerializationMode mode) {
+        ClientGameUpdate update = environment.clientStateSerializer().project(this, player.id(), mode);
+        if (mode == ClientSerializationMode.DIRTY && isEmptyDelta(update)) {
+            return;
+        }
+        GameStateMessage message = GameStateMessage.builder()
+                .gameId(id)
+                .playerId(player.id())
+                .state(update)
+                .build();
+        environment.output().send(player.playerExternalId(), message);
+    }
+
+    private static boolean isEmptyDelta(ClientGameUpdate update) {
+        return update.game() == null
+                && update.players().isEmpty()
+                && update.entities().isEmpty()
+                && update.removedEntityIds() == null;
+    }
+
+    /**
+     * Transient snapshot of an entity's visibility-relevant metadata captured prior to its
+     * first mutation or removal in the current dirty cycle.
+     *
+     * @param type         the entity type
+     * @param region       the entity region prior to mutation, or {@code null} if unset
+     * @param controllerId the controlling player UUID prior to mutation, or {@code null} if unset
+     */
+    public record DirtyOrigin(EntityType type, Region region, UUID controllerId) {
+        /**
+         * Constructs a dirty origin snapshot, validating non-null entity type.
+         */
+        public DirtyOrigin {
+            Objects.requireNonNull(type, "type is null");
+        }
     }
 
     /**

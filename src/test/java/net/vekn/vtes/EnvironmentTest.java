@@ -9,6 +9,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.client.ClientSerializationProfile;
+import net.vekn.vtes.client.ClientStateSerializer;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitions;
@@ -40,6 +42,10 @@ class EnvironmentTest {
 
         ObjectMapper customMapper = new ObjectMapper();
         TextFormatter customFormatter = TextFormatter.builder().fallback("CUSTOM").build();
+        ClientStateSerializer customSerializer = ClientStateSerializer.builder()
+                .profile(ClientSerializationProfile.standard())
+                .objectMapper(customMapper)
+                .build();
         Environment env = Environment.builder()
                 .cards(cards)
                 .views(views)
@@ -47,6 +53,7 @@ class EnvironmentTest {
                 .output(output)
                 .objectMapper(customMapper)
                 .textFormatter(customFormatter)
+                .clientStateSerializer(customSerializer)
                 .build();
 
         assertThat(env.cards()).isSameAs(cards);
@@ -56,6 +63,7 @@ class EnvironmentTest {
         assertThat(env.output()).isSameAs(output);
         assertThat(env.objectMapper()).isSameAs(customMapper);
         assertThat(env.textFormatter()).isSameAs(customFormatter);
+        assertThat(env.clientStateSerializer()).isSameAs(customSerializer);
 
         UUID playerExternalId = UUID.randomUUID();
         GameMessage msg = ChooseGameAction.builder()
@@ -82,6 +90,7 @@ class EnvironmentTest {
         assertThat(env.output()).isNotNull();
         assertThat(env.objectMapper()).isNotNull();
         assertThat(env.textFormatter()).isNotNull();
+        assertThat(env.clientStateSerializer()).isNotNull();
 
         UUID playerExternalId = UUID.randomUUID();
         GameMessage msg = ChooseGameAction.builder()
@@ -120,5 +129,9 @@ class EnvironmentTest {
         assertThatThrownBy(() -> Environment.builder().textFormatter(null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("TextFormatter is null");
+
+        assertThatThrownBy(() -> Environment.builder().clientStateSerializer(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("ClientStateSerializer is null");
     }
 }

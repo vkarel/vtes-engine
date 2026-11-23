@@ -57,7 +57,8 @@ public class GameEventHandler {
     }
 
     /**
-     * Prepends a {@link DrawToHandSizeEvent} for {@code playerId} to the front of the
+     * Prepends a {@link DrawToHandSizeEvent} for {@code playerId} to the front of
+     * the
      * game event queue if an identical event is not already queued.
      *
      * @param game     the game instance, must not be null
@@ -76,7 +77,8 @@ public class GameEventHandler {
 
     /**
      * Handles a request for a player to draw cards up to their effective hand size
-     * by selecting and directly initiating a usable draw {@link GameActionDefinition}
+     * by selecting and directly initiating a usable draw
+     * {@link GameActionDefinition}
      * assigned to that player ({@link DrawActionRole#REPLACEMENT} ahead of
      * {@link DrawActionRole#STANDARD}). No cards are drawn or replaced while
      * {@link GameWindow#CANCEL_WINDOW} is open, and execution stops cleanly when
@@ -123,10 +125,14 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles burning a permanent asynchronously. Detaches stale attachments and any host view, revokes
-     * provided game actions, resets transient in-play attributes ({@link Attributes#LOCKED},
-     * {@link Attributes#BLOOD}, {@link Attributes#CONTROLLER} -&gt; {@link Attributes#OWNER},
-     * {@link Attributes#CONTESTED}), moves the permanent to {@link BurnPermanentEvent#targetRegion()}, and
+     * Handles burning a permanent asynchronously. Detaches stale attachments and
+     * any host view, revokes
+     * provided game actions, resets transient in-play attributes
+     * ({@link Attributes#LOCKED},
+     * {@link Attributes#BLOOD}, {@link Attributes#CONTROLLER} -&gt;
+     * {@link Attributes#OWNER},
+     * {@link Attributes#CONTESTED}), moves the permanent to
+     * {@link BurnPermanentEvent#targetRegion()}, and
      * reconciles affected players. Attached views are queued ahead of their host by
      * {@link View#burn(Region)}.
      *
@@ -210,7 +216,7 @@ public class GameEventHandler {
     /**
      * Handles setting an argument value on a game action.
      *
-     * @param game the game instance
+     * @param game  the game instance
      * @param event the game action argument event
      */
     public void handleGameActionArgument(Game game, GameActionArgumentEvent event) {
@@ -219,17 +225,25 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles finalizing a game action. If the action is in the {@link GameActionState#READY} state,
-     * initiates an ongoing {@link ActionView} for root {@link GameActionType#ACTION} actions with
-     * an acting minion, attaches an {@link ActionEffectView} and runs attach hooks for root
-     * {@link GameActionType#MODIFIER}/{@link GameActionType#REACTION} effects when an active action
+     * Handles finalizing a game action. If the action is in the
+     * {@link GameActionState#READY} state,
+     * initiates an ongoing {@link ActionView} for root
+     * {@link GameActionType#ACTION} actions with
+     * an acting minion, attaches an {@link ActionEffectView} and runs attach hooks
+     * for root
+     * {@link GameActionType#MODIFIER}/{@link GameActionType#REACTION} effects when
+     * an active action
      * exists, or evaluates the definition directly otherwise before marking it
-     * {@link GameActionState#RESOLVED}. If the action is {@link GameActionState#CANCELLED}, moves
+     * {@link GameActionState#RESOLVED}. If the action is
+     * {@link GameActionState#CANCELLED}, moves
      * any played provider or subject card still in {@link Region#AS_IS_PLAYED} to
-     * {@link Region#ASH_HEAP}. Cleans up the action from the stack in all cases, enqueueing
+     * {@link Region#ASH_HEAP}. Cleans up the action from the stack in all cases,
+     * enqueueing
      * {@link DrawToHandSizeEvent} when the stack drains, closing any restored
-     * {@link GameActionState#CANCELLED} parent window, or restoring a non-cancelled parent's
-     * saved cancel priority when returning to an open {@link GameWindow#CANCEL_WINDOW}.
+     * {@link GameActionState#CANCELLED} parent window, or restoring a non-cancelled
+     * parent's
+     * saved cancel priority when returning to an open
+     * {@link GameWindow#CANCEL_WINDOW}.
      *
      * @param game  the game instance
      * @param event the game action finalize event
@@ -361,11 +375,13 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles advancing cancel priority when a player passes their opportunity to play a cancel reaction.
+     * Handles advancing cancel priority when a player passes their opportunity to
+     * play a cancel reaction.
      *
-     * @param game the game instance
+     * @param game  the game instance
      * @param event the pass cancel priority event
-     * @throws IllegalStateException if the game is not currently in a cancel window or if the player does not have priority
+     * @throws IllegalStateException if the game is not currently in a cancel window
+     *                               or if the player does not have priority
      */
     public void handlePassCancelPriority(Game game, PassCancelPriorityEvent event) {
         GameView gameView = game.view();
@@ -380,11 +396,13 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles initializing a game by shuffling libraries and crypts, setting starting pool,
-     * initial hand size, victory points, master actions, drawing initial uncontrolled crypt cards,
+     * Handles initializing a game by shuffling libraries and crypts, setting
+     * starting pool,
+     * initial hand size, victory points, master actions, drawing initial
+     * uncontrolled crypt cards,
      * and queuing initial draws.
      *
-     * @param game the game instance
+     * @param game  the game instance
      * @param event the game initialization event
      */
     public void handleGameInit(Game game, GameInitEvent event) {
@@ -403,10 +421,11 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles switching the game turn phase. If a target phase is specified, switches to that phase;
+     * Handles switching the game turn phase. If a target phase is specified,
+     * switches to that phase;
      * otherwise advances the game to the next phase in the standard turn order.
      *
-     * @param game the game instance
+     * @param game  the game instance
      * @param event the switch phase event
      */
     public void handleSwitchPhase(Game game, SwitchPhaseEvent event) {
@@ -421,7 +440,7 @@ public class GameEventHandler {
     /**
      * Handles the end of a player's turn, advancing to the next player's turn.
      *
-     * @param game the game instance
+     * @param game  the game instance
      * @param event the end of turn event
      */
     public void handleEndOfTurn(Game game, EndOfTurnEvent event) {
@@ -429,7 +448,8 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles declaring a ready unlocked minion as blocking the active minion action.
+     * Handles declaring a ready unlocked minion as blocking the active minion
+     * action.
      *
      * @param game  the game instance, must not be null
      * @param event the declare block event, must not be null
@@ -501,7 +521,8 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles passing action impulse between the acting player and the current blocking player.
+     * Handles passing action impulse between the acting player and the current
+     * blocking player.
      *
      * @param game  the game instance, must not be null
      * @param event the pass action impulse event, must not be null
@@ -521,14 +542,19 @@ public class GameEventHandler {
     /**
      * Handles resolving an active minion action that has transitioned into
      * {@link ActionState#RESOLVING}: executes the action's own resolver (on
-     * {@link ActionOutcome#SUCCESSFUL} only), runs matching deferred resolution effects from
-     * attached {@link ActionEffectView}s in {@link Attributes#INDEX} order, logs combat
+     * {@link ActionOutcome#SUCCESSFUL} only), runs matching deferred resolution
+     * effects from
+     * attached {@link ActionEffectView}s in {@link Attributes#INDEX} order, logs
+     * combat
      * transition on {@link ActionOutcome#BLOCKED}, moves played cards still in
-     * {@link Region#AS_IS_PLAYED} to {@link Region#ASH_HEAP} (leaving {@link Region#IN_PLAY}
+     * {@link Region#AS_IS_PLAYED} to {@link Region#ASH_HEAP} (leaving
+     * {@link Region#IN_PLAY}
      * cards intact), removes action and effect entities safely, clears
-     * {@link Attributes#CURRENT_ACTION}, and restores {@link GameWindow#MINION_PHASE_ACTION}
+     * {@link Attributes#CURRENT_ACTION}, and restores
+     * {@link GameWindow#MINION_PHASE_ACTION}
      * when the current window is {@link GameWindow#ACTION_DECLARATION} or
-     * {@link GameWindow#REACTION_WINDOW}. Idempotent if the action is absent or not resolving.
+     * {@link GameWindow#REACTION_WINDOW}. Idempotent if the action is absent or not
+     * resolving.
      *
      * @param game  the game instance, must not be null
      * @param event the resolve action event, must not be null

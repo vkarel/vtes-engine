@@ -5,6 +5,7 @@ import java.util.Objects;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import net.vekn.vtes.cards.Cards;
+import net.vekn.vtes.client.ClientStateSerializer;
 import net.vekn.vtes.decks.DeckValidator;
 import net.vekn.vtes.decks.StandardDeckValidator;
 import net.vekn.vtes.effects.GameActionDefinitions;
@@ -25,6 +26,7 @@ public final class Environment {
     private final ObjectMapper objectMapper;
     private final DeckValidator deckValidator;
     private final TextFormatter textFormatter;
+    private final ClientStateSerializer clientStateSerializer;
 
     private Environment(
             Cards cardsRepository,
@@ -33,7 +35,8 @@ public final class Environment {
             GameOutput output,
             ObjectMapper objectMapper,
             DeckValidator deckValidator,
-            TextFormatter textFormatter) {
+            TextFormatter textFormatter,
+            ClientStateSerializer clientStateSerializer) {
         this.cardsRepository = Objects.requireNonNull(cardsRepository, "CardsRepository is null");
         this.views = Objects.requireNonNull(views, "Views is null");
         this.gameActionDefinitions = Objects.requireNonNull(gameActionDefinitions, "GameActionDefinitions is null");
@@ -41,6 +44,7 @@ public final class Environment {
         this.objectMapper = Objects.requireNonNull(objectMapper, "ObjectMapper is null");
         this.deckValidator = Objects.requireNonNull(deckValidator, "DeckValidator is null");
         this.textFormatter = Objects.requireNonNull(textFormatter, "TextFormatter is null");
+        this.clientStateSerializer = Objects.requireNonNull(clientStateSerializer, "ClientStateSerializer is null");
     }
 
     /**
@@ -117,6 +121,16 @@ public final class Environment {
     }
 
     /**
+     * Returns the viewer-scoped client state serializer used when dispatching game state
+     * updates to players.
+     *
+     * @return the client state serializer
+     */
+    public ClientStateSerializer clientStateSerializer() {
+        return clientStateSerializer;
+    }
+
+    /**
      * Fluent builder for creating {@link Environment} instances.
      */
     public static final class Builder {
@@ -128,6 +142,7 @@ public final class Environment {
         private ObjectMapper objectMapper = new ObjectMapper();
         private DeckValidator deckValidator = new StandardDeckValidator();
         private TextFormatter textFormatter = TextFormatter.builder().build();
+        private ClientStateSerializer clientStateSerializer = ClientStateSerializer.create();
 
         /**
          * Constructs a new builder for {@link Environment}.
@@ -220,6 +235,18 @@ public final class Environment {
         }
 
         /**
+         * Sets the client state serializer used to build viewer-specific game state updates.
+         *
+         * @param clientStateSerializer the client state serializer, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code clientStateSerializer} is null
+         */
+        public Builder clientStateSerializer(ClientStateSerializer clientStateSerializer) {
+            this.clientStateSerializer = Objects.requireNonNull(clientStateSerializer, "ClientStateSerializer is null");
+            return this;
+        }
+
+        /**
          * Builds and returns a new {@link Environment} configured with this builder's
          * properties.
          *
@@ -227,7 +254,15 @@ public final class Environment {
          * @throws NullPointerException if any mandatory dependency was not set
          */
         public Environment build() {
-            return new Environment(cardsRepository, views, gameActionDefinitions, output, objectMapper, deckValidator, textFormatter);
+            return new Environment(
+                    cardsRepository,
+                    views,
+                    gameActionDefinitions,
+                    output,
+                    objectMapper,
+                    deckValidator,
+                    textFormatter,
+                    clientStateSerializer);
         }
     }
 }

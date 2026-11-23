@@ -42,6 +42,11 @@ class GameActionMapTest {
         assertThat(map.byProvider(provider1)).containsExactly(bleed, equipAction);
         assertThat(map.byProvider(provider2)).containsExactly(equipAction, otherAction);
         assertThat(map.values()).containsExactly(bleed, equipAction, equipAction, otherAction);
+        assertThat(map.entries()).containsExactly(
+                new GameActionMap.GameActionEntry(provider1, bleed),
+                new GameActionMap.GameActionEntry(provider1, equipAction),
+                new GameActionMap.GameActionEntry(provider2, equipAction),
+                new GameActionMap.GameActionEntry(provider2, otherAction));
 
         // Removing specific key only removes for that provider
         map.remove(provider1, "equip_strike");
@@ -75,6 +80,10 @@ class GameActionMapTest {
 
         assertThatThrownBy(() -> map.add(null, bleed)).isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> map.add(provider, null)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new GameActionMap.GameActionEntry(null, bleed))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new GameActionMap.GameActionEntry(provider, null))
+                .isInstanceOf(NullPointerException.class);
 
         map.add(provider, bleed);
         map.remove(null, "bleed");

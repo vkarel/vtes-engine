@@ -7,7 +7,8 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 /**
- * Base interface for client-originated messages dispatched to the VTES game engine.
+ * Base interface for client-originated inbound and engine-originated outbound messages
+ * exchanged with the VTES game engine.
  */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
@@ -18,6 +19,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
         @JsonSubTypes.Type(value = DeclineBlocks.class, name = "DECLINE_BLOCKS"),
         @JsonSubTypes.Type(value = DeclareBlocked.class, name = "DECLARE_BLOCKED"),
         @JsonSubTypes.Type(value = PassActionImpulse.class, name = "PASS_ACTION_IMPULSE"),
+        @JsonSubTypes.Type(value = GameStateMessage.class, name = "GAME_STATE"),
 })
 public interface GameMessage {
     /**

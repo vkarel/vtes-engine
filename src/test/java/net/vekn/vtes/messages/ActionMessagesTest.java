@@ -213,7 +213,8 @@ class ActionMessagesTest {
                 "CEASE_BLOCK",
                 "DECLINE_BLOCKS",
                 "DECLARE_BLOCKED",
-                "PASS_ACTION_IMPULSE");
+                "PASS_ACTION_IMPULSE",
+                "GAME_STATE");
     }
 
     @Test

@@ -289,6 +289,23 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
         context.leave();
     }
 
+    /**
+     * Handles an outbound {@link GameStateMessage} by rejecting it, as game state
+     * notifications are outbound-only messages sent via {@link GameOutput} and cannot
+     * be submitted as client input.
+     *
+     * @param message the game state message, must not be null
+     * @throws EngineInvalidArgumentException always, either because {@code message} is null
+     *                                        or because outbound state messages are invalid input
+     */
+    public void handleGameStateMessage(GameStateMessage message) {
+        TraceContext context = TraceContext.of(this, "handleGameStateMessage")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null");
+        throw context.invalidArgument("GameStateMessage is an outbound message and cannot be handled as input")
+                .build();
+    }
+
     private ActionView requireActiveAction(TraceContext context) {
         return game.view().currentAction()
                 .orElseThrow(() -> context.noSuchElement("No active minion action in game").build());

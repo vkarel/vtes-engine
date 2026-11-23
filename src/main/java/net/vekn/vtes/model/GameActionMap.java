@@ -103,6 +103,18 @@ public final class GameActionMap {
     }
 
     /**
+     * Returns an unmodifiable list of all assigned entries preserving their originating
+     * provider entity UUID alongside each {@link GameActionDefinition} in insertion order.
+     *
+     * @return list of provider-action entries
+     */
+    public List<GameActionEntry> entries() {
+        return gameActions.entrySet().stream()
+                .map(entry -> new GameActionEntry(entry.getKey().providerId(), entry.getValue()))
+                .toList();
+    }
+
+    /**
      * Returns an unmodifiable list of game actions assigned by the specified provider.
      *
      * @param providerId the provider UUID
@@ -163,6 +175,23 @@ public final class GameActionMap {
      */
     public boolean isEmpty() {
         return gameActions.isEmpty();
+    }
+
+    /**
+     * Immutable association between a provider entity UUID and an assigned
+     * {@link GameActionDefinition}.
+     *
+     * @param providerId the UUID of the entity providing the action
+     * @param definition the assigned game action definition
+     */
+    public record GameActionEntry(UUID providerId, GameActionDefinition definition) {
+        /**
+         * Constructs a game action entry, validating non-null components.
+         */
+        public GameActionEntry {
+            Objects.requireNonNull(providerId, "providerId is null");
+            Objects.requireNonNull(definition, "definition is null");
+        }
     }
 
     private record GameActionKey(UUID providerId, String gameActionId) {
