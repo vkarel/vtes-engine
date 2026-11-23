@@ -21,9 +21,11 @@ import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.GameEventHandler;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.utils.Conversions;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.PlayerView;
@@ -305,6 +307,71 @@ public final class StandardGameActions {
     }
 
     /**
+     * Returns an argument validator requiring a non-blank UUID referencing an active,
+     * non-ousted opponent player (prioritizing the acting Methuselah's prey when assigned).
+     *
+     * @return action-aware target player validation predicate for bleeding
+     */
+    private static BiPredicate<GameActionView, String> bleedTargetValidator() {
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            try {
+                UUID targetId = UUID.fromString(valueStr.trim());
+                PlayerView target = actionView.game().getView(targetId, PlayerView.class);
+                if (target.isOusted()) {
+                    return false;
+                }
+                UUID controllerId = actionView.controllerId();
+                if (target.id().equals(controllerId)) {
+                    return false;
+                }
+                if (actionView.controller() instanceof PlayerView controller
+                        && controller.optionalId(Attributes.PREY).isPresent()) {
+                    return target.id().equals(controller.preyId());
+                }
+                return true;
+            } catch (IllegalArgumentException | EngineNoSuchElementException | EngineInvalidArgumentException e) {
+                return false;
+            }
+        };
+    }
+
+    private static BiPredicate<GameActionView, String> torporVampireArgumentValidator() {
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            try {
+                UUID targetId = UUID.fromString(valueStr.trim());
+                View target = actionView.game().getView(targetId);
+                return isVampire().test(actionView.game(), target)
+                        && inRegion(Region.TORPOR).test(actionView.game(), target);
+            } catch (IllegalArgumentException | EngineNoSuchElementException e) {
+                return false;
+            }
+        };
+    }
+
+    private static boolean isTargetControlledByOtherPlayer(Game game, GameActionView actionView, String attributeName) {
+        if (game == null || actionView == null || attributeName == null) {
+            return false;
+        }
+        Optional<UUID> actorController = actionView.optionalId(Attributes.CONTROLLER);
+        Optional<UUID> targetId = actionView.optionalId(attributeName);
+        if (actorController.isEmpty() || targetId.isEmpty()) {
+            return false;
+        }
+        return game.views()
+                .filter(v -> targetId.get().equals(v.id()))
+                .findFirst()
+                .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
+                .map(targetController -> !targetController.equals(actorController.get()))
+                .orElse(false);
+    }
+
+    /**
      * Creates the definition for the standard bleed action performed by a crypt minion.
      *
      * @return the {@link GameActionDefinition} for bleeding
@@ -312,51 +379,112 @@ public final class StandardGameActions {
     public static GameActionDefinition bleed() {
         return GameActionDefinitionBuilder.create(BLEED)
                 .name("Bleed")
-                .action()
+                .bleed()
+                .directed(true)
+                .argumentValidator(Attributes.TARGET_PLAYER, bleedTargetValidator())
                 .assignable(isCrypt())
                 .usable(READY_MINION_ACTION)
+                .resolveAction((game, action) -> action.targetPlayer().ifPresent(target -> {
+                    if (target.isOusted()) {
+                        return;
+                    }
+                    int amount = action.bleedAmount();
+                    if (amount > 0) {
+                        target.set(Attributes.POOL, target.pool() - amount);
+                    }
+                    if (target.pool() <= 0) {
+                        game.view().oustPlayer(target);
+                    }
+                }))
                 .build();
     }
 
     /**
-     * Creates the definition for the standard hunt action performed by a vampire.
+     * Creates the definition for the standard hunt action performed by a vampire
+     * (+1 stealth, undirected, gains {@link ActionView#huntAmount()} blood).
      *
      * @return the {@link GameActionDefinition} for hunting
      */
     public static GameActionDefinition hunt() {
         return GameActionDefinitionBuilder.create(HUNT)
                 .name("Hunt")
-                .action()
+                .hunt()
+                .baseStealth(1)
+                .directed(false)
                 .assignable(isVampire())
                 .usable(READY_MINION_ACTION)
+                .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
+                    int amount = action.huntAmount();
+                    if (amount > 0) {
+                        actor.set(Attributes.BLOOD, actor.optionalInteger(Attributes.BLOOD, 0) + amount);
+                    }
+                }))
                 .build();
     }
 
     /**
-     * Creates the definition for the standard rescue action performed by a vampire.
+     * Creates the definition for the standard rescue action performed by a vampire,
+     * moving a chosen vampire from {@link Region#TORPOR} to {@link Region#READY}.
      *
      * @return the {@link GameActionDefinition} for rescuing a vampire from torpor
      */
     public static GameActionDefinition rescue() {
         return GameActionDefinitionBuilder.create(RESCUE)
                 .name("Rescue")
-                .action()
+                .rescue()
+                .directed((game, actionView) -> isTargetControlledByOtherPlayer(game, actionView, Attributes.TARGET_MINION))
+                .argumentValidator(Attributes.TARGET_MINION, torporVampireArgumentValidator())
                 .assignable(isVampire())
                 .usable(READY_MINION_ACTION)
+                .resolveAction((game, action) -> action.targetMinion().ifPresent(target -> {
+                    if (target.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR) {
+                        target.moveTo(Region.READY);
+                        target.optionalId(Attributes.CONTROLLER).ifPresent(ctrlId -> game.views()
+                                .filter(v -> ctrlId.equals(v.id()))
+                                .filter(PlayerView.class::isInstance)
+                                .findFirst()
+                                .ifPresent(View::reconcile));
+                    }
+                }))
                 .build();
     }
 
     /**
-     * Creates the definition for the standard diablerie action performed by a vampire.
+     * Creates the definition for the standard diablerie action performed by a vampire
+     * against a vampire in {@link Region#TORPOR}.
      *
      * @return the {@link GameActionDefinition} for committing diablerie
      */
     public static GameActionDefinition diablerie() {
         return GameActionDefinitionBuilder.create(DIABLERIE)
                 .name("Diablerie")
-                .action()
+                .diablerie()
+                .directed((game, actionView) -> isTargetControlledByOtherPlayer(game, actionView, Attributes.TARGET_MINION))
+                .argumentValidator(Attributes.TARGET_MINION, torporVampireArgumentValidator())
                 .assignable(isVampire())
                 .usable(READY_MINION_ACTION)
+                .resolveAction((game, action) -> action.targetMinion().ifPresent(target -> {
+                    if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+                        return;
+                    }
+                    Optional<View> actorOpt = action.actingMinion();
+                    if (actorOpt.isPresent()) {
+                        View actor = actorOpt.get();
+                        int victimCapacity = target.integerValue(Attributes.CAPACITY, 0).value();
+                        int actorCapacity = actor.integerValue(Attributes.CAPACITY, 0).value();
+                        if (victimCapacity > actorCapacity) {
+                            TraceContext.of(action, "diablerie")
+                                    .info("Blood Hunt triggered: victim capacity " + victimCapacity
+                                            + " exceeds diablerist capacity " + actorCapacity);
+                        }
+                        int victimBlood = target.optionalInteger(Attributes.BLOOD, 0);
+                        if (victimBlood > 0) {
+                            actor.set(Attributes.BLOOD, actor.optionalInteger(Attributes.BLOOD, 0) + victimBlood);
+                            target.set(Attributes.BLOOD, 0);
+                        }
+                    }
+                    target.burn(Region.ASH_HEAP);
+                }))
                 .build();
     }
 

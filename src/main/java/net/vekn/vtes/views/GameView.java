@@ -12,6 +12,7 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
+import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
@@ -191,9 +192,12 @@ public class GameView extends View {
      * @param message the action selection message, must not be null
      * @return the created game action view
      * @throws EngineInvalidArgumentException if {@code message} is null, the action is not assignable/usable,
-     *                                        or a hand-card subject is not controlled by {@code message.playerId()}
+     *                                        a hand-card subject or provider is not controlled by {@code message.playerId()},
+     *                                        or a new {@link GameActionType#ACTION} is initiated while another minion
+     *                                        action is already active
      * @throws EngineNoSuchElementException   if {@code actionId} is missing or not registered, or if
-     *                                        {@code message.playerId()} or {@code message.subjectId()} does not exist
+     *                                        {@code message.playerId()}, {@code message.subjectId()}, or
+     *                                        {@code message.providerId()} does not exist
      */
     public GameActionView newGameAction(ChooseGameAction message) {
         TraceContext context = TraceContext.of(this, "newGameAction")
@@ -223,9 +227,25 @@ public class GameView extends View {
             context.require(() -> controllerId.equals(subjectView.controllerId()),
                     "Player does not control subject card in hand");
         }
-        View usabilityTarget = (subjectView != null && def.isAssignable(game(), subjectView))
-                ? subjectView
-                : playerView;
+        View providerView = message.providerId() != null ? game().getView(message.providerId()) : null;
+        if (providerView != null && providerView.type() == EntityType.CARD
+                && providerView.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND) {
+            context.require(() -> controllerId.equals(providerView.controllerId()),
+                    "Player does not control provider card in hand");
+        }
+        if (def.type() == GameActionType.ACTION) {
+            context.require(() -> currentAction().isEmpty(),
+                    "Cannot initiate a new minion action while another action is active");
+        }
+
+        View usabilityTarget;
+        if (subjectView != null && def.isAssignable(game(), subjectView)) {
+            usabilityTarget = subjectView;
+        } else if (providerView != null && def.isAssignable(game(), providerView)) {
+            usabilityTarget = providerView;
+        } else {
+            usabilityTarget = playerView;
+        }
         context.require(() -> def.isAssignable(game(), usabilityTarget) && def.isUsable(game(), usabilityTarget),
                 "GameAction '${actionId}' is not usable");
 
@@ -240,6 +260,9 @@ public class GameView extends View {
 
         if (message.subjectId() != null) {
             builder.attribute(Attributes.SUBJECT, message.subjectId().toString());
+        }
+        if (message.providerId() != null) {
+            builder.attribute(Attributes.PROVIDER, message.providerId().toString());
         }
 
         optionalId(Attributes.GAME_ACTION).ifPresent(parentActionId -> {
@@ -273,6 +296,39 @@ public class GameView extends View {
     public void clearGameAction() {
         optionalId(Attributes.GAME_ACTION).ifPresent(actionId -> {
             getEntity().set(Attributes.GAME_ACTION, null);
+            markDirty();
+        });
+    }
+
+    /**
+     * Returns the optional UUID of the currently ongoing minion {@link ActionView}.
+     *
+     * @return optional current action UUID
+     */
+    public Optional<UUID> currentActionId() {
+        return optionalId(Attributes.CURRENT_ACTION);
+    }
+
+    /**
+     * Resolves and returns the currently ongoing minion {@link ActionView}, safely returning
+     * empty if absent or if the underlying entity has already been removed.
+     *
+     * @return optional current action view
+     */
+    public Optional<ActionView> currentAction() {
+        return currentActionId().flatMap(actionId -> game().views()
+                .filter(v -> actionId.equals(v.id()))
+                .filter(ActionView.class::isInstance)
+                .map(ActionView.class::cast)
+                .findFirst());
+    }
+
+    /**
+     * Clears the current ongoing minion action reference on this game view.
+     */
+    public void clearCurrentAction() {
+        optionalId(Attributes.CURRENT_ACTION).ifPresent(actionId -> {
+            getEntity().set(Attributes.CURRENT_ACTION, null);
             markDirty();
         });
     }
@@ -483,7 +539,10 @@ public class GameView extends View {
         // non-permanent zones move directly to REMOVED.
         List<View> controlledViews = game().views()
                 .filter(view -> !view.id().equals(oustedPlayerId))
-                .filter(view -> view.type() != EntityType.GAME && view.type() != EntityType.GAME_ACTION)
+                .filter(view -> view.type() != EntityType.GAME
+                        && view.type() != EntityType.GAME_ACTION
+                        && view.type() != EntityType.ACTION
+                        && view.type() != EntityType.ACTION_EFFECT)
                 .filter(view -> Optional.of(oustedPlayerId).equals(view.optionalId(Attributes.CONTROLLER)))
                 .toList();
         for (View controlled : controlledViews) {
@@ -505,6 +564,7 @@ public class GameView extends View {
         if (this.players != null) {
             this.players.removeIf(p -> p.id().equals(oustedPlayerId));
         }
+        currentAction().ifPresent(action -> action.handlePlayerOusted(oustedPlayerId));
 
         if (predatorId.equals(preyId)) {
             victoryPoints += 1;

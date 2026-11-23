@@ -352,7 +352,7 @@ class GameViewTest {
         GameActionView actionView = singleView.newGameAction(ChooseGameAction.builder()
                 .gameId(singleGameId)
                 .playerId(aliceEntity.id())
-                .actionId(StandardGameActions.BLEED)
+                .actionId(StandardGameActions.HUNT)
                 .subjectId(vampEntity.id())
                 .build());
 

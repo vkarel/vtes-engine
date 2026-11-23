@@ -751,6 +751,7 @@ class GameEventHandlerTest {
                 .subjectId(vampireEntity.id())
                 .build();
         GameActionView actionView = gameView.newGameAction(chooseMsg);
+        actionView.handleArgument(Attributes.TARGET_PLAYER, player1.preyId().toString());
 
         assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
         assertThat(gameView.priorityPlayerId()).contains(player2.id());

@@ -1,12 +1,16 @@
 package net.vekn.vtes.cards;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
@@ -16,6 +20,7 @@ import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
@@ -785,6 +790,329 @@ public final class CardRequirements {
             return game != null && playerId != null
                     && game.getView(playerId, PlayerView.class).masterActions() >= minCount;
         };
+    }
+
+    /**
+     * Requires an active ongoing minion action to be present on {@link net.vekn.vtes.views.GameView#currentAction()}.
+     *
+     * @return active-action requirement predicate
+     */
+    public static BiPredicate<Game, View> hasActiveAction() {
+        return (game, subject) -> game != null && game.view().currentAction().isPresent();
+    }
+
+    /**
+     * Requires an active ongoing minion action whose current {@link ActionState} matches any
+     * value in {@code states}.
+     *
+     * @param states allowed action states, must not be null
+     * @return action state requirement predicate
+     */
+    public static BiPredicate<Game, View> inActionState(ActionState... states) {
+        Objects.requireNonNull(states, "states is null");
+        for (ActionState state : states) {
+            Objects.requireNonNull(state, "state element is null");
+        }
+        return (game, subject) -> game != null && game.view().currentAction()
+                .map(ActionView::state)
+                .map(actual -> Arrays.asList(states).contains(actual))
+                .orElse(false);
+    }
+
+    /**
+     * Requires an active ongoing minion action of the specified {@link ActionKind}.
+     *
+     * @param kind required action kind, must not be null
+     * @return action kind requirement predicate
+     */
+    public static BiPredicate<Game, View> isActionKind(ActionKind kind) {
+        Objects.requireNonNull(kind, "kind is null");
+        return (game, subject) -> game != null && game.view().currentAction()
+                .map(action -> action.actionKind() == kind)
+                .orElse(false);
+    }
+
+    /**
+     * Requires the active ongoing minion action to be a bleed action.
+     *
+     * @return bleed action requirement predicate
+     */
+    public static BiPredicate<Game, View> isBleedAction() {
+        return isActionKind(ActionKind.BLEED);
+    }
+
+    /**
+     * Requires the active ongoing minion action to be a hunt action.
+     *
+     * @return hunt action requirement predicate
+     */
+    public static BiPredicate<Game, View> isHuntAction() {
+        return isActionKind(ActionKind.HUNT);
+    }
+
+    /**
+     * Requires the active ongoing minion action to be a political action.
+     *
+     * @return political action requirement predicate
+     */
+    public static BiPredicate<Game, View> isPoliticalAction() {
+        return isActionKind(ActionKind.POLITICAL);
+    }
+
+    /**
+     * Requires the active ongoing minion action to be a rescue action.
+     *
+     * @return rescue action requirement predicate
+     */
+    public static BiPredicate<Game, View> isRescueAction() {
+        return isActionKind(ActionKind.RESCUE);
+    }
+
+    /**
+     * Requires the active ongoing minion action to be a diablerie action.
+     *
+     * @return diablerie action requirement predicate
+     */
+    public static BiPredicate<Game, View> isDiablerieAction() {
+        return isActionKind(ActionKind.DIABLERIE);
+    }
+
+    /**
+     * Requires the active ongoing minion action to be directed at another Methuselah.
+     *
+     * @return directed action requirement predicate
+     */
+    public static BiPredicate<Game, View> isDirectedAction() {
+        return (game, subject) -> game != null && game.view().currentAction()
+                .map(ActionView::isDirected)
+                .orElse(false);
+    }
+
+    /**
+     * Requires the active ongoing minion action to be undirected.
+     *
+     * @return undirected action requirement predicate
+     */
+    public static BiPredicate<Game, View> isUndirectedAction() {
+        return (game, subject) -> game != null && game.view().currentAction()
+                .map(action -> !action.isDirected())
+                .orElse(false);
+    }
+
+    /**
+     * Requires the active ongoing minion action to be directed specifically at the subject's
+     * player (or controller).
+     *
+     * @return directed-at-controller requirement predicate
+     */
+    public static BiPredicate<Game, View> isDirectedAtController() {
+        return (game, subject) -> {
+            UUID playerId = resolvePlayerId(subject);
+            if (game == null || playerId == null) {
+                return false;
+            }
+            return game.view().currentAction()
+                    .filter(ActionView::isDirected)
+                    .map(action -> Optional.of(playerId).equals(action.targetPlayerId())
+                            || resolveDirectedTargetController(game, action).map(playerId::equals).orElse(false))
+                    .orElse(false);
+        };
+    }
+
+    /**
+     * Requires the subject player (or controller) to currently hold action impulse on the active
+     * {@link ActionView}, while no {@link GameWindow#CANCEL_WINDOW} or open stack {@code GameAction}
+     * is blocking action impulse.
+     *
+     * @return impulse requirement predicate
+     */
+    public static BiPredicate<Game, View> hasImpulse() {
+        return (game, subject) -> {
+            UUID playerId = resolvePlayerId(subject);
+            if (game == null || playerId == null) {
+                return false;
+            }
+            if (game.view().currentWindow() == GameWindow.CANCEL_WINDOW
+                    || game.view().currentGameAction().isPresent()) {
+                return false;
+            }
+            return game.view().currentAction()
+                    .flatMap(ActionView::impulsePlayerId)
+                    .map(playerId::equals)
+                    .orElse(false);
+        };
+    }
+
+    /**
+     * Requires the subject view to be the acting minion of the active {@link ActionView}.
+     *
+     * @return acting minion requirement predicate
+     */
+    public static BiPredicate<Game, View> isActingMinion() {
+        return (game, subject) -> game != null && subject != null && game.view().currentAction()
+                .flatMap(ActionView::actingMinionId)
+                .map(subject.id()::equals)
+                .orElse(false);
+    }
+
+    /**
+     * Requires the subject view to be the currently declared blocking minion of the active
+     * {@link ActionView}.
+     *
+     * @return blocking minion requirement predicate
+     */
+    public static BiPredicate<Game, View> isBlockingMinion() {
+        return (game, subject) -> game != null && subject != null && game.view().currentAction()
+                .flatMap(ActionView::blockingMinionId)
+                .map(subject.id()::equals)
+                .orElse(false);
+    }
+
+    /**
+     * Requires the active {@link ActionView} to currently have a declared blocking minion.
+     *
+     * @return active-blocker requirement predicate
+     */
+    public static BiPredicate<Game, View> hasBlockingMinion() {
+        return (game, subject) -> game != null && game.view().currentAction()
+                .flatMap(ActionView::blockingMinionId)
+                .isPresent();
+    }
+
+    /**
+     * Requires the active {@link ActionView} to have no currently declared blocking minion.
+     *
+     * @return no-blocker requirement predicate
+     */
+    public static BiPredicate<Game, View> hasNoBlockingMinion() {
+        return (game, subject) -> game != null && game.view().currentAction()
+                .map(action -> action.blockingMinionId().isEmpty())
+                .orElse(false);
+    }
+
+    /**
+     * Requires the subject player (or controller) to be the {@link ActionView#currentBlockingPlayerId()}
+     * on the active action.
+     *
+     * @return current-blocking-player requirement predicate
+     */
+    public static BiPredicate<Game, View> isCurrentBlockingPlayer() {
+        return (game, subject) -> {
+            UUID playerId = resolvePlayerId(subject);
+            return game != null && playerId != null && game.view().currentAction()
+                    .flatMap(ActionView::currentBlockingPlayerId)
+                    .map(playerId::equals)
+                    .orElse(false);
+        };
+    }
+
+    /**
+     * Requires the subject minion to be eligible to declare a block right now: active action in
+     * {@link ActionState#SELECT_BLOCKERS}, no blocker declared, controller is the current blocking
+     * player with impulse, ready &amp; unlocked minion, not previously attempted in this cycle, and
+     * not forbidden from blocking by active effects.
+     *
+     * @return block declaration eligibility predicate
+     */
+    public static BiPredicate<Game, View> canDeclareBlock() {
+        BiPredicate<Game, View> base = allOf(
+                hasActiveAction(),
+                inActionState(ActionState.SELECT_BLOCKERS),
+                hasNoBlockingMinion(),
+                isCurrentBlockingPlayer(),
+                hasImpulse(),
+                isMinion(),
+                isReadyAndUnlocked());
+        return (game, subject) -> {
+            if (!base.test(game, subject)) {
+                return false;
+            }
+            ActionView action = game.view().currentAction().orElse(null);
+            return action != null
+                    && !action.hasAttemptedBlock(subject.id())
+                    && !action.isBlockingForbidden(subject);
+        };
+    }
+
+    /**
+     * Requires the subject acting minion to be allowed to gain stealth: holds impulse during an
+     * active action with a blocking minion whose intercept is at least the acting minion's stealth.
+     *
+     * @return gain-stealth requirement predicate
+     */
+    public static BiPredicate<Game, View> canGainStealth() {
+        BiPredicate<Game, View> base = allOf(
+                hasActiveAction(),
+                isActingMinion(),
+                hasImpulse(),
+                hasBlockingMinion());
+        return (game, subject) -> {
+            if (!base.test(game, subject)) {
+                return false;
+            }
+            ActionView action = game.view().currentAction().orElse(null);
+            return action != null && action.intercept() >= action.stealth();
+        };
+    }
+
+    /**
+     * Requires the subject blocking minion to be allowed to gain intercept: holds impulse during
+     * an active action while acting minion stealth strictly exceeds current blocking intercept.
+     *
+     * @return gain-intercept requirement predicate
+     */
+    public static BiPredicate<Game, View> canGainIntercept() {
+        BiPredicate<Game, View> base = allOf(
+                hasActiveAction(),
+                isBlockingMinion(),
+                hasImpulse());
+        return (game, subject) -> {
+            if (!base.test(game, subject)) {
+                return false;
+            }
+            ActionView action = game.view().currentAction().orElse(null);
+            return action != null && action.stealth() > action.intercept();
+        };
+    }
+
+    /**
+     * Requires an active action where {@code subject} (acting minion) has not yet committed a
+     * modifier card with static {@code cardId}.
+     *
+     * @param cardId static modifier card identifier, must not be null
+     * @return once-per-action modifier requirement predicate
+     */
+    public static BiPredicate<Game, View> notPlayedModifierInAction(String cardId) {
+        Objects.requireNonNull(cardId, "cardId is null");
+        return (game, subject) -> game != null && subject != null && game.view().currentAction()
+                .map(action -> !action.hasPlayedModifier(subject.id(), cardId))
+                .orElse(false);
+    }
+
+    /**
+     * Requires an active action where {@code subject} (reacting minion) has not yet committed a
+     * reaction card with static {@code cardId}.
+     *
+     * @param cardId static reaction card identifier, must not be null
+     * @return once-per-action reaction requirement predicate
+     */
+    public static BiPredicate<Game, View> notPlayedReactionInAction(String cardId) {
+        Objects.requireNonNull(cardId, "cardId is null");
+        return (game, subject) -> game != null && subject != null && game.view().currentAction()
+                .map(action -> !action.hasPlayedReaction(subject.id(), cardId))
+                .orElse(false);
+    }
+
+    private static Optional<UUID> resolveDirectedTargetController(Game game, ActionView action) {
+        for (String key : List.of(Attributes.TARGET_MINION, Attributes.TARGET_CARD, Attributes.TARGET)) {
+            Optional<UUID> controller = action.optionalId(key)
+                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                    .flatMap(v -> v.optionalId(Attributes.CONTROLLER));
+            if (controller.isPresent()) {
+                return controller;
+            }
+        }
+        return Optional.empty();
     }
 
     private static UUID resolvePlayerId(View subject) {

@@ -31,6 +31,11 @@ public enum EntityType {
     ACTION,
 
     /**
+     * Applied action modifier or reaction effect attached to an active minion action.
+     */
+    ACTION_EFFECT,
+
+    /**
      * Card entity in hand, library, crypt, or ash heap.
      */
     CARD,

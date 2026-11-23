@@ -108,7 +108,7 @@ public class GameActionView extends View {
 
     /**
      * Initializes this game action view from its registered definition, moves any
-     * subject card currently in {@link Region#HAND} to {@link Region#AS_IS_PLAYED}
+     * provider or subject card currently in {@link Region#HAND} to {@link Region#AS_IS_PLAYED}
      * (consuming 1 master phase action when playing a {@link GameActionType#MASTER} card),
      * sets initial state attributes, and advances the action state machine. Must be
      * invoked precisely once during construction.
@@ -123,9 +123,12 @@ public class GameActionView extends View {
         context.require(() -> this.definition == null && state() == GameActionState.INITIALIZING,
                 "GameAction is already initialized");
         this.definition = resolveDefinition();
-        subject()
-                .filter(s -> s.type() == EntityType.CARD
-                        && s.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND)
+        provider()
+                .filter(p -> p.type() == EntityType.CARD
+                        && p.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND)
+                .or(() -> subject()
+                        .filter(s -> s.type() == EntityType.CARD
+                                && s.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND))
                 .ifPresent(card -> {
                     card.moveTo(Region.AS_IS_PLAYED);
                     if (actionType() == GameActionType.MASTER && controller() instanceof PlayerView player) {
@@ -384,6 +387,37 @@ public class GameActionView extends View {
     }
 
     /**
+     * Returns the optional UUID of the provider entity (such as a hand card) supplying this action.
+     *
+     * @return optional provider UUID
+     */
+    public Optional<UUID> providerId() {
+        return optionalId(Attributes.PROVIDER);
+    }
+
+    /**
+     * Resolves and returns the provider entity view supplying this action.
+     *
+     * @return optional provider view
+     */
+    public Optional<View> provider() {
+        return providerId().map(game()::getView);
+    }
+
+    /**
+     * Sets the provider entity identifier supplying this action.
+     *
+     * @param providerId the provider UUID, must not be null
+     * @throws EngineInvalidArgumentException if {@code providerId} is null
+     */
+    public void setProvider(UUID providerId) {
+        TraceContext.of(this, "setProvider")
+                .argument("providerId", providerId)
+                .requireNonNull(providerId, "ProviderId is null");
+        set(Attributes.PROVIDER, providerId);
+    }
+
+    /**
      * Resolves and returns the parent {@link GameActionView} in the nested action
      * stack, or {@code null} if root.
      *
@@ -429,6 +463,7 @@ public class GameActionView extends View {
         private UUID ownerId;
         private UUID controllerId;
         private UUID parentId;
+        private UUID providerId;
         private String gameActionId;
         private final Map<String, String> attributes = new HashMap<>();
 
@@ -494,6 +529,17 @@ public class GameActionView extends View {
          */
         public Builder parentId(UUID parentId) {
             this.parentId = parentId;
+            return this;
+        }
+
+        /**
+         * Sets the provider entity identifier (such as a played card) for this action.
+         *
+         * @param providerId the provider entity UUID
+         * @return this builder
+         */
+        public Builder providerId(UUID providerId) {
+            this.providerId = providerId;
             return this;
         }
 
@@ -564,6 +610,9 @@ public class GameActionView extends View {
 
             if (parentId != null) {
                 entityBuilder.attribute(Attributes.PARENT, parentId.toString());
+            }
+            if (providerId != null) {
+                entityBuilder.attribute(Attributes.PROVIDER, providerId.toString());
             }
 
             Entity entity = entityBuilder.build();

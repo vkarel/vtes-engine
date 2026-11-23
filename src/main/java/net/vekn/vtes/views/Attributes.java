@@ -63,10 +63,14 @@ public interface Attributes {
     String PRIORITY_PLAYER = "priorityPlayer";
     /** Attribute key for the previous game window before opening a temporary window. */
     String PREVIOUS_GAME_WINDOW = "previousGameWindow";
+    /** Attribute key for the currently ongoing minion action UUID. */
+    String CURRENT_ACTION = "currentAction";
 
     // GameAction attributes
     /** Attribute key for the parent game action UUID in a nested action stack. */
     String PARENT = "parent";
+    /** Attribute key for the provider entity UUID supplying or backing a game action. */
+    String PROVIDER = "provider";
     /** Attribute key for the acting minion UUID. */
     String ACTING_MINION = "actingMinion";
     /** Attribute key for the general target entity UUID. */
@@ -99,6 +103,44 @@ public interface Attributes {
     String BLOOD_COST = "bloodCost";
     /** Attribute key for the pool cost. */
     String POOL_COST = "poolCost";
+
+    // Action & ActionEffect attributes
+    /** Attribute key for the physical source card entity UUID backing an action or effect. */
+    String SOURCE_CARD = "sourceCard";
+    /** Attribute key for the acting Methuselah player UUID at action declaration time. */
+    String ACTING_PLAYER = "actingPlayer";
+    /** Attribute key for the comma-separated argument names captured on an action. */
+    String ARGUMENTS = "arguments";
+    /** Attribute key for the semantic kind of an ongoing minion action. */
+    String ACTION_KIND = "actionKind";
+    /** Attribute key indicating whether an action is directed at another Methuselah. */
+    String DIRECTED = "directed";
+    /** Attribute key for the current step of an ongoing minion action. */
+    String ACTION_STEP = "actionStep";
+    /** Attribute key for the resolved outcome of a minion action. */
+    String ACTION_OUTCOME = "actionOutcome";
+    /** Attribute key for the currently blocking minion UUID. */
+    String BLOCKING_MINION = "blockingMinion";
+    /** Attribute key for the monotonic block attempt counter of an action or reaction effect. */
+    String BLOCK_ATTEMPT = "blockAttempt";
+    /** Attribute key for comma-separated UUIDs of minions that failed or ceased blocking in the current target cycle. */
+    String ATTEMPTED_BLOCKERS = "attemptedBlockers";
+    /** Attribute key for comma-separated Methuselah UUIDs eligible to attempt blocks in order. */
+    String BLOCKING_ORDER = "blockingOrder";
+    /** Attribute key for the Methuselah UUID currently invited to block or respond. */
+    String CURRENT_BLOCKING_PLAYER = "currentBlockingPlayer";
+    /** Attribute key for the Methuselah UUID currently holding action impulse. */
+    String IMPULSE_PLAYER = "impulsePlayer";
+    /** Attribute key for the number of consecutive impulse passes in the current action step. */
+    String CONSECUTIVE_PASSES = "consecutivePasses";
+    /** Attribute key for the monotonic sequence counter ordering attached action effects. */
+    String EFFECT_SEQUENCE = "effectSequence";
+    /** Attribute key classifying an attached action effect as MODIFIER or REACTION. */
+    String EFFECT_KIND = "effectKind";
+    /** Attribute key for the player UUID who played an attached action effect. */
+    String EFFECT_PLAYER = "effectPlayer";
+    /** Attribute key for the hunt blood gain amount. */
+    String HUNT_AMOUNT = "huntAmount";
 
     // Minion attributes
     /** Attribute key for the minion's current blood counters. */

@@ -1,5 +1,6 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -10,7 +11,10 @@ import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.GameActionDefinitionsRepository;
 import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
@@ -21,6 +25,8 @@ import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.utils.EntityUtils;
+import net.vekn.vtes.views.ActionEffectView;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
@@ -423,5 +429,157 @@ class CardRequirementsTest {
 
         assertThat(CardRequirements.hasCardsInLibrary().test(game, player1)).isTrue();
         assertThat(CardRequirements.hasCardsInLibrary().test(game, player2)).isFalse();
+    }
+
+    @Test
+    void shouldCheckActionContextRolesImpulseBlockStealthAndInterceptRequirements() {
+        assertThat(CardRequirements.hasActiveAction().test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.inActionState(ActionState.SELECT_BLOCKERS).test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.isBleedAction().test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.isDirectedAction().test(game, player2)).isFalse();
+        assertThat(CardRequirements.isDirectedAtController().test(game, player2)).isFalse();
+        assertThat(CardRequirements.hasImpulse().test(game, player1)).isFalse();
+        assertThat(CardRequirements.canDeclareBlock().test(game, allyView)).isFalse();
+        assertThat(CardRequirements.canGainStealth().test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.canGainIntercept().test(game, allyView)).isFalse();
+
+        GameActionDefinition bleedAction = GameActionDefinitionBuilder.create("req_bleed").bleed().build();
+        GameActionDefinition modDef = GameActionDefinitionBuilder.create("req_mod")
+                .modifier().cardId("880001").actionDelta(Attributes.STEALTH, 1, "+1 stealth").build();
+        GameActionDefinition reactDef = GameActionDefinitionBuilder.create("req_react")
+                .reaction().cardId("880002").actionDelta(Attributes.INTERCEPT, 1, "+1 intercept").build();
+        GameActionDefinition forbidDef = GameActionDefinitionBuilder.create("req_forbid")
+                .modifier().cardId("880003")
+                .forbidsBlock((g, a, e, m) -> m.id().equals(imbuedView.id()))
+                .build();
+
+        Environment customEnv = Environment.builder()
+                .cards(new CardsRepository(Map.of(
+                        caineVampire.card().id(), caineVampire.card(),
+                        camarillaPrince.card().id(), camarillaPrince.card(),
+                        imbuedView.card().id(), imbuedView.card(),
+                        allyView.card().id(), allyView.card(),
+                        "880001", CardBuilder.create("880001").name("Req Mod").type("Action Modifier").build(),
+                        "880002", CardBuilder.create("880002").name("Req React").type("Reaction").build(),
+                        "880003", CardBuilder.create("880003").name("Req Forbid").type("Action Modifier").build())))
+                .views(Views.instance())
+                .gameActionDefinitions(new GameActionDefinitionsRepository(
+                        List.of(bleedAction, modDef, reactDef, forbidDef)))
+                .build();
+
+        Game g = new Game.Builder()
+                .environment(customEnv)
+                .id(game.id())
+                .entities(game.entities())
+                .build();
+        g.reconcile();
+        GameView gv = g.view();
+        gv.setActivePlayer(player1.id());
+        gv.setPhase(Phase.MINION);
+        gv.setWindow(GameWindow.ACTION_DECLARATION);
+
+        ActionView action = ActionView.builder(g)
+                .gameActionId("req_bleed")
+                .actingMinionId(caineVampire.id())
+                .actingPlayerId(player1.id())
+                .actionKind(ActionKind.BLEED)
+                .directed(true)
+                .blockingOrder(List.of(player2.id()))
+                .argument(Attributes.TARGET_PLAYER, player2.id())
+                .build();
+        gv.set(Attributes.CURRENT_ACTION, action.id());
+        action.set(Attributes.CURRENT_BLOCKING_PLAYER, player2.id());
+        action.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+        action.set(Attributes.IMPULSE_PLAYER, player1.id());
+
+        assertThat(CardRequirements.hasActiveAction().test(g, caineVampire)).isTrue();
+        assertThat(CardRequirements.inActionState(ActionState.SELECT_BLOCKERS).test(g, caineVampire)).isTrue();
+        assertThat(CardRequirements.isBleedAction().test(g, caineVampire)).isTrue();
+        assertThat(CardRequirements.isHuntAction().test(g, caineVampire)).isFalse();
+        assertThat(CardRequirements.isPoliticalAction().test(g, caineVampire)).isFalse();
+        assertThat(CardRequirements.isRescueAction().test(g, caineVampire)).isFalse();
+        assertThat(CardRequirements.isDiablerieAction().test(g, caineVampire)).isFalse();
+        assertThat(CardRequirements.isDirectedAction().test(g, player2)).isTrue();
+        assertThat(CardRequirements.isUndirectedAction().test(g, player2)).isFalse();
+        assertThat(CardRequirements.isDirectedAtController().test(g, player2)).isTrue();
+        assertThat(CardRequirements.isDirectedAtController().test(g, allyView)).isTrue();
+        assertThat(CardRequirements.isDirectedAtController().test(g, player1)).isFalse();
+        assertThat(CardRequirements.isActingMinion().test(g, caineVampire)).isTrue();
+        assertThat(CardRequirements.isActingMinion().test(g, allyView)).isFalse();
+        assertThat(CardRequirements.hasNoBlockingMinion().test(g, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasBlockingMinion().test(g, caineVampire)).isFalse();
+        assertThat(CardRequirements.isCurrentBlockingPlayer().test(g, allyView)).isTrue();
+        assertThat(CardRequirements.hasImpulse().test(g, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasImpulse().test(g, allyView)).isFalse();
+
+        // Modifier baseline usability: usable for acting minion with impulse, not for opponent
+        assertThat(modDef.isUsable(g, caineVampire)).isTrue();
+        assertThat(modDef.isUsable(g, camarillaPrince)).isFalse();
+        assertThat(reactDef.isUsable(g, allyView)).isFalse();
+
+        // Forbid imbuedView from blocking via attached ActionEffectView
+        ActionEffectView.builder(g)
+                .actionId(action.id())
+                .gameActionId("req_forbid")
+                .cardId("880003")
+                .effectKind(GameActionType.MODIFIER)
+                .subjectId(caineVampire.id())
+                .index(action.nextEffectSequence())
+                .build();
+        ActionEffectView.builder(g)
+                .actionId(action.id())
+                .gameActionId("req_mod")
+                .cardId("880001")
+                .effectKind(GameActionType.MODIFIER)
+                .subjectId(caineVampire.id())
+                .index(action.nextEffectSequence())
+                .build();
+        assertThat(CardRequirements.notPlayedModifierInAction("880001").test(g, caineVampire)).isFalse();
+        assertThat(modDef.isUsable(g, caineVampire)).isFalse(); // once-per-action card limit enforced
+
+        // Hand impulse to blocking player (player2): allyView can block, imbuedView cannot (forbidden), locked cannot
+        action.passImpulse(player1.id());
+        assertThat(CardRequirements.hasImpulse().test(g, allyView)).isTrue();
+        assertThat(CardRequirements.canDeclareBlock().test(g, allyView)).isTrue();
+        assertThat(CardRequirements.canDeclareBlock().test(g, imbuedView)).isFalse();
+        assertThat(CardRequirements.canDeclareBlock().test(g, camarillaPrince)).isFalse();
+        assertThat(reactDef.isUsable(g, allyView)).isTrue();
+        assertThat(reactDef.isUsable(g, caineVampire)).isFalse();
+
+        // Declare block with allyView -> stealth (1) > intercept (0), so ally gains impulse
+        action.declareBlock(player2.id(), allyView.id());
+        assertThat(CardRequirements.isBlockingMinion().test(g, allyView)).isTrue();
+        assertThat(CardRequirements.hasBlockingMinion().test(g, caineVampire)).isTrue();
+        assertThat(CardRequirements.canGainIntercept().test(g, allyView)).isTrue();
+        assertThat(CardRequirements.canGainStealth().test(g, caineVampire)).isFalse();
+
+        // Ally plays reaction granting +1 intercept -> now intercept (1) >= stealth (1)
+        ActionEffectView.builder(g)
+                .actionId(action.id())
+                .gameActionId("req_react")
+                .cardId("880002")
+                .effectKind(GameActionType.REACTION)
+                .subjectId(allyView.id())
+                .blockAttempt(action.blockAttempt())
+                .index(action.nextEffectSequence())
+                .build();
+        assertThat(CardRequirements.notPlayedReactionInAction("880002").test(g, allyView)).isFalse();
+        assertThat(CardRequirements.notPlayedReactionInAction("880002").test(g, imbuedView)).isTrue();
+        assertThat(reactDef.isUsable(g, allyView)).isFalse();
+        assertThat(CardRequirements.canGainIntercept().test(g, allyView)).isFalse();
+
+        // Ally passes impulse to Alice: now Alice holds impulse and intercept >= stealth -> canGainStealth is true
+        action.passImpulse(player2.id());
+        assertThat(CardRequirements.canGainStealth().test(g, caineVampire)).isTrue();
+
+        // While CANCEL_WINDOW or open GAME_ACTION is active, hasImpulse must return false
+        gv.setWindow(GameWindow.CANCEL_WINDOW);
+        assertThat(CardRequirements.hasImpulse().test(g, caineVampire)).isFalse();
+        gv.setWindow(GameWindow.ACTION_DECLARATION);
+
+        // Directed target via TARGET_MINION (instead of TARGET_PLAYER) also matches isDirectedAtController
+        action.set(Attributes.TARGET_PLAYER, (String) null);
+        action.set(Attributes.TARGET_MINION, allyView.id());
+        assertThat(CardRequirements.isDirectedAtController().test(g, player2)).isTrue();
     }
 }

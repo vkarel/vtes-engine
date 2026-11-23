@@ -13,6 +13,11 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 @JsonSubTypes({
         @JsonSubTypes.Type(value = ChooseGameAction.class, name = "CHOOSE_GAME_ACTION"),
         @JsonSubTypes.Type(value = ProvideGameActionArgument.class, name = "PROVIDE_GAME_ACTION_ARGUMENT"),
+        @JsonSubTypes.Type(value = DeclareBlock.class, name = "DECLARE_BLOCK"),
+        @JsonSubTypes.Type(value = CeaseBlock.class, name = "CEASE_BLOCK"),
+        @JsonSubTypes.Type(value = DeclineBlocks.class, name = "DECLINE_BLOCKS"),
+        @JsonSubTypes.Type(value = DeclareBlocked.class, name = "DECLARE_BLOCKED"),
+        @JsonSubTypes.Type(value = PassActionImpulse.class, name = "PASS_ACTION_IMPULSE"),
 })
 public interface GameMessage {
     /**

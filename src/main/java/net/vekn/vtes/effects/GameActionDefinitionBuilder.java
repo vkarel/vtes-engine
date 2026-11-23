@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
@@ -11,10 +12,15 @@ import java.util.function.Predicate;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.ActionResolutionTiming;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.views.ActionEffectView;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.View;
 
@@ -23,12 +29,23 @@ import net.vekn.vtes.views.View;
  */
 public class GameActionDefinitionBuilder {
     private String id;
+    private String cardId;
     private String name;
     private GameActionType type = GameActionType.ACTION;
     private DrawActionRole drawRole = DrawActionRole.NONE;
+    private ActionKind actionKind;
+    private int baseStealth;
+    private Boolean locksActingMinion;
     private boolean outOfTurn;
+    private BiPredicate<Game, GameActionView> directedPredicate;
     private final List<GameActionArgument> arguments = new ArrayList<>();
     private BiConsumer<Game, GameActionView> evaluator = (game, actionView) -> {};
+    private BiConsumer<Game, ActionView> actionResolver;
+    private final List<AttributeEffect> actionAttributeEffects = new ArrayList<>();
+    private final List<BlockRestrictionPredicate> blockRestrictions = new ArrayList<>();
+    private final List<ActionResolutionEffect> resolutionEffects = new ArrayList<>();
+    private boolean requiresBlockDeclaration;
+    private ActionEffectConsumer onAttachEffect;
     private BiPredicate<Game, View> assignability;
     private BiPredicate<Game, View> usability;
 
@@ -70,6 +87,27 @@ public class GameActionDefinitionBuilder {
      */
     public String name() {
         return name;
+    }
+
+    /**
+     * Returns the configured static card identifier, or {@code null} if unset.
+     *
+     * @return the static card identifier or {@code null}
+     */
+    public String cardId() {
+        return cardId;
+    }
+
+    /**
+     * Sets the static card identifier associated with this action definition.
+     *
+     * @param cardId the static card ID, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code cardId} is null
+     */
+    public GameActionDefinitionBuilder cardId(String cardId) {
+        this.cardId = Objects.requireNonNull(cardId, "Card ID is null");
+        return this;
     }
 
     /**
@@ -413,6 +451,306 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Sets the semantic {@link ActionKind} of this minion action.
+     *
+     * @param actionKind the action kind, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code actionKind} is null
+     */
+    public GameActionDefinitionBuilder actionKind(ActionKind actionKind) {
+        this.actionKind = Objects.requireNonNull(actionKind, "ActionKind is null");
+        return this;
+    }
+
+    /**
+     * Configures this action as a {@link GameActionType#ACTION} of kind {@link ActionKind#BLEED}.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder bleed() {
+        action();
+        return actionKind(ActionKind.BLEED);
+    }
+
+    /**
+     * Configures this action as an undirected {@link GameActionType#ACTION} of kind
+     * {@link ActionKind#HUNT} with innate {@code +1} stealth.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder hunt() {
+        action();
+        actionKind(ActionKind.HUNT);
+        baseStealth(1);
+        return directed(false);
+    }
+
+    /**
+     * Configures this action as a {@link GameActionType#ACTION} of kind {@link ActionKind#RESCUE}.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder rescue() {
+        action();
+        return actionKind(ActionKind.RESCUE);
+    }
+
+    /**
+     * Configures this action as a {@link GameActionType#ACTION} of kind {@link ActionKind#DIABLERIE}.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder diablerie() {
+        action();
+        return actionKind(ActionKind.DIABLERIE);
+    }
+
+    /**
+     * Sets the innate base stealth granted by this action on declaration.
+     *
+     * @param baseStealth base stealth value
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder baseStealth(int baseStealth) {
+        this.baseStealth = baseStealth;
+        return this;
+    }
+
+    /**
+     * Sets whether committing this action locks the acting minion.
+     *
+     * @param locksActingMinion {@code true} to lock the acting minion on declaration
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder locksActingMinion(boolean locksActingMinion) {
+        this.locksActingMinion = locksActingMinion;
+        return this;
+    }
+
+    /**
+     * Configures a fixed directedness flag for this action.
+     *
+     * @param directed {@code true} if the action is always directed; {@code false} if undirected
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder directed(boolean directed) {
+        this.directedPredicate = (game, actionView) -> directed;
+        return this;
+    }
+
+    /**
+     * Configures a dynamic predicate computing whether an invocation of this action is directed.
+     *
+     * @param directedPredicate predicate evaluating directedness, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code directedPredicate} is null
+     */
+    public GameActionDefinitionBuilder directed(BiPredicate<Game, GameActionView> directedPredicate) {
+        this.directedPredicate = Objects.requireNonNull(directedPredicate, "DirectedPredicate is null");
+        return this;
+    }
+
+    /**
+     * Sets the resolution handler executed only when this minion action resolves as
+     * {@link net.vekn.vtes.enums.ActionOutcome#SUCCESSFUL}.
+     *
+     * @param actionResolver the resolution consumer, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code actionResolver} is null
+     */
+    public GameActionDefinitionBuilder resolveAction(BiConsumer<Game, ActionView> actionResolver) {
+        this.actionResolver = Objects.requireNonNull(actionResolver, "ActionResolver is null");
+        return this;
+    }
+
+    /**
+     * Sets the resolution handler operating directly on the ongoing {@link ActionView} when
+     * the action resolves as {@link net.vekn.vtes.enums.ActionOutcome#SUCCESSFUL}.
+     *
+     * @param actionResolver the resolution consumer, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code actionResolver} is null
+     */
+    public GameActionDefinitionBuilder resolveAction(Consumer<ActionView> actionResolver) {
+        Objects.requireNonNull(actionResolver, "ActionResolver is null");
+        this.actionResolver = (game, action) -> actionResolver.accept(action);
+        return this;
+    }
+
+    /**
+     * Appends an action-level {@link AttributeEffect} contributed when this modifier or reaction
+     * attaches to an active {@link ActionView}.
+     *
+     * @param effect the attribute effect to add, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code effect} is null
+     */
+    public GameActionDefinitionBuilder actionAttributeEffect(AttributeEffect effect) {
+        this.actionAttributeEffects.add(Objects.requireNonNull(effect, "AttributeEffect is null"));
+        return this;
+    }
+
+    /**
+     * Appends multiple action-level {@link AttributeEffect}s contributed when this modifier or
+     * reaction attaches to an active {@link ActionView}.
+     *
+     * @param effects list of attribute effects to add, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code effects} or any element is null
+     */
+    public GameActionDefinitionBuilder actionAttributeEffects(List<AttributeEffect> effects) {
+        Objects.requireNonNull(effects, "Effects list is null");
+        for (AttributeEffect effect : effects) {
+            actionAttributeEffect(effect);
+        }
+        return this;
+    }
+
+    /**
+     * Appends an unconditional integer delta attribute effect applied to the active {@link ActionView}.
+     *
+     * @param attribute   the target action attribute name, must not be null
+     * @param delta       the integer delta to add
+     * @param description explanatory description
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder actionDelta(String attribute, int delta, String description) {
+        return actionAttributeEffect(NumericAttributeEffect.delta(attribute, delta, description));
+    }
+
+    /**
+     * Appends a context-conditional integer delta attribute effect applied dynamically to the active
+     * {@link ActionView}.
+     *
+     * @param attribute   the target action attribute name, must not be null
+     * @param delta       the integer delta to add
+     * @param description explanatory description
+     * @param condition   live action-context condition predicate
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder conditionalActionDelta(
+            String attribute,
+            int delta,
+            String description,
+            ActionContextCondition condition) {
+        return actionAttributeEffect(
+                ConditionalActionAttributeEffect.delta(attribute, delta, description, condition));
+    }
+
+    /**
+     * Appends a {@link BlockRestrictionPredicate} preventing matching minions from blocking the
+     * host action (or forcing them to cease blocking if already declared).
+     *
+     * @param predicate the block restriction predicate, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code predicate} is null
+     */
+    public GameActionDefinitionBuilder forbidsBlock(BlockRestrictionPredicate predicate) {
+        this.blockRestrictions.add(Objects.requireNonNull(predicate, "BlockRestrictionPredicate is null"));
+        return this;
+    }
+
+    /**
+     * Appends a deferred {@link ActionResolutionEffect} executed during action resolution.
+     *
+     * @param resolutionEffect the resolution effect to add, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code resolutionEffect} is null
+     */
+    public GameActionDefinitionBuilder resolutionEffect(ActionResolutionEffect resolutionEffect) {
+        this.resolutionEffects.add(Objects.requireNonNull(resolutionEffect, "ActionResolutionEffect is null"));
+        return this;
+    }
+
+    /**
+     * Appends a deferred effect executed only when the action succeeds
+     * ({@link net.vekn.vtes.enums.ActionOutcome#SUCCESSFUL}).
+     *
+     * @param effect the effect consumer, must not be null
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder onActionSuccess(ActionEffectConsumer effect) {
+        return resolutionEffect(new ActionResolutionEffect(ActionResolutionTiming.ON_SUCCESS, effect));
+    }
+
+    /**
+     * Appends a deferred effect executed whenever the action fails
+     * ({@link net.vekn.vtes.enums.ActionOutcome#BLOCKED} or {@link net.vekn.vtes.enums.ActionOutcome#FAILED}).
+     *
+     * @param effect the effect consumer, must not be null
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder onActionFailure(ActionEffectConsumer effect) {
+        return resolutionEffect(new ActionResolutionEffect(ActionResolutionTiming.ON_FAILURE, effect));
+    }
+
+    /**
+     * Appends a deferred effect executed only when the action is blocked
+     * ({@link net.vekn.vtes.enums.ActionOutcome#BLOCKED}).
+     *
+     * @param effect the effect consumer, must not be null
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder onActionBlocked(ActionEffectConsumer effect) {
+        return resolutionEffect(new ActionResolutionEffect(ActionResolutionTiming.ON_BLOCKED, effect));
+    }
+
+    /**
+     * Appends a deferred effect executed only when the action fails without being blocked
+     * ({@link net.vekn.vtes.enums.ActionOutcome#FAILED}).
+     *
+     * @param effect the effect consumer, must not be null
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder onActionFailedUnblocked(ActionEffectConsumer effect) {
+        return resolutionEffect(new ActionResolutionEffect(ActionResolutionTiming.ON_FAILED_UNBLOCKED, effect));
+    }
+
+    /**
+     * Appends a deferred effect executed regardless of action resolution outcome
+     * ({@link ActionResolutionTiming#ALWAYS}).
+     *
+     * @param effect the effect consumer, must not be null
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder onActionResolution(ActionEffectConsumer effect) {
+        return resolutionEffect(new ActionResolutionEffect(ActionResolutionTiming.ALWAYS, effect));
+    }
+
+    /**
+     * Marks this reaction as requiring its subject minion to declare a block upon attaching.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder requiresBlock() {
+        return requiresBlock(true);
+    }
+
+    /**
+     * Configures whether attaching this reaction requires declaring its subject minion as a blocker.
+     *
+     * @param requiresBlock {@code true} to require declaring a block on attach
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder requiresBlock(boolean requiresBlock) {
+        this.requiresBlockDeclaration = requiresBlock;
+        return this;
+    }
+
+    /**
+     * Configures an immediate callback invoked when an {@link ActionEffectView} backed by this
+     * definition attaches to an active {@link ActionView}.
+     *
+     * @param onAttachEffect the attach callback consumer, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code onAttachEffect} is null
+     */
+    public GameActionDefinitionBuilder onAttach(ActionEffectConsumer onAttachEffect) {
+        this.onAttachEffect = Objects.requireNonNull(onAttachEffect, "OnAttachEffect is null");
+        return this;
+    }
+
+    /**
      * Builds and returns a new {@link GameActionDefinition} instance.
      *
      * @return the constructed game action definition
@@ -423,24 +761,28 @@ public class GameActionDefinitionBuilder {
             throw new IllegalStateException("Action id is null");
         }
         final String actionId = this.id;
+        final Optional<String> actionCardId = Optional.ofNullable(this.cardId);
         final String actionName = this.name != null ? this.name : this.id;
         final GameActionType actionType = this.type;
         final DrawActionRole actionDrawRole = this.drawRole;
+        final Optional<ActionKind> kind = Optional.ofNullable(this.actionKind);
+        final int stealth = this.baseStealth;
+        final boolean locksActor = this.locksActingMinion != null
+                ? this.locksActingMinion
+                : actionType == GameActionType.ACTION;
+        final BiPredicate<Game, GameActionView> actionDirected = this.directedPredicate;
         // final GameWindow actionWindow = this.window;
         final List<GameActionArgument> actionArgs = List.copyOf(this.arguments);
         final BiConsumer<Game, GameActionView> actionEvaluator = this.evaluator;
+        final BiConsumer<Game, ActionView> resolver = this.actionResolver;
+        final List<AttributeEffect> actionEffects = List.copyOf(this.actionAttributeEffects);
+        final List<BlockRestrictionPredicate> blockRules = List.copyOf(this.blockRestrictions);
+        final List<ActionResolutionEffect> resEffects = List.copyOf(this.resolutionEffects);
+        final boolean forceBlock = this.requiresBlockDeclaration;
+        final ActionEffectConsumer attachConsumer = this.onAttachEffect;
         final BiPredicate<Game, View> actionAssignability = this.assignability;
-        final BiPredicate<Game, View> baselineUsability = actionType == GameActionType.MASTER
-                ? (this.outOfTurn
-                        ? CardRequirements.allOf(
-                                CardRequirements.not(CardRequirements.isActivePlayer()),
-                                CardRequirements.hasPriority(),
-                                CardRequirements.hasMasterAction())
-                        : CardRequirements.allOf(
-                                CardRequirements.inPhase(Phase.MASTER),
-                                CardRequirements.isActivePlayer(),
-                                CardRequirements.hasMasterAction()))
-                : null;
+        final BiPredicate<Game, View> baselineUsability = buildBaselineUsability(
+                actionType, this.outOfTurn, actionCardId.orElse(null));
         final BiPredicate<Game, View> actionUsability;
         if (baselineUsability != null && this.usability != null) {
             actionUsability = baselineUsability.and(this.usability);
@@ -452,6 +794,11 @@ public class GameActionDefinitionBuilder {
             @Override
             public String id() {
                 return actionId;
+            }
+
+            @Override
+            public Optional<String> cardId() {
+                return actionCardId;
             }
 
             @Override
@@ -467,6 +814,68 @@ public class GameActionDefinitionBuilder {
             @Override
             public DrawActionRole drawRole() {
                 return actionDrawRole;
+            }
+
+            @Override
+            public Optional<ActionKind> actionKind() {
+                return kind;
+            }
+
+            @Override
+            public int baseStealth() {
+                return stealth;
+            }
+
+            @Override
+            public boolean locksActingMinion() {
+                return locksActor;
+            }
+
+            @Override
+            public boolean isDirected(Game game, GameActionView actionView) {
+                if (actionDirected != null) {
+                    return actionDirected.test(game, actionView);
+                }
+                return GameActionDefinition.super.isDirected(game, actionView);
+            }
+
+            @Override
+            public boolean hasActionResolver() {
+                return resolver != null;
+            }
+
+            @Override
+            public void resolveAction(Game game, ActionView action) {
+                if (resolver != null) {
+                    resolver.accept(game, action);
+                }
+            }
+
+            @Override
+            public List<AttributeEffect> actionAttributeEffects() {
+                return actionEffects;
+            }
+
+            @Override
+            public List<BlockRestrictionPredicate> blockRestrictions() {
+                return blockRules;
+            }
+
+            @Override
+            public List<ActionResolutionEffect> resolutionEffects() {
+                return resEffects;
+            }
+
+            @Override
+            public boolean requiresBlockDeclaration() {
+                return forceBlock;
+            }
+
+            @Override
+            public void onAttach(Game game, ActionView action, ActionEffectView effectView) {
+                if (attachConsumer != null) {
+                    attachConsumer.accept(game, action, effectView);
+                }
             }
 
             @Override
@@ -496,6 +905,45 @@ public class GameActionDefinitionBuilder {
                     actionEvaluator.accept(game, actionView);
                 }
             }
+        };
+    }
+
+    private static BiPredicate<Game, View> buildBaselineUsability(
+            GameActionType actionType,
+            boolean outOfTurn,
+            String cardId) {
+        return switch (actionType) {
+            case MASTER -> outOfTurn
+                    ? CardRequirements.allOf(
+                            CardRequirements.not(CardRequirements.isActivePlayer()),
+                            CardRequirements.hasPriority(),
+                            CardRequirements.hasMasterAction())
+                    : CardRequirements.allOf(
+                            CardRequirements.inPhase(Phase.MASTER),
+                            CardRequirements.isActivePlayer(),
+                            CardRequirements.hasMasterAction());
+            case MODIFIER -> {
+                BiPredicate<Game, View> base = CardRequirements.allOf(
+                        CardRequirements.hasActiveAction(),
+                        CardRequirements.inActionState(ActionState.SELECT_BLOCKERS, ActionState.BLOCK_ATTEMPT),
+                        CardRequirements.hasImpulse(),
+                        CardRequirements.isActingMinion());
+                yield cardId != null && !cardId.isBlank()
+                        ? base.and(CardRequirements.notPlayedModifierInAction(cardId))
+                        : base;
+            }
+            case REACTION -> {
+                BiPredicate<Game, View> base = CardRequirements.allOf(
+                        CardRequirements.hasActiveAction(),
+                        CardRequirements.inActionState(ActionState.SELECT_BLOCKERS, ActionState.BLOCK_ATTEMPT),
+                        CardRequirements.hasImpulse(),
+                        CardRequirements.not(CardRequirements.isActingMinion()),
+                        CardRequirements.isCurrentBlockingPlayer());
+                yield cardId != null && !cardId.isBlank()
+                        ? base.and(CardRequirements.notPlayedReactionInAction(cardId))
+                        : base;
+            }
+            default -> null;
         };
     }
 }

@@ -1093,6 +1093,9 @@ public final class CardBuilder {
         String cardName = attributes.get(Card.NAME);
         for (PendingAction pending : pendingGameActions) {
             GameActionDefinitionBuilder actionBuilder = pending.builder();
+            if (actionBuilder.cardId() == null && cardId != null) {
+                actionBuilder.cardId(cardId);
+            }
             if (actionBuilder.name() == null && cardName != null) {
                 actionBuilder.name(cardName);
             }

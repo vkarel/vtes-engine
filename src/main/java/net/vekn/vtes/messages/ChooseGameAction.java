@@ -11,12 +11,14 @@ public class ChooseGameAction implements GameMessage {
     private final UUID playerId;
     private final String actionId;
     private final UUID subjectId;
+    private final UUID providerId;
 
-    private ChooseGameAction(UUID gameId, UUID playerId, String actionId, UUID subjectId) {
+    private ChooseGameAction(UUID gameId, UUID playerId, String actionId, UUID subjectId, UUID providerId) {
         this.gameId = Objects.requireNonNull(gameId, "GameId is null");
         this.playerId = Objects.requireNonNull(playerId, "PlayerId is null");
         this.actionId = Objects.requireNonNull(actionId, "ActionId is null");
         this.subjectId = subjectId;
+        this.providerId = providerId;
     }
 
     /**
@@ -56,6 +58,15 @@ public class ChooseGameAction implements GameMessage {
         return subjectId;
     }
 
+    /**
+     * Returns the optional provider entity identifier (such as a hand card) supplying this action.
+     *
+     * @return the provider UUID, or null if unassigned
+     */
+    public UUID providerId() {
+        return providerId;
+    }
+
     @Override
     public void handle(GameMessageHandler handler) {
         handler.handleChooseGameAction(this);
@@ -67,6 +78,7 @@ public class ChooseGameAction implements GameMessage {
     public static final class Builder extends GameMessage.Builder<Builder> {
         private String actionId;
         private UUID subjectId;
+        private UUID providerId;
 
         /**
          * Constructs a new builder for {@link ChooseGameAction}.
@@ -97,9 +109,20 @@ public class ChooseGameAction implements GameMessage {
             return this;
         }
 
+        /**
+         * Sets the provider entity identifier (such as a played card from hand) for this action.
+         *
+         * @param providerId the provider entity UUID
+         * @return this builder
+         */
+        public Builder providerId(UUID providerId) {
+            this.providerId = providerId;
+            return this;
+        }
+
         @Override
         public ChooseGameAction build() {
-            return new ChooseGameAction(gameId(), playerId(), actionId, subjectId);
+            return new ChooseGameAction(gameId(), playerId(), actionId, subjectId, providerId);
         }
     }
 }

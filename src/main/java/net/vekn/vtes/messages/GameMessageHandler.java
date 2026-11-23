@@ -1,19 +1,25 @@
 package net.vekn.vtes.messages;
 
+import java.util.Optional;
 import java.util.UUID;
 import java.util.logging.Logger;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.GameProvider;
 import net.vekn.vtes.model.LoggerProvider;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
 
 /**
  * Message handler that authenticates, validates, and processes incoming {@link GameMessage}
@@ -133,5 +139,163 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
         game.queue().push(Events.gameActionArgument(actionId, message.argumentName(), message.value()));
         context.fine("Queued argument for action " + actionId);
         context.leave();
+    }
+
+    /**
+     * Handles a {@link DeclareBlock} message by validating blocker eligibility and impulse
+     * synchronously before queueing a {@link net.vekn.vtes.events.DeclareBlockEvent}.
+     *
+     * @param message the declare block message, must not be null
+     * @throws EngineInvalidArgumentException if {@code message} is null, cancel/game-action stack
+     *                                        blocks progression, wrong state/impulse/player, or
+     *                                        minion cannot declare block
+     * @throws EngineNoSuchElementException   if no active minion action exists or the target minion does not exist
+     */
+    public void handleDeclareBlock(DeclareBlock message) {
+        TraceContext context = TraceContext.of(this, "handleDeclareBlock")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null")
+                .enter();
+        ActionView action = requireActiveAction(context);
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> action.state() == ActionState.SELECT_BLOCKERS,
+                "Cannot declare block outside SELECT_BLOCKERS");
+        context.require(() -> action.blockingMinionId().isEmpty(),
+                "Another minion is already declared as blocking");
+        context.require(() -> Optional.of(message.playerId()).equals(action.currentBlockingPlayerId()),
+                "Player does not have the opportunity to block");
+        context.require(() -> Optional.of(message.playerId()).equals(action.impulsePlayerId()),
+                "Player does not hold action impulse");
+        View minion = game.getView(message.minionId());
+        context.require(() -> CardRequirements.canDeclareBlock().test(game, minion),
+                "Minion cannot declare block");
+        game.queue().push(Events.declareBlock(message.playerId(), message.minionId()));
+        context.fine("Queued declare block by minion " + message.minionId());
+        context.leave();
+    }
+
+    /**
+     * Handles a {@link CeaseBlock} message by validating block-attempt state and impulse
+     * synchronously before queueing a {@link net.vekn.vtes.events.CeaseBlockEvent}.
+     *
+     * @param message the cease block message, must not be null
+     * @throws EngineInvalidArgumentException if {@code message} is null, cancel/game-action stack
+     *                                        blocks progression, wrong state/impulse/player, or no blocker exists
+     * @throws EngineNoSuchElementException   if no active minion action exists
+     */
+    public void handleCeaseBlock(CeaseBlock message) {
+        TraceContext context = TraceContext.of(this, "handleCeaseBlock")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null")
+                .enter();
+        ActionView action = requireActiveAction(context);
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> action.state() == ActionState.BLOCK_ATTEMPT,
+                "Cannot cease block outside BLOCK_ATTEMPT");
+        context.require(() -> action.blockingMinionId().isPresent(),
+                "No blocking minion is currently declared");
+        context.require(() -> Optional.of(message.playerId()).equals(action.currentBlockingPlayerId()),
+                "Player is not the current blocking player");
+        context.require(() -> Optional.of(message.playerId()).equals(action.impulsePlayerId()),
+                "Player does not hold action impulse");
+        game.queue().push(Events.ceaseBlock(message.playerId()));
+        context.fine("Queued cease block for player " + message.playerId());
+        context.leave();
+    }
+
+    /**
+     * Handles a {@link DeclineBlocks} message by validating current blocking player and impulse
+     * synchronously before queueing a {@link net.vekn.vtes.events.DeclineBlocksEvent}.
+     *
+     * @param message the decline blocks message, must not be null
+     * @throws EngineInvalidArgumentException if {@code message} is null, cancel/game-action stack
+     *                                        blocks progression, or wrong state/impulse/player
+     * @throws EngineNoSuchElementException   if no active minion action exists
+     */
+    public void handleDeclineBlocks(DeclineBlocks message) {
+        TraceContext context = TraceContext.of(this, "handleDeclineBlocks")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null")
+                .enter();
+        ActionView action = requireActiveAction(context);
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> action.state() == ActionState.SELECT_BLOCKERS || action.state() == ActionState.BLOCK_ATTEMPT,
+                "Cannot decline blocks in state " + action.state());
+        context.require(() -> Optional.of(message.playerId()).equals(action.currentBlockingPlayerId()),
+                "Player is not the current blocking player");
+        context.require(() -> Optional.of(message.playerId()).equals(action.impulsePlayerId()),
+                "Player does not hold action impulse");
+        game.queue().push(Events.declineBlocks(message.playerId()));
+        context.fine("Queued decline blocks for player " + message.playerId());
+        context.leave();
+    }
+
+    /**
+     * Handles a {@link DeclareBlocked} message by validating acting player, impulse, declared blocker,
+     * and intercept-vs-stealth condition before queueing a {@link net.vekn.vtes.events.DeclareBlockedEvent}.
+     *
+     * @param message the declare blocked message, must not be null
+     * @throws EngineInvalidArgumentException if {@code message} is null, cancel/game-action stack
+     *                                        blocks progression, wrong state/impulse/player, no blocker
+     *                                        exists, or {@code intercept() < stealth()}
+     * @throws EngineNoSuchElementException   if no active minion action exists
+     */
+    public void handleDeclareBlocked(DeclareBlocked message) {
+        TraceContext context = TraceContext.of(this, "handleDeclareBlocked")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null")
+                .enter();
+        ActionView action = requireActiveAction(context);
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> action.state() == ActionState.BLOCK_ATTEMPT,
+                "Cannot declare blocked outside BLOCK_ATTEMPT");
+        context.require(() -> action.blockingMinionId().isPresent(),
+                "Cannot declare blocked without a blocking minion");
+        context.require(() -> Optional.of(message.playerId()).equals(action.actingPlayerId()),
+                "Only the acting player can declare the action blocked");
+        context.require(() -> Optional.of(message.playerId()).equals(action.impulsePlayerId()),
+                "Acting player does not hold action impulse");
+        context.require(() -> action.intercept() >= action.stealth(),
+                "Cannot declare blocked when stealth exceeds intercept");
+        game.queue().push(Events.declareBlocked(message.playerId()));
+        context.fine("Queued declare blocked for action " + action.id());
+        context.leave();
+    }
+
+    /**
+     * Handles a {@link PassActionImpulse} message by validating active action state and impulse
+     * before queueing a {@link net.vekn.vtes.events.PassActionImpulseEvent}.
+     *
+     * @param message the pass action impulse message, must not be null
+     * @throws EngineInvalidArgumentException if {@code message} is null, cancel/game-action stack
+     *                                        blocks progression, or caller does not hold impulse
+     * @throws EngineNoSuchElementException   if no active minion action exists
+     */
+    public void handlePassActionImpulse(PassActionImpulse message) {
+        TraceContext context = TraceContext.of(this, "handlePassActionImpulse")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null")
+                .enter();
+        ActionView action = requireActiveAction(context);
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> action.state() == ActionState.SELECT_BLOCKERS || action.state() == ActionState.BLOCK_ATTEMPT,
+                "Cannot pass action impulse in state " + action.state());
+        context.require(() -> Optional.of(message.playerId()).equals(action.impulsePlayerId()),
+                "Player does not hold action impulse");
+        game.queue().push(Events.passActionImpulse(message.playerId()));
+        context.fine("Queued pass action impulse for player " + message.playerId());
+        context.leave();
+    }
+
+    private ActionView requireActiveAction(TraceContext context) {
+        return game.view().currentAction()
+                .orElseThrow(() -> context.noSuchElement("No active minion action in game").build());
+    }
+
+    private void requireNoOpenGameActionOrCancelWindow(TraceContext context) {
+        context.require(() -> game.view().currentWindow() != GameWindow.CANCEL_WINDOW,
+                "Cannot advance action while cancel window is open");
+        context.require(() -> game.view().currentGameAction().isEmpty(),
+                "Cannot advance action while a game action is on the stack");
     }
 }

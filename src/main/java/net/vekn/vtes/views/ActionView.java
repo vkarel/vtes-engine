@@ -1,23 +1,244 @@
 package net.vekn.vtes.views;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.effects.BlockRestrictionPredicate;
+import net.vekn.vtes.effects.GameActionArgument;
+import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.ActionOutcome;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.events.ResolveActionEvent;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
+import net.vekn.vtes.exceptions.TraceContext;
+import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.utils.Conversions;
 
 /**
- * View projection representing an active action declared by a minion during the minion phase.
+ * View projection representing an active minion action declared during the
+ * minion phase.
+ * <p>
+ * Holds all serialized action context (originating definition, card ID, source
+ * card, acting minion,
+ * gathered arguments, current blocker state, blocking order, and impulse
+ * tracking), evaluates dynamic
+ * stealth/intercept/bleed/hunt modifiers from attached
+ * {@link ActionEffectView}s, and drives the
+ * strict VTES impulse ping-pong state machine across
+ * {@link ActionState#SELECT_BLOCKERS} and
+ * {@link ActionState#BLOCK_ATTEMPT}.
  */
 public class ActionView extends View {
+    private static final List<String> STANDARD_TARGET_ARGUMENTS = List.of(
+            Attributes.TARGET,
+            Attributes.TARGET_PLAYER,
+            Attributes.TARGET_MINION,
+            Attributes.TARGET_CARD);
+
+    private GameActionDefinition definition;
 
     /**
      * Constructs a new action view for the specified game and entity ID.
      *
-     * @param game the game instance
+     * @param game     the game instance
      * @param entityId the UUID of the action entity
      */
     public ActionView(Game game, UUID entityId) {
         super(game, entityId);
+    }
+
+    /**
+     * Creates a new fluent builder for constructing an {@link ActionView}.
+     *
+     * @return a new builder
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * Creates a new fluent builder for constructing an {@link ActionView} bound to
+     * {@code game}.
+     *
+     * @param game the game instance, must not be null
+     * @return a new builder
+     */
+    public static Builder builder(Game game) {
+        return new Builder().game(game);
+    }
+
+    /**
+     * Instantiates, registers, and initializes an {@link ActionView} from a
+     * committed
+     * {@link GameActionType#ACTION} {@link GameActionView}, locking the acting
+     * minion if required,
+     * copying gathered arguments, computing the blocking player order, setting
+     * {@link Attributes#CURRENT_ACTION} on {@link GameView}, and entering
+     * {@link ActionState#SELECT_BLOCKERS} (or {@link ActionState#RESOLVING}
+     * immediately if no
+     * eligible blocking players exist).
+     *
+     * @param game        the game instance, must not be null
+     * @param readyAction the committed game action view, must not be null
+     * @return the initialized ongoing action view
+     * @throws EngineInvalidArgumentException if {@code readyAction} is missing an
+     *                                        acting minion or
+     *                                        controller
+     */
+    public static ActionView createFrom(Game game, GameActionView readyAction) {
+        Objects.requireNonNull(game, "Game is null");
+        TraceContext context = TraceContext.of(game, "ActionView.createFrom")
+                .argument("readyAction", readyAction)
+                .requireNonNull(readyAction, "GameActionView is null")
+                .enter();
+
+        GameActionDefinition def = readyAction.definition();
+        UUID actingMinionId = readyAction.optionalId(Attributes.ACTING_MINION)
+                .or(readyAction::subjectId)
+                .orElseThrow(() -> context.invalidArgument("Acting minion is missing for action").build());
+        View actingMinion = game.getView(actingMinionId);
+        UUID actingPlayerId = actingMinion.optionalId(Attributes.CONTROLLER)
+                .or(() -> readyAction.optionalId(Attributes.CONTROLLER))
+                .orElseThrow(() -> context.invalidArgument("Acting player controller is missing").build());
+
+        View providerView = readyAction.optionalId(Attributes.PROVIDER)
+                .filter(id -> !id.equals(actingMinionId))
+                .flatMap(id -> findView(game, id))
+                .orElse(null);
+        View subjectView = readyAction.subjectId()
+                .filter(id -> !id.equals(actingMinionId))
+                .flatMap(id -> findView(game, id))
+                .orElse(null);
+        View sourceCard = providerView != null ? providerView : subjectView;
+        String resolvedCardId = def.cardId()
+                .or(() -> sourceCard != null ? sourceCard.optionalString(Attributes.CARD_ID) : Optional.empty())
+                .orElse(null);
+
+        Builder builder = builder(game)
+                .gameActionId(def.id())
+                .actingMinionId(actingMinionId)
+                .actingPlayerId(actingPlayerId)
+                .actionKind(def.actionKind().orElse(ActionKind.OTHER))
+                .baseStealth(def.baseStealth())
+                .directed(def.isDirected(game, readyAction));
+        if (resolvedCardId != null) {
+            builder.cardId(resolvedCardId);
+        }
+        if (sourceCard != null) {
+            builder.sourceCardId(sourceCard.id());
+        }
+        readyAction.effectLevel().ifPresent(builder::effectLevel);
+
+        Set<String> copiedArgs = new LinkedHashSet<>();
+        for (GameActionArgument arg : def.arguments()) {
+            String argName = arg.name();
+            readyAction.optionalString(argName).ifPresent(val -> {
+                copiedArgs.add(argName);
+                builder.argument(argName, val);
+            });
+        }
+        for (String extraTargetArg : STANDARD_TARGET_ARGUMENTS) {
+            if (!copiedArgs.contains(extraTargetArg)) {
+                readyAction.optionalString(extraTargetArg).ifPresent(val -> {
+                    copiedArgs.add(extraTargetArg);
+                    builder.argument(extraTargetArg, val);
+                });
+            }
+        }
+
+        if (def.locksActingMinion()) {
+            actingMinion.set(Attributes.LOCKED, true);
+        }
+
+        ActionView actionView = builder.build();
+        UUID targetPlayerId = actionView.targetPlayerId()
+                .or(() -> resolveTargetEntityControllerId(game, actionView))
+                .orElse(null);
+        List<UUID> order = computeBlockingOrder(game, actingPlayerId, actionView.isDirected(), targetPlayerId);
+        actionView.setUuidCsv(Attributes.BLOCKING_ORDER, order);
+        game.view().set(Attributes.CURRENT_ACTION, actionView.id());
+
+        if (order.isEmpty()) {
+            actionView.enterResolving(ActionOutcome.SUCCESSFUL);
+        } else {
+            actionView.set(Attributes.CURRENT_BLOCKING_PLAYER, order.getFirst());
+            actionView.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+            actionView.set(Attributes.IMPULSE_PLAYER, actingPlayerId);
+            actionView.set(Attributes.CONSECUTIVE_PASSES, 0);
+            actionView.syncGameWindow();
+        }
+        return context.leave(actionView);
+    }
+
+    private static Optional<View> findView(Game game, UUID id) {
+        if (game == null || id == null) {
+            return Optional.empty();
+        }
+        return game.views().filter(v -> id.equals(v.id())).findFirst();
+    }
+
+    private static Optional<PlayerView> findPlayerView(Game game, UUID id) {
+        return findView(game, id)
+                .filter(PlayerView.class::isInstance)
+                .map(PlayerView.class::cast);
+    }
+
+    private static Optional<UUID> resolveTargetEntityControllerId(Game game, ActionView action) {
+        for (String key : List.of(Attributes.TARGET_MINION, Attributes.TARGET_CARD, Attributes.TARGET)) {
+            Optional<UUID> controllerId = action.optionalId(key)
+                    .flatMap(id -> findView(game, id))
+                    .flatMap(v -> v.optionalId(Attributes.CONTROLLER));
+            if (controllerId.isPresent()) {
+                return controllerId;
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static List<UUID> computeBlockingOrder(
+            Game game,
+            UUID actingPlayerId,
+            boolean directed,
+            UUID targetPlayerId) {
+        List<UUID> order = new ArrayList<>();
+        if (directed) {
+            if (targetPlayerId != null && !targetPlayerId.equals(actingPlayerId)) {
+                findPlayerView(game, targetPlayerId)
+                        .filter(p -> !p.isOusted())
+                        .ifPresent(p -> order.add(p.id()));
+            }
+            return order;
+        }
+        findPlayerView(game, actingPlayerId).ifPresent(actor -> {
+            actor.optionalId(Attributes.PREY)
+                    .flatMap(id -> findPlayerView(game, id))
+                    .filter(p -> !p.isOusted() && !p.id().equals(actingPlayerId))
+                    .ifPresent(p -> order.add(p.id()));
+            actor.optionalId(Attributes.PREDATOR)
+                    .flatMap(id -> findPlayerView(game, id))
+                    .filter(p -> !p.isOusted() && !p.id().equals(actingPlayerId) && !order.contains(p.id()))
+                    .ifPresent(p -> order.add(p.id()));
+        });
+        return order;
     }
 
     @Override
@@ -30,8 +251,1312 @@ public class ActionView extends View {
         return game().getView(controllerId(), GameView.class);
     }
 
+    /**
+     * Returns the bound {@link GameActionDefinition} originating this action,
+     * resolving lazily if
+     * needed without mutating serialized attributes.
+     *
+     * @return the resolved game action definition
+     * @throws EngineNoSuchElementException if {@link Attributes#GAME_ACTION_ID} is
+     *                                      absent, blank,
+     *                                      or not found in the repository
+     */
+    public GameActionDefinition definition() {
+        if (this.definition == null) {
+            this.definition = resolveDefinition();
+        }
+        return this.definition;
+    }
+
+    /**
+     * Resolves and returns the originating {@link GameActionDefinition} if
+     * {@link Attributes#GAME_ACTION_ID}
+     * is present, or empty otherwise.
+     *
+     * @return optional game action definition
+     * @throws EngineNoSuchElementException if {@link Attributes#GAME_ACTION_ID} is
+     *                                      set to an unknown ID
+     */
+    public Optional<GameActionDefinition> optionalDefinition() {
+        if (this.definition != null) {
+            return Optional.of(this.definition);
+        }
+        if (optionalString(Attributes.GAME_ACTION_ID).filter(s -> !s.isBlank()).isEmpty()) {
+            return Optional.empty();
+        }
+        this.definition = resolveDefinition();
+        return Optional.of(this.definition);
+    }
+
+    /**
+     * Returns the mandatory {@link GameActionDefinition} identifier backing this
+     * action.
+     *
+     * @return the game action definition ID
+     * @throws EngineNoSuchElementException if absent
+     */
+    public String gameActionId() {
+        return mandatoryString(Attributes.GAME_ACTION_ID);
+    }
+
+    /**
+     * Returns the optional static card identifier backing this action.
+     *
+     * @return optional static card ID
+     */
+    public Optional<String> optionalCardId() {
+        return optionalString(Attributes.CARD_ID);
+    }
+
+    /**
+     * Returns the optional UUID of the physical source card backing this action.
+     *
+     * @return optional source card UUID
+     */
+    public Optional<UUID> sourceCardId() {
+        return optionalId(Attributes.SOURCE_CARD);
+    }
+
+    /**
+     * Resolves and returns the physical source card view backing this action, if
+     * any.
+     *
+     * @return optional source card view
+     */
+    public Optional<View> sourceCard() {
+        return sourceCardId().flatMap(id -> findView(game(), id));
+    }
+
+    /**
+     * Returns the optional UUID of the minion performing this action.
+     *
+     * @return optional acting minion UUID
+     */
+    public Optional<UUID> actingMinionId() {
+        return optionalId(Attributes.ACTING_MINION).or(() -> optionalId(Attributes.SUBJECT));
+    }
+
+    /**
+     * Resolves and returns the acting minion view, if present.
+     *
+     * @return optional acting minion view
+     */
+    public Optional<View> actingMinion() {
+        return actingMinionId().flatMap(id -> findView(game(), id));
+    }
+
+    /**
+     * Returns the optional UUID of the Methuselah controlling this action.
+     *
+     * @return optional acting player UUID
+     */
+    public Optional<UUID> actingPlayerId() {
+        return optionalId(Attributes.ACTING_PLAYER);
+    }
+
+    /**
+     * Resolves and returns the acting {@link PlayerView}, if present.
+     *
+     * @return optional acting player view
+     */
+    public Optional<PlayerView> actingPlayer() {
+        return actingPlayerId().flatMap(id -> findPlayerView(game(), id));
+    }
+
+    /**
+     * Returns the optional target Methuselah UUID stored in
+     * {@link Attributes#TARGET_PLAYER}.
+     *
+     * @return optional target player UUID
+     */
+    public Optional<UUID> targetPlayerId() {
+        return optionalId(Attributes.TARGET_PLAYER);
+    }
+
+    /**
+     * Resolves and returns the target {@link PlayerView}, if any.
+     *
+     * @return optional target player view
+     */
+    public Optional<PlayerView> targetPlayer() {
+        return targetPlayerId().flatMap(id -> findPlayerView(game(), id));
+    }
+
+    /**
+     * Returns the optional target minion UUID stored in
+     * {@link Attributes#TARGET_MINION}.
+     *
+     * @return optional target minion UUID
+     */
+    public Optional<UUID> targetMinionId() {
+        return optionalId(Attributes.TARGET_MINION);
+    }
+
+    /**
+     * Resolves and returns the target minion view, if any.
+     *
+     * @return optional target minion view
+     */
+    public Optional<View> targetMinion() {
+        return targetMinionId().flatMap(id -> findView(game(), id));
+    }
+
+    /**
+     * Returns the optional target card UUID stored in
+     * {@link Attributes#TARGET_CARD}.
+     *
+     * @return optional target card UUID
+     */
+    public Optional<UUID> targetCardId() {
+        return optionalId(Attributes.TARGET_CARD);
+    }
+
+    /**
+     * Resolves and returns the target card view, if any.
+     *
+     * @return optional target card view
+     */
+    public Optional<View> targetCard() {
+        return targetCardId().flatMap(id -> findView(game(), id));
+    }
+
+    /**
+     * Returns the ordered list of argument names captured on this action.
+     *
+     * @return unmodifiable list of argument names
+     */
+    public List<String> argumentNames() {
+        return parseCsv(optionalString(Attributes.ARGUMENTS).orElse(null));
+    }
+
+    /**
+     * Returns the optional serialized value of the named action argument.
+     *
+     * @param name the argument attribute name, must not be null
+     * @return optional serialized argument value
+     * @throws EngineInvalidArgumentException if {@code name} is null
+     */
+    public Optional<String> argument(String name) {
+        TraceContext.of(this, "argument")
+                .argument("name", name)
+                .requireNonNull(name, "Argument name is null");
+        return optionalString(name);
+    }
+
+    /**
+     * Returns the semantic {@link ActionKind} of this action.
+     *
+     * @return the action kind, defaulting to {@link ActionKind#OTHER}
+     */
+    public ActionKind actionKind() {
+        return optionalEnum(Attributes.ACTION_KIND, ActionKind.class, ActionKind.OTHER);
+    }
+
+    /**
+     * Returns {@code true} if this action is directed at another Methuselah.
+     *
+     * @return {@code true} if directed; {@code false} if undirected
+     */
+    public boolean isDirected() {
+        return optionalBoolean(Attributes.DIRECTED, false);
+    }
+
+    /**
+     * Returns the current {@link ActionState} step of this action.
+     *
+     * @return current action state, defaulting to {@link ActionState#DECLARED}
+     */
+    public ActionState state() {
+        return optionalEnum(Attributes.ACTION_STEP, ActionState.class, ActionState.DECLARED);
+    }
+
+    /**
+     * Returns the resolved {@link ActionOutcome}, if the action has entered
+     * resolution.
+     *
+     * @return optional action outcome
+     */
+    public Optional<ActionOutcome> outcome() {
+        return optionalEnum(Attributes.ACTION_OUTCOME, ActionOutcome.class);
+    }
+
+    /**
+     * Returns the optional UUID of the minion currently attempting to block this
+     * action.
+     *
+     * @return optional blocking minion UUID
+     */
+    public Optional<UUID> blockingMinionId() {
+        return optionalId(Attributes.BLOCKING_MINION);
+    }
+
+    /**
+     * Resolves and returns the currently blocking minion view, if any.
+     *
+     * @return optional blocking minion view
+     */
+    public Optional<View> blockingMinion() {
+        return blockingMinionId().flatMap(id -> findView(game(), id));
+    }
+
+    /**
+     * Returns the monotonic block attempt counter for this action ({@code 0} before
+     * the first
+     * block declaration).
+     *
+     * @return block attempt number
+     */
+    public int blockAttempt() {
+        return optionalInteger(Attributes.BLOCK_ATTEMPT, 0);
+    }
+
+    /**
+     * Returns the list of minion UUIDs whose block attempts failed or ceased in the
+     * current
+     * target cycle.
+     *
+     * @return unmodifiable list of attempted blocker UUIDs
+     */
+    public List<UUID> attemptedBlockerIds() {
+        return parseUuidCsv(optionalString(Attributes.ATTEMPTED_BLOCKERS).orElse(null));
+    }
+
+    /**
+     * Returns {@code true} if the specified minion has already ceased or failed a
+     * block attempt in
+     * the current target cycle.
+     *
+     * @param minionId the candidate minion UUID
+     * @return {@code true} if already attempted
+     */
+    public boolean hasAttemptedBlock(UUID minionId) {
+        return minionId != null && attemptedBlockerIds().contains(minionId);
+    }
+
+    /**
+     * Returns the ordered list of eligible blocking Methuselah UUIDs.
+     *
+     * @return unmodifiable blocking player order
+     */
+    public List<UUID> blockingOrder() {
+        return parseUuidCsv(optionalString(Attributes.BLOCKING_ORDER).orElse(null));
+    }
+
+    /**
+     * Returns the optional UUID of the Methuselah currently invited to block or
+     * respond.
+     *
+     * @return optional current blocking player UUID
+     */
+    public Optional<UUID> currentBlockingPlayerId() {
+        return optionalId(Attributes.CURRENT_BLOCKING_PLAYER);
+    }
+
+    /**
+     * Resolves and returns the current blocking {@link PlayerView}, if any.
+     *
+     * @return optional current blocking player view
+     */
+    public Optional<PlayerView> currentBlockingPlayer() {
+        return currentBlockingPlayerId().flatMap(id -> findPlayerView(game(), id));
+    }
+
+    /**
+     * Returns the optional UUID of the Methuselah currently holding action impulse.
+     *
+     * @return optional impulse player UUID
+     */
+    public Optional<UUID> impulsePlayerId() {
+        return optionalId(Attributes.IMPULSE_PLAYER);
+    }
+
+    /**
+     * Resolves and returns the {@link PlayerView} currently holding action impulse,
+     * if any.
+     *
+     * @return optional impulse player view
+     */
+    public Optional<PlayerView> impulsePlayer() {
+        return impulsePlayerId().flatMap(id -> findPlayerView(game(), id));
+    }
+
+    /**
+     * Returns the consecutive impulse pass count in the current step ({@code 0} or
+     * {@code 1}).
+     *
+     * @return consecutive pass count
+     */
+    public int consecutivePasses() {
+        return optionalInteger(Attributes.CONSECUTIVE_PASSES, 0);
+    }
+
+    /**
+     * Returns all attached {@link ActionEffectView} children ordered
+     * deterministically by
+     * {@link ActionEffectView#index()}.
+     *
+     * @return unmodifiable list of attached action effects in play order
+     */
+    public List<ActionEffectView> attachedEffects() {
+        return attachedViews().stream()
+                .filter(ActionEffectView.class::isInstance)
+                .map(ActionEffectView.class::cast)
+                .sorted(Comparator.comparingInt(ActionEffectView::index))
+                .toList();
+    }
+
+    /**
+     * Allocates, persists, and returns the next deterministic sequence index for
+     * attaching a new
+     * {@link ActionEffectView}.
+     *
+     * @return the next effect index starting at {@code 0}
+     */
+    public int nextEffectSequence() {
+        int next = optionalInteger(Attributes.EFFECT_SEQUENCE, 0);
+        set(Attributes.EFFECT_SEQUENCE, next + 1);
+        return next;
+    }
+
+    /**
+     * Tests whether {@code subjectId} has already committed an action modifier card
+     * with static
+     * {@code cardId} during this action.
+     *
+     * @param subjectId the acting minion UUID
+     * @param cardId    the static card identifier
+     * @return {@code true} if already played by {@code subjectId} in this action
+     */
+    public boolean hasPlayedModifier(UUID subjectId, String cardId) {
+        return hasPlayedEffect(GameActionType.MODIFIER, subjectId, cardId);
+    }
+
+    /**
+     * Tests whether {@code subjectId} has already committed a reaction card with
+     * static
+     * {@code cardId} during this action.
+     *
+     * @param subjectId the reacting minion UUID
+     * @param cardId    the static card identifier
+     * @return {@code true} if already played by {@code subjectId} in this action
+     */
+    public boolean hasPlayedReaction(UUID subjectId, String cardId) {
+        return hasPlayedEffect(GameActionType.REACTION, subjectId, cardId);
+    }
+
+    private boolean hasPlayedEffect(GameActionType kind, UUID subjectId, String cardId) {
+        if (subjectId == null || cardId == null || cardId.isBlank()) {
+            return false;
+        }
+        return attachedEffects().stream()
+                .anyMatch(effect -> effect.effectKind() == kind
+                        && Optional.of(subjectId).equals(effect.subjectId())
+                        && Optional.of(cardId).equals(effect.optionalCardId()));
+    }
+
+    /**
+     * Computes the live total stealth of this action (combining action stealth
+     * modifiers and
+     * ongoing stealth on the acting minion), floored at {@code 0}.
+     *
+     * @return effective action stealth
+     */
+    public int stealth() {
+        int actionStealth = integerValue(Attributes.STEALTH, 0).value();
+        int minionStealth = actingMinion()
+                .map(minion -> minion.integerValue(Attributes.STEALTH, 0).value())
+                .orElse(0);
+        return Math.max(0, actionStealth + minionStealth);
+    }
+
+    /**
+     * Computes the live total intercept against this action ({@code 0} when
+     * unblocked; otherwise
+     * combining blocking minion intercept and attempt-scoped reaction intercept),
+     * floored at {@code 0}.
+     *
+     * @return effective blocking intercept
+     */
+    public int intercept() {
+        Optional<View> blocker = blockingMinion();
+        if (blocker.isEmpty()) {
+            return 0;
+        }
+        int blockerIntercept = blocker.get().integerValue(Attributes.INTERCEPT, 0).value();
+        int actionIntercept = integerValue(Attributes.INTERCEPT, 0).value();
+        return Math.max(0, blockerIntercept + actionIntercept);
+    }
+
+    /**
+     * Computes the live bleed amount for this action by combining the acting
+     * minion's evaluated
+     * bleed amount (default {@code 1}) with all active action-level bleed
+     * modifiers, floored at {@code 0}.
+     *
+     * @return effective bleed amount
+     */
+    public int bleedAmount() {
+        int baseBleed = actingMinion()
+                .map(minion -> minion.integerValue(Attributes.BLEED_AMOUNT, 1).value())
+                .orElse(1);
+        int deltaBleed = integerValue(Attributes.BLEED_AMOUNT, 0).value();
+        return Math.max(0, baseBleed + deltaBleed);
+    }
+
+    /**
+     * Computes the live hunt blood gain amount by combining the acting minion's
+     * evaluated hunt
+     * amount (default {@code 1}) with active action-level hunt modifiers, floored
+     * at {@code 0}.
+     *
+     * @return effective hunt blood gain
+     */
+    public int huntAmount() {
+        int baseHunt = actingMinion()
+                .map(minion -> minion.integerValue(Attributes.HUNT_AMOUNT, 1).value())
+                .orElse(1);
+        int deltaHunt = integerValue(Attributes.HUNT_AMOUNT, 0).value();
+        return Math.max(0, baseHunt + deltaHunt);
+    }
+
+    /**
+     * Tests whether any attached effect forbids {@code candidateMinion} from
+     * blocking this action.
+     *
+     * @param candidateMinion the candidate blocking minion view
+     * @return {@code true} if blocking is forbidden for {@code candidateMinion}
+     */
+    public boolean isBlockingForbidden(View candidateMinion) {
+        if (candidateMinion == null) {
+            return false;
+        }
+        for (ActionEffectView effectView : attachedEffects()) {
+            if (effectView.optionalString(Attributes.GAME_ACTION_ID).filter(s -> !s.isBlank()).isPresent()) {
+                for (BlockRestrictionPredicate predicate : effectView.definition().blockRestrictions()) {
+                    if (predicate.forbidsBlock(game(), this, effectView, candidateMinion)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Enforces active block restrictions during {@link ActionState#BLOCK_ATTEMPT}.
+     * If the declared
+     * blocking minion is forbidden from blocking or is no longer ready/uncontested,
+     * immediately ceases
+     * the block and returns the action to {@link ActionState#SELECT_BLOCKERS}.
+     *
+     * @return {@code true} if an active blocker was forced to cease blocking
+     */
+    public boolean enforceBlockRestrictions() {
+        if (state() != ActionState.BLOCK_ATTEMPT) {
+            return false;
+        }
+        Optional<View> blockerOpt = blockingMinion();
+        if (blockerOpt.isEmpty()) {
+            return false;
+        }
+        View blocker = blockerOpt.get();
+        Region blockerRegion = blocker.optionalEnum(Attributes.REGION, Region.class, null);
+        boolean validReady = blockerRegion == Region.READY && !blocker.isContested();
+        if (!isBlockingForbidden(blocker) && validReady) {
+            return false;
+        }
+        addAttemptedBlocker(blocker.id());
+        set(Attributes.BLOCKING_MINION, (UUID) null);
+        set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        actingPlayerId().ifPresent(id -> set(Attributes.IMPULSE_PLAYER, id));
+        syncGameWindow();
+        return true;
+    }
+
+    /**
+     * Mutates a named argument on this action, ensures it is tracked in
+     * {@link Attributes#ARGUMENTS},
+     * and re-evaluates block restrictions.
+     *
+     * @param name  the argument attribute name, must not be null
+     * @param value the new serialized argument value, or {@code null} to clear
+     * @throws EngineInvalidArgumentException if {@code name} is null or blank
+     */
+    public void setArgument(String name, String value) {
+        TraceContext context = TraceContext.of(this, "setArgument")
+                .argument("name", name)
+                .argument("value", value)
+                .requireNonNull(name, "Argument name is null");
+        context.require(() -> !name.isBlank(), "Argument name must not be blank");
+        set(name, value);
+        List<String> names = new ArrayList<>(argumentNames());
+        if (!names.contains(name)) {
+            names.add(name);
+            set(Attributes.ARGUMENTS, String.join(",", names));
+        }
+        enforceBlockRestrictions();
+    }
+
+    /**
+     * Redirects this directed action to {@code newTargetPlayerId} (e.g. via
+     * Deflection), clearing
+     * any active blocker and attempted blocker history, resetting
+     * {@link Attributes#BLOCKING_ORDER}
+     * to the new target player, returning to {@link ActionState#SELECT_BLOCKERS},
+     * and resetting
+     * impulse to the acting player.
+     *
+     * @param newTargetPlayerId the new active Methuselah UUID, must not be null or
+     *                          ousted
+     * @throws EngineInvalidArgumentException if {@code newTargetPlayerId} is null,
+     *                                        ousted, already the
+     *                                        target player, or equals the acting
+     *                                        player on a bleed
+     * @throws EngineNoSuchElementException   if no player exists for
+     *                                        {@code newTargetPlayerId}
+     */
+    public void changeTargetPlayer(UUID newTargetPlayerId) {
+        TraceContext context = TraceContext.of(this, "changeTargetPlayer")
+                .argument("newTargetPlayerId", newTargetPlayerId)
+                .requireNonNull(newTargetPlayerId, "New target player ID is null")
+                .enter();
+        PlayerView newTarget = game().getView(newTargetPlayerId, PlayerView.class);
+        context.require(() -> !newTarget.isOusted(), "Cannot redirect action to an ousted player");
+        context.require(() -> !Optional.of(newTargetPlayerId).equals(targetPlayerId()),
+                "Action already targets player ${newTargetPlayerId}");
+        context.require(() -> actionKind() != ActionKind.BLEED
+                || !Optional.of(newTargetPlayerId).equals(actingPlayerId()),
+                "Cannot redirect bleed to acting player");
+
+        Optional<UUID> oldTarget = targetPlayerId();
+        set(Attributes.TARGET_PLAYER, newTargetPlayerId);
+        List<String> names = new ArrayList<>(argumentNames());
+        if (!names.contains(Attributes.TARGET_PLAYER)) {
+            names.add(Attributes.TARGET_PLAYER);
+            set(Attributes.ARGUMENTS, String.join(",", names));
+        }
+        if (oldTarget.isPresent() && optionalId(Attributes.TARGET).equals(oldTarget)) {
+            set(Attributes.TARGET, newTargetPlayerId);
+        }
+
+        set(Attributes.BLOCKING_MINION, (UUID) null);
+        set(Attributes.ATTEMPTED_BLOCKERS, (String) null);
+        set(Attributes.DIRECTED, true);
+        setUuidCsv(Attributes.BLOCKING_ORDER, List.of(newTargetPlayerId));
+        set(Attributes.CURRENT_BLOCKING_PLAYER, newTargetPlayerId);
+        set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        actingPlayerId().ifPresent(id -> set(Attributes.IMPULSE_PLAYER, id));
+        enforceBlockRestrictions();
+        syncGameWindow();
+        context.leave();
+    }
+
+    /**
+     * Declares {@code minionId} as the blocking minion on behalf of
+     * {@code playerId} during
+     * {@link ActionState#SELECT_BLOCKERS}, advancing the action to
+     * {@link ActionState#BLOCK_ATTEMPT}.
+     *
+     * @param playerId the defending player declaring the block, must not be null
+     * @param minionId the blocking minion UUID, must not be null
+     * @throws EngineInvalidArgumentException if window, impulse, state, or minion
+     *                                        block eligibility fails
+     */
+    public void declareBlock(UUID playerId, UUID minionId) {
+        TraceContext context = TraceContext.of(this, "declareBlock")
+                .argument("playerId", playerId)
+                .argument("minionId", minionId)
+                .requireNonNull(playerId, "PlayerId is null")
+                .requireNonNull(minionId, "MinionId is null")
+                .enter();
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> state() == ActionState.SELECT_BLOCKERS,
+                "Cannot declare block outside SELECT_BLOCKERS");
+        context.require(() -> blockingMinionId().isEmpty(),
+                "Another minion is already declared as blocking");
+        context.require(() -> Optional.of(playerId).equals(currentBlockingPlayerId()),
+                "Player does not have the opportunity to block");
+        context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
+                "Player does not hold action impulse");
+        View minion = game().getView(minionId);
+        context.require(() -> CardRequirements.canDeclareBlock().test(game(), minion),
+                "Minion cannot declare block");
+        activateBlock(minion);
+        context.leave();
+    }
+
+    /**
+     * Declares {@code minion} as the blocking minion as required by an attached
+     * reaction card during
+     * {@link ActionState#SELECT_BLOCKERS}.
+     *
+     * @param minion the blocking minion view, must not be null
+     * @throws EngineInvalidArgumentException if the action is not in
+     *                                        {@link ActionState#SELECT_BLOCKERS},
+     *                                        a blocker already exists, or the
+     *                                        minion is ineligible/forbidden
+     */
+    public void declareBlockFromReaction(View minion) {
+        TraceContext context = TraceContext.of(this, "declareBlockFromReaction")
+                .argument("minion", minion)
+                .requireNonNull(minion, "Minion is null")
+                .enter();
+        context.require(() -> state() == ActionState.SELECT_BLOCKERS,
+                "Cannot declare block from reaction outside SELECT_BLOCKERS");
+        context.require(() -> blockingMinionId().isEmpty(),
+                "Another minion is already declared as blocking");
+        context.require(() -> CardRequirements.isMinion().test(game(), minion)
+                && CardRequirements.isReady().test(game(), minion),
+                "Blocking minion must be ready");
+        context.require(() -> !hasAttemptedBlock(minion.id()),
+                "Minion already failed or ceased blocking in this target cycle");
+        context.require(() -> !isBlockingForbidden(minion),
+                "Minion is forbidden from blocking this action");
+        activateBlock(minion);
+        context.leave();
+    }
+
+    private void activateBlock(View minion) {
+        minion.optionalId(Attributes.CONTROLLER)
+                .ifPresent(controller -> set(Attributes.CURRENT_BLOCKING_PLAYER, controller));
+        set(Attributes.BLOCKING_MINION, minion.id());
+        set(Attributes.BLOCK_ATTEMPT, blockAttempt() + 1);
+        set(Attributes.ACTION_STEP, ActionState.BLOCK_ATTEMPT);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        UUID nextImpulse = intercept() >= stealth()
+                ? actingPlayerId().orElse(null)
+                : currentBlockingPlayerId().or(this::actingPlayerId).orElse(null);
+        set(Attributes.IMPULSE_PLAYER, nextImpulse);
+        syncGameWindow();
+    }
+
+    /**
+     * Withdraws the currently declared blocking minion from blocking, returning the
+     * action to
+     * {@link ActionState#SELECT_BLOCKERS} for the same defending player so another
+     * minion may block
+     * or blocks may be declined.
+     *
+     * @param playerId the defending player controlling the block attempt, must not
+     *                 be null
+     * @throws EngineInvalidArgumentException if not in
+     *                                        {@link ActionState#BLOCK_ATTEMPT}, no
+     *                                        blocker
+     *                                        exists, or caller does not hold
+     *                                        blocking impulse
+     */
+    public void ceaseBlock(UUID playerId) {
+        TraceContext context = TraceContext.of(this, "ceaseBlock")
+                .argument("playerId", playerId)
+                .requireNonNull(playerId, "PlayerId is null")
+                .enter();
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> state() == ActionState.BLOCK_ATTEMPT,
+                "Cannot cease block outside BLOCK_ATTEMPT");
+        UUID blockerId = blockingMinionId()
+                .orElseThrow(() -> context.invalidArgument("No blocking minion is currently declared").build());
+        context.require(() -> Optional.of(playerId).equals(currentBlockingPlayerId()),
+                "Player is not the current blocking player");
+        context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
+                "Player does not hold action impulse");
+
+        addAttemptedBlocker(blockerId);
+        set(Attributes.BLOCKING_MINION, (UUID) null);
+        set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        set(Attributes.IMPULSE_PLAYER, playerId);
+        syncGameWindow();
+        context.leave();
+    }
+
+    /**
+     * Declines blocking for the current defending player, clearing any active block
+     * attempt and
+     * advancing to the next player in {@link Attributes#BLOCKING_ORDER} or
+     * resolving the action
+     * as {@link ActionOutcome#SUCCESSFUL} when no eligible blockers remain.
+     *
+     * @param playerId the current blocking player declining blocks, must not be
+     *                 null
+     * @throws EngineInvalidArgumentException if not in an active step or caller
+     *                                        does not hold blocking impulse
+     */
+    public void declineBlocks(UUID playerId) {
+        TraceContext context = TraceContext.of(this, "declineBlocks")
+                .argument("playerId", playerId)
+                .requireNonNull(playerId, "PlayerId is null")
+                .enter();
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> state() == ActionState.SELECT_BLOCKERS || state() == ActionState.BLOCK_ATTEMPT,
+                "Cannot decline blocks in state ${this.actionStep}");
+        context.require(() -> Optional.of(playerId).equals(currentBlockingPlayerId()),
+                "Player is not the current blocking player");
+        context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
+                "Player does not hold action impulse");
+
+        set(Attributes.BLOCKING_MINION, (UUID) null);
+        set(Attributes.ATTEMPTED_BLOCKERS, (String) null);
+        advanceToNextBlockingPlayerOrResolve();
+        context.leave();
+    }
+
+    /**
+     * Declares the action blocked by the currently declared blocking minion,
+     * allowed only when a
+     * blocking minion is declared and {@code intercept() >= stealth()}.
+     *
+     * @param playerId the acting player UUID, must not be null
+     * @throws EngineInvalidArgumentException if not in
+     *                                        {@link ActionState#BLOCK_ATTEMPT},
+     *                                        unblocked,
+     *                                        not holding impulse, or
+     *                                        {@code intercept() < stealth()}
+     */
+    public void declareBlocked(UUID playerId) {
+        TraceContext context = TraceContext.of(this, "declareBlocked")
+                .argument("playerId", playerId)
+                .requireNonNull(playerId, "PlayerId is null")
+                .enter();
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> state() == ActionState.BLOCK_ATTEMPT,
+                "Cannot declare blocked outside BLOCK_ATTEMPT");
+        context.require(() -> blockingMinionId().isPresent(),
+                "Cannot declare blocked without a blocking minion");
+        context.require(() -> Optional.of(playerId).equals(actingPlayerId()),
+                "Only the acting player can declare the action blocked");
+        context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
+                "Acting player does not hold action impulse");
+        context.require(() -> intercept() >= stealth(),
+                "Cannot declare blocked when stealth exceeds intercept");
+
+        enterResolving(ActionOutcome.BLOCKED);
+        context.leave();
+    }
+
+    /**
+     * Passes action impulse between the acting player and the current blocking
+     * player. Two
+     * consecutive passes advance the step: moving to the next blocking player or
+     * {@link ActionOutcome#SUCCESSFUL} from {@link ActionState#SELECT_BLOCKERS}, or
+     * resolving as
+     * {@link ActionOutcome#BLOCKED} vs. failed block attempt from
+     * {@link ActionState#BLOCK_ATTEMPT}.
+     *
+     * @param playerId the player passing impulse, must not be null
+     * @throws EngineInvalidArgumentException if not in an active step or caller
+     *                                        does not hold impulse
+     */
+    public void passImpulse(UUID playerId) {
+        TraceContext context = TraceContext.of(this, "passImpulse")
+                .argument("playerId", playerId)
+                .requireNonNull(playerId, "PlayerId is null")
+                .enter();
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> state() == ActionState.SELECT_BLOCKERS || state() == ActionState.BLOCK_ATTEMPT,
+                "Cannot pass action impulse in state ${this.actionStep}");
+        context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
+                "Player does not hold action impulse");
+
+        int passes = consecutivePasses() + 1;
+        set(Attributes.CONSECUTIVE_PASSES, passes);
+        if (passes < 2) {
+            UUID actorId = actingPlayerId().orElse(null);
+            UUID blockerOwnerId = currentBlockingPlayerId().orElse(null);
+            UUID next = playerId.equals(actorId) ? blockerOwnerId : actorId;
+            set(Attributes.IMPULSE_PLAYER, next);
+            syncGameWindow();
+            context.leave();
+            return;
+        }
+
+        if (state() == ActionState.SELECT_BLOCKERS) {
+            set(Attributes.ATTEMPTED_BLOCKERS, (String) null);
+            advanceToNextBlockingPlayerOrResolve();
+            context.leave();
+            return;
+        }
+
+        // BLOCK_ATTEMPT with 2 consecutive passes
+        if (intercept() >= stealth()) {
+            enterResolving(ActionOutcome.BLOCKED);
+        } else {
+            blockingMinionId().ifPresent(this::addAttemptedBlocker);
+            set(Attributes.BLOCKING_MINION, (UUID) null);
+            set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+            set(Attributes.CONSECUTIVE_PASSES, 0);
+            set(Attributes.IMPULSE_PLAYER, currentBlockingPlayerId().or(this::actingPlayerId).orElse(null));
+            syncGameWindow();
+        }
+        context.leave();
+    }
+
+    /**
+     * Hook invoked immediately after a {@link ActionEffectView} attaches to this
+     * action: resets
+     * consecutive passes, triggers required block declarations if applicable,
+     * invokes
+     * {@link GameActionDefinition#onAttach}, and enforces block restrictions.
+     *
+     * @param effectView the newly attached effect view, must not be null
+     */
+    public void onEffectAttached(ActionEffectView effectView) {
+        TraceContext context = TraceContext.of(this, "onEffectAttached")
+                .argument("effectView", effectView)
+                .requireNonNull(effectView, "ActionEffectView is null")
+                .enter();
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        GameActionDefinition def = effectView.definition();
+        if (def.requiresBlockDeclaration() && blockingMinionId().isEmpty()) {
+            effectView.subject().ifPresent(this::declareBlockFromReaction);
+        }
+        def.onAttach(game(), this, effectView);
+        if (state() == ActionState.SELECT_BLOCKERS || state() == ActionState.BLOCK_ATTEMPT) {
+            enforceBlockRestrictions();
+            syncGameWindow();
+        }
+        context.leave();
+    }
+
+    /**
+     * Marks an active action as failed without being blocked
+     * ({@link ActionOutcome#FAILED}) if it
+     * has not yet entered resolution.
+     */
+    public void fail() {
+        ActionState current = state();
+        if (current == ActionState.DECLARED
+                || current == ActionState.SELECT_BLOCKERS
+                || current == ActionState.BLOCK_ATTEMPT) {
+            enterResolving(ActionOutcome.FAILED);
+        }
+    }
+
+    /**
+     * Updates this action cleanly when {@code oustedPlayerId} is ousted mid-action:
+     * fails the
+     * action if the acting player or directed target player was ousted; otherwise
+     * advances past an
+     * ousted current blocking player.
+     *
+     * @param oustedPlayerId the UUID of the player who was just ousted, must not be
+     *                       null
+     */
+    public void handlePlayerOusted(UUID oustedPlayerId) {
+        Objects.requireNonNull(oustedPlayerId, "OustedPlayerId is null");
+        ActionState current = state();
+        if (current != ActionState.DECLARED
+                && current != ActionState.SELECT_BLOCKERS
+                && current != ActionState.BLOCK_ATTEMPT) {
+            return;
+        }
+        if (Optional.of(oustedPlayerId).equals(actingPlayerId())
+                || (isDirected() && Optional.of(oustedPlayerId).equals(targetPlayerId()))) {
+            enterResolving(ActionOutcome.FAILED);
+            return;
+        }
+        if (Optional.of(oustedPlayerId).equals(currentBlockingPlayerId())) {
+            set(Attributes.BLOCKING_MINION, (UUID) null);
+            set(Attributes.ATTEMPTED_BLOCKERS, (String) null);
+            advanceToNextBlockingPlayerOrResolve();
+        }
+    }
+
+    /**
+     * Transitions this action into {@link ActionState#RESOLVING} with the specified
+     * outcome.
+     *
+     * @param outcome the final action outcome, must not be null
+     */
+    void enterResolving(ActionOutcome outcome) {
+        Objects.requireNonNull(outcome, "ActionOutcome is null");
+        set(Attributes.ACTION_OUTCOME, outcome);
+        set(Attributes.ACTION_STEP, ActionState.RESOLVING);
+        set(Attributes.IMPULSE_PLAYER, (UUID) null);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        ResolveActionEvent resolveEvent = Events.resolveAction(id());
+        if (game().queue().stream().noneMatch(resolveEvent::equals)) {
+            game().queue().pushFirst(resolveEvent);
+        }
+    }
+
+    private void advanceToNextBlockingPlayerOrResolve() {
+        List<UUID> order = blockingOrder();
+        UUID current = currentBlockingPlayerId().orElse(null);
+        int startIndex = current != null ? order.indexOf(current) + 1 : 0;
+        UUID nextEligible = null;
+        for (int i = Math.max(0, startIndex); i < order.size(); i++) {
+            UUID candidateId = order.get(i);
+            boolean active = findPlayerView(game(), candidateId)
+                    .map(p -> !p.isOusted())
+                    .orElse(false);
+            if (active) {
+                nextEligible = candidateId;
+                break;
+            }
+        }
+        if (nextEligible == null) {
+            set(Attributes.CURRENT_BLOCKING_PLAYER, (UUID) null);
+            enterResolving(ActionOutcome.SUCCESSFUL);
+            return;
+        }
+        set(Attributes.CURRENT_BLOCKING_PLAYER, nextEligible);
+        set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        actingPlayerId().ifPresent(id -> set(Attributes.IMPULSE_PLAYER, id));
+        syncGameWindow();
+    }
+
+    private void syncGameWindow() {
+        if (game().view().currentWindow() == GameWindow.CANCEL_WINDOW) {
+            return;
+        }
+        ActionState current = state();
+        if (current != ActionState.SELECT_BLOCKERS && current != ActionState.BLOCK_ATTEMPT) {
+            return;
+        }
+        Optional<UUID> impulse = impulsePlayerId();
+        if (impulse.isPresent() && impulse.equals(actingPlayerId())) {
+            game().view().setWindow(GameWindow.ACTION_DECLARATION);
+        } else if (impulse.isPresent() && impulse.equals(currentBlockingPlayerId())) {
+            game().view().setWindow(GameWindow.REACTION_WINDOW);
+        }
+    }
+
+    private void requireNoOpenGameActionOrCancelWindow(TraceContext context) {
+        context.require(() -> game().view().currentWindow() != GameWindow.CANCEL_WINDOW,
+                "Cannot advance action while cancel window is open");
+        context.require(() -> game().view().currentGameAction().isEmpty(),
+                "Cannot advance action while a game action is on the stack");
+    }
+
+    private GameActionDefinition resolveDefinition() {
+        TraceContext context = TraceContext.of(this, "resolveDefinition");
+        String actionDefId = optionalString(Attributes.GAME_ACTION_ID)
+                .filter(id -> !id.isBlank())
+                .orElseThrow(() -> context.noSuchElement("GameActionId attribute is missing").build());
+        context.argument("gameActionId", actionDefId);
+        try {
+            return game().gameActionDefinitions().byId(actionDefId);
+        } catch (NoSuchElementException e) {
+            throw context.noSuchElement("GameActionDefinition '${gameActionId}' not found")
+                    .cause(e)
+                    .build();
+        }
+    }
+
+    private static List<String> parseCsv(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        List<String> values = new ArrayList<>();
+        for (String token : raw.split(",")) {
+            String trimmed = token.trim();
+            if (!trimmed.isEmpty()) {
+                values.add(trimmed);
+            }
+        }
+        return Collections.unmodifiableList(values);
+    }
+
+    private static List<UUID> parseUuidCsv(String raw) {
+        List<String> tokens = parseCsv(raw);
+        if (tokens.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> ids = new ArrayList<>(tokens.size());
+        for (String token : tokens) {
+            ids.add(Conversions.toId(token));
+        }
+        return Collections.unmodifiableList(ids);
+    }
+
+    private void setUuidCsv(String attribute, List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            set(attribute, (String) null);
+        } else {
+            set(attribute, String.join(",", ids.stream().map(UUID::toString).toList()));
+        }
+    }
+
+    private void addAttemptedBlocker(UUID minionId) {
+        if (minionId == null) {
+            return;
+        }
+        List<UUID> current = new ArrayList<>(attemptedBlockerIds());
+        if (!current.contains(minionId)) {
+            current.add(minionId);
+            setUuidCsv(Attributes.ATTEMPTED_BLOCKERS, current);
+        }
+    }
+
+    @Override
+    public void reconcile() {
+        super.reconcile();
+        if (optionalString(Attributes.GAME_ACTION_ID).filter(id -> !id.isBlank()).isPresent()) {
+            this.definition = resolveDefinition();
+        } else {
+            this.definition = null;
+        }
+    }
+
     @Override
     protected boolean typeAssert() {
         return getEntity().type().equals(EntityType.ACTION);
+    }
+
+    /**
+     * Fluent builder for constructing and registering {@link ActionView} entities.
+     */
+    public static final class Builder {
+        private Game game;
+        private UUID id;
+        private String gameActionId;
+        private String cardId;
+        private UUID sourceCardId;
+        private UUID actingMinionId;
+        private UUID actingPlayerId;
+        private String effectLevel;
+        private ActionKind actionKind = ActionKind.OTHER;
+        private boolean directed;
+        private int baseStealth;
+        private List<UUID> blockingOrder = List.of();
+        private final List<String> argumentOrder = new ArrayList<>();
+        private final Map<String, String> attributes = new HashMap<>();
+
+        /**
+         * Constructs a new builder for {@link ActionView}.
+         */
+        public Builder() {
+        }
+
+        /**
+         * Sets the target game instance.
+         *
+         * @param game the game, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code game} is null
+         */
+        public Builder game(Game game) {
+            this.game = Objects.requireNonNull(game, "Game is null");
+            return this;
+        }
+
+        /**
+         * Sets an explicit UUID for the action entity.
+         *
+         * @param id the entity UUID
+         * @return this builder
+         */
+        public Builder id(UUID id) {
+            this.id = id;
+            return this;
+        }
+
+        /**
+         * Sets the originating {@link GameActionDefinition} identifier.
+         *
+         * @param gameActionId the game action definition ID
+         * @return this builder
+         */
+        public Builder gameActionId(String gameActionId) {
+            this.gameActionId = gameActionId;
+            return this;
+        }
+
+        /**
+         * Sets the optional static card identifier backing this action.
+         *
+         * @param cardId the static card ID
+         * @return this builder
+         */
+        public Builder cardId(String cardId) {
+            this.cardId = cardId;
+            return this;
+        }
+
+        /**
+         * Sets the optional physical source card entity UUID.
+         *
+         * @param sourceCardId the source card UUID
+         * @return this builder
+         */
+        public Builder sourceCardId(UUID sourceCardId) {
+            this.sourceCardId = sourceCardId;
+            return this;
+        }
+
+        /**
+         * Sets the acting minion UUID.
+         *
+         * @param actingMinionId the acting minion UUID
+         * @return this builder
+         */
+        public Builder actingMinionId(UUID actingMinionId) {
+            this.actingMinionId = actingMinionId;
+            return this;
+        }
+
+        /**
+         * Sets the acting Methuselah player UUID.
+         *
+         * @param actingPlayerId the acting player UUID
+         * @return this builder
+         */
+        public Builder actingPlayerId(UUID actingPlayerId) {
+            this.actingPlayerId = actingPlayerId;
+            return this;
+        }
+
+        /**
+         * Sets the optional play-mode effect level marker.
+         *
+         * @param effectLevel the effect level marker
+         * @return this builder
+         */
+        public Builder effectLevel(String effectLevel) {
+            this.effectLevel = effectLevel;
+            return this;
+        }
+
+        /**
+         * Sets the semantic {@link ActionKind}.
+         *
+         * @param actionKind the action kind, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code actionKind} is null
+         */
+        public Builder actionKind(ActionKind actionKind) {
+            this.actionKind = Objects.requireNonNull(actionKind, "ActionKind is null");
+            return this;
+        }
+
+        /**
+         * Sets whether this action is directed at another Methuselah.
+         *
+         * @param directed {@code true} if directed; {@code false} if undirected
+         * @return this builder
+         */
+        public Builder directed(boolean directed) {
+            this.directed = directed;
+            return this;
+        }
+
+        /**
+         * Sets the initial base stealth value of this action.
+         *
+         * @param baseStealth base stealth value
+         * @return this builder
+         */
+        public Builder baseStealth(int baseStealth) {
+            this.baseStealth = baseStealth;
+            return this;
+        }
+
+        /**
+         * Sets the ordered list of eligible blocking player UUIDs.
+         *
+         * @param blockingOrder list of blocking player UUIDs, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code blockingOrder} is null
+         */
+        public Builder blockingOrder(List<UUID> blockingOrder) {
+            this.blockingOrder = List.copyOf(Objects.requireNonNull(blockingOrder, "BlockingOrder is null"));
+            return this;
+        }
+
+        /**
+         * Records a gathered argument name and serialized value on the constructed
+         * action entity.
+         *
+         * @param name  the argument name, must not be null
+         * @param value the argument value, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code name} or {@code value} is null
+         */
+        public Builder argument(String name, Object value) {
+            Objects.requireNonNull(name, "Argument name is null");
+            Objects.requireNonNull(value, "Argument value is null");
+            if (!argumentOrder.contains(name)) {
+                argumentOrder.add(name);
+            }
+            attributes.put(name, value.toString());
+            return this;
+        }
+
+        /**
+         * Builds and registers the {@link ActionView} entity in the game.
+         *
+         * @return the registered action view
+         * @throws IllegalStateException        if {@code game} is null
+         * @throws EngineNoSuchElementException if {@code gameActionId} is specified but
+         *                                      not found
+         */
+        public ActionView build() {
+            if (game == null) {
+                throw new IllegalStateException("Game is null");
+            }
+            TraceContext context = TraceContext.of(game, "ActionView.Builder.build")
+                    .argument("gameActionId", gameActionId);
+            if (gameActionId != null && !gameActionId.isBlank()) {
+                try {
+                    game.gameActionDefinitions().byId(gameActionId);
+                } catch (NoSuchElementException e) {
+                    throw context.noSuchElement("GameActionDefinition '${gameActionId}' not found")
+                            .cause(e)
+                            .build();
+                }
+            }
+
+            UUID entityId = id != null ? id : UUID.randomUUID();
+            Entity.Builder entityBuilder = Entity.builder()
+                    .id(entityId)
+                    .type(EntityType.ACTION)
+                    .attributes(attributes)
+                    .attribute(Attributes.OWNER, game.id())
+                    .attribute(Attributes.CONTROLLER, game.id())
+                    .attribute(Attributes.ACTION_KIND, actionKind)
+                    .attribute(Attributes.DIRECTED, directed)
+                    .attribute(Attributes.ACTION_STEP, ActionState.DECLARED)
+                    .attribute(Attributes.BLOCK_ATTEMPT, 0)
+                    .attribute(Attributes.CONSECUTIVE_PASSES, 0)
+                    .attribute(Attributes.EFFECT_SEQUENCE, 0)
+                    .attribute(Attributes.STEALTH, baseStealth);
+
+            if (gameActionId != null && !gameActionId.isBlank()) {
+                entityBuilder.attribute(Attributes.GAME_ACTION_ID, gameActionId);
+            }
+            if (cardId != null) {
+                entityBuilder.attribute(Attributes.CARD_ID, cardId);
+            }
+            if (sourceCardId != null) {
+                entityBuilder.attribute(Attributes.SOURCE_CARD, sourceCardId);
+            }
+            if (actingMinionId != null) {
+                entityBuilder.attribute(Attributes.SUBJECT, actingMinionId);
+                entityBuilder.attribute(Attributes.ACTING_MINION, actingMinionId);
+            }
+            if (actingPlayerId != null) {
+                entityBuilder.attribute(Attributes.ACTING_PLAYER, actingPlayerId);
+            }
+            if (effectLevel != null) {
+                entityBuilder.attribute(Attributes.EFFECT_LEVEL, effectLevel);
+            }
+            if (!argumentOrder.isEmpty()) {
+                entityBuilder.attribute(Attributes.ARGUMENTS, String.join(",", argumentOrder));
+            }
+            if (!blockingOrder.isEmpty()) {
+                entityBuilder.attribute(Attributes.BLOCKING_ORDER,
+                        String.join(",", blockingOrder.stream().map(UUID::toString).toList()));
+            }
+
+            Entity entity = entityBuilder.build();
+            game.registerEntity(entity);
+
+            ActionView view = game.getView(entityId, ActionView.class);
+            view.reconcile();
+            return view;
+        }
     }
 }

@@ -8,13 +8,17 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.MinionView;
@@ -314,8 +318,26 @@ class StandardCardsTest {
         GameActionDefinition wake = cardActionDefs.byId("102137"); // Only usable by locked vampire
         assertThat(wake.type()).isEqualTo(GameActionType.REACTION);
         assertThat(wake.isAssignable(game, princeMinion)).isTrue();
+        assertThat(wake.isUsable(game, princeMinion)).isFalse(); // no active action yet
+
+        ActionView reactAction = ActionView.builder(game)
+                .actingMinionId(ministryMinion.id())
+                .actingPlayerId(bob.id())
+                .actionKind(ActionKind.BLEED)
+                .directed(true)
+                .blockingOrder(java.util.List.of(alice.id()))
+                .argument(Attributes.TARGET_PLAYER, alice.id())
+                .build();
+        gameView.set(Attributes.CURRENT_ACTION, reactAction.id());
+        reactAction.set(Attributes.CURRENT_BLOCKING_PLAYER, alice.id());
+        reactAction.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+        reactAction.set(Attributes.IMPULSE_PLAYER, alice.id());
+        gameView.setWindow(GameWindow.REACTION_WINDOW);
         assertThat(wake.isUsable(game, princeMinion)).isTrue(); // princeMinion is locked
         assertThat(wake.isUsable(game, caineMinion)).isFalse(); // caineMinion is unlocked
+        gameView.clearCurrentAction();
+        game.removeEntity(reactAction.id());
+        gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
 
         // Imbued Power & Conviction (including multi-mode Power Donate & Vigilance)
         GameActionDefinition strikeConviction = cardActionDefs.byId("101886");
@@ -338,8 +360,26 @@ class StandardCardsTest {
         GameActionDefinition hallOfHades = cardActionDefs.byId("100878"); // [dom] cap 5+
         assertThat(hallOfHades.type()).isEqualTo(GameActionType.MODIFIER);
         assertThat(hallOfHades.isAssignable(game, princeMinion)).isTrue(); // dom + cap 10
+        assertThat(hallOfHades.isUsable(game, princeMinion)).isFalse(); // no active action yet
+
+        ActionView modAction = ActionView.builder(game)
+                .actingMinionId(princeMinion.id())
+                .actingPlayerId(alice.id())
+                .actionKind(ActionKind.BLEED)
+                .directed(true)
+                .blockingOrder(java.util.List.of(bob.id()))
+                .argument(Attributes.TARGET_PLAYER, bob.id())
+                .build();
+        gameView.set(Attributes.CURRENT_ACTION, modAction.id());
+        modAction.set(Attributes.CURRENT_BLOCKING_PLAYER, bob.id());
+        modAction.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+        modAction.set(Attributes.IMPULSE_PLAYER, alice.id());
+        gameView.setWindow(GameWindow.ACTION_DECLARATION);
         assertThat(hallOfHades.isUsable(game, princeMinion)).isTrue(); // blood >= 1, usable even while locked
         assertThat(cardActionDefs.byId("100878_4").isUsable(game, princeMinion)).isFalse(); // [TEM] requires unlocked
+        gameView.clearCurrentAction();
+        game.removeEntity(modAction.id());
+        gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
 
         // Anarch 3-discipline card & 3-discipline combination card
         assertThat(cards.byId("100022").definedGameActions()).hasSize(3); // Adhocracy: ani / chi / pot

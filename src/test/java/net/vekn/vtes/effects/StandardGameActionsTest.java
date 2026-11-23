@@ -1601,6 +1601,7 @@ class StandardGameActionsTest {
                 .actionId(StandardGameActions.BLEED)
                 .subjectId(vampire.id())
                 .build());
+        bleedAction.handleArgument(Attributes.TARGET_PLAYER, p1.preyId().toString());
         assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
         assertThat(suddenDef.isUsable(game, p2)).isFalse();
         bleedAction.cancel();

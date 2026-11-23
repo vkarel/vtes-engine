@@ -112,4 +112,66 @@ public class Events {
     public static BurnPermanentEvent burnPermanent(UUID permanentId, Region targetRegion) {
         return new BurnPermanentEvent(permanentId, targetRegion);
     }
+
+    /**
+     * Creates a new event to declare {@code minionId} as blocking the active minion action
+     * on behalf of {@code playerId}.
+     *
+     * @param playerId the defending Methuselah player UUID, must not be null
+     * @param minionId the blocking minion UUID, must not be null
+     * @return a new {@link DeclareBlockEvent}
+     */
+    public static DeclareBlockEvent declareBlock(UUID playerId, UUID minionId) {
+        return new DeclareBlockEvent(playerId, minionId);
+    }
+
+    /**
+     * Creates a new event to withdraw the currently blocking minion from the block attempt.
+     *
+     * @param playerId the current blocking Methuselah player UUID, must not be null
+     * @return a new {@link CeaseBlockEvent}
+     */
+    public static CeaseBlockEvent ceaseBlock(UUID playerId) {
+        return new CeaseBlockEvent(playerId);
+    }
+
+    /**
+     * Creates a new event for the current defending player to decline blocking the active action.
+     *
+     * @param playerId the defending Methuselah player UUID, must not be null
+     * @return a new {@link DeclineBlocksEvent}
+     */
+    public static DeclineBlocksEvent declineBlocks(UUID playerId) {
+        return new DeclineBlocksEvent(playerId);
+    }
+
+    /**
+     * Creates a new event for the acting player to declare the active action blocked.
+     *
+     * @param playerId the acting Methuselah player UUID, must not be null
+     * @return a new {@link DeclareBlockedEvent}
+     */
+    public static DeclareBlockedEvent declareBlocked(UUID playerId) {
+        return new DeclareBlockedEvent(playerId);
+    }
+
+    /**
+     * Creates a new event for {@code playerId} to pass action impulse in the current step.
+     *
+     * @param playerId the Methuselah player UUID passing impulse, must not be null
+     * @return a new {@link PassActionImpulseEvent}
+     */
+    public static PassActionImpulseEvent passActionImpulse(UUID playerId) {
+        return new PassActionImpulseEvent(playerId);
+    }
+
+    /**
+     * Creates a new internal event to resolve an active minion action in {@code RESOLVING} state.
+     *
+     * @param actionId the resolving action entity UUID, must not be null
+     * @return a new {@link ResolveActionEvent}
+     */
+    public static ResolveActionEvent resolveAction(UUID actionId) {
+        return new ResolveActionEvent(actionId);
+    }
 }

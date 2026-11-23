@@ -24,6 +24,7 @@ public final class Views {
             EntityType.MINION, MinionView::new,
             EntityType.UNCONTROLLED, UncontrolledView::new,
             EntityType.ACTION, ActionView::new,
+            EntityType.ACTION_EFFECT, ActionEffectView::new,
             EntityType.CARD, CardView::new,
             EntityType.PERMANENT, PermanentView::new,
             EntityType.GAME_ACTION, GameActionView::new);

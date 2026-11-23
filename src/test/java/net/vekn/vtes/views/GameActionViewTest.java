@@ -177,7 +177,7 @@ class GameActionViewTest {
                                                 .build(),
                                 GameActionDefinitionBuilder.create("direct_intervention")
                                                 .name("Direct Intervention")
-                                                .reaction()
+                                                .event()
                                                 .window(GameWindow.CANCEL_WINDOW)
                                                 .build(),
                                 GameActionDefinitionBuilder.create("action_a")
@@ -185,7 +185,7 @@ class GameActionViewTest {
                                                 .window(GameWindow.MINION_PHASE_ACTION)
                                                 .build(),
                                 GameActionDefinitionBuilder.create("cancel_b")
-                                                .reaction()
+                                                .event()
                                                 .window(GameWindow.CANCEL_WINDOW)
                                                 .build());
 

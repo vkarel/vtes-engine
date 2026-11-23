@@ -603,7 +603,7 @@ class ViewAttributeEffectsTest {
                 .build();
 
         GameActionDefinition playInferior = GameActionDefinitionBuilder.create("play_dual_inf")
-                .action()
+                .event()
                 .evaluate((g, actionView) -> {
                     CardView subjectCard = actionView.subject().orElseThrow().as(CardView.class);
                     View host = g.getView(actionView.mandatoryId(Attributes.ACTING_MINION));
@@ -614,7 +614,7 @@ class ViewAttributeEffectsTest {
                 .build();
 
         GameActionDefinition playSuperior = GameActionDefinitionBuilder.create("play_dual_sup")
-                .action()
+                .event()
                 .evaluate((g, actionView) -> {
                     CardView subjectCard = actionView.subject().orElseThrow().as(CardView.class);
                     View host = g.getView(actionView.mandatoryId(Attributes.ACTING_MINION));

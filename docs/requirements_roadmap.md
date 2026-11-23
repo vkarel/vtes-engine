@@ -20,9 +20,9 @@ This document catalogs the requirements found across the VTES card pool (`vtes.j
 | **Title Requirements** | 454 `.title()` | ✅ Yes | ✅ Yes | `Title` enum + `hasTitle` (24), `hasAnyTitle` (50), `isTitled` (19), `isNonTitled` (4) wired on cards |
 | **Capacity Requirements** | 1,837 `.capacity()` | ✅ Yes | ⏳ Partial | `hasMinCapacity` (38) and `hasMaxCapacity` (2) implemented; relative age/capacity pending |
 | **Trait Requirements (Black Hand, etc.)** | Library reqs wired / 0 on crypt | ❌ No | ⏳ Partial | `hasTrait` (9), `isBlackHand` (17), `isSeraph` (11), `isInfernal` (23), `isRedList` (5), `isNonSterile` (14) predicates wired; crypt card trait data pending |
-| **State Requirements (Ready, Torpor, etc.)** | 1,643 ready&unlocked / 1,549 ready | ✅ Yes | ⏳ Partial | `inRegion`, `isReady`, `isLocked`, `isUnlocked`, `isInTorpor`, `isReadyAndUnlocked`, `controlsMinionMatching` (218), `controlsMinionsMatching` (1) implemented; *being burned* & interaction roles pending |
+| **State Requirements (Ready, Torpor, etc.)** | 1,643 ready&unlocked / 1,549 ready | ✅ Yes | ⏳ Partial | `inRegion`, `isReady`, `isLocked`, `isUnlocked`, `isInTorpor`, `isReadyAndUnlocked`, `controlsMinionMatching` (218), `controlsMinionsMatching` (1), plus action-role predicates (`isActingMinion`, `isBlockingMinion`, `hasBlockingMinion`, `hasNoBlockingMinion`, `isCurrentBlockingPlayer`, `canDeclareBlock`, `canGainStealth`, `canGainIntercept`) implemented; *being burned* pending |
 | **Attachment / Target Requirements** | 21 Discipline Masters + influence | ⏳ Partial | ⏳ Partial | `GameActionArgument.validator` implemented and wired on Discipline Masters & influence actions; card-wide targeting rules pending |
-| **Timing & Combat Context Requirements** | 1,859 `inPhase`, 39 `.masterOutOfTurn()`, `CANCEL_WINDOW` | ⏳ Partial | ⏳ Partial | `inPhase`, `inAnyPhase`, `inWindow`, `isActivePlayer`, `hasPriority`, `currentActionType`, `currentActionByOtherPlayer` implemented; combat steps/range, action sub-windows, frequency & replacement pending |
+| **Timing & Combat Context Requirements** | 1,859 `inPhase`, 39 `.masterOutOfTurn()`, `CANCEL_WINDOW` | ⏳ Partial | ⏳ Partial | `inPhase`, `inAnyPhase`, `inWindow`, `isActivePlayer`, `hasPriority`, `currentActionType`, `currentActionByOtherPlayer`, and action-context/impulse/once-per-action predicates (`hasActiveAction`, `inActionState`, `isActionKind`, `isDirectedAction`, `isDirectedAtController`, `hasImpulse`, `notPlayedModifierInAction`, `notPlayedReactionInAction`) implemented; combat steps/range & delayed replacement pending |
 
 ---
 
@@ -109,7 +109,7 @@ This document catalogs the requirements found across the VTES card pool (`vtes.j
 - [x] **Controlled-Minion Queries (for Player-scoped / Master cards)**: `CardRequirements.controlsMinionMatching` (218 usages) and `controlsMinionsMatching` (1 usage).
 - [ ] **Being Burned** (6 cards): *"Usable by a vampire being burned"*.
 - [ ] **Minimum Life / Exact Conditional Blood Checks**: *"with at least X blood"* / *"with no blood"* beyond play cost predicates.
-- [ ] **Minion Role in Interaction**: Acting minion, blocking minion, defending/reacting minion, *"other than the acting minion"*.
+- [x] **Minion Role in Interaction**: Implemented `isActingMinion`, `isBlockingMinion`, `hasBlockingMinion`, `hasNoBlockingMinion`, `isCurrentBlockingPlayer`, `canDeclareBlock`, `canGainStealth`, and `canGainIntercept` in `CardRequirements` *(other-than-acting / specific card-level variants remain incremental)*.
 
 ---
 
@@ -137,10 +137,10 @@ This document catalogs the requirements found across the VTES card pool (`vtes.j
 - [ ] **After combat** (9 cards)
 
 ### 5.2 Action Steps & Situational Triggers
-- [ ] **Announcement**: *"As the action is announced"* (31 cards), *"When the action is announced"* (8 cards)
-- [ ] **Action Context**: *"During a bleed action"* (39 cards), *"During a political action / polling step / referendum"* (45 cards), *"During an action directed at you (or a card you control)"* (7 cards)
-- [ ] **Block Interaction**: *"If a minion attempts to block"* (10 cards), *"When a block is declared"*
-- [ ] **Action Resolution**: *"After resolution of a successful action"* (7 cards), *"After resolution of a political action whose referendum passed"*
+- [ ] **Announcement**: *"As the action is announced"* (31 cards), *"When the action is announced"* (8 cards) *(general `ActionState.DECLARED`/`SELECT_BLOCKERS` window predicates exist; card-specific announcement wiring remains incremental)*
+- [x] **Action Context**: `ActionKind` + `ActionView` with `hasActiveAction`, `inActionState`, `isActionKind`/`isBleedAction`/`isHuntAction`/`isPoliticalAction`/`isRescueAction`/`isDiablerieAction`, `isDirectedAction`/`isUndirectedAction`, `isDirectedAtController`, `hasImpulse`, and `notPlayedModifierInAction`/`notPlayedReactionInAction` *(political polling/referendum resolution remains pending Combat/Vote subsystems)*
+- [x] **Block Interaction**: `canDeclareBlock`, `canGainStealth`, `canGainIntercept`, `ActionView.isBlockingForbidden`, and `BlockRestrictionPredicate` + `DeclareBlock`/`CeaseBlock`/`DeclineBlocks`/`DeclareBlocked`/`PassActionImpulse`
+- [x] **Action Resolution**: `ActionResolutionTiming` (`ON_SUCCESS`, `ON_FAILURE`, `ON_BLOCKED`, `ON_FAILED_UNBLOCKED`, `ALWAYS`) and `ActionResolutionEffect` executed via `ResolveActionEvent` *(card-specific political resolution remains incremental)*
 
 ### 5.3 Frequency & Replacement
 - [ ] **Frequency limits**: *"Once each combat"*, *"Once per turn"*
@@ -155,15 +155,16 @@ All card and action constraints are authored as composable `BiPredicate<Game, Vi
 - **Identity**: `isPlayer`, `isMinion`, `isCrypt`, `isVampire`, `isImbued`, `isAlly`, `controlsMinionMatching`, `controlsMinionsMatching`.
 - **Disciplines & Traits**: `hasDiscipline`, `hasSuperiorDiscipline`, `hasAnyDiscipline`, `hasAnySuperiorDiscipline`, `hasAllDisciplines`, `hasAllSuperiorDisciplines`, `hasClan`, `hasAnyClan`, `hasNotClan`, `hasPath`, `hasAnyPath`, `hasSect`, `hasAnySect`, `hasNotSect`, `hasTitle`, `hasAnyTitle`, `isTitled`, `isNonTitled`, `hasMinCapacity`, `hasMaxCapacity`, `hasTrait`, `isBlackHand`, `isSeraph`, `isInfernal`, `isRedList`, `isNonSterile`.
 - **State, Resources & Timing**: `inRegion`, `isReady`, `isInTorpor`, `isLocked`, `isUnlocked`, `isReadyAndUnlocked`, `canPayBlood`, `canPayPool`, `canPayConviction`, `inPhase`, `inAnyPhase`, `inWindow`, `isActivePlayer`, `hasPriority`, `hasMasterAction`, `hasMasterActions`, `currentActionType`, `currentActionByOtherPlayer`.
+- **Action Context, Roles & Stealth/Intercept**: `hasActiveAction`, `inActionState`, `isActionKind`, `isBleedAction`, `isHuntAction`, `isPoliticalAction`, `isRescueAction`, `isDiablerieAction`, `isDirectedAction`, `isUndirectedAction`, `isDirectedAtController`, `hasImpulse`, `isActingMinion`, `isBlockingMinion`, `hasBlockingMinion`, `hasNoBlockingMinion`, `isCurrentBlockingPlayer`, `canDeclareBlock`, `canGainStealth`, `canGainIntercept`, `notPlayedModifierInAction`, `notPlayedReactionInAction`.
 
 ### Two-Phase Checks & Guard Enforcement
 Every `GameActionDefinition` built with `GameActionDefinitionBuilder` separates:
 - **`isAssignable(Game game, View subject)`**: Evaluates structural eligibility when assigning self/provided actions to a `View`'s `GameActionMap` (during initialization, region entry, attachment, attribute/effect mutations, and `reconcile()`).
-- **`isUsable(Game game, View subject)`**: Evaluates live game state (prepending baseline Master/Out-of-Turn Master usability automatically in `GameActionDefinitionBuilder.build()`), filtered by `View.usableGameActions()` and enforced fail-fast in `GameView.newGameAction(ChooseGameAction)` before creating an action entity.
+- **`isUsable(Game game, View subject)`**: Evaluates live game state (prepending baseline Master/Out-of-Turn Master usability and `MODIFIER`/`REACTION` impulse/role/once-per-action usability automatically in `GameActionDefinitionBuilder.build()`), filtered by `View.usableGameActions()` and enforced fail-fast in `GameView.newGameAction(ChooseGameAction)` before creating an action entity.
 
 ### Effect-Aware Resolution & Planned Extensions
-- **Effect-Aware Attributes**: `CardRequirements` queries `View.value`, `View.integerValue`, and `View.enumValue` rather than raw `Entity` strings, so ongoing `AttributeEffect`s (`NumericAttributeEffect`, `EnumAttributeEffect`, optionally scoped by host `condition` and `Attributes.EFFECT_LEVEL`) immediately influence both assignability and usability.
+- **Effect-Aware Attributes**: `CardRequirements` queries `View.value`, `View.integerValue`, and `View.enumValue` rather than raw `Entity` strings, so ongoing `AttributeEffect`s (`NumericAttributeEffect`, `EnumAttributeEffect`, `ConditionalActionAttributeEffect`, optionally scoped by host `condition` and `Attributes.EFFECT_LEVEL`) immediately influence assignability, usability, and live action math (`stealth`, `intercept`, `bleedAmount`, `huntAmount`).
 - **Next Architectural Extensions**:
   1. Expand `TriggerFunction` into a general event/phase trigger system (subsuming `GameView.setPhase` refills).
-  2. Wire `CardEffect` into `GameActionView` chains for action modifiers, reactions, stealth/intercept math, and cost deductions (blood, pool, conviction).
-  3. Add combat step/range windows, minion-role interaction predicates, and crypt trait metadata.
+  2. Wire play-time cost deductions (blood, pool, conviction) into `GameActionView` commit flow (action modifiers, reactions, stealth/intercept math, and outcome-scoped resolution are now implemented).
+  3. Add combat step/range windows, political referendum/voting mechanics, and crypt trait metadata.
