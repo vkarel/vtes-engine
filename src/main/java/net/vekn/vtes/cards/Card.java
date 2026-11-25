@@ -2,12 +2,16 @@ package net.vekn.vtes.cards;
 
 import java.util.List;
 
+import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.CrossTableBlockPredicate;
 import net.vekn.vtes.model.AttributeEffectProvider;
 import net.vekn.vtes.model.AttributeProvider;
 import net.vekn.vtes.model.GameActionProvider;
+import net.vekn.vtes.views.ActionView;
+import net.vekn.vtes.views.View;
 
 /**
  * Represents a card in VTES with attributes, action capabilities, and ongoing effects.
@@ -151,5 +155,30 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     default List<ActionEffectDefinition> definedActionEffectDefinitions() {
         return List.of();
+    }
+
+    /**
+     * Returns predicates representing passive card abilities that permit a minion backed by
+     * this card to attempt cross-table blocks outside normal prey, predator, or target
+     * restrictions.
+     *
+     * @return unmodifiable list of cross-table block predicates
+     */
+    default List<CrossTableBlockPredicate> crossTableBlockPredicates() {
+        return List.of();
+    }
+
+    /**
+     * Tests whether a minion backed by this card is permitted by passive card abilities
+     * to attempt a cross-table block against {@code action}.
+     *
+     * @param game            the current game instance
+     * @param action          the active minion action view
+     * @param candidateMinion the candidate blocking minion view
+     * @return {@code true} if any predicate allows cross-table blocking
+     */
+    default boolean allowsCrossTableBlock(Game game, ActionView action, View candidateMinion) {
+        return crossTableBlockPredicates().stream()
+                .anyMatch(predicate -> predicate.allowsCrossTableBlock(game, action, candidateMinion));
     }
 }

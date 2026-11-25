@@ -173,21 +173,25 @@ public class ActionView extends View {
         boolean directed = actionDef.isDirected(game, actionView);
         actionView.set(Attributes.DIRECTED, directed);
 
-        UUID targetPlayerId = actionView.targetPlayerId()
-                .or(() -> resolveTargetEntityControllerId(game, actionView))
-                .orElse(null);
+        UUID targetPlayerId = actionView.effectiveTargetPlayerId().orElse(null);
         List<UUID> order = computeBlockingOrder(game, actingPlayerId, directed, targetPlayerId);
         actionView.setUuidCsv(Attributes.BLOCKING_ORDER, order);
         game.view().set(Attributes.CURRENT_ACTION, actionView.id());
 
-        if (order.isEmpty()) {
-            actionView.enterResolving(ActionOutcome.SUCCESSFUL);
-        } else {
+        if (!order.isEmpty()) {
             actionView.set(Attributes.CURRENT_BLOCKING_PLAYER, order.getFirst());
             actionView.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
             actionView.set(Attributes.IMPULSE_PLAYER, actingPlayerId);
             actionView.set(Attributes.CONSECUTIVE_PASSES, 0);
             actionView.syncGameWindow();
+        } else if (actionView.hasRemainingCrossTableBlockers()) {
+            actionView.set(Attributes.CURRENT_BLOCKING_PLAYER, (UUID) null);
+            actionView.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+            actionView.set(Attributes.IMPULSE_PLAYER, actingPlayerId);
+            actionView.set(Attributes.CONSECUTIVE_PASSES, 0);
+            actionView.syncGameWindow();
+        } else {
+            actionView.enterResolving(ActionOutcome.SUCCESSFUL);
         }
         return context.leave(actionView);
     }
@@ -365,6 +369,17 @@ public class ActionView extends View {
     }
 
     /**
+     * Returns the effective Methuselah target UUID for this action, falling back
+     * to the controller of the targeted minion, card, or permanent when
+     * {@link Attributes#TARGET_PLAYER} is absent.
+     *
+     * @return optional effective target player UUID
+     */
+    public Optional<UUID> effectiveTargetPlayerId() {
+        return targetPlayerId().or(() -> resolveTargetEntityControllerId(game(), this));
+    }
+
+    /**
      * Returns the optional target minion UUID stored in
      * {@link Attributes#TARGET_MINION}.
      *
@@ -514,12 +529,156 @@ public class ActionView extends View {
     }
 
     /**
-     * Returns the ordered list of eligible blocking Methuselah UUIDs.
+     * Returns the ordered list of eligible normal blocking Methuselah UUIDs.
      *
      * @return unmodifiable blocking player order
      */
     public List<UUID> blockingOrder() {
         return parseUuidCsv(optionalString(Attributes.BLOCKING_ORDER).orElse(null));
+    }
+
+    /**
+     * Returns the ordered list of Methuselah UUIDs who have already declined to
+     * block this action since declaration or the most recent bleed redirection.
+     *
+     * @return unmodifiable list of declined blocking player UUIDs
+     */
+    public List<UUID> declinedBlockPlayerIds() {
+        return parseUuidCsv(optionalString(Attributes.DECLINED_BLOCK_PLAYERS).orElse(null));
+    }
+
+    /**
+     * Tests whether {@code playerId} has already finalized declining to block this
+     * action.
+     *
+     * @param playerId the Methuselah UUID to check
+     * @return {@code true} if {@code playerId} has already declined blocks
+     */
+    public boolean hasDeclinedBlocks(UUID playerId) {
+        return playerId != null && declinedBlockPlayerIds().contains(playerId);
+    }
+
+    /**
+     * Tests whether {@code playerId} belongs to the normal (Tier-1) blocking order
+     * for this action.
+     *
+     * @param playerId the Methuselah UUID to check
+     * @return {@code true} if {@code playerId} is in {@link #blockingOrder()}
+     */
+    public boolean isNormalBlockingPlayer(UUID playerId) {
+        return playerId != null && blockingOrder().contains(playerId);
+    }
+
+    /**
+     * Tests whether all normal blockers have declined and the action is currently in
+     * Tier-2 cross-table block selection.
+     *
+     * @return {@code true} if in {@link ActionState#SELECT_BLOCKERS} with no active
+     *         blocker and no Tier-1 current blocking player
+     */
+    public boolean isCrossTableBlockWindowOpen() {
+        return state() == ActionState.SELECT_BLOCKERS
+                && blockingMinionId().isEmpty()
+                && currentBlockingPlayerId().isEmpty();
+    }
+
+    /**
+     * Tests whether {@code minionId} has been woken for this action by an attached
+     * wake effect.
+     *
+     * @param minionId the minion UUID to check
+     * @return {@code true} if an attached effect with
+     *         {@link ActionEffectDefinition#wakesSubject()} targets {@code minionId}
+     */
+    public boolean isAwakeForAction(UUID minionId) {
+        return minionId != null && attachedEffects().stream()
+                .anyMatch(effect -> effect.definition().wakesSubject()
+                        && Optional.of(minionId).equals(effect.subjectId()));
+    }
+
+    /**
+     * Tests whether {@code candidateMinion} has an innate passive card ability
+     * allowing it to declare a cross-table block against this action.
+     *
+     * @param candidateMinion the candidate blocking minion view
+     * @return {@code true} if a passive card predicate permits cross-table blocking
+     */
+    public boolean allowsPassiveCrossTableBlock(View candidateMinion) {
+        return candidateMinion != null && candidateMinion.optionalCard()
+                .map(card -> card.allowsCrossTableBlock(game(), this, candidateMinion))
+                .orElse(false);
+    }
+
+    /**
+     * Tests whether {@code playerId} currently has the procedural opportunity to
+     * declare a block during {@link ActionState#SELECT_BLOCKERS} (ignoring
+     * minion-level eligibility checks).
+     *
+     * @param playerId the candidate blocking player UUID
+     * @return {@code true} if {@code playerId} is eligible to declare a block
+     */
+    public boolean canPlayerDeclareBlock(UUID playerId) {
+        if (playerId == null || playerId.equals(actingPlayerId()) || hasDeclinedBlocks(playerId)) {
+            return false;
+        }
+        if (state() != ActionState.SELECT_BLOCKERS || blockingMinionId().isPresent()) {
+            return false;
+        }
+        return currentBlockingPlayerId()
+                .map(playerId::equals)
+                .orElse(true);
+    }
+
+    /**
+     * Tests whether {@code playerId} is eligible to issue a {@code DeclineBlocks}
+     * command in the current state.
+     *
+     * @param playerId the player UUID declining blocks
+     * @return {@code true} if {@code playerId} may decline blocks now
+     */
+    public boolean canPlayerDeclineBlocks(UUID playerId) {
+        if (playerId == null || playerId.equals(actingPlayerId()) || hasDeclinedBlocks(playerId)) {
+            return false;
+        }
+        ActionState current = state();
+        if (current == ActionState.BLOCK_ATTEMPT) {
+            return Optional.of(playerId).equals(currentBlockingPlayerId());
+        }
+        if (current == ActionState.SELECT_BLOCKERS) {
+            return currentBlockingPlayerId().isEmpty()
+                    || Optional.of(playerId).equals(currentBlockingPlayerId());
+        }
+        return false;
+    }
+
+    /**
+     * Returns the ordered active-player impulse ring for the current action state.
+     *
+     * @return unmodifiable list of active Methuselah UUIDs in impulse pass order
+     */
+    public List<UUID> impulseOrder() {
+        List<UUID> order = new ArrayList<>();
+        UUID actorId = actingPlayerId();
+        if (state() == ActionState.BLOCK_ATTEMPT) {
+            currentBlockingPlayerId().ifPresent(id -> addIfActive(order, id));
+            addIfActive(order, actorId);
+        } else {
+            addIfActive(order, actorId);
+            if (isDirected()) {
+                effectiveTargetPlayerId().ifPresent(id -> addIfActive(order, id));
+            } else {
+                findPlayerView(game(), actorId).ifPresent(actor -> {
+                    actor.optionalId(Attributes.PREY).ifPresent(id -> addIfActive(order, id));
+                    actor.optionalId(Attributes.PREDATOR).ifPresent(id -> addIfActive(order, id));
+                });
+            }
+        }
+        for (UUID activeId : activePlayersClockwiseFrom(actorId)) {
+            if (!order.contains(activeId)) {
+                order.add(activeId);
+            }
+        }
+        return Collections.unmodifiableList(order);
     }
 
     /**
@@ -753,12 +912,7 @@ public class ActionView extends View {
         if (!isBlockingForbidden(blocker) && validReady) {
             return false;
         }
-        addAttemptedBlocker(blocker.id());
-        set(Attributes.BLOCKING_MINION, (UUID) null);
-        set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
-        set(Attributes.CONSECUTIVE_PASSES, 0);
-        set(Attributes.IMPULSE_PLAYER, actingPlayerId());
-        syncGameWindow();
+        returnFromFailedOrCeasedBlock(blocker.id());
         return true;
     }
 
@@ -788,12 +942,11 @@ public class ActionView extends View {
 
     /**
      * Redirects this directed action to {@code newTargetPlayerId} (e.g. via
-     * Deflection), clearing
-     * any active blocker while preserving attempted blocker history, resetting
-     * {@link Attributes#BLOCKING_ORDER}
-     * to the new target player, returning to {@link ActionState#SELECT_BLOCKERS},
-     * and resetting
-     * impulse to the acting player.
+     * Deflection), clearing any active blocker and all previous block declines
+     * while preserving attempted blocker history, resetting
+     * {@link Attributes#BLOCKING_ORDER} to the new target player, returning to
+     * {@link ActionState#SELECT_BLOCKERS}, and resetting impulse to the acting
+     * player.
      *
      * @param newTargetPlayerId the new active Methuselah UUID, must not be null or
      *                          ousted
@@ -830,6 +983,7 @@ public class ActionView extends View {
 
         set(Attributes.BLOCKING_MINION, (UUID) null);
         set(Attributes.DIRECTED, true);
+        setUuidCsv(Attributes.DECLINED_BLOCK_PLAYERS, List.of());
         setUuidCsv(Attributes.BLOCKING_ORDER, List.of(newTargetPlayerId));
         set(Attributes.CURRENT_BLOCKING_PLAYER, newTargetPlayerId);
         set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
@@ -863,7 +1017,7 @@ public class ActionView extends View {
                 "Cannot declare block outside SELECT_BLOCKERS");
         context.require(() -> blockingMinionId().isEmpty(),
                 "Another minion is already declared as blocking");
-        context.require(() -> Optional.of(playerId).equals(currentBlockingPlayerId()),
+        context.require(() -> canPlayerDeclareBlock(playerId),
                 "Player does not have the opportunity to block");
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold action impulse");
@@ -901,6 +1055,19 @@ public class ActionView extends View {
         context.require(() -> CardRequirements.isMinion().test(game(), minion)
                 && CardRequirements.isReady().test(game(), minion),
                 "Blocking minion must be ready");
+        UUID controllerId = minion.optionalId(Attributes.CONTROLLER).orElse(null);
+        context.require(() -> controllerId != null && !controllerId.equals(actingPlayerId()),
+                "Acting player cannot block own action");
+        context.require(() -> !hasDeclinedBlocks(controllerId),
+                "Player already declined to block this action");
+        if (triggeringEffect != null && triggeringEffect.definition().ignoresBlockingRestrictions()) {
+            context.require(() -> isCrossTableBlockWindowOpen() && !isNormalBlockingPlayer(controllerId),
+                    "Cross-table block reaction is only allowed outside normal blocks");
+        } else {
+            context.require(() -> Optional.of(controllerId).equals(currentBlockingPlayerId())
+                    || (isCrossTableBlockWindowOpen() && allowsPassiveCrossTableBlock(minion)),
+                    "Player does not have the opportunity to block");
+        }
         context.require(() -> !hasAttemptedBlock(minion.id()),
                 "Minion already attempted to block this action");
         context.require(() -> !isBlockingForbidden(minion),
@@ -911,8 +1078,9 @@ public class ActionView extends View {
 
     private void activateBlock(View minion, ActionEffectView triggeringEffect) {
         int nextAttempt = blockAttempt() + 1;
-        minion.optionalId(Attributes.CONTROLLER)
-                .ifPresent(controller -> set(Attributes.CURRENT_BLOCKING_PLAYER, controller));
+        UUID blockerController = minion.optionalId(Attributes.CONTROLLER)
+                .orElseGet(this::actingPlayerId);
+        set(Attributes.CURRENT_BLOCKING_PLAYER, blockerController);
         set(Attributes.BLOCKING_MINION, minion.id());
         set(Attributes.BLOCK_ATTEMPT, nextAttempt);
         if (triggeringEffect != null) {
@@ -920,10 +1088,7 @@ public class ActionView extends View {
         }
         set(Attributes.ACTION_STEP, ActionState.BLOCK_ATTEMPT);
         set(Attributes.CONSECUTIVE_PASSES, 0);
-        UUID nextImpulse = intercept() >= stealth()
-                ? actingPlayerId()
-                : currentBlockingPlayerId().orElseGet(this::actingPlayerId);
-        set(Attributes.IMPULSE_PLAYER, nextImpulse);
+        set(Attributes.IMPULSE_PLAYER, blockerController);
         syncGameWindow();
     }
 
@@ -957,25 +1122,21 @@ public class ActionView extends View {
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold action impulse");
 
-        addAttemptedBlocker(blockerId);
-        set(Attributes.BLOCKING_MINION, (UUID) null);
-        set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
-        set(Attributes.CONSECUTIVE_PASSES, 0);
-        set(Attributes.IMPULSE_PLAYER, actingPlayerId());
-        syncGameWindow();
+        returnFromFailedOrCeasedBlock(blockerId);
         context.leave();
     }
 
     /**
-     * Declines blocking for the current defending player, clearing any active block
-     * attempt and advancing to the next player in {@link Attributes#BLOCKING_ORDER}
-     * or entering {@link ActionState#BLOCKS_DECLINED} (or {@link ActionState#RESOLVING}
+     * Declines blocking for the specified player, clearing any active block
+     * attempt, finalizing that player's block decline, and advancing to the next
+     * normal blocker, opening Tier-2 cross-table blocking, or entering
+     * {@link ActionState#BLOCKS_DECLINED} (or {@link ActionState#RESOLVING}
      * if no active defending player remains).
      *
-     * @param playerId the current blocking player declining blocks, must not be
+     * @param playerId the defending player declining blocks, must not be
      *                 null
      * @throws EngineInvalidArgumentException if not in an active step or caller
-     *                                        does not hold blocking impulse
+     *                                        cannot decline blocks or lacks impulse
      */
     public void declineBlocks(UUID playerId) {
         TraceContext context = TraceContext.of(this, "declineBlocks")
@@ -985,13 +1146,15 @@ public class ActionView extends View {
         requireNoOpenGameActionOrCancelWindow(context);
         context.require(() -> state() == ActionState.SELECT_BLOCKERS || state() == ActionState.BLOCK_ATTEMPT,
                 "Cannot decline blocks in state ${this.actionStep}");
-        context.require(() -> Optional.of(playerId).equals(currentBlockingPlayerId()),
+        context.require(() -> canPlayerDeclineBlocks(playerId),
                 "Player is not the current blocking player");
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold action impulse");
 
+        blockingMinionId().ifPresent(this::addAttemptedBlocker);
         set(Attributes.BLOCKING_MINION, (UUID) null);
-        advanceToNextBlockingPlayerOrResolve();
+        addDeclinedBlockPlayer(playerId);
+        advanceAfterBlockDecline();
         context.leave();
     }
 
@@ -1029,12 +1192,13 @@ public class ActionView extends View {
     }
 
     /**
-     * Passes action impulse between the acting player and the current blocking
-     * player. Two consecutive passes advance the step: moving to the next blocking
-     * player or {@link ActionState#BLOCKS_DECLINED} from
-     * {@link ActionState#SELECT_BLOCKERS}, resolving as
+     * Passes action impulse around all active players in {@link #impulseOrder()}.
+     * Passing during Tier-2 cross-table block selection finalizes that player's
+     * decline to block; once every active player in the impulse ring passes
+     * consecutively, advances to the next blocker / Tier 2 / {@link ActionState#BLOCKS_DECLINED}
+     * from {@link ActionState#SELECT_BLOCKERS}, resolves as
      * {@link ActionOutcome#BLOCKED} vs. failed block attempt from
-     * {@link ActionState#BLOCK_ATTEMPT}, or resolving as
+     * {@link ActionState#BLOCK_ATTEMPT}, or resolves as
      * {@link ActionOutcome#SUCCESSFUL} from {@link ActionState#BLOCKS_DECLINED}.
      *
      * @param playerId the player passing impulse, must not be null
@@ -1047,60 +1211,66 @@ public class ActionView extends View {
                 .requireNonNull(playerId, "PlayerId is null")
                 .enter();
         requireNoOpenGameActionOrCancelWindow(context);
-        context.require(() -> state() == ActionState.SELECT_BLOCKERS
-                || state() == ActionState.BLOCK_ATTEMPT
-                || state() == ActionState.BLOCKS_DECLINED,
+        ActionState current = state();
+        context.require(() -> current == ActionState.SELECT_BLOCKERS
+                || current == ActionState.BLOCK_ATTEMPT
+                || current == ActionState.BLOCKS_DECLINED,
                 "Cannot pass action impulse in state ${this.actionStep}");
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold action impulse");
 
+        List<UUID> order = impulseOrder();
+        if (current == ActionState.SELECT_BLOCKERS
+                && isCrossTableBlockWindowOpen()
+                && !playerId.equals(actingPlayerId())
+                && !hasDeclinedBlocks(playerId)) {
+            addDeclinedBlockPlayer(playerId);
+            if (!hasRemainingCrossTableBlockers()) {
+                advanceAfterBlockDecline();
+                context.leave();
+                return;
+            }
+        }
+
         int passes = consecutivePasses() + 1;
         set(Attributes.CONSECUTIVE_PASSES, passes);
-        if (passes < 2) {
-            UUID actorId = actingPlayerId();
-            UUID blockerOwnerId = currentBlockingPlayerId().orElse(null);
-            UUID next = playerId.equals(actorId) ? blockerOwnerId : actorId;
+        if (passes < order.size()) {
+            int idx = order.indexOf(playerId);
+            UUID next = order.isEmpty() ? actingPlayerId() : order.get(idx < 0 ? 0 : (idx + 1) % order.size());
             set(Attributes.IMPULSE_PLAYER, next);
             syncGameWindow();
             context.leave();
             return;
         }
 
-        if (state() == ActionState.SELECT_BLOCKERS) {
-            advanceToNextBlockingPlayerOrResolve();
+        if (current == ActionState.SELECT_BLOCKERS) {
+            currentBlockingPlayerId().ifPresent(this::addDeclinedBlockPlayer);
+            advanceAfterBlockDecline();
             context.leave();
             return;
         }
 
-        if (state() == ActionState.BLOCKS_DECLINED) {
+        if (current == ActionState.BLOCKS_DECLINED) {
             set(Attributes.CURRENT_BLOCKING_PLAYER, (UUID) null);
             enterResolving(ActionOutcome.SUCCESSFUL);
             context.leave();
             return;
         }
 
-        // BLOCK_ATTEMPT with 2 consecutive passes
+        // BLOCK_ATTEMPT with full-table passes
         if (intercept() >= stealth()) {
             enterResolving(ActionOutcome.BLOCKED);
         } else {
-            blockingMinionId().ifPresent(this::addAttemptedBlocker);
-            set(Attributes.BLOCKING_MINION, (UUID) null);
-            set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
-            set(Attributes.CONSECUTIVE_PASSES, 0);
-            set(Attributes.IMPULSE_PLAYER, actingPlayerId());
-            syncGameWindow();
+            returnFromFailedOrCeasedBlock(blockingMinionId().orElse(null));
         }
         context.leave();
     }
 
     /**
      * Hook invoked immediately after an {@link ActionEffectView} attaches to this
-     * action: resets
-     * consecutive passes, invokes {@link ActionEffectDefinition#onAttach}, triggers
-     * required block
-     * declarations if applicable (updating {@link Attributes#BLOCK_ATTEMPT} before
-     * evaluating initial
-     * block impulse), and enforces block restrictions.
+     * action: resets consecutive passes, invokes {@link ActionEffectDefinition#onAttach}, triggers
+     * required block declarations if applicable (updating {@link Attributes#BLOCK_ATTEMPT} before
+     * entering {@link ActionState#BLOCK_ATTEMPT}), and enforces block restrictions.
      *
      * @param effectView the newly attached effect view, must not be null
      */
@@ -1113,7 +1283,10 @@ public class ActionView extends View {
         ActionEffectDefinition def = effectView.definition();
         def.onAttach(game(), this, effectView);
         if (def.requiresBlockDeclaration() && blockingMinionId().isEmpty()) {
-            effectView.subject().ifPresent(minion -> declareBlockFromReaction(minion, effectView));
+            effectView.optionalId(Attributes.TARGET_MINION)
+                    .flatMap(id -> findView(game(), id))
+                    .or(effectView::subject)
+                    .ifPresent(minion -> declareBlockFromReaction(minion, effectView));
         }
         if (state() == ActionState.SELECT_BLOCKERS
                 || state() == ActionState.BLOCK_ATTEMPT
@@ -1141,10 +1314,9 @@ public class ActionView extends View {
 
     /**
      * Updates this action cleanly when {@code oustedPlayerId} is ousted mid-action:
-     * fails the
-     * action if the acting player or directed target player was ousted; otherwise
-     * advances past an
-     * ousted current blocking player.
+     * fails the action if the acting player or directed target player was ousted;
+     * otherwise advances past an ousted blocking/cross-table/impulse player or
+     * resolves {@link ActionOutcome#SUCCESSFUL} when no active opponent remains.
      *
      * @param oustedPlayerId the UUID of the player who was just ousted, must not be
      *                       null
@@ -1159,7 +1331,7 @@ public class ActionView extends View {
             return;
         }
         if (oustedPlayerId.equals(actingPlayerId())
-                || (isDirected() && Optional.of(oustedPlayerId).equals(targetPlayerId()))) {
+                || (isDirected() && Optional.of(oustedPlayerId).equals(effectiveTargetPlayerId()))) {
             enterResolving(ActionOutcome.FAILED);
             return;
         }
@@ -1167,10 +1339,32 @@ public class ActionView extends View {
             set(Attributes.BLOCKING_MINION, (UUID) null);
             if (current == ActionState.BLOCKS_DECLINED) {
                 set(Attributes.CURRENT_BLOCKING_PLAYER, (UUID) null);
-                enterResolving(ActionOutcome.SUCCESSFUL);
+                if (!hasAnyActiveOpponent()) {
+                    enterResolving(ActionOutcome.SUCCESSFUL);
+                } else if (Optional.of(oustedPlayerId).equals(impulsePlayerId())) {
+                    set(Attributes.CONSECUTIVE_PASSES, 0);
+                    set(Attributes.IMPULSE_PLAYER, actingPlayerId());
+                    syncGameWindow();
+                }
             } else {
-                advanceToNextBlockingPlayerOrResolve();
+                advanceAfterBlockDecline();
             }
+            return;
+        }
+        if (!hasAnyActiveOpponent()) {
+            set(Attributes.CURRENT_BLOCKING_PLAYER, (UUID) null);
+            set(Attributes.BLOCKING_MINION, (UUID) null);
+            enterResolving(ActionOutcome.SUCCESSFUL);
+            return;
+        }
+        if (isCrossTableBlockWindowOpen() && !hasRemainingCrossTableBlockers()) {
+            advanceAfterBlockDecline();
+            return;
+        }
+        if (Optional.of(oustedPlayerId).equals(impulsePlayerId())) {
+            set(Attributes.CONSECUTIVE_PASSES, 0);
+            set(Attributes.IMPULSE_PLAYER, actingPlayerId());
+            syncGameWindow();
         }
     }
 
@@ -1178,9 +1372,9 @@ public class ActionView extends View {
      * Validates active participants of this ongoing action during asynchronous state
      * checks: transitions to {@link ActionOutcome#FAILED} if the acting minion left
      * {@link Region#READY}, a directed target player was ousted, or a targeted minion
-     * moved to {@link Region#ASH_HEAP} or {@link Region#REMOVED} (leaving
-     * {@link Region#TORPOR} valid for Rescue/Diablerie), and enforces block restrictions
-     * so any invalid or burned blocking minion ceases blocking back to
+     * or card moved to {@link Region#ASH_HEAP} or {@link Region#REMOVED} (leaving
+     * {@link Region#TORPOR} and {@link Region#UNCONTROLLED} valid), and enforces block
+     * restrictions so any invalid or burned blocking minion ceases blocking back to
      * {@link ActionState#SELECT_BLOCKERS}.
      */
     public void validateActiveParticipants() {
@@ -1197,25 +1391,31 @@ public class ActionView extends View {
             enterResolving(ActionOutcome.FAILED);
             return;
         }
-        if (isDirected() && targetPlayerId().isPresent()
-                && targetPlayer().map(PlayerView::isOusted).orElse(true)) {
+        if (isDirected() && effectiveTargetPlayerId()
+                .map(id -> findPlayerView(game(), id).map(PlayerView::isOusted).orElse(true))
+                .orElse(false)) {
             enterResolving(ActionOutcome.FAILED);
             return;
         }
-        if (targetMinionId().isPresent()) {
-            Optional<View> targetMinionOpt = targetMinion();
-            Region targetRegion = targetMinionOpt
-                    .map(v -> v.optionalEnum(Attributes.REGION, Region.class, null))
-                    .orElse(null);
-            if (targetMinionOpt.isEmpty()
-                    || targetRegion == null
-                    || targetRegion == Region.ASH_HEAP
-                    || targetRegion == Region.REMOVED) {
-                enterResolving(ActionOutcome.FAILED);
-                return;
-            }
+        if (isInvalidTargetEntity(targetMinionId(), targetMinion())
+                || isInvalidTargetEntity(targetCardId(), targetCard())) {
+            enterResolving(ActionOutcome.FAILED);
+            return;
         }
         enforceBlockRestrictions();
+    }
+
+    private static boolean isInvalidTargetEntity(Optional<UUID> idOpt, Optional<View> viewOpt) {
+        if (idOpt.isEmpty()) {
+            return false;
+        }
+        Region targetRegion = viewOpt
+                .map(v -> v.optionalEnum(Attributes.REGION, Region.class, null))
+                .orElse(null);
+        return viewOpt.isEmpty()
+                || targetRegion == null
+                || targetRegion == Region.ASH_HEAP
+                || targetRegion == Region.REMOVED;
     }
 
     /**
@@ -1236,41 +1436,59 @@ public class ActionView extends View {
         }
     }
 
-    private void advanceToNextBlockingPlayerOrResolve() {
-        List<UUID> order = blockingOrder();
-        UUID current = currentBlockingPlayerId().orElse(null);
-        int startIndex = current != null ? order.indexOf(current) + 1 : 0;
-        UUID nextEligible = null;
-        for (int i = Math.max(0, startIndex); i < order.size(); i++) {
-            UUID candidateId = order.get(i);
-            boolean active = findPlayerView(game(), candidateId)
-                    .map(p -> !p.isOusted())
-                    .orElse(false);
-            if (active) {
-                nextEligible = candidateId;
-                break;
+    private void returnFromFailedOrCeasedBlock(UUID blockerId) {
+        addAttemptedBlocker(blockerId);
+        set(Attributes.BLOCKING_MINION, (UUID) null);
+        Optional<UUID> currentBlocker = currentBlockingPlayerId();
+        if (currentBlocker.isPresent()) {
+            UUID blockerOwnerId = currentBlocker.get();
+            boolean keepNormalBlocker = isNormalBlockingPlayer(blockerOwnerId)
+                    && !hasDeclinedBlocks(blockerOwnerId)
+                    && isActivePlayerView(blockerOwnerId);
+            if (!keepNormalBlocker) {
+                set(Attributes.CURRENT_BLOCKING_PLAYER, (UUID) null);
             }
         }
-        if (nextEligible == null) {
-            boolean activeDefendingPlayer = current != null && findPlayerView(game(), current)
-                    .map(p -> !p.isOusted())
-                    .orElse(false);
-            if (activeDefendingPlayer) {
-                set(Attributes.ACTION_STEP, ActionState.BLOCKS_DECLINED);
-                set(Attributes.CONSECUTIVE_PASSES, 0);
-                set(Attributes.IMPULSE_PLAYER, actingPlayerId());
-                syncGameWindow();
-                return;
-            }
-            set(Attributes.CURRENT_BLOCKING_PLAYER, (UUID) null);
-            enterResolving(ActionOutcome.SUCCESSFUL);
-            return;
-        }
-        set(Attributes.CURRENT_BLOCKING_PLAYER, nextEligible);
         set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
         set(Attributes.CONSECUTIVE_PASSES, 0);
         set(Attributes.IMPULSE_PLAYER, actingPlayerId());
         syncGameWindow();
+    }
+
+    private void advanceAfterBlockDecline() {
+        List<UUID> order = blockingOrder();
+        UUID nextNormal = null;
+        for (UUID candidateId : order) {
+            if (isActivePlayerView(candidateId) && !hasDeclinedBlocks(candidateId)) {
+                nextNormal = candidateId;
+                break;
+            }
+        }
+        if (nextNormal != null) {
+            set(Attributes.CURRENT_BLOCKING_PLAYER, nextNormal);
+            set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+            set(Attributes.CONSECUTIVE_PASSES, 0);
+            set(Attributes.IMPULSE_PLAYER, actingPlayerId());
+            syncGameWindow();
+            return;
+        }
+        if (hasRemainingCrossTableBlockers()) {
+            set(Attributes.CURRENT_BLOCKING_PLAYER, (UUID) null);
+            set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+            set(Attributes.CONSECUTIVE_PASSES, 0);
+            set(Attributes.IMPULSE_PLAYER, actingPlayerId());
+            syncGameWindow();
+            return;
+        }
+        set(Attributes.CURRENT_BLOCKING_PLAYER, (UUID) null);
+        if (hasAnyActiveOpponent()) {
+            set(Attributes.ACTION_STEP, ActionState.BLOCKS_DECLINED);
+            set(Attributes.CONSECUTIVE_PASSES, 0);
+            set(Attributes.IMPULSE_PLAYER, actingPlayerId());
+            syncGameWindow();
+            return;
+        }
+        enterResolving(ActionOutcome.SUCCESSFUL);
     }
 
     private void syncGameWindow() {
@@ -1286,9 +1504,68 @@ public class ActionView extends View {
         Optional<UUID> impulse = impulsePlayerId();
         if (impulse.isPresent() && impulse.get().equals(actingPlayerId())) {
             game().view().setWindow(GameWindow.ACTION_DECLARATION);
-        } else if (impulse.isPresent() && impulse.equals(currentBlockingPlayerId())) {
+        } else if (impulse.isPresent()) {
             game().view().setWindow(GameWindow.REACTION_WINDOW);
         }
+    }
+
+    private boolean isActivePlayerView(UUID playerId) {
+        return findPlayerView(game(), playerId)
+                .map(p -> !p.isOusted())
+                .orElse(false);
+    }
+
+    private void addIfActive(List<UUID> target, UUID playerId) {
+        if (playerId != null && !target.contains(playerId) && isActivePlayerView(playerId)) {
+            target.add(playerId);
+        }
+    }
+
+    private List<UUID> activePlayersClockwiseFrom(UUID startPlayerId) {
+        List<UUID> result = new ArrayList<>();
+        Set<UUID> visited = new LinkedHashSet<>();
+        UUID cursor = startPlayerId;
+        while (cursor != null && visited.add(cursor)) {
+            Optional<PlayerView> playerOpt = findPlayerView(game(), cursor);
+            if (playerOpt.isEmpty()) {
+                break;
+            }
+            PlayerView player = playerOpt.get();
+            if (!player.isOusted()) {
+                result.add(cursor);
+            }
+            cursor = player.optionalId(Attributes.PREY).orElse(null);
+        }
+        game().views()
+                .filter(PlayerView.class::isInstance)
+                .map(PlayerView.class::cast)
+                .filter(p -> !p.isOusted() && !result.contains(p.id()))
+                .map(View::id)
+                .forEach(result::add);
+        return result;
+    }
+
+    private void addDeclinedBlockPlayer(UUID playerId) {
+        if (playerId == null) {
+            return;
+        }
+        List<UUID> current = new ArrayList<>(declinedBlockPlayerIds());
+        if (!current.contains(playerId)) {
+            current.add(playerId);
+            setUuidCsv(Attributes.DECLINED_BLOCK_PLAYERS, current);
+        }
+    }
+
+    private boolean hasRemainingCrossTableBlockers() {
+        UUID actorId = actingPlayerId();
+        return activePlayersClockwiseFrom(actorId).stream()
+                .anyMatch(id -> !id.equals(actorId) && !hasDeclinedBlocks(id));
+    }
+
+    private boolean hasAnyActiveOpponent() {
+        UUID actorId = actingPlayerId();
+        return activePlayersClockwiseFrom(actorId).stream()
+                .anyMatch(id -> !id.equals(actorId));
     }
 
     private void requireNoOpenGameActionOrCancelWindow(TraceContext context) {

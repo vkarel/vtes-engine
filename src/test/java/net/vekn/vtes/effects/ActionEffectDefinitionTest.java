@@ -47,6 +47,8 @@ class ActionEffectDefinitionTest {
         assertThat(bare.resolutionEffects()).isEmpty();
         assertThat(bare.requiresBlockDeclaration()).isFalse();
         assertThat(bare.isLimitedBleed()).isFalse();
+        assertThat(bare.wakesSubject()).isFalse();
+        assertThat(bare.ignoresBlockingRestrictions()).isFalse();
         bare.onAttach(null, null, null);
 
         List<String> calls = new ArrayList<>();
@@ -87,19 +89,27 @@ class ActionEffectDefinitionTest {
 
         ActionEffectDefinition wake = ActionEffectDefinition.reaction("wake")
                 .requiresBlock()
+                .wakesSubject()
+                .ignoresBlockingRestrictions()
                 .attributeEffects(List.of(NumericAttributeEffect.delta(Attributes.INTERCEPT, 1, "+1 intercept")))
                 .build();
         assertThat(wake.effectKind()).isEqualTo(GameActionType.REACTION);
         assertThat(wake.requiresBlockDeclaration()).isTrue();
+        assertThat(wake.wakesSubject()).isTrue();
+        assertThat(wake.ignoresBlockingRestrictions()).isTrue();
         assertThat(wake.attributeEffects()).hasSize(1);
 
         ActionEffectDefinition noLimit = ActionEffectDefinition.builder("plain")
                 .modifier()
                 .limitedBleed(false)
                 .requiresBlock(false)
+                .wakesSubject(false)
+                .ignoresBlockingRestrictions(false)
                 .build();
         assertThat(noLimit.isLimitedBleed()).isFalse();
         assertThat(noLimit.requiresBlockDeclaration()).isFalse();
+        assertThat(noLimit.wakesSubject()).isFalse();
+        assertThat(noLimit.ignoresBlockingRestrictions()).isFalse();
 
         ActionEffectDefinition explicitMod = ActionEffectDefinition.modifier("explicit_mod").build();
         assertThat(explicitMod.id()).isEqualTo("explicit_mod");
@@ -192,6 +202,94 @@ class ActionEffectDefinitionTest {
         action.set(Attributes.BLOCK_ATTEMPT, 2);
         assertThat(modIntercept.test(modEffect, action)).isTrue();
         assertThat(reactIntercept.test(reactEffect, action)).isFalse();
+    }
+
+    @Test
+    void shouldScopeTargetedInterceptReactionToTargetMinionAndCurrentBlockAttempt() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity p2 = EntityUtils.player("Bob", gameId);
+        Entity p3 = EntityUtils.player("Charles", gameId);
+        Entity actorE = EntityUtils.card("200001", Region.READY, p1.id());
+        Entity blocker1E = EntityUtils.card("200002", Region.READY, p2.id());
+        Entity blocker2E = EntityUtils.card("200003", Region.READY, p2.id());
+        Entity helperE = EntityUtils.card("200004", Region.READY, p3.id());
+
+        ActionEffectDefinition targetedReactDef = ActionEffectDefinition.reaction("tourettes_voice_sup")
+                .delta(Attributes.INTERCEPT, 1, "+1 intercept")
+                .build();
+
+        Entity actionE = Entity.builder()
+                .type(EntityType.ACTION)
+                .attribute(Attributes.OWNER, gameId)
+                .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.BLEED)
+                .attribute(Attributes.ACTING_MINION, actorE.id())
+                .attribute(Attributes.ACTING_PLAYER, p1.id())
+                .attribute(Attributes.BLOCKING_MINION, blocker1E.id())
+                .attribute(Attributes.BLOCK_ATTEMPT, 1)
+                .build();
+        Entity targetedEffectE = Entity.builder()
+                .type(EntityType.ACTION_EFFECT)
+                .attribute(Attributes.OWNER, gameId)
+                .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ATTACHED_TO, actionE.id())
+                .attribute(Attributes.ACTION_EFFECT_DEFINITION_ID, "tourettes_voice_sup")
+                .attribute(Attributes.EFFECT_KIND, GameActionType.REACTION)
+                .attribute(Attributes.SUBJECT, helperE.id())
+                .attribute(Attributes.TARGET_MINION, blocker1E.id())
+                .attribute(Attributes.BLOCK_ATTEMPT, 1)
+                .build();
+        Entity untargetedEffectE = Entity.builder()
+                .type(EntityType.ACTION_EFFECT)
+                .attribute(Attributes.OWNER, gameId)
+                .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ATTACHED_TO, actionE.id())
+                .attribute(Attributes.ACTION_EFFECT_DEFINITION_ID, "tourettes_voice_sup")
+                .attribute(Attributes.EFFECT_KIND, GameActionType.REACTION)
+                .attribute(Attributes.SUBJECT, helperE.id())
+                .attribute(Attributes.BLOCK_ATTEMPT, 1)
+                .build();
+
+        Environment env = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .actionEffectDefinitions(new ActionEffectDefinitionsRepository(List.of(targetedReactDef)))
+                .build();
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(p2)
+                .entity(p3)
+                .entity(actorE)
+                .entity(blocker1E)
+                .entity(blocker2E)
+                .entity(helperE)
+                .entity(actionE)
+                .entity(targetedEffectE)
+                .entity(untargetedEffectE)
+                .build();
+
+        ActionView action = game.getView(actionE.id(), ActionView.class);
+        ActionEffectView targetedEffect = game.getView(targetedEffectE.id(), ActionEffectView.class);
+        ActionEffectView untargetedEffect = game.getView(untargetedEffectE.id(), ActionEffectView.class);
+        AttributeEffect reactIntercept = targetedReactDef.attributeEffects().getFirst();
+
+        // Targeted reaction grants intercept to TARGET_MINION even when SUBJECT is a third player's minion
+        assertThat(reactIntercept.test(targetedEffect, action)).isTrue();
+        assertThat(reactIntercept.test(untargetedEffect, action)).isFalse();
+
+        // Different blocking minion on same attempt does not receive targeted intercept
+        action.set(Attributes.BLOCKING_MINION, blocker2E.id());
+        assertThat(reactIntercept.test(targetedEffect, action)).isFalse();
+
+        // Restoring blocker1 on next block attempt does not match attempt-1 reaction
+        action.set(Attributes.BLOCKING_MINION, blocker1E.id());
+        action.set(Attributes.BLOCK_ATTEMPT, 2);
+        assertThat(reactIntercept.test(targetedEffect, action)).isFalse();
     }
 
     @Test

@@ -1,5 +1,6 @@
 package net.vekn.vtes.cards;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -8,6 +9,7 @@ import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
@@ -169,25 +171,32 @@ class StandardCardsMastersAndPermanentsTest {
         }
     }
 
+    private static void passImpulseForCurrentHolder(Game game, Table t) {
+        UUID impulse = game.view().currentAction()
+                .flatMap(ActionView::impulsePlayerId)
+                .orElseThrow();
+        UUID extId = impulse.equals(t.alice().id()) ? t.aliceExt()
+                : impulse.equals(t.bob().id()) ? t.bobExt() : t.charlesExt();
+        game.input().receive(extId, PassActionImpulse.builder()
+                .gameId(game.id()).playerId(impulse).build());
+        drainQueue(game);
+    }
+
     private static void resolveUnblockedUndirected(Table t) {
-        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.alice().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.bobExt(), DeclineBlocks.builder()
-                .gameId(t.game().id()).playerId(t.bob().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.alice().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.charlesExt(), DeclineBlocks.builder()
-                .gameId(t.game().id()).playerId(t.charles().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.alice().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.charlesExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.charles().id()).build());
-        drainQueue(t.game());
+        while (t.game().view().currentAction().isPresent()) {
+            ActionView action = t.game().view().currentAction().orElseThrow();
+            UUID impulse = action.impulsePlayerId().orElseThrow();
+            if (action.state() == ActionState.SELECT_BLOCKERS
+                    && Optional.of(impulse).equals(action.currentBlockingPlayerId())) {
+                UUID extId = impulse.equals(t.alice().id()) ? t.aliceExt()
+                        : impulse.equals(t.bob().id()) ? t.bobExt() : t.charlesExt();
+                t.game().input().receive(extId, DeclineBlocks.builder()
+                        .gameId(t.game().id()).playerId(impulse).build());
+                drainQueue(t.game());
+            } else {
+                passImpulseForCurrentHolder(t.game(), t);
+            }
+        }
     }
 
     private static void resolveMinionAction(Table t, View actor, String actionId, Entity cardEntity) {
@@ -385,12 +394,9 @@ class StandardCardsMastersAndPermanentsTest {
         t.game().input().receive(t.bobExt(), DeclineBlocks.builder()
                 .gameId(t.game().id()).playerId(t.bob().id()).build());
         drainQueue(t.game());
-        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.alice().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.bob().id()).build());
-        drainQueue(t.game());
+        while (t.game().view().currentAction().isPresent()) {
+            passImpulseForCurrentHolder(t.game(), t);
+        }
 
         // Reset Bob & Madison for Legal Manipulations + Direct Intervention
         t.bob().set(Attributes.POOL, 20);
@@ -614,6 +620,9 @@ class StandardCardsMastersAndPermanentsTest {
         t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
+        drainQueue(t.game());
         t.game().input().receive(t.charlesExt(), DeclareBlock.builder()
                 .gameId(t.game().id()).playerId(t.charles().id()).minionId(charlesInterceptor.id()).build());
         drainQueue(t.game());
@@ -657,24 +666,7 @@ class StandardCardsMastersAndPermanentsTest {
                 .actionId("101856").providerId(bikeBob.id()).subjectId(bobMinion.id()).build());
         passAllCancelPriority(t.game());
         drainQueue(t.game());
-        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.bob().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.charlesExt(), DeclineBlocks.builder()
-                .gameId(t.game().id()).playerId(t.charles().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.bob().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.aliceExt(), DeclineBlocks.builder()
-                .gameId(t.game().id()).playerId(t.alice().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.bob().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.alice().id()).build());
-        drainQueue(t.game());
+        resolveUnblockedUndirected(t);
 
         assertThat(t.game().getView(bikeAlice.id()).isContested()).isFalse();
         assertThat(t.game().getView(bikeBob.id()).isContested()).isFalse();
@@ -773,24 +765,7 @@ class StandardCardsMastersAndPermanentsTest {
                 .actionId("101015").providerId(simmonsBob.id()).subjectId(bobActor.id()).build());
         passAllCancelPriority(t.game());
         drainQueue(t.game());
-        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.bob().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.charlesExt(), DeclineBlocks.builder()
-                .gameId(t.game().id()).playerId(t.charles().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.bob().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.aliceExt(), DeclineBlocks.builder()
-                .gameId(t.game().id()).playerId(t.alice().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.bob().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.alice().id()).build());
-        drainQueue(t.game());
+        resolveUnblockedUndirected(t);
 
         assertThat(t.game().getView(simmons.id()).isContested()).isTrue();
         assertThat(t.game().getView(simmonsBob.id()).isContested()).isTrue();

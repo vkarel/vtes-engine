@@ -3,11 +3,13 @@ package net.vekn.vtes.cards;
 import java.util.Map;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.ActionOutcome;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
@@ -66,15 +68,15 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("val")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100122")
                 .name("Babble")
@@ -83,11 +85,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102218")
                 .name("Bait and Switch")
@@ -95,7 +97,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasTitle(Title.BARON)))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100132")
                 .name("Banner of Neutrality")
@@ -105,7 +107,7 @@ final class StandardCardsReactions {
                                 .delta(Attributes.BLEED_AMOUNT, -1, "-1 bleed from Banner of Neutrality"))
                         .assignable(allOf(isVampire(), hasAnySect(Sect.INDEPENDENT, Sect.ANARCH)))
                         .usable(allOf(
-                                isReadyAndUnlocked(),
+                                isReadyToReact(),
                                 isBleedAction(),
                                 isDirectedAtController(),
                                 actingMinionMatches(allOf(isVampire(), hasAnySect(Sect.CAMARILLA, Sect.SABBAT)))))));
@@ -142,7 +144,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllDisciplines("dom", "pre")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("dom", "pre")))
@@ -156,7 +158,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasClan("Baali")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100272")
                 .name("Burnt Offerings")
@@ -166,11 +168,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100283")
                 .name("Camaraderie")
@@ -179,11 +181,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("san")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("san")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100293")
                 .name("Car Bomb")
@@ -191,7 +193,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100295")
                 .name("Cardinal Sin: Failure of Mission")
@@ -202,7 +204,7 @@ final class StandardCardsReactions {
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.REGENT)))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(2)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(2)))));
 
         add(cards, CardBuilder.create("100296")
                 .name("Cardinal Sin: Insubordination")
@@ -225,7 +227,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100404")
                 .name("Conflict of Interests")
@@ -233,7 +235,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100406")
                 .name("Confusion of the Eye")
@@ -242,11 +244,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100417")
                 .name("Consume the Dead")
@@ -268,7 +270,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100437")
                 .name("Covincraft")
@@ -277,7 +279,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasClan("Kiasyd")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100447")
                 .name("Crimson Fury")
@@ -309,11 +311,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("102219")
                 .name("Deep Ecology")
@@ -322,11 +324,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("ani"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("for"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("pro"), hasSect(Sect.ANARCH)))
@@ -342,7 +344,7 @@ final class StandardCardsReactions {
                                 .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
                         .assignable(allOf(isVampire(), hasDiscipline("dom")))
                         .usable(allOf(
-                                isReadyAndUnlocked(),
+                                isReadyToReact(),
                                 canPayBlood(1),
                                 inActionState(ActionState.BLOCKS_DECLINED),
                                 isBleedAction(),
@@ -355,7 +357,7 @@ final class StandardCardsReactions {
                                 .onAttach(StandardGameActions.redirectBleedOnAttach(false)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
                         .usable(allOf(
-                                isReadyAndUnlocked(),
+                                isReadyToReact(),
                                 canPayBlood(1),
                                 inActionState(ActionState.BLOCKS_DECLINED),
                                 isBleedAction(),
@@ -371,7 +373,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isVampire())
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100523")
                 .name("Denial of Aphrodite's Favor")
@@ -384,7 +386,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllDisciplines("dom", "for")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("dom", "for")))
@@ -392,7 +394,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("dom", "for")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100532")
                 .name("Detect Authority")
@@ -401,15 +403,15 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("ani"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("ser"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("tha"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100534")
                 .name("Determine")
@@ -419,7 +421,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isImbued(), hasDiscipline("viz")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayConviction(1)))));
+                        .usable(allOf(isReadyToReact(), canPayConviction(1)))));
 
         add(cards, CardBuilder.create("100542")
                 .name("Diabolic Lure")
@@ -428,15 +430,15 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("dai"), isInfernal()))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dai"), isInfernal()))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102353")
                 .name("Dogged Pursuit")
@@ -467,7 +469,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100586")
                 .name("Dread Gaze")
@@ -476,24 +478,27 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100598")
                 .name("Eagle's Sight")
                 .type("Reaction")
                 .disciplines("aus")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Eagle's Sight"))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(allOf(isReadyToReact(), canGainIntercept())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .requiresBlock()
+                                .ignoresBlockingRestrictions())
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(canDeclareCrossTableBlock())));
 
         add(cards, CardBuilder.create("100599")
                 .name("Ears of the Hare")
@@ -502,15 +507,15 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("spi")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("spi")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100610")
                 .name("Ecstasy")
@@ -519,11 +524,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100618")
                 .name("Elder Intervention")
@@ -532,7 +537,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isVampire())
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100619")
                 .name("Elder Kindred Network")
@@ -541,7 +546,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasClan("Ventrue")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100621")
                 .name("Elder Michaelis's Hold")
@@ -550,7 +555,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isVampire())
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100628")
                 .name("Eluding the Arms of Morpheus")
@@ -571,12 +576,12 @@ final class StandardCardsReactions {
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Enhanced Senses"))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), canGainIntercept())))
+                        .usable(allOf(isReadyToReact(), canGainIntercept())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 2, "+2 intercept from Enhanced Senses"))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), canGainIntercept()))));
+                        .usable(allOf(isReadyToReact(), canGainIntercept()))));
 
         add(cards, CardBuilder.create("100648")
                 .name("Ensconced")
@@ -589,7 +594,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("vis")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102319")
                 .name("Ensnare a Beast")
@@ -601,14 +606,14 @@ final class StandardCardsReactions {
                                 isVampire(),
                                 hasAnyDiscipline("ani", "cel"),
                                 hasPath("Caine")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySuperiorDiscipline("ani", "cel"),
                                 hasPath("Caine")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100668")
                 .name("Evil Eye")
@@ -623,7 +628,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("mal")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100675")
                 .name("Extortion")
@@ -646,7 +651,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
@@ -659,11 +664,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100684")
                 .name("Eyes of the Dead")
@@ -672,11 +677,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100685")
                 .name("Eyes of the Night")
@@ -685,11 +690,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102222")
                 .name("Eyes of the Wild")
@@ -708,32 +713,37 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(2))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(2))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("myt")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(2))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(2))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("myt")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(2)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(2)))));
 
         add(cards, CardBuilder.create("100694")
                 .name("Falcon's Eye")
                 .type("Reaction")
                 .disciplines("spi ani")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Falcon's Eye"))
                         .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1), canGainIntercept()))
+                        .evaluate((game, av) -> StandardGameActions.paySubjectBlood(av, 1)))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Falcon's Eye"))
                         .assignable(allOf(isVampire(), hasDiscipline("spi")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(allOf(isReadyToReact(), canGainIntercept())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .requiresBlock()
+                                .ignoresBlockingRestrictions())
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("spi")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(canDeclareCrossTableBlock())));
 
         add(cards, CardBuilder.create("100699")
                 .name("Familial Bond")
@@ -742,7 +752,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100705")
                 .name("Fast Reaction")
@@ -751,11 +761,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100706")
                 .name("Fata Amria")
@@ -769,7 +779,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100729")
                 .name("Fillip")
@@ -786,15 +796,15 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("dem"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("for"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100755")
                 .name("Folderol")
@@ -803,15 +813,15 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("myt")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("myt")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100757")
                 .name("Follow the Blood")
@@ -819,15 +829,25 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), isBlackHand()))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100760")
                 .name("Forced Awakening")
                 .type("Reaction")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .wakesSubject()
+                                .onResolution((game, action, effect) -> {
+                                    boolean blockedBySubject = action.outcome()
+                                            .map(outcome -> outcome == ActionOutcome.BLOCKED)
+                                            .orElse(false)
+                                            && effect.subjectId().equals(action.blockingMinionId());
+                                    if (!blockedBySubject) {
+                                        effect.subject().ifPresent(subject -> StandardGameActions.payBlood(subject, 1));
+                                    }
+                                }))
                         .assignable(isVampire())
-                        .usable(allOf(isReady(), isLocked()))));
+                        .usable(allOf(isReady(), isLocked(), not(isAwakeForCurrentAction())))));
 
         add(cards, CardBuilder.create("100762")
                 .name("Forced Vigilance")
@@ -851,11 +871,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100792")
                 .name("Friend of Mine")
@@ -865,15 +885,15 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("for"), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("nec"), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("obt"), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100797")
                 .name("Funeral Wake")
@@ -896,11 +916,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("san")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("san")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100835")
                 .name("Glare of Lies")
@@ -909,11 +929,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllDisciplines("aus", "obe")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "obe")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100863")
                 .name("Guard Dogs")
@@ -935,43 +955,43 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("cel"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("for"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllDisciplines("aus", "cel"),
                                 hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllDisciplines("aus", "for"),
                                 hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllDisciplines("cel", "for"),
                                 hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllDisciplines("aus", "cel", "for"),
                                 hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100887")
                 .name("Hard Case")
@@ -981,11 +1001,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100920")
                 .name("Hide the Heart")
@@ -994,15 +1014,15 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("val")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100948")
                 .name("Ignis Fatuus")
@@ -1012,11 +1032,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100957")
                 .name("Immaculate Vitae")
@@ -1026,11 +1046,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(2))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(2))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(2)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(2)))));
 
         add(cards, CardBuilder.create("100995")
                 .name("Instinctive Reaction")
@@ -1039,11 +1059,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100998")
                 .name("Internal Recursion")
@@ -1053,15 +1073,15 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("tem")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("tem")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101009")
                 .name("Iron Heart")
@@ -1071,11 +1091,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllDisciplines("pot", "pre")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("pot", "pre")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101010")
                 .name("Irregular Protocol")
@@ -1084,7 +1104,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isVampire())
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101038")
                 .name("Keep it Simple")
@@ -1093,7 +1113,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isVampire())
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101049")
                 .name("Kindred Coercion")
@@ -1103,11 +1123,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101058")
                 .name("King's Favor")
@@ -1116,7 +1136,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasClan("Guruhi")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101088")
                 .name("Legacy of Power")
@@ -1127,7 +1147,7 @@ final class StandardCardsReactions {
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyTitle(Title.INNER_CIRCLE, Title.JUSTICAR, Title.PRINCE)))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(3)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(3)))));
     }
 
     private static void registerPart3(Map<String, Card> cards) {
@@ -1138,7 +1158,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isVampire())
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101126")
                 .name("Lost in Translation")
@@ -1147,7 +1167,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isVampire())
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(2)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(2)))));
 
         add(cards, CardBuilder.create("101130")
                 .name("Loyalist")
@@ -1166,7 +1186,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasClan("Malkavian")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101195")
                 .name("Melange")
@@ -1175,11 +1195,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101201")
                 .name("Mental Maze")
@@ -1189,11 +1209,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101218")
                 .name("Ministry")
@@ -1202,7 +1222,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), isBlackHand()))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101221")
                 .name("Minor Irritation")
@@ -1210,7 +1230,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101227")
                 .name("Mistaken Identity")
@@ -1219,7 +1239,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isVampire())
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101259")
                 .name("My Enemy's Enemy")
@@ -1229,13 +1249,13 @@ final class StandardCardsReactions {
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from My Enemy's Enemy"))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), canGainIntercept())))
+                        .usable(allOf(isReadyToReact(), canGainIntercept())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach(StandardGameActions.redirectBleedToPredatorsPredatorOnAttach()))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
                         .usable(allOf(
-                                isReadyAndUnlocked(),
+                                isReadyToReact(),
                                 inActionState(ActionState.BLOCKS_DECLINED),
                                 isBleedAction(),
                                 isDirectedAtController(),
@@ -1248,7 +1268,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101275")
                 .name("Netwar")
@@ -1257,15 +1277,15 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("chi"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("dem"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102254")
                 .name("Night Terrors")
@@ -1279,14 +1299,14 @@ final class StandardCardsReactions {
                                 isVampire(),
                                 hasAllDisciplines("obf", "pre"),
                                 hasClan("Ravnos")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllSuperiorDisciplines("obf", "pre"),
                                 hasClan("Ravnos")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101309")
                 .name("Obedience")
@@ -1295,19 +1315,20 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101321")
                 .name("On the Qui Vive")
                 .type("Reaction")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .wakesSubject())
                         .assignable(isMinion())
-                        .usable(allOf(isReady(), isLocked()))));
+                        .usable(allOf(isReady(), isLocked(), not(isAwakeForCurrentAction())))));
 
         add(cards, CardBuilder.create("102256")
                 .name("One With the Land")
@@ -1317,7 +1338,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("pro"), hasClan("Tzimisce")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(
@@ -1342,19 +1363,47 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllDisciplines("pre", "ser")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("pre", "ser")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102230")
                 .name("Organized Resistance")
                 .type("Reaction")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Organized Resistance"))
                         .assignable(allOf(isVampire(), hasTitle(Title.BARON)))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                canGrantIntercept(),
+                                blockingMinionControlledByController(),
+                                (game, subject) -> game.view().currentAction()
+                                        .flatMap(ActionView::blockingMinion)
+                                        .map(blocker -> hasSect(Sect.ANARCH).test(game, blocker))
+                                        .orElse(false)))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.blockingMinionTargetValidator(true, hasSect(Sect.ANARCH))))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Organized Resistance")
+                                .requiresBlock()
+                                .onAttach((game, action, effect) -> effect.optionalId(Attributes.TARGET_MINION)
+                                        .map(game::getView)
+                                        .ifPresent(target -> target.set(Attributes.LOCKED, false))))
+                        .assignable(allOf(isVampire(), hasTitle(Title.BARON)))
+                        .usable(allOf(
+                                isReady(),
+                                (game, subject) -> subject.optionalId(Attributes.CONTROLLER)
+                                        .map(ctrlId -> controlsMinionMatching(allOf(
+                                                hasSect(Sect.ANARCH),
+                                                StandardGameActions::canMinionAttemptUnlockBlock))
+                                                .test(game, game.getView(ctrlId)))
+                                        .orElse(false)))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.unlockAndBlockTargetValidator(hasSect(Sect.ANARCH)))));
 
         add(cards, CardBuilder.create("101343")
                 .name("Pack Tactics")
@@ -1363,7 +1412,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isVampire())
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("102231")
                 .name("Party Out Of Bounds")
@@ -1372,15 +1421,15 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("obf"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("pre"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("pro"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101374")
                 .name("Patrol")
@@ -1390,7 +1439,7 @@ final class StandardCardsReactions {
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Patrol"))
                         .assignable(allOf(isMinion(), hasDiscipline("fli")))
-                        .usable(allOf(isReadyAndUnlocked(), canGainIntercept()))));
+                        .usable(allOf(isReadyToReact(), canGainIntercept()))));
 
         add(cards, CardBuilder.create("101381")
                 .name("Peacemaker")
@@ -1399,15 +1448,15 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("obe")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obe")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101406")
                 .name("Poison Pill")
@@ -1415,7 +1464,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101413")
                 .name("Political Backlash")
@@ -1423,7 +1472,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101428")
                 .name("Power of All")
@@ -1432,7 +1481,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(2)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(2)))));
 
         add(cards, CardBuilder.create("101475")
                 .name("Precognition")
@@ -1441,11 +1490,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101477")
                 .name("Predator's Communion")
@@ -1458,7 +1507,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("abo")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("abo")))
@@ -1470,7 +1519,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasTitle(Title.PRIMOGEN)))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101501")
                 .name("Protection Racket")
@@ -1486,7 +1535,7 @@ final class StandardCardsReactions {
                                                 .map(m -> isTitled().test(g, m))
                                                 .orElse(false)))
                         .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReadyAndUnlocked(), canGainIntercept()))));
+                        .usable(allOf(isReadyToReact(), canGainIntercept()))));
 
         add(cards, CardBuilder.create("101506")
                 .name("Pseudo-Blindness")
@@ -1496,11 +1545,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101516")
                 .name("Pulling Strings")
@@ -1509,11 +1558,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101521")
                 .name("Purification")
@@ -1526,7 +1575,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101531")
                 .name("Quicken Sight")
@@ -1535,11 +1584,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllDisciplines("aus", "cel")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "cel")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101547")
                 .name("Rat's Warning")
@@ -1562,7 +1611,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllDisciplines("ani", "aus")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("ani", "aus")))
@@ -1577,7 +1626,7 @@ final class StandardCardsReactions {
                                 .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
                         .assignable(allOf(isVampire(), hasDiscipline("dom")))
                         .usable(allOf(
-                                isReadyAndUnlocked(),
+                                isReadyToReact(),
                                 inActionState(ActionState.BLOCKS_DECLINED),
                                 isBleedAction(),
                                 isDirectedAtController(),
@@ -1589,7 +1638,7 @@ final class StandardCardsReactions {
                                 .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
                         .usable(allOf(
-                                isReadyAndUnlocked(),
+                                isReadyToReact(),
                                 inActionState(ActionState.BLOCKS_DECLINED),
                                 isBleedAction(),
                                 isDirectedAtController(),
@@ -1621,11 +1670,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101633")
                 .name("Rewind Time")
@@ -1635,15 +1684,15 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(2))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(2))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("tem")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(2))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(2))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("tem")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(2)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(2)))));
     }
 
     private static void registerPart4(Map<String, Card> cards) {
@@ -1657,7 +1706,7 @@ final class StandardCardsReactions {
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Rooftop Shadow"))
                         .assignable(allOf(isVampire(), hasDiscipline("cel")))
                         .usable(allOf(
-                                isReadyAndUnlocked(),
+                                isReadyToReact(),
                                 canPayBlood(1),
                                 canGainIntercept(),
                                 not(actingMinionMatches(hasDiscipline("cel")))))
@@ -1667,7 +1716,7 @@ final class StandardCardsReactions {
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Rooftop Shadow"))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
                         .usable(allOf(
-                                isReadyAndUnlocked(),
+                                isReadyToReact(),
                                 canPayBlood(1),
                                 canGainIntercept(),
                                 not(actingMinionMatches(hasSuperiorDiscipline("cel")))))
@@ -1690,14 +1739,14 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("cel"), hasSect(Sect.LAIBON)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(
                                 isVampire(),
                                 hasSuperiorDiscipline("cel"),
                                 hasSect(Sect.LAIBON)))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101691")
                 .name("Scobax")
@@ -1706,15 +1755,15 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("str")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("str")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101701")
                 .name("Scry the Hearthstone")
@@ -1723,27 +1772,33 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("vis")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("vis")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101706")
                 .name("Second Tradition: Domain")
                 .type("Reaction")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 2, "+2 intercept from Second Tradition: Domain"))
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(allOf(isReadyToReact(), canGainIntercept())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 2, "+2 intercept from Second Tradition: Domain")
+                                .requiresBlock()
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(subject -> subject.set(Attributes.LOCKED, false))))
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
-                        .usable(allOf(isReady(), isLocked()))));
+                        .usable(allOf(canPayBlood(1), StandardGameActions::canMinionAttemptUnlockBlock))
+                        .evaluate((game, av) -> StandardGameActions.paySubjectBlood(av, 1))));
 
         add(cards, CardBuilder.create("101717")
                 .name("Sense the Savage Way")
@@ -1752,7 +1807,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("ani"), hasMinCapacity(7)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(
@@ -1779,7 +1834,7 @@ final class StandardCardsReactions {
                                 isVampire(),
                                 hasAnySuperiorDiscipline("ani", "tha"),
                                 hasPath("Caine")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101730")
                 .name("Set's Call")
@@ -1788,11 +1843,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102294")
                 .name("Shadow Sentinel")
@@ -1818,7 +1873,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101758")
                 .name("Shattered Mirror")
@@ -1827,11 +1882,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101766")
                 .name("Shilmulo Deception")
@@ -1840,11 +1895,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101783")
                 .name("Sins of the Cauchemar")
@@ -1854,11 +1909,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101824")
                 .name("Sonar")
@@ -1867,11 +1922,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101837")
                 .name("Sound of a Breaking Oath")
@@ -1884,7 +1939,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "dom")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101840")
                 .name("Speak with Spirits")
@@ -1893,11 +1948,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("spi")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("spi")))
@@ -1910,11 +1965,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101864")
                 .name("Steadfastness")
@@ -1924,12 +1979,12 @@ final class StandardCardsReactions {
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Steadfastness"))
                         .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(isReadyAndUnlocked(), isDirectedAtController(), canGainIntercept())))
+                        .usable(allOf(isReadyToReact(), isDirectedAtController(), canGainIntercept())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.BLEED_AMOUNT, -1, "-1 bleed from Steadfastness"))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(allOf(isReadyAndUnlocked(), isBleedAction(), isDirectedAtController()))));
+                        .usable(allOf(isReadyToReact(), isBleedAction(), isDirectedAtController()))));
 
         add(cards, CardBuilder.create("101887")
                 .name("Strix")
@@ -1940,11 +1995,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("str")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("str")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101899")
                 .name("Summon Spirit Beast")
@@ -1962,7 +2017,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("spi")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("spi")))
@@ -1970,7 +2025,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("spi")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101906")
                 .name("Supernatural Resistance")
@@ -1983,7 +2038,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101909")
                 .name("Surprise Influence")
@@ -1991,7 +2046,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101926")
                 .name("Tainted Vitae")
@@ -2001,7 +2056,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasClan("Ministry")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(2)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(2)))));
 
         add(cards, CardBuilder.create("101929")
                 .name("Taking the Skin: Vulture")
@@ -2015,11 +2070,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("abo")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("abo")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101948")
                 .name("Telepathic Counter")
@@ -2029,12 +2084,12 @@ final class StandardCardsReactions {
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.BLEED_AMOUNT, -1, "-1 bleed from Telepathic Counter"))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), isBleedAction(), isDirectedAtController())))
+                        .usable(allOf(isReadyToReact(), isBleedAction(), isDirectedAtController())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.BLEED_AMOUNT, -2, "-2 bleed from Telepathic Counter"))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), isBleedAction(), isDirectedAtController()))));
+                        .usable(allOf(isReadyToReact(), isBleedAction(), isDirectedAtController()))));
 
         add(cards, CardBuilder.create("101949")
                 .name("Telepathic Misdirection")
@@ -2045,14 +2100,14 @@ final class StandardCardsReactions {
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Telepathic Misdirection"))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1), canGainIntercept()))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1), canGainIntercept()))
                         .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
                         .usable(allOf(
-                                isReadyAndUnlocked(),
+                                isReadyToReact(),
                                 canPayBlood(1),
                                 inActionState(ActionState.BLOCKS_DECLINED),
                                 isBleedAction(),
@@ -2067,7 +2122,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100505")
                 .name("The Deadliest Sin")
@@ -2075,7 +2130,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101233")
                 .name("The Mole")
@@ -2088,11 +2143,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("cel"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("dom"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101307")
                 .name("The Oath")
@@ -2104,7 +2159,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102216")
                 .name("The Warrens")
@@ -2122,7 +2177,7 @@ final class StandardCardsReactions {
                                                 .map(s -> isTitled().test(g, s))
                                                 .orElse(false)))
                         .assignable(allOf(isVampire(), hasClan("Nosferatu")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1), isDirectedAtController(), canGainIntercept()))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1), isDirectedAtController(), canGainIntercept()))
                         .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1))));
 
         add(cards, CardBuilder.create("101967")
@@ -2142,28 +2197,35 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("102000")
                 .name("Tourette's Voice")
                 .type("Reaction")
                 .disciplines("mel aus")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Tourette's Voice"))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(allOf(isReadyToReact(), canGainIntercept())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Tourette's Voice"))
                         .assignable(allOf(isVampire(), hasDiscipline("mel")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(allOf(isReadyToReact(), canGrantIntercept(), blockingMinionControlledByController()))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.blockingMinionTargetValidator(true)))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Tourette's Voice"))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("mel")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(allOf(isReadyToReact(), canGrantIntercept()))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.blockingMinionTargetValidator(false))));
 
         add(cards, CardBuilder.create("102014")
                 .name("Treachery")
@@ -2172,11 +2234,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102016")
                 .name("Treat the Sick Mind")
@@ -2193,7 +2255,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obe")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102284")
                 .name("Truth in Darkness")
@@ -2202,11 +2264,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("obl")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102043")
                 .name("Truth in Ink")
@@ -2216,7 +2278,7 @@ final class StandardCardsReactions {
                                 .delta(Attributes.BLEED_AMOUNT, -2, "-2 bleed from Truth in Ink"))
                         .assignable(allOf(isVampire(), isBlackHand()))
                         .usable(allOf(
-                                isReadyAndUnlocked(),
+                                isReadyToReact(),
                                 isBleedAction(),
                                 isDirectedAtController(),
                                 actingMinionMatches(allOf(isVampire(), not(isBlackHand())))))));
@@ -2229,7 +2291,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasClan("Baali")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
     }
 
     private static void registerPart5(Map<String, Card> cards) {
@@ -2245,7 +2307,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("abo")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("abo")))
@@ -2259,11 +2321,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("102098")
                 .name("Veiled Sight")
@@ -2273,11 +2335,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(2))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(2))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(2)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(2)))));
 
         add(cards, CardBuilder.create("102101")
                 .name("Vendetta")
@@ -2286,7 +2348,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasClan("Brujah antitribu")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102105")
                 .name("Venetian Conference")
@@ -2298,7 +2360,7 @@ final class StandardCardsReactions {
                                 .delta(Attributes.INTERCEPT, 2, "+2 intercept from Venetian Conference"))
                         .assignable(allOf(isVampire(), hasClan("Giovanni")))
                         .usable(allOf(
-                                isReadyAndUnlocked(),
+                                isReadyToReact(),
                                 canPayBlood(1),
                                 actingMinionMatches(allOf(isVampire(), hasSect(Sect.CAMARILLA))),
                                 canGainIntercept()))
@@ -2312,11 +2374,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllDisciplines("obf", "pre")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("obf", "pre")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("102129")
                 .name("Voice of Madness")
@@ -2326,11 +2388,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("102130")
                 .name("Voices of the Castle")
@@ -2339,23 +2401,24 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("vis")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("vis")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102137")
                 .name("Wake with Evening's Freshness")
                 .type("Reaction")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .wakesSubject())
                         .assignable(isVampire())
-                        .usable(allOf(isReady(), isLocked()))));
+                        .usable(allOf(isReady(), isLocked(), not(isAwakeForCurrentAction())))));
 
         add(cards, CardBuilder.create("102154")
                 .name("Watch Commander")
@@ -2364,7 +2427,7 @@ final class StandardCardsReactions {
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Watch Commander"))
                         .assignable(allOf(isVampire(), isBlackHand()))
-                        .usable(allOf(isReadyAndUnlocked(), isDirectedAction(), canGainIntercept()))));
+                        .usable(allOf(isReadyToReact(), isDirectedAction(), canGainIntercept()))));
 
         add(cards, CardBuilder.create("102186")
                 .name("Winged Second")
@@ -2373,7 +2436,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isMinion(), hasDiscipline("fli")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102197")
                 .name("Wrong and Crosswise")
@@ -2383,11 +2446,11 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("102379")
                 .name("Emboldened Councilor")
@@ -2395,7 +2458,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasTitle(Title.PRIMOGEN)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasTitle(Title.PRIMOGEN)))

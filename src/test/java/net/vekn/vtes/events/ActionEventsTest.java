@@ -276,15 +276,12 @@ class ActionEventsTest {
         assertThat(f.game().handleEvent()).isTrue();
         assertThat(action.state()).isEqualTo(ActionState.BLOCK_ATTEMPT);
         assertThat(action.blockingMinionId()).contains(f.bobBlocker().id());
-        assertThat(action.impulsePlayerId()).contains(f.alice().id());
-
-        // Bob cannot cease while Alice holds impulse
-        assertThatThrownBy(() -> new GameEventHandler(f.game()).handleCeaseBlock(f.game(), Events.ceaseBlock(f.bob().id())))
-                .isInstanceOf(EngineInvalidArgumentException.class);
-
-        f.game().queue().pushFirst(Events.passActionImpulse(f.alice().id()));
-        assertThat(f.game().handleEvent()).isTrue();
         assertThat(action.impulsePlayerId()).contains(f.bob().id());
+
+        // Alice cannot declareBlocked while Bob holds impulse
+        assertThatThrownBy(() -> new GameEventHandler(f.game()).handleDeclareBlocked(
+                f.game(), Events.declareBlocked(f.alice().id())))
+                .isInstanceOf(EngineInvalidArgumentException.class);
 
         f.game().queue().pushFirst(Events.ceaseBlock(f.bob().id()));
         assertThat(f.game().handleEvent()).isTrue();
@@ -379,6 +376,7 @@ class ActionEventsTest {
 
         f.game().queue().push(Events.passActionImpulse(f.alice().id()));
         f.game().queue().push(Events.declareBlock(f.bob().id(), f.bobBlocker().id()));
+        f.game().queue().push(Events.passActionImpulse(f.bob().id()));
         f.game().queue().push(Events.declareBlocked(f.alice().id()));
 
         while (f.game().handleEvent()) {

@@ -16,6 +16,7 @@ import net.vekn.vtes.effects.ActionEffectDefinitionsRepository;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionState;
@@ -605,5 +606,237 @@ class CardRequirementsTest {
         action.set(Attributes.TARGET_PLAYER, (String) null);
         action.set(Attributes.TARGET_MINION, allyView.id());
         assertThat(CardRequirements.isDirectedAtController().test(g, player2)).isTrue();
+    }
+
+    @Test
+    void shouldCheckWakeCrossTableBlockGrantInterceptAndUnlockValidators() {
+        Card annekeCard = CardBuilder.create("200106")
+                .name("Anneke (G1)")
+                .type("Vampire")
+                .clan("Toreador")
+                .capacity(10)
+                .group(1)
+                .sect(Sect.CAMARILLA)
+                .title(Title.JUSTICAR)
+                .disciplines("dom AUS CEL PRE")
+                .allowsCrossTableBlock((g, action, minion) ->
+                        !minion.optionalId(Attributes.CONTROLLER).map(action.actingPlayerId()::equals).orElse(true)
+                                && action.actingMinion()
+                                        .map(actor -> CardRequirements.isVampire().test(g, actor))
+                                        .orElse(false))
+                .build();
+        Card normalThirdCard = CardBuilder.create("v_normal3")
+                .name("Normal Third")
+                .type("Vampire")
+                .clan("Nosferatu")
+                .capacity(4)
+                .disciplines("obf")
+                .build();
+
+        ActionDefinition bleedActionDef = ActionDefinition.builder("mp_bleed").bleed().build();
+        ActionEffectDefinition wakeDef = ActionEffectDefinition.reaction("mp_wake")
+                .wakesSubject()
+                .build();
+        ActionEffectDefinition interceptDef = ActionEffectDefinition.reaction("mp_intercept")
+                .delta(Attributes.INTERCEPT, 1, "+1 intercept")
+                .build();
+
+        Environment mpEnv = Environment.builder()
+                .cards(new CardsRepository(Map.of(
+                        caineVampire.card().id(), caineVampire.card(),
+                        camarillaPrince.card().id(), camarillaPrince.card(),
+                        imbuedView.card().id(), imbuedView.card(),
+                        allyView.card().id(), allyView.card(),
+                        annekeCard.id(), annekeCard,
+                        normalThirdCard.id(), normalThirdCard)))
+                .views(Views.instance())
+                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(
+                        GameActionDefinitionBuilder.create("mp_bleed").action(bleedActionDef).build(),
+                        GameActionDefinitionBuilder.create("mp_wake").reaction(wakeDef).build(),
+                        GameActionDefinitionBuilder.create("mp_intercept").reaction(interceptDef).build())))
+                .actionDefinitions(new ActionDefinitionsRepository(List.of(bleedActionDef)))
+                .actionEffectDefinitions(new ActionEffectDefinitionsRepository(List.of(wakeDef, interceptDef)))
+                .build();
+
+        Entity p3Entity = EntityUtils.player("Charles", game.id());
+        Entity p3AnnekeUnlockedE = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, p3Entity.id())
+                .attribute(Attributes.CONTROLLER, p3Entity.id())
+                .attribute(Attributes.CARD_ID, "200106")
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.BLOOD, 5)
+                .attribute(Attributes.LOCKED, false)
+                .build();
+        Entity p3NormalLockedE = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, p3Entity.id())
+                .attribute(Attributes.CONTROLLER, p3Entity.id())
+                .attribute(Attributes.CARD_ID, "v_normal3")
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.BLOOD, 4)
+                .attribute(Attributes.LOCKED, true)
+                .build();
+
+        List<Entity> allEntities = new java.util.ArrayList<>(game.entities().stream().toList());
+        allEntities.add(p3Entity);
+        allEntities.add(p3AnnekeUnlockedE);
+        allEntities.add(p3NormalLockedE);
+
+        Game g = new Game.Builder()
+                .environment(mpEnv)
+                .id(game.id())
+                .entities(allEntities)
+                .build();
+        g.reconcile();
+        g.view().setActivePlayer(player1.id());
+        g.view().setPhase(Phase.MINION);
+        g.view().setWindow(GameWindow.ACTION_DECLARATION);
+
+        View actor = g.getView(caineVampire.id());
+        View bobUnlocked = g.getView(allyView.id());
+        View bobLocked = g.getView(imbuedView.id());
+        bobLocked.set(Attributes.LOCKED, true);
+        View charlesAnneke = g.getView(p3AnnekeUnlockedE.id());
+        View charlesNormalLocked = g.getView(p3NormalLockedE.id());
+
+        ActionView action = ActionView.builder(g)
+                .actionDefinitionId("mp_bleed")
+                .actingMinionId(actor.id())
+                .actingPlayerId(player1.id())
+                .actionKind(ActionKind.BLEED)
+                .directed(true)
+                .blockingOrder(List.of(player2.id()))
+                .argument(Attributes.TARGET_PLAYER, player2.id())
+                .build();
+        g.view().set(Attributes.CURRENT_ACTION, action.id());
+        action.set(Attributes.CURRENT_BLOCKING_PLAYER, player2.id());
+        action.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+        action.set(Attributes.IMPULSE_PLAYER, player1.id());
+
+        // isActingPlayer, isReadyToReact, isAwakeForCurrentAction
+        assertThat(CardRequirements.isActingPlayer().test(g, actor)).isTrue();
+        assertThat(CardRequirements.isActingPlayer().test(g, player1)).isTrue();
+        assertThat(CardRequirements.isActingPlayer().test(g, bobUnlocked)).isFalse();
+
+        assertThat(CardRequirements.isReadyToReact().test(g, bobUnlocked)).isTrue();
+        assertThat(CardRequirements.isReadyToReact().test(g, bobLocked)).isFalse();
+        assertThat(CardRequirements.isAwakeForCurrentAction().test(g, bobLocked)).isFalse();
+
+        // Tier 1: normal blocker Bob passes -> holds impulse; Charles cannot declare block or cross-table block in Tier 1
+        action.passImpulse(player1.id());
+        assertThat(CardRequirements.canDeclareBlock().test(g, bobUnlocked)).isTrue();
+        assertThat(StandardGameActions.canMinionAttemptUnlockBlock(g, bobLocked)).isTrue();
+        assertThat(StandardGameActions.canMinionAttemptUnlockBlock(g, bobUnlocked)).isFalse(); // not locked
+        assertThat(CardRequirements.canDeclareCrossTableBlock().test(g, bobUnlocked)).isFalse();
+        assertThat(CardRequirements.canDeclareCrossTableBlock().test(g, charlesAnneke)).isFalse();
+
+        // Wake bobLocked via attached wake effect -> becomes readyToReact and eligible for canDeclareBlock in Tier 1
+        ActionEffectView.builder(g)
+                .actionId(action.id())
+                .actionEffectDefinitionId("mp_wake")
+                .effectKind(GameActionType.REACTION)
+                .subjectId(bobLocked.id())
+                .effectPlayerId(player2.id())
+                .index(action.nextEffectSequence())
+                .build();
+        assertThat(CardRequirements.isAwakeForCurrentAction().test(g, bobLocked)).isTrue();
+        assertThat(CardRequirements.isReadyToReact().test(g, bobLocked)).isTrue();
+        assertThat(CardRequirements.canDeclareBlock().test(g, bobLocked)).isTrue();
+
+        // Enter BLOCK_ATTEMPT with bobUnlocked -> test canGrantIntercept, blockingMinionControlledByController, and target validators
+        action.declareBlock(player2.id(), bobUnlocked.id());
+        action.set(Attributes.STEALTH, 1);
+        assertThat(CardRequirements.canGrantIntercept().test(g, bobLocked)).isTrue();
+        assertThat(CardRequirements.canGrantIntercept().test(g, charlesNormalLocked)).isFalse(); // Charles lacks impulse
+        assertThat(CardRequirements.blockingMinionControlledByController().test(g, bobLocked)).isTrue();
+        assertThat(CardRequirements.blockingMinionControlledByController().test(g, charlesAnneke)).isFalse();
+
+        GameActionView bobReactGa = GameActionView.builder(g)
+                .ownerId(player2.id())
+                .controllerId(player2.id())
+                .gameActionId("mp_intercept")
+                .attribute(Attributes.SUBJECT, bobLocked.id())
+                .build();
+        GameActionView charlesReactGa = GameActionView.builder(g)
+                .ownerId(p3Entity.id())
+                .controllerId(p3Entity.id())
+                .gameActionId("mp_intercept")
+                .attribute(Attributes.SUBJECT, charlesNormalLocked.id())
+                .build();
+        assertThat(StandardGameActions.blockingMinionTargetValidator(true)
+                .test(bobReactGa, bobUnlocked.id().toString())).isTrue();
+        assertThat(StandardGameActions.blockingMinionTargetValidator(true)
+                .test(charlesReactGa, bobUnlocked.id().toString())).isFalse();
+        assertThat(StandardGameActions.blockingMinionTargetValidator(false)
+                .test(charlesReactGa, bobUnlocked.id().toString())).isTrue();
+        assertThat(StandardGameActions.blockingMinionTargetValidator(false)
+                .test(charlesReactGa, actor.id().toString())).isFalse();
+        g.view().set(Attributes.GAME_ACTION, (UUID) null);
+
+        // Hand impulse to Charles during BLOCK_ATTEMPT -> non-involved player may grant intercept
+        action.passImpulse(player2.id()); // -> Alice
+        action.passImpulse(player1.id()); // -> Charles
+        assertThat(CardRequirements.canGrantIntercept().test(g, charlesAnneke)).isTrue();
+        assertThat(CardRequirements.canGrantIntercept().test(g, actor)).isFalse();
+
+        // Charles passes -> 3rd consecutive pass fails block attempt & returns impulse to Alice; Alice passes -> Bob declines -> Tier-2 cross-table opens (Charles remains, Bob declined)
+        action.passImpulse(p3Entity.id());
+        assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
+        assertThat(action.impulsePlayerId()).contains(player1.id());
+        action.passImpulse(player1.id());
+        assertThat(action.impulsePlayerId()).contains(player2.id());
+        action.declineBlocks(player2.id());
+        assertThat(action.isCrossTableBlockWindowOpen()).isTrue();
+        assertThat(action.hasDeclinedBlocks(player2.id())).isTrue();
+
+        // Advance impulse in Tier 2: Alice -> Bob -> Charles
+        action.passImpulse(player1.id());
+        assertThat(CardRequirements.canDeclareCrossTableBlock().test(g, bobUnlocked)).isFalse(); // Bob is normal & declined
+        action.passImpulse(player2.id());
+        assertThat(action.impulsePlayerId()).contains(p3Entity.id());
+
+        // Charles holds impulse in Tier 2:
+        assertThat(CardRequirements.canDeclareBlock().test(g, charlesAnneke)).isTrue(); // passive cross-table
+        assertThat(CardRequirements.canDeclareCrossTableBlock().test(g, charlesAnneke)).isTrue();
+        assertThat(CardRequirements.canDeclareBlock().test(g, charlesNormalLocked)).isFalse();
+        assertThat(CardRequirements.canDeclareCrossTableBlock().test(g, charlesNormalLocked)).isFalse(); // locked without wake
+        assertThat(StandardGameActions.canMinionAttemptUnlockBlock(g, charlesNormalLocked)).isFalse();
+
+        // Wake charlesNormalLocked -> cross-table card reaction allowed, passive normal declareBlock still false
+        ActionEffectView.builder(g)
+                .actionId(action.id())
+                .actionEffectDefinitionId("mp_wake")
+                .effectKind(GameActionType.REACTION)
+                .subjectId(charlesNormalLocked.id())
+                .effectPlayerId(p3Entity.id())
+                .index(action.nextEffectSequence())
+                .build();
+        assertThat(CardRequirements.canDeclareCrossTableBlock().test(g, charlesNormalLocked)).isTrue();
+        assertThat(CardRequirements.canDeclareBlock().test(g, charlesNormalLocked)).isFalse();
+
+        // Lock charlesAnneke -> passive unlock-and-block validator accepts Anneke in Tier 2 and rejects non-passive minion
+        charlesAnneke.set(Attributes.LOCKED, true);
+        GameActionView unlockGa = GameActionView.builder(g)
+                .ownerId(p3Entity.id())
+                .controllerId(p3Entity.id())
+                .gameActionId("mp_wake")
+                .build();
+        assertThat(StandardGameActions.unlockAndBlockTargetValidator(CardRequirements.isVampire())
+                .test(unlockGa, charlesAnneke.id().toString())).isTrue();
+        assertThat(StandardGameActions.unlockAndBlockTargetValidator(CardRequirements.isVampire())
+                .test(unlockGa, charlesNormalLocked.id().toString())).isFalse();
+        g.view().set(Attributes.GAME_ACTION, (UUID) null);
+
+        // Alice (acting player) never passes cross-table checks
+        action.set(Attributes.IMPULSE_PLAYER, player1.id());
+        assertThat(CardRequirements.canDeclareCrossTableBlock().test(g, actor)).isFalse();
+
+        // Once Charles declines, Charles cannot use cross-table block even if impulse were set back
+        action.set(Attributes.IMPULSE_PLAYER, p3Entity.id());
+        action.declineBlocks(p3Entity.id());
+        assertThat(action.hasDeclinedBlocks(p3Entity.id())).isTrue();
+        action.set(Attributes.IMPULSE_PLAYER, p3Entity.id());
+        assertThat(CardRequirements.canDeclareCrossTableBlock().test(g, charlesAnneke)).isFalse();
     }
 }

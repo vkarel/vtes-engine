@@ -133,6 +133,8 @@ public interface Attributes {
     String ATTEMPTED_BLOCKERS = "attemptedBlockers";
     /** Attribute key for comma-separated Methuselah UUIDs eligible to attempt blocks in order. */
     String BLOCKING_ORDER = "blockingOrder";
+    /** Attribute key for comma-separated Methuselah UUIDs that have permanently declined to block in the current blocking cycle. */
+    String DECLINED_BLOCK_PLAYERS = "declinedBlockPlayers";
     /** Attribute key for the Methuselah UUID currently invited to block or respond. */
     String CURRENT_BLOCKING_PLAYER = "currentBlockingPlayer";
     /** Attribute key for the Methuselah UUID currently holding action impulse. */

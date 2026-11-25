@@ -14,6 +14,8 @@ import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.DisciplineHelper;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
@@ -754,6 +756,125 @@ public final class StandardGameActions {
             return;
         }
         action.actingMinion().ifPresent(minion -> payBlood(minion, amount));
+    }
+
+    /**
+     * Returns an argument validator requiring a non-blank UUID matching the currently
+     * declared blocking minion on the active {@link ActionView}, optionally restricted
+     * to minions controlled by the reacting player.
+     *
+     * @param ownControlOnly {@code true} to require the blocking minion to be controlled by
+     *                       the reacting player
+     * @return action-aware blocking minion target validation predicate
+     */
+    public static BiPredicate<GameActionView, String> blockingMinionTargetValidator(boolean ownControlOnly) {
+        return blockingMinionTargetValidator(ownControlOnly, (game, target) -> true);
+    }
+
+    /**
+     * Returns an argument validator requiring a non-blank UUID matching the currently
+     * declared blocking minion on the active {@link ActionView}, optionally restricted
+     * to minions controlled by the reacting player and satisfying {@code requirement}.
+     *
+     * @param ownControlOnly {@code true} to require the blocking minion to be controlled by
+     *                       the reacting player
+     * @param requirement    additional requirement predicate tested against the blocking
+     *                       minion, must not be null
+     * @return action-aware blocking minion target validation predicate
+     */
+    public static BiPredicate<GameActionView, String> blockingMinionTargetValidator(
+            boolean ownControlOnly,
+            BiPredicate<Game, View> requirement) {
+        Objects.requireNonNull(requirement, "requirement is null");
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            try {
+                UUID targetId = UUID.fromString(valueStr.trim());
+                Game game = actionView.game();
+                Optional<UUID> activeBlockerId = game.view().currentAction()
+                        .flatMap(ActionView::blockingMinionId);
+                if (!Optional.of(targetId).equals(activeBlockerId)) {
+                    return false;
+                }
+                View target = game.getView(targetId);
+                if (ownControlOnly && !target.optionalId(Attributes.CONTROLLER)
+                        .map(actionView.controllerId()::equals)
+                        .orElse(false)) {
+                    return false;
+                }
+                return requirement.test(game, target);
+            } catch (IllegalArgumentException | EngineNoSuchElementException e) {
+                return false;
+            }
+        };
+    }
+
+    /**
+     * Tests whether {@code candidate} is a locked, ready minion eligible to unlock and
+     * attempt a normal (or passive cross-table) block against the active
+     * {@link ActionView} right now.
+     *
+     * @param game      the game instance
+     * @param candidate the locked candidate blocking minion view
+     * @return {@code true} if {@code candidate} may unlock and attempt to block
+     */
+    public static boolean canMinionAttemptUnlockBlock(Game game, View candidate) {
+        if (game == null || candidate == null
+                || !isMinion().test(game, candidate)
+                || !isReady().test(game, candidate)
+                || !CardRequirements.isLocked().test(game, candidate)) {
+            return false;
+        }
+        ActionView action = game.view().currentAction().orElse(null);
+        if (action == null
+                || action.state() != ActionState.SELECT_BLOCKERS
+                || action.blockingMinionId().isPresent()) {
+            return false;
+        }
+        UUID controllerId = candidate.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (controllerId == null
+                || !Optional.of(controllerId).equals(action.impulsePlayerId())
+                || controllerId.equals(action.actingPlayerId())
+                || action.hasDeclinedBlocks(controllerId)
+                || action.hasAttemptedBlock(candidate.id())
+                || action.isBlockingForbidden(candidate)) {
+            return false;
+        }
+        return Optional.of(controllerId).equals(action.currentBlockingPlayerId())
+                || (action.isCrossTableBlockWindowOpen() && action.allowsPassiveCrossTableBlock(candidate));
+    }
+
+    /**
+     * Returns an argument validator requiring a non-blank UUID referencing a locked minion
+     * controlled by the reacting player that can unlock and attempt to block right now and
+     * satisfies {@code minionRequirement}.
+     *
+     * @param minionRequirement additional requirement tested against the target minion,
+     *                          must not be null
+     * @return action-aware unlock-and-block target validation predicate
+     */
+    public static BiPredicate<GameActionView, String> unlockAndBlockTargetValidator(
+            BiPredicate<Game, View> minionRequirement) {
+        Objects.requireNonNull(minionRequirement, "minionRequirement is null");
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            try {
+                UUID targetId = UUID.fromString(valueStr.trim());
+                Game game = actionView.game();
+                View target = game.getView(targetId);
+                return target.optionalId(Attributes.CONTROLLER)
+                        .map(actionView.controllerId()::equals)
+                        .orElse(false)
+                        && canMinionAttemptUnlockBlock(game, target)
+                        && minionRequirement.test(game, target);
+            } catch (IllegalArgumentException | EngineNoSuchElementException e) {
+                return false;
+            }
+        };
     }
 
     /**

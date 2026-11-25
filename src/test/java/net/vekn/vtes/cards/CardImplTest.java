@@ -2,8 +2,12 @@ package net.vekn.vtes.cards;
 
 import java.lang.reflect.Method;
 import java.util.Map;
+import java.util.UUID;
 
+import net.vekn.vtes.Environment;
+import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionDefinitionsRepository;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
@@ -11,11 +15,19 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.DisciplineLevel;
+import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.utils.EntityUtils;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.Views;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CardImplTest {
 
@@ -238,6 +250,84 @@ class CardImplTest {
                     assertThat(ed.isLimitedBleed()).isTrue();
                     assertThat(ed.attributeEffects()).hasSize(1);
                 });
+    }
+
+    @Test
+    void shouldEvaluatePassiveCrossTableBlockPredicatesAndDefaults() {
+        Card plainCard = CardBuilder.create("900200")
+                .name("Plain Vampire")
+                .type("Vampire")
+                .build();
+        assertThat(plainCard.crossTableBlockPredicates()).isEmpty();
+        assertThat(plainCard.allowsCrossTableBlock(null, null, null)).isFalse();
+
+        assertThatThrownBy(() -> CardBuilder.create("900201").allowsCrossTableBlock(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("CrossTableBlockPredicate is null");
+
+        Card crossBlocker = CardBuilder.create("900202")
+                .name("Cross Blocker")
+                .type("Vampire")
+                .allowsCrossTableBlock((game, action, candidate) -> action.actingMinion()
+                        .map(actor -> actor.optionalCard().map(Card::isVampire).orElse(false)
+                                && !actor.controllerId().equals(candidate.controllerId()))
+                        .orElse(false))
+                .build();
+        Card allyCard = CardBuilder.create("900203")
+                .name("Test Ally")
+                .type("Ally")
+                .build();
+        assertThat(crossBlocker.crossTableBlockPredicates()).hasSize(1);
+
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity aliceE = EntityUtils.player("Alice", gameId);
+        Entity bobE = EntityUtils.player("Bob", gameId);
+        Entity vampireActorE = EntityUtils.card("900200", Region.READY, aliceE.id());
+        Entity allyActorE = EntityUtils.card("900203", Region.READY, aliceE.id());
+        Entity bobBlockerE = EntityUtils.card("900202", Region.READY, bobE.id());
+        Entity aliceCrossBlockerE = EntityUtils.card("900202", Region.READY, aliceE.id());
+
+        Environment env = Environment.builder()
+                .cards(new CardsRepository(Map.of(
+                        plainCard.id(), plainCard,
+                        crossBlocker.id(), crossBlocker,
+                        allyCard.id(), allyCard)))
+                .views(Views.instance())
+                .actionDefinitions(new ActionDefinitionsRepository(java.util.List.of(
+                        ActionDefinition.builder(StandardGameActions.BLEED).bleed().build())))
+                .build();
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(aliceE)
+                .entity(bobE)
+                .entity(vampireActorE)
+                .entity(allyActorE)
+                .entity(bobBlockerE)
+                .entity(aliceCrossBlockerE)
+                .build();
+
+        ActionView vampireBleed = ActionView.builder(game)
+                .actionDefinitionId(StandardGameActions.BLEED)
+                .actingMinionId(vampireActorE.id())
+                .actingPlayerId(aliceE.id())
+                .actionKind(ActionKind.BLEED)
+                .build();
+        ActionView allyBleed = ActionView.builder(game)
+                .actionDefinitionId(StandardGameActions.BLEED)
+                .actingMinionId(allyActorE.id())
+                .actingPlayerId(aliceE.id())
+                .actionKind(ActionKind.BLEED)
+                .build();
+
+        View bobBlocker = game.getView(bobBlockerE.id());
+        View aliceCrossBlocker = game.getView(aliceCrossBlockerE.id());
+
+        assertThat(crossBlocker.allowsCrossTableBlock(game, vampireBleed, bobBlocker)).isTrue();
+        assertThat(crossBlocker.allowsCrossTableBlock(game, allyBleed, bobBlocker)).isFalse();
+        assertThat(crossBlocker.allowsCrossTableBlock(game, vampireBleed, aliceCrossBlocker)).isFalse();
     }
 
     @SuppressWarnings("unchecked")

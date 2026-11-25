@@ -75,12 +75,33 @@ public interface ActionEffectDefinition {
     }
 
     /**
-     * Returns {@code true} if this modifier is a {@code (limited)} bleed-increasing modifier
+     * Returns {@code true} if this modifier is a {@code (limited)} bleed-increasing card
      * (at most one such modifier may be played during a single action).
      *
      * @return {@code true} if subject to the limited bleed restriction
      */
     default boolean isLimitedBleed() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this reaction wakes its subject minion so it may play reactions
+     * and attempt to block as though unlocked until the end of the action while remaining
+     * physically locked.
+     *
+     * @return {@code true} if attaching this effect wakes the subject minion for the action
+     */
+    default boolean wakesSubject() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this reaction ignores the normal prey, predator, or target
+     * restrictions for blocking actions.
+     *
+     * @return {@code true} if this effect permits cross-table blocking outside normal targets
+     */
+    default boolean ignoresBlockingRestrictions() {
         return false;
     }
 
@@ -168,6 +189,8 @@ public interface ActionEffectDefinition {
         private final List<ActionResolutionEffect> resolutionEffects = new ArrayList<>();
         private boolean requiresBlockDeclaration;
         private boolean limitedBleed;
+        private boolean wakesSubject;
+        private boolean ignoresBlockingRestrictions;
         private ActionEffectConsumer onAttachEffect;
 
         private Builder() {
@@ -430,6 +453,50 @@ public interface ActionEffectDefinition {
         }
 
         /**
+         * Marks this reaction as waking its subject minion so it may play reactions and attempt
+         * to block as though unlocked until the end of the action.
+         *
+         * @return this builder
+         */
+        public Builder wakesSubject() {
+            return wakesSubject(true);
+        }
+
+        /**
+         * Configures whether attaching this reaction wakes its subject minion for the duration
+         * of the action.
+         *
+         * @param wakesSubject {@code true} to allow the subject minion to react and block as though unlocked
+         * @return this builder
+         */
+        public Builder wakesSubject(boolean wakesSubject) {
+            this.wakesSubject = wakesSubject;
+            return this;
+        }
+
+        /**
+         * Marks this reaction as ignoring normal prey, predator, or target restrictions for
+         * blocking actions.
+         *
+         * @return this builder
+         */
+        public Builder ignoresBlockingRestrictions() {
+            return ignoresBlockingRestrictions(true);
+        }
+
+        /**
+         * Configures whether this reaction ignores normal prey, predator, or target
+         * restrictions for blocking actions.
+         *
+         * @param ignoresBlockingRestrictions {@code true} to bypass normal blocking restrictions
+         * @return this builder
+         */
+        public Builder ignoresBlockingRestrictions(boolean ignoresBlockingRestrictions) {
+            this.ignoresBlockingRestrictions = ignoresBlockingRestrictions;
+            return this;
+        }
+
+        /**
          * Configures an immediate callback invoked when an {@link ActionEffectView} backed by
          * this definition attaches to an active {@link ActionView}.
          *
@@ -461,6 +528,8 @@ public interface ActionEffectDefinition {
             final List<ActionResolutionEffect> resEffects = List.copyOf(this.resolutionEffects);
             final boolean forceBlock = this.requiresBlockDeclaration;
             final boolean isLimitedBleedMod = this.limitedBleed;
+            final boolean isWakingSubject = this.wakesSubject;
+            final boolean ignoresRestrictions = this.ignoresBlockingRestrictions;
             final ActionEffectConsumer attachConsumer = this.onAttachEffect;
 
             return new ActionEffectDefinition() {
@@ -497,6 +566,16 @@ public interface ActionEffectDefinition {
                 @Override
                 public boolean isLimitedBleed() {
                     return isLimitedBleedMod;
+                }
+
+                @Override
+                public boolean wakesSubject() {
+                    return isWakingSubject;
+                }
+
+                @Override
+                public boolean ignoresBlockingRestrictions() {
+                    return ignoresRestrictions;
                 }
 
                 @Override

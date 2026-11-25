@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,7 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
@@ -229,27 +231,32 @@ class StandardCardsActionsTest {
         return t.game().view().currentAction().orElseThrow();
     }
 
+    private static void passImpulseForCurrentHolder(Game game, Table t) {
+        UUID impulse = game.view().currentAction()
+                .flatMap(ActionView::impulsePlayerId)
+                .orElseThrow();
+        UUID extId = impulse.equals(t.alice().id()) ? t.aliceExt()
+                : impulse.equals(t.bob().id()) ? t.bobExt() : t.charlesExt();
+        game.input().receive(extId, PassActionImpulse.builder()
+                .gameId(game.id()).playerId(impulse).build());
+        drainQueue(game);
+    }
+
     private static void resolveUnblockedSingleDefender(Table t, PlayerView defender, UUID defenderExt) {
-        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
-                .gameId(t.game().id())
-                .playerId(t.alice().id())
-                .build());
-        drainQueue(t.game());
-        t.game().input().receive(defenderExt, DeclineBlocks.builder()
-                .gameId(t.game().id())
-                .playerId(defender.id())
-                .build());
-        drainQueue(t.game());
-        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
-                .gameId(t.game().id())
-                .playerId(t.alice().id())
-                .build());
-        drainQueue(t.game());
-        t.game().input().receive(defenderExt, PassActionImpulse.builder()
-                .gameId(t.game().id())
-                .playerId(defender.id())
-                .build());
-        drainQueue(t.game());
+        while (t.game().view().currentAction().isPresent()) {
+            ActionView action = t.game().view().currentAction().orElseThrow();
+            if (action.state() == ActionState.SELECT_BLOCKERS
+                    && Optional.of(defender.id()).equals(action.currentBlockingPlayerId())
+                    && Optional.of(defender.id()).equals(action.impulsePlayerId())) {
+                t.game().input().receive(defenderExt, DeclineBlocks.builder()
+                        .gameId(t.game().id())
+                        .playerId(defender.id())
+                        .build());
+                drainQueue(t.game());
+            } else {
+                passImpulseForCurrentHolder(t.game(), t);
+            }
+        }
     }
 
     private static void enterBlocksDeclinedBobImpulse(Table t) {
@@ -263,6 +270,11 @@ class StandardCardsActionsTest {
                 .playerId(t.bob().id())
                 .build());
         drainQueue(t.game());
+        while (t.game().view().currentAction()
+                .map(a -> a.state() == ActionState.SELECT_BLOCKERS)
+                .orElse(false)) {
+            passImpulseForCurrentHolder(t.game(), t);
+        }
         t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
                 .gameId(t.game().id())
                 .playerId(t.alice().id())
@@ -292,6 +304,11 @@ class StandardCardsActionsTest {
                 .gameId(t.game().id())
                 .playerId(t.bob().id())
                 .minionId(blocker.id())
+                .build());
+        drainQueue(t.game());
+        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
+                .gameId(t.game().id())
+                .playerId(t.bob().id())
                 .build());
         drainQueue(t.game());
         t.game().input().receive(t.aliceExt(), DeclareBlocked.builder()
@@ -459,12 +476,9 @@ class StandardCardsActionsTest {
         enterBlocksDeclinedBobImpulse(t);
         playBobReactionNoArgs(t, abaddon, "101948_2", counter1);
         assertThat(a1.bleedAmount()).isZero();
-        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.bob().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.alice().id()).build());
-        drainQueue(t.game());
+        while (t.game().view().currentAction().isPresent()) {
+            passImpulseForCurrentHolder(t.game(), t);
+        }
         assertThat(t.bob().pool()).isEqualTo(20);
         assertThat(t.alice().pool()).isEqualTo(20); // No 1 pool gained on 0 bleed
 
@@ -473,12 +487,9 @@ class StandardCardsActionsTest {
         enterBlocksDeclinedBobImpulse(t);
         playBobReactionNoArgs(t, abaddon, "101948_2", counter2);
         assertThat(a2.bleedAmount()).isZero();
-        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.bob().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.alice().id()).build());
-        drainQueue(t.game());
+        while (t.game().view().currentAction().isPresent()) {
+            passImpulseForCurrentHolder(t.game(), t);
+        }
         assertThat(t.bob().pool()).isEqualTo(20);
         assertThat(t.alice().pool()).isEqualTo(20);
 
@@ -488,12 +499,9 @@ class StandardCardsActionsTest {
         enterBlocksDeclinedBobImpulse(t);
         playBobReactionNoArgs(t, abaddon, "101948_2", counter3);
         assertThat(a3.bleedAmount()).isZero();
-        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.bob().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.alice().id()).build());
-        drainQueue(t.game());
+        while (t.game().view().currentAction().isPresent()) {
+            passImpulseForCurrentHolder(t.game(), t);
+        }
         assertThat(t.bob().pool()).isEqualTo(20);
         assertThat(madison.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(6);
 
@@ -517,12 +525,9 @@ class StandardCardsActionsTest {
         playBobReactionNoArgs(t, abaddon, "101948_2", counter4);
         playBobReactionNoArgs(t, abaddon, "100132", bannerCard);
         assertThat(t.game().view().currentAction().orElseThrow().bleedAmount()).isZero();
-        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.bob().id()).build());
-        drainQueue(t.game());
-        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(t.alice().id()).build());
-        drainQueue(t.game());
+        while (t.game().view().currentAction().isPresent()) {
+            passImpulseForCurrentHolder(t.game(), t);
+        }
         assertThat(t.bob().pool()).isEqualTo(20);
         assertThat(madison.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(5);
         assertThat(aliceUnc.optionalInteger(Attributes.BLOOD, 0)).isZero();
@@ -843,23 +848,12 @@ class StandardCardsActionsTest {
 
         restored.input().receive(t.aliceExt(), PassActionImpulse.builder()
                 .gameId(restored.id()).playerId(t.alice().id()).build());
-        while (restored.handleEvent()) {
-            // drain
-        }
+        drainQueue(restored);
         restored.input().receive(t.bobExt(), DeclineBlocks.builder()
                 .gameId(restored.id()).playerId(t.bob().id()).build());
-        while (restored.handleEvent()) {
-            // drain
-        }
-        restored.input().receive(t.aliceExt(), PassActionImpulse.builder()
-                .gameId(restored.id()).playerId(t.alice().id()).build());
-        while (restored.handleEvent()) {
-            // drain
-        }
-        restored.input().receive(t.bobExt(), PassActionImpulse.builder()
-                .gameId(restored.id()).playerId(t.bob().id()).build());
-        while (restored.handleEvent()) {
-            // drain
+        drainQueue(restored);
+        while (restored.view().currentAction().isPresent()) {
+            passImpulseForCurrentHolder(restored, t);
         }
 
         assertThat(restored.getView(t.bob().id(), PlayerView.class).pool()).isEqualTo(17);

@@ -53,7 +53,7 @@ final class StandardCardsActionModifiers {
                                 isVampire(),
                                 hasAllDisciplines("pot", "pre"),
                                 hasPath("Power and the Inner Voice")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
                         .assignable(allOf(
@@ -67,7 +67,7 @@ final class StandardCardsActionModifiers {
                                 isVampire(),
                                 hasAllSuperiorDisciplines("pot", "pre"),
                                 hasPath("Power and the Inner Voice")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100016")
                 .name("Acheron Vortex")
@@ -179,7 +179,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus"), hasSect(Sect.LAIBON)))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
                         .assignable(allOf(
@@ -234,11 +234,11 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("myt")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("myt")))
@@ -337,7 +337,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
@@ -1263,7 +1263,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102224")
                 .name("Form of the Cobra")
@@ -1356,7 +1356,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("obe")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obe")))
@@ -1444,7 +1444,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("tem")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("tem")))
@@ -1452,7 +1452,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("tem")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100899")
                 .name("Hay Ride")
@@ -1547,7 +1547,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100936")
                 .name("Horrific Countenance")
@@ -1712,7 +1712,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), isInfernal()))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101075")
                 .name("Lay Low")
@@ -1797,7 +1797,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
                         .assignable(allOf(isVampire(), hasDiscipline("mel")))
@@ -1805,7 +1805,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("mel")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("mel")))
@@ -1813,7 +1813,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("mel")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102331")
                 .name("Magnetic Authority")
@@ -2045,7 +2045,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101234")
                 .name("Mole's Tunneling")
@@ -2106,7 +2106,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101276")
                 .name("Neutral Guard")
@@ -2253,7 +2253,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasClan("Lasombra")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("101332")
                 .name("Osebo Kholo")
@@ -2545,11 +2545,11 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("tem")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
                         .assignable(allOf(isVampire(), hasAllDisciplines("aus", "tem")))
@@ -2557,7 +2557,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllDisciplines("aus", "tem")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "tem")))
@@ -2570,7 +2570,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllDisciplines("aus", "dem")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "dem")))
@@ -2760,7 +2760,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllDisciplines("cel", "pre")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("cel", "pre")))
@@ -2768,7 +2768,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("cel", "pre")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101692")
                 .name("Scorn of Adonis")
@@ -2837,11 +2837,11 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("dai")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dai")))
@@ -3109,7 +3109,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101854")
                 .name("Spoils of War")
@@ -3406,7 +3406,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("100849")
                 .name("The Grandest Trick")
@@ -3523,7 +3523,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
@@ -3531,7 +3531,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("102011")
                 .name("Transfusion")
@@ -3661,7 +3661,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasClan("Brujah antitribu")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102073")
                 .name("Unholy Radiance")
@@ -3758,7 +3758,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
@@ -3766,7 +3766,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyToReact())));
 
         add(cards, CardBuilder.create("102104")
                 .name("Venenation")

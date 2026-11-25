@@ -3,6 +3,7 @@ package net.vekn.vtes.cards;
 import java.util.Map;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.views.Attributes;
 
 /**
  * Registry helper for standard Vampire crypt cards of Group 1.
@@ -99,7 +100,12 @@ final class StandardCardsVampiresGroup1 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.JUSTICAR)
                 .disciplines("dom AUS CEL PRE")
-                .bleed(2));
+                .bleed(2)
+                .allowsCrossTableBlock((game, action, minion) ->
+                        !minion.optionalId(Attributes.CONTROLLER).map(action.actingPlayerId()::equals).orElse(true)
+                                && action.actingMinion()
+                                        .map(actor -> CardRequirements.isVampire().test(game, actor))
+                                        .orElse(false)));
 
         add(cards, CardBuilder.create("200107")
                 .name("Anson (G1)")

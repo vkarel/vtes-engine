@@ -10,7 +10,7 @@ Per [AGENTS.md](../AGENTS.md), the design enforces:
   - [GameActionView](../src/main/java/net/vekn/vtes/views/GameActionView.java) (`EntityType.GAME_ACTION`) handles **card/ability invocation**: moving a card in `HAND` to `Region.AS_IS_PLAYED`, gathering required arguments (`TARGET_PLAYER`, `TARGET_MINION`, `TARGET_CARD`, etc.), and running `GameWindow.CANCEL_WINDOW` (e.g., *Direct Intervention* or card-cancel checks).
   - [ActionView](../src/main/java/net/vekn/vtes/views/ActionView.java) (`EntityType.ACTION`) is created **once the initiating `GameActionView` commits as `GameActionState.READY`** and holds the ongoing minion action context across `SELECT_BLOCKERS`, `BLOCK_ATTEMPT`, `BLOCKS_DECLINED`, `RESOLVING`, and `RESOLVED`.
 - **Nested Modifiers & Reactions Without Stack Deadlock**: Because the originating `GameActionView` creates `ActionView` and then pops off the `GAME_ACTION` stack, acting and defending minions play Action Modifiers (`GameActionType.MODIFIER`) and Reactions (`GameActionType.REACTION`) as independent `GameActionView` invocations (each gathering its own arguments and passing `CANCEL_WINDOW`), which attach durable `ActionEffectView` children (`EntityType.ACTION_EFFECT`) onto `ActionView`.
-- **Strict VTES Impulse & Dedicated Control Messages**: Acting and defending Methuselahs alternate impulse explicitly via `PassActionImpulse` and dedicated action-control messages (`DeclareBlock`, `CeaseBlock`, `DeclineBlocks`, `DeclareBlocked`) cleanly separated from `GameActionDefinition` card/ability plays. *(Note: multi-player cross-table and undirected `BLOCKS_DECLINED` impulse ping-pong across non-target Methuselahs is deferred design work; the current state machine alternates impulse between `actingPlayerId` and `currentBlockingPlayerId`. Following a `ActionOutcome.BLOCKED` result, the Combat subsystem will integrate next.)*
+- **Strict Multi-Player VTES Impulse & Dedicated Control Messages**: Impulse cycles across all active players (`ActionView.impulseOrder()`), allowing non-involved Methuselahs to play wake and reaction cards (e.g., *On the Qui Vive* + *Tourette's Voice* `[MEL]`, or cross-table block cards in Tier 2), while blocking order follows strict Tier-1 normal blockers -> Tier-2 cross-table blockers (*Eagle's Sight* `[AUS]`, *Falcon's Eye* `[SPI]`, vampire *Anneke*). Action control flows via `PassActionImpulse` and dedicated control messages (`DeclareBlock`, `CeaseBlock`, `DeclineBlocks`, `DeclareBlocked`) cleanly separated from `GameActionDefinition` card/ability plays. *(Following an `ActionOutcome.BLOCKED` result, the Combat subsystem will integrate next.)*
 
 ---
 
@@ -27,7 +27,7 @@ When a player selects an action (`ChooseGameAction` -> [GameView.newGameAction](
      - Creates and registers a new `EntityType.ACTION` (`ActionView`), persisting `ACTION_DEFINITION_ID`, `CARD_ID` (if card-backed), `SOURCE_CARD` (physical card/permanent UUID if present), `SUBJECT` / `ACTING_MINION`, `ACTING_PLAYER`, `EFFECT_LEVEL`, and **all gathered arguments** onto the `Action` entity (`GameActionView` becomes obsolete and is removed from the stack).
      - Sets `Attributes.CURRENT_ACTION` on `GameView` to the new `Action` entity UUID.
      - Locks the acting minion (`LOCKED = true`) when `actionDef.locksActingMinion()` is `true` (default for minion actions).
-     - Computes initial `DIRECTED` flag (`actionDef.isDirected(game, actionView)`) and `BLOCKING_ORDER`. Under the current 2-player impulse model, if `BLOCKING_ORDER` is empty it transitions directly to `ActionState.RESOLVING` (`ActionOutcome.SUCCESSFUL`); otherwise it enters `ActionState.SELECT_BLOCKERS` with `CURRENT_BLOCKING_PLAYER = order.getFirst()`, `IMPULSE_PLAYER = actingPlayerId`, `CONSECUTIVE_PASSES = 0`, and syncs `GameWindow` (`ACTION_DECLARATION` when acting player holds impulse, `REACTION_WINDOW` when blocking player holds impulse).
+     - Computes initial `DIRECTED` flag (`actionDef.isDirected(game, actionView)` using `effectiveTargetPlayerId()` across `TARGET_PLAYER` / `TARGET_MINION` / `TARGET_CARD` / `TARGET`) and Tier-1 `BLOCKING_ORDER`. If `BLOCKING_ORDER` is non-empty, enters `ActionState.SELECT_BLOCKERS` with `CURRENT_BLOCKING_PLAYER = order.getFirst()`, `IMPULSE_PLAYER = actingPlayerId`, and `CONSECUTIVE_PASSES = 0`. If `BLOCKING_ORDER` is empty and non-acting active opponents exist, enters Tier-2 cross-table `SELECT_BLOCKERS` (`CURRENT_BLOCKING_PLAYER = null`, `IMPULSE_PLAYER = actingPlayerId`); otherwise (solo table) transitions directly to `ActionState.RESOLVING` (`ActionOutcome.SUCCESSFUL`). In all active states, `syncGameWindow()` sets `ACTION_DECLARATION` when `IMPULSE_PLAYER == actingPlayerId` and `REACTION_WINDOW` when any other active player holds impulse.
      - Removes the originating `GameActionView` from the stack so replacement draws (`DrawToHandSizeEvent`) and nested modifiers/reactions proceed normally. State-based oust checks (`CheckGameStateEvent`) are intentionally **deferred** on `GameActionType.ACTION` commit until action resolution (`ResolveActionEvent`).
 
 ### 2.2 `ActionView` (`EntityType.ACTION`) Serialized State
@@ -45,7 +45,7 @@ Per [AGENTS.md](../AGENTS.md), every attribute follows the mandatory / defaulted
 | `DIRECTED` | Defaulted (`boolean`, `false`) | `true` when directed at another Methuselah or a permanent/minion controlled by another Methuselah; `false` when undirected |
 | `ACTION_STEP` | Defaulted (`ActionState`, `DECLARED`) | Current step (`DECLARED`, `SELECT_BLOCKERS`, `BLOCK_ATTEMPT`, `BLOCKS_DECLINED`, `RESOLVING`, `RESOLVED`) |
 | `BLOCK_ATTEMPT` | Defaulted (`int`, `0`) | Starts at `0`; increments by `1` whenever a minion declares a block (scopes intercept effects to the active attempt) |
-| `CONSECUTIVE_PASSES` | Defaulted (`int`, `0`) | `0` or `1`; resets to `0` on any played modifier, reaction, or block state transition; advances state at `2` |
+| `CONSECUTIVE_PASSES` | Defaulted (`int`, `0`) | Counts consecutive passes across the active `impulseOrder()` ring (`0`..`order.size() - 1`); resets to `0` on any played modifier, reaction, or block state transition; advances state when reaching `order.size()` |
 | `EFFECT_SEQUENCE` | Defaulted (`int`, `0`) | Monotonic counter assigning deterministic `Attributes.INDEX` to attached `ActionEffectView`s |
 | `STEALTH` | Defaulted (`int`, `0`) | Base action stealth (e.g., `1` for `HUNT`, `0` for `BLEED`, or card-defined base stealth) |
 | `BLEED_AMOUNT` / `HUNT_AMOUNT` | Defaulted (`int`, `1` base) | Base action amounts (`1` base stealth/bleed on `ActionDefinition.baseBleed()` stored as delta `BLEED_AMOUNT` on the action when non-zero; `actingMinion` defaults to `1`), modified via `View.integerValue` |
@@ -57,8 +57,9 @@ Per [AGENTS.md](../AGENTS.md), every attribute follows the mandatory / defaulted
 | `ACTION_OUTCOME` | Optional (`ActionOutcome`) | Final resolution outcome (`SUCCESSFUL`, `BLOCKED`, `FAILED`) set upon entering `RESOLVING` |
 | `BLOCKING_MINION` | Optional (`UUID`) | Currently blocking minion UUID (`null` when unblocked/selecting; at most one blocker at any time) |
 | `ATTEMPTED_BLOCKERS` | Optional (`String` CSV `UUID`) | Minions whose block attempt ceased or failed during this action; **preserved for the full action lifetime** (including across target redirects and player advances) |
-| `BLOCKING_ORDER` | Optional (`String` CSV `UUID`) | Ordered eligible blocking Methuselahs: `[targetPlayer]` for directed actions; `[prey, predator]` (deduplicated, excluding active player and ousted players) for undirected actions |
-| `CURRENT_BLOCKING_PLAYER` | Optional (`UUID`) | Methuselah currently invited to block or respond in `BLOCKING_ORDER` |
+| `BLOCKING_ORDER` | Optional (`String` CSV `UUID`) | Ordered eligible Tier-1 normal blocking Methuselahs: `[effectiveTargetPlayer]` for directed actions (Methuselah or controller of targeted permanent/minion); `[prey, predator]` (deduplicated, excluding acting player and ousted players) for undirected actions |
+| `DECLINED_BLOCK_PLAYERS` | Optional (`String` CSV `UUID`) | Methuselahs whose block decline is final for the current target assignment (`DeclineBlocks`, full-table pass in Tier-1 `SELECT_BLOCKERS`, or pass/decline in Tier-2); cleared whenever `changeTargetPlayer` redirects a bleed |
+| `CURRENT_BLOCKING_PLAYER` | Optional (`UUID`) | Methuselah currently invited to block in Tier 1 (or controlling the active blocker in `BLOCK_ATTEMPT`); `null` in Tier-2 cross-table selection and `BLOCKS_DECLINED` |
 | `IMPULSE_PLAYER` | Optional (`UUID`) | Methuselah currently holding action impulse (kept separate from `GameView.PRIORITY_PLAYER` used by `CANCEL_WINDOW`) |
 
 `GameView` exposes `Optional<ActionView> currentAction()` backed by `Attributes.CURRENT_ACTION`.
@@ -74,8 +75,8 @@ When a `GameActionType.MODIFIER` or `GameActionType.REACTION` `GameActionView` r
 3. Serializes mandatory `ACTION_EFFECT_DEFINITION_ID`, mandatory `ATTACHED_TO` (`action()` returns non-null `ActionView`), mandatory `EFFECT_KIND` (`MODIFIER` or `REACTION`), `LIMITED_BLEED` (default `false`), `BLOCK_ATTEMPT` (default `0`, scoped to current `action.blockAttempt()`), `INDEX` (default `0`, set monotonically via `action.nextEffectSequence()`), plus optional `CARD_ID`, `SOURCE_CARD`, `SUBJECT`, `EFFECT_PLAYER`, `EFFECT_LEVEL`, and **all gathered arguments** from the modifier/reaction `GameActionView`. No `GAME_ACTION_ID` attribute is stored on `ActionEffectView`.
 4. Invokes `onEffectAttached(effectView)`:
    - Resets `CONSECUTIVE_PASSES = 0`.
-   - Invokes `effectView.definition().onAttach(game, action, effectView)` **first** (so unlock-and-block reactions like *Second Tradition* / *Organized Resistance* unlock the vampire before block declaration and intercept checks, and cards like *Deflection* / *Obedience* mutate target/state).
-   - If `effectView.definition().requiresBlockDeclaration() && action.blockingMinionId().isEmpty()`, declares `effectView.subject()` as blocking (`declareBlockFromReaction`), updating `effectView`'s `BLOCK_ATTEMPT` to the incremented `blockAttempt` **before** evaluating initial impulse (`intercept() >= stealth()`).
+   - Invokes `effectView.definition().onAttach(game, action, effectView)` **first** (so wake reactions like *On the Qui Vive* / *Wake with Evening's Freshness* / *Forced Awakening* mark the minion awake, unlock-and-block reactions like *Second Tradition: Domain* / *Organized Resistance* unlock the target minion before block declaration and intercept checks, and *Deflection* / *Obedience* mutate target/state).
+   - If `effectView.definition().requiresBlockDeclaration() && action.blockingMinionId().isEmpty()`, resolves `TARGET_MINION` (falling back to `subject`) and declares that minion blocking via `declareBlockFromReaction`, enforcing normal vs. cross-table blocking restrictions (`ignoresBlockingRestrictions()` vs. `allowsPassiveCrossTableBlock`), and updating `effectView`'s `BLOCK_ATTEMPT` to the incremented `blockAttempt` before entering `BLOCK_ATTEMPT` with `IMPULSE_PLAYER = blockerController`.
    - Enforces block restrictions (`action.enforceBlockRestrictions()`) and syncs `GameWindow`.
 5. **Immediate discard on commit**: moves any played `MODIFIER`/`REACTION` card still in `Region.AS_IS_PLAYED` to the owner's `Region.ASH_HEAP` immediately during commit/finalization (unless moved elsewhere, e.g., to `Region.IN_PLAY`, by card logic). *(Only the ongoing `ACTION` card itself stays in `AS_IS_PLAYED` until `handleResolveAction`; `handleResolveAction` keeps an idempotent cleanup pass for action cards and direct test fixtures.)* Upon finalizing a non-`ACTION`, non-draw `GameActionView` in `READY` state, `handleGameActionFinalize` pushes `CheckGameStateEvent` ahead of any `DrawToHandSizeEvent`.
 
@@ -122,6 +123,15 @@ Per VTES rules:
 
 ```java
 @FunctionalInterface
+public interface CrossTableBlockPredicate {
+    /**
+     * Tests whether {@code candidateMinion} has an innate passive ability allowing it
+     * to block {@code action} cross-table during Tier-2 selection (e.g., Anneke).
+     */
+    boolean allowsCrossTableBlock(Game game, ActionView action, View candidateMinion);
+}
+
+@FunctionalInterface
 public interface BlockRestrictionPredicate {
     /**
      * Tests whether an attached modifier or reaction effect forbids {@code candidateMinion}
@@ -167,18 +177,22 @@ public interface ActionContextCondition {
   - `boolean locksActingMinion()` (default `true`; overrideable via `.locksActingMinion(boolean)`)
   - `boolean isDirected(Game, ActionView)` (true for `BLEED`/`ENTER_COMBAT` or cross-player targets on `ActionView`, or fixed/custom predicate)
   - `resolve(Game, ActionView)` (`.resolveAction(...)`, executed **only** when `outcome == ActionOutcome.SUCCESSFUL`)
+- **Card-level passive cross-table abilities ([Card](../src/main/java/net/vekn/vtes/cards/Card.java))**:
+  - `List<CrossTableBlockPredicate> crossTableBlockPredicates()` / `boolean allowsCrossTableBlock(Game, ActionView, View)` (configured via `CardBuilder.allowsCrossTableBlock(...)`, e.g., vampire *Anneke*).
 - **Attached effect ([ActionEffectDefinition](../src/main/java/net/vekn/vtes/effects/ActionEffectDefinition.java), composed via `.modifier(ActionEffectDefinition...)` or `.reaction(ActionEffectDefinition...)`)**:
   - `GameActionType effectKind()` (`MODIFIER` or `REACTION`)
   - `List<AttributeEffect> attributeEffects()` — ongoing action-level deltas while attached to `ActionView` (deltas targeting `INTERCEPT` are auto-scoped in `ActionEffectDefinition.Builder.build()`)
   - `List<BlockRestrictionPredicate> blockRestrictions()` (`.forbidsBlock(...)`)
   - `List<ActionResolutionEffect> resolutionEffects()` (`.onSuccess(...)`, `.onFailure(...)`, `.onBlocked(...)`, `.onFailedUnblocked(...)`, `.onResolution(...)`)
   - `boolean requiresBlockDeclaration()` (`.requiresBlock()`)
+  - `boolean wakesSubject()` (`.wakesSubject()`) — marks `effectView.subject()` awake for the current action (`isAwakeForCurrentAction()` / `isReadyToReact()`) without physically unlocking it
+  - `boolean ignoresBlockingRestrictions()` (`.ignoresBlockingRestrictions()`) — marks card-driven cross-table block reactions (*Eagle's Sight* `[AUS]`, *Falcon's Eye* `[SPI]`) permitted strictly in Tier 2 outside normal blocks
   - `boolean isLimitedBleed()` (`.limitedBleed()`, persisted on `ActionEffectView` as `Attributes.LIMITED_BLEED`)
   - `onAttach(Game, ActionView, ActionEffectView)` (`.onAttach(...)`)
 - **Automatic Baseline Usability in `GameActionDefinitionBuilder.build()`**:
   Paralleling how `.master()` and `.masterOutOfTurn()` automatically prepend phase/priority checks:
   - **`GameActionType.MODIFIER`**: prepends `hasActiveAction()`, `inActionState(ActionState.SELECT_BLOCKERS, ActionState.BLOCK_ATTEMPT, ActionState.BLOCKS_DECLINED)`, `hasImpulse()`, `isActingMinion()`, and (when configured) `notPlayedModifierInAction(cardId)` / `notPlayedLimitedBleedModifier()`.
-  - **`GameActionType.REACTION`**: prepends `hasActiveAction()`, `inActionState(ActionState.SELECT_BLOCKERS, ActionState.BLOCK_ATTEMPT, ActionState.BLOCKS_DECLINED)`, `hasImpulse()`, `not(isActingMinion())`, `isCurrentBlockingPlayer()`, and (if `cardId != null`) `notPlayedReactionInAction(cardId)`.
+  - **`GameActionType.REACTION`**: prepends `hasActiveAction()`, `inActionState(ActionState.SELECT_BLOCKERS, ActionState.BLOCK_ATTEMPT, ActionState.BLOCKS_DECLINED)`, `hasImpulse()`, `not(isActingMinion())`, `not(isActingPlayer())` (allowing both defending and non-involved Methuselahs holding impulse to play reactions), and (if `cardId != null`) `notPlayedReactionInAction(cardId)`.
 
 > [!NOTE]
 > Playing minion-scoped `HAND` cards (`Action`, `Modifier`, `Reaction`) requires tracking the hand card UUID separately from the acting/reacting minion (`subject`), matching `ChooseGameAction.providerId` / `Attributes.PROVIDER` designed in [possible-actions-and-mandatory-rules-design.md](possible-actions-and-mandatory-rules-design.md#L255-L260). `GameActionView.initGameAction()` moves whichever of `provider()` or `subject()` is a `CARD` in `Region.HAND` to `Region.AS_IS_PLAYED`.
@@ -199,8 +213,8 @@ public interface ActionContextCondition {
    - Stealth modifiers from `ActionEffectView` (and innate acting-minion/equipment stealth) persist for the entire action across all block attempts.
 3. **Blocking-Minion Intercept (`action.intercept()`)**:
    - Returns `0` if `blockingMinion().isEmpty()`.
-   - Otherwise equals `blockingMinion.integerValue(Attributes.INTERCEPT, 0).value()` (minion/equipment/location intercept) **plus** action-level `INTERCEPT` deltas (`action.integerValue(Attributes.INTERCEPT, 0).value()`) contributed by attached `ActionEffectView`s, where `ActionEffectDefinition.Builder.build()` automatically wraps any `Attributes.INTERCEPT` effect with `ActionContextCondition.hasBlockingMinion()` (for modifiers) or `ActionContextCondition.matchesCurrentBlockAttempt()` (for reactions, verifying `effectView.blockAttempt() == action.blockAttempt()` and matching blocker).
-   - **Per-attempt & `requiresBlock()` scoping**: If Blocker A gains +2 intercept during attempt #1 and then ceases blocking (`CeaseBlock`), Blocker B in attempt #2 starts fresh with Blocker B's own intercept (`blockAttempt == 2` filters out attempt #1's reaction intercept). When a reaction card specifies `.requiresBlock()` together with `+intercept` (e.g., *Second Tradition: Domain*, *Organized Resistance*), `onAttach` executes before `declareBlockFromReaction`, and `activateBlock` updates the triggering `ActionEffectView`'s `BLOCK_ATTEMPT` to the incremented `blockAttempt` before evaluating `intercept() >= stealth()` for initial impulse.
+   - Otherwise equals `blockingMinion.integerValue(Attributes.INTERCEPT, 0).value()` (minion/equipment/location intercept) **plus** action-level `INTERCEPT` deltas (`action.integerValue(Attributes.INTERCEPT, 0).value()`) contributed by attached `ActionEffectView`s, where `ActionEffectDefinition.Builder.build()` automatically wraps any `Attributes.INTERCEPT` effect with `ActionContextCondition.hasBlockingMinion()` (for modifiers) or `ActionContextCondition.matchesCurrentBlockAttempt()` (for reactions, verifying `effectView.blockAttempt() == action.blockAttempt()` and matching `effectView.optionalId(Attributes.TARGET_MINION).or(effectView::subject)` to `action.blockingMinionId()`, supporting targeted intercept like *Tourette's Voice* `[mel]`/`[MEL]` and *Organized Resistance*).
+   - **Per-attempt & `requiresBlock()` scoping**: If Blocker A gains +2 intercept during attempt #1 and then ceases blocking (`CeaseBlock`), Blocker B in attempt #2 starts fresh with Blocker B's own intercept (`blockAttempt == 2` filters out attempt #1's reaction intercept). When a reaction card specifies `.requiresBlock()` together with `+intercept` (e.g., *Second Tradition: Domain*, *Organized Resistance*), `onAttach` unlocks the minion before `declareBlockFromReaction`, and `activateBlock` updates the triggering `ActionEffectView`'s `BLOCK_ATTEMPT` to the incremented `blockAttempt`.
 4. **Bleed & Hunt Amounts (`action.bleedAmount()`, `action.huntAmount()`)**:
    - `bleedAmount()`: `Math.max(0, actingMinion.integerValue(Attributes.BLEED_AMOUNT, 1).value() + bleedModifierDelta)` where `bleedModifierDelta` comes from `action.integerValue(Attributes.BLEED_AMOUNT, 0)` combining the action's base bleed delta (`ActionDefinition.baseBleed()`) and all attached `ActionEffectView`s (e.g., *Conditioning* `+2`/`+3`, conditional `+1`, *Telepathic Counter* `-1`/`-2`).
    - `huntAmount()`: `Math.max(0, actingMinion.integerValue(Attributes.HUNT_AMOUNT, 1).value() + action.integerValue(Attributes.HUNT_AMOUNT, 0).value())`.
@@ -224,68 +238,68 @@ public interface ActionContextCondition {
 2. When redirecting a bleed/directed action via `changeTargetPlayer(UUID newTargetPlayerId)`:
    - Validates `newTargetPlayerId` is an active (non-ousted) Methuselah different from current `TARGET_PLAYER` (and valid for the card/action, e.g., another Methuselah besides the acting player for a bleed).
    - Updates `Attributes.TARGET_PLAYER` (and `Attributes.TARGET` if pointing to player).
-   - Clears `BLOCKING_MINION`, **preserves `ATTEMPTED_BLOCKERS`** (so any minion that already failed or ceased blocking this action cannot re-attempt to block if bounced back), and keeps `action.stealth()` and existing `ActionEffectView`s intact (while conditional modifiers dynamically re-evaluate against the new `TARGET_PLAYER`).
+   - Clears `BLOCKING_MINION` and **clears all `DECLINED_BLOCK_PLAYERS`** (so every bleed bounce resets all block declines table-wide), while **preserving `ATTEMPTED_BLOCKERS`** (so any minion that already failed or ceased blocking this action cannot re-attempt to block if bounced back), and keeps `action.stealth()` and existing `ActionEffectView`s intact (while conditional modifiers dynamically re-evaluate against the new `TARGET_PLAYER`).
    - Recomputes `BLOCKING_ORDER = [newTargetPlayerId]`, sets `CURRENT_BLOCKING_PLAYER = newTargetPlayerId`.
    - Sets `ACTION_STEP = ActionState.SELECT_BLOCKERS`, `IMPULSE_PLAYER = actingPlayerId`, and `CONSECUTIVE_PASSES = 0`.
    - Note: `ActionView.redirectedAction()` also respects any existing bleed once-per-minion/NRA rules (no extra bleed attempt is consumed; the same bleed action is simply redirected).
 
 ---
 
-## 5. Action State Machine, Impulse Ping-Pong & Control Protocol
+## 5. Action State Machine, Multi-Player Impulse & Control Protocol
 
-### 5.1 State & Impulse Ping-Pong Flow
+### 5.1 State & Blocking Order Flow
 
 ```mermaid
 stateDiagram-v2
     [*] --> SELECT_BLOCKERS: "Action GameAction READY -> lock actor, init BLOCKING_ORDER"
-    [*] --> RESOLVING: "Action GameAction READY with empty BLOCKING_ORDER -> SUCCESSFUL"
-    SELECT_BLOCKERS --> BLOCK_ATTEMPT: "DeclareBlock or requiresBlock Reaction"
-    SELECT_BLOCKERS --> SELECT_BLOCKERS: "Next player in BLOCKING_ORDER after DeclineBlocks or 2 Passes"
-    SELECT_BLOCKERS --> SELECT_BLOCKERS: "Redirect (changeTargetPlayer)"
-    SELECT_BLOCKERS --> BLOCKS_DECLINED: "All players in BLOCKING_ORDER declined or passed"
+    [*] --> RESOLVING: "Solo table -> SUCCESSFUL"
+    SELECT_BLOCKERS --> BLOCK_ATTEMPT: "DeclareBlock or requiresBlock Reaction (impulse -> blockingPlayer)"
+    SELECT_BLOCKERS --> SELECT_BLOCKERS: "Advance Tier-1 BLOCKING_ORDER or enter Tier-2 cross-table (declines recorded)"
+    SELECT_BLOCKERS --> SELECT_BLOCKERS: "Redirect (changeTargetPlayer) -> clears DECLINED_BLOCK_PLAYERS"
+    SELECT_BLOCKERS --> BLOCKS_DECLINED: "All active opponents declined or passed Tier-1 and Tier-2"
     SELECT_BLOCKERS --> RESOLVING: "Action-ending reaction (e.g. Obedience) -> FAILED"
 
-    BLOCK_ATTEMPT --> SELECT_BLOCKERS: "CeaseBlock or forbidden blocker or redirect -> impulse actingPlayer"
-    BLOCK_ATTEMPT --> SELECT_BLOCKERS: "2 Consecutive Passes when stealth > intercept -> impulse actingPlayer"
-    BLOCK_ATTEMPT --> SELECT_BLOCKERS: "DeclineBlocks when another blocking player remains"
-    BLOCK_ATTEMPT --> BLOCKS_DECLINED: "DeclineBlocks on final blocking player"
+    BLOCK_ATTEMPT --> SELECT_BLOCKERS: "CeaseBlock or forbidden blocker -> return to Tier-1 or Tier-2, impulse actingPlayer"
+    BLOCK_ATTEMPT --> SELECT_BLOCKERS: "Full-table passes when stealth > intercept -> impulse actingPlayer"
+    BLOCK_ATTEMPT --> SELECT_BLOCKERS: "DeclineBlocks when normal or cross-table blockers remain"
+    BLOCK_ATTEMPT --> BLOCKS_DECLINED: "DeclineBlocks when all active opponents have declined"
     BLOCK_ATTEMPT --> RESOLVING: "DeclareBlocked (when intercept >= stealth) -> BLOCKED"
-    BLOCK_ATTEMPT --> RESOLVING: "2 Consecutive Passes when intercept >= stealth -> BLOCKED"
+    BLOCK_ATTEMPT --> RESOLVING: "Full-table passes when intercept >= stealth -> BLOCKED"
     BLOCK_ATTEMPT --> RESOLVING: "Action-ending reaction -> FAILED"
 
-    BLOCKS_DECLINED --> SELECT_BLOCKERS: "Deflection redirects TARGET_PLAYER"
-    BLOCKS_DECLINED --> RESOLVING: "2 Consecutive Passes -> SUCCESSFUL"
+    BLOCKS_DECLINED --> SELECT_BLOCKERS: "Deflection redirects TARGET_PLAYER (clears declines)"
+    BLOCKS_DECLINED --> RESOLVING: "Full-table passes -> SUCCESSFUL"
     BLOCKS_DECLINED --> RESOLVING: "Action-ending reaction -> FAILED"
 
     RESOLVING --> RESOLVED: "Handle ResolveActionEvent"
     RESOLVED --> [*]
 ```
 
-### 5.2 Strict Impulse Ping-Pong Mechanics
+### 5.2 Multi-Player Impulse Ring, Fixed Blocking Tiers & Control Mechanics
 
-During `ActionState.SELECT_BLOCKERS`, `ActionState.BLOCK_ATTEMPT`, and `ActionState.BLOCKS_DECLINED`, priority between the acting player and the current defending/blocking player is governed strictly by `IMPULSE_PLAYER` and `CONSECUTIVE_PASSES`:
+During `ActionState.SELECT_BLOCKERS`, `ActionState.BLOCK_ATTEMPT`, and `ActionState.BLOCKS_DECLINED`, priority across all active (non-ousted) Methuselahs is governed strictly by `IMPULSE_PLAYER`, `ActionView.impulseOrder()`, and `CONSECUTIVE_PASSES`:
 
 1. **Window & Priority Separation**:
    - Whenever `IMPULSE_PLAYER == actingPlayerId`, `GameView` sets `GAME_WINDOW = GameWindow.ACTION_DECLARATION`.
-   - Whenever `IMPULSE_PLAYER == currentBlockingPlayerId`, `GameView` sets `GAME_WINDOW = GameWindow.REACTION_WINDOW`.
+   - Whenever any non-acting Methuselah holds `IMPULSE_PLAYER`, `GameView` sets `GAME_WINDOW = GameWindow.REACTION_WINDOW` (allowing both defending and non-involved players to play wake cards and eligible reactions).
    - Whenever a player plays a `MODIFIER` or `REACTION` (`ChooseGameAction`), `openCancelWindow` temporarily saves `GameView.PREVIOUS_GAME_WINDOW`, switches to `GameWindow.CANCEL_WINDOW` using `GameView.PRIORITY_PLAYER`, and **does not alter `ActionView.IMPULSE_PLAYER`**. Once `CANCEL_WINDOW` closes, `GameView` restores `ACTION_DECLARATION` / `REACTION_WINDOW` from `ActionView` impulse.
 2. **Playing Modifiers / Reactions Keeps Impulse**:
    - Only `actingPlayer` may play `GameActionType.MODIFIER` cards, and only while holding `IMPULSE_PLAYER`.
-   - Only `currentBlockingPlayer` (or eligible reacting player when in `REACTION_WINDOW`) may play `GameActionType.REACTION` cards, and only while holding `IMPULSE_PLAYER`.
-   - Note: Reactions that play *"as the action is announced"* or during `BLOCK_ATTEMPT` or `BLOCKS_DECLINED` check `CardRequirements.inActionState(...)` and `hasImpulse()`. Any committed modifier/reaction resets `CONSECUTIVE_PASSES = 0` and leaves `IMPULSE_PLAYER` with the player who played it (so the player can chain e.g. stealth + bleed modifier before passing impulse), unless an immediate redirection/cease explicitly resets impulse.
-3. **Initial Impulse on State Entry**:
-   - Entering `SELECT_BLOCKERS` or `BLOCKS_DECLINED` starts with `IMPULSE_PLAYER = actingPlayerId`, `CONSECUTIVE_PASSES = 0`.
-   - Entering `BLOCK_ATTEMPT` (`declareBlock` / `requiresBlock` reaction) starts with `IMPULSE_PLAYER = (intercept >= stealth) ? actingPlayerId : currentBlockingPlayerId` and `CONSECUTIVE_PASSES = 0` (the acting player has first chance to boost stealth if currently behind, whereas if stealth already leads intercept the blocking player has first chance to add intercept).
-4. **Passing Impulse (`PassActionImpulse`)**:
+   - Any non-acting Methuselah may play eligible `GameActionType.REACTION` cards while holding `IMPULSE_PLAYER`.
+   - Any committed modifier/reaction resets `CONSECUTIVE_PASSES = 0` and keeps `IMPULSE_PLAYER` on the player who played it (so a non-involved player can play *On the Qui Vive* and immediately chain *Tourette's Voice* `[MEL]` or *Eagle's Sight* `[AUS]`), unless an immediate redirection/cease explicitly resets impulse.
+3. **Initial Impulse & `impulseOrder()`**:
+   - **Tier 1 (`SELECT_BLOCKERS` with `CURRENT_BLOCKING_PLAYER != null`)**: normal blockers proceed in fixed `BLOCKING_ORDER` (`[effectiveTargetPlayer]` for directed actions; `[prey, predator]` for undirected actions), with `IMPULSE_PLAYER = actingPlayerId`. `impulseOrder()` cycles `[actingPlayer, effectiveTarget/prey, (predator), ...remainingActiveClockwise]`.
+   - **Tier 2 (`SELECT_BLOCKERS` with `CURRENT_BLOCKING_PLAYER == null`)**: once every active Tier-1 blocker has declined, Tier-2 cross-table blocking opens (`isCrossTableBlockWindowOpen() == true`) with `IMPULSE_PLAYER = actingPlayerId`. Players who declined in Tier 1 remain barred by `DECLINED_BLOCK_PLAYERS`; remaining non-normal opponents may use passive cross-table abilities (*Anneke*) or card-driven cross-table reactions (*Eagle's Sight* `[AUS]`, *Falcon's Eye* `[SPI]`). Those reactions are strictly forbidden when Tier 1 is active or by any player in `BLOCKING_ORDER`.
+   - **`BLOCK_ATTEMPT`**: entering `BLOCK_ATTEMPT` (`DeclareBlock` or `requiresBlock` reaction) **always sets initial `IMPULSE_PLAYER = blockerController`**, with `impulseOrder() = [blockingPlayer, actingPlayer, ...otherActiveClockwise]`. When a block ceases or fails, `returnFromFailedOrCeasedBlock` restores `CURRENT_BLOCKING_PLAYER` for Tier-1 blockers or clears it back to `null` to stay in Tier 2, resetting `IMPULSE_PLAYER = actingPlayerId`.
+   - **`BLOCKS_DECLINED`**: starts with `CURRENT_BLOCKING_PLAYER = null`, `IMPULSE_PLAYER = actingPlayerId`, `CONSECUTIVE_PASSES = 0`.
+4. **Passing Impulse (`PassActionImpulse`) & Decline Finality**:
    - Valid in `SELECT_BLOCKERS`, `BLOCK_ATTEMPT`, or `BLOCKS_DECLINED` when `playerId == IMPULSE_PLAYER`, `CANCEL_WINDOW` is closed, and no `GameActionView` is active on the stack.
-   - Increments `CONSECUTIVE_PASSES` by `1`.
-   - If `CONSECUTIVE_PASSES < 2`: swaps `IMPULSE_PLAYER` to the other participant (`actingPlayerId <-> currentBlockingPlayerId`) and updates `GameWindow`.
-   - If `CONSECUTIVE_PASSES >= 2` (both players passed consecutively with no play):
-     - In `SELECT_BLOCKERS`: advances past `currentBlockingPlayer` to the next player in `BLOCKING_ORDER` (resetting `IMPULSE_PLAYER = actingPlayerId`, `CONSECUTIVE_PASSES = 0`, while preserving `ATTEMPTED_BLOCKERS`), or enters `BLOCKS_DECLINED` (`IMPULSE_PLAYER = actingPlayerId`, `CONSECUTIVE_PASSES = 0`) if no active blocking players remain in `BLOCKING_ORDER`.
-     - In `BLOCKS_DECLINED`: clears `CURRENT_BLOCKING_PLAYER` and transitions to `RESOLVING(ActionOutcome.SUCCESSFUL)`!
-     - In `BLOCK_ATTEMPT`:
-       - If `action.intercept() >= action.stealth()`: transitions to `RESOLVING(ActionOutcome.BLOCKED)`!
-       - If `action.stealth() > action.intercept()`: block attempt fails! Moves `blockingMinion` out of `BLOCKING_MINION` into `ATTEMPTED_BLOCKERS`, transitions to `SELECT_BLOCKERS`, sets `CONSECUTIVE_PASSES = 0`, and **returns `IMPULSE_PLAYER = actingPlayerId`** per VTES rules.
+   - **In Tier-2 `SELECT_BLOCKERS`**: whenever a non-acting, non-declined player passes impulse, that decline is finalized immediately (`DECLINED_BLOCK_PLAYERS`), and if no non-declined opponents remain, the action transitions directly to `BLOCKS_DECLINED`.
+   - Otherwise increments `CONSECUTIVE_PASSES` by `1` and rotates `IMPULSE_PLAYER` to the next active player in `impulseOrder()` while `passes < order.size()`.
+   - When `passes >= order.size()` (full-table consecutive pass):
+     - In `SELECT_BLOCKERS`: marks `currentBlockingPlayerId` (if any) in `DECLINED_BLOCK_PLAYERS` and advances to the next normal blocker, Tier 2, or `BLOCKS_DECLINED`.
+     - In `BLOCKS_DECLINED`: transitions to `RESOLVING(ActionOutcome.SUCCESSFUL)`!
+     - In `BLOCK_ATTEMPT`: resolves `RESOLVING(ActionOutcome.BLOCKED)` if `intercept() >= stealth()`; otherwise fails the block attempt, adds `blockingMinion` to `ATTEMPTED_BLOCKERS`, and returns to `SELECT_BLOCKERS` with `IMPULSE_PLAYER = actingPlayerId`.
 
 ### 5.3 Dedicated Control Messages & Events
 
@@ -293,11 +307,11 @@ Player decisions advance the action via dedicated `GameMessage` implementations 
 
 | Message -> Event | Sender Guard | Action State & Condition Guard | Effect on `ActionView` & Queue |
 | :--- | :--- | :--- | :--- |
-| `DeclareBlock(gameId, playerId, minionId)` -> `DeclareBlockEvent` | `playerId == currentBlockingPlayerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `SELECT_BLOCKERS`; `blockingMinion == null`; `canDeclareBlock(minion)` (`READY`, unlocked, controlled by `playerId`, not in `ATTEMPTED_BLOCKERS`, `!isBlockingForbidden(minion)`) | Sets `BLOCKING_MINION = minionId`, increments `BLOCK_ATTEMPT`, sets `ACTION_STEP = BLOCK_ATTEMPT`, `CONSECUTIVE_PASSES = 0`, `IMPULSE_PLAYER = (intercept >= stealth) ? actingPlayer : blockingPlayer` |
-| `CeaseBlock(gameId, playerId)` -> `CeaseBlockEvent` | `playerId == currentBlockingPlayerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `BLOCK_ATTEMPT`; `blockingMinion != null` | Adds `blockingMinion` to `ATTEMPTED_BLOCKERS`, clears `BLOCKING_MINION`, sets `ACTION_STEP = SELECT_BLOCKERS`, `CONSECUTIVE_PASSES = 0`, `IMPULSE_PLAYER = actingPlayerId` |
-| `DeclineBlocks(gameId, playerId)` -> `DeclineBlocksEvent` | `playerId == currentBlockingPlayerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `SELECT_BLOCKERS` or `BLOCK_ATTEMPT` | Clears `BLOCKING_MINION` (preserving `ATTEMPTED_BLOCKERS`); advances `CURRENT_BLOCKING_PLAYER` to next active player in `BLOCKING_ORDER` (`SELECT_BLOCKERS`, `IMPULSE_PLAYER = actingPlayer`, `CONSECUTIVE_PASSES = 0`), or enters `BLOCKS_DECLINED` (`IMPULSE_PLAYER = actingPlayer`) if none remain (or `RESOLVING(SUCCESSFUL)` if the defending player is already ousted) |
+| `DeclareBlock(gameId, playerId, minionId)` -> `DeclareBlockEvent` | `canPlayerDeclareBlock(playerId)` and `playerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `SELECT_BLOCKERS`; `blockingMinion == null`; `canDeclareBlock(minion)` (`READY`, unlocked/awake, controlled by `playerId`, Tier-1 or Tier-2 passive cross-table, not declined, not in `ATTEMPTED_BLOCKERS`, `!isBlockingForbidden(minion)`) | Sets `CURRENT_BLOCKING_PLAYER = playerId`, `BLOCKING_MINION = minionId`, increments `BLOCK_ATTEMPT`, sets `ACTION_STEP = BLOCK_ATTEMPT`, `CONSECUTIVE_PASSES = 0`, `IMPULSE_PLAYER = playerId` |
+| `CeaseBlock(gameId, playerId)` -> `CeaseBlockEvent` | `playerId == currentBlockingPlayerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `BLOCK_ATTEMPT`; `blockingMinion != null` | Adds `blockingMinion` to `ATTEMPTED_BLOCKERS`, clears `BLOCKING_MINION` (and clears `CURRENT_BLOCKING_PLAYER` if returning to Tier 2), sets `ACTION_STEP = SELECT_BLOCKERS`, `CONSECUTIVE_PASSES = 0`, `IMPULSE_PLAYER = actingPlayerId` |
+| `DeclineBlocks(gameId, playerId)` -> `DeclineBlocksEvent` | `canPlayerDeclineBlocks(playerId)` and `playerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `SELECT_BLOCKERS` or `BLOCK_ATTEMPT` | Records any active blocker in `ATTEMPTED_BLOCKERS`, clears `BLOCKING_MINION`, adds `playerId` to `DECLINED_BLOCK_PLAYERS`; advances to next normal blocker, Tier 2, or `BLOCKS_DECLINED` (or `RESOLVING(SUCCESSFUL)` if no opponent remains) |
 | `DeclareBlocked(gameId, playerId)` -> `DeclareBlockedEvent` | `playerId == actingPlayerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `BLOCK_ATTEMPT`; `blockingMinion != null && action.intercept() >= action.stealth()` | Sets `ACTION_OUTCOME = BLOCKED`, `ACTION_STEP = RESOLVING`, clears `IMPULSE_PLAYER`, queues `ResolveActionEvent` via `pushFirst` |
-| `PassActionImpulse(gameId, playerId)` -> `PassActionImpulseEvent` | `playerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `SELECT_BLOCKERS`, `BLOCK_ATTEMPT`, or `BLOCKS_DECLINED` | Increments `CONSECUTIVE_PASSES` and either toggles `IMPULSE_PLAYER` (`< 2`) or resolves the step (`>= 2`) per Section 5.2 |
+| `PassActionImpulse(gameId, playerId)` -> `PassActionImpulseEvent` | `playerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `SELECT_BLOCKERS`, `BLOCK_ATTEMPT`, or `BLOCKS_DECLINED` | Finalizes Tier-2 decline when applicable, increments `CONSECUTIVE_PASSES`, and rotates `IMPULSE_PLAYER` around `impulseOrder()` (`< order.size()`) or resolves the step (`>= order.size()`) per Section 5.2 |
 
 **Defense-in-Depth Validation**: Both `GameMessageHandler` (synchronously on receive) and `ActionView` (when executing events) enforce the state/impulse/intercept preconditions via `TraceContext` (`EngineInvalidArgumentException`), preventing stale queued events after an intervening state change.
 
@@ -312,12 +326,16 @@ Add composable `BiPredicate<Game, View>` predicates to [CardRequirements.java](.
 - `inActionState(ActionState... states)` — active action's `state()` is in `states`
 - `isActionKind(ActionKind kind)` / `isBleedAction()` / `isHuntAction()` / `isPoliticalAction()` / `isRescueAction()` / `isDiablerieAction()`
 - `isDirectedAction()` / `isUndirectedAction()`
-- `isDirectedAtController()` — active action is directed and `targetPlayerId` equals subject's player/controller ID
+- `isDirectedAtController()` — active action is directed and `effectiveTargetPlayerId()` equals subject's player/controller ID
 - `hasImpulse()` — active action's `impulsePlayerId()` equals subject's player/controller ID (and no `CANCEL_WINDOW` / open modifier/reaction is currently blocking impulse)
+- `isAwakeForCurrentAction()` — subject minion has an attached wake effect (`wakesSubject()`) on the active action
+- `isReadyToReact()` — `allOf(isReady(), anyOf(isUnlocked(), isAwakeForCurrentAction()))`
 
 ### 6.2 Role Predicates
+- `isActingPlayer()` — subject's player/controller matches `action.actingPlayerId()`
 - `isActingMinion()` — `subject` is `action.actingMinion()`
 - `isBlockingMinion()` — `action.blockingMinion()` is present and matches `subject.id()`
+- `blockingMinionControlledByController()` — `action.blockingMinion()` is controlled by subject's player/controller
 - `hasBlockingMinion()` — `action.blockingMinion().isPresent()`
 - `hasNoBlockingMinion()` — `action.blockingMinion().isEmpty()`
 - `isCurrentBlockingPlayer()` — subject's player/controller matches `action.currentBlockingPlayerId()`
@@ -325,20 +343,18 @@ Add composable `BiPredicate<Game, View>` predicates to [CardRequirements.java](.
 ### 6.3 Block Declaration & Stealth/Intercept Predicates
 - `canDeclareBlock()` — usable on a candidate blocking minion when:
   1. `hasActiveAction()` and `action.state() == ActionState.SELECT_BLOCKERS`
-  2. `action.blockingMinionId().isEmpty()`
-  3. `isCurrentBlockingPlayer()` and `hasImpulse()` hold for the minion's controller
-  4. Subject is ready and unlocked (`isReadyAndUnlocked()`) and a minion (`isMinion()`)
-  5. `!action.hasAttemptedBlock(subject.id())`
-  6. `!action.isBlockingForbidden(subject)`
-- `canGainStealth()` — usable on the acting minion when:
-  1. `hasActiveAction()` and `isActingMinion()` and `hasImpulse()`
-  2. `hasBlockingMinion()`
-  3. `action.intercept() >= action.stealth()` *(acting minion cannot gain stealth if blocking minion has less intercept than acting minion's current stealth)*
-- `canGainIntercept()` — usable on the blocking minion when:
-  1. `hasActiveAction()` and `isBlockingMinion()` and `hasImpulse()`
-  2. `action.stealth() > action.intercept()` *(blocking minion cannot gain intercept unless acting minion has strictly more stealth than current intercept)*
-
-*(Note: Reaction cards that force a minion to become a blocker—such as *Second Tradition: Domain*, *Wake with Evening's Freshness*-style wake+block reactions, or *Eagle's Sight*—apply in `SELECT_BLOCKERS` with `canDeclareBlock()` or their own wake/cross-table block requirements plus `!action.isBlockingForbidden(subject)`.)*
+  2. `action.blockingMinionId().isEmpty()` and controller holds `hasImpulse()`
+  3. Controller is not the acting player and `!action.hasDeclinedBlocks(controllerId)`
+  4. Either controller equals `currentBlockingPlayerId()` (Tier 1), or `action.isCrossTableBlockWindowOpen() && action.allowsPassiveCrossTableBlock(subject)` (Tier 2 passive ability like *Anneke*)
+  5. Subject is ready to react (`isReadyToReact()`) and a minion (`isMinion()`)
+  6. `!action.hasAttemptedBlock(subject.id())` and `!action.isBlockingForbidden(subject)`
+- `canDeclareCrossTableBlock()` — usable on a candidate minion for card-driven cross-table block reactions (*Eagle's Sight* `[AUS]`, *Falcon's Eye* `[SPI]`) strictly outside normal blocks:
+  1. `action.isCrossTableBlockWindowOpen()` (Tier 2) and controller has impulse, is not acting, `!isNormalBlockingPlayer(controllerId)`, and `!hasDeclinedBlocks(controllerId)`
+  2. `isMinion()`, `isReadyToReact()`, `!hasAttemptedBlock`, `!isBlockingForbidden`
+- `canGainStealth()` — usable on the acting minion when `hasActiveAction()`, `isActingMinion()`, `hasImpulse()`, `hasBlockingMinion()`, and `action.intercept() >= action.stealth()`.
+- `canGainIntercept()` — usable on the blocking minion when `hasActiveAction()`, `isBlockingMinion()`, `hasImpulse()`, and `action.stealth() > action.intercept()`.
+- `canGrantIntercept()` — usable on any non-acting player's minion while a blocking minion exists, `hasImpulse()`, and `action.stealth() > action.intercept()` (supporting targeted intercept such as *Tourette's Voice* `[mel]`/`[MEL]` and *Organized Resistance*).
+- **Additional `StandardGameActions` helpers**: `blockingMinionTargetValidator(ownControlOnly[, requirement])`, `canMinionAttemptUnlockBlock(game, candidate)`, and `unlockAndBlockTargetValidator(requirement)` (used by *Second Tradition: Domain* and *Organized Resistance*).
 
 ### 6.4 Once-per-Action Card Predicates
 - `notPlayedModifierInAction(String cardId)` — requires `hasActiveAction()` and `!action.hasPlayedModifier(subject.id(), cardId)`
@@ -396,24 +412,23 @@ Setup: Alice's vampire `A` bleeds Bob (`Bleed` action). Bob controls no ready Ve
 1. Alice plays `BLEED` with `A` (`TARGET_PLAYER = Bob`). `CANCEL_WINDOW` closes (`READY`), creating `ActionView` (`ACTION_KIND = BLEED`, `DIRECTED = true`, `BLOCKING_ORDER = [Bob]`, `CURRENT_BLOCKING_PLAYER = Bob`, `IMPULSE_PLAYER = Alice`, `stealth = 0`, `bleedAmount = 1`), locking `A`, and popping the `GameActionView` (without triggering `CheckGameStateEvent`).
 2. Alice plays a conditional modifier `M1` (*+2 bleed, plus +1 bleed against a Methuselah controlling a ready Ventrue*). `ActionEffectView` attaches to `ActionView`, and `M1` moves to Alice's `ASH_HEAP` immediately on commit. Live `action.bleedAmount()` evaluates to `1 + 2 = 3` (since Bob has no ready Ventrue). `M1`'s `CARD_ID` is now recorded on `ActionView` for `A`, so `A` cannot play a second copy of `M1`.
 3. **JSON Serialize & Deserialize**: Game state saves and reloads cleanly. `Game.reconcile()` re-links `ActionView`, `ActionEffectView` (sorted by `INDEX`), and re-binds their static `ActionDefinition` and `ActionEffectDefinition` instances—`action.bleedAmount()` is still `3`, and `A` still cannot replay `M1`.
-4. Alice passes impulse and Bob calls `DeclineBlocks`, entering `ActionState.BLOCKS_DECLINED` (`IMPULSE_PLAYER = Alice`). Alice passes impulse (`IMPULSE_PLAYER = Bob`, `GAME_WINDOW = REACTION_WINDOW`).
+4. Alice passes impulse and Bob calls `DeclineBlocks`, entering Tier-2 cross-table selection (passed through by Charles) and then `ActionState.BLOCKS_DECLINED` (`IMPULSE_PLAYER = Alice`). Alice passes impulse (`IMPULSE_PLAYER = Bob`, `GAME_WINDOW = REACTION_WINDOW`).
 5. Bob's unlocked vampire `B1` plays *Deflection* (`TARGET_PLAYER = Charles`) in `BLOCKS_DECLINED` (`Deflection` moves to Bob's `ASH_HEAP` immediately on commit). `Deflection`'s `onAttach` calls `action.changeTargetPlayer(Charles)`:
-   - `TARGET_PLAYER` becomes `Charles`.
+   - `TARGET_PLAYER` becomes `Charles` and all previous `DECLINED_BLOCK_PLAYERS` are cleared.
    - `M1` re-evaluates dynamically against `Charles`: Charles controls a ready Ventrue, so `action.bleedAmount()` is now **`1 + 2 + 1 = 4`**!
    - `BLOCKING_ORDER` recomputes to `[Charles]`, `CURRENT_BLOCKING_PLAYER = Charles`, `ACTION_STEP` resets to `SELECT_BLOCKERS`, `IMPULSE_PLAYER = Alice`, `CONSECUTIVE_PASSES = 0`.
-6. Alice and Charles both pass impulse in `SELECT_BLOCKERS` (`BLOCKS_DECLINED` opens), then both pass again in `BLOCKS_DECLINED`. `ActionView` transitions to `RESOLVING(SUCCESSFUL)` -> `ResolveActionEvent` runs `BLEED`'s resolver (`payPool` reduces Charles's pool by `4`) and cleans up `Action` + `ActionEffectView`s -> `CheckGameStateEvent` ousts Charles and awards Bob Victory Points.
+6. Full-table passes advance through Tier 1, Tier 2, and `BLOCKS_DECLINED`. `ActionView` transitions to `RESOLVING(SUCCESSFUL)` -> `ResolveActionEvent` runs `BLEED`'s resolver (`payPool` reduces Charles's pool by `4`) and cleans up `Action` + `ActionEffectView`s -> `CheckGameStateEvent` ousts Charles and awards Bob Victory Points.
 
 ### 8.2 Stealth/Intercept War, `CeaseBlock`, 2nd Blocker & `DeclareBlocked`
 
 Setup: Alice declares `BLEED` on Bob (`stealth = 0`).
 1. Alice passes (`IMPULSE_PLAYER = Bob`). Bob calls `DeclareBlock(minion = B1)`.
-2. `ActionView` enters `BLOCK_ATTEMPT` (`BLOCKING_MINION = B1`, `BLOCK_ATTEMPT = 1`, `intercept = 0`, `stealth = 0`, so `intercept >= stealth` -> `IMPULSE_PLAYER = Alice`).
-   - `canGainStealth()` is `true` for `A` (`intercept 0 >= stealth 0`).
-   - `canGainIntercept()` is `false` for `B1` (`stealth 0` is not `> intercept 0`).
+2. `ActionView` enters `BLOCK_ATTEMPT` (`BLOCKING_MINION = B1`, `BLOCK_ATTEMPT = 1`, **`IMPULSE_PLAYER = Bob`**—always starting with the blocking player, with `impulseOrder = [Bob, Alice, ...others]`).
+   - `B1` passes impulse to Alice: `canGainStealth()` is `true` for `A` (`intercept 0 >= stealth 0`), `canGainIntercept()` is `false` for `B1`.
 3. Alice plays *Lost in Crowds* at `[obf]` (`+1 stealth` -> `stealth = 1`).
-   - Now `stealth (1) > intercept (0)`: `canGainStealth()` becomes `false` for `A`, while `canGainIntercept()` becomes `true` for `B1`. Alice passes impulse to Bob.
-4. Bob plays *Enhanced Senses* at `[aus]` (`+1 intercept`, scoped to `BLOCK_ATTEMPT = 1`, `SUBJECT = B1` -> `intercept = 1`). `B1` cannot play a second *Enhanced Senses*, and because `intercept (1) >= stealth (1)`, `canGainIntercept()` is `false` for `B1`. Bob passes impulse to Alice.
-5. Suppose Alice has no more stealth: `canDeclareBlocked` is `true` because `blockingMinion != null && intercept (1) >= stealth (1)`. Or if Alice plays `[OBF]` *Mask of a Thousand Faces* / +2 stealth (`stealth = 3 > intercept = 1`) and passes, Bob can either play +intercept or call `CeaseBlock`:
+   - Now `stealth (1) > intercept (0)`: `canGainStealth()` becomes `false` for `A`, while `canGainIntercept()` becomes `true` for `B1` once impulse reaches Bob. Non-involved players holding impulse in `REACTION_WINDOW` can also play wake cards (*On the Qui Vive*) and eligible reactions (*Tourette's Voice* `[MEL]` targeting `B1`).
+4. Bob plays *Enhanced Senses* at `[aus]` (`+1 intercept`, scoped to `BLOCK_ATTEMPT = 1`, `SUBJECT = B1` -> `intercept = 1`). `B1` cannot play a second *Enhanced Senses*, and because `intercept (1) >= stealth (1)`, `canGainIntercept()` is `false` for `B1`. Impulse rotates back to Alice.
+5. Suppose Alice plays +2 stealth (`stealth = 3 > intercept = 1`) and impulse rotates back to Bob; Bob calls `CeaseBlock`:
    - `B1` ceases blocking (`ATTEMPTED_BLOCKERS = [B1]`, `ACTION_STEP = SELECT_BLOCKERS`, `IMPULSE_PLAYER = Alice`). Alice passes impulse back to Bob.
    - Bob calls `DeclareBlock(minion = B2)`: `BLOCK_ATTEMPT` increments to `2`. Because `Enhanced Senses` was scoped to `blockAttempt == 1` (`SUBJECT = B1`), `action.intercept()` starts at `B2`'s base intercept (`0`), while `action.stealth()` remains `3`!
 
@@ -428,6 +443,12 @@ Suppose Alice attaches `ModA` (`ON_SUCCESS`: unlock acting minion; `ON_FAILURE`:
 - **If `SUCCESSFUL`**: `Action`'s own resolver runs -> `ModA.ON_SUCCESS` unlocks actor -> `ModB.ALWAYS` grants +1 pool.
 - **If `BLOCKED`**: `Action`'s own resolver is **skipped** -> `ModA.ON_FAILURE` burns 1 blood -> `ModB.ON_BLOCKED` runs -> `ModB.ALWAYS` grants +1 pool -> combat begins.
 - **If `FAILED` (unblocked)**: `Action`'s own resolver is **skipped** -> `ModA.ON_FAILURE` burns 1 blood -> `ModB.ALWAYS` grants +1 pool -> `ModB.ON_BLOCKED` is skipped, no combat.
+
+### 8.5 Cross-Table Blocking, Wake Reactions & Multi-Player Fixed Order
+
+1. **Directed Permanent & Undirected Order**: Actions targeting a minion or permanent (e.g., *Diablerie* against Charles's torpor vampire) restrict Tier 1 to `[Charles]`; undirected actions (e.g., *Hunt*) restrict Tier 1 to `[prey, predator]`.
+2. **Tier-2 Cross-Table Reactions & Passive Abilities**: Once Tier 1 declines, Tier 2 opens (`currentBlockingPlayer == null`) for remaining non-normal opponents: *Eagle's Sight* `[AUS]` and *Falcon's Eye* `[SPI]` grant 0 intercept and are strictly limited to Tier-2 non-normal players, while vampire *Anneke* blocks passively via `DeclareBlock` in Tier 2 when an opponent's vampire is acting (and in Tier 1 if controlled by the active normal blocker).
+3. **Wake Without Unlocking**: *On the Qui Vive*, *Wake with Evening's Freshness*, and *Forced Awakening* keep the minion physically `LOCKED = true` while setting `wakesSubject()` for the current action; *Forced Awakening* burns 1 blood at resolution unless that vampire successfully blocks the action (`ActionOutcome.BLOCKED` with `blockingMinionId == subjectId`).
 
 ---
 

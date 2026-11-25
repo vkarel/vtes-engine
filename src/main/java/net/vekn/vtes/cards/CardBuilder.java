@@ -12,6 +12,7 @@ import java.util.function.Predicate;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.CrossTableBlockPredicate;
 import net.vekn.vtes.effects.EnumAttributeEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
@@ -35,6 +36,7 @@ public final class CardBuilder {
     private final List<ActionEffectDefinition> definedActionEffectDefinitions = new ArrayList<>();
     private final List<PendingAction> pendingGameActions = new ArrayList<>();
     private final List<AttributeEffect> attributeEffects = new ArrayList<>();
+    private final List<CrossTableBlockPredicate> crossTableBlockPredicates = new ArrayList<>();
 
     private record PendingAction(GameActionDefinitionBuilder builder, boolean provided) {
     }
@@ -1314,6 +1316,19 @@ public final class CardBuilder {
     }
 
     /**
+     * Registers a passive {@link CrossTableBlockPredicate} permitting a minion backed by this card
+     * to attempt cross-table blocks outside normal prey, predator, or target restrictions.
+     *
+     * @param predicate the cross-table block predicate, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code predicate} is null
+     */
+    public CardBuilder allowsCrossTableBlock(CrossTableBlockPredicate predicate) {
+        crossTableBlockPredicates.add(Objects.requireNonNull(predicate, "CrossTableBlockPredicate is null"));
+        return this;
+    }
+
+    /**
      * Builds and returns an immutable {@link Card} instance, automatically attaching
      * standard crypt and vampire game actions based on card classification.
      *
@@ -1379,7 +1394,8 @@ public final class CardBuilder {
                 attributeEffects,
                 resolvedDefinitions,
                 resolvedActionDefs,
-                resolvedEffectDefs);
+                resolvedEffectDefs,
+                crossTableBlockPredicates);
     }
 
     private static void addUnique(List<String> list, String value) {

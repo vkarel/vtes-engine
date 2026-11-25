@@ -162,7 +162,7 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
                 "Cannot declare block outside SELECT_BLOCKERS");
         context.require(() -> action.blockingMinionId().isEmpty(),
                 "Another minion is already declared as blocking");
-        context.require(() -> Optional.of(message.playerId()).equals(action.currentBlockingPlayerId()),
+        context.require(() -> action.canPlayerDeclareBlock(message.playerId()),
                 "Player does not have the opportunity to block");
         context.require(() -> Optional.of(message.playerId()).equals(action.impulsePlayerId()),
                 "Player does not hold action impulse");
@@ -221,7 +221,7 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
         requireNoOpenGameActionOrCancelWindow(context);
         context.require(() -> action.state() == ActionState.SELECT_BLOCKERS || action.state() == ActionState.BLOCK_ATTEMPT,
                 "Cannot decline blocks in state " + action.state());
-        context.require(() -> Optional.of(message.playerId()).equals(action.currentBlockingPlayerId()),
+        context.require(() -> action.canPlayerDeclineBlocks(message.playerId()),
                 "Player is not the current blocking player");
         context.require(() -> Optional.of(message.playerId()).equals(action.impulsePlayerId()),
                 "Player does not hold action impulse");

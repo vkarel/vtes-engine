@@ -787,7 +787,7 @@ public class GameActionDefinitionBuilder {
                                 ActionState.BLOCKS_DECLINED),
                         CardRequirements.hasImpulse(),
                         CardRequirements.not(CardRequirements.isActingMinion()),
-                        CardRequirements.isCurrentBlockingPlayer());
+                        CardRequirements.not(CardRequirements.isActingPlayer()));
                 yield cardId != null && !cardId.isBlank()
                         ? base.and(CardRequirements.notPlayedReactionInAction(cardId))
                         : base;

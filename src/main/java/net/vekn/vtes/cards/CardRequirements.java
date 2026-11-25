@@ -1,7 +1,6 @@
 package net.vekn.vtes.cards;
 
 import java.util.Arrays;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -916,7 +915,7 @@ public final class CardRequirements {
 
     /**
      * Requires the active ongoing minion action to be directed specifically at the subject's
-     * player (or controller).
+     * player (or controller), including controllers of targeted minions or permanents.
      *
      * @return directed-at-controller requirement predicate
      */
@@ -928,8 +927,8 @@ public final class CardRequirements {
             }
             return game.view().currentAction()
                     .filter(ActionView::isDirected)
-                    .map(action -> Optional.of(playerId).equals(action.targetPlayerId())
-                            || resolveDirectedTargetController(game, action).map(playerId::equals).orElse(false))
+                    .flatMap(ActionView::effectiveTargetPlayerId)
+                    .map(playerId::equals)
                     .orElse(false);
         };
     }
@@ -971,6 +970,45 @@ public final class CardRequirements {
     }
 
     /**
+     * Requires the subject player (or controller) to be the {@link ActionView#actingPlayerId()}
+     * on the active ongoing minion action.
+     *
+     * @return acting-player requirement predicate
+     */
+    public static BiPredicate<Game, View> isActingPlayer() {
+        return (game, subject) -> {
+            UUID playerId = resolvePlayerId(subject);
+            return game != null && playerId != null && game.view().currentAction()
+                    .map(ActionView::actingPlayerId)
+                    .map(playerId::equals)
+                    .orElse(false);
+        };
+    }
+
+    /**
+     * Requires the subject minion to have been woken for the currently active
+     * ongoing minion action (e.g., via On the Qui Vive, Wake with Evening's
+     * Freshness, or Forced Awakening).
+     *
+     * @return awake-for-current-action requirement predicate
+     */
+    public static BiPredicate<Game, View> isAwakeForCurrentAction() {
+        return (game, subject) -> game != null && subject != null && game.view().currentAction()
+                .map(action -> action.isAwakeForAction(subject.id()))
+                .orElse(false);
+    }
+
+    /**
+     * Requires the subject minion to be in {@link Region#READY}, uncontested, and
+     * either unlocked or woken for the currently active action.
+     *
+     * @return ready-to-react requirement predicate
+     */
+    public static BiPredicate<Game, View> isReadyToReact() {
+        return allOf(isReady(), anyOf(isUnlocked(), isAwakeForCurrentAction()));
+    }
+
+    /**
      * Requires the subject view to be the currently declared blocking minion of the active
      * {@link ActionView}.
      *
@@ -981,6 +1019,24 @@ public final class CardRequirements {
                 .flatMap(ActionView::blockingMinionId)
                 .map(subject.id()::equals)
                 .orElse(false);
+    }
+
+    /**
+     * Requires the currently declared blocking minion on the active {@link ActionView} to be
+     * controlled by the same player as {@code subject} (or by {@code subject} if it is a
+     * {@link EntityType#PLAYER}).
+     *
+     * @return blocking-minion-controlled-by-controller requirement predicate
+     */
+    public static BiPredicate<Game, View> blockingMinionControlledByController() {
+        return (game, subject) -> {
+            UUID playerId = resolvePlayerId(subject);
+            return game != null && playerId != null && game.view().currentAction()
+                    .flatMap(ActionView::blockingMinion)
+                    .flatMap(blocker -> blocker.optionalId(Attributes.CONTROLLER))
+                    .map(playerId::equals)
+                    .orElse(false);
+        };
     }
 
     /**
@@ -1023,8 +1079,9 @@ public final class CardRequirements {
 
     /**
      * Requires the subject minion to be eligible to declare a block right now: active action in
-     * {@link ActionState#SELECT_BLOCKERS}, no blocker declared, controller is the current blocking
-     * player with impulse, ready &amp; unlocked minion, not previously attempted in this cycle, and
+     * {@link ActionState#SELECT_BLOCKERS}, no blocker declared, controller has not declined blocks
+     * and holds impulse as either the Tier-1 current blocking player or via a passive cross-table
+     * block ability during Tier-2, ready &amp; unlocked (or woken), not previously attempted, and
      * not forbidden from blocking by active effects.
      *
      * @return block declaration eligibility predicate
@@ -1034,16 +1091,57 @@ public final class CardRequirements {
                 hasActiveAction(),
                 inActionState(ActionState.SELECT_BLOCKERS),
                 hasNoBlockingMinion(),
-                isCurrentBlockingPlayer(),
                 hasImpulse(),
                 isMinion(),
-                isReadyAndUnlocked());
+                isReadyToReact());
         return (game, subject) -> {
             if (!base.test(game, subject)) {
                 return false;
             }
+            UUID controllerId = resolvePlayerId(subject);
             ActionView action = game.view().currentAction().orElse(null);
-            return action != null
+            if (controllerId == null || action == null || controllerId.equals(action.actingPlayerId())) {
+                return false;
+            }
+            if (action.hasDeclinedBlocks(controllerId)
+                    || action.hasAttemptedBlock(subject.id())
+                    || action.isBlockingForbidden(subject)) {
+                return false;
+            }
+            return Optional.of(controllerId).equals(action.currentBlockingPlayerId())
+                    || (action.isCrossTableBlockWindowOpen() && action.allowsPassiveCrossTableBlock(subject));
+        };
+    }
+
+    /**
+     * Requires the subject minion to be eligible to play a card-driven cross-table
+     * block strictly outside normal blocks: active action in Tier-2
+     * {@link ActionState#SELECT_BLOCKERS}, no blocker declared, controller is a
+     * non-normal, non-acting, non-declined player holding impulse, minion is ready
+     * to react, not previously attempted, and not forbidden from blocking.
+     *
+     * @return cross-table block reaction eligibility predicate
+     */
+    public static BiPredicate<Game, View> canDeclareCrossTableBlock() {
+        BiPredicate<Game, View> base = allOf(
+                hasActiveAction(),
+                inActionState(ActionState.SELECT_BLOCKERS),
+                hasNoBlockingMinion(),
+                hasImpulse(),
+                isMinion(),
+                isReadyToReact());
+        return (game, subject) -> {
+            if (!base.test(game, subject)) {
+                return false;
+            }
+            UUID controllerId = resolvePlayerId(subject);
+            ActionView action = game.view().currentAction().orElse(null);
+            return controllerId != null
+                    && action != null
+                    && !controllerId.equals(action.actingPlayerId())
+                    && action.isCrossTableBlockWindowOpen()
+                    && !action.isNormalBlockingPlayer(controllerId)
+                    && !action.hasDeclinedBlocks(controllerId)
                     && !action.hasAttemptedBlock(subject.id())
                     && !action.isBlockingForbidden(subject);
         };
@@ -1081,6 +1179,29 @@ public final class CardRequirements {
                 hasActiveAction(),
                 isBlockingMinion(),
                 hasImpulse());
+        return (game, subject) -> {
+            if (!base.test(game, subject)) {
+                return false;
+            }
+            ActionView action = game.view().currentAction().orElse(null);
+            return action != null && action.stealth() > action.intercept();
+        };
+    }
+
+    /**
+     * Requires an active block attempt whose current stealth strictly exceeds blocking
+     * intercept, while a non-acting player holds impulse (supporting intercept-granting
+     * reactions played by any defending or non-involved Methuselah's minion).
+     *
+     * @return grant-intercept requirement predicate
+     */
+    public static BiPredicate<Game, View> canGrantIntercept() {
+        BiPredicate<Game, View> base = allOf(
+                hasActiveAction(),
+                inActionState(ActionState.BLOCK_ATTEMPT),
+                hasBlockingMinion(),
+                hasImpulse(),
+                not(isActingPlayer()));
         return (game, subject) -> {
             if (!base.test(game, subject)) {
                 return false;
@@ -1345,18 +1466,6 @@ public final class CardRequirements {
         return view != null
                 && view.type() == EntityType.CARD
                 && view.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED;
-    }
-
-    private static Optional<UUID> resolveDirectedTargetController(Game game, ActionView action) {
-        for (String key : List.of(Attributes.TARGET_MINION, Attributes.TARGET_CARD, Attributes.TARGET)) {
-            Optional<UUID> controller = action.optionalId(key)
-                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
-                    .flatMap(v -> v.optionalId(Attributes.CONTROLLER));
-            if (controller.isPresent()) {
-                return controller;
-            }
-        }
-        return Optional.empty();
     }
 
     private static UUID resolvePlayerId(View subject) {

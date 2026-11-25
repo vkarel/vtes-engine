@@ -180,6 +180,19 @@ class StandardCardsReactionsTest {
         drainQueue(t.game());
     }
 
+    private void passTierTwoIfOpen(Table t, UUID actorExt, UUID actorId) {
+        while (t.game().view().currentAction()
+                .map(a -> a.state() == ActionState.SELECT_BLOCKERS)
+                .orElse(false)) {
+            UUID impulse = t.game().view().currentAction().orElseThrow().impulsePlayerId().orElseThrow();
+            UUID extId = impulse.equals(actorId) ? actorExt
+                    : impulse.equals(t.bob().id()) ? t.bobExt() : t.charlesExt();
+            t.game().input().receive(extId, net.vekn.vtes.messages.PassActionImpulse.builder()
+                    .gameId(t.game().id()).playerId(impulse).build());
+            drainQueue(t.game());
+        }
+    }
+
     private void enterBlocksDeclinedBobImpulse(Table t, UUID actorExt, UUID actorId) {
         t.game().input().receive(actorExt, net.vekn.vtes.messages.PassActionImpulse.builder()
                 .gameId(t.game().id()).playerId(actorId).build());
@@ -187,6 +200,7 @@ class StandardCardsReactionsTest {
         t.game().input().receive(t.bobExt(), net.vekn.vtes.messages.DeclineBlocks.builder()
                 .gameId(t.game().id()).playerId(t.bob().id()).build());
         drainQueue(t.game());
+        passTierTwoIfOpen(t, actorExt, actorId);
         t.game().input().receive(actorExt, net.vekn.vtes.messages.PassActionImpulse.builder()
                 .gameId(t.game().id()).playerId(actorId).build());
         drainQueue(t.game());
@@ -483,6 +497,7 @@ class StandardCardsReactionsTest {
         t.game().input().receive(t.bobExt(), net.vekn.vtes.messages.DeclineBlocks.builder()
                 .gameId(t.game().id()).playerId(t.bob().id()).build());
         drainQueue(t.game());
+        passTierTwoIfOpen(t, t.aliceExt(), t.alice().id());
         t.game().input().receive(t.aliceExt(), net.vekn.vtes.messages.PassActionImpulse.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
@@ -559,6 +574,7 @@ class StandardCardsReactionsTest {
         t.game().input().receive(t.bobExt(), net.vekn.vtes.messages.DeclineBlocks.builder()
                 .gameId(t.game().id()).playerId(t.bob().id()).build());
         drainQueue(t.game());
+        passTierTwoIfOpen(t, t.aliceExt(), t.alice().id());
         t.game().input().receive(t.aliceExt(), net.vekn.vtes.messages.PassActionImpulse.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());

@@ -53,8 +53,9 @@ public interface ActionContextCondition {
     /**
      * Returns a condition scoping an effect to an active block attempt and matching
      * blocking minion on {@link ActionView}. Requires an active blocking minion, a positive
-     * matching {@link Attributes#BLOCK_ATTEMPT} counter, and a {@link ActionEffectView#subjectId()}
-     * matching the blocking minion (when present).
+     * matching {@link Attributes#BLOCK_ATTEMPT} counter, and a recipient matching the
+     * blocking minion (resolving {@link Attributes#TARGET_MINION} if present, otherwise
+     * falling back to {@link ActionEffectView#subjectId()}).
      *
      * @return current block-attempt and blocker matching condition
      */
@@ -71,8 +72,9 @@ public interface ActionContextCondition {
             if (currentAttempt <= 0 || effectView.blockAttempt() != currentAttempt) {
                 return false;
             }
-            Optional<UUID> subject = effectView.subjectId();
-            return subject.isEmpty() || subject.equals(blockingMinionId);
+            Optional<UUID> recipient = effectView.optionalId(Attributes.TARGET_MINION)
+                    .or(effectView::subjectId);
+            return recipient.isEmpty() || recipient.equals(blockingMinionId);
         };
     }
 }

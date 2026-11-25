@@ -483,10 +483,6 @@ class ActionMessagesTest {
         assertThat(f1.game().handleEvent()).isTrue();
         assertThat(a1.state()).isEqualTo(ActionState.BLOCK_ATTEMPT);
         assertThat(a1.blockingMinionId()).contains(f1.bobBlocker1().id());
-
-        f1.game().input().receive(f1.aliceExtId(),
-                PassActionImpulse.builder().gameId(f1.game().id()).playerId(f1.alice().id()).build());
-        assertThat(f1.game().handleEvent()).isTrue();
         assertThat(a1.impulsePlayerId()).contains(f1.bob().id());
 
         f1.game().input().receive(f1.bobExtId(),
@@ -535,6 +531,11 @@ class ActionMessagesTest {
                 DeclareBlock.builder().gameId(f2.game().id()).playerId(f2.bob().id()).minionId(f2.bobBlocker2().id()).build());
         assertThat(f2.game().handleEvent()).isTrue();
         assertThat(a2.state()).isEqualTo(ActionState.BLOCK_ATTEMPT);
+        assertThat(a2.impulsePlayerId()).contains(f2.bob().id());
+
+        f2.game().input().receive(f2.bobExtId(),
+                PassActionImpulse.builder().gameId(f2.game().id()).playerId(f2.bob().id()).build());
+        assertThat(f2.game().handleEvent()).isTrue();
         assertThat(a2.impulsePlayerId()).contains(f2.alice().id());
 
         f2.game().input().receive(f2.aliceExtId(),

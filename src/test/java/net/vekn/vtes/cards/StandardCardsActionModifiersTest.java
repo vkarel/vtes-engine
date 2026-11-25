@@ -185,6 +185,9 @@ class StandardCardsActionModifiersTest {
         t.game().input().receive(t.bobExt(), DeclareBlock.builder()
                 .gameId(t.game().id()).playerId(t.bob().id()).minionId(blocker.id()).build());
         drainQueue(t.game());
+        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
+        drainQueue(t.game());
     }
 
     private void playModifier(Table t, View actor, String actionDefId, Entity cardEntity) {
@@ -419,6 +422,9 @@ class StandardCardsActionModifiersTest {
         t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        t.game().input().receive(t.charlesExt(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.charles().id()).build());
+        drainQueue(t.game());
         t.game().input().receive(t.bobExt(), CeaseBlock.builder()
                 .gameId(t.game().id()).playerId(t.bob().id()).build());
         drainQueue(t.game());
@@ -502,11 +508,14 @@ class StandardCardsActionModifiersTest {
         Entity acheronCard = addCardToHand(t.game(), t.alice(), "100016", 10);
         ActionView bleedAgaitas = startBleed(t, agaitas, t.aliceExt());
         playModifier(t, agaitas, "100016", acheronCard);
-        declareBlockWithIntercept(t, bobYounger, 1); // lacks nec/obt -> 1 - 1 = 0
-        assertThat(bleedAgaitas.intercept()).isZero();
+        bobYounger.set(Attributes.INTERCEPT, 1); // lacks nec/obt -> 1 - 1 = 0
         t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        t.game().input().receive(t.bobExt(), DeclareBlock.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).minionId(bobYounger.id()).build());
+        drainQueue(t.game());
+        assertThat(bleedAgaitas.intercept()).isZero();
         t.game().input().receive(t.bobExt(), CeaseBlock.builder()
                 .gameId(t.game().id()).playerId(t.bob().id()).build());
         drainQueue(t.game());

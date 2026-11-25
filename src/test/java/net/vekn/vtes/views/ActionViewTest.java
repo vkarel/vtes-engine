@@ -330,14 +330,19 @@ class ActionViewTest {
         assertThat(action.impulsePlayerId()).contains(f.bob().id());
         assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.REACTION_WINDOW);
 
-        // Bob passes impulse too -> advances from Bob to Charles
+        // Bob and Charles pass impulse too -> full-table pass advances from Bob to Charles
         action.passImpulse(f.bob().id());
+        assertThat(action.consecutivePasses()).isEqualTo(2);
+        assertThat(action.impulsePlayerId()).contains(f.charles().id());
+        action.passImpulse(f.charles().id());
         assertThat(action.currentBlockingPlayerId()).contains(f.charles().id());
+        assertThat(action.hasDeclinedBlocks(f.bob().id())).isTrue();
         assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
         assertThat(action.impulsePlayerId()).contains(f.alice().id());
         assertThat(action.consecutivePasses()).isZero();
 
         // Redirect test reset back to Bob to exercise BLOCK_ATTEMPT
+        action.set(Attributes.DECLINED_BLOCK_PLAYERS, (String) null);
         action.set(Attributes.CURRENT_BLOCKING_PLAYER, f.bob().id());
         action.set(Attributes.IMPULSE_PLAYER, f.bob().id());
         action.set(Attributes.STEALTH, 1); // stealth 1 > intercept 0
@@ -347,17 +352,19 @@ class ActionViewTest {
         assertThat(action.blockAttempt()).isEqualTo(1);
         assertThat(action.blockingMinionId()).contains(f.bobBlocker1().id());
         assertThat(action.blockingMinion()).contains(f.bobBlocker1());
-        // stealth > intercept -> initial impulse goes to blocking player (Bob)
+        // BLOCK_ATTEMPT always starts with the blocking player (Bob)
         assertThat(action.impulsePlayerId()).contains(f.bob().id());
 
-        // Cannot declareBlocked while stealth > intercept even if acting player had impulse
+        // Cannot declareBlocked while stealth > intercept even if acting player holds impulse
         action.passImpulse(f.bob().id());
         assertThat(action.impulsePlayerId()).contains(f.alice().id());
         assertThatThrownBy(() -> action.declareBlocked(f.alice().id()))
                 .isInstanceOf(EngineInvalidArgumentException.class);
 
-        // 2 consecutive passes in BLOCK_ATTEMPT when stealth > intercept -> block fails, B1 recorded in ATTEMPTED_BLOCKERS, impulse returns to acting player (Alice)
+        // Full-table consecutive passes in BLOCK_ATTEMPT when stealth > intercept -> block fails, B1 recorded in ATTEMPTED_BLOCKERS, impulse returns to acting player (Alice)
         action.passImpulse(f.alice().id());
+        assertThat(action.impulsePlayerId()).contains(f.charles().id());
+        action.passImpulse(f.charles().id());
         assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
         assertThat(action.blockingMinionId()).isEmpty();
         assertThat(action.hasAttemptedBlock(f.bobBlocker1().id())).isTrue();
@@ -372,11 +379,10 @@ class ActionViewTest {
         f.bobBlocker2().set(Attributes.INTERCEPT, 2); // intercept 2 >= stealth 1
         action.declareBlock(f.bob().id(), f.bobBlocker2().id());
         assertThat(action.blockAttempt()).isEqualTo(2);
-        // intercept >= stealth -> initial impulse goes to acting player (Alice)
-        assertThat(action.impulsePlayerId()).contains(f.alice().id());
+        // BLOCK_ATTEMPT always starts with the blocking player (Bob) holding impulse
+        assertThat(action.impulsePlayerId()).contains(f.bob().id());
 
-        // Acting player can declareBlocked when intercept >= stealth and holding impulse
-        action.passImpulse(f.alice().id()); // now Bob holds impulse
+        // Acting player cannot declareBlocked while Bob holds impulse
         assertThatThrownBy(() -> action.declareBlocked(f.alice().id()))
                 .isInstanceOf(EngineInvalidArgumentException.class);
         // Bob ceases block -> back to SELECT_BLOCKERS with acting player (Alice) holding impulse
@@ -391,6 +397,8 @@ class ActionViewTest {
         assertThat(action.currentBlockingPlayerId()).contains(f.charles().id());
         assertThat(action.attemptedBlockerIds()).containsExactly(f.bobBlocker1().id(), f.bobBlocker2().id());
         action.passImpulse(f.alice().id());
+        action.passImpulse(f.bob().id());
+        assertThat(action.impulsePlayerId()).contains(f.charles().id());
         action.declareBlock(f.charles().id(), f.charlesBlocker().id());
         f.charlesBlocker().set(Attributes.INTERCEPT, 1);
         // After declareBlock with stealth=1 and intercept 0 -> impulse was Charles; let Charles pass to Alice
@@ -405,7 +413,9 @@ class ActionViewTest {
                 .actionDefinitionId("test_bleed")
                 .actingMinionId(f.actor().id())
                 .actingPlayerId(f.alice().id())
+                .directed(true)
                 .blockingOrder(List.of(f.bob().id()))
+                .argument(Attributes.TARGET_PLAYER, f.bob().id())
                 .build();
         f.game().view().set(Attributes.CURRENT_ACTION, openAction.id());
         openAction.set(Attributes.CURRENT_BLOCKING_PLAYER, f.bob().id());
@@ -416,8 +426,22 @@ class ActionViewTest {
                 .isInstanceOf(EngineInvalidArgumentException.class);
         f.game().view().setWindow(GameWindow.REACTION_WINDOW);
         openAction.declineBlocks(f.bob().id());
+        // After normal blocker Bob declines, Tier-2 cross-table blocking opens for Charles
+        assertThat(openAction.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
+        assertThat(openAction.isCrossTableBlockWindowOpen()).isTrue();
+        assertThat(openAction.currentBlockingPlayerId()).isEmpty();
+        assertThat(openAction.hasDeclinedBlocks(f.bob().id())).isTrue();
+        assertThat(openAction.impulsePlayerId()).contains(f.alice().id());
+        assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.ACTION_DECLARATION);
+
+        // All active players pass Tier-2 -> Charles declines -> BLOCKS_DECLINED
+        openAction.passImpulse(f.alice().id());
+        assertThat(openAction.impulsePlayerId()).contains(f.bob().id());
+        openAction.passImpulse(f.bob().id());
+        assertThat(openAction.impulsePlayerId()).contains(f.charles().id());
+        openAction.passImpulse(f.charles().id());
         assertThat(openAction.state()).isEqualTo(ActionState.BLOCKS_DECLINED);
-        assertThat(openAction.currentBlockingPlayerId()).contains(f.bob().id());
+        assertThat(openAction.currentBlockingPlayerId()).isEmpty();
         assertThat(openAction.impulsePlayerId()).contains(f.alice().id());
         assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.ACTION_DECLARATION);
 
@@ -431,8 +455,11 @@ class ActionViewTest {
         openAction.passImpulse(f.alice().id());
         assertThat(openAction.impulsePlayerId()).contains(f.bob().id());
         assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.REACTION_WINDOW);
-
         openAction.passImpulse(f.bob().id());
+        assertThat(openAction.impulsePlayerId()).contains(f.charles().id());
+        assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.REACTION_WINDOW);
+
+        openAction.passImpulse(f.charles().id());
         assertThat(openAction.state()).isEqualTo(ActionState.RESOLVING);
         assertThat(openAction.outcome()).contains(ActionOutcome.SUCCESSFUL);
         assertThat(openAction.currentBlockingPlayerId()).isEmpty();
@@ -636,7 +663,7 @@ class ActionViewTest {
         assertThat(bleed.state()).isEqualTo(ActionState.RESOLVING);
         assertThat(bleed.outcome()).contains(ActionOutcome.FAILED);
 
-        // Undirected hunt in BLOCKS_DECLINED resolves SUCCESSFUL if the current defending player is ousted
+        // Undirected hunt in BLOCKS_DECLINED stays open while another opponent remains, then resolves SUCCESSFUL once no opponent remains
         Fixture f2 = createTableFixture(List.of());
         ActionView declinedHunt = ActionView.builder(f2.game())
                 .actionDefinitionId("test_hunt")
@@ -644,7 +671,7 @@ class ActionViewTest {
                 .actingPlayerId(f2.alice().id())
                 .actionKind(ActionKind.HUNT)
                 .directed(false)
-                .blockingOrder(List.of(f2.bob().id()))
+                .blockingOrder(List.of(f2.bob().id(), f2.charles().id()))
                 .build();
         f2.game().view().set(Attributes.CURRENT_ACTION, declinedHunt.id());
         declinedHunt.set(Attributes.CURRENT_BLOCKING_PLAYER, f2.bob().id());
@@ -652,6 +679,10 @@ class ActionViewTest {
         declinedHunt.set(Attributes.IMPULSE_PLAYER, f2.alice().id());
 
         f2.game().view().oustPlayer(f2.bob());
+        assertThat(declinedHunt.state()).isEqualTo(ActionState.BLOCKS_DECLINED);
+        assertThat(declinedHunt.currentBlockingPlayerId()).isEmpty();
+
+        f2.game().view().oustPlayer(f2.charles());
         assertThat(declinedHunt.state()).isEqualTo(ActionState.RESOLVING);
         assertThat(declinedHunt.outcome()).contains(ActionOutcome.SUCCESSFUL);
         assertThat(declinedHunt.currentBlockingPlayerId()).isEmpty();
@@ -704,11 +735,10 @@ class ActionViewTest {
         assertThat(bleed.blockAttempt()).isEqualTo(1);
         assertThat(reactionEffect.blockAttempt()).isEqualTo(1);
         assertThat(bleed.intercept()).isEqualTo(2);
-        // Initial impulse reflects +2 intercept >= 1 stealth -> acting player (Alice) receives impulse
-        assertThat(bleed.impulsePlayerId()).contains(f.alice().id());
+        // BLOCK_ATTEMPT always starts with the blocking player (Bob)
+        assertThat(bleed.impulsePlayerId()).contains(f.bob().id());
 
         // If block ceases and B2 blocks on attempt 2, reactionEffect intercept does NOT leak
-        bleed.passImpulse(f.alice().id());
         bleed.ceaseBlock(f.bob().id());
         assertThat(bleed.impulsePlayerId()).contains(f.alice().id());
         bleed.passImpulse(f.alice().id());

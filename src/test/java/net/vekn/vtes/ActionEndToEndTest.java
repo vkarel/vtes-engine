@@ -395,18 +395,45 @@ class ActionEndToEndTest {
         drainQueue(f.game());
     }
 
+    private static void passCurrentImpulsePlayer(
+            Game game,
+            UUID aliceId,
+            UUID aliceExtId,
+            UUID bobId,
+            UUID bobExtId,
+            UUID charlesId,
+            UUID charlesExtId) {
+        UUID impulse = game.view().currentAction()
+                .flatMap(ActionView::impulsePlayerId)
+                .orElseThrow();
+        UUID extId;
+        if (impulse.equals(aliceId)) {
+            extId = aliceExtId;
+        } else if (impulse.equals(bobId)) {
+            extId = bobExtId;
+        } else if (impulse.equals(charlesId)) {
+            extId = charlesExtId;
+        } else {
+            throw new IllegalStateException("Unexpected impulse player: " + impulse);
+        }
+        game.input().receive(extId, PassActionImpulse.builder()
+                .gameId(game.id()).playerId(impulse).build());
+        drainQueue(game);
+    }
+
     private static void passBlocksDeclined(
             Game game,
             UUID aliceId,
             UUID aliceExtId,
-            UUID defenderId,
-            UUID defenderExtId) {
-        game.input().receive(aliceExtId, PassActionImpulse.builder()
-                .gameId(game.id()).playerId(aliceId).build());
-        drainQueue(game);
-        game.input().receive(defenderExtId, PassActionImpulse.builder()
-                .gameId(game.id()).playerId(defenderId).build());
-        drainQueue(game);
+            UUID bobId,
+            UUID bobExtId,
+            UUID charlesId,
+            UUID charlesExtId) {
+        while (game.view().currentAction()
+                .map(a -> a.state() == ActionState.BLOCKS_DECLINED)
+                .orElse(false)) {
+            passCurrentImpulsePlayer(game, aliceId, aliceExtId, bobId, bobExtId, charlesId, charlesExtId);
+        }
     }
 
     private static void drainQueueUntilCancelWindow(Game game) {
@@ -495,6 +522,12 @@ class ActionEndToEndTest {
                 .playerId(rBob.id())
                 .build());
         drainQueue(reloaded);
+        assertThat(reloadedAction.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
+        assertThat(reloadedAction.isCrossTableBlockWindowOpen()).isTrue();
+        while (reloadedAction.state() == ActionState.SELECT_BLOCKERS) {
+            passCurrentImpulsePlayer(
+                    reloaded, rAlice.id(), f.aliceExtId(), rBob.id(), f.bobExtId(), rCharles.id(), f.charlesExtId());
+        }
         assertThat(reloadedAction.state()).isEqualTo(ActionState.BLOCKS_DECLINED);
         assertThat(reloadedAction.impulsePlayerId()).contains(rAlice.id());
         assertThat(reloaded.view().currentWindow()).isEqualTo(GameWindow.ACTION_DECLARATION);
@@ -536,20 +569,15 @@ class ActionEndToEndTest {
         assertThat(reloadedAction.impulsePlayerId()).contains(rAlice.id());
         assertThat(reloaded.view().currentWindow()).isEqualTo(GameWindow.ACTION_DECLARATION);
 
-        // 5. Alice & Charles pass in SELECT_BLOCKERS -> BLOCKS_DECLINED -> Alice & Charles pass again -> ResolveActionEvent drains 4 pool -> Charles is ousted, Bob gains 1 VP
-        reloaded.input().receive(f.aliceExtId(), PassActionImpulse.builder()
-                .gameId(reloaded.id())
-                .playerId(rAlice.id())
-                .build());
-        drainQueue(reloaded);
-        reloaded.input().receive(f.charlesExtId(), PassActionImpulse.builder()
-                .gameId(reloaded.id())
-                .playerId(rCharles.id())
-                .build());
-        drainQueue(reloaded);
+        // 5. Alice, Charles & Bob pass in SELECT_BLOCKERS (Tier 1 & Tier 2) -> BLOCKS_DECLINED -> full-table pass -> ResolveActionEvent drains 4 pool -> Charles is ousted, Bob gains 1 VP
+        while (reloadedAction.state() == ActionState.SELECT_BLOCKERS) {
+            passCurrentImpulsePlayer(
+                    reloaded, rAlice.id(), f.aliceExtId(), rBob.id(), f.bobExtId(), rCharles.id(), f.charlesExtId());
+        }
         assertThat(reloadedAction.state()).isEqualTo(ActionState.BLOCKS_DECLINED);
 
-        passBlocksDeclined(reloaded, rAlice.id(), f.aliceExtId(), rCharles.id(), f.charlesExtId());
+        passBlocksDeclined(
+                reloaded, rAlice.id(), f.aliceExtId(), rBob.id(), f.bobExtId(), rCharles.id(), f.charlesExtId());
 
         assertThat(rCharles.isOusted()).isTrue();
         assertThat(rBob.pool()).isEqualTo(10);
@@ -587,7 +615,11 @@ class ActionEndToEndTest {
 
         assertThat(action.state()).isEqualTo(ActionState.BLOCK_ATTEMPT);
         assertThat(action.blockAttempt()).isEqualTo(1);
-        assertThat(action.impulsePlayerId()).contains(f.alice().id()); // intercept 0 >= stealth 0 -> Alice impulse
+        assertThat(action.impulsePlayerId()).contains(f.bob().id()); // BLOCK_ATTEMPT starts with blocking player
+        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drainQueue(f.game());
+        assertThat(action.impulsePlayerId()).contains(f.alice().id());
         assertThat(CardRequirements.canGainStealth().test(f.game(), f.actor())).isTrue();
         assertThat(CardRequirements.canGainIntercept().test(f.game(), f.bobBlocker1())).isFalse();
 
@@ -604,6 +636,9 @@ class ActionEndToEndTest {
 
         f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
+        drainQueue(f.game());
+        f.game().input().receive(f.charlesExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.charles().id()).build());
         drainQueue(f.game());
         assertThat(CardRequirements.canGainIntercept().test(f.game(), f.bobBlocker1())).isTrue();
 
@@ -634,6 +669,9 @@ class ActionEndToEndTest {
 
         f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
+        drainQueue(f.game());
+        f.game().input().receive(f.charlesExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.charles().id()).build());
         drainQueue(f.game());
 
         // B1 ceases block (impulse returns to Alice); Alice passes -> Bob declares B2 -> blockAttempt 2 starts at intercept 0 (attempt 1 I1 does NOT leak)
@@ -713,6 +751,10 @@ class ActionEndToEndTest {
                 .gameId(f.game().id()).playerId(f.bob().id()).minionId(f.bobBlocker2().id()).build());
         drainQueue(f.game());
         assertThat(action.state()).isEqualTo(ActionState.BLOCK_ATTEMPT);
+        assertThat(action.impulsePlayerId()).contains(f.bob().id());
+        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drainQueue(f.game());
         assertThat(action.impulsePlayerId()).contains(f.alice().id());
 
         // Use an ad-hoc effect attached via direct ActionEffectView (or second definition ID) to test live cease enforcement
@@ -849,10 +891,14 @@ class ActionEndToEndTest {
         f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
         drainQueue(f.game());
+        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drainQueue(f.game());
         f.game().input().receive(f.charlesExtId(), DeclineBlocks.builder()
                 .gameId(f.game().id()).playerId(f.charles().id()).build());
         drainQueue(f.game());
-        passBlocksDeclined(f.game(), f.alice().id(), f.aliceExtId(), f.charles().id(), f.charlesExtId());
+        passBlocksDeclined(
+                f.game(), f.alice().id(), f.aliceExtId(), f.bob().id(), f.bobExtId(), f.charles().id(), f.charlesExtId());
 
         assertThat(f.actor().optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
 
@@ -893,10 +939,14 @@ class ActionEndToEndTest {
         f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
         drainQueue(f.game());
+        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drainQueue(f.game());
         f.game().input().receive(f.charlesExtId(), DeclineBlocks.builder()
                 .gameId(f.game().id()).playerId(f.charles().id()).build());
         drainQueue(f.game());
-        passBlocksDeclined(f.game(), f.alice().id(), f.aliceExtId(), f.charles().id(), f.charlesExtId());
+        passBlocksDeclined(
+                f.game(), f.alice().id(), f.aliceExtId(), f.bob().id(), f.bobExtId(), f.charles().id(), f.charlesExtId());
 
         assertThat(f.game().getView(ownTorporE.id()).region()).isEqualTo(Region.READY);
 
@@ -929,7 +979,12 @@ class ActionEndToEndTest {
         f.game().input().receive(f.bobExtId(), DeclineBlocks.builder()
                 .gameId(f.game().id()).playerId(f.bob().id()).build());
         drainQueue(f.game());
-        passBlocksDeclined(f.game(), f.alice().id(), f.aliceExtId(), f.bob().id(), f.bobExtId());
+        while (diablerie.state() == ActionState.SELECT_BLOCKERS) {
+            passCurrentImpulsePlayer(
+                    f.game(), f.alice().id(), f.aliceExtId(), f.bob().id(), f.bobExtId(), f.charles().id(), f.charlesExtId());
+        }
+        passBlocksDeclined(
+                f.game(), f.alice().id(), f.aliceExtId(), f.bob().id(), f.bobExtId(), f.charles().id(), f.charlesExtId());
 
         assertThat(f.actor().optionalInteger(Attributes.BLOOD, 0)).isEqualTo(6); // 4 + 2 drained from victim
         assertThat(f.game().getView(equipE.id()).region()).isEqualTo(Region.ASH_HEAP);
@@ -981,7 +1036,12 @@ class ActionEndToEndTest {
         assertThat(action.blockAttempt()).isEqualTo(1);
         assertThat(action.blockingMinionId()).contains(f.bobBlocker1().id());
         assertThat(action.intercept()).isEqualTo(2);
-        // +2 intercept >= +1 stealth -> initial impulse goes to acting player Alice, who can DeclareBlocked
+        // BLOCK_ATTEMPT always starts with the blocking player (Bob)
+        assertThat(action.impulsePlayerId()).contains(f.bob().id());
+
+        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drainQueue(f.game());
         assertThat(action.impulsePlayerId()).contains(f.alice().id());
 
         f.game().input().receive(f.aliceExtId(), DeclareBlocked.builder()
@@ -1020,19 +1080,27 @@ class ActionEndToEndTest {
         assertThat(f.game().queue().peek()).isEqualTo(Events.checkGameState());
         drainQueue(f.game());
 
-        // 3. Pass blockers & BLOCKS_DECLINED -> ResolveActionEvent reduces Bob's pool to 0 WITHOUT
+        // 3. Pass blockers (Tier 1 & Tier 2) & BLOCKS_DECLINED -> ResolveActionEvent reduces Bob's pool to 0 WITHOUT
         // inline oust, letting ON_SUCCESS / ALWAYS finish, then CheckGameStateEvent ousts Bob
+        ActionView action = f.game().view().currentAction().orElseThrow();
         f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
         drainQueue(f.game());
         f.game().input().receive(f.bobExtId(), DeclineBlocks.builder()
                 .gameId(f.game().id()).playerId(f.bob().id()).build());
         drainQueue(f.game());
+        while (action.state() == ActionState.SELECT_BLOCKERS) {
+            passCurrentImpulsePlayer(
+                    f.game(), f.alice().id(), f.aliceExtId(), f.bob().id(), f.bobExtId(), f.charles().id(), f.charlesExtId());
+        }
         f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
         drainQueue(f.game());
         f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
                 .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drainQueue(f.game());
+        f.game().input().receive(f.charlesExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.charles().id()).build());
         assertThat(f.game().handleEvent()).isTrue(); // PassActionImpulse -> enters RESOLVING & pushes ResolveActionEvent
         assertThat(f.game().handleEvent()).isTrue(); // ResolveActionEvent -> drains 1 pool, runs mod callbacks, queues CheckGameStateEvent
 
