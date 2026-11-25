@@ -10,6 +10,7 @@ import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CrossTableBlockPredicate;
 import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.enums.TitleUniqueness;
@@ -24,6 +25,7 @@ class CardImpl implements Card {
     private final List<GameActionDefinition> definedGameActions;
     private final List<ActionDefinition> definedActionDefinitions;
     private final List<ActionEffectDefinition> definedActionEffectDefinitions;
+    private final List<ReferendumDefinition> definedReferendumDefinitions;
     private final List<AttributeEffect> attributeEffects;
     private final List<CrossTableBlockPredicate> crossTableBlockPredicates;
 
@@ -74,6 +76,21 @@ class CardImpl implements Card {
             List<ActionDefinition> definedActionDefinitions,
             List<ActionEffectDefinition> definedActionEffectDefinitions,
             List<CrossTableBlockPredicate> crossTableBlockPredicates) {
+        this(attributes, gameActionIds, providedGameActionIds, attributeEffects,
+                definedGameActions, definedActionDefinitions, definedActionEffectDefinitions,
+                crossTableBlockPredicates, List.of());
+    }
+
+    CardImpl(
+            Map<String, String> attributes,
+            List<String> gameActionIds,
+            List<String> providedGameActionIds,
+            List<AttributeEffect> attributeEffects,
+            List<GameActionDefinition> definedGameActions,
+            List<ActionDefinition> definedActionDefinitions,
+            List<ActionEffectDefinition> definedActionEffectDefinitions,
+            List<CrossTableBlockPredicate> crossTableBlockPredicates,
+            List<ReferendumDefinition> definedReferendumDefinitions) {
         this.attributes = Map.copyOf(attributes);
         this.gameActionIds = gameActionIds != null ? List.copyOf(gameActionIds) : List.of();
         this.providedGameActionIds = providedGameActionIds != null ? List.copyOf(providedGameActionIds) : List.of();
@@ -88,6 +105,14 @@ class CardImpl implements Card {
         this.crossTableBlockPredicates = crossTableBlockPredicates != null
                 ? List.copyOf(crossTableBlockPredicates)
                 : List.of();
+        this.definedReferendumDefinitions = definedReferendumDefinitions != null
+                ? List.copyOf(definedReferendumDefinitions)
+                : List.of();
+    }
+
+    @Override
+    public List<ReferendumDefinition> definedReferendumDefinitions() {
+        return definedReferendumDefinitions;
     }
 
     @Override

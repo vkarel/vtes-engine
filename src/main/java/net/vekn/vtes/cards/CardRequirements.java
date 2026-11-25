@@ -16,12 +16,15 @@ import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.ReferendumOutcome;
+import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
 
 /**
@@ -934,9 +937,9 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject player (or controller) to currently hold action impulse on the active
-     * {@link ActionView}, while no {@link GameWindow#CANCEL_WINDOW} or open stack {@code GameAction}
-     * is blocking action impulse.
+     * Requires the subject player (or controller) to currently hold impulse on the active
+     * referendum (when one is open) or ongoing minion action, while no {@link GameWindow#CANCEL_WINDOW}
+     * or open stack {@code GameAction} is blocking impulse.
      *
      * @return impulse requirement predicate
      */
@@ -950,11 +953,175 @@ public final class CardRequirements {
                     || game.view().currentGameAction().isPresent()) {
                 return false;
             }
+            Optional<ReferendumView> currentRef = game.view().currentReferendum();
+            if (currentRef.isPresent()) {
+                return currentRef.get()
+                        .impulsePlayerId()
+                        .map(playerId::equals)
+                        .orElse(false);
+            }
             return game.view().currentAction()
                     .flatMap(ActionView::impulsePlayerId)
                     .map(playerId::equals)
                     .orElse(false);
         };
+    }
+
+    /**
+     * Requires an active {@link ReferendumView} in the game.
+     *
+     * @return active referendum requirement predicate
+     */
+    public static BiPredicate<Game, View> hasActiveReferendum() {
+        return (game, subject) -> game != null && game.view().currentReferendum().isPresent();
+    }
+
+    /**
+     * Requires an active {@link ReferendumView} backed by a parent political {@link ActionView}.
+     *
+     * @return active political referendum requirement predicate
+     */
+    public static BiPredicate<Game, View> hasActivePoliticalReferendum() {
+        return (game, subject) -> game != null && game.view().currentReferendum()
+                .flatMap(ReferendumView::actionId)
+                .isPresent();
+    }
+
+    /**
+     * Requires an active {@link ReferendumView} whose current {@link ReferendumState} matches
+     * any value in {@code states}.
+     *
+     * @param states allowed referendum states, must not be null
+     * @return referendum state requirement predicate
+     */
+    public static BiPredicate<Game, View> inReferendumState(ReferendumState... states) {
+        Objects.requireNonNull(states, "states is null");
+        for (ReferendumState state : states) {
+            Objects.requireNonNull(state, "state element is null");
+        }
+        return (game, subject) -> game != null && game.view().currentReferendum()
+                .map(ReferendumView::state)
+                .map(actual -> Arrays.asList(states).contains(actual))
+                .orElse(false);
+    }
+
+    /**
+     * Requires the active referendum's resolved outcome to be {@link ReferendumOutcome#PASSED}.
+     *
+     * @return referendum passed requirement predicate
+     */
+    public static BiPredicate<Game, View> referendumPassed() {
+        return (game, subject) -> game != null && game.view().currentReferendum()
+                .flatMap(ReferendumView::outcome)
+                .map(ReferendumOutcome.PASSED::equals)
+                .orElse(false);
+    }
+
+    /**
+     * Requires the active referendum's resolved outcome to be {@link ReferendumOutcome#FAILED}.
+     *
+     * @return referendum failed requirement predicate
+     */
+    public static BiPredicate<Game, View> referendumFailed() {
+        return (game, subject) -> game != null && game.view().currentReferendum()
+                .flatMap(ReferendumView::outcome)
+                .map(ReferendumOutcome.FAILED::equals)
+                .orElse(false);
+    }
+
+    /**
+     * Requires the subject player (or subject's controller) to currently control The Edge.
+     *
+     * @return Edge control requirement predicate
+     */
+    public static BiPredicate<Game, View> controlsEdge() {
+        return (game, subject) -> {
+            UUID playerId = resolvePlayerId(subject);
+            return game != null && playerId != null && game.view().hasEdge(playerId);
+        };
+    }
+
+    /**
+     * Requires an active referendum in {@link ReferendumState#POLLING} where at least one
+     * ready vampire has cast votes or Priscus ballots.
+     *
+     * @return voted-vampire existence requirement predicate
+     */
+    public static BiPredicate<Game, View> hasReferendumVotedVampire() {
+        BiPredicate<Game, View> readyVampire = allOf(isVampire(), isReady());
+        return (game, subject) -> {
+            if (game == null) {
+                return false;
+            }
+            ReferendumView ref = game.view().currentReferendum().orElse(null);
+            if (ref == null || ref.state() != ReferendumState.POLLING) {
+                return false;
+            }
+            return game.views()
+                    .anyMatch(v -> readyVampire.test(game, v) && ref.hasMinionCastVotesOrBallots(v.id()));
+        };
+    }
+
+    /**
+     * Requires at least one active (non-ousted) opponent Methuselah with strictly more pool
+     * than the subject player (or subject's controller).
+     *
+     * @return richer-opponent existence requirement predicate
+     */
+    public static BiPredicate<Game, View> existsOtherPlayerWithMorePool() {
+        return (game, subject) -> {
+            UUID playerId = resolvePlayerId(subject);
+            if (game == null || playerId == null) {
+                return false;
+            }
+            PlayerView controller = game.views()
+                    .filter(v -> playerId.equals(v.id()))
+                    .filter(PlayerView.class::isInstance)
+                    .map(PlayerView.class::cast)
+                    .findFirst()
+                    .orElse(null);
+            if (controller == null || controller.isOusted()) {
+                return false;
+            }
+            int controllerPool = controller.pool();
+            return game.views()
+                    .filter(PlayerView.class::isInstance)
+                    .map(PlayerView.class::cast)
+                    .anyMatch(p -> !p.isOusted() && !p.id().equals(playerId) && p.pool() > controllerPool);
+        };
+    }
+
+    /**
+     * Requires at least one ready vampire in the game whose evaluated capacity is strictly less
+     * than the subject vampire's evaluated capacity.
+     *
+     * @return younger-ready-vampire existence requirement predicate
+     */
+    public static BiPredicate<Game, View> hasYoungerReadyVampire() {
+        BiPredicate<Game, View> readyVampire = allOf(isVampire(), isReady());
+        return (game, subject) -> {
+            if (game == null || subject == null || !isVampire().test(game, subject)) {
+                return false;
+            }
+            int actorCapacity = subject.integerValue(Attributes.CAPACITY, 0).value();
+            return game.views()
+                    .anyMatch(v -> readyVampire.test(game, v)
+                            && v.integerValue(Attributes.CAPACITY, 0).value() < actorCapacity);
+        };
+    }
+
+    /**
+     * Requires at least {@code minPlayers} non-ousted {@link PlayerView} players in the game.
+     *
+     * @param minPlayers minimum count of active players required
+     * @return minimum active player count requirement predicate
+     */
+    public static BiPredicate<Game, View> hasAtLeastActivePlayers(int minPlayers) {
+        return (game, subject) -> game != null && game.views()
+                .filter(PlayerView.class::isInstance)
+                .map(PlayerView.class::cast)
+                .filter(p -> !p.isOusted())
+                .count() >= minPlayers;
     }
 
     /**

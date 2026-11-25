@@ -26,6 +26,11 @@ public enum ActionState {
     BLOCKS_DECLINED,
 
     /**
+     * Political action succeeded unblocked and is currently executing its referendum.
+     */
+    REFERENDUM,
+
+    /**
      * Action outcome has been decided and awaits resolution event execution.
      */
     RESOLVING,

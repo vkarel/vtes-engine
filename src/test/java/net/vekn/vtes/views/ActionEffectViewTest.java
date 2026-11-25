@@ -65,6 +65,7 @@ class ActionEffectViewTest {
                 ActionState.SELECT_BLOCKERS,
                 ActionState.BLOCK_ATTEMPT,
                 ActionState.BLOCKS_DECLINED,
+                ActionState.REFERENDUM,
                 ActionState.RESOLVING,
                 ActionState.RESOLVED);
         assertThat(ActionOutcome.values()).containsExactly(

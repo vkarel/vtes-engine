@@ -6,6 +6,7 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
 
@@ -168,9 +169,16 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .clan("Lasombra")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> game.view().currentReferendum()
+                                        .ifPresent(ref -> StandardGameActions.resolveAmiciNoctis(game, ref, effect))))
+                        .argumentValidator(Attributes.ALLOCATIONS, StandardGameActions.amiciNoctisAllocationValidator())
                         .assignable(allOf(isVampire(), hasClan("Lasombra")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                hasActivePoliticalReferendum(),
+                                inReferendumState(ReferendumState.POST_REFERENDUM),
+                                referendumPassed()))));
 
         add(cards, CardBuilder.create("100062")
                 .name("Ancestor's Insight")
@@ -259,13 +267,29 @@ final class StandardCardsActionModifiers {
                 .disciplines("pre")
                 .bloodCost("X")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> effect.set(
+                                        Attributes.VOTES,
+                                        effect.optionalInteger(Attributes.AMOUNT, 0) + 1)))
+                        .argumentValidator(Attributes.AMOUNT, StandardGameActions.aweBloodAmountValidator())
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(isReady()))
+                        .usable(allOf(
+                                isReady(),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING)))
+                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, av.optionalInteger(Attributes.AMOUNT, 0))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> effect.set(
+                                        Attributes.VOTES,
+                                        2 * effect.optionalInteger(Attributes.AMOUNT, 0) + 1)))
+                        .argumentValidator(Attributes.AMOUNT, StandardGameActions.aweBloodAmountValidator())
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING)))
+                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, av.optionalInteger(Attributes.AMOUNT, 0)))));
 
         add(cards, CardBuilder.create("100144")
                 .name("Bear-Baiting")
@@ -295,13 +319,21 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("pre")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.VOTES, 2, "+2 votes from Bewitching Oration"))
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(isReady()))
+                        .usable(allOf(
+                                isReady(),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.VOTES, 4, "+4 votes from Bewitching Oration"))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING)))));
 
         add(cards, CardBuilder.create("100174")
                 .name("Blade Clot")
@@ -389,9 +421,14 @@ final class StandardCardsActionModifiers {
                 .name("Bribes")
                 .type("Action Modifier")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> StandardGameActions.gainActingPlayerPool(action, 1))
+                                .onReferendumResolved(StandardGameActions::resolveBribesTally))
                         .assignable(isMinion())
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING)))));
 
         add(cards, CardBuilder.create("100270")
                 .name("Burning Touch")
@@ -2754,21 +2791,65 @@ final class StandardCardsActionModifiers {
                 .disciplines("cel pre")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) ->
+                                        StandardGameActions.resolveScalpelTongue(game, action, effect, false)))
+                        .argumentValidator(
+                                Attributes.TARGET_MINION,
+                                StandardGameActions.referendumVotedVampireTargetValidator())
                         .assignable(allOf(isVampire(), hasAllDisciplines("cel", "pre")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(1),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.POLLING),
+                                hasReferendumVotedVampire()))
+                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1)))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((game, action, effect) ->
+                                        StandardGameActions.resolveScalpelTongue(game, action, effect, false)))
+                        .argumentValidator(
+                                Attributes.TARGET_MINION,
+                                StandardGameActions.referendumVotedVampireTargetValidator())
                         .assignable(allOf(isVampire(), hasAllDisciplines("cel", "pre")))
-                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
+                        .usable(allOf(
+                                isReadyToReact(),
+                                canPayBlood(1),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.POLLING),
+                                hasReferendumVotedVampire()))
+                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1)))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) ->
+                                        StandardGameActions.resolveScalpelTongue(game, action, effect, true)))
+                        .argumentValidator(
+                                Attributes.TARGET_MINION,
+                                StandardGameActions.referendumVotedVampireTargetValidator())
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("cel", "pre")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(1),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.POLLING),
+                                hasReferendumVotedVampire()))
+                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1)))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((game, action, effect) ->
+                                        StandardGameActions.resolveScalpelTongue(game, action, effect, true)))
+                        .argumentValidator(
+                                Attributes.TARGET_MINION,
+                                StandardGameActions.referendumVotedVampireTargetValidator())
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("cel", "pre")))
-                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
+                        .usable(allOf(
+                                isReadyToReact(),
+                                canPayBlood(1),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.POLLING),
+                                hasReferendumVotedVampire()))
+                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1))));
 
         add(cards, CardBuilder.create("101692")
                 .name("Scorn of Adonis")
@@ -3822,13 +3903,30 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("pre")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> game.view().currentReferendum()
+                                        .ifPresent(ref -> StandardGameActions.resolveVoterCaptivation(
+                                                game, ref, effect, false))))
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(isReady()))
+                        .usable(allOf(
+                                isReady(),
+                                hasActivePoliticalReferendum(),
+                                inReferendumState(ReferendumState.POST_REFERENDUM),
+                                referendumPassed())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> game.view().currentReferendum()
+                                        .ifPresent(ref -> StandardGameActions.resolveVoterCaptivation(
+                                                game, ref, effect, true))))
+                        .argumentValidator(
+                                Attributes.AMOUNT,
+                                StandardGameActions.voterCaptivationPoolAmountValidator())
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                hasActivePoliticalReferendum(),
+                                inReferendumState(ReferendumState.POST_REFERENDUM),
+                                referendumPassed()))));
 
         add(cards, CardBuilder.create("102138")
                 .name("Walk of Caine")

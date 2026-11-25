@@ -67,6 +67,12 @@ public interface Attributes {
     String PREVIOUS_GAME_WINDOW = "previousGameWindow";
     /** Attribute key for the currently ongoing minion action UUID. */
     String CURRENT_ACTION = "currentAction";
+    /** Attribute key for the currently active referendum UUID. */
+    String CURRENT_REFERENDUM = "currentReferendum";
+    /** Attribute key for the Methuselah UUID currently controlling The Edge. */
+    String EDGE_HOLDER = "edgeHolder";
+    /** Attribute key indicating whether The Edge unlock-phase +1 pool bonus was already used this unlock phase. */
+    String EDGE_UNLOCK_USED = "edgeUnlockUsed";
 
     // GameAction attributes
     /** Attribute key for the parent game action UUID in a nested action stack. */
@@ -151,6 +157,42 @@ public interface Attributes {
     String HUNT_AMOUNT = "huntAmount";
     /** Attribute key indicating that an attached action effect counts toward the once-per-action limited bleed modifier limit. */
     String LIMITED_BLEED = "limitedBleed";
+
+    // Vote & Referendum attributes
+    /** Attribute key for flat bonus votes granted to or possessed by a minion, player, or attached action effect. */
+    String VOTES = "votes";
+    /** Attribute key for the {@link net.vekn.vtes.effects.ReferendumDefinition} identifier on a referendum. */
+    String REFERENDUM_DEFINITION_ID = "referendumDefinitionId";
+    /** Attribute key for the Methuselah player UUID who called the referendum. */
+    String CALLING_PLAYER = "callingPlayer";
+    /** Attribute key for the minion UUID that called the referendum, if any. */
+    String CALLING_MINION = "callingMinion";
+    /** Attribute key for the parent ongoing minion {@link ActionView} UUID associated with a referendum or terms action. */
+    String ACTION = "action";
+    /** Attribute key for the current lifecycle state of an ongoing referendum. */
+    String REFERENDUM_STATE = "referendumState";
+    /** Attribute key for the resolved outcome of a referendum. */
+    String REFERENDUM_OUTCOME = "referendumOutcome";
+    /** Attribute key for total cast votes in favor (excluding the Priscus block). */
+    String VOTES_FOR = "votesFor";
+    /** Attribute key for total cast votes against (excluding the Priscus block). */
+    String VOTES_AGAINST = "votesAgainst";
+    /** Attribute key for total Priscus sub-referendum ballots cast in favor. */
+    String BALLOTS_FOR = "ballotsFor";
+    /** Attribute key for total Priscus sub-referendum ballots cast against. */
+    String BALLOTS_AGAINST = "ballotsAgainst";
+    /** Attribute key for the margin by which a passed referendum exceeded opposition votes. */
+    String PASSED_BY = "passedBy";
+    /** Attribute key indicating whether The Edge has been burned to cast a vote during the referendum. */
+    String EDGE_BURNED = "edgeBurned";
+    /** Attribute key storing serialized cast-vote entries for a referendum. */
+    String CAST_VOTES = "castVotes";
+    /** Attribute key storing serialized Priscus ballot entries for a referendum. */
+    String CAST_BALLOTS = "castBallots";
+    /** Attribute key storing comma-separated UUIDs of minions forced to abstain in a referendum. */
+    String ABSTAINING_MINIONS = "abstainingMinions";
+    /** Attribute key storing serialized allocation pairs ({@code "<uuid>=<amount>,..."}) for referendum terms or modifiers. */
+    String ALLOCATIONS = "allocations";
 
     // Minion attributes
     /** Attribute key for the minion's current blood counters. */

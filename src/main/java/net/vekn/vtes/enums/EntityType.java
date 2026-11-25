@@ -51,6 +51,11 @@ public enum EntityType {
     GAME_ACTION,
 
     /**
+     * Ongoing political referendum or Blood Hunt vote entity.
+     */
+    REFERENDUM,
+
+    /**
      * Execution trace context entity used for formatted diagnostics.
      */
     CONTEXT

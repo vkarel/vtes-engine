@@ -29,6 +29,7 @@ import net.vekn.vtes.decks.DeckValidator;
 import net.vekn.vtes.effects.ActionDefinitions;
 import net.vekn.vtes.effects.ActionEffectDefinitions;
 import net.vekn.vtes.effects.GameActionDefinitions;
+import net.vekn.vtes.effects.ReferendumDefinitions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.GameEvent;
@@ -209,6 +210,15 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      */
     public ActionEffectDefinitions actionEffectDefinitions() {
         return environment.actionEffectDefinitions();
+    }
+
+    /**
+     * Returns the political referendum definitions repository for this game.
+     *
+     * @return the referendum definitions repository
+     */
+    public ReferendumDefinitions referendumDefinitions() {
+        return environment.referendumDefinitions();
     }
 
     /**

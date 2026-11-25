@@ -79,6 +79,9 @@ public interface ActionDefinition {
      */
     default boolean isDirected(Game game, ActionView action) {
         ActionKind kind = actionKind();
+        if (kind == ActionKind.POLITICAL) {
+            return false;
+        }
         if (kind == ActionKind.BLEED || kind == ActionKind.ENTER_COMBAT) {
             return true;
         }
@@ -126,6 +129,16 @@ public interface ActionDefinition {
     }
 
     /**
+     * Returns the optional {@link ReferendumDefinition} identifier associated with this action
+     * (typically populated for {@link ActionKind#POLITICAL} actions).
+     *
+     * @return optional referendum definition ID
+     */
+    default Optional<String> referendumDefinitionId() {
+        return Optional.empty();
+    }
+
+    /**
      * Creates a new empty {@link Builder} for constructing an {@link ActionDefinition}.
      *
      * @return a new builder
@@ -154,6 +167,7 @@ public interface ActionDefinition {
         private int baseStealth;
         private int baseBleed;
         private boolean locksActingMinion = true;
+        private String referendumDefinitionId;
         private BiPredicate<Game, ActionView> directedPredicate;
         private BiConsumer<Game, ActionView> resolver;
 
@@ -239,6 +253,39 @@ public interface ActionDefinition {
          */
         public Builder diablerie() {
             return actionKind(ActionKind.DIABLERIE);
+        }
+
+        /**
+         * Sets the {@link ReferendumDefinition} identifier invoked when this action succeeds unblocked.
+         *
+         * @param referendumDefinitionId the referendum definition identifier, may be {@code null}
+         * @return this builder
+         */
+        public Builder referendumDefinitionId(String referendumDefinitionId) {
+            this.referendumDefinitionId = referendumDefinitionId;
+            return this;
+        }
+
+        /**
+         * Configures this action as an undirected {@link ActionKind#POLITICAL} action.
+         *
+         * @return this builder
+         */
+        public Builder political() {
+            return actionKind(ActionKind.POLITICAL).directed(false);
+        }
+
+        /**
+         * Configures this action as an undirected {@link ActionKind#POLITICAL} action bound to
+         * {@code referendumDefinitionId}.
+         *
+         * @param referendumDefinitionId the referendum definition identifier, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code referendumDefinitionId} is null
+         */
+        public Builder political(String referendumDefinitionId) {
+            return political().referendumDefinitionId(
+                    Objects.requireNonNull(referendumDefinitionId, "ReferendumDefinitionId is null"));
         }
 
         /**
@@ -339,6 +386,7 @@ public interface ActionDefinition {
             final int stealth = this.baseStealth;
             final int bleed = this.baseBleed;
             final boolean locksActor = this.locksActingMinion;
+            final String refDefId = this.referendumDefinitionId;
             final BiPredicate<Game, ActionView> directed = this.directedPredicate;
             final BiConsumer<Game, ActionView> actionResolver = this.resolver;
 
@@ -366,6 +414,11 @@ public interface ActionDefinition {
                 @Override
                 public boolean locksActingMinion() {
                     return locksActor;
+                }
+
+                @Override
+                public Optional<String> referendumDefinitionId() {
+                    return Optional.ofNullable(refDefId);
                 }
 
                 @Override

@@ -232,7 +232,10 @@ public class PlayerView extends View {
 
     @Override
     protected List<String> intrinsicGameActionIds() {
-        return List.of(StandardGameActions.DRAW_CARD, StandardGameActions.DISCARD_CARD);
+        return List.of(
+                StandardGameActions.DRAW_CARD,
+                StandardGameActions.DISCARD_CARD,
+                StandardGameActions.EDGE_UNLOCK_POOL);
     }
 
     @Override

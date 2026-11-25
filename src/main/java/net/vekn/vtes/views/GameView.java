@@ -120,6 +120,9 @@ public class GameView extends View {
         Phase previous = phase();
         set(Attributes.PHASE, phase);
         // AGENT: move phase-transition refills to player triggers in the future
+        if (phase == Phase.UNLOCK && optionalBoolean(Attributes.EDGE_UNLOCK_USED, false)) {
+            set(Attributes.EDGE_UNLOCK_USED, false);
+        }
         if (previous == Phase.MASTER && phase != Phase.MASTER) {
             optionalId(Attributes.ACTIVE_PLAYER)
                     .map(id -> game().getView(id, PlayerView.class))
@@ -339,6 +342,175 @@ public class GameView extends View {
             getEntity().set(Attributes.CURRENT_ACTION, null);
             markDirty();
         });
+    }
+
+    /**
+     * Returns the optional UUID of the currently active {@link ReferendumView}.
+     *
+     * @return optional current referendum UUID
+     */
+    public Optional<UUID> currentReferendumId() {
+        return optionalId(Attributes.CURRENT_REFERENDUM);
+    }
+
+    /**
+     * Resolves and returns the currently active {@link ReferendumView}, safely returning empty
+     * if absent or if the underlying entity has already been removed.
+     *
+     * @return optional current referendum view
+     */
+    public Optional<ReferendumView> currentReferendum() {
+        return currentReferendumId().flatMap(refId -> game().views()
+                .filter(v -> refId.equals(v.id()))
+                .filter(ReferendumView.class::isInstance)
+                .map(ReferendumView.class::cast)
+                .findFirst());
+    }
+
+    /**
+     * Clears the current ongoing referendum reference on this game view.
+     */
+    public void clearCurrentReferendum() {
+        optionalId(Attributes.CURRENT_REFERENDUM).ifPresent(refId -> {
+            getEntity().set(Attributes.CURRENT_REFERENDUM, null);
+            markDirty();
+        });
+    }
+
+    /**
+     * Returns the optional UUID of the Methuselah who currently controls The Edge.
+     *
+     * @return optional Edge holder player UUID
+     */
+    public Optional<UUID> edgeHolderId() {
+        return optionalId(Attributes.EDGE_HOLDER);
+    }
+
+    /**
+     * Resolves and returns the active {@link PlayerView} who currently controls The Edge, if any.
+     *
+     * @return optional Edge holder player view
+     */
+    public Optional<PlayerView> edgeHolder() {
+        return edgeHolderId().flatMap(id -> game().views()
+                .filter(v -> id.equals(v.id()))
+                .filter(PlayerView.class::isInstance)
+                .map(PlayerView.class::cast)
+                .findFirst())
+                .filter(p -> !p.isOusted());
+    }
+
+    /**
+     * Tests whether {@code playerId} currently controls The Edge.
+     *
+     * @param playerId the player UUID to check
+     * @return {@code true} if {@code playerId} controls The Edge
+     */
+    public boolean hasEdge(UUID playerId) {
+        return playerId != null && Optional.of(playerId).equals(edgeHolderId());
+    }
+
+    /**
+     * Transfers control of The Edge to {@code playerId}.
+     *
+     * @param playerId the new Edge holder player UUID, must not be null or ousted
+     * @throws EngineInvalidArgumentException if {@code playerId} is null or ousted
+     */
+    public void setEdgeHolder(UUID playerId) {
+        TraceContext context = TraceContext.of(this, "setEdgeHolder")
+                .argument("playerId", playerId)
+                .requireNonNull(playerId, "PlayerId is null");
+        PlayerView holder = player(playerId);
+        context.require(() -> !holder.isOusted(), "Ousted player cannot hold The Edge");
+        set(Attributes.EDGE_HOLDER, playerId);
+    }
+
+    /**
+     * Returns The Edge to uncontrolled state (e.g., when burned during polling or when its holder
+     * is ousted).
+     */
+    public void clearEdge() {
+        optionalId(Attributes.EDGE_HOLDER).ifPresent(id -> {
+            getEntity().set(Attributes.EDGE_HOLDER, null);
+            markDirty();
+        });
+    }
+
+    /**
+     * Returns {@code true} if The Edge unlock-phase {@code +1} pool bonus has already been used
+     * during the current turn's unlock phase.
+     *
+     * @return {@code true} if already used this unlock phase
+     */
+    public boolean isEdgeUnlockUsed() {
+        return optionalBoolean(Attributes.EDGE_UNLOCK_USED, false);
+    }
+
+    /**
+     * Initiates the terms-gathering {@link GameActionView} for a referendum, setting
+     * {@link GameWindow#REFERENDUM_TERMS} and immediately creating the referendum if no
+     * terms arguments are declared.
+     *
+     * @param termsGameActionId the terms-gathering {@link GameActionDefinition} identifier, must not be null
+     * @param callingPlayerId   the calling Methuselah player UUID, must not be null
+     * @param callingMinionId   optional calling minion UUID
+     * @param parentActionId    optional parent ongoing {@link ActionView} UUID
+     * @param sourceCardId      optional physical source card UUID
+     * @return the created terms-gathering game action view
+     * @throws EngineInvalidArgumentException if {@code termsGameActionId} or {@code callingPlayerId} is null
+     * @throws EngineNoSuchElementException   if {@code termsGameActionId} is not registered
+     */
+    public GameActionView startReferendumTerms(
+            String termsGameActionId,
+            UUID callingPlayerId,
+            UUID callingMinionId,
+            UUID parentActionId,
+            UUID sourceCardId) {
+        TraceContext context = TraceContext.of(this, "startReferendumTerms")
+                .argument("termsGameActionId", termsGameActionId)
+                .argument("callingPlayerId", callingPlayerId)
+                .requireNonNull(termsGameActionId, "TermsGameActionId is null")
+                .requireNonNull(callingPlayerId, "CallingPlayerId is null")
+                .enter();
+        try {
+            game().gameActionDefinitions().byId(termsGameActionId);
+        } catch (NoSuchElementException e) {
+            throw context.noSuchElement("GameActionDefinition '${termsGameActionId}' not found")
+                    .cause(e)
+                    .build();
+        }
+
+        UUID actionEntityId = UUID.randomUUID();
+        Entity.Builder builder = Entity.builder()
+                .id(actionEntityId)
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, callingPlayerId)
+                .attribute(Attributes.CONTROLLER, callingPlayerId)
+                .attribute(Attributes.GAME_ACTION_ID, termsGameActionId)
+                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                .attribute(Attributes.CURRENT_ARGUMENT_INDEX, "0");
+
+        if (callingMinionId != null) {
+            builder.attribute(Attributes.SUBJECT, callingMinionId.toString());
+            builder.attribute(Attributes.ACTING_MINION, callingMinionId.toString());
+        }
+        if (parentActionId != null) {
+            builder.attribute(Attributes.ACTION, parentActionId.toString());
+        }
+        if (sourceCardId != null) {
+            builder.attribute(Attributes.SOURCE_CARD, sourceCardId.toString());
+        }
+        optionalId(Attributes.GAME_ACTION)
+                .ifPresent(parentGameActionId -> builder.attribute(Attributes.PARENT, parentGameActionId.toString()));
+
+        Entity entity = builder.build();
+        game().registerEntity(entity);
+        set(Attributes.GAME_ACTION, actionEntityId);
+        setWindow(GameWindow.REFERENDUM_TERMS);
+
+        GameActionView termsActionView = game().getView(actionEntityId, GameActionView.class);
+        termsActionView.initGameAction();
+        return context.leave(termsActionView);
     }
 
     /**
@@ -564,7 +736,8 @@ public class GameView extends View {
                 .filter(view -> view.type() != EntityType.GAME
                         && view.type() != EntityType.GAME_ACTION
                         && view.type() != EntityType.ACTION
-                        && view.type() != EntityType.ACTION_EFFECT)
+                        && view.type() != EntityType.ACTION_EFFECT
+                        && view.type() != EntityType.REFERENDUM)
                 .filter(view -> Optional.of(oustedPlayerId).equals(view.optionalId(Attributes.CONTROLLER)))
                 .toList();
         for (View controlled : controlledViews) {
@@ -586,6 +759,10 @@ public class GameView extends View {
         if (this.players != null) {
             this.players.removeIf(p -> p.id().equals(oustedPlayerId));
         }
+        if (hasEdge(oustedPlayerId)) {
+            clearEdge();
+        }
+        currentReferendum().ifPresent(ref -> ref.handlePlayerOusted(oustedPlayerId));
         currentAction().ifPresent(action -> action.handlePlayerOusted(oustedPlayerId));
 
         if (predatorId.equals(preyId)) {

@@ -17,6 +17,7 @@ import net.vekn.vtes.effects.EnumAttributeEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.NumericAttributeEffect;
+import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.DisciplineLevel;
@@ -34,6 +35,7 @@ public final class CardBuilder {
     private final List<GameActionDefinition> definedGameActions = new ArrayList<>();
     private final List<ActionDefinition> definedActionDefinitions = new ArrayList<>();
     private final List<ActionEffectDefinition> definedActionEffectDefinitions = new ArrayList<>();
+    private final List<ReferendumDefinition> definedReferendumDefinitions = new ArrayList<>();
     private final List<PendingAction> pendingGameActions = new ArrayList<>();
     private final List<AttributeEffect> attributeEffects = new ArrayList<>();
     private final List<CrossTableBlockPredicate> crossTableBlockPredicates = new ArrayList<>();
@@ -820,6 +822,27 @@ public final class CardBuilder {
     }
 
     /**
+     * Registers a {@link ReferendumDefinition} directly on the card.
+     *
+     * @param definition the referendum definition, must not be null
+     * @return this builder
+     */
+    public CardBuilder withReferendumDefinition(ReferendumDefinition definition) {
+        this.definedReferendumDefinitions.add(Objects.requireNonNull(definition, "definition is null"));
+        return this;
+    }
+
+    /**
+     * Registers a {@link ReferendumDefinition} directly on the card.
+     *
+     * @param definition the referendum definition, must not be null
+     * @return this builder
+     */
+    public CardBuilder referendumDefinition(ReferendumDefinition definition) {
+        return withReferendumDefinition(definition);
+    }
+
+    /**
      * Adds an ongoing attribute effect provided by this card.
      *
      * @param effect the attribute effect
@@ -1340,6 +1363,7 @@ public final class CardBuilder {
         List<GameActionDefinition> resolvedDefinitions = new ArrayList<>(definedGameActions);
         List<ActionDefinition> resolvedActionDefs = new ArrayList<>(definedActionDefinitions);
         List<ActionEffectDefinition> resolvedEffectDefs = new ArrayList<>(definedActionEffectDefinitions);
+        List<ReferendumDefinition> resolvedReferendumDefs = new ArrayList<>(definedReferendumDefinitions);
         Set<String> usedDefinitionIds = new HashSet<>();
         for (GameActionDefinition existing : resolvedDefinitions) {
             usedDefinitionIds.add(existing.id());
@@ -1358,7 +1382,11 @@ public final class CardBuilder {
                 Objects.requireNonNull(cardId, "Card ID must be set when adding an unnamed GameActionDefinitionBuilder");
                 String candidateId = cardId;
                 if (usedDefinitionIds.contains(candidateId)) {
-                    candidateId = cardId + "_" + (resolvedDefinitions.size() + 1);
+                    int suffix = 2;
+                    while (usedDefinitionIds.contains(cardId + "_" + suffix)) {
+                        suffix++;
+                    }
+                    candidateId = cardId + "_" + suffix;
                 }
                 actionBuilder.id(candidateId);
             }
@@ -1367,6 +1395,11 @@ public final class CardBuilder {
             resolvedDefinitions.add(def);
             actionBuilder.definedActionDefinition().ifPresent(resolvedActionDefs::add);
             actionBuilder.definedActionEffectDefinition().ifPresent(resolvedEffectDefs::add);
+            actionBuilder.definedReferendumDefinition().ifPresent(resolvedReferendumDefs::add);
+            actionBuilder.definedReferendumTermsGameActionDefinition().ifPresent(termsDef -> {
+                usedDefinitionIds.add(termsDef.id());
+                resolvedDefinitions.add(termsDef);
+            });
             if (pending.provided()) {
                 addUnique(resolvedProvidedActions, def.id());
             } else {
@@ -1395,7 +1428,8 @@ public final class CardBuilder {
                 resolvedDefinitions,
                 resolvedActionDefs,
                 resolvedEffectDefs,
-                crossTableBlockPredicates);
+                crossTableBlockPredicates,
+                resolvedReferendumDefs);
     }
 
     private static void addUnique(List<String> list, String value) {

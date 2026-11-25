@@ -176,7 +176,8 @@ public final class ClientStateSerializer {
         List<PlayerView> orderedPlayers = orderPlayers(game, allPlayerViews);
         PlayerView viewerPlayer = resolveViewerPlayer(viewsById, viewerPlayerId);
         boolean viewerCanAct = viewerPlayer != null && !viewerPlayer.isOusted();
-        boolean hasOngoingAction = game.view().currentAction().isPresent();
+        boolean hasOngoingAction = game.view().currentAction().isPresent()
+                || game.view().currentReferendum().isPresent();
 
         if (mode == ClientSerializationMode.ALL) {
             ClientGame clientGame = projectGame(game.view());
@@ -686,12 +687,14 @@ public final class ClientStateSerializer {
                 || type == EntityType.GAME_ACTION
                 || type == EntityType.ACTION
                 || type == EntityType.ACTION_EFFECT
+                || type == EntityType.REFERENDUM
                 || type == EntityType.CONTEXT;
     }
 
     private static boolean isActionRelatedType(EntityType type) {
         return type == EntityType.ACTION
                 || type == EntityType.ACTION_EFFECT
+                || type == EntityType.REFERENDUM
                 || type == EntityType.GAME_ACTION;
     }
 

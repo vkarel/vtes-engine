@@ -48,5 +48,25 @@ public enum GameWindow {
     /**
      * Window allowing players to play cancellation effects (e.g. Direct Intervention).
      */
-    CANCEL_WINDOW
+    CANCEL_WINDOW,
+
+    /**
+     * Window during which the calling Methuselah declares referendum terms.
+     */
+    REFERENDUM_TERMS,
+
+    /**
+     * Window during a referendum after terms are chosen and before votes or ballots may be cast.
+     */
+    REFERENDUM_PRE_POLLING,
+
+    /**
+     * Window during the polling step of a referendum when votes, ballots, and polling cards are played.
+     */
+    REFERENDUM_POLLING,
+
+    /**
+     * Window after referendum tallying and resolution for post-referendum effects (e.g. Voter Captivation).
+     */
+    REFERENDUM_POST
 }

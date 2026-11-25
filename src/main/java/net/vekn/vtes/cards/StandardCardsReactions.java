@@ -7,10 +7,12 @@ import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.ReferendumView;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
 
@@ -371,9 +373,16 @@ final class StandardCardsReactions {
                 .type("Reaction")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((game, action, effect) -> game.view().currentReferendum()
+                                        .ifPresent(ReferendumView::cancel)))
                         .assignable(isVampire())
-                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
+                        .usable(allOf(
+                                isReadyToReact(),
+                                canPayBlood(1),
+                                hasActivePoliticalReferendum(),
+                                inReferendumState(ReferendumState.POLLING)))
+                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1))));
 
         add(cards, CardBuilder.create("100523")
                 .name("Denial of Aphrodite's Favor")
@@ -847,7 +856,11 @@ final class StandardCardsReactions {
                                     }
                                 }))
                         .assignable(isVampire())
-                        .usable(allOf(isReady(), isLocked(), not(isAwakeForCurrentAction())))));
+                        .usable(allOf(
+                                isReady(),
+                                isLocked(),
+                                not(isAwakeForCurrentAction()),
+                                not(inReferendumState(ReferendumState.POST_REFERENDUM))))));
 
         add(cards, CardBuilder.create("100762")
                 .name("Forced Vigilance")
@@ -1328,7 +1341,11 @@ final class StandardCardsReactions {
                         .reaction(ActionEffectDefinition.reaction()
                                 .wakesSubject())
                         .assignable(isMinion())
-                        .usable(allOf(isReady(), isLocked(), not(isAwakeForCurrentAction())))));
+                        .usable(allOf(
+                                isReady(),
+                                isLocked(),
+                                not(isAwakeForCurrentAction()),
+                                not(inReferendumState(ReferendumState.POST_REFERENDUM))))));
 
         add(cards, CardBuilder.create("102256")
                 .name("One With the Land")
@@ -2418,7 +2435,11 @@ final class StandardCardsReactions {
                         .reaction(ActionEffectDefinition.reaction()
                                 .wakesSubject())
                         .assignable(isVampire())
-                        .usable(allOf(isReady(), isLocked(), not(isAwakeForCurrentAction())))));
+                        .usable(allOf(
+                                isReady(),
+                                isLocked(),
+                                not(isAwakeForCurrentAction()),
+                                not(inReferendumState(ReferendumState.POST_REFERENDUM))))));
 
         add(cards, CardBuilder.create("102154")
                 .name("Watch Commander")

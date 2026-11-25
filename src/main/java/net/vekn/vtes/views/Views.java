@@ -25,6 +25,7 @@ public final class Views {
             EntityType.UNCONTROLLED, UncontrolledView::new,
             EntityType.ACTION, ActionView::new,
             EntityType.ACTION_EFFECT, ActionEffectView::new,
+            EntityType.REFERENDUM, ReferendumView::new,
             EntityType.CARD, CardView::new,
             EntityType.PERMANENT, PermanentView::new,
             EntityType.GAME_ACTION, GameActionView::new);

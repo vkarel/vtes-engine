@@ -10,8 +10,8 @@ public enum Title {
     BISHOP("Bishop", 1, 0, TitleUniqueness.NON_UNIQUE, Sect.SABBAT),
     /** Anarch Baron (2 votes, unique per city). */
     BARON("Baron", 2, 0, TitleUniqueness.PER_CITY, Sect.ANARCH),
-    /** Camarilla Prince (3 votes, unique per city). */
-    PRINCE("Prince", 3, 0, TitleUniqueness.PER_CITY, Sect.CAMARILLA),
+    /** Camarilla Prince (2 votes, unique per city). */
+    PRINCE("Prince", 2, 0, TitleUniqueness.PER_CITY, Sect.CAMARILLA),
     /** Sabbat Archbishop (2 votes, unique per city). */
     ARCHBISHOP("Archbishop", 2, 0, TitleUniqueness.PER_CITY, Sect.SABBAT),
     /** Sabbat Cardinal (3 votes). */

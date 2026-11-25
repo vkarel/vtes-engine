@@ -37,6 +37,11 @@ public enum GameActionType {
     /**
      * Standard activated ability or usage of an existing card/permanent.
      */
-    USE
+    USE,
+
+    /**
+     * Internal terms-gathering game action for a political referendum (skips cancel window).
+     */
+    REFERENDUM
 }
 

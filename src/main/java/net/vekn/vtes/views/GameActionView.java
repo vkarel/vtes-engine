@@ -309,7 +309,7 @@ public class GameActionView extends View {
             return;
         }
         if (currentArgumentIndex() >= definition().arguments().size()) {
-            if (actionType() == GameActionType.USE) {
+            if (actionType() == GameActionType.USE || actionType() == GameActionType.REFERENDUM) {
                 setState(GameActionState.READY);
                 game().queue().pushFirst(Events.gameActionFinalize(id()));
             } else {

@@ -65,6 +65,16 @@ public interface ActionEffectDefinition {
     }
 
     /**
+     * Returns callbacks executed immediately when an active referendum resolves while this
+     * effect is attached to its parent {@link ActionView}.
+     *
+     * @return unmodifiable list of referendum-resolved effect consumers
+     */
+    default List<ReferendumEffectConsumer> referendumResolvedEffects() {
+        return List.of();
+    }
+
+    /**
      * Returns {@code true} if attaching this reaction requires declaring its subject minion as the
      * blocking minion on the active action.
      *
@@ -187,6 +197,7 @@ public interface ActionEffectDefinition {
         private final List<AttributeEffect> attributeEffects = new ArrayList<>();
         private final List<BlockRestrictionPredicate> blockRestrictions = new ArrayList<>();
         private final List<ActionResolutionEffect> resolutionEffects = new ArrayList<>();
+        private final List<ReferendumEffectConsumer> referendumResolvedEffects = new ArrayList<>();
         private boolean requiresBlockDeclaration;
         private boolean limitedBleed;
         private boolean wakesSubject;
@@ -411,6 +422,20 @@ public interface ActionEffectDefinition {
         }
 
         /**
+         * Appends a callback invoked when a referendum associated with the host action resolves
+         * (with {@link net.vekn.vtes.enums.ReferendumOutcome#PASSED} or
+         * {@link net.vekn.vtes.enums.ReferendumOutcome#FAILED}).
+         *
+         * @param effect the referendum-resolved effect consumer, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code effect} is null
+         */
+        public Builder onReferendumResolved(ReferendumEffectConsumer effect) {
+            this.referendumResolvedEffects.add(Objects.requireNonNull(effect, "ReferendumEffectConsumer is null"));
+            return this;
+        }
+
+        /**
          * Marks this reaction as requiring its subject minion to declare a block upon attaching.
          *
          * @return this builder
@@ -526,6 +551,7 @@ public interface ActionEffectDefinition {
                     .toList();
             final List<BlockRestrictionPredicate> blockRules = List.copyOf(this.blockRestrictions);
             final List<ActionResolutionEffect> resEffects = List.copyOf(this.resolutionEffects);
+            final List<ReferendumEffectConsumer> refResolvedEffects = List.copyOf(this.referendumResolvedEffects);
             final boolean forceBlock = this.requiresBlockDeclaration;
             final boolean isLimitedBleedMod = this.limitedBleed;
             final boolean isWakingSubject = this.wakesSubject;
@@ -556,6 +582,11 @@ public interface ActionEffectDefinition {
                 @Override
                 public List<ActionResolutionEffect> resolutionEffects() {
                     return resEffects;
+                }
+
+                @Override
+                public List<ReferendumEffectConsumer> referendumResolvedEffects() {
+                    return refResolvedEffects;
                 }
 
                 @Override

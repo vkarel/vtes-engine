@@ -22,6 +22,7 @@ import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
+import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
 
 /**
@@ -37,9 +38,13 @@ public class GameActionDefinitionBuilder {
     private boolean outOfTurn;
     private ActionDefinition actionDefinition;
     private ActionDefinition.Builder actionDefinitionBuilder;
+    private ReferendumDefinition referendumDefinition;
+    private ReferendumDefinition.Builder referendumDefinitionBuilder;
     private ActionEffectDefinition actionEffectDefinition;
     private ActionEffectDefinition.Builder actionEffectDefinitionBuilder;
     private ActionDefinition builtActionDefinition;
+    private ReferendumDefinition builtReferendumDefinition;
+    private GameActionDefinition builtReferendumTermsGameActionDefinition;
     private ActionEffectDefinition builtActionEffectDefinition;
     private final List<GameActionArgument> arguments = new ArrayList<>();
     private BiConsumer<Game, GameActionView> evaluator;
@@ -164,6 +169,8 @@ public class GameActionDefinitionBuilder {
     public GameActionDefinitionBuilder action(ActionDefinition definition) {
         this.actionDefinition = Objects.requireNonNull(definition, "ActionDefinition is null");
         this.actionDefinitionBuilder = null;
+        this.referendumDefinition = null;
+        this.referendumDefinitionBuilder = null;
         this.actionEffectDefinition = null;
         this.actionEffectDefinitionBuilder = null;
         return type(GameActionType.ACTION);
@@ -180,8 +187,61 @@ public class GameActionDefinitionBuilder {
     public GameActionDefinitionBuilder action(ActionDefinition.Builder builder) {
         this.actionDefinitionBuilder = Objects.requireNonNull(builder, "ActionDefinition builder is null");
         this.actionDefinition = null;
+        this.referendumDefinition = null;
+        this.referendumDefinitionBuilder = null;
         this.actionEffectDefinition = null;
         this.actionEffectDefinitionBuilder = null;
+        return type(GameActionType.ACTION);
+    }
+
+    /**
+     * Configures the action type as an undirected political {@link GameActionType#ACTION}
+     * backed by a default empty {@link ReferendumDefinition} (using this game action ID).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder political() {
+        return political(ReferendumDefinition.builder());
+    }
+
+    /**
+     * Configures the action type as an undirected political {@link GameActionType#ACTION}
+     * backed by a pre-built {@link ReferendumDefinition}.
+     *
+     * @param definition the static referendum definition, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code definition} is null
+     */
+    public GameActionDefinitionBuilder political(ReferendumDefinition definition) {
+        this.referendumDefinition = Objects.requireNonNull(definition, "ReferendumDefinition is null");
+        this.referendumDefinitionBuilder = null;
+        return configurePoliticalActionDefinition();
+    }
+
+    /**
+     * Configures the action type as an undirected political {@link GameActionType#ACTION}
+     * backed by a composed {@link ReferendumDefinition.Builder}, defaulting any unset ID
+     * to this game action ID.
+     *
+     * @param builder the referendum definition builder, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code builder} is null
+     */
+    public GameActionDefinitionBuilder political(ReferendumDefinition.Builder builder) {
+        this.referendumDefinitionBuilder = Objects.requireNonNull(builder, "ReferendumDefinition builder is null");
+        this.referendumDefinition = null;
+        return configurePoliticalActionDefinition();
+    }
+
+    private GameActionDefinitionBuilder configurePoliticalActionDefinition() {
+        this.actionEffectDefinition = null;
+        this.actionEffectDefinitionBuilder = null;
+        if (this.actionDefinition == null) {
+            if (this.actionDefinitionBuilder == null) {
+                this.actionDefinitionBuilder = ActionDefinition.builder();
+            }
+            this.actionDefinitionBuilder.political();
+        }
         return type(GameActionType.ACTION);
     }
 
@@ -587,6 +647,26 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Returns the {@link ReferendumDefinition} built during the most recent {@link #build()} call
+     * when this builder configures a political {@link GameActionType#ACTION}.
+     *
+     * @return optional built referendum definition
+     */
+    public Optional<ReferendumDefinition> definedReferendumDefinition() {
+        return Optional.ofNullable(builtReferendumDefinition);
+    }
+
+    /**
+     * Returns the internal terms-gathering {@link GameActionDefinition} built during the most
+     * recent {@link #build()} call when this builder configures a political {@link GameActionType#ACTION}.
+     *
+     * @return optional built terms-gathering game action definition
+     */
+    public Optional<GameActionDefinition> definedReferendumTermsGameActionDefinition() {
+        return Optional.ofNullable(builtReferendumTermsGameActionDefinition);
+    }
+
+    /**
      * Returns the {@link ActionEffectDefinition} built during the most recent {@link #build()}
      * call when this builder configures a {@link GameActionType#MODIFIER} or
      * {@link GameActionType#REACTION}.
@@ -615,6 +695,35 @@ public class GameActionDefinitionBuilder {
         final List<GameActionArgument> actionArgs = List.copyOf(this.arguments);
         final BiConsumer<Game, GameActionView> actionEvaluator = this.evaluator;
 
+        final ReferendumDefinition resolvedRefDef;
+        if (actionType == GameActionType.ACTION
+                && (this.referendumDefinition != null || this.referendumDefinitionBuilder != null)) {
+            if (this.referendumDefinition != null) {
+                resolvedRefDef = this.referendumDefinition;
+            } else {
+                if (this.referendumDefinitionBuilder.id() == null) {
+                    this.referendumDefinitionBuilder.id(actionId);
+                }
+                resolvedRefDef = this.referendumDefinitionBuilder.build();
+            }
+        } else {
+            resolvedRefDef = null;
+        }
+        this.builtReferendumDefinition = resolvedRefDef;
+
+        final GameActionDefinition resolvedTermsDef;
+        if (resolvedRefDef != null) {
+            resolvedTermsDef = GameActionDefinitionBuilder.create(resolvedRefDef.termsGameActionId())
+                    .name(actionName + " (Terms)")
+                    .type(GameActionType.REFERENDUM)
+                    .arguments(resolvedRefDef.terms())
+                    .evaluate((game, termsAction) -> ReferendumView.createFrom(game, termsAction, resolvedRefDef))
+                    .build();
+        } else {
+            resolvedTermsDef = null;
+        }
+        this.builtReferendumTermsGameActionDefinition = resolvedTermsDef;
+
         final ActionDefinition resolvedActionDef;
         if (actionType == GameActionType.ACTION) {
             if (this.actionDefinition != null) {
@@ -622,6 +731,9 @@ public class GameActionDefinitionBuilder {
             } else if (this.actionDefinitionBuilder != null) {
                 if (this.actionDefinitionBuilder.id() == null) {
                     this.actionDefinitionBuilder.id(actionId);
+                }
+                if (resolvedRefDef != null) {
+                    this.actionDefinitionBuilder.referendumDefinitionId(resolvedRefDef.id());
                 }
                 resolvedActionDef = this.actionDefinitionBuilder.build();
             } else {
@@ -767,7 +879,8 @@ public class GameActionDefinitionBuilder {
                         CardRequirements.inActionState(
                                 ActionState.SELECT_BLOCKERS,
                                 ActionState.BLOCK_ATTEMPT,
-                                ActionState.BLOCKS_DECLINED),
+                                ActionState.BLOCKS_DECLINED,
+                                ActionState.REFERENDUM),
                         CardRequirements.hasImpulse(),
                         CardRequirements.isActingMinion());
                 if (cardId != null && !cardId.isBlank()) {
@@ -784,7 +897,8 @@ public class GameActionDefinitionBuilder {
                         CardRequirements.inActionState(
                                 ActionState.SELECT_BLOCKERS,
                                 ActionState.BLOCK_ATTEMPT,
-                                ActionState.BLOCKS_DECLINED),
+                                ActionState.BLOCKS_DECLINED,
+                                ActionState.REFERENDUM),
                         CardRequirements.hasImpulse(),
                         CardRequirements.not(CardRequirements.isActingMinion()),
                         CardRequirements.not(CardRequirements.isActingPlayer()));

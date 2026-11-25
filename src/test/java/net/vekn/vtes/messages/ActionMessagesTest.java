@@ -225,6 +225,9 @@ class ActionMessagesTest {
                 "DECLINE_BLOCKS",
                 "DECLARE_BLOCKED",
                 "PASS_ACTION_IMPULSE",
+                "CAST_VOTES",
+                "CAST_BALLOT",
+                "PASS_REFERENDUM_IMPULSE",
                 "GAME_STATE");
     }
 

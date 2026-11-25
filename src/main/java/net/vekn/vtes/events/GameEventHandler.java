@@ -12,6 +12,7 @@ import net.vekn.vtes.Constants;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.ActionResolutionEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.ReferendumEffectConsumer;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.DrawActionRole;
@@ -19,6 +20,9 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.ReferendumOutcome;
+import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.messages.ChooseGameAction;
@@ -28,6 +32,7 @@ import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
 
 /**
@@ -75,7 +80,8 @@ public class GameEventHandler {
     }
 
     /**
-     * Prepends a {@link CheckGameStateEvent} to the front of the game event queue if one is not
+     * Prepends a {@link CheckGameStateEvent} to the front of the game event queue
+     * if one is not
      * already queued.
      *
      * @param game the game instance, must not be null
@@ -89,9 +95,12 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles asynchronous state-based checks: scans non-ousted players in clockwise turn order
-     * starting from the active player to oust any player whose {@link Attributes#POOL} is
-     * explicitly initialized to {@code 0} or less while at least two active players remain in
+     * Handles asynchronous state-based checks: scans non-ousted players in
+     * clockwise turn order
+     * starting from the active player to oust any player whose
+     * {@link Attributes#POOL} is
+     * explicitly initialized to {@code 0} or less while at least two active players
+     * remain in
      * the circle, then validates active participants of any ongoing minion action.
      *
      * @param game  the game instance, must not be null
@@ -352,7 +361,9 @@ public class GameEventHandler {
                 }
             });
         }
-        if (wasReady && actionType != GameActionType.ACTION && drawRole == DrawActionRole.NONE) {
+        if (wasReady && actionType != GameActionType.ACTION
+                && actionType != GameActionType.REFERENDUM
+                && drawRole == DrawActionRole.NONE) {
             enqueueCheckGameState(game);
         }
     }
@@ -643,10 +654,155 @@ public class GameEventHandler {
             gameView.clearCurrentAction();
         }
         GameWindow currentWindow = gameView.currentWindow();
-        if (currentWindow == GameWindow.ACTION_DECLARATION || currentWindow == GameWindow.REACTION_WINDOW) {
+        if (currentWindow == GameWindow.ACTION_DECLARATION
+                || currentWindow == GameWindow.REACTION_WINDOW
+                || currentWindow == GameWindow.REFERENDUM_TERMS
+                || currentWindow == GameWindow.REFERENDUM_PRE_POLLING
+                || currentWindow == GameWindow.REFERENDUM_POLLING
+                || currentWindow == GameWindow.REFERENDUM_POST) {
             gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
         }
         enqueueCheckGameState(game);
+        context.leave();
+    }
+
+    /**
+     * Handles resolving an active referendum that has transitioned into
+     * {@link ReferendumState#RESOLVING}: finalizes cancellation when
+     * {@link ReferendumOutcome#CANCELLED}, or tallies effective votes (including
+     * the Priscus 3-vote block), determines {@link ReferendumOutcome#PASSED} vs.
+     * {@link ReferendumOutcome#FAILED} and {@link Attributes#PASSED_BY}, invokes
+     * the definition's resolution handler, opens
+     * {@link ReferendumState#POST_REFERENDUM} (or cleans up immediately if the
+     * calling
+     * player was already ousted), and enqueues {@link CheckGameStateEvent}.
+     * Idempotent if the referendum entity is missing or not in
+     * {@link ReferendumState#RESOLVING}.
+     *
+     * @param game  the game instance, must not be null
+     * @param event the resolve referendum event, must not be null
+     * @throws NullPointerException if {@code game} or {@code event} is null
+     */
+    public void handleResolveReferendum(Game game, ResolveReferendumEvent event) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(event, "Event is null");
+        TraceContext context = TraceContext.of(game, "handleResolveReferendum")
+                .argument("event", event)
+                .enter();
+        Optional<ReferendumView> optionalReferendum = game.views()
+                .filter(v -> event.referendumId().equals(v.id()))
+                .filter(ReferendumView.class::isInstance)
+                .map(ReferendumView.class::cast)
+                .findFirst();
+        if (optionalReferendum.isEmpty()) {
+            context.leave();
+            return;
+        }
+        ReferendumView referendum = optionalReferendum.get();
+        if (referendum.state() != ReferendumState.RESOLVING) {
+            context.leave();
+            return;
+        }
+
+        if (referendum.outcome().orElse(null) == ReferendumOutcome.CANCELLED) {
+            referendum.finishCancelledAndCleanup();
+            enqueueCheckGameState(game);
+            context.leave();
+            return;
+        }
+
+        int votesFor = referendum.effectiveVotesFor();
+        int votesAgainst = referendum.effectiveVotesAgainst();
+        ReferendumOutcome outcome = votesFor > votesAgainst
+                ? ReferendumOutcome.PASSED
+                : ReferendumOutcome.FAILED;
+        int passedBy = outcome == ReferendumOutcome.PASSED ? (votesFor - votesAgainst) : 0;
+
+        referendum.set(Attributes.REFERENDUM_OUTCOME, outcome);
+        referendum.set(Attributes.PASSED_BY, passedBy);
+
+        if (outcome == ReferendumOutcome.PASSED) {
+            referendum.definition().resolvePassed(game, referendum);
+        } else {
+            referendum.definition().resolveFailed(game, referendum);
+        }
+
+        List<ActionEffectView> effects = referendum.action()
+                .map(ActionView::attachedEffects)
+                .map(List::copyOf)
+                .orElse(List.of());
+        for (ActionEffectView effectView : effects) {
+            for (ReferendumEffectConsumer consumer : effectView.definition().referendumResolvedEffects()) {
+                consumer.accept(game, referendum, effectView);
+            }
+        }
+
+        boolean callerActive = referendum.callingPlayer()
+                .map(p -> !p.isOusted())
+                .orElse(false);
+        if (callerActive) {
+            referendum.enterPostReferendum();
+        } else {
+            referendum.completeAndCleanup();
+        }
+        enqueueCheckGameState(game);
+        context.leave();
+    }
+
+    /**
+     * Handles casting votes in the currently active referendum during
+     * {@link ReferendumState#POLLING}.
+     *
+     * @param game  the game instance, must not be null
+     * @param event the cast votes event, must not be null
+     * @throws NullPointerException if {@code game} or {@code event} is null
+     */
+    public void handleCastVotes(Game game, CastVotesEvent event) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(event, "Event is null");
+        TraceContext context = TraceContext.of(game, "handleCastVotes")
+                .argument("event", event)
+                .enter();
+        ReferendumView referendum = requireActiveReferendum(game, "handleCastVotes");
+        referendum.castVotes(event.playerId(), event.sourceId(), event.side(), event.amount(), event.burnEdge());
+        context.leave();
+    }
+
+    /**
+     * Handles casting 1 Priscus sub-referendum ballot in the currently active
+     * referendum during
+     * {@link ReferendumState#POLLING}.
+     *
+     * @param game  the game instance, must not be null
+     * @param event the cast ballot event, must not be null
+     * @throws NullPointerException if {@code game} or {@code event} is null
+     */
+    public void handleCastBallot(Game game, CastBallotEvent event) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(event, "Event is null");
+        TraceContext context = TraceContext.of(game, "handleCastBallot")
+                .argument("event", event)
+                .enter();
+        ReferendumView referendum = requireActiveReferendum(game, "handleCastBallot");
+        referendum.castBallot(event.playerId(), event.minionId(), event.side());
+        context.leave();
+    }
+
+    /**
+     * Handles passing referendum impulse in the currently active referendum.
+     *
+     * @param game  the game instance, must not be null
+     * @param event the pass referendum impulse event, must not be null
+     * @throws NullPointerException if {@code game} or {@code event} is null
+     */
+    public void handlePassReferendumImpulse(Game game, PassReferendumImpulseEvent event) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(event, "Event is null");
+        TraceContext context = TraceContext.of(game, "handlePassReferendumImpulse")
+                .argument("event", event)
+                .enter();
+        ReferendumView referendum = requireActiveReferendum(game, "handlePassReferendumImpulse");
+        referendum.passImpulse(event.playerId());
         context.leave();
     }
 
@@ -656,10 +812,17 @@ public class GameEventHandler {
                 .orElseThrow(() -> context.noSuchElement("No active minion action in game").build());
     }
 
+    private static ReferendumView requireActiveReferendum(Game game, String operation) {
+        TraceContext context = TraceContext.of(game, operation);
+        return game.view().currentReferendum()
+                .orElseThrow(() -> context.noSuchElement("No active referendum in game").build());
+    }
+
     /**
      * Moves a played card view still residing in {@link Region#AS_IS_PLAYED} to its
      * owner's {@link Region#ASH_HEAP} and reconciles affected players. No-op when
-     * {@code game} or {@code card} is {@code null} or when {@code card} is not a card in
+     * {@code game} or {@code card} is {@code null} or when {@code card} is not a
+     * card in
      * {@link Region#AS_IS_PLAYED}.
      *
      * @param game the game instance, may be {@code null}

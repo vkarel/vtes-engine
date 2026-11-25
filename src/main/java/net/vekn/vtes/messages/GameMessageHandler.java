@@ -9,6 +9,7 @@ import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
@@ -16,9 +17,11 @@ import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.GameProvider;
 import net.vekn.vtes.model.LoggerProvider;
 import net.vekn.vtes.views.ActionView;
+import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
 
 /**
@@ -290,6 +293,129 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
     }
 
     /**
+     * Handles a {@link CastVotes} message by validating polling state, referendum impulse, vote
+     * source ownership, and available votes or Edge control before queueing a
+     * {@link net.vekn.vtes.events.CastVotesEvent}.
+     *
+     * @param message the cast votes message, must not be null
+     * @throws EngineInvalidArgumentException if {@code message} is null, cancel/game-action stack
+     *                                        blocks progression, wrong state/impulse/source, or
+     *                                        insufficient votes
+     * @throws EngineNoSuchElementException   if no active referendum exists or source entity is missing
+     */
+    public void handleCastVotes(CastVotes message) {
+        TraceContext context = TraceContext.of(this, "handleCastVotes")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null")
+                .enter();
+        ReferendumView referendum = requireActiveReferendum(context);
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> referendum.state() == ReferendumState.POLLING,
+                "Cannot cast votes outside POLLING");
+        context.require(() -> Optional.of(message.playerId()).equals(referendum.impulsePlayerId()),
+                "Player does not hold referendum impulse");
+        context.require(() -> message.amount() >= 1,
+                "Vote amount must be at least 1");
+
+        if (message.burnEdge()) {
+            context.require(() -> message.amount() == 1,
+                    "Burning The Edge grants exactly 1 vote");
+            context.require(() -> referendum.canBurnEdgeForVote(message.playerId()),
+                    "Player cannot burn The Edge for a vote");
+        } else {
+            context.require(() -> message.sourceId() != null,
+                    "Vote source ID is required when not burning The Edge");
+            if (message.sourceId().equals(message.playerId())) {
+                PlayerView player = game.getView(message.playerId(), PlayerView.class);
+                context.require(() -> referendum.availableVotesForPlayer(player) >= message.amount(),
+                        "Insufficient available player votes");
+            } else {
+                View minion = game.getView(message.sourceId());
+                context.require(() -> CardRequirements.isMinion().test(game, minion),
+                        "Vote source is not a minion");
+                context.require(() -> Optional.of(message.playerId()).equals(minion.optionalId(Attributes.CONTROLLER)),
+                        "Player does not control voting minion");
+                context.require(() -> referendum.availableVotesForMinion(minion) >= message.amount(),
+                        "Insufficient available votes on minion");
+            }
+        }
+
+        game.queue().push(Events.castVotes(
+                message.playerId(),
+                message.sourceId(),
+                message.side(),
+                message.amount(),
+                message.burnEdge()));
+        context.fine("Queued cast votes for player " + message.playerId());
+        context.leave();
+    }
+
+    /**
+     * Handles a {@link CastBallot} message by validating polling state, referendum impulse, Priscus
+     * minion ownership, and available ballot before queueing a
+     * {@link net.vekn.vtes.events.CastBallotEvent}.
+     *
+     * @param message the cast ballot message, must not be null
+     * @throws EngineInvalidArgumentException if {@code message} is null, cancel/game-action stack
+     *                                        blocks progression, wrong state/impulse/minion, or no
+     *                                        ballot available
+     * @throws EngineNoSuchElementException   if no active referendum exists or minion entity is missing
+     */
+    public void handleCastBallot(CastBallot message) {
+        TraceContext context = TraceContext.of(this, "handleCastBallot")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null")
+                .enter();
+        ReferendumView referendum = requireActiveReferendum(context);
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> referendum.state() == ReferendumState.POLLING,
+                "Cannot cast ballot outside POLLING");
+        context.require(() -> Optional.of(message.playerId()).equals(referendum.impulsePlayerId()),
+                "Player does not hold referendum impulse");
+
+        View minion = game.getView(message.minionId());
+        context.require(() -> CardRequirements.isMinion().test(game, minion),
+                "Ballot source is not a minion");
+        context.require(() -> Optional.of(message.playerId()).equals(minion.optionalId(Attributes.CONTROLLER)),
+                "Player does not control Priscus minion");
+        context.require(() -> referendum.availableBallotsForMinion(minion) >= 1,
+                "Minion has no available Priscus ballot");
+
+        game.queue().push(Events.castBallot(message.playerId(), message.minionId(), message.side()));
+        context.fine("Queued cast ballot by minion " + message.minionId());
+        context.leave();
+    }
+
+    /**
+     * Handles a {@link PassReferendumImpulse} message by validating active referendum state and
+     * impulse synchronously before queueing a {@link net.vekn.vtes.events.PassReferendumImpulseEvent}.
+     *
+     * @param message the pass referendum impulse message, must not be null
+     * @throws EngineInvalidArgumentException if {@code message} is null, cancel/game-action stack
+     *                                        blocks progression, wrong state, or caller does not hold
+     *                                        referendum impulse
+     * @throws EngineNoSuchElementException   if no active referendum exists
+     */
+    public void handlePassReferendumImpulse(PassReferendumImpulse message) {
+        TraceContext context = TraceContext.of(this, "handlePassReferendumImpulse")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null")
+                .enter();
+        ReferendumView referendum = requireActiveReferendum(context);
+        requireNoOpenGameActionOrCancelWindow(context);
+        ReferendumState current = referendum.state();
+        context.require(() -> current == ReferendumState.PRE_POLLING
+                || current == ReferendumState.POLLING
+                || current == ReferendumState.POST_REFERENDUM,
+                "Cannot pass referendum impulse in state " + current);
+        context.require(() -> Optional.of(message.playerId()).equals(referendum.impulsePlayerId()),
+                "Player does not hold referendum impulse");
+        game.queue().push(Events.passReferendumImpulse(message.playerId()));
+        context.fine("Queued pass referendum impulse for player " + message.playerId());
+        context.leave();
+    }
+
+    /**
      * Handles an outbound {@link GameStateMessage} by rejecting it, as game state
      * notifications are outbound-only messages sent via {@link GameOutput} and cannot
      * be submitted as client input.
@@ -309,6 +435,11 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
     private ActionView requireActiveAction(TraceContext context) {
         return game.view().currentAction()
                 .orElseThrow(() -> context.noSuchElement("No active minion action in game").build());
+    }
+
+    private ReferendumView requireActiveReferendum(TraceContext context) {
+        return game.view().currentReferendum()
+                .orElseThrow(() -> context.noSuchElement("No active referendum in game").build());
     }
 
     private void requireNoOpenGameActionOrCancelWindow(TraceContext context) {

@@ -1,0 +1,1546 @@
+package net.vekn.vtes.views;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.GameActionArgument;
+import net.vekn.vtes.effects.ReferendumDefinition;
+import net.vekn.vtes.enums.ActionOutcome;
+import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.ReferendumOutcome;
+import net.vekn.vtes.enums.ReferendumState;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.events.GameEventHandler;
+import net.vekn.vtes.events.ResolveReferendumEvent;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
+import net.vekn.vtes.exceptions.TraceContext;
+import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.utils.Conversions;
+
+/**
+ * View projection representing an active political referendum or Blood Hunt vote
+ * ({@link EntityType#REFERENDUM}).
+ * <p>
+ * Persists all referendum terms, cast vote and Priscus ballot entries, vote totals,
+ * pass margin, Edge-burn status, abstaining minions, and clockwise polling impulse
+ * strictly inside serialized {@link Entity} attributes so save/reload fidelity holds
+ * at every referendum step ({@link ReferendumState#PRE_POLLING},
+ * {@link ReferendumState#POLLING}, {@link ReferendumState#RESOLVING}, and
+ * {@link ReferendumState#POST_REFERENDUM}).
+ */
+public class ReferendumView extends View {
+    private static final List<String> STANDARD_TERM_ARGUMENTS = List.of(
+            Attributes.TARGET,
+            Attributes.TARGET_PLAYER,
+            Attributes.TARGET_MINION,
+            Attributes.TARGET_CARD,
+            Attributes.ALLOCATIONS,
+            Attributes.AMOUNT);
+
+    private ReferendumDefinition definition;
+
+    private enum VoteKind {
+        MINION,
+        PLAYER,
+        EDGE
+    }
+
+    private record VoteEntry(VoteKind kind, UUID sourceId, UUID playerId, VoteSide side, int amount) {
+        String encode() {
+            return kind.name() + ":" + sourceId + ":" + playerId + ":" + side.name() + ":" + amount;
+        }
+    }
+
+    private record BallotEntry(UUID minionId, UUID playerId, VoteSide side) {
+        String encode() {
+            return minionId + ":" + playerId + ":" + side.name();
+        }
+    }
+
+    /**
+     * Constructs a new referendum view for the specified game and entity ID.
+     *
+     * @param game     the game instance
+     * @param entityId the UUID of the referendum entity
+     */
+    public ReferendumView(Game game, UUID entityId) {
+        super(game, entityId);
+    }
+
+    /**
+     * Creates a new fluent builder for constructing a {@link ReferendumView}.
+     *
+     * @return a new builder
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * Creates a new fluent builder for constructing a {@link ReferendumView} bound to {@code game}.
+     *
+     * @param game the game instance, must not be null
+     * @return a new builder
+     */
+    public static Builder builder(Game game) {
+        return new Builder().game(game);
+    }
+
+    /**
+     * Instantiates, registers, and initializes a {@link ReferendumView} from a completed
+     * terms-gathering {@link GameActionView} and its {@link ReferendumDefinition}, linking
+     * any active parent {@link ActionView}, copying all declared terms, setting
+     * {@link Attributes#CURRENT_REFERENDUM} on {@link GameView}, and entering
+     * {@link ReferendumState#PRE_POLLING} with impulse on the calling Methuselah.
+     *
+     * @param game             the game instance, must not be null
+     * @param readyTermsAction the completed terms-gathering game action view, must not be null
+     * @param refDef           the static referendum definition, must not be null
+     * @return the initialized referendum view
+     * @throws EngineInvalidArgumentException if calling player controller is missing
+     */
+    public static ReferendumView createFrom(
+            Game game,
+            GameActionView readyTermsAction,
+            ReferendumDefinition refDef) {
+        Objects.requireNonNull(game, "Game is null");
+        TraceContext context = TraceContext.of(game, "ReferendumView.createFrom")
+                .argument("readyTermsAction", readyTermsAction)
+                .argument("refDef", refDef)
+                .requireNonNull(readyTermsAction, "GameActionView is null")
+                .requireNonNull(refDef, "ReferendumDefinition is null")
+                .enter();
+
+        UUID callingPlayerId = readyTermsAction.optionalId(Attributes.CONTROLLER)
+                .orElseThrow(() -> context.invalidArgument("Calling player controller is missing").build());
+        UUID actionId = readyTermsAction.optionalId(Attributes.ACTION)
+                .or(() -> game.view().currentAction()
+                        .filter(a -> a.state() == ActionState.REFERENDUM)
+                        .map(ActionView::id))
+                .orElse(null);
+        ActionView parentAction = actionId != null ? findActionView(game, actionId).orElse(null) : null;
+        UUID callingMinionId = readyTermsAction.optionalId(Attributes.ACTING_MINION)
+                .or(readyTermsAction::subjectId)
+                .or(() -> Optional.ofNullable(parentAction).map(ActionView::actingMinionId))
+                .orElse(null);
+        UUID sourceCardId = readyTermsAction.optionalId(Attributes.SOURCE_CARD)
+                .or(() -> Optional.ofNullable(parentAction).flatMap(ActionView::sourceCardId))
+                .orElse(null);
+        String cardId = Optional.ofNullable(parentAction)
+                .flatMap(ActionView::optionalCardId)
+                .or(() -> sourceCardId != null
+                        ? findView(game, sourceCardId).flatMap(v -> v.optionalString(Attributes.CARD_ID))
+                        : Optional.empty())
+                .orElse(null);
+
+        Builder builder = builder(game)
+                .referendumDefinitionId(refDef.id())
+                .callingPlayerId(callingPlayerId);
+        if (callingMinionId != null) {
+            builder.callingMinionId(callingMinionId);
+        }
+        if (actionId != null) {
+            builder.actionId(actionId);
+        }
+        if (sourceCardId != null) {
+            builder.sourceCardId(sourceCardId);
+        }
+        if (cardId != null) {
+            builder.cardId(cardId);
+        }
+
+        Set<String> copiedArgs = new LinkedHashSet<>();
+        for (GameActionArgument arg : readyTermsAction.definition().arguments()) {
+            String argName = arg.name();
+            readyTermsAction.optionalString(argName).ifPresent(val -> {
+                copiedArgs.add(argName);
+                builder.argument(argName, val);
+            });
+        }
+        for (String extraArg : STANDARD_TERM_ARGUMENTS) {
+            if (!copiedArgs.contains(extraArg)) {
+                readyTermsAction.optionalString(extraArg).ifPresent(val -> {
+                    copiedArgs.add(extraArg);
+                    builder.argument(extraArg, val);
+                });
+            }
+        }
+
+        ReferendumView referendum = builder.build();
+        game.view().set(Attributes.CURRENT_REFERENDUM, referendum.id());
+        referendum.set(Attributes.REFERENDUM_STATE, ReferendumState.PRE_POLLING);
+        referendum.set(Attributes.IMPULSE_PLAYER, callingPlayerId);
+        referendum.set(Attributes.CONSECUTIVE_PASSES, 0);
+        referendum.syncGameWindow();
+        return context.leave(referendum);
+    }
+
+    @Override
+    public GameView owner() {
+        return game().getView(ownerId(), GameView.class);
+    }
+
+    @Override
+    public GameView controller() {
+        return game().getView(controllerId(), GameView.class);
+    }
+
+    /**
+     * Returns the mandatory {@link ReferendumDefinition} backing this referendum, resolving lazily
+     * if needed without mutating serialized entity attributes.
+     *
+     * @return the resolved referendum definition
+     * @throws EngineNoSuchElementException if {@link Attributes#REFERENDUM_DEFINITION_ID} is
+     *                                      absent, blank, or not found in the repository
+     */
+    public ReferendumDefinition definition() {
+        if (this.definition == null) {
+            this.definition = resolveDefinition();
+        }
+        return this.definition;
+    }
+
+    /**
+     * Returns the mandatory {@link ReferendumDefinition} identifier backing this referendum.
+     *
+     * @return the referendum definition ID
+     * @throws EngineNoSuchElementException if absent
+     */
+    public String referendumDefinitionId() {
+        return mandatoryString(Attributes.REFERENDUM_DEFINITION_ID);
+    }
+
+    /**
+     * Returns the mandatory UUID of the Methuselah who called this referendum.
+     *
+     * @return the calling player UUID
+     * @throws EngineNoSuchElementException if {@link Attributes#CALLING_PLAYER} is absent
+     */
+    public UUID callingPlayerId() {
+        return mandatoryId(Attributes.CALLING_PLAYER);
+    }
+
+    /**
+     * Resolves and returns the {@link PlayerView} of the Methuselah who called this referendum,
+     * if currently present in the game.
+     *
+     * @return optional calling player view
+     */
+    public Optional<PlayerView> callingPlayer() {
+        return findPlayerView(game(), callingPlayerId());
+    }
+
+    /**
+     * Returns the optional UUID of the minion that called this referendum.
+     *
+     * @return optional calling minion UUID
+     */
+    public Optional<UUID> callingMinionId() {
+        return optionalId(Attributes.CALLING_MINION);
+    }
+
+    /**
+     * Resolves and returns the calling minion view, if any.
+     *
+     * @return optional calling minion view
+     */
+    public Optional<View> callingMinion() {
+        return callingMinionId().flatMap(id -> findView(game(), id));
+    }
+
+    /**
+     * Returns the optional UUID of the parent ongoing {@link ActionView} associated with this referendum.
+     *
+     * @return optional parent action UUID
+     */
+    public Optional<UUID> actionId() {
+        return optionalId(Attributes.ACTION);
+    }
+
+    /**
+     * Resolves and returns the parent {@link ActionView}, if any.
+     *
+     * @return optional parent action view
+     */
+    public Optional<ActionView> action() {
+        return actionId().flatMap(id -> findActionView(game(), id));
+    }
+
+    /**
+     * Returns the optional UUID of the physical source card backing this referendum.
+     *
+     * @return optional source card UUID
+     */
+    public Optional<UUID> sourceCardId() {
+        return optionalId(Attributes.SOURCE_CARD);
+    }
+
+    /**
+     * Resolves and returns the physical source card view, if any.
+     *
+     * @return optional source card view
+     */
+    public Optional<View> sourceCard() {
+        return sourceCardId().flatMap(id -> findView(game(), id));
+    }
+
+    /**
+     * Returns the optional static card identifier associated with this referendum.
+     *
+     * @return optional static card ID
+     */
+    public Optional<String> optionalCardId() {
+        return optionalString(Attributes.CARD_ID);
+    }
+
+    /**
+     * Returns the current {@link ReferendumState} of this referendum.
+     *
+     * @return current referendum state, defaulting to {@link ReferendumState#PRE_POLLING}
+     */
+    public ReferendumState state() {
+        return optionalEnum(Attributes.REFERENDUM_STATE, ReferendumState.class, ReferendumState.PRE_POLLING);
+    }
+
+    /**
+     * Returns the resolved {@link ReferendumOutcome}, if determined.
+     *
+     * @return optional referendum outcome
+     */
+    public Optional<ReferendumOutcome> outcome() {
+        return optionalEnum(Attributes.REFERENDUM_OUTCOME, ReferendumOutcome.class);
+    }
+
+    /**
+     * Returns the optional UUID of the Methuselah currently holding referendum impulse.
+     *
+     * @return optional impulse player UUID
+     */
+    public Optional<UUID> impulsePlayerId() {
+        return optionalId(Attributes.IMPULSE_PLAYER);
+    }
+
+    /**
+     * Resolves and returns the {@link PlayerView} currently holding referendum impulse, if any.
+     *
+     * @return optional impulse player view
+     */
+    public Optional<PlayerView> impulsePlayer() {
+        return impulsePlayerId().flatMap(id -> findPlayerView(game(), id));
+    }
+
+    /**
+     * Returns the consecutive impulse pass count in the current referendum step.
+     *
+     * @return consecutive pass count
+     */
+    public int consecutivePasses() {
+        return optionalInteger(Attributes.CONSECUTIVE_PASSES, 0);
+    }
+
+    /**
+     * Returns total standard votes cast in favor (excluding the Priscus block).
+     *
+     * @return cast votes in favor
+     */
+    public int castVotesFor() {
+        return optionalInteger(Attributes.VOTES_FOR, 0);
+    }
+
+    /**
+     * Returns total standard votes cast against (excluding the Priscus block).
+     *
+     * @return cast votes against
+     */
+    public int castVotesAgainst() {
+        return optionalInteger(Attributes.VOTES_AGAINST, 0);
+    }
+
+    /**
+     * Returns total Priscus sub-referendum ballots cast in favor.
+     *
+     * @return ballots in favor
+     */
+    public int ballotsFor() {
+        return optionalInteger(Attributes.BALLOTS_FOR, 0);
+    }
+
+    /**
+     * Returns total Priscus sub-referendum ballots cast against.
+     *
+     * @return ballots against
+     */
+    public int ballotsAgainst() {
+        return optionalInteger(Attributes.BALLOTS_AGAINST, 0);
+    }
+
+    /**
+     * Returns the margin by which a passed referendum exceeded opposing votes ({@code 0} when failed/cancelled/unresolved).
+     *
+     * @return passed vote margin
+     */
+    public int passedBy() {
+        return optionalInteger(Attributes.PASSED_BY, 0);
+    }
+
+    /**
+     * Returns {@code true} if The Edge has already been burned to cast a vote during this referendum.
+     *
+     * @return {@code true} if The Edge was burned in this referendum
+     */
+    public boolean isEdgeBurned() {
+        return optionalBoolean(Attributes.EDGE_BURNED, false);
+    }
+
+    /**
+     * Returns the ordered list of term argument names captured on this referendum.
+     *
+     * @return unmodifiable list of term argument names
+     */
+    public List<String> argumentNames() {
+        return parseCsv(optionalString(Attributes.ARGUMENTS).orElse(null));
+    }
+
+    /**
+     * Returns the optional serialized value of the named referendum term argument.
+     *
+     * @param name the term attribute name, must not be null
+     * @return optional serialized term value
+     * @throws EngineInvalidArgumentException if {@code name} is null
+     */
+    public Optional<String> argument(String name) {
+        TraceContext.of(this, "argument")
+                .argument("name", name)
+                .requireNonNull(name, "Argument name is null");
+        return optionalString(name);
+    }
+
+    /**
+     * Returns the optional target Methuselah UUID stored in {@link Attributes#TARGET_PLAYER}.
+     *
+     * @return optional target player UUID
+     */
+    public Optional<UUID> targetPlayerId() {
+        return optionalId(Attributes.TARGET_PLAYER);
+    }
+
+    /**
+     * Resolves and returns the target {@link PlayerView}, if any.
+     *
+     * @return optional target player view
+     */
+    public Optional<PlayerView> targetPlayer() {
+        return targetPlayerId().flatMap(id -> findPlayerView(game(), id));
+    }
+
+    /**
+     * Returns the optional target minion UUID stored in {@link Attributes#TARGET_MINION}.
+     *
+     * @return optional target minion UUID
+     */
+    public Optional<UUID> targetMinionId() {
+        return optionalId(Attributes.TARGET_MINION);
+    }
+
+    /**
+     * Resolves and returns the target minion view, if any.
+     *
+     * @return optional target minion view
+     */
+    public Optional<View> targetMinion() {
+        return targetMinionId().flatMap(id -> findView(game(), id));
+    }
+
+    /**
+     * Returns the optional serialized allocation string stored in {@link Attributes#ALLOCATIONS}.
+     *
+     * @return optional serialized allocations string
+     */
+    public Optional<String> allocationsRaw() {
+        return optionalString(Attributes.ALLOCATIONS);
+    }
+
+    /**
+     * Returns the list of minion UUIDs forced to abstain during this referendum.
+     *
+     * @return unmodifiable list of abstaining minion UUIDs
+     */
+    public List<UUID> abstainingMinionIds() {
+        return parseUuidCsv(optionalString(Attributes.ABSTAINING_MINIONS).orElse(null));
+    }
+
+    /**
+     * Tests whether {@code minionId} has been forced to abstain during this referendum.
+     *
+     * @param minionId the minion UUID to check
+     * @return {@code true} if {@code minionId} is abstaining
+     */
+    public boolean isMinionAbstaining(UUID minionId) {
+        return minionId != null && abstainingMinionIds().contains(minionId);
+    }
+
+    /**
+     * Computes the total voting power currently controlled by {@code minion} in this referendum,
+     * combining title votes (with {@link Title#PRINCE} granting 2 votes), minion-level
+     * {@link Attributes#VOTES} effects, and attached action-effect vote bonuses, floored at {@code 0}.
+     * Returns {@code 0} if {@code minion} is not in {@link Region#READY}, is contested, or is abstaining.
+     *
+     * @param minion the candidate minion view
+     * @return total votes granted by {@code minion}
+     */
+    public int totalVotesForMinion(View minion) {
+        if (minion == null || game() == null || !CardRequirements.isMinion().test(game(), minion)) {
+            return 0;
+        }
+        if (minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY || minion.isContested()) {
+            return 0;
+        }
+        if (isMinionAbstaining(minion.id())) {
+            return 0;
+        }
+        int titleVotes = 0;
+        if (CardRequirements.isVampire().test(game(), minion)) {
+            Title title = minion.enumValue(Attributes.TITLE, Title.class, null).value();
+            if (title != null) {
+                titleVotes = title.getVotes();
+            }
+        }
+        int minionVotes = minion.integerValue(Attributes.VOTES, 0).value();
+        int bonusVotes = actionEffectVoteBonus(minion.id());
+        return Math.max(0, titleVotes + minionVotes + bonusVotes);
+    }
+
+    /**
+     * Returns the number of votes already cast by {@code minionId} in this referendum.
+     *
+     * @param minionId the minion UUID
+     * @return votes cast by {@code minionId}
+     */
+    public int votesCastByMinion(UUID minionId) {
+        if (minionId == null) {
+            return 0;
+        }
+        return parseCastVotes().stream()
+                .filter(entry -> entry.kind() == VoteKind.MINION && minionId.equals(entry.sourceId()))
+                .mapToInt(VoteEntry::amount)
+                .sum();
+    }
+
+    /**
+     * Returns the remaining uncast votes currently available from {@code minion}.
+     *
+     * @param minion the minion view
+     * @return remaining available votes for {@code minion}
+     */
+    public int availableVotesForMinion(View minion) {
+        if (minion == null) {
+            return 0;
+        }
+        return Math.max(0, totalVotesForMinion(minion) - votesCastByMinion(minion.id()));
+    }
+
+    /**
+     * Computes the total player-level votes controlled directly by {@code player}
+     * (from {@link Attributes#VOTES} / attached effects on {@link PlayerView}), floored at {@code 0}.
+     *
+     * @param player the player view
+     * @return total player-level votes
+     */
+    public int totalVotesForPlayer(PlayerView player) {
+        if (player == null || player.isOusted()) {
+            return 0;
+        }
+        return Math.max(0, player.integerValue(Attributes.VOTES, 0).value());
+    }
+
+    /**
+     * Returns the number of player-level votes already cast directly by {@code playerId}
+     * (excluding minion votes and Edge burns).
+     *
+     * @param playerId the player UUID
+     * @return player-level votes cast by {@code playerId}
+     */
+    public int votesCastByPlayer(UUID playerId) {
+        if (playerId == null) {
+            return 0;
+        }
+        return parseCastVotes().stream()
+                .filter(entry -> entry.kind() == VoteKind.PLAYER && playerId.equals(entry.sourceId()))
+                .mapToInt(VoteEntry::amount)
+                .sum();
+    }
+
+    /**
+     * Returns the remaining uncast player-level votes currently available to {@code player}.
+     *
+     * @param player the player view
+     * @return remaining available player-level votes
+     */
+    public int availableVotesForPlayer(PlayerView player) {
+        if (player == null) {
+            return 0;
+        }
+        return Math.max(0, totalVotesForPlayer(player) - votesCastByPlayer(player.id()));
+    }
+
+    /**
+     * Tests whether {@code playerId} can currently burn The Edge to cast 1 vote in this referendum.
+     *
+     * @param playerId the Methuselah UUID to check
+     * @return {@code true} if in {@link ReferendumState#POLLING}, The Edge has not been burned
+     *         this referendum, and {@code playerId} holds The Edge
+     */
+    public boolean canBurnEdgeForVote(UUID playerId) {
+        return playerId != null
+                && state() == ReferendumState.POLLING
+                && !isEdgeBurned()
+                && Optional.of(playerId).equals(game().view().optionalId(Attributes.EDGE_HOLDER));
+    }
+
+    /**
+     * Computes total Priscus sub-referendum ballots granted by {@code minion}
+     * ({@code 1} for a ready, uncontested, non-abstaining vampire with {@link Title#PRISCUS};
+     * {@code 0} otherwise).
+     *
+     * @param minion the candidate minion view
+     * @return total ballots granted by {@code minion}
+     */
+    public int totalBallotsForMinion(View minion) {
+        if (minion == null || game() == null || !CardRequirements.isVampire().test(game(), minion)) {
+            return 0;
+        }
+        if (minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY || minion.isContested()) {
+            return 0;
+        }
+        if (isMinionAbstaining(minion.id())) {
+            return 0;
+        }
+        Title title = minion.enumValue(Attributes.TITLE, Title.class, null).value();
+        return title != null ? Math.max(0, title.getBallots()) : 0;
+    }
+
+    /**
+     * Returns the number of ballots already cast by {@code minionId} in the Priscus sub-referendum.
+     *
+     * @param minionId the minion UUID
+     * @return ballots cast by {@code minionId}
+     */
+    public int ballotsCastByMinion(UUID minionId) {
+        if (minionId == null) {
+            return 0;
+        }
+        return (int) parseCastBallots().stream()
+                .filter(entry -> minionId.equals(entry.minionId()))
+                .count();
+    }
+
+    /**
+     * Returns the remaining uncast Priscus sub-referendum ballots available from {@code minion}.
+     *
+     * @param minion the minion view
+     * @return remaining available ballots for {@code minion}
+     */
+    public int availableBallotsForMinion(View minion) {
+        if (minion == null) {
+            return 0;
+        }
+        return Math.max(0, totalBallotsForMinion(minion) - ballotsCastByMinion(minion.id()));
+    }
+
+    /**
+     * Returns the 3 votes awarded to {@link VoteSide#FOR} if the Priscus sub-referendum currently
+     * favors passing ({@code ballotsFor() > ballotsAgainst()}), or {@code 0} otherwise.
+     *
+     * @return {@code 3} if Prisci favor {@link VoteSide#FOR}; {@code 0} otherwise
+     */
+    public int priscusVotesFor() {
+        return ballotsFor() > ballotsAgainst() ? 3 : 0;
+    }
+
+    /**
+     * Returns the 3 votes awarded to {@link VoteSide#AGAINST} if the Priscus sub-referendum currently
+     * opposes passing ({@code ballotsAgainst() > ballotsFor()}), or {@code 0} otherwise.
+     *
+     * @return {@code 3} if Prisci favor {@link VoteSide#AGAINST}; {@code 0} otherwise
+     */
+    public int priscusVotesAgainst() {
+        return ballotsAgainst() > ballotsFor() ? 3 : 0;
+    }
+
+    /**
+     * Returns total effective votes in favor, combining standard cast votes and any winning
+     * Priscus 3-vote block.
+     *
+     * @return effective votes in favor
+     */
+    public int effectiveVotesFor() {
+        return castVotesFor() + priscusVotesFor();
+    }
+
+    /**
+     * Returns total effective votes against, combining standard cast votes and any winning
+     * Priscus 3-vote block.
+     *
+     * @return effective votes against
+     */
+    public int effectiveVotesAgainst() {
+        return castVotesAgainst() + priscusVotesAgainst();
+    }
+
+    /**
+     * Tests whether {@code minionId} has cast at least one vote or Priscus ballot in this referendum.
+     *
+     * @param minionId the minion UUID to check
+     * @return {@code true} if {@code minionId} has cast votes or ballots
+     */
+    public boolean hasMinionCastVotesOrBallots(UUID minionId) {
+        if (minionId == null) {
+            return false;
+        }
+        return parseCastVotes().stream().anyMatch(entry -> entry.kind() == VoteKind.MINION && minionId.equals(entry.sourceId()))
+                || parseCastBallots().stream().anyMatch(entry -> minionId.equals(entry.minionId()));
+    }
+
+    /**
+     * Cancels all votes and ballots already cast by {@code minionId} in this referendum,
+     * marks {@code minionId} as abstaining for the remainder of the referendum, and recomputes
+     * serialized vote and ballot totals.
+     *
+     * @param minionId the target minion UUID, must not be null
+     * @throws EngineInvalidArgumentException if {@code minionId} is null
+     */
+    public void cancelMinionVotesAndAbstain(UUID minionId) {
+        TraceContext.of(this, "cancelMinionVotesAndAbstain")
+                .argument("minionId", minionId)
+                .requireNonNull(minionId, "MinionId is null");
+        List<UUID> abstaining = new ArrayList<>(abstainingMinionIds());
+        if (!abstaining.contains(minionId)) {
+            abstaining.add(minionId);
+            setUuidCsv(Attributes.ABSTAINING_MINIONS, abstaining);
+        }
+        List<VoteEntry> remainingVotes = parseCastVotes().stream()
+                .filter(entry -> !(entry.kind() == VoteKind.MINION && minionId.equals(entry.sourceId())))
+                .toList();
+        writeCastVotes(remainingVotes);
+
+        List<BallotEntry> remainingBallots = parseCastBallots().stream()
+                .filter(entry -> !minionId.equals(entry.minionId()))
+                .toList();
+        writeCastBallots(remainingBallots);
+    }
+
+    /**
+     * Returns active (non-ousted) Methuselah UUIDs who cast at least one vote or ballot
+     * {@link VoteSide#FOR} and cast zero votes or ballots {@link VoteSide#AGAINST}
+     * (used by cards such as Bribes).
+     *
+     * @return unmodifiable list of qualifying player UUIDs in clockwise order from the caller
+     */
+    public List<UUID> playersWhoVotedForOnly() {
+        Set<UUID> votedFor = new LinkedHashSet<>();
+        Set<UUID> votedAgainst = new LinkedHashSet<>();
+        for (VoteEntry entry : parseCastVotes()) {
+            if (entry.side() == VoteSide.FOR) {
+                votedFor.add(entry.playerId());
+            } else {
+                votedAgainst.add(entry.playerId());
+            }
+        }
+        for (BallotEntry entry : parseCastBallots()) {
+            if (entry.side() == VoteSide.FOR) {
+                votedFor.add(entry.playerId());
+            } else {
+                votedAgainst.add(entry.playerId());
+            }
+        }
+        List<UUID> result = new ArrayList<>();
+        for (UUID activeId : impulseOrder()) {
+            if (votedFor.contains(activeId) && !votedAgainst.contains(activeId)) {
+                result.add(activeId);
+            }
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    /**
+     * Returns the clockwise list of active (non-ousted) Methuselah UUIDs starting from
+     * {@link #callingPlayerId()}.
+     *
+     * @return unmodifiable list of active Methuselah UUIDs in referendum impulse order
+     */
+    public List<UUID> impulseOrder() {
+        return Collections.unmodifiableList(activePlayersClockwiseFrom(callingPlayerId()));
+    }
+
+    /**
+     * Casts {@code amount} votes on {@code side} using a controlled minion, player vote pool,
+     * or by burning The Edge during {@link ReferendumState#POLLING}. Casting votes resets
+     * consecutive passes to {@code 0} while keeping impulse on {@code playerId}.
+     *
+     * @param playerId the Methuselah casting votes, must not be null
+     * @param sourceId the minion or player UUID supplying votes, or {@code null} when {@code burnEdge} is {@code true}
+     * @param side     the vote side ({@link VoteSide#FOR} or {@link VoteSide#AGAINST}), must not be null
+     * @param amount   number of votes to cast ({@code >= 1}; must be {@code 1} when {@code burnEdge} is {@code true})
+     * @param burnEdge {@code true} to burn The Edge for 1 vote instead of spending minion/player votes
+     * @throws EngineInvalidArgumentException if window, state, impulse, source ownership, or vote capacity fails
+     */
+    public void castVotes(UUID playerId, UUID sourceId, VoteSide side, int amount, boolean burnEdge) {
+        TraceContext context = TraceContext.of(this, "castVotes")
+                .argument("playerId", playerId)
+                .argument("sourceId", sourceId)
+                .argument("side", side)
+                .argument("amount", amount)
+                .argument("burnEdge", burnEdge)
+                .requireNonNull(playerId, "PlayerId is null")
+                .requireNonNull(side, "VoteSide is null")
+                .enter();
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> state() == ReferendumState.POLLING,
+                "Cannot cast votes outside POLLING");
+        context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
+                "Player does not hold referendum impulse");
+        context.require(() -> amount >= 1, "Vote amount must be at least 1");
+
+        List<VoteEntry> entries = new ArrayList<>(parseCastVotes());
+        if (burnEdge) {
+            context.require(() -> amount == 1, "Burning The Edge grants exactly 1 vote");
+            context.require(() -> canBurnEdgeForVote(playerId),
+                    "Player cannot burn The Edge for a vote");
+            game().view().set(Attributes.EDGE_HOLDER, (UUID) null);
+            set(Attributes.EDGE_BURNED, true);
+            entries.add(new VoteEntry(VoteKind.EDGE, playerId, playerId, side, 1));
+        } else {
+            context.require(() -> sourceId != null, "Vote source ID is required when not burning The Edge");
+            if (sourceId.equals(playerId)) {
+                PlayerView player = game().getView(playerId, PlayerView.class);
+                context.require(() -> availableVotesForPlayer(player) >= amount,
+                        "Insufficient available player votes");
+                entries.add(new VoteEntry(VoteKind.PLAYER, playerId, playerId, side, amount));
+            } else {
+                View minion = game().getView(sourceId);
+                context.require(() -> CardRequirements.isMinion().test(game(), minion),
+                        "Vote source is not a minion");
+                context.require(() -> Optional.of(playerId).equals(minion.optionalId(Attributes.CONTROLLER)),
+                        "Player does not control voting minion");
+                context.require(() -> availableVotesForMinion(minion) >= amount,
+                        "Insufficient available votes on minion");
+                entries.add(new VoteEntry(VoteKind.MINION, sourceId, playerId, side, amount));
+            }
+        }
+
+        writeCastVotes(entries);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        set(Attributes.IMPULSE_PLAYER, playerId);
+        syncGameWindow();
+        context.leave();
+    }
+
+    /**
+     * Casts 1 Priscus sub-referendum ballot on {@code side} using {@code minionId} during
+     * {@link ReferendumState#POLLING}, resetting consecutive passes to {@code 0} while keeping
+     * impulse on {@code playerId}.
+     *
+     * @param playerId the Methuselah casting the ballot, must not be null
+     * @param minionId the Priscus minion UUID, must not be null
+     * @param side     the ballot side ({@link VoteSide#FOR} or {@link VoteSide#AGAINST}), must not be null
+     * @throws EngineInvalidArgumentException if window, state, impulse, control, or ballot capacity fails
+     */
+    public void castBallot(UUID playerId, UUID minionId, VoteSide side) {
+        TraceContext context = TraceContext.of(this, "castBallot")
+                .argument("playerId", playerId)
+                .argument("minionId", minionId)
+                .argument("side", side)
+                .requireNonNull(playerId, "PlayerId is null")
+                .requireNonNull(minionId, "MinionId is null")
+                .requireNonNull(side, "VoteSide is null")
+                .enter();
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> state() == ReferendumState.POLLING,
+                "Cannot cast ballot outside POLLING");
+        context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
+                "Player does not hold referendum impulse");
+
+        View minion = game().getView(minionId);
+        context.require(() -> CardRequirements.isMinion().test(game(), minion),
+                "Ballot source is not a minion");
+        context.require(() -> Optional.of(playerId).equals(minion.optionalId(Attributes.CONTROLLER)),
+                "Player does not control Priscus minion");
+        context.require(() -> availableBallotsForMinion(minion) >= 1,
+                "Minion has no available Priscus ballot");
+
+        List<BallotEntry> entries = new ArrayList<>(parseCastBallots());
+        entries.add(new BallotEntry(minionId, playerId, side));
+        writeCastBallots(entries);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        set(Attributes.IMPULSE_PLAYER, playerId);
+        syncGameWindow();
+        context.leave();
+    }
+
+    /**
+     * Passes referendum impulse around {@link #impulseOrder()}. Once every active Methuselah
+     * passes consecutively:
+     * <ul>
+     *   <li>From {@link ReferendumState#PRE_POLLING}: enters {@link ReferendumState#POLLING}.</li>
+     *   <li>From {@link ReferendumState#POLLING}: enters {@link ReferendumState#RESOLVING} and queues
+     *       {@link ResolveReferendumEvent}.</li>
+     *   <li>From {@link ReferendumState#POST_REFERENDUM}: completes cleanup and resumes parent
+     *       action resolution.</li>
+     * </ul>
+     *
+     * @param playerId the player passing impulse, must not be null
+     * @throws EngineInvalidArgumentException if window, state, or impulse validation fails
+     */
+    public void passImpulse(UUID playerId) {
+        TraceContext context = TraceContext.of(this, "passImpulse")
+                .argument("playerId", playerId)
+                .requireNonNull(playerId, "PlayerId is null")
+                .enter();
+        requireNoOpenGameActionOrCancelWindow(context);
+        ReferendumState current = state();
+        context.require(() -> current == ReferendumState.PRE_POLLING
+                || current == ReferendumState.POLLING
+                || current == ReferendumState.POST_REFERENDUM,
+                "Cannot pass referendum impulse in state ${this.referendumState}");
+        context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
+                "Player does not hold referendum impulse");
+
+        List<UUID> order = impulseOrder();
+        int passes = consecutivePasses() + 1;
+        set(Attributes.CONSECUTIVE_PASSES, passes);
+        if (passes < order.size()) {
+            int idx = order.indexOf(playerId);
+            UUID next = order.isEmpty() ? callingPlayerId() : order.get(idx < 0 ? 0 : (idx + 1) % order.size());
+            set(Attributes.IMPULSE_PLAYER, next);
+            syncGameWindow();
+            context.leave();
+            return;
+        }
+
+        switch (current) {
+            case PRE_POLLING -> {
+                set(Attributes.REFERENDUM_STATE, ReferendumState.POLLING);
+                set(Attributes.CONSECUTIVE_PASSES, 0);
+                set(Attributes.IMPULSE_PLAYER, order.isEmpty() ? callingPlayerId() : order.getFirst());
+                syncGameWindow();
+            }
+            case POLLING -> enterResolving(null);
+            case POST_REFERENDUM -> completeAndCleanup();
+            default -> {
+                // Unreachable per guard above
+            }
+        }
+        context.leave();
+    }
+
+    /**
+     * Hook invoked when an {@link ActionEffectView} attaches while this referendum is active,
+     * resetting consecutive passes and resynchronizing the window.
+     *
+     * @param effectView the newly attached effect view, must not be null
+     */
+    public void onEffectAttached(ActionEffectView effectView) {
+        Objects.requireNonNull(effectView, "ActionEffectView is null");
+        ReferendumState current = state();
+        if (current == ReferendumState.PRE_POLLING
+                || current == ReferendumState.POLLING
+                || current == ReferendumState.POST_REFERENDUM) {
+            set(Attributes.CONSECUTIVE_PASSES, 0);
+            syncGameWindow();
+        }
+    }
+
+    /**
+     * Cancels an active referendum during {@link ReferendumState#PRE_POLLING} or
+     * {@link ReferendumState#POLLING} (e.g., via Delaying Tactics), transitioning to
+     * {@link ReferendumState#RESOLVING} with {@link ReferendumOutcome#CANCELLED} and queueing
+     * {@link ResolveReferendumEvent}.
+     */
+    public void cancel() {
+        ReferendumState current = state();
+        if (current == ReferendumState.PRE_POLLING || current == ReferendumState.POLLING) {
+            enterResolving(ReferendumOutcome.CANCELLED);
+        }
+    }
+
+    /**
+     * Enters {@link ReferendumState#POST_REFERENDUM} after referendum resolution executes,
+     * resetting passes and placing impulse on the calling Methuselah.
+     */
+    public void enterPostReferendum() {
+        set(Attributes.REFERENDUM_STATE, ReferendumState.POST_REFERENDUM);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        set(Attributes.IMPULSE_PLAYER, callingPlayerId());
+        syncGameWindow();
+    }
+
+    /**
+     * Completes a non-cancelled referendum after {@link ReferendumState#POST_REFERENDUM} closes,
+     * cleaning up the referendum entity, clearing {@link Attributes#CURRENT_REFERENDUM}, and
+     * advancing any parent political {@link ActionView} to {@link ActionOutcome#SUCCESSFUL}
+     * resolution.
+     */
+    public void completeAndCleanup() {
+        Optional<ActionView> parentAction = action();
+        cleanupReferendumEntity();
+        if (parentAction.isPresent()) {
+            parentAction.get().enterResolving(ActionOutcome.SUCCESSFUL);
+        } else {
+            restoreMinionPhaseWindowIfReferendum();
+            GameEventHandler.enqueueCheckGameState(game());
+        }
+    }
+
+    /**
+     * Finalizes a cancelled referendum (e.g., via Delaying Tactics): unlocks any parent action's
+     * acting minion, returns any played political action card in {@link Region#AS_IS_PLAYED} to its
+     * owner's hand, cleans up the referendum entity, and marks any parent {@link ActionView}
+     * {@link ActionOutcome#FAILED}.
+     */
+    public void finishCancelledAndCleanup() {
+        Optional<ActionView> parentAction = action();
+        if (parentAction.isPresent()) {
+            ActionView actionView = parentAction.get();
+            actionView.actingMinion().ifPresent(actor -> actor.set(Attributes.LOCKED, false));
+            actionView.sourceCard().ifPresent(card -> {
+                if (card.type() == EntityType.CARD
+                        && card.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED) {
+                    card.optionalId(Attributes.OWNER)
+                            .flatMap(id -> findPlayerView(game(), id))
+                            .ifPresent(ownerPlayer -> {
+                                card.set(Attributes.INDEX, ownerPlayer.hand().size());
+                                card.moveTo(Region.HAND);
+                                ownerPlayer.reconcile();
+                            });
+                }
+            });
+            cleanupReferendumEntity();
+            actionView.enterResolving(ActionOutcome.FAILED);
+        } else {
+            cleanupReferendumEntity();
+            restoreMinionPhaseWindowIfReferendum();
+            GameEventHandler.enqueueCheckGameState(game());
+        }
+    }
+
+    /**
+     * Updates this referendum cleanly when {@code oustedPlayerId} is ousted mid-referendum:
+     * tears down the referendum (and fails any parent action) if the calling player was ousted;
+     * otherwise rotates impulse back to the calling player if the ousted player held impulse.
+     *
+     * @param oustedPlayerId the UUID of the player who was just ousted, must not be null
+     */
+    public void handlePlayerOusted(UUID oustedPlayerId) {
+        Objects.requireNonNull(oustedPlayerId, "OustedPlayerId is null");
+        ReferendumState current = state();
+        if (current != ReferendumState.PRE_POLLING
+                && current != ReferendumState.POLLING
+                && current != ReferendumState.POST_REFERENDUM) {
+            return;
+        }
+        if (oustedPlayerId.equals(callingPlayerId())) {
+            Optional<ActionView> parentAction = action();
+            cleanupReferendumEntity();
+            if (parentAction.isPresent()) {
+                parentAction.get().enterResolving(ActionOutcome.FAILED);
+            } else {
+                restoreMinionPhaseWindowIfReferendum();
+            }
+            return;
+        }
+        if (Optional.of(oustedPlayerId).equals(impulsePlayerId())) {
+            set(Attributes.CONSECUTIVE_PASSES, 0);
+            set(Attributes.IMPULSE_PLAYER, callingPlayerId());
+            syncGameWindow();
+        }
+    }
+
+    private void cleanupReferendumEntity() {
+        UUID refId = id();
+        set(Attributes.REFERENDUM_STATE, ReferendumState.RESOLVED);
+        if (Optional.of(refId).equals(game().view().optionalId(Attributes.CURRENT_REFERENDUM))) {
+            game().view().set(Attributes.CURRENT_REFERENDUM, (UUID) null);
+        }
+        if (game().views().anyMatch(v -> refId.equals(v.id()))) {
+            game().removeEntity(refId);
+        }
+    }
+
+    private void restoreMinionPhaseWindowIfReferendum() {
+        GameWindow currentWindow = game().view().currentWindow();
+        if (currentWindow == GameWindow.REFERENDUM_TERMS
+                || currentWindow == GameWindow.REFERENDUM_PRE_POLLING
+                || currentWindow == GameWindow.REFERENDUM_POLLING
+                || currentWindow == GameWindow.REFERENDUM_POST) {
+            game().view().setWindow(GameWindow.MINION_PHASE_ACTION);
+        }
+    }
+
+    private void enterResolving(ReferendumOutcome outcomeOrNull) {
+        if (outcomeOrNull != null) {
+            set(Attributes.REFERENDUM_OUTCOME, outcomeOrNull);
+        }
+        set(Attributes.REFERENDUM_STATE, ReferendumState.RESOLVING);
+        set(Attributes.IMPULSE_PLAYER, (UUID) null);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        ResolveReferendumEvent event = Events.resolveReferendum(id());
+        if (game().queue().stream().noneMatch(event::equals)) {
+            game().queue().pushFirst(event);
+        }
+    }
+
+    private void syncGameWindow() {
+        if (game().view().currentWindow() == GameWindow.CANCEL_WINDOW) {
+            return;
+        }
+        switch (state()) {
+            case PRE_POLLING -> game().view().setWindow(GameWindow.REFERENDUM_PRE_POLLING);
+            case POLLING -> game().view().setWindow(GameWindow.REFERENDUM_POLLING);
+            case POST_REFERENDUM -> game().view().setWindow(GameWindow.REFERENDUM_POST);
+            default -> {
+                // RESOLVING and RESOLVED do not override the game window directly
+            }
+        }
+    }
+
+    private int actionEffectVoteBonus(UUID minionId) {
+        if (minionId == null) {
+            return 0;
+        }
+        Optional<ActionView> actionOpt = action();
+        if (actionOpt.isEmpty()) {
+            return 0;
+        }
+        ActionView hostAction = actionOpt.get();
+        int bonus = 0;
+        for (ActionEffectView effect : hostAction.attachedEffects()) {
+            Optional<UUID> targetMinion = effect.optionalId(Attributes.TARGET_MINION).or(effect::subjectId);
+            if (!Optional.of(minionId).equals(targetMinion)) {
+                continue;
+            }
+            bonus += effect.optionalInteger(Attributes.VOTES, 0);
+            for (AttributeEffect attrEffect : effect.providedAttributeEffects(hostAction)) {
+                if (Attributes.VOTES.equals(attrEffect.attribute())
+                        && attrEffect.appliesTo(Attributes.VOTES, effect, hostAction)) {
+                    Value<String> altered = attrEffect.alter(Value.of(String.valueOf(bonus), "Votes"));
+                    bonus = Conversions.toInteger(altered.value());
+                }
+            }
+        }
+        return bonus;
+    }
+
+    private List<VoteEntry> parseCastVotes() {
+        String raw = optionalString(Attributes.CAST_VOTES).orElse(null);
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        List<VoteEntry> result = new ArrayList<>();
+        for (String token : raw.split(",")) {
+            String trimmed = token.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            String[] parts = trimmed.split(":");
+            if (parts.length == 5) {
+                VoteKind kind = VoteKind.valueOf(parts[0]);
+                UUID sourceId = Conversions.toId(parts[1]);
+                UUID playerId = Conversions.toId(parts[2]);
+                VoteSide side = VoteSide.valueOf(parts[3]);
+                int amount = Conversions.toInteger(parts[4]);
+                result.add(new VoteEntry(kind, sourceId, playerId, side, amount));
+            }
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    private void writeCastVotes(List<VoteEntry> entries) {
+        int forTotal = 0;
+        int againstTotal = 0;
+        for (VoteEntry entry : entries) {
+            if (entry.side() == VoteSide.FOR) {
+                forTotal += entry.amount();
+            } else {
+                againstTotal += entry.amount();
+            }
+        }
+        if (entries.isEmpty()) {
+            set(Attributes.CAST_VOTES, (String) null);
+        } else {
+            set(Attributes.CAST_VOTES, String.join(",", entries.stream().map(VoteEntry::encode).toList()));
+        }
+        set(Attributes.VOTES_FOR, forTotal);
+        set(Attributes.VOTES_AGAINST, againstTotal);
+    }
+
+    private List<BallotEntry> parseCastBallots() {
+        String raw = optionalString(Attributes.CAST_BALLOTS).orElse(null);
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        List<BallotEntry> result = new ArrayList<>();
+        for (String token : raw.split(",")) {
+            String trimmed = token.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            String[] parts = trimmed.split(":");
+            if (parts.length == 3) {
+                UUID minionId = Conversions.toId(parts[0]);
+                UUID playerId = Conversions.toId(parts[1]);
+                VoteSide side = VoteSide.valueOf(parts[2]);
+                result.add(new BallotEntry(minionId, playerId, side));
+            }
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    private void writeCastBallots(List<BallotEntry> entries) {
+        int forTotal = 0;
+        int againstTotal = 0;
+        for (BallotEntry entry : entries) {
+            if (entry.side() == VoteSide.FOR) {
+                forTotal++;
+            } else {
+                againstTotal++;
+            }
+        }
+        if (entries.isEmpty()) {
+            set(Attributes.CAST_BALLOTS, (String) null);
+        } else {
+            set(Attributes.CAST_BALLOTS, String.join(",", entries.stream().map(BallotEntry::encode).toList()));
+        }
+        set(Attributes.BALLOTS_FOR, forTotal);
+        set(Attributes.BALLOTS_AGAINST, againstTotal);
+    }
+
+    private List<UUID> activePlayersClockwiseFrom(UUID startPlayerId) {
+        List<UUID> result = new ArrayList<>();
+        Set<UUID> visited = new LinkedHashSet<>();
+        UUID cursor = startPlayerId;
+        while (cursor != null && visited.add(cursor)) {
+            Optional<PlayerView> playerOpt = findPlayerView(game(), cursor);
+            if (playerOpt.isEmpty()) {
+                break;
+            }
+            PlayerView player = playerOpt.get();
+            if (!player.isOusted()) {
+                result.add(cursor);
+            }
+            cursor = player.optionalId(Attributes.PREY).orElse(null);
+        }
+        game().views()
+                .filter(PlayerView.class::isInstance)
+                .map(PlayerView.class::cast)
+                .filter(p -> !p.isOusted() && !result.contains(p.id()))
+                .map(View::id)
+                .forEach(result::add);
+        return result;
+    }
+
+    private void requireNoOpenGameActionOrCancelWindow(TraceContext context) {
+        context.require(() -> game().view().currentWindow() != GameWindow.CANCEL_WINDOW,
+                "Cannot advance referendum while cancel window is open");
+        context.require(() -> game().view().currentGameAction().isEmpty(),
+                "Cannot advance referendum while a game action is on the stack");
+    }
+
+    private static Optional<View> findView(Game game, UUID id) {
+        if (game == null || id == null) {
+            return Optional.empty();
+        }
+        return game.views().filter(v -> id.equals(v.id())).findFirst();
+    }
+
+    private static Optional<PlayerView> findPlayerView(Game game, UUID id) {
+        return findView(game, id)
+                .filter(PlayerView.class::isInstance)
+                .map(PlayerView.class::cast);
+    }
+
+    private static Optional<ActionView> findActionView(Game game, UUID id) {
+        return findView(game, id)
+                .filter(ActionView.class::isInstance)
+                .map(ActionView.class::cast);
+    }
+
+    private static List<String> parseCsv(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        List<String> values = new ArrayList<>();
+        for (String token : raw.split(",")) {
+            String trimmed = token.trim();
+            if (!trimmed.isEmpty()) {
+                values.add(trimmed);
+            }
+        }
+        return Collections.unmodifiableList(values);
+    }
+
+    private static List<UUID> parseUuidCsv(String raw) {
+        List<String> tokens = parseCsv(raw);
+        if (tokens.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> ids = new ArrayList<>(tokens.size());
+        for (String token : tokens) {
+            ids.add(Conversions.toId(token));
+        }
+        return Collections.unmodifiableList(ids);
+    }
+
+    private void setUuidCsv(String attribute, List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            set(attribute, (String) null);
+        } else {
+            set(attribute, String.join(",", ids.stream().map(UUID::toString).toList()));
+        }
+    }
+
+    private ReferendumDefinition resolveDefinition() {
+        String refDefId = mandatoryString(Attributes.REFERENDUM_DEFINITION_ID);
+        TraceContext context = TraceContext.of(this, "resolveDefinition")
+                .argument("referendumDefinitionId", refDefId);
+        if (refDefId.isBlank()) {
+            throw context.noSuchElement("ReferendumDefinitionId attribute is blank").build();
+        }
+        try {
+            return game().referendumDefinitions().byId(refDefId);
+        } catch (NoSuchElementException e) {
+            throw context.noSuchElement("ReferendumDefinition '${referendumDefinitionId}' not found")
+                    .cause(e)
+                    .build();
+        }
+    }
+
+    @Override
+    public void reconcile() {
+        super.reconcile();
+        this.definition = resolveDefinition();
+    }
+
+    @Override
+    protected boolean typeAssert() {
+        return getEntity().type().equals(EntityType.REFERENDUM);
+    }
+
+    /**
+     * Fluent builder for constructing and registering {@link ReferendumView} entities.
+     */
+    public static final class Builder {
+        private Game game;
+        private UUID id;
+        private String referendumDefinitionId;
+        private UUID callingPlayerId;
+        private UUID callingMinionId;
+        private UUID actionId;
+        private UUID sourceCardId;
+        private String cardId;
+        private final List<String> argumentOrder = new ArrayList<>();
+        private final Map<String, String> attributes = new java.util.HashMap<>();
+
+        /**
+         * Constructs a new builder for {@link ReferendumView}.
+         */
+        public Builder() {
+        }
+
+        /**
+         * Sets the target game instance.
+         *
+         * @param game the game, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code game} is null
+         */
+        public Builder game(Game game) {
+            this.game = Objects.requireNonNull(game, "Game is null");
+            return this;
+        }
+
+        /**
+         * Sets an explicit UUID for the referendum entity.
+         *
+         * @param id the entity UUID
+         * @return this builder
+         */
+        public Builder id(UUID id) {
+            this.id = id;
+            return this;
+        }
+
+        /**
+         * Sets the mandatory {@link ReferendumDefinition} identifier.
+         *
+         * @param referendumDefinitionId the referendum definition ID
+         * @return this builder
+         */
+        public Builder referendumDefinitionId(String referendumDefinitionId) {
+            this.referendumDefinitionId = referendumDefinitionId;
+            return this;
+        }
+
+        /**
+         * Sets the mandatory UUID of the calling Methuselah.
+         *
+         * @param callingPlayerId the calling player UUID
+         * @return this builder
+         */
+        public Builder callingPlayerId(UUID callingPlayerId) {
+            this.callingPlayerId = callingPlayerId;
+            return this;
+        }
+
+        /**
+         * Sets the optional UUID of the calling minion.
+         *
+         * @param callingMinionId the calling minion UUID
+         * @return this builder
+         */
+        public Builder callingMinionId(UUID callingMinionId) {
+            this.callingMinionId = callingMinionId;
+            return this;
+        }
+
+        /**
+         * Sets the optional parent {@link ActionView} UUID.
+         *
+         * @param actionId the parent action entity UUID
+         * @return this builder
+         */
+        public Builder actionId(UUID actionId) {
+            this.actionId = actionId;
+            return this;
+        }
+
+        /**
+         * Sets the optional physical source card entity UUID.
+         *
+         * @param sourceCardId the source card UUID
+         * @return this builder
+         */
+        public Builder sourceCardId(UUID sourceCardId) {
+            this.sourceCardId = sourceCardId;
+            return this;
+        }
+
+        /**
+         * Sets the optional static card identifier backing this referendum.
+         *
+         * @param cardId the static card ID
+         * @return this builder
+         */
+        public Builder cardId(String cardId) {
+            this.cardId = cardId;
+            return this;
+        }
+
+        /**
+         * Records a gathered referendum term name and serialized value on the constructed entity.
+         *
+         * @param name  the term attribute name, must not be null
+         * @param value the term attribute value, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code name} or {@code value} is null
+         */
+        public Builder argument(String name, Object value) {
+            Objects.requireNonNull(name, "Argument name is null");
+            Objects.requireNonNull(value, "Argument value is null");
+            if (!argumentOrder.contains(name)) {
+                argumentOrder.add(name);
+            }
+            attributes.put(name, value.toString());
+            return this;
+        }
+
+        /**
+         * Builds, registers, and reconciles the {@link ReferendumView} entity in the game.
+         *
+         * @return the registered referendum view
+         * @throws IllegalStateException          if {@code game} is null
+         * @throws EngineNoSuchElementException   if {@code referendumDefinitionId}, {@code callingPlayerId},
+         *                                        or the calling player entity cannot be found
+         * @throws EngineInvalidArgumentException if {@code callingPlayerId} does not reference a player
+         */
+        public ReferendumView build() {
+            if (game == null) {
+                throw new IllegalStateException("Game is null");
+            }
+            TraceContext context = TraceContext.of(game, "ReferendumView.Builder.build")
+                    .argument("referendumDefinitionId", referendumDefinitionId)
+                    .argument("callingPlayerId", callingPlayerId);
+            if (referendumDefinitionId == null || referendumDefinitionId.isBlank()) {
+                throw context.noSuchElement("ReferendumDefinition is missing").build();
+            }
+            try {
+                game.referendumDefinitions().byId(referendumDefinitionId);
+            } catch (NoSuchElementException e) {
+                throw context.noSuchElement("ReferendumDefinition '${referendumDefinitionId}' not found")
+                        .cause(e)
+                        .build();
+            }
+            if (callingPlayerId == null) {
+                throw context.noSuchElement("Calling player ID is missing for ReferendumView").build();
+            }
+            game.getView(callingPlayerId, PlayerView.class);
+
+            UUID entityId = id != null ? id : UUID.randomUUID();
+            Entity.Builder entityBuilder = Entity.builder()
+                    .id(entityId)
+                    .type(EntityType.REFERENDUM)
+                    .attributes(attributes)
+                    .attribute(Attributes.OWNER, game.id())
+                    .attribute(Attributes.CONTROLLER, game.id())
+                    .attribute(Attributes.REFERENDUM_DEFINITION_ID, referendumDefinitionId)
+                    .attribute(Attributes.CALLING_PLAYER, callingPlayerId)
+                    .attribute(Attributes.REFERENDUM_STATE, ReferendumState.PRE_POLLING)
+                    .attribute(Attributes.CONSECUTIVE_PASSES, 0)
+                    .attribute(Attributes.VOTES_FOR, 0)
+                    .attribute(Attributes.VOTES_AGAINST, 0)
+                    .attribute(Attributes.BALLOTS_FOR, 0)
+                    .attribute(Attributes.BALLOTS_AGAINST, 0)
+                    .attribute(Attributes.PASSED_BY, 0)
+                    .attribute(Attributes.EDGE_BURNED, false);
+
+            if (callingMinionId != null) {
+                entityBuilder.attribute(Attributes.CALLING_MINION, callingMinionId);
+            }
+            if (actionId != null) {
+                entityBuilder.attribute(Attributes.ACTION, actionId);
+            }
+            if (sourceCardId != null) {
+                entityBuilder.attribute(Attributes.SOURCE_CARD, sourceCardId);
+            }
+            if (cardId != null) {
+                entityBuilder.attribute(Attributes.CARD_ID, cardId);
+            }
+            if (!argumentOrder.isEmpty()) {
+                entityBuilder.attribute(Attributes.ARGUMENTS, String.join(",", argumentOrder));
+            }
+
+            Entity entity = entityBuilder.build();
+            game.registerEntity(entity);
+
+            ReferendumView view = game.getView(entityId, ReferendumView.class);
+            view.reconcile();
+            return view;
+        }
+    }
+}

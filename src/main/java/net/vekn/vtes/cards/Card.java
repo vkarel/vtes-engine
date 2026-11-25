@@ -7,6 +7,7 @@ import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CrossTableBlockPredicate;
+import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.model.AttributeEffectProvider;
 import net.vekn.vtes.model.AttributeProvider;
 import net.vekn.vtes.model.GameActionProvider;
@@ -154,6 +155,15 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      * @return unmodifiable list of card-defined action effect definitions
      */
     default List<ActionEffectDefinition> definedActionEffectDefinitions() {
+        return List.of();
+    }
+
+    /**
+     * Returns any inline {@link ReferendumDefinition} instances declared directly by this card.
+     *
+     * @return unmodifiable list of card-defined referendum definitions
+     */
+    default List<ReferendumDefinition> definedReferendumDefinitions() {
         return List.of();
     }
 

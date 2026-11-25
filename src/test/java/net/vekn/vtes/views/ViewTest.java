@@ -819,14 +819,16 @@ class ViewTest {
                                 .extracting(GameActionDefinition::id)
                                 .containsExactlyInAnyOrder(
                                                 StandardGameActions.DRAW_CARD,
-                                                StandardGameActions.DISCARD_CARD);
+                                                StandardGameActions.DISCARD_CARD,
+                                                StandardGameActions.EDGE_UNLOCK_POOL);
 
                 stdGame.reconcile();
                 assertThat(alice.gameActions())
                                 .extracting(GameActionDefinition::id)
                                 .containsExactlyInAnyOrder(
                                                 StandardGameActions.DRAW_CARD,
-                                                StandardGameActions.DISCARD_CARD);
+                                                StandardGameActions.DISCARD_CARD,
+                                                StandardGameActions.EDGE_UNLOCK_POOL);
         }
 
         @Test

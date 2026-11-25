@@ -2,9 +2,12 @@ package net.vekn.vtes.cards;
 
 import java.util.Map;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.ReferendumDefinition;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.views.Attributes;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
 
@@ -34,7 +37,7 @@ final class StandardCardsPoliticalActions {
                 .name("Alastor")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyTitle(Title.INNER_CIRCLE, Title.JUSTICAR)))
@@ -44,7 +47,7 @@ final class StandardCardsPoliticalActions {
                 .name("Anarch Salon")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -52,7 +55,7 @@ final class StandardCardsPoliticalActions {
                 .name("Anarchist Uprising")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -60,7 +63,7 @@ final class StandardCardsPoliticalActions {
                 .name("Anathema")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -68,7 +71,7 @@ final class StandardCardsPoliticalActions {
                 .name("Ancient Influence")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -76,7 +79,8 @@ final class StandardCardsPoliticalActions {
                 .name("Ancilla Empowerment")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political(ReferendumDefinition.builder()
+                                .resolvePassed(StandardGameActions::resolveAncillaEmpowerment))
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -84,7 +88,7 @@ final class StandardCardsPoliticalActions {
                 .name("Archon")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -92,7 +96,7 @@ final class StandardCardsPoliticalActions {
                 .name("Autarkis Persecution")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -100,7 +104,7 @@ final class StandardCardsPoliticalActions {
                 .name("Auto-da-f\u00e9")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(
                                 isVampire(),
                                 anyOf(
@@ -112,15 +116,22 @@ final class StandardCardsPoliticalActions {
                 .name("Banishment")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political(ReferendumDefinition.builder()
+                                .termValidator(
+                                        Attributes.TARGET_MINION,
+                                        StandardGameActions.youngerReadyVampireTargetValidator())
+                                .resolvePassed(StandardGameActions::resolveBanishment))
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                hasYoungerReadyVampire()))));
 
         add(cards, CardBuilder.create("102268")
                 .name("Banu Haqim Justicar")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -129,7 +140,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .clan("Daughter of Cacophony")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasClan("Daughter of Cacophony")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -137,7 +148,7 @@ final class StandardCardsPoliticalActions {
                 .name("Beyond Reproach")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasTitle(Title.PRINCE)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -145,7 +156,7 @@ final class StandardCardsPoliticalActions {
                 .name("Blood Siege")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT)))
@@ -156,7 +167,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
 
@@ -164,7 +175,7 @@ final class StandardCardsPoliticalActions {
                 .name("Brujah Justicar")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -172,7 +183,7 @@ final class StandardCardsPoliticalActions {
                 .name("Camarilla Exemplary")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -180,7 +191,7 @@ final class StandardCardsPoliticalActions {
                 .name("Camarilla Threat")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -189,7 +200,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA), isTitled()))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
 
@@ -197,7 +208,7 @@ final class StandardCardsPoliticalActions {
                 .name("Can't Take it with You")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -205,7 +216,7 @@ final class StandardCardsPoliticalActions {
                 .name("Cardinal Benediction")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -213,7 +224,7 @@ final class StandardCardsPoliticalActions {
                 .name("Code of Milan Suspended")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -221,7 +232,7 @@ final class StandardCardsPoliticalActions {
                 .name("Cold War")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT), isTitled()))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -229,7 +240,7 @@ final class StandardCardsPoliticalActions {
                 .name("Command of the Harpies")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -237,7 +248,7 @@ final class StandardCardsPoliticalActions {
                 .name("Confiscation")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), isTitled()))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -245,7 +256,7 @@ final class StandardCardsPoliticalActions {
                 .name("Consanguineous Boon")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -253,7 +264,7 @@ final class StandardCardsPoliticalActions {
                 .name("Consanguineous Condemnation")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -261,15 +272,23 @@ final class StandardCardsPoliticalActions {
                 .name("Conservative Agitation")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political(ReferendumDefinition.builder()
+                                .termValidator(
+                                        Attributes.ALLOCATIONS,
+                                        StandardGameActions.playerPoolAllocationValidator(
+                                                2, StandardGameActions::activePlayerCount))
+                                .resolvePassed(StandardGameActions::resolvePoolBurnAllocations))
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                hasAtLeastActivePlayers(2)))));
 
         add(cards, CardBuilder.create("100431")
                 .name("Corruption's Purge")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyTitle(Title.INNER_CIRCLE, Title.JUSTICAR, Title.PRINCE)))
@@ -279,7 +298,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Amsterdam")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -287,7 +306,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Aragon")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -295,7 +314,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Atlanta")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -303,7 +322,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Barcelona")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -311,7 +330,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Berlin")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -319,7 +338,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Brussels")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -327,7 +346,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Chicago")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -335,7 +354,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Detroit")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -343,7 +362,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Dublin")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -351,7 +370,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Frankfurt")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -359,7 +378,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Geneva")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
     }
@@ -369,7 +388,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Houston")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -377,7 +396,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Istanbul")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -385,7 +404,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: London")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -393,7 +412,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Mexico City")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -401,7 +420,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Miami")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -409,7 +428,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: New York")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -417,7 +436,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Paris")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -425,7 +444,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Philadelphia")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -433,7 +452,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Pittsburgh")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -441,7 +460,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Rome")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -449,7 +468,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Toronto")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -457,7 +476,7 @@ final class StandardCardsPoliticalActions {
                 .name("Crusade: Washington, D.C.")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -466,7 +485,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .banned()
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -474,7 +493,7 @@ final class StandardCardsPoliticalActions {
                 .name("Deploy the Hand")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.REGENT)))
@@ -484,7 +503,7 @@ final class StandardCardsPoliticalActions {
                 .name("Disputed Territory")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -492,7 +511,7 @@ final class StandardCardsPoliticalActions {
                 .name("Diversity")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -501,7 +520,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .clan("Brujah antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasClan("Brujah antitribu")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -509,7 +528,7 @@ final class StandardCardsPoliticalActions {
                 .name("Domain Challenge")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -518,7 +537,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .banned()
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -526,7 +545,7 @@ final class StandardCardsPoliticalActions {
                 .name("Eat the Rich")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -534,7 +553,7 @@ final class StandardCardsPoliticalActions {
                 .name("Empires Fall")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -542,7 +561,7 @@ final class StandardCardsPoliticalActions {
                 .name("Exclusion Principle")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -550,7 +569,7 @@ final class StandardCardsPoliticalActions {
                 .name("Excommunication")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -558,7 +577,7 @@ final class StandardCardsPoliticalActions {
                 .name("Expulsion")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.PRIMOGEN, Title.PRINCE)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -567,11 +586,11 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .disciplines("mel")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasDiscipline("mel")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("mel")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -579,7 +598,7 @@ final class StandardCardsPoliticalActions {
                 .name("Finding the Path")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -587,7 +606,7 @@ final class StandardCardsPoliticalActions {
                 .name("Firebrand")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -595,7 +614,7 @@ final class StandardCardsPoliticalActions {
                 .name("First Tradition: The Masquerade")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -603,7 +622,7 @@ final class StandardCardsPoliticalActions {
                 .name("Free States Rant")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasAnySect(Sect.INDEPENDENT, Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -611,7 +630,7 @@ final class StandardCardsPoliticalActions {
                 .name("Gangrel Justicar")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -619,7 +638,7 @@ final class StandardCardsPoliticalActions {
                 .name("Giovanni Acceptance")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -627,7 +646,7 @@ final class StandardCardsPoliticalActions {
                 .name("Hand Intervention")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT), isTitled()))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -635,7 +654,7 @@ final class StandardCardsPoliticalActions {
                 .name("Hiding in the Open")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -644,7 +663,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .clan("Ministry")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasClan("Ministry")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -654,7 +673,7 @@ final class StandardCardsPoliticalActions {
                 .clan("Ventrue")
                 .banned()
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasClan("Ventrue")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -662,7 +681,7 @@ final class StandardCardsPoliticalActions {
                 .name("Honor the Elders")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -670,7 +689,7 @@ final class StandardCardsPoliticalActions {
                 .name("Imperator")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -678,7 +697,7 @@ final class StandardCardsPoliticalActions {
                 .name("Investiture")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.CARDINAL, Title.REGENT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -686,7 +705,7 @@ final class StandardCardsPoliticalActions {
                 .name("Invitation Accepted")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -694,7 +713,7 @@ final class StandardCardsPoliticalActions {
                 .name("Jericho Founding")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasNotSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
     }
@@ -704,7 +723,7 @@ final class StandardCardsPoliticalActions {
                 .name("Justicar Retribution")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -713,7 +732,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .banned()
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -721,7 +740,7 @@ final class StandardCardsPoliticalActions {
                 .name("Kindred Segregation")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -729,15 +748,22 @@ final class StandardCardsPoliticalActions {
                 .name("Kine Resources Contested")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political(ReferendumDefinition.builder()
+                                .termValidator(
+                                        Attributes.ALLOCATIONS,
+                                        StandardGameActions.playerPoolAllocationValidator(2, 4))
+                                .resolvePassed(StandardGameActions::resolvePoolBurnAllocations))
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                hasAtLeastActivePlayers(2)))));
 
         add(cards, CardBuilder.create("101069")
                 .name("Kuta")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -745,7 +771,7 @@ final class StandardCardsPoliticalActions {
                 .name("Lasombra Justicar")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -753,7 +779,7 @@ final class StandardCardsPoliticalActions {
                 .name("Legacy of Pander")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -761,7 +787,7 @@ final class StandardCardsPoliticalActions {
                 .name("Lextalionis")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -771,11 +797,11 @@ final class StandardCardsPoliticalActions {
                 .disciplines("mel")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasDiscipline("mel")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("mel")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
 
@@ -783,7 +809,7 @@ final class StandardCardsPoliticalActions {
                 .name("Malkavian Justicar")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -791,7 +817,7 @@ final class StandardCardsPoliticalActions {
                 .name("Mark of the Damned")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -799,7 +825,7 @@ final class StandardCardsPoliticalActions {
                 .name("Masquerade Enforcement")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -807,7 +833,7 @@ final class StandardCardsPoliticalActions {
                 .name("Might of the Camarilla")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyTitle(Title.INNER_CIRCLE, Title.JUSTICAR)))
@@ -818,7 +844,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .bloodCost("X")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -826,7 +852,7 @@ final class StandardCardsPoliticalActions {
                 .name("National Guard Support")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), isTitled()))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -834,7 +860,7 @@ final class StandardCardsPoliticalActions {
                 .name("Neonate Breach")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -842,7 +868,7 @@ final class StandardCardsPoliticalActions {
                 .name("Nosferatu Justicar")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -850,7 +876,7 @@ final class StandardCardsPoliticalActions {
                 .name("Overseer")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.LAIBON), hasMinCapacity(5)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -858,15 +884,25 @@ final class StandardCardsPoliticalActions {
                 .name("Parity Shift")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political(ReferendumDefinition.builder()
+                                .termValidator(
+                                        Attributes.TARGET_PLAYER,
+                                        StandardGameActions.playerWithMorePoolTargetValidator())
+                                .termValidator(
+                                        Attributes.ALLOCATIONS,
+                                        StandardGameActions.parityShiftAllocationValidator())
+                                .resolvePassed(StandardGameActions::resolveParityShift))
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                existsOtherPlayerWithMorePool()))));
 
         add(cards, CardBuilder.create("101377")
                 .name("Patsy")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasTitle(Title.BARON)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -874,7 +910,7 @@ final class StandardCardsPoliticalActions {
                 .name("Peace Treaty")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -882,7 +918,7 @@ final class StandardCardsPoliticalActions {
                 .name("Permanent Vacation")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -890,7 +926,7 @@ final class StandardCardsPoliticalActions {
                 .name("Perpetual Care")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -898,7 +934,7 @@ final class StandardCardsPoliticalActions {
                 .name("Persona Non Grata")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), isTitled()))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -906,7 +942,7 @@ final class StandardCardsPoliticalActions {
                 .name("Political Flux")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -914,7 +950,7 @@ final class StandardCardsPoliticalActions {
                 .name("Political Stranglehold")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -922,7 +958,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Amsterdam")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -930,7 +966,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Athens")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -938,7 +974,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Atlanta")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -946,7 +982,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Barcelona")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -954,7 +990,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Berlin")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -962,7 +998,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Boston")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -970,7 +1006,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Brussels")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -978,7 +1014,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Cairo")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -986,7 +1022,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Chicago")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -994,7 +1030,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Cleveland")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1002,7 +1038,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Dallas")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1010,7 +1046,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Dublin")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1018,7 +1054,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Frankfurt")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1026,7 +1062,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Geneva")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
     }
@@ -1036,7 +1072,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Glasgow")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1044,7 +1080,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Houston")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1052,7 +1088,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Istanbul")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1060,7 +1096,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: London")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1068,7 +1104,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Miami")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1076,7 +1112,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Monaco")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1084,7 +1120,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Paris")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1092,7 +1128,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Rome")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1100,7 +1136,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Seattle")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1108,7 +1144,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Stockholm")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1116,7 +1152,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Venice")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1124,7 +1160,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: Washington, D.C.")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1132,7 +1168,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Seizure: York")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1140,7 +1176,7 @@ final class StandardCardsPoliticalActions {
                 .name("Praxis Solomon")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1150,7 +1186,7 @@ final class StandardCardsPoliticalActions {
                 .bloodCost(1)
                 .banned()
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyTitle(Title.INNER_CIRCLE, Title.JUSTICAR)))
@@ -1160,7 +1196,7 @@ final class StandardCardsPoliticalActions {
                 .name("Public Vilification")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT), isTitled()))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1168,7 +1204,7 @@ final class StandardCardsPoliticalActions {
                 .name("Rabble Razing")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1177,7 +1213,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .clan("Lasombra")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasClan("Lasombra")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1185,7 +1221,7 @@ final class StandardCardsPoliticalActions {
                 .name("Ravnos Acceptance")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1194,7 +1230,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySect(Sect.INDEPENDENT, Sect.ANARCH),
@@ -1205,7 +1241,7 @@ final class StandardCardsPoliticalActions {
                 .name("Regaining the Upper Hand")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1213,7 +1249,7 @@ final class StandardCardsPoliticalActions {
                 .name("Reinforcements")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), isTitled()))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1221,7 +1257,7 @@ final class StandardCardsPoliticalActions {
                 .name("Reins of Power")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1229,7 +1265,7 @@ final class StandardCardsPoliticalActions {
                 .name("Reversal of Fortunes")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1237,7 +1273,7 @@ final class StandardCardsPoliticalActions {
                 .name("Revocation of Tyre")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1245,7 +1281,7 @@ final class StandardCardsPoliticalActions {
                 .name("Revolutionary Council")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasTitle(Title.BARON)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1253,7 +1289,7 @@ final class StandardCardsPoliticalActions {
                 .name("Rumors of Gehenna")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1261,7 +1297,7 @@ final class StandardCardsPoliticalActions {
                 .name("Sabbat Inquisitor")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.REGENT)))
@@ -1271,7 +1307,7 @@ final class StandardCardsPoliticalActions {
                 .name("Sabbat Priest")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1279,7 +1315,7 @@ final class StandardCardsPoliticalActions {
                 .name("Sabbat Threat")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1287,7 +1323,7 @@ final class StandardCardsPoliticalActions {
                 .name("Sacrifice")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT), hasMinCapacity(8)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1295,7 +1331,7 @@ final class StandardCardsPoliticalActions {
                 .name("Scourge")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), isTitled()))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1303,7 +1339,7 @@ final class StandardCardsPoliticalActions {
                 .name("Screw the Masquerade!")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1311,7 +1347,7 @@ final class StandardCardsPoliticalActions {
                 .name("Seraph")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), isBlackHand()))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1319,7 +1355,7 @@ final class StandardCardsPoliticalActions {
                 .name("Snipe Hunt")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1327,7 +1363,7 @@ final class StandardCardsPoliticalActions {
                 .name("Sweeper")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasTitle(Title.BARON)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1335,7 +1371,7 @@ final class StandardCardsPoliticalActions {
                 .name("Templar")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT), isTitled()))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1344,7 +1380,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .bloodCost("X")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1352,7 +1388,7 @@ final class StandardCardsPoliticalActions {
                 .name("The Final Nights")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1360,7 +1396,7 @@ final class StandardCardsPoliticalActions {
                 .name("The Meddling of Semsith")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
     }
@@ -1370,7 +1406,7 @@ final class StandardCardsPoliticalActions {
                 .name("The Peace of Khetamon")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1378,7 +1414,7 @@ final class StandardCardsPoliticalActions {
                 .name("The Secret Must Be Kept")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1386,7 +1422,7 @@ final class StandardCardsPoliticalActions {
                 .name("Tithings")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT), hasMinCapacity(7)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1394,7 +1430,7 @@ final class StandardCardsPoliticalActions {
                 .name("Toreador Justicar")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1402,7 +1438,7 @@ final class StandardCardsPoliticalActions {
                 .name("Tradition Upheld")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyTitle(Title.INNER_CIRCLE, Title.JUSTICAR, Title.PRINCE)))
@@ -1412,7 +1448,7 @@ final class StandardCardsPoliticalActions {
                 .name("Transfer of Power")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1420,7 +1456,7 @@ final class StandardCardsPoliticalActions {
                 .name("Treaty of Tyre Enforced")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1428,7 +1464,7 @@ final class StandardCardsPoliticalActions {
                 .name("Tremere Justicar")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1436,7 +1472,7 @@ final class StandardCardsPoliticalActions {
                 .name("Tribunal Judgment")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1444,7 +1480,7 @@ final class StandardCardsPoliticalActions {
                 .name("Trumped-Up Charges")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), isTitled(), not(isRedList())))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1454,7 +1490,7 @@ final class StandardCardsPoliticalActions {
                 .clan("Gangrel")
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasClan("Gangrel")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(3)))));
 
@@ -1462,7 +1498,7 @@ final class StandardCardsPoliticalActions {
                 .name("Ventrue Justicar")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1470,7 +1506,7 @@ final class StandardCardsPoliticalActions {
                 .name("War of Ages")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT), isTitled()))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1478,7 +1514,7 @@ final class StandardCardsPoliticalActions {
                 .name("Warrant")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1487,7 +1523,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), isSeraph()))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
 
@@ -1495,7 +1531,7 @@ final class StandardCardsPoliticalActions {
                 .name("Wrath of the Inner Circle")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasTitle(Title.INNER_CIRCLE)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1503,7 +1539,7 @@ final class StandardCardsPoliticalActions {
                 .name("Year of Fortune")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1512,7 +1548,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .clan("Nosferatu")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .political()
                         .assignable(allOf(isVampire(), hasClan("Nosferatu")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
     }

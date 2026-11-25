@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.VoteSide;
 
 /**
  * Static factory class for creating standard {@link GameEvent} instances.
@@ -183,5 +184,52 @@ public class Events {
      */
     public static ResolveActionEvent resolveAction(UUID actionId) {
         return new ResolveActionEvent(actionId);
+    }
+
+    /**
+     * Creates a new internal event to resolve an active referendum in {@code RESOLVING} state.
+     *
+     * @param referendumId the resolving referendum entity UUID, must not be null
+     * @return a new {@link ResolveReferendumEvent}
+     */
+    public static ResolveReferendumEvent resolveReferendum(UUID referendumId) {
+        return new ResolveReferendumEvent(referendumId);
+    }
+
+    /**
+     * Creates a new event to cast referendum votes during {@code POLLING}.
+     *
+     * @param playerId the Methuselah casting votes, must not be null
+     * @param sourceId the minion or player UUID supplying votes, or {@code null} when {@code burnEdge} is {@code true}
+     * @param side     the vote side, must not be null
+     * @param amount   number of votes to cast
+     * @param burnEdge {@code true} to burn The Edge for 1 vote
+     * @return a new {@link CastVotesEvent}
+     */
+    public static CastVotesEvent castVotes(
+            UUID playerId, UUID sourceId, VoteSide side, int amount, boolean burnEdge) {
+        return new CastVotesEvent(playerId, sourceId, side, amount, burnEdge);
+    }
+
+    /**
+     * Creates a new event to cast 1 Priscus sub-referendum ballot during {@code POLLING}.
+     *
+     * @param playerId the Methuselah casting the ballot, must not be null
+     * @param minionId the controlled Priscus minion UUID, must not be null
+     * @param side     the ballot side, must not be null
+     * @return a new {@link CastBallotEvent}
+     */
+    public static CastBallotEvent castBallot(UUID playerId, UUID minionId, VoteSide side) {
+        return new CastBallotEvent(playerId, minionId, side);
+    }
+
+    /**
+     * Creates a new event for {@code playerId} to pass referendum impulse in the current referendum step.
+     *
+     * @param playerId the Methuselah passing referendum impulse, must not be null
+     * @return a new {@link PassReferendumImpulseEvent}
+     */
+    public static PassReferendumImpulseEvent passReferendumImpulse(UUID playerId) {
+        return new PassReferendumImpulseEvent(playerId);
     }
 }

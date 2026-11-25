@@ -5,6 +5,7 @@ import java.util.List;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.ReferendumDefinition;
 
 /**
  * Registry interface for retrieving card definitions by ID.
@@ -46,6 +47,16 @@ public interface Cards {
      * @return list of card-defined action effect definitions
      */
     default List<ActionEffectDefinition> actionEffectDefinitions() {
+        return List.of();
+    }
+
+    /**
+     * Returns all {@link ReferendumDefinition} instances declared directly by
+     * cards stored in this repository.
+     *
+     * @return list of card-defined referendum definitions
+     */
+    default List<ReferendumDefinition> referendumDefinitions() {
         return List.of();
     }
 }

@@ -472,3 +472,9 @@ Following [AGENTS.md](../AGENTS.md) (`<= 10` files per batch, Fluent Builder + C
    - `ChooseGameAction` / `GameActionView` (`providerId` hand-card move to `AS_IS_PLAYED`) and `GameEventHandler.handleGameActionFinalize` wiring for `ACTION` (creating `ActionView`), `MODIFIER`/`REACTION` (attaching `ActionEffectView`), and `GameWindow` transitions.
    - `StandardGameActions` (`BLEED`, `HUNT`, `RESCUE`, `DIABLERIE` converted to full `ACTION`s with arguments and `resolveAction`).
    - End-to-end tests covering all walkthroughs (including mid-action JSON serialization + *Deflection* target change + stealth/intercept war + block restrictions + `ON_SUCCESS`/`ON_FAILURE`/`BLOCKED` outcomes), plus updates to [game-action-and-effect-design.md](game-action-and-effect-design.md) and [requirements_roadmap.md](requirements_roadmap.md).
+
+---
+
+## 10. Political Actions & Referendums
+
+Political actions (`ActionKind.POLITICAL`) begin as standard undirected actions in `SELECT_BLOCKERS` / `BLOCKS_DECLINED`. When unblocked, `ActionView.enterResolving(ActionOutcome.SUCCESSFUL)` branches to `ActionState.REFERENDUM` instead of immediately resolving, gathering optional terms via `GameActionType.REFERENDUM` (`GameWindow.REFERENDUM_TERMS`) and running `ReferendumView` through `PRE_POLLING`, `POLLING` (including Priscus 3-vote blocks and optional Edge burn), `RESOLVING`, and `POST_REFERENDUM` before completing the parent `ActionView` as `ActionOutcome.SUCCESSFUL` (or `ActionOutcome.FAILED` if cancelled via `Delaying Tactics`). See [political-action-design.md](political-action-design.md) for full details.

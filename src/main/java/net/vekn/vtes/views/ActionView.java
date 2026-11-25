@@ -19,6 +19,7 @@ import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.BlockRestrictionPredicate;
 import net.vekn.vtes.effects.GameActionArgument;
+import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
@@ -1293,6 +1294,8 @@ public class ActionView extends View {
                 || state() == ActionState.BLOCKS_DECLINED) {
             enforceBlockRestrictions();
             syncGameWindow();
+        } else if (state() == ActionState.REFERENDUM) {
+            game().view().currentReferendum().ifPresent(ref -> ref.onEffectAttached(effectView));
         }
         context.leave();
     }
@@ -1420,13 +1423,32 @@ public class ActionView extends View {
 
     /**
      * Transitions this action into {@link ActionState#RESOLVING} with the specified
-     * outcome.
+     * outcome, or starts the referendum pipeline first when an unblocked
+     * {@link ActionKind#POLITICAL} action succeeds.
      *
      * @param outcome the final action outcome, must not be null
      */
     void enterResolving(ActionOutcome outcome) {
         Objects.requireNonNull(outcome, "ActionOutcome is null");
-        set(Attributes.ACTION_OUTCOME, outcome);
+        if (outcome == ActionOutcome.SUCCESSFUL
+                && actionKind() == ActionKind.POLITICAL
+                && state() != ActionState.REFERENDUM) {
+            startReferendum();
+            return;
+        }
+        finishReferendum(outcome);
+    }
+
+    /**
+     * Completes a referendum-backed political action by transitioning directly to
+     * {@link ActionState#RESOLVING} with {@code finalOutcome} and enqueueing
+     * {@link ResolveActionEvent}.
+     *
+     * @param finalOutcome the final action outcome, must not be null
+     */
+    void finishReferendum(ActionOutcome finalOutcome) {
+        Objects.requireNonNull(finalOutcome, "ActionOutcome is null");
+        set(Attributes.ACTION_OUTCOME, finalOutcome);
         set(Attributes.ACTION_STEP, ActionState.RESOLVING);
         set(Attributes.IMPULSE_PLAYER, (UUID) null);
         set(Attributes.CONSECUTIVE_PASSES, 0);
@@ -1434,6 +1456,23 @@ public class ActionView extends View {
         if (game().queue().stream().noneMatch(resolveEvent::equals)) {
             game().queue().pushFirst(resolveEvent);
         }
+    }
+
+    private void startReferendum() {
+        String refDefId = definition().referendumDefinitionId().orElse(actionDefinitionId());
+        ReferendumDefinition refDef = game().referendumDefinitions().byId(refDefId);
+        set(Attributes.ACTION_OUTCOME, ActionOutcome.SUCCESSFUL);
+        set(Attributes.ACTION_STEP, ActionState.REFERENDUM);
+        set(Attributes.CURRENT_BLOCKING_PLAYER, (UUID) null);
+        set(Attributes.BLOCKING_MINION, (UUID) null);
+        set(Attributes.IMPULSE_PLAYER, (UUID) null);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        game().view().startReferendumTerms(
+                refDef.termsGameActionId(),
+                actingPlayerId(),
+                actingMinionId(),
+                id(),
+                sourceCardId().orElse(null));
     }
 
     private void returnFromFailedOrCeasedBlock(UUID blockerId) {

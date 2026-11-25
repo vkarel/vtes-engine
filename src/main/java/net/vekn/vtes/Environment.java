@@ -11,6 +11,7 @@ import net.vekn.vtes.decks.StandardDeckValidator;
 import net.vekn.vtes.effects.ActionDefinitions;
 import net.vekn.vtes.effects.ActionEffectDefinitions;
 import net.vekn.vtes.effects.GameActionDefinitions;
+import net.vekn.vtes.effects.ReferendumDefinitions;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.messages.GameOutput;
 import net.vekn.vtes.utils.TextFormatter;
@@ -26,6 +27,7 @@ public final class Environment {
     private final GameActionDefinitions gameActionDefinitions;
     private final ActionDefinitions actionDefinitions;
     private final ActionEffectDefinitions actionEffectDefinitions;
+    private final ReferendumDefinitions referendumDefinitions;
     private final GameOutput output;
     private final ObjectMapper objectMapper;
     private final DeckValidator deckValidator;
@@ -38,6 +40,7 @@ public final class Environment {
             GameActionDefinitions gameActionDefinitions,
             ActionDefinitions actionDefinitions,
             ActionEffectDefinitions actionEffectDefinitions,
+            ReferendumDefinitions referendumDefinitions,
             GameOutput output,
             ObjectMapper objectMapper,
             DeckValidator deckValidator,
@@ -48,6 +51,7 @@ public final class Environment {
         this.gameActionDefinitions = Objects.requireNonNull(gameActionDefinitions, "GameActionDefinitions is null");
         this.actionDefinitions = Objects.requireNonNull(actionDefinitions, "ActionDefinitions is null");
         this.actionEffectDefinitions = Objects.requireNonNull(actionEffectDefinitions, "ActionEffectDefinitions is null");
+        this.referendumDefinitions = Objects.requireNonNull(referendumDefinitions, "ReferendumDefinitions is null");
         this.output = Objects.requireNonNull(output, "Output is null");
         this.objectMapper = Objects.requireNonNull(objectMapper, "ObjectMapper is null");
         this.deckValidator = Objects.requireNonNull(deckValidator, "DeckValidator is null");
@@ -110,6 +114,15 @@ public final class Environment {
     }
 
     /**
+     * Returns the repository of political referendum definitions.
+     *
+     * @return the referendum definitions repository
+     */
+    public ReferendumDefinitions referendumDefinitions() {
+        return referendumDefinitions;
+    }
+
+    /**
      * Returns the message output channel for outbound game communication.
      *
      * @return the game output channel
@@ -165,6 +178,7 @@ public final class Environment {
         private GameActionDefinitions gameActionDefinitions = StandardGameActions.create();
         private ActionDefinitions actionDefinitions;
         private ActionEffectDefinitions actionEffectDefinitions;
+        private ReferendumDefinitions referendumDefinitions;
         private GameOutput output = (playerExternalId, message) -> {
         };
         private ObjectMapper objectMapper = new ObjectMapper();
@@ -236,6 +250,19 @@ public final class Environment {
         public Builder actionEffectDefinitions(ActionEffectDefinitions actionEffectDefinitions) {
             this.actionEffectDefinitions = Objects.requireNonNull(
                     actionEffectDefinitions, "ActionEffectDefinitions is null");
+            return this;
+        }
+
+        /**
+         * Sets the referendum definitions repository.
+         *
+         * @param referendumDefinitions the referendum definitions repository, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code referendumDefinitions} is null
+         */
+        public Builder referendumDefinitions(ReferendumDefinitions referendumDefinitions) {
+            this.referendumDefinitions = Objects.requireNonNull(
+                    referendumDefinitions, "ReferendumDefinitions is null");
             return this;
         }
 
@@ -315,12 +342,16 @@ public final class Environment {
             ActionEffectDefinitions resolvedEffectDefs = actionEffectDefinitions != null
                     ? actionEffectDefinitions
                     : StandardGameActions.actionEffectDefinitions(cardsRepository);
+            ReferendumDefinitions resolvedReferendumDefs = referendumDefinitions != null
+                    ? referendumDefinitions
+                    : StandardGameActions.referendumDefinitions(cardsRepository);
             return new Environment(
                     cardsRepository,
                     views,
                     gameActionDefinitions,
                     resolvedActionDefs,
                     resolvedEffectDefs,
+                    resolvedReferendumDefs,
                     output,
                     objectMapper,
                     deckValidator,

@@ -2,11 +2,14 @@ package net.vekn.vtes.effects;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiPredicate;
+import java.util.function.ToIntFunction;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
@@ -21,33 +24,41 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.ReferendumOutcome;
+import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.utils.Conversions;
+import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
 
 import static net.vekn.vtes.cards.CardRequirements.allOf;
 import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
 import static net.vekn.vtes.cards.CardRequirements.canPayPool;
+import static net.vekn.vtes.cards.CardRequirements.controlsEdge;
 import static net.vekn.vtes.cards.CardRequirements.currentActionByOtherPlayer;
 import static net.vekn.vtes.cards.CardRequirements.currentActionType;
 import static net.vekn.vtes.cards.CardRequirements.hasCardsInLibrary;
+import static net.vekn.vtes.cards.CardRequirements.hasClan;
 import static net.vekn.vtes.cards.CardRequirements.hasSuperiorDiscipline;
 import static net.vekn.vtes.cards.CardRequirements.inPhase;
 import static net.vekn.vtes.cards.CardRequirements.inRegion;
 import static net.vekn.vtes.cards.CardRequirements.inWindow;
+import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
 import static net.vekn.vtes.cards.CardRequirements.isCrypt;
 import static net.vekn.vtes.cards.CardRequirements.isMinion;
 import static net.vekn.vtes.cards.CardRequirements.isPlayer;
 import static net.vekn.vtes.cards.CardRequirements.isReady;
 import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
+import static net.vekn.vtes.cards.CardRequirements.isTitled;
 import static net.vekn.vtes.cards.CardRequirements.isVampire;
 import static net.vekn.vtes.cards.CardRequirements.not;
 
@@ -100,6 +111,12 @@ public final class StandardGameActions {
      * Standard game action identifier for committing diablerie on a vampire in torpor.
      */
     public static final String DIABLERIE = "standard_diablerie";
+
+    /**
+     * Standard game action identifier for gaining 1 pool during the unlock phase while controlling
+     * The Edge (once per unlock phase, without burning The Edge).
+     */
+    public static final String EDGE_UNLOCK_POOL = "standard_edge_unlock_pool";
 
     private static final BiPredicate<Game, View> READY_MINION_ACTION = allOf(
             inPhase(Phase.MINION),
@@ -496,7 +513,37 @@ public final class StandardGameActions {
             return 0;
         }
         payPool(game, target, amount);
+        action.actingPlayer()
+                .filter(actor -> !actor.isOusted())
+                .ifPresent(actor -> game.view().setEdgeHolder(actor.id()));
         return amount;
+    }
+
+    /**
+     * Creates the definition for the standard Edge unlock-phase action granting {@code +1} pool
+     * to the active Methuselah once during their unlock phase without burning The Edge.
+     *
+     * @return the {@link GameActionDefinition} for claiming The Edge unlock-phase pool
+     */
+    public static GameActionDefinition edgeUnlockPool() {
+        return GameActionDefinitionBuilder.create(EDGE_UNLOCK_POOL)
+                .name("Edge Unlock Pool")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        inPhase(Phase.UNLOCK),
+                        isActivePlayer(),
+                        controlsEdge(),
+                        (game, subject) -> game != null && !game.view().isEdgeUnlockUsed()))
+                .evaluate((game, actionView) -> {
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    if (!game.view().hasEdge(player.id()) || game.view().isEdgeUnlockUsed()) {
+                        return;
+                    }
+                    game.view().set(Attributes.EDGE_UNLOCK_USED, true);
+                    player.set(Attributes.POOL, player.pool() + 1);
+                })
+                .build();
     }
 
     /**
@@ -1376,9 +1423,638 @@ public final class StandardGameActions {
                 bleed(),
                 hunt(),
                 rescue(),
-                diablerie()));
+                diablerie(),
+                edgeUnlockPool()));
         definitions.addAll(cards.gameActionDefinitions());
         return new GameActionDefinitionsRepository(definitions);
+    }
+
+    /**
+     * Creates a {@link ReferendumDefinitions} registry populated with all referendum definitions
+     * declared on {@link StandardCards}.
+     *
+     * @return the initialized standard referendum definitions repository
+     */
+    public static ReferendumDefinitions referendumDefinitions() {
+        return referendumDefinitions(StandardCards.create());
+    }
+
+    /**
+     * Creates a {@link ReferendumDefinitions} registry populated with all referendum definitions
+     * declared by the cards in {@code cards}.
+     *
+     * @param cards card repository whose card-level referendum definitions are included, must not be null
+     * @return the initialized referendum definitions repository
+     */
+    public static ReferendumDefinitions referendumDefinitions(Cards cards) {
+        Objects.requireNonNull(cards, "Cards is null");
+        return new ReferendumDefinitionsRepository(cards.referendumDefinitions());
+    }
+
+    /**
+     * Returns the count of active (non-ousted) players currently in {@code game}.
+     *
+     * @param game the game instance, may be {@code null}
+     * @return active player count ({@code 0} if {@code game} is null)
+     */
+    public static int activePlayerCount(Game game) {
+        if (game == null) {
+            return 0;
+        }
+        return (int) game.views()
+                .filter(PlayerView.class::isInstance)
+                .map(PlayerView.class::cast)
+                .filter(p -> !p.isOusted())
+                .count();
+    }
+
+    /**
+     * Adds blood counters to {@code minion} capped at its current evaluated capacity.
+     *
+     * @param minion the minion receiving blood, must not be null
+     * @param amount the requested amount of blood to gain
+     * @return the actual amount of blood gained
+     */
+    public static int gainBloodCapped(View minion, int amount) {
+        Objects.requireNonNull(minion, "Minion is null");
+        if (amount <= 0) {
+            return 0;
+        }
+        int currentBlood = minion.optionalInteger(Attributes.BLOOD, 0);
+        int capacity = minion.integerValue(Attributes.CAPACITY, 0).value();
+        int availableRoom = Math.max(0, capacity - currentBlood);
+        int gained = Math.min(amount, availableRoom);
+        if (gained > 0) {
+            minion.set(Attributes.BLOOD, currentBlood + gained);
+        }
+        return gained;
+    }
+
+    /**
+     * Parses an allocation string formatted as {@code "<uuid>=<amount>,..."} or
+     * {@code "<uuid>:<amount>,..."} into an ordered map of target IDs to positive amounts.
+     *
+     * @param raw the serialized allocation string
+     * @return an unmodifiable ordered map of target UUIDs to positive integer allocations
+     * @throws IllegalArgumentException if the string is blank, malformed, contains duplicate targets,
+     *                                  or specifies non-positive integer amounts
+     */
+    public static Map<UUID, Integer> parseAllocations(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException("Allocations must not be blank");
+        }
+        Map<UUID, Integer> result = new LinkedHashMap<>();
+        String[] entries = raw.split("[,;]");
+        for (String entry : entries) {
+            String trimmed = entry.trim();
+            if (trimmed.isEmpty()) {
+                throw new IllegalArgumentException("Empty allocation entry in: " + raw);
+            }
+            int sep = trimmed.indexOf('=');
+            if (sep < 0) {
+                sep = trimmed.indexOf(':');
+            }
+            if (sep <= 0 || sep == trimmed.length() - 1) {
+                throw new IllegalArgumentException("Malformed allocation entry: " + trimmed);
+            }
+            UUID targetId = UUID.fromString(trimmed.substring(0, sep).trim());
+            int amount = Integer.parseInt(trimmed.substring(sep + 1).trim());
+            if (amount <= 0) {
+                throw new IllegalArgumentException("Allocation amount must be positive for " + targetId);
+            }
+            if (result.put(targetId, amount) != null) {
+                throw new IllegalArgumentException("Duplicate allocation target: " + targetId);
+            }
+        }
+        if (result.isEmpty()) {
+            throw new IllegalArgumentException("Allocations must specify at least one target");
+        }
+        return Collections.unmodifiableMap(result);
+    }
+
+    /**
+     * Returns an argument validator checking pool-burn allocations across active players.
+     *
+     * @param minTargets    minimum number of distinct active players required
+     * @param expectedTotal exact sum of points required across those players
+     * @return an argument validator for {@link Attributes#ALLOCATIONS}
+     */
+    public static BiPredicate<GameActionView, String> playerPoolAllocationValidator(
+            int minTargets, int expectedTotal) {
+        return playerPoolAllocationValidator(minTargets, game -> expectedTotal);
+    }
+
+    /**
+     * Returns an argument validator checking pool-burn allocations across active players where the
+     * total points to allocate depend on current game state.
+     *
+     * @param minTargets    minimum number of distinct active players required
+     * @param totalSupplier function computing the required total points from the active game
+     * @return an argument validator for {@link Attributes#ALLOCATIONS}
+     */
+    public static BiPredicate<GameActionView, String> playerPoolAllocationValidator(
+            int minTargets, ToIntFunction<Game> totalSupplier) {
+        Objects.requireNonNull(totalSupplier, "Total supplier is null");
+        return (actionView, raw) -> {
+            if (actionView == null || raw == null || raw.isBlank()) {
+                return false;
+            }
+            Game game = actionView.game();
+            Map<UUID, Integer> allocations;
+            try {
+                allocations = parseAllocations(raw);
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+            if (allocations.size() < minTargets) {
+                return false;
+            }
+            int expectedTotal = totalSupplier.applyAsInt(game);
+            int sum = 0;
+            for (Map.Entry<UUID, Integer> entry : allocations.entrySet()) {
+                PlayerView player = resolvePlayerView(game, entry.getKey());
+                if (player == null || player.isOusted()) {
+                    return false;
+                }
+                sum += entry.getValue();
+            }
+            return sum == expectedTotal;
+        };
+    }
+
+    /**
+     * Returns an argument validator requiring the selected target player to be another active
+     * Methuselah who strictly has more pool than the acting player.
+     *
+     * @return a target-player validator for {@link Attributes#TARGET_PLAYER}
+     */
+    public static BiPredicate<GameActionView, String> playerWithMorePoolTargetValidator() {
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            UUID targetPlayerId;
+            try {
+                targetPlayerId = UUID.fromString(valueStr.trim());
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+            Game game = actionView.game();
+            PlayerView actorPlayer = resolvePlayerView(game, actionView.controllerId());
+            PlayerView target = resolvePlayerView(game, targetPlayerId);
+            return actorPlayer != null
+                    && !actorPlayer.isOusted()
+                    && target != null
+                    && !target.isOusted()
+                    && !target.id().equals(actorPlayer.id())
+                    && target.pool() > actorPlayer.pool();
+        };
+    }
+
+    /**
+     * Returns an argument validator for {@code Parity Shift} pool allocations requiring at least one
+     * active recipient distinct from the chosen {@link Attributes#TARGET_PLAYER} totaling {@code 3}
+     * pool.
+     *
+     * @return an allocation validator for {@link Attributes#ALLOCATIONS}
+     */
+    public static BiPredicate<GameActionView, String> parityShiftAllocationValidator() {
+        return (actionView, raw) -> {
+            if (actionView == null || raw == null || raw.isBlank()) {
+                return false;
+            }
+            Optional<UUID> targetIdOpt = actionView.optionalId(Attributes.TARGET_PLAYER);
+            if (targetIdOpt.isEmpty()) {
+                return false;
+            }
+            UUID excludedTargetId = targetIdOpt.get();
+            Game game = actionView.game();
+            Map<UUID, Integer> allocations;
+            try {
+                allocations = parseAllocations(raw);
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+            int sum = 0;
+            for (Map.Entry<UUID, Integer> entry : allocations.entrySet()) {
+                if (entry.getKey().equals(excludedTargetId)) {
+                    return false;
+                }
+                PlayerView recipient = resolvePlayerView(game, entry.getKey());
+                if (recipient == null || recipient.isOusted()) {
+                    return false;
+                }
+                sum += entry.getValue();
+            }
+            return sum == 3;
+        };
+    }
+
+    /**
+     * Returns an argument validator requiring the selected target minion to be a ready vampire who
+     * has cast votes or ballots in the current referendum.
+     *
+     * @return a target-minion validator for {@link Attributes#TARGET_MINION}
+     */
+    public static BiPredicate<GameActionView, String> referendumVotedVampireTargetValidator() {
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            UUID targetMinionId;
+            try {
+                targetMinionId = UUID.fromString(valueStr.trim());
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+            Game game = actionView.game();
+            Optional<ReferendumView> referendum = game.view().currentReferendum();
+            if (referendum.isEmpty() || !referendum.get().hasMinionCastVotesOrBallots(targetMinionId)) {
+                return false;
+            }
+            return game.views()
+                    .filter(v -> targetMinionId.equals(v.id()))
+                    .anyMatch(v -> isVampire().test(game, v) && isReady().test(game, v));
+        };
+    }
+
+    /**
+     * Returns an argument validator for {@code Awe} requiring a non-negative integer {@code X}
+     * within the acting vampire's available blood counters.
+     *
+     * @return an amount validator for {@link Attributes#AMOUNT}
+     */
+    public static BiPredicate<GameActionView, String> aweBloodAmountValidator() {
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            Optional<Integer> amount = Conversions.optionalInteger(valueStr);
+            if (amount.isEmpty() || amount.get() < 0) {
+                return false;
+            }
+            Game game = actionView.game();
+            Optional<View> actorOpt = actionView.optionalId(Attributes.ACTING_MINION)
+                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                    .or(actionView::subject);
+            return actorOpt
+                    .map(actor -> amount.get() <= actor.optionalInteger(Attributes.BLOOD, 0))
+                    .orElse(false);
+        };
+    }
+
+    /**
+     * Returns an argument validator for superior {@code Voter Captivation} {@code [PRE]} requiring a
+     * non-negative integer count of pool counters to move (at most {@code min(2, passedBy)}).
+     *
+     * @return an amount validator for {@link Attributes#AMOUNT}
+     */
+    public static BiPredicate<GameActionView, String> voterCaptivationPoolAmountValidator() {
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            Optional<Integer> amount = Conversions.optionalInteger(valueStr);
+            if (amount.isEmpty() || amount.get() < 0) {
+                return false;
+            }
+            ReferendumView referendum = actionView.game().view().currentReferendum().orElse(null);
+            if (referendum == null || referendum.outcome().orElse(null) != ReferendumOutcome.PASSED) {
+                return false;
+            }
+            int maxToPool = Math.min(2, referendum.passedBy());
+            return amount.get() <= maxToPool;
+        };
+    }
+
+    /**
+     * Returns an argument validator for {@code Amici Noctis} allocations among ready Lasombra
+     * controlled by the acting player (at most 1 blood each) and the acting player's pool (at most
+     * 1 pool, or 2 pool if the acting Lasombra is titled).
+     *
+     * @return an argument validator for {@link Attributes#ALLOCATIONS}
+     */
+    public static BiPredicate<GameActionView, String> amiciNoctisAllocationValidator() {
+        return (actionView, raw) -> {
+            if (actionView == null || raw == null || raw.isBlank()) {
+                return false;
+            }
+            Game game = actionView.game();
+            ReferendumView referendum = game.view().currentReferendum().orElse(null);
+            if (referendum == null
+                    || referendum.outcome().orElse(null) != ReferendumOutcome.PASSED
+                    || referendum.passedBy() <= 0) {
+                return false;
+            }
+            Map<UUID, Integer> allocations;
+            try {
+                allocations = parseAllocations(raw);
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+            UUID actorPlayerId = actionView.controllerId();
+            View actingMinion = actionView.optionalId(Attributes.ACTING_MINION)
+                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                    .or(actionView::subject)
+                    .orElse(null);
+            if (actingMinion == null
+                    || !Optional.of(actorPlayerId).equals(actingMinion.optionalId(Attributes.CONTROLLER))) {
+                return false;
+            }
+            int maxPoolGain = isTitled().test(game, actingMinion) ? 2 : 1;
+
+            java.util.Set<UUID> readyLasombraIds = game.views()
+                    .filter(v -> isVampire().test(game, v)
+                            && isReady().test(game, v)
+                            && hasClan("Lasombra").test(game, v)
+                            && Optional.of(actorPlayerId).equals(v.optionalId(Attributes.CONTROLLER)))
+                    .map(View::id)
+                    .collect(java.util.stream.Collectors.toSet());
+
+            int maxTotalCapacity = readyLasombraIds.size() + maxPoolGain;
+            int expectedTotal = Math.min(referendum.passedBy(), maxTotalCapacity);
+            int sum = 0;
+            for (Map.Entry<UUID, Integer> entry : allocations.entrySet()) {
+                UUID targetId = entry.getKey();
+                int amount = entry.getValue();
+                if (targetId.equals(actorPlayerId)) {
+                    if (amount > maxPoolGain) {
+                        return false;
+                    }
+                } else if (readyLasombraIds.contains(targetId)) {
+                    if (amount > 1) {
+                        return false;
+                    }
+                } else {
+                    return false;
+                }
+                sum += amount;
+            }
+            return sum == expectedTotal;
+        };
+    }
+
+    /**
+     * Resolves a passing political referendum that burns allocated pool from chosen Methuselahs.
+     *
+     * @param game       the game state, must not be null
+     * @param referendum the resolving referendum, must not be null
+     */
+    public static void resolvePoolBurnAllocations(Game game, ReferendumView referendum) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(referendum, "Referendum is null");
+        String raw = referendum.allocationsRaw()
+                .orElseThrow(() -> new IllegalStateException("Referendum missing ALLOCATIONS attribute"));
+        Map<UUID, Integer> allocations = parseAllocations(raw);
+        for (Map.Entry<UUID, Integer> entry : allocations.entrySet()) {
+            PlayerView player = resolvePlayerView(game, entry.getKey());
+            if (player != null && !player.isOusted()) {
+                payPool(game, player, entry.getValue());
+            }
+        }
+    }
+
+    /**
+     * Resolves {@code Banishment}, moving the chosen younger ready vampire to the uncontrolled
+     * region while keeping blood counters and attached cards with it (locked status cleared).
+     *
+     * @param game       the game state, must not be null
+     * @param referendum the resolving referendum, must not be null
+     */
+    public static void resolveBanishment(Game game, ReferendumView referendum) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(referendum, "Referendum is null");
+        View targetMinion = referendum.targetMinion().orElse(null);
+        if (targetMinion == null
+                || targetMinion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || !isVampire().test(game, targetMinion)) {
+            return;
+        }
+        UUID ownerId = targetMinion.ownerId();
+        UUID previousControllerId = targetMinion.optionalId(Attributes.CONTROLLER).orElse(ownerId);
+        PlayerView ownerPlayer = resolvePlayerView(game, ownerId);
+        PlayerView previousController = resolvePlayerView(game, previousControllerId);
+
+        targetMinion.set(Attributes.LOCKED, false);
+        targetMinion.set(Attributes.CONTROLLER, ownerId);
+        if (targetMinion.type() == EntityType.CARD && ownerPlayer != null) {
+            targetMinion.set(Attributes.INDEX, ownerPlayer.uncontrolled().size());
+        }
+        targetMinion.moveTo(Region.UNCONTROLLED);
+
+        if (ownerPlayer != null) {
+            ownerPlayer.reconcile();
+        }
+        if (previousController != null && !previousController.id().equals(ownerId)) {
+            previousController.reconcile();
+        }
+    }
+
+    /**
+     * Resolves {@code Ancilla Empowerment}, forcing each active Methuselah to burn 1 pool for each
+     * minion he or she controls in ready or torpor regions.
+     *
+     * @param game       the game state, must not be null
+     * @param referendum the resolving referendum, must not be null
+     */
+    public static void resolveAncillaEmpowerment(Game game, ReferendumView referendum) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(referendum, "Referendum is null");
+        List<PlayerView> activePlayers = game.views()
+                .filter(PlayerView.class::isInstance)
+                .map(PlayerView.class::cast)
+                .filter(p -> !p.isOusted())
+                .toList();
+        for (PlayerView player : activePlayers) {
+            long minionCount = game.views()
+                    .filter(v -> isMinion().test(game, v)
+                            && Optional.of(player.id()).equals(v.optionalId(Attributes.CONTROLLER)))
+                    .filter(v -> {
+                        Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
+                        return r == Region.READY || r == Region.TORPOR;
+                    })
+                    .count();
+            if (minionCount > 0) {
+                payPool(game, player, (int) minionCount);
+            }
+        }
+    }
+
+    /**
+     * Resolves {@code Parity Shift}, burning 3 pool from the chosen Methuselah and distributing up
+     * to that pool according to {@link Attributes#ALLOCATIONS} (or to the calling Methuselah if no
+     * explicit allocations were supplied).
+     *
+     * @param game       the game state, must not be null
+     * @param referendum the resolving referendum, must not be null
+     */
+    public static void resolveParityShift(Game game, ReferendumView referendum) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(referendum, "Referendum is null");
+        Optional<PlayerView> optTarget = referendum.targetPlayer();
+        if (optTarget.isEmpty() || optTarget.get().isOusted()) {
+            return;
+        }
+        PlayerView target = optTarget.get();
+        int availableBefore = Math.max(0, target.pool());
+        if (availableBefore > 0) {
+            payPool(game, target, 3);
+        }
+        int gainedTotal = Math.min(3, availableBefore);
+        if (gainedTotal <= 0) {
+            return;
+        }
+        Optional<String> rawAllocations = referendum.allocationsRaw();
+        if (rawAllocations.isPresent() && !rawAllocations.get().isBlank()) {
+            Map<UUID, Integer> allocations = parseAllocations(rawAllocations.get());
+            int remaining = gainedTotal;
+            for (Map.Entry<UUID, Integer> entry : allocations.entrySet()) {
+                if (remaining <= 0) {
+                    break;
+                }
+                int share = Math.min(entry.getValue(), remaining);
+                PlayerView recipient = resolvePlayerView(game, entry.getKey());
+                if (recipient != null && !recipient.isOusted() && share > 0) {
+                    recipient.set(Attributes.POOL, recipient.pool() + share);
+                    remaining -= share;
+                }
+            }
+        } else {
+            referendum.callingPlayer()
+                    .filter(caller -> !caller.isOusted())
+                    .ifPresent(caller -> caller.set(Attributes.POOL, caller.pool() + gainedTotal));
+        }
+    }
+
+    /**
+     * Resolves {@code Bribes}'s tally payout: each other active Methuselah who cast at least one
+     * vote or ballot in favor of and none against the referendum gains 1 pool.
+     *
+     * @param game       the game state, must not be null
+     * @param referendum the resolving referendum, must not be null
+     * @param effect     the attached {@code Bribes} effect, must not be null
+     */
+    public static void resolveBribesTally(
+            Game game, ReferendumView referendum, ActionEffectView effect) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(referendum, "Referendum is null");
+        Objects.requireNonNull(effect, "Effect is null");
+        UUID callerId = effect.effectPlayerId().orElse(referendum.callingPlayerId());
+        for (UUID voterId : referendum.playersWhoVotedForOnly()) {
+            if (!voterId.equals(callerId)) {
+                PlayerView voter = resolvePlayerView(game, voterId);
+                if (voter != null && !voter.isOusted()) {
+                    voter.set(Attributes.POOL, voter.pool() + 1);
+                }
+            }
+        }
+    }
+
+    /**
+     * Resolves {@code Scalpel Tongue}: locks the chosen minion, cancels its cast votes and ballots
+     * (forcing it to abstain), and optionally burns 1 blood at superior level.
+     *
+     * @param game      the game state, must not be null
+     * @param action    the active political action view, must not be null
+     * @param effect    the attached {@code Scalpel Tongue} effect, must not be null
+     * @param burnBlood {@code true} at superior {@code [CEL][PRE]} to burn 1 blood from target
+     */
+    public static void resolveScalpelTongue(
+            Game game, ActionView action, ActionEffectView effect, boolean burnBlood) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(action, "Action is null");
+        Objects.requireNonNull(effect, "Effect is null");
+        UUID targetId = effect.mandatoryId(Attributes.TARGET_MINION);
+        View target = game.getView(targetId);
+        target.set(Attributes.LOCKED, true);
+        game.view().currentReferendum().ifPresent(ref -> ref.cancelMinionVotesAndAbstain(target.id()));
+        if (burnBlood) {
+            payBlood(target, 1);
+        }
+    }
+
+    /**
+     * Resolves {@code Voter Captivation} for the calling vampire: at inferior {@code [pre]}, gains
+     * {@code passedBy} blood (capped at capacity); at superior {@code [PRE]}, moves up to 2 of
+     * those counters to the controlling Methuselah's pool and gains the remainder as capped blood.
+     *
+     * @param game       the game state, must not be null
+     * @param referendum the resolved post-referendum view, must not be null
+     * @param effect     the attached {@code Voter Captivation} effect, must not be null
+     * @param superior   {@code true} when played at superior {@code [PRE]}
+     */
+    public static void resolveVoterCaptivation(
+            Game game,
+            ReferendumView referendum,
+            ActionEffectView effect,
+            boolean superior) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(referendum, "Referendum is null");
+        Objects.requireNonNull(effect, "Effect is null");
+        if (referendum.outcome().orElse(null) != ReferendumOutcome.PASSED) {
+            return;
+        }
+        int passedBy = referendum.passedBy();
+        if (passedBy <= 0) {
+            return;
+        }
+        int toPool = 0;
+        if (superior) {
+            int maxPool = Math.min(2, passedBy);
+            int requested = effect.optionalInteger(Attributes.AMOUNT, maxPool);
+            toPool = Math.max(0, Math.min(maxPool, requested));
+            if (toPool > 0) {
+                int gain = toPool;
+                referendum.callingPlayer()
+                        .filter(p -> !p.isOusted())
+                        .ifPresent(p -> p.set(Attributes.POOL, p.pool() + gain));
+            }
+        }
+        int toBlood = passedBy - toPool;
+        if (toBlood > 0) {
+            referendum.callingMinion().ifPresent(actor -> gainBloodCapped(actor, toBlood));
+        }
+    }
+
+    /**
+     * Resolves {@code Amici Noctis}, distributing {@code passedBy} counters from the blood bank
+     * among ready Lasombra controlled by the actor (up to 1 blood each, capped at capacity) and
+     * the acting player's pool (up to 1, or 2 if the acting Lasombra is titled).
+     *
+     * @param game       the game state, must not be null
+     * @param referendum the resolved post-referendum view, must not be null
+     * @param effect     the attached {@code Amici Noctis} effect, must not be null
+     */
+    public static void resolveAmiciNoctis(
+            Game game, ReferendumView referendum, ActionEffectView effect) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(referendum, "Referendum is null");
+        Objects.requireNonNull(effect, "Effect is null");
+        if (referendum.outcome().orElse(null) != ReferendumOutcome.PASSED) {
+            return;
+        }
+        String raw = effect.optionalString(Attributes.ALLOCATIONS)
+                .orElseThrow(() -> new IllegalStateException("Amici Noctis missing ALLOCATIONS"));
+        Map<UUID, Integer> allocations = parseAllocations(raw);
+        UUID actorPlayerId = referendum.callingPlayerId();
+        for (Map.Entry<UUID, Integer> entry : allocations.entrySet()) {
+            UUID targetId = entry.getKey();
+            int amount = entry.getValue();
+            if (targetId.equals(actorPlayerId)) {
+                PlayerView actorPlayer = resolvePlayerView(game, actorPlayerId);
+                if (actorPlayer != null && !actorPlayer.isOusted()) {
+                    actorPlayer.set(Attributes.POOL, actorPlayer.pool() + amount);
+                }
+            } else {
+                game.views()
+                        .filter(v -> targetId.equals(v.id())
+                                && isVampire().test(game, v)
+                                && isReady().test(game, v)
+                                && Optional.of(actorPlayerId).equals(v.optionalId(Attributes.CONTROLLER)))
+                        .findFirst()
+                        .ifPresent(vampire -> gainBloodCapped(vampire, amount));
+            }
+        }
     }
 
     /**
