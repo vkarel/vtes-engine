@@ -205,9 +205,8 @@ class GameStateMessageTest {
         t.game().sendGameState(ClientSerializationMode.ALL);
         assertThat(t.game().hasDirtyEntities()).isFalse();
 
-        assertThat(t.sent()).hasSize(2);
-        assertThat(t.sent().get(0).externalPlayerId()).isEqualTo(t.aliceExt());
-        assertThat(t.sent().get(1).externalPlayerId()).isEqualTo(t.bobExt());
+        assertThat(t.sent()).extracting(SentMessage::externalPlayerId)
+                .containsExactlyInAnyOrder(t.aliceExt(), t.bobExt());
 
         Map<UUID, GameStateMessage> byPlayer = t.latestByPlayerId();
         GameStateMessage toAlice = byPlayer.get(t.alice().id());

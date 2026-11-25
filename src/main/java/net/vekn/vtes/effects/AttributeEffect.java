@@ -1,5 +1,9 @@
 package net.vekn.vtes.effects;
 
+import java.util.Objects;
+
+import net.vekn.vtes.views.ActionEffectView;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.Value;
 import net.vekn.vtes.views.View;
@@ -107,6 +111,49 @@ public interface AttributeEffect {
      */
     default boolean appliesTo(String attribute) {
         return appliesTo(attribute, null);
+    }
+
+    /**
+     * Returns an {@link AttributeEffect} that delegates value transformation, attribute targeting,
+     * and effect level matching to this effect, while additionally requiring an {@link ActionEffectView}
+     * provider and {@link ActionView} host satisfying {@code condition}.
+     *
+     * @param condition live action-context condition predicate, must not be null
+     * @return context-scoped attribute effect
+     * @throws NullPointerException if {@code condition} is null
+     */
+    default AttributeEffect when(ActionContextCondition condition) {
+        Objects.requireNonNull(condition, "condition is null");
+        AttributeEffect delegate = this;
+        return new AttributeEffect() {
+            @Override
+            public Value<String> alter(Value<String> current) {
+                return delegate.alter(current);
+            }
+
+            @Override
+            public String attribute() {
+                return delegate.attribute();
+            }
+
+            @Override
+            public String effectLevel() {
+                return delegate.effectLevel();
+            }
+
+            @Override
+            public boolean test(View host) {
+                return false;
+            }
+
+            @Override
+            public boolean test(View provider, View host) {
+                return delegate.test(provider, host)
+                        && host instanceof ActionView action
+                        && provider instanceof ActionEffectView effectView
+                        && condition.test(action.game(), action, effectView);
+            }
+        };
     }
 }
 

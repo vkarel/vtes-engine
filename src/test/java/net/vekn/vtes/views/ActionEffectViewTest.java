@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinitionsRepository;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
@@ -106,18 +108,12 @@ class ActionEffectViewTest {
 
     @Test
     void shouldBuildAttachReconcileAndReadAllActionEffectViewAccessors() {
-        GameActionDefinition modDef = GameActionDefinitionBuilder.create("test_conditioning")
-                .name("Conditioning")
-                .modifier()
-                .build();
-        GameActionDefinition reactDef = GameActionDefinitionBuilder.create("test_wake")
-                .name("Wake")
-                .reaction()
-                .build();
+        ActionEffectDefinition modEffectDef = ActionEffectDefinition.modifier("test_conditioning").build();
+        ActionEffectDefinition reactEffectDef = ActionEffectDefinition.reaction("test_wake").build();
         Environment env = Environment.builder()
                 .cards(StandardCards.create())
                 .views(Views.instance())
-                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(modDef, reactDef)))
+                .actionEffectDefinitions(new ActionEffectDefinitionsRepository(List.of(modEffectDef, reactEffectDef)))
                 .build();
 
         UUID gameId = UUID.randomUUID();
@@ -147,7 +143,7 @@ class ActionEffectViewTest {
         ActionEffectView fullEffect = ActionEffectView.builder(game)
                 .id(effectId)
                 .actionId(actionE.id())
-                .gameActionId("test_conditioning")
+                .actionEffectDefinitionId("test_conditioning")
                 .cardId("100401")
                 .effectKind(GameActionType.MODIFIER)
                 .subjectId(vampE.id())
@@ -164,8 +160,9 @@ class ActionEffectViewTest {
         assertThat(fullEffect.id()).isEqualTo(effectId);
         assertThat(fullEffect.owner()).isSameAs(gameView);
         assertThat(fullEffect.controller()).isSameAs(gameView);
-        assertThat(fullEffect.gameActionId()).isEqualTo("test_conditioning");
-        assertThat(fullEffect.definition()).isSameAs(modDef);
+        assertThat(fullEffect.actionEffectDefinitionId()).isEqualTo("test_conditioning");
+        assertThat(fullEffect.definition()).isSameAs(modEffectDef);
+        assertThat(fullEffect.isLimitedBleed()).isFalse();
         assertThat(fullEffect.cardId()).isEqualTo("100401");
         assertThat(fullEffect.optionalCardId()).contains("100401");
         assertThat(fullEffect.effectKind()).isEqualTo(GameActionType.MODIFIER);
@@ -185,10 +182,10 @@ class ActionEffectViewTest {
         ActionEffectView defaultEffect = ActionEffectView.builder()
                 .game(game)
                 .actionId(actionE.id())
-                .gameActionId("test_wake")
+                .actionEffectDefinitionId("test_wake")
                 .build();
 
-        assertThat(defaultEffect.effectKind()).isEqualTo(GameActionType.MODIFIER);
+        assertThat(defaultEffect.effectKind()).isEqualTo(GameActionType.REACTION);
         assertThat(defaultEffect.blockAttempt()).isZero();
         assertThat(defaultEffect.index()).isZero();
         assertThat(defaultEffect.optionalCardId()).isEmpty();
@@ -197,19 +194,17 @@ class ActionEffectViewTest {
         assertThat(defaultEffect.effectPlayerId()).isEmpty();
         assertThat(defaultEffect.effectPlayer()).isEmpty();
         assertThat(defaultEffect.effectLevel()).isEmpty();
-        assertThat(defaultEffect.definition()).isSameAs(reactDef);
+        assertThat(defaultEffect.definition()).isSameAs(reactEffectDef);
         assertThat(actionView.attachedViews()).containsExactly(fullEffect, defaultEffect);
     }
 
     @Test
     void shouldRejectInvalidActionEffectBuilderAndMissingDefinitionInputs() {
-        GameActionDefinition modDef = GameActionDefinitionBuilder.create("test_mod")
-                .modifier()
-                .build();
+        ActionEffectDefinition modEffectDef = ActionEffectDefinition.modifier("test_mod").build();
         Environment env = Environment.builder()
                 .cards(StandardCards.create())
                 .views(Views.instance())
-                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(modDef)))
+                .actionEffectDefinitions(new ActionEffectDefinitionsRepository(List.of(modEffectDef)))
                 .build();
 
         UUID gameId = UUID.randomUUID();
@@ -239,7 +234,7 @@ class ActionEffectViewTest {
                 .isInstanceOf(IllegalStateException.class);
 
         assertThatThrownBy(() -> ActionEffectView.builder(game)
-                .gameActionId("test_mod")
+                .actionEffectDefinitionId("test_mod")
                 .build())
                 .isInstanceOf(EngineInvalidArgumentException.class);
 
@@ -250,19 +245,19 @@ class ActionEffectViewTest {
 
         assertThatThrownBy(() -> ActionEffectView.builder(game)
                 .actionId(actionE.id())
-                .gameActionId("   ")
+                .actionEffectDefinitionId("   ")
                 .build())
                 .isInstanceOf(EngineNoSuchElementException.class);
 
         assertThatThrownBy(() -> ActionEffectView.builder(game)
                 .actionId(actionE.id())
-                .gameActionId("unknown_definition")
+                .actionEffectDefinitionId("unknown_definition")
                 .build())
                 .isInstanceOf(EngineNoSuchElementException.class);
 
         assertThatThrownBy(() -> ActionEffectView.builder(game)
                 .actionId(p1.id())
-                .gameActionId("test_mod")
+                .actionEffectDefinitionId("test_mod")
                 .build())
                 .isInstanceOf(EngineInvalidArgumentException.class);
 
@@ -273,14 +268,11 @@ class ActionEffectViewTest {
 
     @Test
     void shouldPreserveStateAcrossJsonRoundTripAndReconcileWithoutMutatingAttributes() {
-        GameActionDefinition modDef = GameActionDefinitionBuilder.create("test_roundtrip_mod")
-                .name("Roundtrip Modifier")
-                .modifier()
-                .build();
+        ActionEffectDefinition modEffectDef = ActionEffectDefinition.modifier("test_roundtrip_mod").build();
         Environment env = Environment.builder()
                 .cards(StandardCards.create())
                 .views(Views.instance())
-                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(modDef)))
+                .actionEffectDefinitions(new ActionEffectDefinitionsRepository(List.of(modEffectDef)))
                 .build();
 
         UUID gameId = UUID.randomUUID();
@@ -304,7 +296,7 @@ class ActionEffectViewTest {
 
         ActionEffectView effect = ActionEffectView.builder(game)
                 .actionId(actionE.id())
-                .gameActionId("test_roundtrip_mod")
+                .actionEffectDefinitionId("test_roundtrip_mod")
                 .cardId("100617")
                 .effectKind(GameActionType.MODIFIER)
                 .subjectId(vampE.id())
@@ -327,9 +319,74 @@ class ActionEffectViewTest {
         ActionView reloadedAction = reloaded.getView(actionE.id(), ActionView.class);
         ActionEffectView reloadedEffect = reloaded.getView(effect.id(), ActionEffectView.class);
 
-        assertThat(reloadedEffect.definition()).isSameAs(modDef);
+        assertThat(reloadedEffect.definition()).isSameAs(modEffectDef);
         assertThat(reloadedEffect.action()).contains(reloadedAction);
         assertThat(reloadedAction.attachedViews()).containsExactly(reloadedEffect);
         assertThat(reloaded.getEntity(effect.id()).attributes()).isEqualTo(originalAttributes);
+    }
+
+    @Test
+    void shouldCreateActionEffectFromGameActionAndReadLimitedBleedFromAttributes() {
+        ActionEffectDefinition limitedEffectDef = ActionEffectDefinition.modifier("test_limited")
+                .limitedBleed()
+                .build();
+        GameActionDefinition dummyGaDef = GameActionDefinitionBuilder.create("dummy_play")
+                .name("Dummy Play")
+                .build();
+        Environment env = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(dummyGaDef)))
+                .actionEffectDefinitions(new ActionEffectDefinitionsRepository(List.of(limitedEffectDef)))
+                .build();
+
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity vampE = EntityUtils.card("200001", Region.READY, p1.id());
+        Entity playedCardE = EntityUtils.card("100401", Region.AS_IS_PLAYED, p1.id());
+        Entity actionE = Entity.builder()
+                .type(EntityType.ACTION)
+                .attribute(Attributes.OWNER, gameId)
+                .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ACTING_MINION, vampE.id())
+                .attribute(Attributes.ACTING_PLAYER, p1.id())
+                .attribute(Attributes.ACTION_KIND, ActionKind.BLEED)
+                .attribute(Attributes.DIRECTED, true)
+                .build();
+        Entity gaE = Entity.builder()
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, p1.id())
+                .attribute(Attributes.CONTROLLER, p1.id())
+                .attribute(Attributes.GAME_ACTION_ID, "dummy_play")
+                .attribute(Attributes.PROVIDER, playedCardE.id())
+                .attribute(Attributes.SUBJECT, vampE.id())
+                .attribute(Attributes.EFFECT_LEVEL, Attributes.EFFECT_LEVEL_INFERIOR)
+                .attribute(Attributes.AMOUNT, 2)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(vampE)
+                .entity(playedCardE)
+                .entity(actionE)
+                .entity(gaE)
+                .build();
+        game.reconcile();
+
+        ActionView action = game.getView(actionE.id(), ActionView.class);
+        GameActionView gaView = game.getView(gaE.id(), GameActionView.class);
+        ActionEffectView created = ActionEffectView.createFrom(game, action, gaView, limitedEffectDef);
+
+        assertThat(created.actionEffectDefinitionId()).isEqualTo("test_limited");
+        assertThat(created.optionalString(Attributes.GAME_ACTION_ID)).isEmpty();
+        assertThat(created.isLimitedBleed()).isTrue();
+        assertThat(created.effectKind()).isEqualTo(GameActionType.MODIFIER);
+        assertThat(created.cardId()).isEqualTo("100401");
+        assertThat(created.optionalId(Attributes.SOURCE_CARD)).contains(playedCardE.id());
+        assertThat(created.optionalInteger(Attributes.AMOUNT)).contains(2);
     }
 }

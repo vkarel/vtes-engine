@@ -1,0 +1,393 @@
+package net.vekn.vtes.effects;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
+import java.util.function.Consumer;
+
+import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.views.ActionView;
+import net.vekn.vtes.views.Attributes;
+
+/**
+ * Static definition describing the ongoing minion-action lifecycle characteristics and resolution
+ * behavior of a declared minion action ({@link ActionView}).
+ * <p>
+ * Completely decoupled from {@link GameActionDefinition}, which governs only play/invocation and
+ * argument gathering prior to action commit.
+ */
+public interface ActionDefinition {
+
+    /**
+     * Returns the unique identifier of this action definition.
+     *
+     * @return the action definition identifier
+     */
+    String id();
+
+    /**
+     * Returns the semantic {@link ActionKind} of this minion action.
+     * Defaults to {@link ActionKind#OTHER}.
+     *
+     * @return the action kind
+     */
+    default ActionKind actionKind() {
+        return ActionKind.OTHER;
+    }
+
+    /**
+     * Returns the innate base stealth granted by this action when declared (e.g., {@code 1} for Hunt).
+     *
+     * @return base stealth amount, defaulting to {@code 0}
+     */
+    default int baseStealth() {
+        return 0;
+    }
+
+    /**
+     * Returns the innate base bleed bonus granted by this action when declared
+     * (e.g., {@code 1} for Computer Hacking or {@code 2} for Govern the Unaligned).
+     *
+     * @return base bleed bonus, defaulting to {@code 0}
+     */
+    default int baseBleed() {
+        return 0;
+    }
+
+    /**
+     * Returns {@code true} if committing this action locks the acting minion.
+     * Defaults to {@code true}.
+     *
+     * @return {@code true} if the acting minion is locked on declaration
+     */
+    default boolean locksActingMinion() {
+        return true;
+    }
+
+    /**
+     * Determines whether an instance of this minion action is directed at another Methuselah.
+     * Defaults to {@code true} for {@link ActionKind#BLEED} and {@link ActionKind#ENTER_COMBAT},
+     * or when any captured target belongs to a player other than {@link ActionView#actingPlayerId()}.
+     *
+     * @param game   the current game instance
+     * @param action the active minion action view
+     * @return {@code true} if directed; {@code false} if undirected
+     */
+    default boolean isDirected(Game game, ActionView action) {
+        ActionKind kind = actionKind();
+        if (kind == ActionKind.BLEED || kind == ActionKind.ENTER_COMBAT) {
+            return true;
+        }
+        if (game == null || action == null) {
+            return false;
+        }
+        Optional<UUID> actingPlayerId = action.actingPlayerId();
+        Optional<UUID> targetPlayer = action.targetPlayerId();
+        if (targetPlayer.isPresent() && !targetPlayer.equals(actingPlayerId)) {
+            return true;
+        }
+        for (String targetKey : List.of(Attributes.TARGET_MINION, Attributes.TARGET_CARD, Attributes.TARGET)) {
+            Optional<UUID> targetId = action.optionalId(targetKey);
+            if (targetId.isPresent()) {
+                Optional<UUID> targetController = game.views()
+                        .filter(v -> targetId.get().equals(v.id()))
+                        .findFirst()
+                        .flatMap(v -> v.optionalId(Attributes.CONTROLLER));
+                if (targetController.isPresent() && !targetController.equals(actingPlayerId)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this definition registers a core resolution handler executed upon
+     * a successful minion action outcome.
+     *
+     * @return {@code true} if a resolution handler is present
+     */
+    default boolean hasResolver() {
+        return false;
+    }
+
+    /**
+     * Resolves the core effect of a successful minion action represented by {@code action}.
+     * Invoked only when the resolved action outcome is {@link net.vekn.vtes.enums.ActionOutcome#SUCCESSFUL}.
+     *
+     * @param game   the current game instance
+     * @param action the ongoing minion action view being resolved
+     */
+    default void resolve(Game game, ActionView action) {
+    }
+
+    /**
+     * Creates a new empty {@link Builder} for constructing an {@link ActionDefinition}.
+     *
+     * @return a new builder
+     */
+    static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * Creates a new {@link Builder} pre-initialized with an action definition identifier.
+     *
+     * @param id the action definition identifier, must not be null
+     * @return a new builder
+     * @throws NullPointerException if {@code id} is null
+     */
+    static Builder builder(String id) {
+        return new Builder().id(id);
+    }
+
+    /**
+     * Fluent builder for constructing immutable {@link ActionDefinition} instances.
+     */
+    final class Builder {
+        private String id;
+        private ActionKind actionKind = ActionKind.OTHER;
+        private int baseStealth;
+        private int baseBleed;
+        private boolean locksActingMinion = true;
+        private BiPredicate<Game, ActionView> directedPredicate;
+        private BiConsumer<Game, ActionView> resolver;
+
+        private Builder() {
+        }
+
+        /**
+         * Returns the configured action definition identifier, or {@code null} if not yet set.
+         *
+         * @return the action definition ID or {@code null}
+         */
+        public String id() {
+            return id;
+        }
+
+        /**
+         * Sets the identifier of this action definition.
+         *
+         * @param id the action definition ID, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code id} is null
+         */
+        public Builder id(String id) {
+            this.id = Objects.requireNonNull(id, "ID is null");
+            return this;
+        }
+
+        /**
+         * Sets the semantic {@link ActionKind} of this minion action.
+         *
+         * @param actionKind the action kind, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code actionKind} is null
+         */
+        public Builder actionKind(ActionKind actionKind) {
+            this.actionKind = Objects.requireNonNull(actionKind, "ActionKind is null");
+            return this;
+        }
+
+        /**
+         * Configures this action as {@link ActionKind#BLEED}.
+         *
+         * @return this builder
+         */
+        public Builder bleed() {
+            return actionKind(ActionKind.BLEED);
+        }
+
+        /**
+         * Configures this action as {@link ActionKind#BLEED} with an innate {@code bleedBonus}.
+         *
+         * @param bleedBonus innate base bleed bonus granted by this action
+         * @return this builder
+         */
+        public Builder bleed(int bleedBonus) {
+            return bleed().baseBleed(bleedBonus);
+        }
+
+        /**
+         * Configures this action as an undirected {@link ActionKind#HUNT} with innate {@code +1} stealth.
+         *
+         * @return this builder
+         */
+        public Builder hunt() {
+            return actionKind(ActionKind.HUNT)
+                    .baseStealth(1)
+                    .directed(false);
+        }
+
+        /**
+         * Configures this action as {@link ActionKind#RESCUE}.
+         *
+         * @return this builder
+         */
+        public Builder rescue() {
+            return actionKind(ActionKind.RESCUE);
+        }
+
+        /**
+         * Configures this action as {@link ActionKind#DIABLERIE}.
+         *
+         * @return this builder
+         */
+        public Builder diablerie() {
+            return actionKind(ActionKind.DIABLERIE);
+        }
+
+        /**
+         * Sets the innate base stealth granted by this action on declaration.
+         *
+         * @param baseStealth base stealth value
+         * @return this builder
+         */
+        public Builder baseStealth(int baseStealth) {
+            this.baseStealth = baseStealth;
+            return this;
+        }
+
+        /**
+         * Sets the innate base bleed bonus granted by this action on declaration.
+         *
+         * @param baseBleed base bleed bonus value
+         * @return this builder
+         */
+        public Builder baseBleed(int baseBleed) {
+            this.baseBleed = baseBleed;
+            return this;
+        }
+
+        /**
+         * Sets whether committing this action locks the acting minion.
+         *
+         * @param locksActingMinion {@code true} to lock the acting minion on declaration
+         * @return this builder
+         */
+        public Builder locksActingMinion(boolean locksActingMinion) {
+            this.locksActingMinion = locksActingMinion;
+            return this;
+        }
+
+        /**
+         * Configures a fixed directedness flag for this action.
+         *
+         * @param directed {@code true} if the action is always directed; {@code false} if undirected
+         * @return this builder
+         */
+        public Builder directed(boolean directed) {
+            this.directedPredicate = (game, action) -> directed;
+            return this;
+        }
+
+        /**
+         * Configures a dynamic predicate computing whether an instance of this action is directed.
+         *
+         * @param directedPredicate predicate evaluating directedness, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code directedPredicate} is null
+         */
+        public Builder directed(BiPredicate<Game, ActionView> directedPredicate) {
+            this.directedPredicate = Objects.requireNonNull(directedPredicate, "DirectedPredicate is null");
+            return this;
+        }
+
+        /**
+         * Sets the resolution handler executed only when this minion action resolves as
+         * {@link net.vekn.vtes.enums.ActionOutcome#SUCCESSFUL}.
+         *
+         * @param actionResolver the resolution consumer, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code actionResolver} is null
+         */
+        public Builder resolveAction(BiConsumer<Game, ActionView> actionResolver) {
+            this.resolver = Objects.requireNonNull(actionResolver, "ActionResolver is null");
+            return this;
+        }
+
+        /**
+         * Sets the resolution handler operating directly on the ongoing {@link ActionView}
+         * when the action resolves as {@link net.vekn.vtes.enums.ActionOutcome#SUCCESSFUL}.
+         *
+         * @param actionResolver the resolution consumer, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code actionResolver} is null
+         */
+        public Builder resolveAction(Consumer<ActionView> actionResolver) {
+            Objects.requireNonNull(actionResolver, "ActionResolver is null");
+            this.resolver = (game, action) -> actionResolver.accept(action);
+            return this;
+        }
+
+        /**
+         * Builds and returns a new immutable {@link ActionDefinition} instance.
+         *
+         * @return the constructed action definition
+         * @throws IllegalStateException if the action definition identifier has not been specified
+         */
+        public ActionDefinition build() {
+            if (id == null) {
+                throw new IllegalStateException("Action definition id is null");
+            }
+            final String defId = this.id;
+            final ActionKind kind = this.actionKind;
+            final int stealth = this.baseStealth;
+            final int bleed = this.baseBleed;
+            final boolean locksActor = this.locksActingMinion;
+            final BiPredicate<Game, ActionView> directed = this.directedPredicate;
+            final BiConsumer<Game, ActionView> actionResolver = this.resolver;
+
+            return new ActionDefinition() {
+                @Override
+                public String id() {
+                    return defId;
+                }
+
+                @Override
+                public ActionKind actionKind() {
+                    return kind;
+                }
+
+                @Override
+                public int baseStealth() {
+                    return stealth;
+                }
+
+                @Override
+                public int baseBleed() {
+                    return bleed;
+                }
+
+                @Override
+                public boolean locksActingMinion() {
+                    return locksActor;
+                }
+
+                @Override
+                public boolean isDirected(Game game, ActionView action) {
+                    if (directed != null) {
+                        return directed.test(game, action);
+                    }
+                    return ActionDefinition.super.isDirected(game, action);
+                }
+
+                @Override
+                public boolean hasResolver() {
+                    return actionResolver != null;
+                }
+
+                @Override
+                public void resolve(Game game, ActionView action) {
+                    if (actionResolver != null) {
+                        actionResolver.accept(game, action);
+                    }
+                }
+            };
+        }
+    }
+}

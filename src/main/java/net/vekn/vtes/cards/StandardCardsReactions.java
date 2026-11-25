@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards;
 
 import java.util.Map;
+import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Sect;
@@ -100,14 +101,14 @@ final class StandardCardsReactions {
                 .name("Banner of Neutrality")
                 .type("Reaction")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.BLEED_AMOUNT, -1, "-1 bleed from Banner of Neutrality"))
                         .assignable(allOf(isVampire(), hasAnySect(Sect.INDEPENDENT, Sect.ANARCH)))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 isBleedAction(),
                                 isDirectedAtController(),
-                                actingMinionMatches(allOf(isVampire(), hasAnySect(Sect.CAMARILLA, Sect.SABBAT)))))
-                        .actionDelta(Attributes.BLEED_AMOUNT, -1, "-1 bleed from Banner of Neutrality")));
+                                actingMinionMatches(allOf(isVampire(), hasAnySect(Sect.CAMARILLA, Sect.SABBAT)))))));
 
         add(cards, CardBuilder.create("100161")
                 .name("Bind the Night-Walker")
@@ -337,7 +338,8 @@ final class StandardCardsReactions {
                 .disciplines("dom")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
                         .assignable(allOf(isVampire(), hasDiscipline("dom")))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
@@ -347,10 +349,10 @@ final class StandardCardsReactions {
                                 isDirectedAtController(),
                                 hasBleedRedirectTarget()))
                         .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator())
-                        .onAttach(StandardGameActions.redirectBleedOnAttach(true))
                         .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1)))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach(StandardGameActions.redirectBleedOnAttach(false)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
@@ -360,7 +362,6 @@ final class StandardCardsReactions {
                                 isDirectedAtController(),
                                 hasBleedRedirectTarget()))
                         .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator())
-                        .onAttach(StandardGameActions.redirectBleedOnAttach(false))
                         .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1))));
 
         add(cards, CardBuilder.create("100519")
@@ -567,15 +568,15 @@ final class StandardCardsReactions {
                 .type("Reaction")
                 .disciplines("aus")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Enhanced Senses"))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), canGainIntercept()))
-                        .actionDelta(Attributes.INTERCEPT, 1, "+1 intercept from Enhanced Senses"))
+                        .usable(allOf(isReadyAndUnlocked(), canGainIntercept())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 2, "+2 intercept from Enhanced Senses"))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), canGainIntercept()))
-                        .actionDelta(Attributes.INTERCEPT, 2, "+2 intercept from Enhanced Senses")));
+                        .usable(allOf(isReadyAndUnlocked(), canGainIntercept()))));
 
         add(cards, CardBuilder.create("100648")
                 .name("Ensconced")
@@ -1225,20 +1226,20 @@ final class StandardCardsReactions {
                 .type("Reaction")
                 .disciplines("aus")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from My Enemy's Enemy"))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), canGainIntercept()))
-                        .actionDelta(Attributes.INTERCEPT, 1, "+1 intercept from My Enemy's Enemy"))
+                        .usable(allOf(isReadyAndUnlocked(), canGainIntercept())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach(StandardGameActions.redirectBleedToPredatorsPredatorOnAttach()))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 inActionState(ActionState.BLOCKS_DECLINED),
                                 isBleedAction(),
                                 isDirectedAtController(),
-                                canRedirectToPredatorsPredator()))
-                        .onAttach(StandardGameActions.redirectBleedToPredatorsPredatorOnAttach())));
+                                canRedirectToPredatorsPredator()))));
 
         add(cards, CardBuilder.create("101274")
                 .name("Nest of Eagles")
@@ -1386,10 +1387,10 @@ final class StandardCardsReactions {
                 .type("Reaction")
                 .disciplines("fli")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Patrol"))
                         .assignable(allOf(isMinion(), hasDiscipline("fli")))
-                        .usable(allOf(isReadyAndUnlocked(), canGainIntercept()))
-                        .actionDelta(Attributes.INTERCEPT, 1, "+1 intercept from Patrol")));
+                        .usable(allOf(isReadyAndUnlocked(), canGainIntercept()))));
 
         add(cards, CardBuilder.create("101381")
                 .name("Peacemaker")
@@ -1475,17 +1476,17 @@ final class StandardCardsReactions {
                 .name("Protection Racket")
                 .type("Reaction")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Protection Racket")
+                                .conditionalDelta(
+                                        Attributes.INTERCEPT,
+                                        1,
+                                        "+1 intercept (acting minion titled) from Protection Racket",
+                                        (g, act, eff) -> act.actingMinion()
+                                                .map(m -> isTitled().test(g, m))
+                                                .orElse(false)))
                         .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReadyAndUnlocked(), canGainIntercept()))
-                        .actionDelta(Attributes.INTERCEPT, 1, "+1 intercept from Protection Racket")
-                        .conditionalActionDelta(
-                                Attributes.INTERCEPT,
-                                1,
-                                "+1 intercept (acting minion titled) from Protection Racket",
-                                (g, act, eff) -> act.actingMinion()
-                                        .map(m -> isTitled().test(g, m))
-                                        .orElse(false))));
+                        .usable(allOf(isReadyAndUnlocked(), canGainIntercept()))));
 
         add(cards, CardBuilder.create("101506")
                 .name("Pseudo-Blindness")
@@ -1572,7 +1573,8 @@ final class StandardCardsReactions {
                 .type("Reaction")
                 .disciplines("dom")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
                         .assignable(allOf(isVampire(), hasDiscipline("dom")))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
@@ -1581,10 +1583,10 @@ final class StandardCardsReactions {
                                 isDirectedAtController(),
                                 actingMinionIsYoungerVampire(),
                                 hasBleedRedirectTarget()))
-                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator())
-                        .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
+                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
@@ -1593,8 +1595,7 @@ final class StandardCardsReactions {
                                 isDirectedAtController(),
                                 actingMinionMatches(isVampire()),
                                 hasBleedRedirectTarget()))
-                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator())
-                        .onAttach(StandardGameActions.redirectBleedOnAttach(true))));
+                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator())));
 
         add(cards, CardBuilder.create("101581")
                 .name("Reform Body")
@@ -1652,24 +1653,24 @@ final class StandardCardsReactions {
                 .disciplines("cel")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Rooftop Shadow"))
                         .assignable(allOf(isVampire(), hasDiscipline("cel")))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 canPayBlood(1),
                                 canGainIntercept(),
                                 not(actingMinionMatches(hasDiscipline("cel")))))
-                        .actionDelta(Attributes.INTERCEPT, 1, "+1 intercept from Rooftop Shadow")
                         .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1)))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Rooftop Shadow"))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 canPayBlood(1),
                                 canGainIntercept(),
                                 not(actingMinionMatches(hasSuperiorDiscipline("cel")))))
-                        .actionDelta(Attributes.INTERCEPT, 1, "+1 intercept from Rooftop Shadow")
                         .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1))));
 
         add(cards, CardBuilder.create("101674")
@@ -1920,15 +1921,15 @@ final class StandardCardsReactions {
                 .type("Reaction")
                 .disciplines("for")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Steadfastness"))
                         .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(isReadyAndUnlocked(), isDirectedAtController(), canGainIntercept()))
-                        .actionDelta(Attributes.INTERCEPT, 1, "+1 intercept from Steadfastness"))
+                        .usable(allOf(isReadyAndUnlocked(), isDirectedAtController(), canGainIntercept())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.BLEED_AMOUNT, -1, "-1 bleed from Steadfastness"))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(allOf(isReadyAndUnlocked(), isBleedAction(), isDirectedAtController()))
-                        .actionDelta(Attributes.BLEED_AMOUNT, -1, "-1 bleed from Steadfastness")));
+                        .usable(allOf(isReadyAndUnlocked(), isBleedAction(), isDirectedAtController()))));
 
         add(cards, CardBuilder.create("101887")
                 .name("Strix")
@@ -2025,15 +2026,15 @@ final class StandardCardsReactions {
                 .type("Reaction")
                 .disciplines("aus")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.BLEED_AMOUNT, -1, "-1 bleed from Telepathic Counter"))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), isBleedAction(), isDirectedAtController()))
-                        .actionDelta(Attributes.BLEED_AMOUNT, -1, "-1 bleed from Telepathic Counter"))
+                        .usable(allOf(isReadyAndUnlocked(), isBleedAction(), isDirectedAtController())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.BLEED_AMOUNT, -2, "-2 bleed from Telepathic Counter"))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(allOf(isReadyAndUnlocked(), isBleedAction(), isDirectedAtController()))
-                        .actionDelta(Attributes.BLEED_AMOUNT, -2, "-2 bleed from Telepathic Counter")));
+                        .usable(allOf(isReadyAndUnlocked(), isBleedAction(), isDirectedAtController()))));
 
         add(cards, CardBuilder.create("101949")
                 .name("Telepathic Misdirection")
@@ -2041,13 +2042,14 @@ final class StandardCardsReactions {
                 .disciplines("aus")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Telepathic Misdirection"))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
                         .usable(allOf(isReadyAndUnlocked(), canPayBlood(1), canGainIntercept()))
-                        .actionDelta(Attributes.INTERCEPT, 1, "+1 intercept from Telepathic Misdirection")
                         .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1)))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
@@ -2057,7 +2059,6 @@ final class StandardCardsReactions {
                                 isDirectedAtController(),
                                 hasBleedRedirectTarget()))
                         .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator())
-                        .onAttach(StandardGameActions.redirectBleedOnAttach(true))
                         .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1))));
 
         add(cards, CardBuilder.create("101959")
@@ -2111,17 +2112,17 @@ final class StandardCardsReactions {
                 .clan("Nosferatu")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 2, "+2 intercept from The Warrens")
+                                .conditionalDelta(
+                                        Attributes.INTERCEPT,
+                                        1,
+                                        "+1 intercept (titled Nosferatu) from The Warrens",
+                                        (g, act, eff) -> eff.subject()
+                                                .map(s -> isTitled().test(g, s))
+                                                .orElse(false)))
                         .assignable(allOf(isVampire(), hasClan("Nosferatu")))
                         .usable(allOf(isReadyAndUnlocked(), canPayBlood(1), isDirectedAtController(), canGainIntercept()))
-                        .actionDelta(Attributes.INTERCEPT, 2, "+2 intercept from The Warrens")
-                        .conditionalActionDelta(
-                                Attributes.INTERCEPT,
-                                1,
-                                "+1 intercept (titled Nosferatu) from The Warrens",
-                                (g, act, eff) -> eff.subject()
-                                        .map(s -> isTitled().test(g, s))
-                                        .orElse(false))
                         .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1))));
 
         add(cards, CardBuilder.create("101967")
@@ -2211,14 +2212,14 @@ final class StandardCardsReactions {
                 .name("Truth in Ink")
                 .type("Reaction")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.BLEED_AMOUNT, -2, "-2 bleed from Truth in Ink"))
                         .assignable(allOf(isVampire(), isBlackHand()))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 isBleedAction(),
                                 isDirectedAtController(),
-                                actingMinionMatches(allOf(isVampire(), not(isBlackHand())))))
-                        .actionDelta(Attributes.BLEED_AMOUNT, -2, "-2 bleed from Truth in Ink")));
+                                actingMinionMatches(allOf(isVampire(), not(isBlackHand())))))));
 
         add(cards, CardBuilder.create("102069")
                 .name("Undying Thirst")
@@ -2293,14 +2294,14 @@ final class StandardCardsReactions {
                 .clan("Giovanni")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 2, "+2 intercept from Venetian Conference"))
                         .assignable(allOf(isVampire(), hasClan("Giovanni")))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 canPayBlood(1),
                                 actingMinionMatches(allOf(isVampire(), hasSect(Sect.CAMARILLA))),
                                 canGainIntercept()))
-                        .actionDelta(Attributes.INTERCEPT, 2, "+2 intercept from Venetian Conference")
                         .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1))));
 
         add(cards, CardBuilder.create("102265")
@@ -2360,10 +2361,10 @@ final class StandardCardsReactions {
                 .name("Watch Commander")
                 .type("Reaction")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Watch Commander"))
                         .assignable(allOf(isVampire(), isBlackHand()))
-                        .usable(allOf(isReadyAndUnlocked(), isDirectedAction(), canGainIntercept()))
-                        .actionDelta(Attributes.INTERCEPT, 1, "+1 intercept from Watch Commander")));
+                        .usable(allOf(isReadyAndUnlocked(), isDirectedAction(), canGainIntercept()))));
 
         add(cards, CardBuilder.create("102186")
                 .name("Winged Second")

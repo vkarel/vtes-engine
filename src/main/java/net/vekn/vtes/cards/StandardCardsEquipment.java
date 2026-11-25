@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards;
 
 import java.util.Map;
+import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.Phase;
@@ -57,13 +58,13 @@ final class StandardCardsEquipment {
                 .unique()
                 .attributeEffect(Attributes.HUNT_AMOUNT, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .baseStealth(1)
-                        .directed(false)
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))
-                        .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
-                                game, action, 0, 1, 0, null))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
 
         add(cards, CardBuilder.create("100024")
                 .name("Agate Talisman")
@@ -481,13 +482,13 @@ final class StandardCardsEquipment {
                 .attributeEffect(Attributes.STEALTH, 1,
                         host -> "Harbinger of Skulls".equals(host.value(Attributes.CLAN).value()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .baseStealth(1)
-                        .directed(false)
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 1, 0, null)))
                         .assignable(allOf(isVampire(), hasClan("Harbinger of Skulls")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))
-                        .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
-                                game, action, 0, 1, 0, null))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
 
         add(cards, CardBuilder.create("100678")
                 .name("Eye of Hazimel")
@@ -793,17 +794,17 @@ final class StandardCardsEquipment {
                 .poolCost(1)
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .baseStealth(1)
-                        .directed(false)
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
                         .usable(allOf(
                                 inPhase(Phase.MINION),
                                 isReadyAndUnlocked(),
                                 canPayPool(1),
-                                notHasAttachedCard("101073")))
-                        .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
-                                game, action, 0, 1, 0, null))));
+                                notHasAttachedCard("101073")))));
 
         add(cards, CardBuilder.create("101080")
                 .name("Learjet")
@@ -1248,17 +1249,17 @@ final class StandardCardsEquipment {
                 .poolCost(1)
                 .attributeEffect(Attributes.INTERCEPT, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .baseStealth(1)
-                        .directed(false)
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
                         .usable(allOf(
                                 inPhase(Phase.MINION),
                                 isReadyAndUnlocked(),
                                 canPayPool(1),
-                                notHasAttachedCard("101856")))
-                        .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
-                                game, action, 0, 1, 0, null))));
+                                notHasAttachedCard("101856")))));
 
         add(cards, CardBuilder.create("101860")
                 .name("Starshell Grenade Launcher")

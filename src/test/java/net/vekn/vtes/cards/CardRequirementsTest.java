@@ -9,6 +9,10 @@ import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionDefinitionsRepository;
+import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinitionsRepository;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
@@ -443,14 +447,31 @@ class CardRequirementsTest {
         assertThat(CardRequirements.canGainStealth().test(game, caineVampire)).isFalse();
         assertThat(CardRequirements.canGainIntercept().test(game, allyView)).isFalse();
 
-        GameActionDefinition bleedAction = GameActionDefinitionBuilder.create("req_bleed").bleed().build();
-        GameActionDefinition modDef = GameActionDefinitionBuilder.create("req_mod")
-                .modifier().cardId("880001").actionDelta(Attributes.STEALTH, 1, "+1 stealth").build();
-        GameActionDefinition reactDef = GameActionDefinitionBuilder.create("req_react")
-                .reaction().cardId("880002").actionDelta(Attributes.INTERCEPT, 1, "+1 intercept").build();
-        GameActionDefinition forbidDef = GameActionDefinitionBuilder.create("req_forbid")
-                .modifier().cardId("880003")
+        ActionDefinition bleedActionDef = ActionDefinition.builder("req_bleed").bleed().build();
+        ActionEffectDefinition modEffectDef = ActionEffectDefinition.modifier("req_mod")
+                .delta(Attributes.STEALTH, 1, "+1 stealth")
+                .build();
+        ActionEffectDefinition reactEffectDef = ActionEffectDefinition.reaction("req_react")
+                .delta(Attributes.INTERCEPT, 1, "+1 intercept")
+                .build();
+        ActionEffectDefinition forbidEffectDef = ActionEffectDefinition.modifier("req_forbid")
                 .forbidsBlock((g, a, e, m) -> m.id().equals(imbuedView.id()))
+                .build();
+
+        GameActionDefinition bleedAction = GameActionDefinitionBuilder.create("req_bleed")
+                .action(bleedActionDef)
+                .build();
+        GameActionDefinition modDef = GameActionDefinitionBuilder.create("req_mod")
+                .modifier(modEffectDef)
+                .cardId("880001")
+                .build();
+        GameActionDefinition reactDef = GameActionDefinitionBuilder.create("req_react")
+                .reaction(reactEffectDef)
+                .cardId("880002")
+                .build();
+        GameActionDefinition forbidDef = GameActionDefinitionBuilder.create("req_forbid")
+                .modifier(forbidEffectDef)
+                .cardId("880003")
                 .build();
 
         Environment customEnv = Environment.builder()
@@ -465,6 +486,9 @@ class CardRequirementsTest {
                 .views(Views.instance())
                 .gameActionDefinitions(new GameActionDefinitionsRepository(
                         List.of(bleedAction, modDef, reactDef, forbidDef)))
+                .actionDefinitions(new ActionDefinitionsRepository(List.of(bleedActionDef)))
+                .actionEffectDefinitions(new ActionEffectDefinitionsRepository(
+                        List.of(modEffectDef, reactEffectDef, forbidEffectDef)))
                 .build();
 
         Game g = new Game.Builder()
@@ -479,7 +503,7 @@ class CardRequirementsTest {
         gv.setWindow(GameWindow.ACTION_DECLARATION);
 
         ActionView action = ActionView.builder(g)
-                .gameActionId("req_bleed")
+                .actionDefinitionId("req_bleed")
                 .actingMinionId(caineVampire.id())
                 .actingPlayerId(player1.id())
                 .actionKind(ActionKind.BLEED)
@@ -520,7 +544,7 @@ class CardRequirementsTest {
         // Forbid imbuedView from blocking via attached ActionEffectView
         ActionEffectView.builder(g)
                 .actionId(action.id())
-                .gameActionId("req_forbid")
+                .actionEffectDefinitionId("req_forbid")
                 .cardId("880003")
                 .effectKind(GameActionType.MODIFIER)
                 .subjectId(caineVampire.id())
@@ -528,7 +552,7 @@ class CardRequirementsTest {
                 .build();
         ActionEffectView.builder(g)
                 .actionId(action.id())
-                .gameActionId("req_mod")
+                .actionEffectDefinitionId("req_mod")
                 .cardId("880001")
                 .effectKind(GameActionType.MODIFIER)
                 .subjectId(caineVampire.id())
@@ -556,7 +580,7 @@ class CardRequirementsTest {
         // Ally plays reaction granting +1 intercept -> now intercept (1) >= stealth (1)
         ActionEffectView.builder(g)
                 .actionId(action.id())
-                .gameActionId("req_react")
+                .actionEffectDefinitionId("req_react")
                 .cardId("880002")
                 .effectKind(GameActionType.REACTION)
                 .subjectId(allyView.id())

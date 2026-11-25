@@ -15,6 +15,10 @@ import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.CardsRepository;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionDefinitionsRepository;
+import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinitionsRepository;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
@@ -49,16 +53,24 @@ class ActionEventsTest {
             View bobBlocker) {
     }
 
-    private Fixture createTwoPlayerFixture(List<GameActionDefinition> extraDefs) {
-        GameActionDefinition bleedAction = GameActionDefinitionBuilder.create("test_bleed")
+    private Fixture createTwoPlayerFixture(List<GameActionDefinitionBuilder> extraBuilders) {
+        GameActionDefinitionBuilder bleedBuilder = GameActionDefinitionBuilder.create("test_bleed")
                 .name("Bleed")
-                .bleed()
-                .argumentValidator(Attributes.TARGET_PLAYER, (a, v) -> true)
-                .build();
+                .action(ActionDefinition.builder().bleed())
+                .argumentValidator(Attributes.TARGET_PLAYER, (a, v) -> true);
+
+        List<GameActionDefinitionBuilder> allBuilders = new ArrayList<>();
+        allBuilders.add(bleedBuilder);
+        allBuilders.addAll(extraBuilders);
 
         List<GameActionDefinition> allDefs = new ArrayList<>();
-        allDefs.add(bleedAction);
-        allDefs.addAll(extraDefs);
+        List<ActionDefinition> allActionDefs = new ArrayList<>();
+        List<ActionEffectDefinition> allEffectDefs = new ArrayList<>();
+        for (GameActionDefinitionBuilder b : allBuilders) {
+            allDefs.add(b.build());
+            b.definedActionDefinition().ifPresent(allActionDefs::add);
+            b.definedActionEffectDefinition().ifPresent(allEffectDefs::add);
+        }
 
         Cards standardCards = StandardCards.create();
         Map<String, Card> cardMap = new HashMap<>();
@@ -73,6 +85,8 @@ class ActionEventsTest {
                 .cards(new CardsRepository(cardMap))
                 .views(Views.instance())
                 .gameActionDefinitions(new GameActionDefinitionsRepository(allDefs))
+                .actionDefinitions(new ActionDefinitionsRepository(allActionDefs))
+                .actionEffectDefinitions(new ActionEffectDefinitionsRepository(allEffectDefs))
                 .build();
 
         UUID gameId = UUID.randomUUID();
@@ -112,7 +126,7 @@ class ActionEventsTest {
 
     private ActionView startBleedAction(Fixture f, String actionDefId, UUID sourceCardId) {
         ActionView action = ActionView.builder(f.game())
-                .gameActionId(actionDefId)
+                .actionDefinitionId(actionDefId)
                 .actingMinionId(f.actor().id())
                 .actingPlayerId(f.alice().id())
                 .sourceCardId(sourceCardId)
@@ -302,33 +316,31 @@ class ActionEventsTest {
     @Test
     void shouldHandleDeclareBlockedAndBlockedResolutionWithTimedEffectsAndCleanup() {
         List<String> log = new ArrayList<>();
-        GameActionDefinition trackedBleed = GameActionDefinitionBuilder.create("tracked_bleed")
+        GameActionDefinitionBuilder trackedBleed = GameActionDefinitionBuilder.create("tracked_bleed")
                 .name("Tracked Bleed")
-                .bleed()
-                .argumentValidator(Attributes.TARGET_PLAYER, (a, v) -> true)
-                .resolveAction((game, action) -> log.add("own_resolve"))
-                .build();
+                .action(ActionDefinition.builder()
+                        .bleed()
+                        .resolveAction((game, action) -> log.add("own_resolve")))
+                .argumentValidator(Attributes.TARGET_PLAYER, (a, v) -> true);
 
-        GameActionDefinition firstIndexMod = GameActionDefinitionBuilder.create("mod_a")
+        GameActionDefinitionBuilder firstIndexMod = GameActionDefinitionBuilder.create("mod_a")
                 .name("Mod A")
                 .cardId("990102")
-                .modifier()
-                .onActionSuccess((g, a, e) -> log.add("mod_a:on_success"))
-                .onActionFailure((g, a, e) -> log.add("mod_a:on_failure"))
-                .onActionBlocked((g, a, e) -> log.add("mod_a:on_blocked"))
-                .onActionFailedUnblocked((g, a, e) -> log.add("mod_a:on_failed_unblocked"))
-                .onActionResolution((g, a, e) -> log.add("mod_a:always"))
-                .build();
+                .modifier(ActionEffectDefinition.modifier()
+                        .onSuccess((g, a, e) -> log.add("mod_a:on_success"))
+                        .onFailure((g, a, e) -> log.add("mod_a:on_failure"))
+                        .onBlocked((g, a, e) -> log.add("mod_a:on_blocked"))
+                        .onFailedUnblocked((g, a, e) -> log.add("mod_a:on_failed_unblocked"))
+                        .onResolution((g, a, e) -> log.add("mod_a:always")));
 
-        GameActionDefinition secondIndexReaction = GameActionDefinitionBuilder.create("react_b")
+        GameActionDefinitionBuilder secondIndexReaction = GameActionDefinitionBuilder.create("react_b")
                 .name("React B")
                 .cardId("990103")
-                .reaction()
-                .onActionFailure((g, a, e) -> log.add("react_b:on_failure"))
-                .onActionBlocked((g, a, e) -> log.add("react_b:on_blocked"))
-                .onActionSuccess((g, a, e) -> log.add("react_b:on_success"))
-                .onActionResolution((g, a, e) -> log.add("react_b:always"))
-                .build();
+                .reaction(ActionEffectDefinition.reaction()
+                        .onFailure((g, a, e) -> log.add("react_b:on_failure"))
+                        .onBlocked((g, a, e) -> log.add("react_b:on_blocked"))
+                        .onSuccess((g, a, e) -> log.add("react_b:on_success"))
+                        .onResolution((g, a, e) -> log.add("react_b:always")));
 
         Fixture f = createTwoPlayerFixture(List.of(trackedBleed, firstIndexMod, secondIndexReaction));
 
@@ -344,7 +356,7 @@ class ActionEventsTest {
         // Attach react (index 2) before mod (index 1) to verify resolution sorts strictly by INDEX
         ActionEffectView reactEffect = ActionEffectView.builder(f.game())
                 .actionId(action.id())
-                .gameActionId("react_b")
+                .actionEffectDefinitionId("react_b")
                 .cardId("990103")
                 .subjectId(f.bobBlocker().id())
                 .effectPlayerId(f.bob().id())
@@ -353,7 +365,7 @@ class ActionEventsTest {
                 .build();
         ActionEffectView modEffect = ActionEffectView.builder(f.game())
                 .actionId(action.id())
-                .gameActionId("mod_a")
+                .actionEffectDefinitionId("mod_a")
                 .cardId("990102")
                 .subjectId(f.actor().id())
                 .effectPlayerId(f.alice().id())
@@ -404,29 +416,27 @@ class ActionEventsTest {
     @Test
     void shouldRunOwnResolverFirstOnSuccessKeepInPlayCardsAndExecuteFailedUnblockedEffects() {
         List<String> log = new ArrayList<>();
-        GameActionDefinition equipmentAction = GameActionDefinitionBuilder.create("equip_item")
+        GameActionDefinitionBuilder equipmentAction = GameActionDefinitionBuilder.create("equip_item")
                 .name("Equip Test Item")
-                .action()
-                .directed(false)
-                .resolveAction((game, action) -> {
-                    log.add("own_resolve");
-                    action.sourceCard().ifPresent(card -> card.moveTo(Region.IN_PLAY));
-                })
-                .build();
+                .action(ActionDefinition.builder()
+                        .directed(false)
+                        .resolveAction((game, action) -> {
+                            log.add("own_resolve");
+                            action.sourceCard().ifPresent(card -> card.moveTo(Region.IN_PLAY));
+                        }));
 
-        GameActionDefinition modOrder1 = GameActionDefinitionBuilder.create("mod_first")
+        GameActionDefinitionBuilder modOrder1 = GameActionDefinitionBuilder.create("mod_first")
                 .name("Mod First")
                 .cardId("990102")
-                .modifier()
-                .onActionSuccess((g, a, e) -> {
-                    log.add("first:on_success");
-                    g.removeEntity(e.id());
-                })
-                .onActionFailure((g, a, e) -> log.add("first:on_failure"))
-                .onActionBlocked((g, a, e) -> log.add("first:on_blocked"))
-                .onActionFailedUnblocked((g, a, e) -> log.add("first:on_failed_unblocked"))
-                .onActionResolution((g, a, e) -> log.add("first:always"))
-                .build();
+                .modifier(ActionEffectDefinition.modifier()
+                        .onSuccess((g, a, e) -> {
+                            log.add("first:on_success");
+                            g.removeEntity(e.id());
+                        })
+                        .onFailure((g, a, e) -> log.add("first:on_failure"))
+                        .onBlocked((g, a, e) -> log.add("first:on_blocked"))
+                        .onFailedUnblocked((g, a, e) -> log.add("first:on_failed_unblocked"))
+                        .onResolution((g, a, e) -> log.add("first:always")));
 
         Fixture f = createTwoPlayerFixture(List.of(equipmentAction, modOrder1));
 
@@ -434,7 +444,7 @@ class ActionEventsTest {
         Entity equipCardE = EntityUtils.card("990101", Region.AS_IS_PLAYED, f.alice().id());
         f.game().registerEntity(equipCardE);
         ActionView equipAction = ActionView.builder(f.game())
-                .gameActionId("equip_item")
+                .actionDefinitionId("equip_item")
                 .actingMinionId(f.actor().id())
                 .actingPlayerId(f.alice().id())
                 .sourceCardId(equipCardE.id())
@@ -449,13 +459,13 @@ class ActionEventsTest {
 
         ActionEffectView eff1 = ActionEffectView.builder(f.game())
                 .actionId(equipAction.id())
-                .gameActionId("mod_first")
+                .actionEffectDefinitionId("mod_first")
                 .cardId("990102")
                 .subjectId(f.actor().id())
                 .effectPlayerId(f.alice().id())
                 .index(1)
                 .build();
-        // Raw synthetic effect without GAME_ACTION_ID should also be cleaned up without throwing
+        // Raw synthetic effect without ACTION_EFFECT_DEFINITION_ID should also be cleaned up without throwing
         Entity rawEffectE = Entity.builder()
                 .type(EntityType.ACTION_EFFECT)
                 .attribute(Attributes.OWNER, f.game().id())
@@ -496,7 +506,7 @@ class ActionEventsTest {
         Entity failedCardE = EntityUtils.card("990100", Region.AS_IS_PLAYED, f.alice().id());
         f.game().registerEntity(failedCardE);
         ActionView failedAction = ActionView.builder(f.game())
-                .gameActionId("equip_item")
+                .actionDefinitionId("equip_item")
                 .actingMinionId(f.actor().id())
                 .actingPlayerId(f.alice().id())
                 .sourceCardId(failedCardE.id())
@@ -506,7 +516,7 @@ class ActionEventsTest {
         f.game().view().set(Attributes.CURRENT_ACTION, failedAction.id());
         ActionEffectView eff2 = ActionEffectView.builder(f.game())
                 .actionId(failedAction.id())
-                .gameActionId("mod_first")
+                .actionEffectDefinitionId("mod_first")
                 .cardId("990102")
                 .subjectId(f.actor().id())
                 .effectPlayerId(f.alice().id())

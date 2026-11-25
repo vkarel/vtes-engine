@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinition;
 
 /**
@@ -33,6 +35,20 @@ public class CardsRepository implements Cards {
     public List<GameActionDefinition> gameActionDefinitions() {
         return cards.values().stream()
                 .flatMap(card -> card.definedGameActions().stream())
+                .toList();
+    }
+
+    @Override
+    public List<ActionDefinition> actionDefinitions() {
+        return cards.values().stream()
+                .flatMap(card -> card.definedActionDefinitions().stream())
+                .toList();
+    }
+
+    @Override
+    public List<ActionEffectDefinition> actionEffectDefinitions() {
+        return cards.values().stream()
+                .flatMap(card -> card.definedActionEffectDefinitions().stream())
                 .toList();
     }
 }

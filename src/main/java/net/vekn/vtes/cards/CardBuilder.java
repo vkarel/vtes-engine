@@ -9,6 +9,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.EnumAttributeEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
@@ -29,6 +31,8 @@ public final class CardBuilder {
     private final List<String> gameActionIds = new ArrayList<>();
     private final List<String> providedGameActionIds = new ArrayList<>();
     private final List<GameActionDefinition> definedGameActions = new ArrayList<>();
+    private final List<ActionDefinition> definedActionDefinitions = new ArrayList<>();
+    private final List<ActionEffectDefinition> definedActionEffectDefinitions = new ArrayList<>();
     private final List<PendingAction> pendingGameActions = new ArrayList<>();
     private final List<AttributeEffect> attributeEffects = new ArrayList<>();
 
@@ -772,6 +776,48 @@ public final class CardBuilder {
     }
 
     /**
+     * Registers an ongoing {@link ActionDefinition} directly on the card.
+     *
+     * @param definition the ongoing action definition, must not be null
+     * @return this builder
+     */
+    public CardBuilder withActionDefinition(ActionDefinition definition) {
+        this.definedActionDefinitions.add(Objects.requireNonNull(definition, "definition is null"));
+        return this;
+    }
+
+    /**
+     * Registers an ongoing {@link ActionDefinition} directly on the card.
+     *
+     * @param definition the ongoing action definition, must not be null
+     * @return this builder
+     */
+    public CardBuilder actionDefinition(ActionDefinition definition) {
+        return withActionDefinition(definition);
+    }
+
+    /**
+     * Registers an {@link ActionEffectDefinition} directly on the card.
+     *
+     * @param definition the attached action effect definition, must not be null
+     * @return this builder
+     */
+    public CardBuilder withActionEffectDefinition(ActionEffectDefinition definition) {
+        this.definedActionEffectDefinitions.add(Objects.requireNonNull(definition, "definition is null"));
+        return this;
+    }
+
+    /**
+     * Registers an {@link ActionEffectDefinition} directly on the card.
+     *
+     * @param definition the attached action effect definition, must not be null
+     * @return this builder
+     */
+    public CardBuilder actionEffectDefinition(ActionEffectDefinition definition) {
+        return withActionEffectDefinition(definition);
+    }
+
+    /**
      * Adds an ongoing attribute effect provided by this card.
      *
      * @param effect the attribute effect
@@ -1277,6 +1323,8 @@ public final class CardBuilder {
         List<String> resolvedGameActions = new ArrayList<>(gameActionIds);
         List<String> resolvedProvidedActions = new ArrayList<>(providedGameActionIds);
         List<GameActionDefinition> resolvedDefinitions = new ArrayList<>(definedGameActions);
+        List<ActionDefinition> resolvedActionDefs = new ArrayList<>(definedActionDefinitions);
+        List<ActionEffectDefinition> resolvedEffectDefs = new ArrayList<>(definedActionEffectDefinitions);
         Set<String> usedDefinitionIds = new HashSet<>();
         for (GameActionDefinition existing : resolvedDefinitions) {
             usedDefinitionIds.add(existing.id());
@@ -1302,6 +1350,8 @@ public final class CardBuilder {
             GameActionDefinition def = actionBuilder.build();
             usedDefinitionIds.add(def.id());
             resolvedDefinitions.add(def);
+            actionBuilder.definedActionDefinition().ifPresent(resolvedActionDefs::add);
+            actionBuilder.definedActionEffectDefinition().ifPresent(resolvedEffectDefs::add);
             if (pending.provided()) {
                 addUnique(resolvedProvidedActions, def.id());
             } else {
@@ -1327,7 +1377,9 @@ public final class CardBuilder {
                 resolvedGameActions,
                 resolvedProvidedActions,
                 attributeEffects,
-                resolvedDefinitions);
+                resolvedDefinitions,
+                resolvedActionDefs,
+                resolvedEffectDefs);
     }
 
     private static void addUnique(List<String> list, String value) {

@@ -1,6 +1,5 @@
 package net.vekn.vtes.effects;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -91,14 +90,17 @@ class ActionEffectsTest {
                 .attribute(Attributes.TARGET_PLAYER, p3.id())
                 .build();
 
+        ActionEffectDefinition condEffectDef = ActionEffectDefinition.modifier("cond_mod")
+                .attributeEffect(conditional)
+                .build();
         GameActionDefinition condDef = GameActionDefinitionBuilder.create("cond_mod")
-                .modifier()
-                .actionAttributeEffect(conditional)
+                .modifier(condEffectDef)
                 .build();
         Environment env = Environment.builder()
                 .cards(StandardCards.create())
                 .views(Views.instance())
                 .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(condDef)))
+                .actionEffectDefinitions(new ActionEffectDefinitionsRepository(List.of(condEffectDef)))
                 .build();
         Game game = new Game.Builder()
                 .environment(env)
@@ -113,7 +115,7 @@ class ActionEffectsTest {
         ActionView actionView = game.getView(actionEntity.id(), ActionView.class);
         ActionEffectView inferiorEffect = ActionEffectView.builder(game)
                 .actionId(actionView.id())
-                .gameActionId("cond_mod")
+                .actionEffectDefinitionId("cond_mod")
                 .effectLevel(Attributes.EFFECT_LEVEL_INFERIOR)
                 .index(0)
                 .build();
@@ -138,136 +140,6 @@ class ActionEffectsTest {
         // Redirect away again -> reverts to 1
         actionView.set(Attributes.TARGET_PLAYER, p3.id());
         assertThat(actionView.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(1);
-    }
-
-    @Test
-    void shouldSupportGameActionDefinitionDefaultsAndBuilderExtensions() {
-        GameActionDefinition bare = () -> "bare_action";
-        assertThat(bare.cardId()).isEmpty();
-        assertThat(bare.actionKind()).isEmpty();
-        assertThat(bare.baseStealth()).isZero();
-        assertThat(bare.locksActingMinion()).isTrue();
-        assertThat(bare.isDirected(null, null)).isFalse();
-        assertThat(bare.hasActionResolver()).isFalse();
-        bare.resolveAction(null, null);
-        assertThat(bare.actionAttributeEffects()).isEmpty();
-        assertThat(bare.blockRestrictions()).isEmpty();
-        assertThat(bare.resolutionEffects()).isEmpty();
-        assertThat(bare.requiresBlockDeclaration()).isFalse();
-        assertThat(bare.isLimitedBleed()).isFalse();
-        bare.onAttach(null, null, null);
-
-        List<String> calls = new ArrayList<>();
-        BlockRestrictionPredicate blockerRule = (game, action, effect, minion) -> true;
-        ActionEffectConsumer attachFn = (game, action, effect) -> calls.add("attach");
-
-        GameActionDefinition bleedDef = GameActionDefinitionBuilder.create("custom_bleed")
-                .cardId("100845")
-                .bleed()
-                .baseStealth(2)
-                .locksActingMinion(false)
-                .resolveAction(action -> calls.add("resolve_consumer"))
-                .actionDelta(Attributes.BLEED_AMOUNT, 2, "+2 bleed")
-                .conditionalActionDelta(Attributes.STEALTH, 1, "+1 stealth", (g, a, e) -> true)
-                .forbidsBlock(blockerRule)
-                .onActionSuccess((g, a, e) -> calls.add("success"))
-                .onActionFailure((g, a, e) -> calls.add("failure"))
-                .onActionBlocked((g, a, e) -> calls.add("blocked"))
-                .onActionFailedUnblocked((g, a, e) -> calls.add("failed_unblocked"))
-                .onActionResolution((g, a, e) -> calls.add("always"))
-                .requiresBlock()
-                .onAttach(attachFn)
-                .build();
-
-        assertThat(bleedDef.cardId()).contains("100845");
-        assertThat(bleedDef.actionKind()).contains(ActionKind.BLEED);
-        assertThat(bleedDef.baseStealth()).isEqualTo(2);
-        assertThat(bleedDef.locksActingMinion()).isFalse();
-        assertThat(bleedDef.isDirected(null, null)).isTrue();
-        assertThat(bleedDef.hasActionResolver()).isTrue();
-        bleedDef.resolveAction(null, null);
-        bleedDef.onAttach(null, null, null);
-        assertThat(calls).containsExactly("resolve_consumer", "attach");
-        assertThat(bleedDef.actionAttributeEffects()).hasSize(2);
-        assertThat(bleedDef.blockRestrictions()).containsExactly(blockerRule);
-        assertThat(bleedDef.resolutionEffects()).extracting(ActionResolutionEffect::timing).containsExactly(
-                ActionResolutionTiming.ON_SUCCESS,
-                ActionResolutionTiming.ON_FAILURE,
-                ActionResolutionTiming.ON_BLOCKED,
-                ActionResolutionTiming.ON_FAILED_UNBLOCKED,
-                ActionResolutionTiming.ALWAYS);
-        assertThat(bleedDef.requiresBlockDeclaration()).isTrue();
-
-        GameActionDefinition huntDef = GameActionDefinitionBuilder.create("custom_hunt").hunt().build();
-        assertThat(huntDef.actionKind()).contains(ActionKind.HUNT);
-        assertThat(huntDef.baseStealth()).isEqualTo(1);
-        assertThat(huntDef.isDirected(null, null)).isFalse();
-
-        GameActionDefinition rescueDef = GameActionDefinitionBuilder.create("custom_rescue")
-                .rescue()
-                .resolveAction((g, a) -> calls.add("rescue_bi"))
-                .requiresBlock(false)
-                .build();
-        assertThat(rescueDef.actionKind()).contains(ActionKind.RESCUE);
-        assertThat(rescueDef.requiresBlockDeclaration()).isFalse();
-        rescueDef.resolveAction(null, null);
-        assertThat(calls).contains("rescue_bi");
-
-        GameActionDefinition diablerieDef = GameActionDefinitionBuilder.create("custom_diab")
-                .diablerie()
-                .directed((g, a) -> a != null)
-                .actionAttributeEffects(List.of(NumericAttributeEffect.delta(Attributes.DAMAGE, 1, "+1 dmg")))
-                .build();
-        assertThat(diablerieDef.actionKind()).contains(ActionKind.DIABLERIE);
-        assertThat(diablerieDef.isDirected(null, null)).isFalse();
-        assertThat(diablerieDef.actionAttributeEffects()).hasSize(1);
-
-        GameActionDefinition useDef = GameActionDefinitionBuilder.create("plain_use")
-                .use()
-                .actionKind(ActionKind.POLITICAL)
-                .build();
-        assertThat(useDef.locksActingMinion()).isFalse();
-
-        // Test default isDirected heuristic against GameActionView targets
-        UUID gameId = UUID.randomUUID();
-        Entity gameEntity = EntityUtils.createTestGame(gameId);
-        Entity p1 = EntityUtils.player("Alice", gameId);
-        Entity p2 = EntityUtils.player("Bob", gameId);
-        Entity vampP1 = EntityUtils.card("200001", Region.READY, p1.id());
-        Entity vampP2 = EntityUtils.card("200002", Region.TORPOR, p2.id());
-        Entity selfGaE = Entity.builder().type(EntityType.GAME_ACTION)
-                .attribute(Attributes.OWNER, p1.id()).attribute(Attributes.CONTROLLER, p1.id())
-                .attribute(Attributes.GAME_ACTION_ID, "custom_rescue")
-                .attribute(Attributes.TARGET_PLAYER, p1.id())
-                .attribute(Attributes.TARGET_MINION, vampP1.id()).build();
-        Entity crossPlayerGaE = Entity.builder().type(EntityType.GAME_ACTION)
-                .attribute(Attributes.OWNER, p1.id()).attribute(Attributes.CONTROLLER, p1.id())
-                .attribute(Attributes.GAME_ACTION_ID, "custom_rescue")
-                .attribute(Attributes.TARGET_PLAYER, p2.id()).build();
-        Entity crossMinionGaE = Entity.builder().type(EntityType.GAME_ACTION)
-                .attribute(Attributes.OWNER, p1.id()).attribute(Attributes.CONTROLLER, p1.id())
-                .attribute(Attributes.GAME_ACTION_ID, "custom_rescue")
-                .attribute(Attributes.TARGET_MINION, vampP2.id()).build();
-        Entity missingTargetGaE = Entity.builder().type(EntityType.GAME_ACTION)
-                .attribute(Attributes.OWNER, p1.id()).attribute(Attributes.CONTROLLER, p1.id())
-                .attribute(Attributes.GAME_ACTION_ID, "custom_rescue")
-                .attribute(Attributes.TARGET, UUID.randomUUID()).build();
-
-        Environment env = Environment.builder()
-                .cards(StandardCards.create())
-                .views(Views.instance())
-                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(rescueDef, diablerieDef)))
-                .build();
-        Game game = new Game.Builder().environment(env).id(gameId)
-                .entity(gameEntity).entity(p1).entity(p2).entity(vampP1).entity(vampP2)
-                .entity(selfGaE).entity(crossPlayerGaE).entity(crossMinionGaE).entity(missingTargetGaE)
-                .build();
-
-        assertThat(rescueDef.isDirected(game, game.getView(selfGaE.id(), GameActionView.class))).isFalse();
-        assertThat(rescueDef.isDirected(game, game.getView(crossPlayerGaE.id(), GameActionView.class))).isTrue();
-        assertThat(rescueDef.isDirected(game, game.getView(crossMinionGaE.id(), GameActionView.class))).isTrue();
-        assertThat(rescueDef.isDirected(game, game.getView(missingTargetGaE.id(), GameActionView.class))).isFalse();
-        assertThat(diablerieDef.isDirected(game, game.getView(selfGaE.id(), GameActionView.class))).isTrue();
     }
 
     @Test
@@ -296,22 +168,35 @@ class ActionEffectsTest {
 
     @Test
     void shouldScopeInterceptByAttemptAndBlockerAndExcludePermanentCardEffects() {
-        GameActionDefinition reactionDef = GameActionDefinitionBuilder.create("scoped_reaction")
-                .reaction()
-                .actionAttributeEffect(NumericAttributeEffect.delta(
+        ActionEffectDefinition reactionEffectDef = ActionEffectDefinition.reaction("scoped_reaction")
+                .attributeEffect(NumericAttributeEffect.delta(
                         Attributes.INTERCEPT, 1, "+1 inf intercept", Attributes.EFFECT_LEVEL_INFERIOR))
-                .actionAttributeEffect(NumericAttributeEffect.delta(
+                .attributeEffect(NumericAttributeEffect.delta(
                         Attributes.INTERCEPT, 2, "+2 sup intercept", Attributes.EFFECT_LEVEL_SUPERIOR))
-                .actionDelta(Attributes.BLEED_AMOUNT, -1, "-1 bleed")
+                .delta(Attributes.BLEED_AMOUNT, -1, "-1 bleed")
+                .build();
+        ActionEffectDefinition stealthEffectDef = ActionEffectDefinition.modifier("stealth_mod")
+                .delta(Attributes.STEALTH, 1, "+1 stealth")
+                .build();
+        ActionEffectDefinition interceptPenaltyModEffectDef = ActionEffectDefinition.modifier("intercept_penalty_mod")
+                .delta(Attributes.INTERCEPT, -1, "-1 intercept from modifier")
+                .build();
+        GameActionDefinition reactionDef = GameActionDefinitionBuilder.create("scoped_reaction")
+                .reaction(reactionEffectDef)
                 .build();
         GameActionDefinition stealthDef = GameActionDefinitionBuilder.create("stealth_mod")
-                .modifier()
-                .actionDelta(Attributes.STEALTH, 1, "+1 stealth")
+                .modifier(stealthEffectDef)
+                .build();
+        GameActionDefinition interceptPenaltyModDef = GameActionDefinitionBuilder.create("intercept_penalty_mod")
+                .modifier(interceptPenaltyModEffectDef)
                 .build();
         Environment env = Environment.builder()
                 .cards(StandardCards.create())
                 .views(Views.instance())
-                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(reactionDef, stealthDef)))
+                .gameActionDefinitions(new GameActionDefinitionsRepository(
+                        List.of(reactionDef, stealthDef, interceptPenaltyModDef)))
+                .actionEffectDefinitions(new ActionEffectDefinitionsRepository(
+                        List.of(reactionEffectDef, stealthEffectDef, interceptPenaltyModEffectDef)))
                 .build();
 
         UUID gameId = UUID.randomUUID();
@@ -346,7 +231,7 @@ class ActionEffectsTest {
         // Attach Heart of the City CARD_ID ("100904") which has permanent card.attributeEffects() for bleedAmount
         ActionEffectView reactionEffect = ActionEffectView.builder(game)
                 .actionId(actionView.id())
-                .gameActionId("scoped_reaction")
+                .actionEffectDefinitionId("scoped_reaction")
                 .cardId("100904")
                 .effectKind(GameActionType.REACTION)
                 .subjectId(blocker1E.id())
@@ -357,67 +242,83 @@ class ActionEffectsTest {
                 .build();
         ActionEffectView stealthEffect = ActionEffectView.builder(game)
                 .actionId(actionView.id())
-                .gameActionId("stealth_mod")
+                .actionEffectDefinitionId("stealth_mod")
                 .effectKind(GameActionType.MODIFIER)
                 .subjectId(actorE.id())
                 .effectPlayerId(p1.id())
                 .blockAttempt(1)
                 .index(1)
                 .build();
+        ActionEffectView interceptPenaltyMod = ActionEffectView.builder(game)
+                .actionId(actionView.id())
+                .actionEffectDefinitionId("intercept_penalty_mod")
+                .effectKind(GameActionType.MODIFIER)
+                .subjectId(actorE.id())
+                .effectPlayerId(p1.id())
+                .blockAttempt(1)
+                .index(2)
+                .build();
 
         // Direct effect on ActionEffectView is included; Heart of the City permanent card effects are excluded
         assertThat(reactionEffect.providedAttributeEffects(actionView))
                 .extracting(AttributeEffect::attribute)
                 .containsExactly(Attributes.INTERCEPT, Attributes.BLEED_AMOUNT);
-        assertThat(actionView.integerValue(Attributes.INTERCEPT, 0).value()).isEqualTo(1);
+        assertThat(actionView.integerValue(Attributes.INTERCEPT, 0).value()).isZero(); // +1 reaction -1 modifier
         assertThat(actionView.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isZero();
         assertThat(actionView.integerValue(Attributes.STEALTH, 0).value()).isEqualTo(1);
 
-        // Switching to blocker2 on the same attempt disables blocker1's intercept while retaining bleed/stealth
+        // Switching to blocker2 on the same attempt disables blocker1's reaction while keeping modifier -1 intercept
         actionView.set(Attributes.BLOCKING_MINION, blocker2E.id());
-        assertThat(actionView.integerValue(Attributes.INTERCEPT, 0).value()).isZero();
+        assertThat(actionView.integerValue(Attributes.INTERCEPT, 0).value()).isEqualTo(-1);
         assertThat(actionView.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isZero();
         assertThat(actionView.integerValue(Attributes.STEALTH, 0).value()).isEqualTo(1);
 
-        // Restoring blocker1 but incrementing BLOCK_ATTEMPT to 2 invalidates attempt-1 intercept
+        // Restoring blocker1 but incrementing BLOCK_ATTEMPT to 2 invalidates attempt-1 reaction, keeps modifier -1
         actionView.set(Attributes.BLOCKING_MINION, blocker1E.id());
         actionView.set(Attributes.BLOCK_ATTEMPT, 2);
-        assertThat(actionView.integerValue(Attributes.INTERCEPT, 0).value()).isZero();
+        assertThat(actionView.integerValue(Attributes.INTERCEPT, 0).value()).isEqualTo(-1);
 
-        // Clearing BLOCKING_MINION yields no intercept, while STEALTH and BLEED_AMOUNT remain active
+        // Clearing BLOCKING_MINION disables both reaction and modifier intercept, while STEALTH and BLEED_AMOUNT remain active
         actionView.set(Attributes.BLOCKING_MINION, (UUID) null);
         actionView.set(Attributes.BLOCK_ATTEMPT, 1);
         assertThat(actionView.integerValue(Attributes.INTERCEPT, 0).value()).isZero();
         assertThat(actionView.integerValue(Attributes.STEALTH, 0).value()).isEqualTo(1);
         assertThat(actionView.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isZero();
         assertThat(stealthEffect.providedAttributeEffects(actionView)).hasSize(1);
+        assertThat(interceptPenaltyMod.providedAttributeEffects(actionView)).hasSize(1);
     }
 
     @Test
     void shouldEnforceOncePerActionLimitedBleedModifiersAndSurviveSerialization() {
+        ActionEffectDefinition condEffect = ActionEffectDefinition.modifier("991001")
+                .limitedBleed()
+                .delta(Attributes.BLEED_AMOUNT, 2, "+2 bleed (limited)")
+                .build();
+        ActionEffectDefinition bondEffect = ActionEffectDefinition.modifier("991002")
+                .limitedBleed(false)
+                .limitedBleed()
+                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed (limited)")
+                .build();
+        ActionEffectDefinition cmdEffect = ActionEffectDefinition.modifier("991003")
+                .limitedBleed(false)
+                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed (unlimited)")
+                .build();
         GameActionDefinition condMod = GameActionDefinitionBuilder.create("991001")
                 .cardId("991001")
-                .modifier()
-                .limitedBleed()
-                .actionDelta(Attributes.BLEED_AMOUNT, 2, "+2 bleed (limited)")
+                .modifier(condEffect)
                 .build();
         GameActionDefinition bondMod = GameActionDefinitionBuilder.create("991002")
                 .cardId("991002")
-                .modifier()
-                .limitedBleed(false)
-                .limitedBleed()
-                .actionDelta(Attributes.BLEED_AMOUNT, 1, "+1 bleed (limited)")
+                .modifier(bondEffect)
                 .build();
         GameActionDefinition cmdMod = GameActionDefinitionBuilder.create("991003")
                 .cardId("991003")
-                .modifier()
-                .limitedBleed(false)
-                .actionDelta(Attributes.BLEED_AMOUNT, 1, "+1 bleed (unlimited)")
+                .modifier(cmdEffect)
                 .build();
 
-        assertThat(condMod.isLimitedBleed()).isTrue();
-        assertThat(bondMod.isLimitedBleed()).isTrue();
-        assertThat(cmdMod.isLimitedBleed()).isFalse();
+        assertThat(condEffect.isLimitedBleed()).isTrue();
+        assertThat(bondEffect.isLimitedBleed()).isTrue();
+        assertThat(cmdEffect.isLimitedBleed()).isFalse();
 
         Cards std = StandardCards.create();
         Cards cards = new CardsRepository(java.util.Map.of(
@@ -429,6 +330,7 @@ class ActionEffectsTest {
                 .cards(cards)
                 .views(Views.instance())
                 .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(condMod, bondMod, cmdMod)))
+                .actionEffectDefinitions(new ActionEffectDefinitionsRepository(List.of(condEffect, bondEffect, cmdEffect)))
                 .build();
 
         UUID gameId = UUID.randomUUID();
@@ -475,7 +377,7 @@ class ActionEffectsTest {
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
                 .attribute(Attributes.ATTACHED_TO, actionView.id())
-                .attribute(Attributes.GAME_ACTION_ID, "  ")
+                .attribute(Attributes.ACTION_EFFECT_DEFINITION_ID, "  ")
                 .build();
         game.registerEntity(blankEffectE);
         actionView.reconcile();
@@ -533,7 +435,7 @@ class ActionEffectsTest {
         // Builder explicit limitedBleed(true) overrides even if definition has isLimitedBleed() == false
         ActionEffectView explicitLimited = ActionEffectView.builder(game)
                 .actionId(actionView.id())
-                .gameActionId("991003")
+                .actionEffectDefinitionId("991003")
                 .limitedBleed(true)
                 .index(99)
                 .build();

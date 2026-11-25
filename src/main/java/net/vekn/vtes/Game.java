@@ -26,6 +26,8 @@ import net.vekn.vtes.client.ClientSerializationMode;
 import net.vekn.vtes.client.ClientStateSerializer;
 import net.vekn.vtes.decks.Deck;
 import net.vekn.vtes.decks.DeckValidator;
+import net.vekn.vtes.effects.ActionDefinitions;
+import net.vekn.vtes.effects.ActionEffectDefinitions;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
@@ -189,6 +191,24 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      */
     public GameActionDefinitions gameActionDefinitions() {
         return environment.gameActionDefinitions();
+    }
+
+    /**
+     * Returns the ongoing minion action definitions repository for this game.
+     *
+     * @return the action definitions repository
+     */
+    public ActionDefinitions actionDefinitions() {
+        return environment.actionDefinitions();
+    }
+
+    /**
+     * Returns the attached action effect definitions repository for this game.
+     *
+     * @return the action effect definitions repository
+     */
+    public ActionEffectDefinitions actionEffectDefinitions() {
+        return environment.actionEffectDefinitions();
     }
 
     /**

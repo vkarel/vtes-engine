@@ -15,9 +15,10 @@ import java.util.UUID;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.BlockRestrictionPredicate;
 import net.vekn.vtes.effects.GameActionArgument;
-import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
@@ -54,7 +55,7 @@ public class ActionView extends View {
             Attributes.TARGET_MINION,
             Attributes.TARGET_CARD);
 
-    private GameActionDefinition definition;
+    private ActionDefinition definition;
 
     /**
      * Constructs a new action view for the specified game and entity ID.
@@ -88,30 +89,29 @@ public class ActionView extends View {
 
     /**
      * Instantiates, registers, and initializes an {@link ActionView} from a
-     * committed
-     * {@link GameActionType#ACTION} {@link GameActionView}, locking the acting
-     * minion if required,
-     * copying gathered arguments, computing the blocking player order, setting
+     * committed {@link GameActionType#ACTION} {@link GameActionView} and its ongoing
+     * {@link ActionDefinition}, locking the acting minion if required, copying gathered
+     * arguments, computing directedness and blocking order, setting
      * {@link Attributes#CURRENT_ACTION} on {@link GameView}, and entering
-     * {@link ActionState#SELECT_BLOCKERS} (or {@link ActionState#RESOLVING}
-     * immediately if no
-     * eligible blocking players exist).
+     * {@link ActionState#SELECT_BLOCKERS} (or {@link ActionState#RESOLVING} immediately
+     * if no eligible blocking players exist).
      *
      * @param game        the game instance, must not be null
      * @param readyAction the committed game action view, must not be null
+     * @param actionDef   the ongoing minion action definition, must not be null
      * @return the initialized ongoing action view
-     * @throws EngineInvalidArgumentException if {@code readyAction} is missing an
-     *                                        acting minion or
+     * @throws EngineInvalidArgumentException if {@code readyAction} is missing an acting minion or
      *                                        controller
      */
-    public static ActionView createFrom(Game game, GameActionView readyAction) {
+    public static ActionView createFrom(Game game, GameActionView readyAction, ActionDefinition actionDef) {
         Objects.requireNonNull(game, "Game is null");
         TraceContext context = TraceContext.of(game, "ActionView.createFrom")
                 .argument("readyAction", readyAction)
+                .argument("actionDef", actionDef)
                 .requireNonNull(readyAction, "GameActionView is null")
+                .requireNonNull(actionDef, "ActionDefinition is null")
                 .enter();
 
-        GameActionDefinition def = readyAction.definition();
         UUID actingMinionId = readyAction.optionalId(Attributes.ACTING_MINION)
                 .or(readyAction::subjectId)
                 .orElseThrow(() -> context.invalidArgument("Acting minion is missing for action").build());
@@ -129,18 +129,17 @@ public class ActionView extends View {
                 .flatMap(id -> findView(game, id))
                 .orElse(null);
         View sourceCard = providerView != null ? providerView : subjectView;
-        String resolvedCardId = def.cardId()
+        String resolvedCardId = readyAction.definition().cardId()
                 .or(() -> sourceCard != null ? sourceCard.optionalString(Attributes.CARD_ID) : Optional.empty())
                 .orElse(null);
 
         Builder builder = builder(game)
-                .gameActionId(def.id())
+                .actionDefinitionId(actionDef.id())
                 .actingMinionId(actingMinionId)
                 .actingPlayerId(actingPlayerId)
-                .actionKind(def.actionKind().orElse(ActionKind.OTHER))
-                .baseStealth(def.baseStealth())
-                .baseBleed(def.baseBleed())
-                .directed(def.isDirected(game, readyAction));
+                .actionKind(actionDef.actionKind())
+                .baseStealth(actionDef.baseStealth())
+                .baseBleed(actionDef.baseBleed());
         if (resolvedCardId != null) {
             builder.cardId(resolvedCardId);
         }
@@ -150,7 +149,7 @@ public class ActionView extends View {
         readyAction.effectLevel().ifPresent(builder::effectLevel);
 
         Set<String> copiedArgs = new LinkedHashSet<>();
-        for (GameActionArgument arg : def.arguments()) {
+        for (GameActionArgument arg : readyAction.definition().arguments()) {
             String argName = arg.name();
             readyAction.optionalString(argName).ifPresent(val -> {
                 copiedArgs.add(argName);
@@ -166,15 +165,18 @@ public class ActionView extends View {
             }
         }
 
-        if (def.locksActingMinion()) {
+        if (actionDef.locksActingMinion()) {
             actingMinion.set(Attributes.LOCKED, true);
         }
 
         ActionView actionView = builder.build();
+        boolean directed = actionDef.isDirected(game, actionView);
+        actionView.set(Attributes.DIRECTED, directed);
+
         UUID targetPlayerId = actionView.targetPlayerId()
                 .or(() -> resolveTargetEntityControllerId(game, actionView))
                 .orElse(null);
-        List<UUID> order = computeBlockingOrder(game, actingPlayerId, actionView.isDirected(), targetPlayerId);
+        List<UUID> order = computeBlockingOrder(game, actingPlayerId, directed, targetPlayerId);
         actionView.setUuidCsv(Attributes.BLOCKING_ORDER, order);
         game.view().set(Attributes.CURRENT_ACTION, actionView.id());
 
@@ -253,16 +255,14 @@ public class ActionView extends View {
     }
 
     /**
-     * Returns the bound {@link GameActionDefinition} originating this action,
-     * resolving lazily if
-     * needed without mutating serialized attributes.
+     * Returns the bound {@link ActionDefinition} backing this ongoing action,
+     * resolving lazily if needed without mutating serialized attributes.
      *
-     * @return the resolved game action definition
-     * @throws EngineNoSuchElementException if {@link Attributes#GAME_ACTION_ID} is
-     *                                      absent, blank,
-     *                                      or not found in the repository
+     * @return the resolved action definition
+     * @throws EngineNoSuchElementException if {@link Attributes#ACTION_DEFINITION_ID} is
+     *                                      absent, blank, or not found in the repository
      */
-    public GameActionDefinition definition() {
+    public ActionDefinition definition() {
         if (this.definition == null) {
             this.definition = resolveDefinition();
         }
@@ -270,19 +270,18 @@ public class ActionView extends View {
     }
 
     /**
-     * Resolves and returns the originating {@link GameActionDefinition} if
-     * {@link Attributes#GAME_ACTION_ID}
-     * is present, or empty otherwise.
+     * Resolves and returns the ongoing {@link ActionDefinition} if
+     * {@link Attributes#ACTION_DEFINITION_ID} is present, or empty otherwise.
      *
-     * @return optional game action definition
-     * @throws EngineNoSuchElementException if {@link Attributes#GAME_ACTION_ID} is
+     * @return optional action definition
+     * @throws EngineNoSuchElementException if {@link Attributes#ACTION_DEFINITION_ID} is
      *                                      set to an unknown ID
      */
-    public Optional<GameActionDefinition> optionalDefinition() {
+    public Optional<ActionDefinition> optionalDefinition() {
         if (this.definition != null) {
             return Optional.of(this.definition);
         }
-        if (optionalString(Attributes.GAME_ACTION_ID).filter(s -> !s.isBlank()).isEmpty()) {
+        if (optionalString(Attributes.ACTION_DEFINITION_ID).filter(s -> !s.isBlank()).isEmpty()) {
             return Optional.empty();
         }
         this.definition = resolveDefinition();
@@ -290,14 +289,13 @@ public class ActionView extends View {
     }
 
     /**
-     * Returns the mandatory {@link GameActionDefinition} identifier backing this
-     * action.
+     * Returns the mandatory {@link ActionDefinition} identifier backing this action.
      *
-     * @return the game action definition ID
+     * @return the action definition ID
      * @throws EngineNoSuchElementException if absent
      */
-    public String gameActionId() {
-        return mandatoryString(Attributes.GAME_ACTION_ID);
+    public String actionDefinitionId() {
+        return mandatoryString(Attributes.ACTION_DEFINITION_ID);
     }
 
     /**
@@ -742,8 +740,9 @@ public class ActionView extends View {
             return false;
         }
         for (ActionEffectView effectView : attachedEffects()) {
-            if (effectView.optionalString(Attributes.GAME_ACTION_ID).filter(s -> !s.isBlank()).isPresent()) {
-                for (BlockRestrictionPredicate predicate : effectView.definition().blockRestrictions()) {
+            Optional<ActionEffectDefinition> defOpt = effectView.optionalDefinition();
+            if (defOpt.isPresent()) {
+                for (BlockRestrictionPredicate predicate : defOpt.get().blockRestrictions()) {
                     if (predicate.forbidsBlock(game(), this, effectView, candidateMinion)) {
                         return true;
                     }
@@ -1116,7 +1115,7 @@ public class ActionView extends View {
      * action: resets
      * consecutive passes, triggers required block declarations if applicable,
      * invokes
-     * {@link GameActionDefinition#onAttach}, and enforces block restrictions.
+     * {@link ActionEffectDefinition#onAttach}, and enforces block restrictions.
      *
      * @param effectView the newly attached effect view, must not be null
      */
@@ -1126,7 +1125,7 @@ public class ActionView extends View {
                 .requireNonNull(effectView, "ActionEffectView is null")
                 .enter();
         set(Attributes.CONSECUTIVE_PASSES, 0);
-        GameActionDefinition def = effectView.definition();
+        ActionEffectDefinition def = effectView.definition();
         if (def.requiresBlockDeclaration() && blockingMinionId().isEmpty()) {
             effectView.subject().ifPresent(this::declareBlockFromReaction);
         }
@@ -1271,16 +1270,16 @@ public class ActionView extends View {
                 "Cannot advance action while a game action is on the stack");
     }
 
-    private GameActionDefinition resolveDefinition() {
+    private ActionDefinition resolveDefinition() {
         TraceContext context = TraceContext.of(this, "resolveDefinition");
-        String actionDefId = optionalString(Attributes.GAME_ACTION_ID)
+        String actionDefId = optionalString(Attributes.ACTION_DEFINITION_ID)
                 .filter(id -> !id.isBlank())
-                .orElseThrow(() -> context.noSuchElement("GameActionId attribute is missing").build());
-        context.argument("gameActionId", actionDefId);
+                .orElseThrow(() -> context.noSuchElement("ActionDefinitionId attribute is missing").build());
+        context.argument("actionDefinitionId", actionDefId);
         try {
-            return game().gameActionDefinitions().byId(actionDefId);
+            return game().actionDefinitions().byId(actionDefId);
         } catch (NoSuchElementException e) {
-            throw context.noSuchElement("GameActionDefinition '${gameActionId}' not found")
+            throw context.noSuchElement("ActionDefinition '${actionDefinitionId}' not found")
                     .cause(e)
                     .build();
         }
@@ -1334,7 +1333,7 @@ public class ActionView extends View {
     @Override
     public void reconcile() {
         super.reconcile();
-        if (optionalString(Attributes.GAME_ACTION_ID).filter(id -> !id.isBlank()).isPresent()) {
+        if (optionalString(Attributes.ACTION_DEFINITION_ID).filter(id -> !id.isBlank()).isPresent()) {
             this.definition = resolveDefinition();
         } else {
             this.definition = null;
@@ -1352,7 +1351,7 @@ public class ActionView extends View {
     public static final class Builder {
         private Game game;
         private UUID id;
-        private String gameActionId;
+        private String actionDefinitionId;
         private String cardId;
         private UUID sourceCardId;
         private UUID actingMinionId;
@@ -1396,13 +1395,13 @@ public class ActionView extends View {
         }
 
         /**
-         * Sets the originating {@link GameActionDefinition} identifier.
+         * Sets the ongoing {@link ActionDefinition} identifier.
          *
-         * @param gameActionId the game action definition ID
+         * @param actionDefinitionId the action definition ID
          * @return this builder
          */
-        public Builder gameActionId(String gameActionId) {
-            this.gameActionId = gameActionId;
+        public Builder actionDefinitionId(String actionDefinitionId) {
+            this.actionDefinitionId = actionDefinitionId;
             return this;
         }
 
@@ -1542,7 +1541,7 @@ public class ActionView extends View {
          *
          * @return the registered action view
          * @throws IllegalStateException        if {@code game} is null
-         * @throws EngineNoSuchElementException if {@code gameActionId} is specified but
+         * @throws EngineNoSuchElementException if {@code actionDefinitionId} is specified but
          *                                      not found
          */
         public ActionView build() {
@@ -1550,12 +1549,12 @@ public class ActionView extends View {
                 throw new IllegalStateException("Game is null");
             }
             TraceContext context = TraceContext.of(game, "ActionView.Builder.build")
-                    .argument("gameActionId", gameActionId);
-            if (gameActionId != null && !gameActionId.isBlank()) {
+                    .argument("actionDefinitionId", actionDefinitionId);
+            if (actionDefinitionId != null && !actionDefinitionId.isBlank()) {
                 try {
-                    game.gameActionDefinitions().byId(gameActionId);
+                    game.actionDefinitions().byId(actionDefinitionId);
                 } catch (NoSuchElementException e) {
-                    throw context.noSuchElement("GameActionDefinition '${gameActionId}' not found")
+                    throw context.noSuchElement("ActionDefinition '${actionDefinitionId}' not found")
                             .cause(e)
                             .build();
                 }
@@ -1580,8 +1579,8 @@ public class ActionView extends View {
                 entityBuilder.attribute(Attributes.BLEED_AMOUNT, baseBleed);
             }
 
-            if (gameActionId != null && !gameActionId.isBlank()) {
-                entityBuilder.attribute(Attributes.GAME_ACTION_ID, gameActionId);
+            if (actionDefinitionId != null && !actionDefinitionId.isBlank()) {
+                entityBuilder.attribute(Attributes.ACTION_DEFINITION_ID, actionDefinitionId);
             }
             if (cardId != null) {
                 entityBuilder.attribute(Attributes.CARD_ID, cardId);

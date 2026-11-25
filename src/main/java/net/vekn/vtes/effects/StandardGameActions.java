@@ -356,12 +356,12 @@ public final class StandardGameActions {
         };
     }
 
-    private static boolean isTargetControlledByOtherPlayer(Game game, GameActionView actionView, String attributeName) {
-        if (game == null || actionView == null || attributeName == null) {
+    private static boolean isTargetControlledByOtherPlayer(Game game, ActionView action, String attributeName) {
+        if (game == null || action == null || attributeName == null) {
             return false;
         }
-        Optional<UUID> actorController = actionView.optionalId(Attributes.CONTROLLER);
-        Optional<UUID> targetId = actionView.optionalId(attributeName);
+        Optional<UUID> actorController = action.actingPlayerId();
+        Optional<UUID> targetId = action.optionalId(attributeName);
         if (actorController.isEmpty() || targetId.isEmpty()) {
             return false;
         }
@@ -371,6 +371,104 @@ public final class StandardGameActions {
                 .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
                 .map(targetController -> !targetController.equals(actorController.get()))
                 .orElse(false);
+    }
+
+    private static void resolveHuntAction(ActionView action) {
+        action.actingMinion().ifPresent(actor -> {
+            int amount = action.huntAmount();
+            if (amount > 0) {
+                actor.set(Attributes.BLOOD, actor.optionalInteger(Attributes.BLOOD, 0) + amount);
+            }
+        });
+    }
+
+    private static void resolveRescueAction(Game game, ActionView action) {
+        action.targetMinion().ifPresent(target -> {
+            if (target.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR) {
+                target.moveTo(Region.READY);
+                target.optionalId(Attributes.CONTROLLER).ifPresent(ctrlId -> game.views()
+                        .filter(v -> ctrlId.equals(v.id()))
+                        .filter(PlayerView.class::isInstance)
+                        .findFirst()
+                        .ifPresent(View::reconcile));
+            }
+        });
+    }
+
+    private static void resolveDiablerieAction(ActionView action) {
+        action.targetMinion().ifPresent(target -> {
+            if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+                return;
+            }
+            Optional<View> actorOpt = action.actingMinion();
+            if (actorOpt.isPresent()) {
+                View actor = actorOpt.get();
+                int victimCapacity = target.integerValue(Attributes.CAPACITY, 0).value();
+                int actorCapacity = actor.integerValue(Attributes.CAPACITY, 0).value();
+                if (victimCapacity > actorCapacity) {
+                    TraceContext.of(action, "diablerie")
+                            .info("Blood Hunt triggered: victim capacity " + victimCapacity
+                                    + " exceeds diablerist capacity " + actorCapacity);
+                }
+                int victimBlood = target.optionalInteger(Attributes.BLOOD, 0);
+                if (victimBlood > 0) {
+                    actor.set(Attributes.BLOOD, actor.optionalInteger(Attributes.BLOOD, 0) + victimBlood);
+                    target.set(Attributes.BLOOD, 0);
+                }
+            }
+            target.burn(Region.ASH_HEAP);
+        });
+    }
+
+    /**
+     * Creates the ongoing {@link ActionDefinition} for the standard bleed action.
+     *
+     * @return the {@link ActionDefinition} for bleeding
+     */
+    public static ActionDefinition bleedActionDefinition() {
+        return ActionDefinition.builder(BLEED)
+                .bleed()
+                .directed(true)
+                .resolveAction(StandardGameActions::resolveBleedAction)
+                .build();
+    }
+
+    /**
+     * Creates the ongoing {@link ActionDefinition} for the standard hunt action (+1 stealth, undirected).
+     *
+     * @return the {@link ActionDefinition} for hunting
+     */
+    public static ActionDefinition huntActionDefinition() {
+        return ActionDefinition.builder(HUNT)
+                .hunt()
+                .resolveAction((game, action) -> resolveHuntAction(action))
+                .build();
+    }
+
+    /**
+     * Creates the ongoing {@link ActionDefinition} for the standard rescue action from torpor.
+     *
+     * @return the {@link ActionDefinition} for rescuing a vampire from torpor
+     */
+    public static ActionDefinition rescueActionDefinition() {
+        return ActionDefinition.builder(RESCUE)
+                .rescue()
+                .directed((game, action) -> isTargetControlledByOtherPlayer(game, action, Attributes.TARGET_MINION))
+                .resolveAction(StandardGameActions::resolveRescueAction)
+                .build();
+    }
+
+    /**
+     * Creates the ongoing {@link ActionDefinition} for the standard diablerie action in torpor.
+     *
+     * @return the {@link ActionDefinition} for committing diablerie
+     */
+    public static ActionDefinition diablerieActionDefinition() {
+        return ActionDefinition.builder(DIABLERIE)
+                .diablerie()
+                .directed((game, action) -> isTargetControlledByOtherPlayer(game, action, Attributes.TARGET_MINION))
+                .resolveAction((game, action) -> resolveDiablerieAction(action))
+                .build();
     }
 
     /**
@@ -409,12 +507,10 @@ public final class StandardGameActions {
     public static GameActionDefinition bleed() {
         return GameActionDefinitionBuilder.create(BLEED)
                 .name("Bleed")
-                .bleed()
-                .directed(true)
+                .action(bleedActionDefinition())
                 .argumentValidator(Attributes.TARGET_PLAYER, bleedTargetValidator())
                 .assignable(isCrypt())
                 .usable(READY_MINION_ACTION)
-                .resolveAction(StandardGameActions::resolveBleedAction)
                 .build();
     }
 
@@ -427,17 +523,9 @@ public final class StandardGameActions {
     public static GameActionDefinition hunt() {
         return GameActionDefinitionBuilder.create(HUNT)
                 .name("Hunt")
-                .hunt()
-                .baseStealth(1)
-                .directed(false)
+                .action(huntActionDefinition())
                 .assignable(isVampire())
                 .usable(READY_MINION_ACTION)
-                .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
-                    int amount = action.huntAmount();
-                    if (amount > 0) {
-                        actor.set(Attributes.BLOOD, actor.optionalInteger(Attributes.BLOOD, 0) + amount);
-                    }
-                }))
                 .build();
     }
 
@@ -450,21 +538,10 @@ public final class StandardGameActions {
     public static GameActionDefinition rescue() {
         return GameActionDefinitionBuilder.create(RESCUE)
                 .name("Rescue")
-                .rescue()
-                .directed((game, actionView) -> isTargetControlledByOtherPlayer(game, actionView, Attributes.TARGET_MINION))
+                .action(rescueActionDefinition())
                 .argumentValidator(Attributes.TARGET_MINION, torporVampireArgumentValidator())
                 .assignable(isVampire())
                 .usable(READY_MINION_ACTION)
-                .resolveAction((game, action) -> action.targetMinion().ifPresent(target -> {
-                    if (target.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR) {
-                        target.moveTo(Region.READY);
-                        target.optionalId(Attributes.CONTROLLER).ifPresent(ctrlId -> game.views()
-                                .filter(v -> ctrlId.equals(v.id()))
-                                .filter(PlayerView.class::isInstance)
-                                .findFirst()
-                                .ifPresent(View::reconcile));
-                    }
-                }))
                 .build();
     }
 
@@ -477,33 +554,10 @@ public final class StandardGameActions {
     public static GameActionDefinition diablerie() {
         return GameActionDefinitionBuilder.create(DIABLERIE)
                 .name("Diablerie")
-                .diablerie()
-                .directed((game, actionView) -> isTargetControlledByOtherPlayer(game, actionView, Attributes.TARGET_MINION))
+                .action(diablerieActionDefinition())
                 .argumentValidator(Attributes.TARGET_MINION, torporVampireArgumentValidator())
                 .assignable(isVampire())
                 .usable(READY_MINION_ACTION)
-                .resolveAction((game, action) -> action.targetMinion().ifPresent(target -> {
-                    if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
-                        return;
-                    }
-                    Optional<View> actorOpt = action.actingMinion();
-                    if (actorOpt.isPresent()) {
-                        View actor = actorOpt.get();
-                        int victimCapacity = target.integerValue(Attributes.CAPACITY, 0).value();
-                        int actorCapacity = actor.integerValue(Attributes.CAPACITY, 0).value();
-                        if (victimCapacity > actorCapacity) {
-                            TraceContext.of(action, "diablerie")
-                                    .info("Blood Hunt triggered: victim capacity " + victimCapacity
-                                            + " exceeds diablerist capacity " + actorCapacity);
-                        }
-                        int victimBlood = target.optionalInteger(Attributes.BLOOD, 0);
-                        if (victimBlood > 0) {
-                            actor.set(Attributes.BLOOD, actor.optionalInteger(Attributes.BLOOD, 0) + victimBlood);
-                            target.set(Attributes.BLOOD, 0);
-                        }
-                    }
-                    target.burn(Region.ASH_HEAP);
-                }))
                 .build();
     }
 
@@ -1212,5 +1266,55 @@ public final class StandardGameActions {
                 diablerie()));
         definitions.addAll(cards.gameActionDefinitions());
         return new GameActionDefinitionsRepository(definitions);
+    }
+
+    /**
+     * Creates an {@link ActionDefinitions} registry populated with standard minion action definitions
+     * and all ongoing action definitions declared on {@link StandardCards}.
+     *
+     * @return the initialized standard ongoing action definitions repository
+     */
+    public static ActionDefinitions actionDefinitions() {
+        return actionDefinitions(StandardCards.create());
+    }
+
+    /**
+     * Creates an {@link ActionDefinitions} registry populated with standard minion action definitions
+     * and all ongoing action definitions declared by the cards in {@code cards}.
+     *
+     * @param cards card repository whose card-level action definitions are included, must not be null
+     * @return the initialized ongoing action definitions repository
+     */
+    public static ActionDefinitions actionDefinitions(Cards cards) {
+        Objects.requireNonNull(cards, "Cards is null");
+        List<ActionDefinition> definitions = new ArrayList<>(List.of(
+                bleedActionDefinition(),
+                huntActionDefinition(),
+                rescueActionDefinition(),
+                diablerieActionDefinition()));
+        definitions.addAll(cards.actionDefinitions());
+        return new ActionDefinitionsRepository(definitions);
+    }
+
+    /**
+     * Creates an {@link ActionEffectDefinitions} registry populated with all attached effect
+     * definitions declared on {@link StandardCards}.
+     *
+     * @return the initialized standard action effect definitions repository
+     */
+    public static ActionEffectDefinitions actionEffectDefinitions() {
+        return actionEffectDefinitions(StandardCards.create());
+    }
+
+    /**
+     * Creates an {@link ActionEffectDefinitions} registry populated with all attached effect
+     * definitions declared by the cards in {@code cards}.
+     *
+     * @param cards card repository whose card-level effect definitions are included, must not be null
+     * @return the initialized action effect definitions repository
+     */
+    public static ActionEffectDefinitions actionEffectDefinitions(Cards cards) {
+        Objects.requireNonNull(cards, "Cards is null");
+        return new ActionEffectDefinitionsRepository(cards.actionEffectDefinitions());
     }
 }

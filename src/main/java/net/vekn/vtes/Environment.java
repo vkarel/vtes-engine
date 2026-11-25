@@ -8,6 +8,8 @@ import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.client.ClientStateSerializer;
 import net.vekn.vtes.decks.DeckValidator;
 import net.vekn.vtes.decks.StandardDeckValidator;
+import net.vekn.vtes.effects.ActionDefinitions;
+import net.vekn.vtes.effects.ActionEffectDefinitions;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.messages.GameOutput;
@@ -22,6 +24,8 @@ public final class Environment {
     private final Cards cardsRepository;
     private final Views views;
     private final GameActionDefinitions gameActionDefinitions;
+    private final ActionDefinitions actionDefinitions;
+    private final ActionEffectDefinitions actionEffectDefinitions;
     private final GameOutput output;
     private final ObjectMapper objectMapper;
     private final DeckValidator deckValidator;
@@ -32,6 +36,8 @@ public final class Environment {
             Cards cardsRepository,
             Views views,
             GameActionDefinitions gameActionDefinitions,
+            ActionDefinitions actionDefinitions,
+            ActionEffectDefinitions actionEffectDefinitions,
             GameOutput output,
             ObjectMapper objectMapper,
             DeckValidator deckValidator,
@@ -40,6 +46,8 @@ public final class Environment {
         this.cardsRepository = Objects.requireNonNull(cardsRepository, "CardsRepository is null");
         this.views = Objects.requireNonNull(views, "Views is null");
         this.gameActionDefinitions = Objects.requireNonNull(gameActionDefinitions, "GameActionDefinitions is null");
+        this.actionDefinitions = Objects.requireNonNull(actionDefinitions, "ActionDefinitions is null");
+        this.actionEffectDefinitions = Objects.requireNonNull(actionEffectDefinitions, "ActionEffectDefinitions is null");
         this.output = Objects.requireNonNull(output, "Output is null");
         this.objectMapper = Objects.requireNonNull(objectMapper, "ObjectMapper is null");
         this.deckValidator = Objects.requireNonNull(deckValidator, "DeckValidator is null");
@@ -81,6 +89,24 @@ public final class Environment {
      */
     public GameActionDefinitions gameActionDefinitions() {
         return gameActionDefinitions;
+    }
+
+    /**
+     * Returns the repository of ongoing minion action definitions.
+     *
+     * @return the action definitions repository
+     */
+    public ActionDefinitions actionDefinitions() {
+        return actionDefinitions;
+    }
+
+    /**
+     * Returns the repository of attached action effect definitions.
+     *
+     * @return the action effect definitions repository
+     */
+    public ActionEffectDefinitions actionEffectDefinitions() {
+        return actionEffectDefinitions;
     }
 
     /**
@@ -137,6 +163,8 @@ public final class Environment {
         private Cards cardsRepository;
         private Views views;
         private GameActionDefinitions gameActionDefinitions = StandardGameActions.create();
+        private ActionDefinitions actionDefinitions;
+        private ActionEffectDefinitions actionEffectDefinitions;
         private GameOutput output = (playerExternalId, message) -> {
         };
         private ObjectMapper objectMapper = new ObjectMapper();
@@ -183,6 +211,31 @@ public final class Environment {
          */
         public Builder gameActionDefinitions(GameActionDefinitions gameActionDefinitions) {
             this.gameActionDefinitions = Objects.requireNonNull(gameActionDefinitions, "GameActionDefinitions is null");
+            return this;
+        }
+
+        /**
+         * Sets the ongoing minion action definitions repository.
+         *
+         * @param actionDefinitions the action definitions repository, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code actionDefinitions} is null
+         */
+        public Builder actionDefinitions(ActionDefinitions actionDefinitions) {
+            this.actionDefinitions = Objects.requireNonNull(actionDefinitions, "ActionDefinitions is null");
+            return this;
+        }
+
+        /**
+         * Sets the attached action effect definitions repository.
+         *
+         * @param actionEffectDefinitions the action effect definitions repository, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code actionEffectDefinitions} is null
+         */
+        public Builder actionEffectDefinitions(ActionEffectDefinitions actionEffectDefinitions) {
+            this.actionEffectDefinitions = Objects.requireNonNull(
+                    actionEffectDefinitions, "ActionEffectDefinitions is null");
             return this;
         }
 
@@ -254,10 +307,20 @@ public final class Environment {
          * @throws NullPointerException if any mandatory dependency was not set
          */
         public Environment build() {
+            Objects.requireNonNull(cardsRepository, "CardsRepository is null");
+            Objects.requireNonNull(views, "Views is null");
+            ActionDefinitions resolvedActionDefs = actionDefinitions != null
+                    ? actionDefinitions
+                    : StandardGameActions.actionDefinitions(cardsRepository);
+            ActionEffectDefinitions resolvedEffectDefs = actionEffectDefinitions != null
+                    ? actionEffectDefinitions
+                    : StandardGameActions.actionEffectDefinitions(cardsRepository);
             return new Environment(
                     cardsRepository,
                     views,
                     gameActionDefinitions,
+                    resolvedActionDefs,
+                    resolvedEffectDefs,
                     output,
                     objectMapper,
                     deckValidator,

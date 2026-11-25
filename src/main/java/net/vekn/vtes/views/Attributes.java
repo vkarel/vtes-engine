@@ -107,6 +107,10 @@ public interface Attributes {
     String POOL_COST = "poolCost";
 
     // Action & ActionEffect attributes
+    /** Attribute key for the {@link net.vekn.vtes.effects.ActionDefinition} identifier on an ongoing action. */
+    String ACTION_DEFINITION_ID = "actionDefinitionId";
+    /** Attribute key for the {@link net.vekn.vtes.effects.ActionEffectDefinition} identifier on an attached effect. */
+    String ACTION_EFFECT_DEFINITION_ID = "actionEffectDefinitionId";
     /** Attribute key for the physical source card entity UUID backing an action or effect. */
     String SOURCE_CARD = "sourceCard";
     /** Attribute key for the acting Methuselah player UUID at action declaration time. */

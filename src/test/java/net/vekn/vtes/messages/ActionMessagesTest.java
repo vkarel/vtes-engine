@@ -17,6 +17,10 @@ import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.CardsRepository;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionDefinitionsRepository;
+import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinitionsRepository;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
@@ -56,11 +60,14 @@ class ActionMessagesTest {
     }
 
     private Fixture createFixture(List<String> log) {
+        ActionDefinition bleedActionDef = ActionDefinition.builder("test_bleed")
+                .bleed()
+                .resolveAction((g, a) -> log.add("resolved:" + a.targetPlayerId().orElse(null)))
+                .build();
         GameActionDefinition bleedDef = GameActionDefinitionBuilder.create("test_bleed")
                 .name("Bleed")
-                .bleed()
+                .action(bleedActionDef)
                 .argumentValidator(Attributes.TARGET_PLAYER, (a, v) -> true)
-                .resolveAction((g, a) -> log.add("resolved:" + a.targetPlayerId().orElse(null)))
                 .build();
 
         GameActionDefinition openArgDef = GameActionDefinitionBuilder.create("open_arg_action")
@@ -69,11 +76,13 @@ class ActionMessagesTest {
                 .argumentValidator(Attributes.TARGET_PLAYER, (a, v) -> true)
                 .build();
 
+        ActionEffectDefinition forbidEffectDef = ActionEffectDefinition.modifier("forbid_b1")
+                .forbidsBlock((g, action, effect, candidate) -> "200002".equals(candidate.cardId()))
+                .build();
         GameActionDefinition forbidBlocker1Mod = GameActionDefinitionBuilder.create("forbid_b1")
                 .name("Forbid Blocker 1")
                 .cardId("990200")
-                .modifier()
-                .forbidsBlock((g, action, effect, candidate) -> "200002".equals(candidate.cardId()))
+                .modifier(forbidEffectDef)
                 .build();
 
         Cards std = StandardCards.create();
@@ -87,6 +96,8 @@ class ActionMessagesTest {
                 .cards(new CardsRepository(cardMap))
                 .views(Views.instance())
                 .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(bleedDef, openArgDef, forbidBlocker1Mod)))
+                .actionDefinitions(new ActionDefinitionsRepository(List.of(bleedActionDef)))
+                .actionEffectDefinitions(new ActionEffectDefinitionsRepository(List.of(forbidEffectDef)))
                 .build();
 
         UUID gameId = UUID.randomUUID();
@@ -140,7 +151,7 @@ class ActionMessagesTest {
 
     private ActionView startBleedInSelectBlockers(Fixture f) {
         ActionView action = ActionView.builder(f.game())
-                .gameActionId("test_bleed")
+                .actionDefinitionId("test_bleed")
                 .actingMinionId(f.actor().id())
                 .actingPlayerId(f.alice().id())
                 .actionKind(ActionKind.BLEED)
@@ -371,7 +382,7 @@ class ActionMessagesTest {
         // Attached forbid-block effect blocks B1 from declaring block
         ActionEffectView forbidEff = ActionEffectView.builder(f.game())
                 .actionId(action.id())
-                .gameActionId("forbid_b1")
+                .actionEffectDefinitionId("forbid_b1")
                 .cardId("990200")
                 .subjectId(f.actor().id())
                 .effectPlayerId(f.alice().id())

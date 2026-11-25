@@ -2,6 +2,8 @@ package net.vekn.vtes.cards;
 
 import java.util.List;
 
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinition;
 
 /**
@@ -24,6 +26,26 @@ public interface Cards {
      * @return list of card-defined game action definitions
      */
     default List<GameActionDefinition> gameActionDefinitions() {
+        return List.of();
+    }
+
+    /**
+     * Returns all {@link ActionDefinition} instances declared directly by
+     * cards stored in this repository.
+     *
+     * @return list of card-defined ongoing action definitions
+     */
+    default List<ActionDefinition> actionDefinitions() {
+        return List.of();
+    }
+
+    /**
+     * Returns all {@link ActionEffectDefinition} instances declared directly by
+     * cards stored in this repository.
+     *
+     * @return list of card-defined action effect definitions
+     */
+    default List<ActionEffectDefinition> actionEffectDefinitions() {
         return List.of();
     }
 }

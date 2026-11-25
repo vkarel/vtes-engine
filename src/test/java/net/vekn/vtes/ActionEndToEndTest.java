@@ -14,6 +14,8 @@ import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.CardsRepository;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.StandardGameActions;
@@ -90,17 +92,17 @@ class ActionEndToEndTest {
                 .name("Ventrue-Aware Conditioning")
                 .type("Action Modifier")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .usable(isVampire())
-                        .actionDelta(Attributes.BLEED_AMOUNT, 2, "+2 bleed")
-                        .conditionalActionDelta(
-                                Attributes.BLEED_AMOUNT,
-                                1,
-                                "+1 bleed vs Ventrue controller",
-                                (g, act, eff) -> act.targetPlayer()
-                                        .map(tp -> controlsMinionMatching(allOf(isReady(), hasClan("Ventrue")))
-                                                .test(g, tp))
-                                        .orElse(false)))
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.BLEED_AMOUNT, 2, "+2 bleed")
+                                .conditionalDelta(
+                                        Attributes.BLEED_AMOUNT,
+                                        1,
+                                        "+1 bleed vs Ventrue controller",
+                                        (g, act, eff) -> act.targetPlayer()
+                                                .map(tp -> controlsMinionMatching(allOf(isReady(), hasClan("Ventrue")))
+                                                        .test(g, tp))
+                                                .orElse(false)))
+                        .usable(isVampire()))
                 .build());
 
         // Deflection: redirect bleed target to another Methuselah
@@ -108,7 +110,8 @@ class ActionEndToEndTest {
                 .name("Deflection")
                 .type("Reaction")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((g, act, eff) -> act.changeTargetPlayer(eff.mandatoryId(Attributes.TARGET_PLAYER))))
                         .usable(allOf(
                                 isVampire(),
                                 inActionState(ActionState.BLOCKS_DECLINED),
@@ -122,8 +125,7 @@ class ActionEndToEndTest {
                             } catch (RuntimeException e) {
                                 return false;
                             }
-                        })
-                        .onAttach((g, act, eff) -> act.changeTargetPlayer(eff.mandatoryId(Attributes.TARGET_PLAYER))))
+                        }))
                 .build());
 
         // Stealth modifiers (+1 and +2) using CardRequirements.canGainStealth()
@@ -131,17 +133,17 @@ class ActionEndToEndTest {
                 .name("Lost in Crowds")
                 .type("Action Modifier")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .usable(CardRequirements.canGainStealth())
-                        .actionDelta(Attributes.STEALTH, 1, "+1 stealth"))
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth"))
+                        .usable(CardRequirements.canGainStealth()))
                 .build());
         cardMap.put("990304", CardBuilder.create("990304")
                 .name("Mask Stealth")
                 .type("Action Modifier")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .usable(CardRequirements.canGainStealth())
-                        .actionDelta(Attributes.STEALTH, 2, "+2 stealth"))
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 2, "+2 stealth"))
+                        .usable(CardRequirements.canGainStealth()))
                 .build());
 
         // Intercept reactions (+1 and +3) using CardRequirements.canGainIntercept()
@@ -149,17 +151,17 @@ class ActionEndToEndTest {
                 .name("Enhanced Senses")
                 .type("Reaction")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .usable(CardRequirements.canGainIntercept())
-                        .actionDelta(Attributes.INTERCEPT, 1, "+1 intercept"))
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept"))
+                        .usable(CardRequirements.canGainIntercept()))
                 .build());
         cardMap.put("990306", CardBuilder.create("990306")
                 .name("Precognition Intercept")
                 .type("Reaction")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .usable(CardRequirements.canGainIntercept())
-                        .actionDelta(Attributes.INTERCEPT, 3, "+3 intercept"))
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 3, "+3 intercept"))
+                        .usable(CardRequirements.canGainIntercept()))
                 .build());
 
         // Block-forbidding modifiers (*Seduction* / *Elder Impersonation*)
@@ -167,7 +169,8 @@ class ActionEndToEndTest {
                 .name("Seduction")
                 .type("Action Modifier")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .forbidsBlock((g, act, eff, cand) -> eff.mandatoryId(Attributes.TARGET_MINION).equals(cand.id())))
                         .usable(isVampire())
                         .argumentValidator(Attributes.TARGET_MINION, (av, val) -> {
                             try {
@@ -176,8 +179,7 @@ class ActionEndToEndTest {
                             } catch (RuntimeException e) {
                                 return false;
                             }
-                        })
-                        .forbidsBlock((g, act, eff, cand) -> eff.mandatoryId(Attributes.TARGET_MINION).equals(cand.id())))
+                        }))
                 .build());
 
         // Hand action card (Govern-style bleed card)
@@ -185,12 +187,13 @@ class ActionEndToEndTest {
                 .name("Card Bleed Action")
                 .type("Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .bleed()
-                        .directed(true)
+                        .action(ActionDefinition.builder()
+                                .bleed()
+                                .directed(true)
+                                .resolveAction((g, act) -> effectLog.add("card_bleed_resolved")))
                         .assignable(CardRequirements.isCrypt())
                         .usable(allOf(CardRequirements.inPhase(Phase.MINION), CardRequirements.isReadyAndUnlocked()))
-                        .argumentValidator(Attributes.TARGET_PLAYER, (av, val) -> true)
-                        .resolveAction((g, act) -> effectLog.add("card_bleed_resolved")))
+                        .argumentValidator(Attributes.TARGET_PLAYER, (av, val) -> true))
                 .build());
 
         // Outcome-tracking modifier + fail-inducing reaction (*Obedience*-style)
@@ -198,22 +201,22 @@ class ActionEndToEndTest {
                 .name("Outcome Tracker Mod")
                 .type("Action Modifier")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .usable(isVampire())
-                        .onActionSuccess((g, a, e) -> effectLog.add("mod:on_success"))
-                        .onActionFailure((g, a, e) -> effectLog.add("mod:on_failure"))
-                        .onActionBlocked((g, a, e) -> effectLog.add("mod:on_blocked"))
-                        .onActionFailedUnblocked((g, a, e) -> effectLog.add("mod:on_failed_unblocked"))
-                        .onActionResolution((g, a, e) -> effectLog.add("mod:always")))
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onSuccess((g, a, e) -> effectLog.add("mod:on_success"))
+                                .onFailure((g, a, e) -> effectLog.add("mod:on_failure"))
+                                .onBlocked((g, a, e) -> effectLog.add("mod:on_blocked"))
+                                .onFailedUnblocked((g, a, e) -> effectLog.add("mod:on_failed_unblocked"))
+                                .onResolution((g, a, e) -> effectLog.add("mod:always")))
+                        .usable(isVampire()))
                 .build());
 
         cardMap.put("990322", CardBuilder.create("990322")
                 .name("Obedience Fail Reaction")
                 .type("Reaction")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .usable(allOf(isVampire(), isDirectedAtController()))
-                        .onAttach((g, a, e) -> a.fail()))
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((g, a, e) -> a.fail()))
+                        .usable(allOf(isVampire(), isDirectedAtController())))
                 .build());
 
         // Hunt bonus modifier (+1 huntAmount)
@@ -221,9 +224,9 @@ class ActionEndToEndTest {
                 .name("Hunt Bonus Mod")
                 .type("Action Modifier")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .usable(allOf(isVampire(), CardRequirements.isHuntAction()))
-                        .actionDelta(Attributes.HUNT_AMOUNT, 1, "+1 hunt"))
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.HUNT_AMOUNT, 1, "+1 hunt"))
+                        .usable(allOf(isVampire(), CardRequirements.isHuntAction())))
                 .build());
 
         // Cancel event card (*Direct Intervention*-style)
@@ -673,7 +676,7 @@ class ActionEndToEndTest {
         // Use an ad-hoc effect attached via direct ActionEffectView (or second definition ID) to test live cease enforcement
         ActionEffectView elderImpersonation = ActionEffectView.builder(f.game())
                 .actionId(action.id())
-                .gameActionId("990310")
+                .actionEffectDefinitionId("990310")
                 .cardId("990310")
                 .subjectId(f.actor().id())
                 .effectPlayerId(f.alice().id())

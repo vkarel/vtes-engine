@@ -11,10 +11,17 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.client.ClientSerializationProfile;
 import net.vekn.vtes.client.ClientStateSerializer;
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionDefinitions;
+import net.vekn.vtes.effects.ActionDefinitionsRepository;
+import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinitions;
+import net.vekn.vtes.effects.ActionEffectDefinitionsRepository;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.GameMessage;
 import net.vekn.vtes.messages.GameOutput;
@@ -32,6 +39,10 @@ class EnvironmentTest {
         var views = Views.instance();
         GameActionDefinition huntDef = GameActionDefinitionBuilder.create("hunt").build();
         GameActionDefinitions defs = new GameActionDefinitionsRepository(List.of(huntDef));
+        ActionDefinition customActionDef = ActionDefinition.builder("custom_bleed").bleed().build();
+        ActionDefinitions actionDefs = new ActionDefinitionsRepository(List.of(customActionDef));
+        ActionEffectDefinition customEffectDef = ActionEffectDefinition.modifier("custom_mod").build();
+        ActionEffectDefinitions effectDefs = new ActionEffectDefinitionsRepository(List.of(customEffectDef));
 
         AtomicReference<UUID> sentPlayer = new AtomicReference<>();
         AtomicReference<GameMessage> sentMessage = new AtomicReference<>();
@@ -50,6 +61,8 @@ class EnvironmentTest {
                 .cards(cards)
                 .views(views)
                 .gameActionDefinitions(defs)
+                .actionDefinitions(actionDefs)
+                .actionEffectDefinitions(effectDefs)
                 .output(output)
                 .objectMapper(customMapper)
                 .textFormatter(customFormatter)
@@ -60,6 +73,10 @@ class EnvironmentTest {
         assertThat(env.views()).isSameAs(views);
         assertThat(env.gameActionDefinitions()).isSameAs(defs);
         assertThat(env.gameActionDefinitions().byId("hunt")).isSameAs(huntDef);
+        assertThat(env.actionDefinitions()).isSameAs(actionDefs);
+        assertThat(env.actionDefinitions().byId("custom_bleed")).isSameAs(customActionDef);
+        assertThat(env.actionEffectDefinitions()).isSameAs(effectDefs);
+        assertThat(env.actionEffectDefinitions().byId("custom_mod")).isSameAs(customEffectDef);
         assertThat(env.output()).isSameAs(output);
         assertThat(env.objectMapper()).isSameAs(customMapper);
         assertThat(env.textFormatter()).isSameAs(customFormatter);
@@ -87,6 +104,12 @@ class EnvironmentTest {
                 .build();
 
         assertThat(env.gameActionDefinitions()).isNotNull();
+        assertThat(env.actionDefinitions()).isNotNull();
+        assertThat(env.actionDefinitions().findById(StandardGameActions.BLEED)).isPresent();
+        assertThat(env.actionDefinitions().findById(StandardGameActions.HUNT)).isPresent();
+        assertThat(env.actionDefinitions().findById(StandardGameActions.RESCUE)).isPresent();
+        assertThat(env.actionDefinitions().findById(StandardGameActions.DIABLERIE)).isPresent();
+        assertThat(env.actionEffectDefinitions()).isNotNull();
         assertThat(env.output()).isNotNull();
         assertThat(env.objectMapper()).isNotNull();
         assertThat(env.textFormatter()).isNotNull();
@@ -117,6 +140,14 @@ class EnvironmentTest {
         assertThatThrownBy(() -> Environment.builder().gameActionDefinitions(null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("GameActionDefinitions is null");
+
+        assertThatThrownBy(() -> Environment.builder().actionDefinitions(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("ActionDefinitions is null");
+
+        assertThatThrownBy(() -> Environment.builder().actionEffectDefinitions(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("ActionEffectDefinitions is null");
 
         assertThatThrownBy(() -> Environment.builder().output(null))
                 .isInstanceOf(NullPointerException.class)

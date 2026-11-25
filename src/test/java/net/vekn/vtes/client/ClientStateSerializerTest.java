@@ -16,6 +16,8 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitions;
@@ -339,6 +341,16 @@ class ClientStateSerializerTest {
             public List<GameActionDefinition> gameActionDefinitions() {
                 return combinedDefs;
             }
+
+            @Override
+            public List<ActionDefinition> actionDefinitions() {
+                return baseCards.actionDefinitions();
+            }
+
+            @Override
+            public List<ActionEffectDefinition> actionEffectDefinitions() {
+                return baseCards.actionEffectDefinitions();
+            }
         };
         GameActionDefinitions defs = StandardGameActions.create(cards);
         Table t = createTableWithCustomDefs(cards, defs);
@@ -378,14 +390,14 @@ class ClientStateSerializerTest {
                 .contains(StandardGameActions.BLEED, StandardGameActions.HUNT);
 
         ActionView ongoing = ActionView.builder(t.game())
-                .gameActionId(StandardGameActions.BLEED)
+                .actionDefinitionId(StandardGameActions.BLEED)
                 .actingMinionId(madison.id())
                 .actingPlayerId(t.alice().id())
                 .build();
         t.game().view().set(Attributes.CURRENT_ACTION, ongoing.id());
         ActionEffectView ongoingEffect = ActionEffectView.builder(t.game())
                 .actionId(ongoing.id())
-                .gameActionId(StandardGameActions.BLEED)
+                .actionEffectDefinitionId("100401")
                 .effectPlayerId(t.alice().id())
                 .index(0)
                 .build();

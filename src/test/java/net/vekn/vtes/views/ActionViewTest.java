@@ -13,6 +13,10 @@ import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.CardsRepository;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionDefinitionsRepository;
+import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinitionsRepository;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
@@ -46,32 +50,37 @@ class ActionViewTest {
             View charlesBlocker) {
     }
 
-    private Fixture createTableFixture(List<GameActionDefinition> extraDefs) {
-        GameActionDefinition bleedAction = GameActionDefinitionBuilder.create("test_bleed")
+    private Fixture createTableFixture(List<GameActionDefinitionBuilder> extraBuilders) {
+        GameActionDefinitionBuilder bleedBuilder = GameActionDefinitionBuilder.create("test_bleed")
                 .name("Bleed")
-                .bleed()
-                .argumentValidator(Attributes.TARGET_PLAYER, (a, v) -> true)
-                .build();
-        GameActionDefinition huntAction = GameActionDefinitionBuilder.create("test_hunt")
+                .action(ActionDefinition.builder().bleed())
+                .argumentValidator(Attributes.TARGET_PLAYER, (a, v) -> true);
+        GameActionDefinitionBuilder huntBuilder = GameActionDefinitionBuilder.create("test_hunt")
                 .name("Hunt")
-                .hunt()
-                .build();
-        GameActionDefinition unlockedUseAction = GameActionDefinitionBuilder.create("test_no_lock")
+                .action(ActionDefinition.builder().hunt());
+        GameActionDefinitionBuilder unlockedUseBuilder = GameActionDefinitionBuilder.create("test_no_lock")
                 .name("Free Action")
-                .action()
-                .locksActingMinion(false)
-                .directed(false)
-                .build();
-        GameActionDefinition governCardAction = GameActionDefinitionBuilder.create("990845")
+                .action(ActionDefinition.builder()
+                        .locksActingMinion(false)
+                        .directed(false));
+        GameActionDefinitionBuilder governCardBuilder = GameActionDefinitionBuilder.create("990845")
                 .name("Govern Test")
                 .cardId("990845")
-                .bleed()
-                .argumentValidator(Attributes.TARGET_PLAYER, (a, v) -> true)
-                .build();
+                .action(ActionDefinition.builder().bleed())
+                .argumentValidator(Attributes.TARGET_PLAYER, (a, v) -> true);
 
-        List<GameActionDefinition> allDefs = new java.util.ArrayList<>(List.of(
-                bleedAction, huntAction, unlockedUseAction, governCardAction));
-        allDefs.addAll(extraDefs);
+        List<GameActionDefinitionBuilder> allBuilders = new java.util.ArrayList<>(List.of(
+                bleedBuilder, huntBuilder, unlockedUseBuilder, governCardBuilder));
+        allBuilders.addAll(extraBuilders);
+
+        List<GameActionDefinition> allDefs = new java.util.ArrayList<>();
+        List<ActionDefinition> allActionDefs = new java.util.ArrayList<>();
+        List<ActionEffectDefinition> allEffectDefs = new java.util.ArrayList<>();
+        for (GameActionDefinitionBuilder b : allBuilders) {
+            allDefs.add(b.build());
+            b.definedActionDefinition().ifPresent(allActionDefs::add);
+            b.definedActionEffectDefinition().ifPresent(allEffectDefs::add);
+        }
 
         Cards standardCards = StandardCards.create();
         Map<String, net.vekn.vtes.cards.Card> cardMap = new java.util.HashMap<>();
@@ -88,6 +97,8 @@ class ActionViewTest {
                 .cards(cards)
                 .views(Views.instance())
                 .gameActionDefinitions(new GameActionDefinitionsRepository(allDefs))
+                .actionDefinitions(new ActionDefinitionsRepository(allActionDefs))
+                .actionEffectDefinitions(new ActionEffectDefinitionsRepository(allEffectDefs))
                 .build();
 
         UUID gameId = UUID.randomUUID();
@@ -158,11 +169,11 @@ class ActionViewTest {
         GameActionView readyGa = f.game().getView(gaE.id(), GameActionView.class);
         readyGa.reconcile();
 
-        ActionView bleed = ActionView.createFrom(f.game(), readyGa);
+        ActionView bleed = ActionView.createFrom(f.game(), readyGa, f.game().actionDefinitions().byId("990845"));
         assertThat(f.game().view().currentAction()).contains(bleed);
         assertThat(bleed.owner()).isSameAs(f.game().view());
         assertThat(bleed.controller()).isSameAs(f.game().view());
-        assertThat(bleed.gameActionId()).isEqualTo("990845");
+        assertThat(bleed.actionDefinitionId()).isEqualTo("990845");
         assertThat(bleed.optionalCardId()).contains("990845");
         assertThat(bleed.sourceCardId()).contains(governCardE.id());
         assertThat(bleed.sourceCard()).contains(f.game().getView(governCardE.id()));
@@ -200,7 +211,7 @@ class ActionViewTest {
         f.game().registerEntity(huntGaE);
         GameActionView huntGa = f.game().getView(huntGaE.id(), GameActionView.class);
         huntGa.reconcile();
-        ActionView hunt = ActionView.createFrom(f.game(), huntGa);
+        ActionView hunt = ActionView.createFrom(f.game(), huntGa, f.game().actionDefinitions().byId("test_hunt"));
         assertThat(hunt.actionKind()).isEqualTo(ActionKind.HUNT);
         assertThat(hunt.isDirected()).isFalse();
         assertThat(hunt.stealth()).isEqualTo(1);
@@ -222,7 +233,7 @@ class ActionViewTest {
         GameActionView soloGa = f.game().getView(soloGaE.id(), GameActionView.class);
         soloGa.reconcile();
         f.actor().set(Attributes.LOCKED, false);
-        ActionView solo = ActionView.createFrom(f.game(), soloGa);
+        ActionView solo = ActionView.createFrom(f.game(), soloGa, f.game().actionDefinitions().byId("test_no_lock"));
         assertThat(f.actor().optionalBoolean(Attributes.LOCKED, false)).isFalse();
         assertThat(solo.blockingOrder()).isEmpty();
         assertThat(solo.state()).isEqualTo(ActionState.RESOLVING);
@@ -239,10 +250,11 @@ class ActionViewTest {
         f.game().registerEntity(missingActorGa);
         GameActionView missingActorGaView = f.game().getView(missingActorGa.id(), GameActionView.class);
         missingActorGaView.reconcile();
-        assertThatThrownBy(() -> ActionView.createFrom(f.game(), missingActorGaView))
+        ActionDefinition noLockDef = f.game().actionDefinitions().byId("test_no_lock");
+        assertThatThrownBy(() -> ActionView.createFrom(f.game(), missingActorGaView, noLockDef))
                 .isInstanceOf(EngineInvalidArgumentException.class);
         assertThatThrownBy(() -> ActionView.builder().build()).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> ActionView.builder(f.game()).gameActionId("missing_def").build())
+        assertThatThrownBy(() -> ActionView.builder(f.game()).actionDefinitionId("missing_def").build())
                 .isInstanceOf(EngineNoSuchElementException.class);
     }
 
@@ -250,7 +262,7 @@ class ActionViewTest {
     void shouldDriveStrictImpulsePingPongBlockAttemptCeaseDeclineAndDeclareBlocked() {
         Fixture f = createTableFixture(List.of());
         ActionView action = ActionView.builder(f.game())
-                .gameActionId("test_hunt")
+                .actionDefinitionId("test_hunt")
                 .actingMinionId(f.actor().id())
                 .actingPlayerId(f.alice().id())
                 .actionKind(ActionKind.HUNT)
@@ -348,7 +360,7 @@ class ActionViewTest {
 
         // Commands fail once CANCEL_WINDOW is open or open GAME_ACTION exists
         ActionView openAction = ActionView.builder(f.game())
-                .gameActionId("test_bleed")
+                .actionDefinitionId("test_bleed")
                 .actingMinionId(f.actor().id())
                 .actingPlayerId(f.alice().id())
                 .blockingOrder(List.of(f.bob().id()))
@@ -387,34 +399,30 @@ class ActionViewTest {
 
     @Test
     void shouldEvaluateConditionalBleedRedirectViaDeflectionAndEnforceBlockRestrictions() {
-        GameActionDefinition condMod = GameActionDefinitionBuilder.create("cond_bleed_mod")
-                .modifier()
+        GameActionDefinitionBuilder condMod = GameActionDefinitionBuilder.create("cond_bleed_mod")
                 .cardId("990001")
-                .actionDelta(Attributes.BLEED_AMOUNT, 1, "+1 bleed")
-                .conditionalActionDelta(
-                        Attributes.BLEED_AMOUNT,
-                        1,
-                        "+1 bleed vs Ventrue controller",
-                        (game, action, effect) -> action.targetPlayerId()
-                                .map(pid -> CardRequirements.controlsMinionMatching(
-                                                CardRequirements.allOf(
-                                                        CardRequirements.isReady(),
-                                                        CardRequirements.hasClan("Ventrue")))
-                                        .test(game, game.getView(pid)))
-                                .orElse(false))
-                .build();
-        GameActionDefinition forbidTargetMod = GameActionDefinitionBuilder.create("forbid_mod")
-                .modifier()
+                .modifier(ActionEffectDefinition.modifier()
+                        .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed")
+                        .conditionalDelta(
+                                Attributes.BLEED_AMOUNT,
+                                1,
+                                "+1 bleed vs Ventrue controller",
+                                (game, action, effect) -> action.targetPlayerId()
+                                        .map(pid -> CardRequirements.controlsMinionMatching(
+                                                        CardRequirements.allOf(
+                                                                CardRequirements.isReady(),
+                                                                CardRequirements.hasClan("Ventrue")))
+                                                .test(game, game.getView(pid)))
+                                        .orElse(false)));
+        GameActionDefinitionBuilder forbidTargetMod = GameActionDefinitionBuilder.create("forbid_mod")
                 .cardId("990002")
-                .forbidsBlock((game, action, effect, minion) -> effect.optionalId(Attributes.TARGET_MINION)
-                        .map(minion.id()::equals)
-                        .orElse(false))
-                .build();
-        GameActionDefinition wakeBlockReaction = GameActionDefinitionBuilder.create("wake_block_react")
-                .reaction()
+                .modifier(ActionEffectDefinition.modifier()
+                        .forbidsBlock((game, action, effect, minion) -> effect.optionalId(Attributes.TARGET_MINION)
+                                .map(minion.id()::equals)
+                                .orElse(false)));
+        GameActionDefinitionBuilder wakeBlockReaction = GameActionDefinitionBuilder.create("wake_block_react")
                 .cardId("990003")
-                .requiresBlock()
-                .build();
+                .reaction(ActionEffectDefinition.reaction().requiresBlock());
 
         Fixture f = createTableFixture(List.of(condMod, forbidTargetMod, wakeBlockReaction));
         // Charles' minion has clan Ventrue via direct attribute; Bob's does not
@@ -422,7 +430,7 @@ class ActionViewTest {
         f.bobBlocker1().set(Attributes.CLAN, "Toreador");
 
         ActionView action = ActionView.builder(f.game())
-                .gameActionId("test_bleed")
+                .actionDefinitionId("test_bleed")
                 .actingMinionId(f.actor().id())
                 .actingPlayerId(f.alice().id())
                 .actionKind(ActionKind.BLEED)
@@ -440,7 +448,7 @@ class ActionViewTest {
         int idx0 = action.nextEffectSequence();
         ActionEffectView modView = ActionEffectView.builder(f.game())
                 .actionId(action.id())
-                .gameActionId("cond_bleed_mod")
+                .actionEffectDefinitionId("cond_bleed_mod")
                 .cardId("990001")
                 .effectKind(GameActionType.MODIFIER)
                 .subjectId(f.actor().id())
@@ -458,7 +466,7 @@ class ActionViewTest {
         int idx1 = action.nextEffectSequence();
         ActionEffectView reactBlockView = ActionEffectView.builder(f.game())
                 .actionId(action.id())
-                .gameActionId("wake_block_react")
+                .actionEffectDefinitionId("wake_block_react")
                 .cardId("990003")
                 .effectKind(GameActionType.REACTION)
                 .subjectId(f.bobBlocker1().id())
@@ -475,7 +483,7 @@ class ActionViewTest {
         int idx2 = action.nextEffectSequence();
         ActionEffectView forbidView = ActionEffectView.builder(f.game())
                 .actionId(action.id())
-                .gameActionId("forbid_mod")
+                .actionEffectDefinitionId("forbid_mod")
                 .cardId("990002")
                 .effectKind(GameActionType.MODIFIER)
                 .subjectId(f.actor().id())
@@ -535,7 +543,7 @@ class ActionViewTest {
 
         // Undirected hunt: ousting current blocking player Bob advances to Charles
         ActionView hunt = ActionView.builder(f.game())
-                .gameActionId("test_hunt")
+                .actionDefinitionId("test_hunt")
                 .actingMinionId(f.actor().id())
                 .actingPlayerId(f.alice().id())
                 .actionKind(ActionKind.HUNT)
@@ -557,7 +565,7 @@ class ActionViewTest {
 
         // Directed bleed targeting Charles fails if Charles is ousted mid-action
         ActionView bleed = ActionView.builder(f.game())
-                .gameActionId("test_bleed")
+                .actionDefinitionId("test_bleed")
                 .actingMinionId(f.actor().id())
                 .actingPlayerId(f.alice().id())
                 .actionKind(ActionKind.BLEED)
@@ -577,7 +585,7 @@ class ActionViewTest {
         // Undirected hunt in BLOCKS_DECLINED resolves SUCCESSFUL if the current defending player is ousted
         Fixture f2 = createTableFixture(List.of());
         ActionView declinedHunt = ActionView.builder(f2.game())
-                .gameActionId("test_hunt")
+                .actionDefinitionId("test_hunt")
                 .actingMinionId(f2.actor().id())
                 .actingPlayerId(f2.alice().id())
                 .actionKind(ActionKind.HUNT)

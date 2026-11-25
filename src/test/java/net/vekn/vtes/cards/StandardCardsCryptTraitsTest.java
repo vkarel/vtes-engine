@@ -172,7 +172,7 @@ class StandardCardsCryptTraitsTest {
                 Map.entry(adana, 3),
                 Map.entry(lucian, 4))) {
             ActionView bleed = ActionView.builder(game)
-                    .gameActionId(StandardGameActions.BLEED)
+                    .actionDefinitionId(StandardGameActions.BLEED)
                     .actingMinionId(entry.getKey().id())
                     .actingPlayerId(alice.id())
                     .actionKind(ActionKind.BLEED)
@@ -185,7 +185,7 @@ class StandardCardsCryptTraitsTest {
 
         // Stealth: Appius (+1) on 0-stealth action -> 1, on Hunt -> 2
         ActionView appiusBleed = ActionView.builder(game)
-                .gameActionId(StandardGameActions.BLEED)
+                .actionDefinitionId(StandardGameActions.BLEED)
                 .actingMinionId(appius.id())
                 .actingPlayerId(alice.id())
                 .actionKind(ActionKind.BLEED)
@@ -196,7 +196,7 @@ class StandardCardsCryptTraitsTest {
         assertThat(appiusBleed.stealth()).isEqualTo(1);
 
         ActionView appiusHunt = ActionView.builder(game)
-                .gameActionId(StandardGameActions.HUNT)
+                .actionDefinitionId(StandardGameActions.HUNT)
                 .actingMinionId(appius.id())
                 .actingPlayerId(alice.id())
                 .actionKind(ActionKind.HUNT)
@@ -207,7 +207,7 @@ class StandardCardsCryptTraitsTest {
 
         // Stealth: Bela (-1) on 0-stealth action -> 0 (floored), on Hunt (base 1 + (-1)) -> 0
         ActionView belaBleed = ActionView.builder(game)
-                .gameActionId(StandardGameActions.BLEED)
+                .actionDefinitionId(StandardGameActions.BLEED)
                 .actingMinionId(bela.id())
                 .actingPlayerId(alice.id())
                 .actionKind(ActionKind.BLEED)
@@ -218,7 +218,7 @@ class StandardCardsCryptTraitsTest {
         assertThat(belaBleed.stealth()).isZero();
 
         ActionView belaHunt = ActionView.builder(game)
-                .gameActionId(StandardGameActions.HUNT)
+                .actionDefinitionId(StandardGameActions.HUNT)
                 .actingMinionId(bela.id())
                 .actingPlayerId(alice.id())
                 .actionKind(ActionKind.HUNT)
@@ -229,7 +229,7 @@ class StandardCardsCryptTraitsTest {
 
         // Intercept: Anatole (+1) blocking -> 1; Muse (-1) blocking -> 0 (floored), +1 -> 0, +2 -> 1
         ActionView blockTestAction = ActionView.builder(game)
-                .gameActionId(StandardGameActions.BLEED)
+                .actionDefinitionId(StandardGameActions.BLEED)
                 .actingMinionId(adrianne.id())
                 .actingPlayerId(alice.id())
                 .actionKind(ActionKind.BLEED)

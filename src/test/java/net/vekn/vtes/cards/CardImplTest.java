@@ -3,10 +3,13 @@ package net.vekn.vtes.cards;
 import java.lang.reflect.Method;
 import java.util.Map;
 
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.views.Attributes;
@@ -206,6 +209,35 @@ class CardImplTest {
         assertThat(withInlineDefs.definedGameActions())
                 .extracting(GameActionDefinition::name)
                 .containsExactly("Inline Card", "Inline Card");
+        assertThat(withInlineDefs.definedActionDefinitions())
+                .extracting(ActionDefinition::id)
+                .containsExactly("900099");
+
+        Card composedCard = CardBuilder.create("900100")
+                .name("Composed Action Card")
+                .type("Action / Action Modifier")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder().bleed(1).directed(true)))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .limitedBleed()
+                                .delta(Attributes.BLEED_AMOUNT, 2, "+2 bleed")))
+                .build();
+
+        assertThat(composedCard.definedActionDefinitions())
+                .singleElement()
+                .satisfies(ad -> {
+                    assertThat(ad.id()).isEqualTo("900100");
+                    assertThat(ad.actionKind()).isEqualTo(ActionKind.BLEED);
+                    assertThat(ad.baseBleed()).isEqualTo(1);
+                });
+        assertThat(composedCard.definedActionEffectDefinitions())
+                .singleElement()
+                .satisfies(ed -> {
+                    assertThat(ed.id()).isEqualTo("900100_2");
+                    assertThat(ed.isLimitedBleed()).isTrue();
+                    assertThat(ed.attributeEffects()).hasSize(1);
+                });
     }
 
     @SuppressWarnings("unchecked")

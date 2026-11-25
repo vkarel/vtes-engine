@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.DisciplineLevel;
@@ -19,14 +21,16 @@ class CardImpl implements Card {
     private final List<String> gameActionIds;
     private final List<String> providedGameActionIds;
     private final List<GameActionDefinition> definedGameActions;
+    private final List<ActionDefinition> definedActionDefinitions;
+    private final List<ActionEffectDefinition> definedActionEffectDefinitions;
     private final List<AttributeEffect> attributeEffects;
 
     CardImpl(Map<String, String> attributes, List<String> gameActionIds) {
-        this(attributes, gameActionIds, List.of(), List.of(), List.of());
+        this(attributes, gameActionIds, List.of(), List.of(), List.of(), List.of(), List.of());
     }
 
     CardImpl(Map<String, String> attributes, List<String> gameActionIds, List<AttributeEffect> attributeEffects) {
-        this(attributes, gameActionIds, List.of(), attributeEffects, List.of());
+        this(attributes, gameActionIds, List.of(), attributeEffects, List.of(), List.of(), List.of());
     }
 
     CardImpl(
@@ -34,7 +38,7 @@ class CardImpl implements Card {
             List<String> gameActionIds,
             List<String> providedGameActionIds,
             List<AttributeEffect> attributeEffects) {
-        this(attributes, gameActionIds, providedGameActionIds, attributeEffects, List.of());
+        this(attributes, gameActionIds, providedGameActionIds, attributeEffects, List.of(), List.of(), List.of());
     }
 
     CardImpl(
@@ -43,16 +47,44 @@ class CardImpl implements Card {
             List<String> providedGameActionIds,
             List<AttributeEffect> attributeEffects,
             List<GameActionDefinition> definedGameActions) {
+        this(attributes, gameActionIds, providedGameActionIds, attributeEffects,
+                definedGameActions, List.of(), List.of());
+    }
+
+    CardImpl(
+            Map<String, String> attributes,
+            List<String> gameActionIds,
+            List<String> providedGameActionIds,
+            List<AttributeEffect> attributeEffects,
+            List<GameActionDefinition> definedGameActions,
+            List<ActionDefinition> definedActionDefinitions,
+            List<ActionEffectDefinition> definedActionEffectDefinitions) {
         this.attributes = Map.copyOf(attributes);
         this.gameActionIds = gameActionIds != null ? List.copyOf(gameActionIds) : List.of();
         this.providedGameActionIds = providedGameActionIds != null ? List.copyOf(providedGameActionIds) : List.of();
         this.attributeEffects = attributeEffects != null ? List.copyOf(attributeEffects) : List.of();
         this.definedGameActions = definedGameActions != null ? List.copyOf(definedGameActions) : List.of();
+        this.definedActionDefinitions = definedActionDefinitions != null
+                ? List.copyOf(definedActionDefinitions)
+                : List.of();
+        this.definedActionEffectDefinitions = definedActionEffectDefinitions != null
+                ? List.copyOf(definedActionEffectDefinitions)
+                : List.of();
     }
 
     @Override
     public List<GameActionDefinition> definedGameActions() {
         return definedGameActions;
+    }
+
+    @Override
+    public List<ActionDefinition> definedActionDefinitions() {
+        return definedActionDefinitions;
+    }
+
+    @Override
+    public List<ActionEffectDefinition> definedActionEffectDefinitions() {
+        return definedActionEffectDefinitions;
     }
 
     @Override

@@ -2,6 +2,8 @@ package net.vekn.vtes.cards;
 
 import java.util.List;
 
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.model.AttributeEffectProvider;
 import net.vekn.vtes.model.AttributeProvider;
@@ -130,6 +132,24 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
 
     @Override
     default List<AttributeEffect> attributeEffects() {
+        return List.of();
+    }
+
+    /**
+     * Returns any inline {@link ActionDefinition} instances declared directly by this card.
+     *
+     * @return unmodifiable list of card-defined action definitions
+     */
+    default List<ActionDefinition> definedActionDefinitions() {
+        return List.of();
+    }
+
+    /**
+     * Returns any inline {@link ActionEffectDefinition} instances declared directly by this card.
+     *
+     * @return unmodifiable list of card-defined action effect definitions
+     */
+    default List<ActionEffectDefinition> definedActionEffectDefinitions() {
         return List.of();
     }
 }

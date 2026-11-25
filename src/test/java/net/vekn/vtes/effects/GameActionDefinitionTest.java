@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
@@ -230,5 +231,78 @@ class GameActionDefinitionTest {
                 assertThatThrownBy(() -> GameActionDefinitionBuilder.create("invalid").drawRole(null))
                                 .isInstanceOf(NullPointerException.class)
                                 .hasMessage("DrawActionRole is null");
+        }
+
+        @Test
+        void shouldExposePurePlayLifecycleDefaults() {
+                GameActionDefinition bare = () -> "bare_action";
+
+                assertThat(bare.id()).isEqualTo("bare_action");
+                assertThat(bare.name()).isEqualTo("bare_action");
+                assertThat(bare.type()).isEqualTo(GameActionType.ACTION);
+                assertThat(bare.drawRole()).isEqualTo(DrawActionRole.NONE);
+                assertThat(bare.arguments()).isEmpty();
+                assertThat(bare.isAssignable(game, minion1)).isTrue();
+                assertThat(bare.isUsable(game, minion1)).isTrue();
+                assertThat(bare.cardId()).isEmpty();
+                bare.evaluate(game, actionView);
+        }
+
+        @Test
+        void shouldComposeActionAndActionEffectDefinitionsAndRejectMismatchedKinds() {
+                GameActionDefinitionBuilder actionBuilder = GameActionDefinitionBuilder.create("govern_play")
+                                .cardId("100845")
+                                .action(ActionDefinition.builder()
+                                                .bleed(2)
+                                                .baseStealth(1));
+                GameActionDefinition governPlay = actionBuilder.build();
+                assertThat(governPlay.type()).isEqualTo(GameActionType.ACTION);
+                assertThat(governPlay.cardId()).contains("100845");
+                assertThat(actionBuilder.definedActionDefinition()).hasValueSatisfying(def -> {
+                        assertThat(def.id()).isEqualTo("govern_play");
+                        assertThat(def.actionKind()).isEqualTo(ActionKind.BLEED);
+                        assertThat(def.baseBleed()).isEqualTo(2);
+                        assertThat(def.baseStealth()).isEqualTo(1);
+                });
+                assertThat(actionBuilder.definedActionEffectDefinition()).isEmpty();
+
+                ActionDefinition explicitActionDef = ActionDefinition.builder("explicit_hunt").hunt().build();
+                GameActionDefinitionBuilder explicitActionBuilder = GameActionDefinitionBuilder.create("hunt_play")
+                                .action(explicitActionDef);
+                explicitActionBuilder.build();
+                assertThat(explicitActionBuilder.definedActionDefinition()).containsSame(explicitActionDef);
+
+                GameActionDefinitionBuilder modBuilder = GameActionDefinitionBuilder.create("cond_play")
+                                .cardId("100401")
+                                .modifier(ActionEffectDefinition.modifier()
+                                                .limitedBleed()
+                                                .delta(Attributes.BLEED_AMOUNT, 2, "+2 bleed"));
+                assertThat(modBuilder.build().type()).isEqualTo(GameActionType.MODIFIER);
+                assertThat(modBuilder.definedActionDefinition()).isEmpty();
+                assertThat(modBuilder.definedActionEffectDefinition()).hasValueSatisfying(def -> {
+                        assertThat(def.id()).isEqualTo("cond_play");
+                        assertThat(def.effectKind()).isEqualTo(GameActionType.MODIFIER);
+                        assertThat(def.isLimitedBleed()).isTrue();
+                });
+
+                ActionEffectDefinition modDef = ActionEffectDefinition.modifier("mod_eff").build();
+                ActionEffectDefinition reactDef = ActionEffectDefinition.reaction("react_eff").build();
+                GameActionDefinitionBuilder reactBuilder = GameActionDefinitionBuilder.create("wake_play")
+                                .reaction(reactDef);
+                assertThat(reactBuilder.build().type()).isEqualTo(GameActionType.REACTION);
+                assertThat(reactBuilder.definedActionEffectDefinition()).containsSame(reactDef);
+
+                assertThatThrownBy(() -> GameActionDefinitionBuilder.create("bad_mod").modifier(reactDef))
+                                .isInstanceOf(IllegalArgumentException.class)
+                                .hasMessageContaining("Expected MODIFIER ActionEffectDefinition");
+                assertThatThrownBy(() -> GameActionDefinitionBuilder.create("bad_react").reaction(modDef))
+                                .isInstanceOf(IllegalArgumentException.class)
+                                .hasMessageContaining("Expected REACTION ActionEffectDefinition");
+                assertThatThrownBy(() -> GameActionDefinitionBuilder.create("bad_switch")
+                                .modifier(modDef)
+                                .reaction()
+                                .build())
+                                .isInstanceOf(IllegalStateException.class)
+                                .hasMessageContaining("Expected REACTION ActionEffectDefinition");
         }
 }
