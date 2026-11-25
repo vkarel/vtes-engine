@@ -85,9 +85,9 @@ public interface ActionDefinition {
         if (game == null || action == null) {
             return false;
         }
-        Optional<UUID> actingPlayerId = action.actingPlayerId();
+        UUID actingPlayerId = action.actingPlayerId();
         Optional<UUID> targetPlayer = action.targetPlayerId();
-        if (targetPlayer.isPresent() && !targetPlayer.equals(actingPlayerId)) {
+        if (targetPlayer.isPresent() && !targetPlayer.get().equals(actingPlayerId)) {
             return true;
         }
         for (String targetKey : List.of(Attributes.TARGET_MINION, Attributes.TARGET_CARD, Attributes.TARGET)) {
@@ -97,7 +97,7 @@ public interface ActionDefinition {
                         .filter(v -> targetId.get().equals(v.id()))
                         .findFirst()
                         .flatMap(v -> v.optionalId(Attributes.CONTROLLER));
-                if (targetController.isPresent() && !targetController.equals(actingPlayerId)) {
+                if (targetController.isPresent() && !targetController.get().equals(actingPlayerId)) {
                     return true;
                 }
             }

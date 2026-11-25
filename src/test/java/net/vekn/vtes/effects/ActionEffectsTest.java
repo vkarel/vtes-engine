@@ -87,6 +87,7 @@ class ActionEffectsTest {
                 .type(EntityType.ACTION)
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.BLEED)
                 .attribute(Attributes.TARGET_PLAYER, p3.id())
                 .build();
 
@@ -210,6 +211,7 @@ class ActionEffectsTest {
                 .type(EntityType.ACTION)
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.BLEED)
                 .attribute(Attributes.BLOCK_ATTEMPT, 1)
                 .attribute(Attributes.BLOCKING_MINION, blocker1E.id())
                 .build();
@@ -358,6 +360,7 @@ class ActionEffectsTest {
         game.reconcile();
 
         ActionView actionView = ActionView.builder(game)
+                .actionDefinitionId(StandardGameActions.BLEED)
                 .actingMinionId(actorE.id())
                 .actingPlayerId(p1.id())
                 .actionKind(ActionKind.BLEED)
@@ -370,21 +373,6 @@ class ActionEffectsTest {
         actionView.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
         actionView.set(Attributes.IMPULSE_PLAYER, p1.id());
         game.view().setWindow(GameWindow.ACTION_DECLARATION);
-
-        // Blank-definition ActionEffectView never invokes definition() and returns isLimitedBleed() == false
-        Entity blankEffectE = Entity.builder()
-                .type(EntityType.ACTION_EFFECT)
-                .attribute(Attributes.OWNER, gameId)
-                .attribute(Attributes.CONTROLLER, gameId)
-                .attribute(Attributes.ATTACHED_TO, actionView.id())
-                .attribute(Attributes.ACTION_EFFECT_DEFINITION_ID, "  ")
-                .build();
-        game.registerEntity(blankEffectE);
-        actionView.reconcile();
-        assertThat(game.getView(blankEffectE.id(), ActionEffectView.class).isLimitedBleed()).isFalse();
-        assertThat(actionView.hasPlayedLimitedBleedModifier()).isFalse();
-        assertThat(CardRequirements.notPlayedLimitedBleedModifier().test(game, game.getView(actorE.id()))).isTrue();
-        game.removeEntity(blankEffectE.id());
 
         View actor = game.getView(actorE.id());
         assertThat(condMod.isUsable(game, actor)).isTrue();

@@ -116,10 +116,18 @@ class ActionEffectDefinitionTest {
         Entity blocker1E = EntityUtils.card("200002", Region.READY, p2.id());
         Entity blocker2E = EntityUtils.card("200003", Region.READY, p2.id());
 
+        ActionEffectDefinition modDef = ActionEffectDefinition.modifier("acheron")
+                .delta(Attributes.INTERCEPT, -1, "-1 intercept")
+                .build();
+        ActionEffectDefinition reactDef = ActionEffectDefinition.reaction("enhanced_senses")
+                .delta(Attributes.INTERCEPT, 1, "+1 intercept")
+                .build();
+
         Entity actionE = Entity.builder()
                 .type(EntityType.ACTION)
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.BLEED)
                 .attribute(Attributes.ACTING_MINION, actorE.id())
                 .attribute(Attributes.ACTING_PLAYER, p1.id())
                 .attribute(Attributes.BLOCK_ATTEMPT, 1)
@@ -129,6 +137,8 @@ class ActionEffectDefinitionTest {
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
                 .attribute(Attributes.ATTACHED_TO, actionE.id())
+                .attribute(Attributes.ACTION_EFFECT_DEFINITION_ID, "acheron")
+                .attribute(Attributes.EFFECT_KIND, GameActionType.MODIFIER)
                 .attribute(Attributes.SUBJECT, actorE.id())
                 .build();
         Entity reactEffectE = Entity.builder()
@@ -136,6 +146,8 @@ class ActionEffectDefinitionTest {
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
                 .attribute(Attributes.ATTACHED_TO, actionE.id())
+                .attribute(Attributes.ACTION_EFFECT_DEFINITION_ID, "enhanced_senses")
+                .attribute(Attributes.EFFECT_KIND, GameActionType.REACTION)
                 .attribute(Attributes.SUBJECT, blocker1E.id())
                 .attribute(Attributes.BLOCK_ATTEMPT, 1)
                 .build();
@@ -143,6 +155,7 @@ class ActionEffectDefinitionTest {
         Environment env = Environment.builder()
                 .cards(StandardCards.create())
                 .views(Views.instance())
+                .actionEffectDefinitions(new ActionEffectDefinitionsRepository(List.of(modDef, reactDef)))
                 .build();
         Game game = new Game.Builder()
                 .environment(env)
@@ -161,13 +174,6 @@ class ActionEffectDefinitionTest {
         ActionView action = game.getView(actionE.id(), ActionView.class);
         ActionEffectView modEffect = game.getView(modEffectE.id(), ActionEffectView.class);
         ActionEffectView reactEffect = game.getView(reactEffectE.id(), ActionEffectView.class);
-
-        ActionEffectDefinition modDef = ActionEffectDefinition.modifier("acheron")
-                .delta(Attributes.INTERCEPT, -1, "-1 intercept")
-                .build();
-        ActionEffectDefinition reactDef = ActionEffectDefinition.reaction("enhanced_senses")
-                .delta(Attributes.INTERCEPT, 1, "+1 intercept")
-                .build();
 
         AttributeEffect modIntercept = modDef.attributeEffects().getFirst();
         AttributeEffect reactIntercept = reactDef.attributeEffects().getFirst();

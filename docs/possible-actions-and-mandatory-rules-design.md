@@ -262,23 +262,23 @@ Extend `ChooseGameAction` with an optional `UUID providerId` field stored in `At
 
 ## 3. Required Fixes to Existing `View`, `StandardGameActions` & `StandardCards*`
 
-1. **Allow `PlayerView` to Receive `providedGameActions` ([View.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/View.java#L765-L798))**:
+1. **Allow `PlayerView` to Receive `providedGameActions` ([View.java](../src/main/java/net/vekn/vtes/views/View.java#L765-L798))**:
    - Replace `target.isInPlay() && !target.isContested()` in `assignProvidedGameActions()` and `receiveProvidedGameActions()` with `canReceiveProvidedGameActions()` returning `(isInPlay() && !isContested()) || (type() == EntityType.PLAYER && !isOusted())` so cards in play can grant actions to players *(paired with `GameView.oustPlayer` `OUSTED` tracking & `PlayerView.myCardsInRegion` entity-type expansion in [cleanup-and-refactoring-plan.md](cleanup-and-refactoring-plan.md))*.
 2. **Intrinsic Actions Hook on `View` (`intrinsicGameActionIds()`)**:
    - Allow `PlayerView` (which has no `Card`) to contribute game-granted player actions in `assignSelfGameActions()` under `providerId = id()`.
-3. **Active-Player Guard, NRA Exceptions & Conditional Mandatory `HUNT` ([StandardGameActions.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/effects/StandardGameActions.java#L89-L91))**:
+3. **Active-Player Guard, NRA Exceptions & Conditional Mandatory `HUNT` ([StandardGameActions.java](../src/main/java/net/vekn/vtes/effects/StandardGameActions.java#L89-L91))**:
    - Add `isActivePlayer()` to `READY_MINION_ACTION` (`BLEED`, `HUNT`, `RESCUE`, `DIABLERIE`) and `INFLUENCE_TO` / `INFLUENCE_FROM` / `INFLUENCE_OUT` so a non-active player's 0-blood vampire never reports usable or mandatory actions on another player's turn.
    - Mark `hunt()` and `rescue()` explicitly with `.unlimited()` (overriding default NRA for `GameActionType.ACTION`).
    - Update `hunt()` with `.mandatory((game, subject) -> subject.optionalInteger(Attributes.BLOOD, 0) <= 0)`.
 4. **Card-Specific Usage Limit Overrides in `StandardCards*`**:
    - **Bleed Action Cards**:
-     - *Govern the Unaligned* (`100845`, [StandardCardsActions.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsActions.java#L2159)): inferior `[dom]` bleed mode calls `.bleedAction()` (holding both `nraCard()` and `nraBleed()`), while superior `[DOM]` non-bleed mode keeps only default `nraCard()`.
-     - *Legal Manipulations* (`101089`, [StandardCardsActions.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsActions.java#L2751)): both `[pre]` and `[PRE]` modes provide bleed actions and call `.bleedAction()`.
-   - *Judgment: Camarilla Segregation* (`101028`, [StandardCardsActions.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsActions.java#L2592)): `.providedGameAction(...)` with `.use()`, `.mandatory()`, `.oncePerPhasePerProvider()`.
-   - *Powerbase: Montreal* (`101439`, [StandardCardsMasters.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsMasters.java#L3185)): steal ability declared with `.providedGameAction(...)` inheriting `UsageLimit.nraProvidedAction()`.
-   - *Immortal Grapple* (`100959`, [StandardCardsCombat.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsCombat.java#L2344)): `.oncePerCombatRoundGlobal()`.
-   - *Giant's Blood* (`100824`, [StandardCardsMasters.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsMasters.java#L1689)): `.oncePerGameGlobal()`.
-   - *Open War* (`101324`, [StandardCardsActions.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsActions.java#L3356)): `.oncePerGameGlobal()` (alongside NRA).
+     - *Govern the Unaligned* (`100845`, [StandardCardsActions.java](../src/main/java/net/vekn/vtes/cards/StandardCardsActions.java#L2159)): inferior `[dom]` bleed mode calls `.bleedAction()` (holding both `nraCard()` and `nraBleed()`), while superior `[DOM]` non-bleed mode keeps only default `nraCard()`.
+     - *Legal Manipulations* (`101089`, [StandardCardsActions.java](../src/main/java/net/vekn/vtes/cards/StandardCardsActions.java#L2751)): both `[pre]` and `[PRE]` modes provide bleed actions and call `.bleedAction()`.
+   - *Judgment: Camarilla Segregation* (`101028`, [StandardCardsActions.java](../src/main/java/net/vekn/vtes/cards/StandardCardsActions.java#L2592)): `.providedGameAction(...)` with `.use()`, `.mandatory()`, `.oncePerPhasePerProvider()`.
+   - *Powerbase: Montreal* (`101439`, [StandardCardsMasters.java](../src/main/java/net/vekn/vtes/cards/StandardCardsMasters.java#L3185)): steal ability declared with `.providedGameAction(...)` inheriting `UsageLimit.nraProvidedAction()`.
+   - *Immortal Grapple* (`100959`, [StandardCardsCombat.java](../src/main/java/net/vekn/vtes/cards/StandardCardsCombat.java#L2344)): `.oncePerCombatRoundGlobal()`.
+   - *Giant's Blood* (`100824`, [StandardCardsMasters.java](../src/main/java/net/vekn/vtes/cards/StandardCardsMasters.java#L1689)): `.oncePerGameGlobal()`.
+   - *Open War* (`101324`, [StandardCardsActions.java](../src/main/java/net/vekn/vtes/cards/StandardCardsActions.java#L3356)): `.oncePerGameGlobal()` (alongside NRA).
 5. **Hand-Card Play Validation & `Region.AS_IS_PLAYED` Transition (`GameView.newGameAction` & `GameActionView.initGameAction`)**:
    - Enforce `controllerId.equals(cardView.controllerId())` for both `subjectView` and `providerView` when either is a `CARD` in `Region.HAND`.
    - Move whichever view (`subject()` for Master/Event, or `provider()` for Minion card with `subject = minion`) is a `CARD` in `Region.HAND` to `Region.AS_IS_PLAYED` during `initGameAction()`.
@@ -423,7 +423,7 @@ Setup: Active player P1 has ready unlocked Vamp A (`blood = 0`) and Vamp B (`blo
 
 ## 7. Phased Implementation Plan
 
-Following [AGENTS.md](file:///home/karel/vtes-projects/vtes-engine/AGENTS.md) (`<= 10` files per batch, full Javadoc, unit tests for all methods):
+Following [AGENTS.md](../AGENTS.md) (`<= 10` files per batch, full Javadoc, unit tests for all methods):
 
 1. **Batch 1 — Core Contracts & Usage-Limit Model (≤ 10 files)**
    - `UsageScope`, `UsageSubjectScope`, `UsageIdentity`, `UsageLimit` (`targetKey`, `nraSharedAction`, `nraBleed`), `PossibleGameAction`, `GameActionMap.GameActionEntry` + `entries()`, `GameActionDefinition` (`isUsable` with provider, `isMandatory`, `usageLimits`), `GameActionDefinitionBuilder` (automatic defaults by `GameActionType`, `.mandatory(...)`, `.usageLimit(...)`, `.bleedAction()`, shorthands), `Attributes` (`PROVIDER` + 6 `*_USED_ACTIONS` keys), plus unit tests.

@@ -965,7 +965,7 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> isActingMinion() {
         return (game, subject) -> game != null && subject != null && game.view().currentAction()
-                .flatMap(ActionView::actingMinionId)
+                .map(ActionView::actingMinionId)
                 .map(subject.id()::equals)
                 .orElse(false);
     }
@@ -1164,13 +1164,13 @@ public final class CardRequirements {
             if (action == null) {
                 return false;
             }
-            Optional<UUID> actingPlayerId = action.actingPlayerId();
+            UUID actingPlayerId = action.actingPlayerId();
             Optional<UUID> targetPlayerId = action.targetPlayerId();
             return game.views()
                     .filter(PlayerView.class::isInstance)
                     .map(PlayerView.class::cast)
                     .anyMatch(p -> !p.isOusted()
-                            && !Optional.of(p.id()).equals(actingPlayerId)
+                            && !p.id().equals(actingPlayerId)
                             && !Optional.of(p.id()).equals(targetPlayerId));
         };
     }
@@ -1201,7 +1201,7 @@ public final class CardRequirements {
                 return false;
             }
             UUID predatorId = controllerOpt.get().optionalId(Attributes.PREDATOR).orElse(null);
-            if (predatorId == null || !Optional.of(predatorId).equals(action.actingPlayerId())) {
+            if (predatorId == null || !predatorId.equals(action.actingPlayerId())) {
                 return false;
             }
             Optional<PlayerView> predatorOpt = game.views()

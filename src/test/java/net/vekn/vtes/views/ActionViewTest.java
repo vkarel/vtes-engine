@@ -91,6 +91,7 @@ class ActionViewTest {
         cardMap.put("990001", CardBuilder.create("990001").name("Conditional Mod").type("Action Modifier").build());
         cardMap.put("990002", CardBuilder.create("990002").name("Forbid Mod").type("Action Modifier").build());
         cardMap.put("990003", CardBuilder.create("990003").name("Wake Block").type("Reaction").build());
+        cardMap.put("990004", CardBuilder.create("990004").name("Second Tradition Test").type("Reaction").build());
         Cards cards = new CardsRepository(cardMap);
 
         Environment env = Environment.builder()
@@ -177,9 +178,9 @@ class ActionViewTest {
         assertThat(bleed.optionalCardId()).contains("990845");
         assertThat(bleed.sourceCardId()).contains(governCardE.id());
         assertThat(bleed.sourceCard()).contains(f.game().getView(governCardE.id()));
-        assertThat(bleed.actingMinionId()).contains(f.actor().id());
+        assertThat(bleed.actingMinionId()).isEqualTo(f.actor().id());
         assertThat(bleed.actingMinion()).contains(f.actor());
-        assertThat(bleed.actingPlayerId()).contains(f.alice().id());
+        assertThat(bleed.actingPlayerId()).isEqualTo(f.alice().id());
         assertThat(bleed.actingPlayer()).contains(f.alice());
         assertThat(bleed.targetPlayerId()).contains(f.bob().id());
         assertThat(bleed.targetPlayer()).contains(f.bob());
@@ -254,8 +255,45 @@ class ActionViewTest {
         assertThatThrownBy(() -> ActionView.createFrom(f.game(), missingActorGaView, noLockDef))
                 .isInstanceOf(EngineInvalidArgumentException.class);
         assertThatThrownBy(() -> ActionView.builder().build()).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> ActionView.builder(f.game()).build())
+                .isInstanceOf(EngineNoSuchElementException.class);
+        assertThatThrownBy(() -> ActionView.builder(f.game()).actionDefinitionId("  ").build())
+                .isInstanceOf(EngineNoSuchElementException.class);
         assertThatThrownBy(() -> ActionView.builder(f.game()).actionDefinitionId("missing_def").build())
                 .isInstanceOf(EngineNoSuchElementException.class);
+        assertThatThrownBy(() -> ActionView.builder(f.game()).actionDefinitionId("test_bleed").build())
+                .isInstanceOf(EngineNoSuchElementException.class)
+                .hasMessageContaining("Acting minion ID is missing");
+        assertThatThrownBy(() -> ActionView.builder(f.game())
+                .actionDefinitionId("test_bleed")
+                .actingMinionId(f.actor().id())
+                .build())
+                .isInstanceOf(EngineNoSuchElementException.class)
+                .hasMessageContaining("Acting player ID is missing");
+
+        Entity rawMissingDef = Entity.builder()
+                .type(EntityType.ACTION)
+                .attribute(Attributes.OWNER, f.game().id())
+                .attribute(Attributes.CONTROLLER, f.game().id())
+                .build();
+        Entity rawBlankDef = Entity.builder()
+                .type(EntityType.ACTION)
+                .attribute(Attributes.OWNER, f.game().id())
+                .attribute(Attributes.CONTROLLER, f.game().id())
+                .attribute(Attributes.ACTION_DEFINITION_ID, "  ")
+                .build();
+        f.game().registerEntity(rawMissingDef);
+        f.game().registerEntity(rawBlankDef);
+        ActionView missingDefView = f.game().getView(rawMissingDef.id(), ActionView.class);
+        ActionView blankDefView = f.game().getView(rawBlankDef.id(), ActionView.class);
+        assertThatThrownBy(missingDefView::reconcile).isInstanceOf(EngineNoSuchElementException.class);
+        assertThatThrownBy(missingDefView::definition).isInstanceOf(EngineNoSuchElementException.class);
+        assertThatThrownBy(missingDefView::actingMinionId).isInstanceOf(EngineNoSuchElementException.class);
+        assertThatThrownBy(missingDefView::actingPlayerId).isInstanceOf(EngineNoSuchElementException.class);
+        assertThatThrownBy(blankDefView::reconcile).isInstanceOf(EngineNoSuchElementException.class);
+        assertThatThrownBy(blankDefView::definition).isInstanceOf(EngineNoSuchElementException.class);
+        f.game().removeEntity(rawMissingDef.id());
+        f.game().removeEntity(rawBlankDef.id());
     }
 
     @Test
@@ -318,14 +356,17 @@ class ActionViewTest {
         assertThatThrownBy(() -> action.declareBlocked(f.alice().id()))
                 .isInstanceOf(EngineInvalidArgumentException.class);
 
-        // 2 consecutive passes in BLOCK_ATTEMPT when stealth > intercept -> block fails, B1 recorded in ATTEMPTED_BLOCKERS
+        // 2 consecutive passes in BLOCK_ATTEMPT when stealth > intercept -> block fails, B1 recorded in ATTEMPTED_BLOCKERS, impulse returns to acting player (Alice)
         action.passImpulse(f.alice().id());
         assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
         assertThat(action.blockingMinionId()).isEmpty();
         assertThat(action.hasAttemptedBlock(f.bobBlocker1().id())).isTrue();
+        assertThat(action.impulsePlayerId()).contains(f.alice().id());
+
+        action.passImpulse(f.alice().id());
         assertThat(action.impulsePlayerId()).contains(f.bob().id());
 
-        // B1 cannot block again in this target cycle; B2 declares block
+        // B1 cannot block again in this action; B2 declares block
         assertThatThrownBy(() -> action.declareBlock(f.bob().id(), f.bobBlocker1().id()))
                 .isInstanceOf(EngineInvalidArgumentException.class);
         f.bobBlocker2().set(Attributes.INTERCEPT, 2); // intercept 2 >= stealth 1
@@ -338,16 +379,17 @@ class ActionViewTest {
         action.passImpulse(f.alice().id()); // now Bob holds impulse
         assertThatThrownBy(() -> action.declareBlocked(f.alice().id()))
                 .isInstanceOf(EngineInvalidArgumentException.class);
-        // Bob ceases block -> back to SELECT_BLOCKERS with Bob holding impulse
+        // Bob ceases block -> back to SELECT_BLOCKERS with acting player (Alice) holding impulse
         action.ceaseBlock(f.bob().id());
         assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
         assertThat(action.hasAttemptedBlock(f.bobBlocker2().id())).isTrue();
-        assertThat(action.impulsePlayerId()).contains(f.bob().id());
+        assertThat(action.impulsePlayerId()).contains(f.alice().id());
 
-        // Re-test declareBlocked path with Charles
+        // Alice passes impulse -> Bob declines blocks -> ATTEMPTED_BLOCKERS preserved for Charles
+        action.passImpulse(f.alice().id());
         action.declineBlocks(f.bob().id());
         assertThat(action.currentBlockingPlayerId()).contains(f.charles().id());
-        assertThat(action.attemptedBlockerIds()).isEmpty();
+        assertThat(action.attemptedBlockerIds()).containsExactly(f.bobBlocker1().id(), f.bobBlocker2().id());
         action.passImpulse(f.alice().id());
         action.declareBlock(f.charles().id(), f.charlesBlocker().id());
         f.charlesBlocker().set(Attributes.INTERCEPT, 1);
@@ -514,12 +556,24 @@ class ActionViewTest {
         assertThat(action.argument(Attributes.TARGET)).contains(f.charles().id().toString());
         assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
         assertThat(action.blockingMinionId()).isEmpty();
-        assertThat(action.attemptedBlockerIds()).isEmpty();
+        // B1 attempted blocking earlier -> ATTEMPTED_BLOCKERS is preserved across redirects
+        assertThat(action.attemptedBlockerIds()).containsExactly(f.bobBlocker1().id());
         assertThat(action.blockingOrder()).containsExactly(f.charles().id());
         assertThat(action.currentBlockingPlayerId()).contains(f.charles().id());
         assertThat(action.impulsePlayerId()).contains(f.alice().id());
         // Conditional modifier automatically re-evaluated against Charles (+1 Ventrue = 3 bleed)
         assertThat(action.bleedAmount()).isEqualTo(3);
+
+        // Redirecting back to Bob still prevents B1 from attempting to block a second time in the same action
+        action.changeTargetPlayer(f.bob().id());
+        assertThat(action.attemptedBlockerIds()).containsExactly(f.bobBlocker1().id());
+        assertThat(action.hasAttemptedBlock(f.bobBlocker1().id())).isTrue();
+        action.passImpulse(f.alice().id());
+        assertThatThrownBy(() -> action.declareBlock(f.bob().id(), f.bobBlocker1().id()))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("cannot declare block");
+        action.changeTargetPlayer(f.charles().id());
+        assertThat(action.attemptedBlockerIds()).containsExactly(f.bobBlocker1().id());
 
         // JSON serialization round-trip preserves exact attributes, order, and re-evaluates identically
         Map<String, String> originalActionAttrs = Map.copyOf(f.game().getEntity(action.id()).attributes());
@@ -601,5 +655,66 @@ class ActionViewTest {
         assertThat(declinedHunt.state()).isEqualTo(ActionState.RESOLVING);
         assertThat(declinedHunt.outcome()).contains(ActionOutcome.SUCCESSFUL);
         assertThat(declinedHunt.currentBlockingPlayerId()).isEmpty();
+    }
+
+    @Test
+    void shouldUnlockDeclareBlockAndScopeInterceptForRequiresBlockReaction() {
+        GameActionDefinitionBuilder secondTradition = GameActionDefinitionBuilder.create("second_tradition_test")
+                .cardId("990004")
+                .reaction(ActionEffectDefinition.reaction()
+                        .delta(Attributes.INTERCEPT, 2, "+2 intercept from Second Tradition")
+                        .requiresBlock()
+                        .onAttach((game, action, effect) -> effect.subject()
+                                .ifPresent(subject -> subject.set(Attributes.LOCKED, false))));
+
+        Fixture f = createTableFixture(List.of(secondTradition));
+        f.bobBlocker1().set(Attributes.LOCKED, true);
+
+        ActionView bleed = ActionView.builder(f.game())
+                .actionDefinitionId("test_bleed")
+                .actingMinionId(f.actor().id())
+                .actingPlayerId(f.alice().id())
+                .actionKind(ActionKind.BLEED)
+                .directed(true)
+                .baseStealth(1)
+                .blockingOrder(List.of(f.bob().id()))
+                .argument(Attributes.TARGET_PLAYER, f.bob().id())
+                .build();
+        f.game().view().set(Attributes.CURRENT_ACTION, bleed.id());
+        bleed.set(Attributes.CURRENT_BLOCKING_PLAYER, f.bob().id());
+        bleed.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+        bleed.set(Attributes.IMPULSE_PLAYER, f.bob().id());
+
+        ActionEffectView reactionEffect = ActionEffectView.builder(f.game())
+                .actionId(bleed.id())
+                .actionEffectDefinitionId("second_tradition_test")
+                .cardId("990004")
+                .effectKind(GameActionType.REACTION)
+                .subjectId(f.bobBlocker1().id())
+                .effectPlayerId(f.bob().id())
+                .blockAttempt(bleed.blockAttempt())
+                .index(bleed.nextEffectSequence())
+                .build();
+        bleed.onEffectAttached(reactionEffect);
+
+        // onAttach unlocked B1 before declareBlockFromReaction, and effect's BLOCK_ATTEMPT matches attempt 1
+        assertThat(f.bobBlocker1().optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        assertThat(bleed.state()).isEqualTo(ActionState.BLOCK_ATTEMPT);
+        assertThat(bleed.blockingMinionId()).contains(f.bobBlocker1().id());
+        assertThat(bleed.blockAttempt()).isEqualTo(1);
+        assertThat(reactionEffect.blockAttempt()).isEqualTo(1);
+        assertThat(bleed.intercept()).isEqualTo(2);
+        // Initial impulse reflects +2 intercept >= 1 stealth -> acting player (Alice) receives impulse
+        assertThat(bleed.impulsePlayerId()).contains(f.alice().id());
+
+        // If block ceases and B2 blocks on attempt 2, reactionEffect intercept does NOT leak
+        bleed.passImpulse(f.alice().id());
+        bleed.ceaseBlock(f.bob().id());
+        assertThat(bleed.impulsePlayerId()).contains(f.alice().id());
+        bleed.passImpulse(f.alice().id());
+        bleed.declareBlock(f.bob().id(), f.bobBlocker2().id());
+        assertThat(bleed.blockAttempt()).isEqualTo(2);
+        assertThat(bleed.intercept()).isZero();
+        assertThat(bleed.impulsePlayerId()).contains(f.bob().id());
     }
 }

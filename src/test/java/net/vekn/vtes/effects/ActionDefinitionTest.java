@@ -100,6 +100,7 @@ class ActionDefinitionTest {
                 .type(EntityType.ACTION)
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.RESCUE)
                 .attribute(Attributes.ACTING_PLAYER, p1.id())
                 .attribute(Attributes.TARGET_PLAYER, p1.id())
                 .attribute(Attributes.TARGET_MINION, vampP1.id())
@@ -108,6 +109,7 @@ class ActionDefinitionTest {
                 .type(EntityType.ACTION)
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.RESCUE)
                 .attribute(Attributes.ACTING_PLAYER, p1.id())
                 .attribute(Attributes.TARGET_PLAYER, p2.id())
                 .build();
@@ -115,6 +117,7 @@ class ActionDefinitionTest {
                 .type(EntityType.ACTION)
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.RESCUE)
                 .attribute(Attributes.ACTING_PLAYER, p1.id())
                 .attribute(Attributes.TARGET_MINION, vampP2.id())
                 .build();
@@ -122,6 +125,7 @@ class ActionDefinitionTest {
                 .type(EntityType.ACTION)
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.RESCUE)
                 .attribute(Attributes.ACTING_PLAYER, p1.id())
                 .attribute(Attributes.TARGET_CARD, vampP2.id())
                 .build();
@@ -129,6 +133,7 @@ class ActionDefinitionTest {
                 .type(EntityType.ACTION)
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.RESCUE)
                 .attribute(Attributes.ACTING_PLAYER, p1.id())
                 .attribute(Attributes.TARGET, UUID.randomUUID())
                 .build();

@@ -602,16 +602,19 @@ class GameActionViewTest {
                 // Action B cancels parent
                 actionB.cancelParent();
 
-                // Process finalize event for action B -> auto-closes cancelled action A and queues its finalize event
+                // Process finalize event for action B -> auto-closes cancelled action A and queues CheckGameStateEvent ahead of A's finalize event
                 game.handleEvent();
 
                 assertThatThrownBy(() -> game.getView(actionB.id(), GameActionView.class))
                                 .isInstanceOf(EngineNoSuchElementException.class);
                 assertThat(gameView.currentGameAction()).contains(actionA);
                 assertThat(actionA.state()).isEqualTo(GameActionState.CANCELLED);
-                assertThat(game.queue().size()).isEqualTo(1);
+                assertThat(game.queue().toList()).containsExactly(
+                                Events.checkGameState(),
+                                Events.gameActionFinalize(actionA.id()));
 
-                // Process auto-queued finalize event for cancelled action A
+                // Process CheckGameStateEvent and auto-queued finalize event for cancelled action A
+                game.handleEvent();
                 game.handleEvent();
 
                 assertThat(gameView.currentGameAction()).isEmpty();
@@ -660,8 +663,9 @@ class GameActionViewTest {
                 customGame.queue().push(event);
                 assertThat(customGame.queue().size()).isEqualTo(1);
                 customGame.handleEvent();
-                assertThat(customGame.queue().peek()).isEqualTo(Events.drawToHandsize(player1.id()));
+                assertThat(customGame.queue().peek()).isEqualTo(Events.checkGameState());
                 assertThat(customGame.queue().toList()).containsExactlyInAnyOrder(
+                                Events.checkGameState(),
                                 Events.drawToHandsize(player1.id()),
                                 Events.drawToHandsize(player2.id()),
                                 Events.drawToHandsize(player3.id()));

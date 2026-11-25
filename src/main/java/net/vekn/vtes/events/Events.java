@@ -13,6 +13,16 @@ public class Events {
     }
 
     /**
+     * Creates a new internal event requesting asynchronous state-based checks
+     * (player ousting and active minion action participant validation).
+     *
+     * @return a new {@link CheckGameStateEvent}
+     */
+    public static CheckGameStateEvent checkGameState() {
+        return new CheckGameStateEvent();
+    }
+
+    /**
      * Creates a new event requesting a player to draw cards up to their hand size.
      *
      * @param playerId the UUID of the player

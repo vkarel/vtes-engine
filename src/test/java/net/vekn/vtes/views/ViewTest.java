@@ -62,6 +62,7 @@ class ViewTest {
                                 .type(EntityType.ACTION)
                                 .attribute(Attributes.OWNER, gameEntity.id().toString())
                                 .attribute(Attributes.CONTROLLER, gameEntity.id().toString())
+                                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.BLEED)
                                 .build();
 
                 cardEntity = EntityUtils.card("100001", Region.READY, playerEntity1.id());

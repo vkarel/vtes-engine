@@ -274,16 +274,16 @@ class StandardGameActionsTest {
         game.handleEvent();
         assertThat(actionView.state()).isEqualTo(GameActionState.READY);
 
-        // Process GameActionFinalizeEvent -> discards c1 and immediately pushes DrawToHandSizeEvent
+        // Process GameActionFinalizeEvent -> discards c1, queues CheckGameStateEvent ahead of DrawToHandSizeEvent
         game.handleEvent();
         assertThat(c1.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(player.ashHeap()).containsExactly(c1);
         assertThat(player.hand()).containsExactly(c0, c2);
         assertThat(game.view().currentGameAction()).isEmpty();
-        assertThat(game.queue().peek())
-                .isInstanceOf(DrawToHandSizeEvent.class)
-                .isEqualTo(Events.drawToHandsize(player.id()));
-        assertThat(game.queue().size()).isEqualTo(1);
+        assertThat(game.queue().peek()).isEqualTo(Events.checkGameState());
+        assertThat(game.queue().toList()).containsExactly(
+                Events.checkGameState(),
+                Events.drawToHandsize(player.id()));
 
         // Drain DrawToHandSizeEvent -> DRAW_CARD refills hand back to 3
         while (game.handleEvent()) {
@@ -1519,9 +1519,13 @@ class StandardGameActionsTest {
                 .argumentName(Attributes.TARGET_MINION)
                 .value(targetMinion.id().toString())
                 .build());
-        game.handleEvent();
+        while (game.handleEvent() && gameView.currentWindow() != GameWindow.CANCEL_WINDOW) {
+            // drain argument event
+        }
         gameView.passCancelPriority();
-        game.handleEvent();
+        while (game.handleEvent()) {
+            // drain finalize and CheckGameStateEvent
+        }
     }
 
     @Test
@@ -1661,7 +1665,9 @@ class StandardGameActionsTest {
         assertThat(auspexCard.region()).isEqualTo(Region.AS_IS_PLAYED);
         assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MASTER_PHASE);
 
-        // Finalize auto-queued cancelled Auspex action -> moves auspexCard to p1 ash heap, master action remains spent
+        // Drain CheckGameStateEvent, then finalize auto-queued cancelled Auspex action -> moves auspexCard to p1 ash heap, master action remains spent
+        assertThat(game.queue().peek()).isEqualTo(Events.checkGameState());
+        game.handleEvent();
         game.handleEvent();
 
         assertThat(gameView.currentGameAction()).isEmpty();
@@ -1795,7 +1801,9 @@ class StandardGameActionsTest {
         assertThat(sudden1Card.region()).isEqualTo(Region.AS_IS_PLAYED);
         assertThat(auspexAction.state()).isNotEqualTo(GameActionState.CANCELLED);
 
-        // Finalize auto-queued cancelled Sudden Reversal #1
+        // Drain CheckGameStateEvent, then finalize auto-queued cancelled Sudden Reversal #1
+        assertThat(game.queue().peek()).isEqualTo(Events.checkGameState());
+        game.handleEvent();
         game.handleEvent();
 
         assertThat(sudden1Card.region()).isEqualTo(Region.ASH_HEAP);
@@ -1988,6 +1996,7 @@ class StandardGameActionsTest {
                 .build());
         assertThat(p2.masterActions()).isZero();
         gameView.passCancelPriority();
+        game.handleEvent();
         game.handleEvent();
         game.handleEvent();
         assertThat(gameView.currentGameAction()).isEmpty();

@@ -321,6 +321,7 @@ class StandardCardsTest {
         assertThat(wake.isUsable(game, princeMinion)).isFalse(); // no active action yet
 
         ActionView reactAction = ActionView.builder(game)
+                .actionDefinitionId(StandardGameActions.BLEED)
                 .actingMinionId(ministryMinion.id())
                 .actingPlayerId(bob.id())
                 .actionKind(ActionKind.BLEED)
@@ -363,6 +364,7 @@ class StandardCardsTest {
         assertThat(hallOfHades.isUsable(game, princeMinion)).isFalse(); // no active action yet
 
         ActionView modAction = ActionView.builder(game)
+                .actionDefinitionId(StandardGameActions.BLEED)
                 .actingMinionId(princeMinion.id())
                 .actingPlayerId(alice.id())
                 .actionKind(ActionKind.BLEED)

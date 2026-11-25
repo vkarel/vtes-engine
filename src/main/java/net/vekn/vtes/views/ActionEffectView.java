@@ -139,7 +139,7 @@ public class ActionEffectView extends View {
     }
 
     /**
-     * Returns the bound {@link ActionEffectDefinition} backing this applied effect, resolving and
+     * Returns the mandatory {@link ActionEffectDefinition} backing this applied effect, resolving and
      * caching it lazily if needed without mutating underlying entity attributes.
      *
      * @return the resolved action effect definition
@@ -151,25 +151,6 @@ public class ActionEffectView extends View {
             this.definition = resolveDefinition();
         }
         return this.definition;
-    }
-
-    /**
-     * Resolves and returns the backing {@link ActionEffectDefinition} if
-     * {@link Attributes#ACTION_EFFECT_DEFINITION_ID} is present, or empty otherwise.
-     *
-     * @return optional action effect definition
-     * @throws EngineNoSuchElementException if {@link Attributes#ACTION_EFFECT_DEFINITION_ID} is set
-     *                                      to an unknown ID
-     */
-    public Optional<ActionEffectDefinition> optionalDefinition() {
-        if (this.definition != null) {
-            return Optional.of(this.definition);
-        }
-        if (optionalString(Attributes.ACTION_EFFECT_DEFINITION_ID).filter(s -> !s.isBlank()).isEmpty()) {
-            return Optional.empty();
-        }
-        this.definition = resolveDefinition();
-        return Optional.of(this.definition);
     }
 
     /**
@@ -192,13 +173,15 @@ public class ActionEffectView extends View {
     }
 
     /**
-     * Returns the classification of this effect ({@link GameActionType#MODIFIER} or
+     * Returns the mandatory classification of this effect ({@link GameActionType#MODIFIER} or
      * {@link GameActionType#REACTION}).
      *
-     * @return the effect kind, defaulting to {@link GameActionType#MODIFIER}
+     * @return the effect kind
+     * @throws EngineNoSuchElementException   if {@link Attributes#EFFECT_KIND} is absent
+     * @throws EngineInvalidArgumentException if the serialized value is not a valid {@link GameActionType}
      */
     public GameActionType effectKind() {
-        return optionalEnum(Attributes.EFFECT_KIND, GameActionType.class, GameActionType.MODIFIER);
+        return mandatoryEnum(Attributes.EFFECT_KIND, GameActionType.class);
     }
 
     /**
@@ -266,14 +249,15 @@ public class ActionEffectView extends View {
     }
 
     /**
-     * Resolves and returns the host {@link ActionView} to which this effect is attached.
+     * Resolves and returns the mandatory host {@link ActionView} to which this effect is attached.
      *
-     * @return optional host action view
+     * @return the host action view
+     * @throws EngineNoSuchElementException   if {@link Attributes#ATTACHED_TO} is absent or refers to a missing entity
+     * @throws EngineInvalidArgumentException if {@link Attributes#ATTACHED_TO} does not resolve to an {@link ActionView}
      */
-    public Optional<ActionView> action() {
-        return attachedTo()
-                .filter(ActionView.class::isInstance)
-                .map(ActionView.class::cast);
+    public ActionView action() {
+        UUID actionId = mandatoryId(Attributes.ATTACHED_TO);
+        return game().getView(actionId, ActionView.class);
     }
 
     @Override
@@ -303,24 +287,18 @@ public class ActionEffectView extends View {
                 effects.add(effect);
             }
         }
-        optionalDefinition().ifPresent(def -> {
-            for (AttributeEffect effect : def.attributeEffects()) {
-                if (effect.matchesEffectLevel(this)) {
-                    effects.add(effect);
-                }
+        for (AttributeEffect effect : definition().attributeEffects()) {
+            if (effect.matchesEffectLevel(this)) {
+                effects.add(effect);
             }
-        });
+        }
         return Collections.unmodifiableList(effects);
     }
 
     @Override
     public void reconcile() {
         super.reconcile();
-        if (optionalString(Attributes.ACTION_EFFECT_DEFINITION_ID).filter(s -> !s.isBlank()).isPresent()) {
-            this.definition = resolveDefinition();
-        } else {
-            this.definition = null;
-        }
+        this.definition = resolveDefinition();
     }
 
     @Override
@@ -329,11 +307,12 @@ public class ActionEffectView extends View {
     }
 
     private ActionEffectDefinition resolveDefinition() {
-        TraceContext context = TraceContext.of(this, "resolveDefinition");
-        String effectDefId = optionalString(Attributes.ACTION_EFFECT_DEFINITION_ID)
-                .filter(id -> !id.isBlank())
-                .orElseThrow(() -> context.noSuchElement("ActionEffectDefinitionId attribute is missing").build());
-        context.argument("actionEffectDefinitionId", effectDefId);
+        String effectDefId = mandatoryString(Attributes.ACTION_EFFECT_DEFINITION_ID);
+        TraceContext context = TraceContext.of(this, "resolveDefinition")
+                .argument("actionEffectDefinitionId", effectDefId);
+        if (effectDefId.isBlank()) {
+            throw context.noSuchElement("ActionEffectDefinitionId attribute is blank").build();
+        }
         try {
             return game().actionEffectDefinitions().byId(effectDefId);
         } catch (NoSuchElementException e) {

@@ -422,6 +422,9 @@ class StandardCardsActionModifiersTest {
         t.game().input().receive(t.bobExt(), CeaseBlock.builder()
                 .gameId(t.game().id()).playerId(t.bob().id()).build());
         drainQueue(t.game());
+        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.alice().id()).build());
+        drainQueue(t.game());
         bobAlt.set(Attributes.INTERCEPT, 2);
         t.game().input().receive(t.bobExt(), DeclareBlock.builder()
                 .gameId(t.game().id()).playerId(t.bob().id()).minionId(bobAlt.id()).build());
@@ -506,6 +509,9 @@ class StandardCardsActionModifiersTest {
         drainQueue(t.game());
         t.game().input().receive(t.bobExt(), CeaseBlock.builder()
                 .gameId(t.game().id()).playerId(t.bob().id()).build());
+        drainQueue(t.game());
+        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
         bobObt.set(Attributes.INTERCEPT, 1);
         t.game().input().receive(t.bobExt(), DeclareBlock.builder()
@@ -643,7 +649,11 @@ class StandardCardsActionModifiersTest {
         StandardGameActions.payPool(t.game(), t.charles(), 4); // 9 -> 5
         assertThat(t.charles().pool()).isEqualTo(5);
         assertThat(t.charles().isOusted()).isFalse();
-        StandardGameActions.payPool(t.game(), t.charles(), 5); // 5 -> 0 -> ousted
+        StandardGameActions.payPool(t.game(), t.charles(), 5); // 5 -> 0 -> deferred to CheckGameStateEvent
+        assertThat(t.charles().pool()).isZero();
+        assertThat(t.charles().isOusted()).isFalse();
+        t.game().queue().push(Events.checkGameState());
+        drainQueue(t.game());
         assertThat(t.charles().isOusted()).isTrue();
     }
 }

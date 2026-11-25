@@ -291,6 +291,10 @@ class ActionEventsTest {
         assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
         assertThat(action.blockingMinionId()).isEmpty();
         assertThat(action.hasAttemptedBlock(f.bobBlocker().id())).isTrue();
+        assertThat(action.impulsePlayerId()).contains(f.alice().id());
+
+        f.game().queue().pushFirst(Events.passActionImpulse(f.alice().id()));
+        assertThat(f.game().handleEvent()).isTrue();
         assertThat(action.impulsePlayerId()).contains(f.bob().id());
 
         f.game().queue().pushFirst(Events.declineBlocks(f.bob().id()));
@@ -465,15 +469,6 @@ class ActionEventsTest {
                 .effectPlayerId(f.alice().id())
                 .index(1)
                 .build();
-        // Raw synthetic effect without ACTION_EFFECT_DEFINITION_ID should also be cleaned up without throwing
-        Entity rawEffectE = Entity.builder()
-                .type(EntityType.ACTION_EFFECT)
-                .attribute(Attributes.OWNER, f.game().id())
-                .attribute(Attributes.CONTROLLER, f.game().id())
-                .attribute(Attributes.ATTACHED_TO, equipAction.id())
-                .attribute(Attributes.INDEX, "0")
-                .build();
-        f.game().registerEntity(rawEffectE);
         equipAction.reconcile();
 
         // Non-resolving action triggers idempotent no-op if ResolveActionEvent runs early
@@ -497,7 +492,7 @@ class ActionEventsTest {
         assertThat(log).containsExactly("own_resolve", "first:on_success", "first:always");
         assertThat(f.game().getView(equipCardE.id()).optionalEnum(Attributes.REGION, Region.class, null))
                 .isEqualTo(Region.IN_PLAY);
-        assertThat(f.game().views().map(View::id)).doesNotContain(equipAction.id(), eff1.id(), rawEffectE.id());
+        assertThat(f.game().views().map(View::id)).doesNotContain(equipAction.id(), eff1.id());
         assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
 
         // 2. FAILED (unblocked) action skips resolveAction, runs ON_FAILURE + ON_FAILED_UNBLOCKED + ALWAYS,

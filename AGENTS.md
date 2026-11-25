@@ -21,13 +21,18 @@ The project is work in progress.
 - **Naming Conventions:** CamelCase for classes, interfaces and methods. PascalCase for enums. UPPER_SNAKE_CASE for constants. Do not use get/set prefix for property accessors.
 - **Serialization & State Management:**
     - Everything that needs to be serialized must be stored within an `Entity` (`id`, `type`, `attributes`).
-    - All references to other entities or static definitions (`Card`, `GameActionDefinition`, etc.) must be persisted in `Entity` attributes strictly as IDs (`UUID` or `String`).
+    - All references to other entities or static definitions (`Card`, `GameActionDefinition`, `ActionDefinition`, `ActionEffectDefinition`, etc.) must be persisted in `Entity` attributes strictly as IDs (`UUID` or `String`).
     - Single-ID references on `View` subclasses may delegate directly to `game().getView(...)`.
     - Cached collection/object references on `View` subclasses (e.g., `players`, `hand`, `library`, `crypt`, `ashHeap`, `attachedViews`, `definition`) must be re-established in `View.reconcile()` (and via explicit `game.reconcile()`). `reconcile()` must never mutate serialized `Entity` state.
+- **View Attribute Contract (Mandatory vs. Defaulted vs. Optional):**
+    - **Mandatory structural invariants (`mandatory*`):** Attributes without which an entity of that `EntityType` cannot legally exist (`OWNER`, `CONTROLLER`, `CARD_ID`/`REGION` on cards/minions/permanents/uncontrolled, `INDEX` on `CardView`, `PLAYER_EXTERNAL_ID` on `PlayerView`, `GAME_ACTION_ID` on `GameActionView`, `ACTION_DEFINITION_ID`/`ACTING_MINION`/`ACTING_PLAYER` on `ActionView`, and `ACTION_EFFECT_DEFINITION_ID`/`ATTACHED_TO` (`action()`)/`EFFECT_KIND` on `ActionEffectView`). Must be enforced in `Builder.build()`, accessed via `mandatory*` (fail fast with `EngineNoSuchElementException`), and have derived cached references (`definition`) unconditionally bound in `reconcile()` — never add `optionalDefinition()` workarounds for missing invariants.
+    - **Defaulted state (`optional*(attr, defaultValue)`):** Counters, boolean flags, and state-machine steps with natural zero/initial values (`BLOOD=0`, `LOCKED=false`, `CONTESTED=false`, `POOL`/`TRANSFERS`/`MASTER_ACTIONS`/`VICTORY_POINTS=0`, `OUSTED=false`, `PHASE=UNLOCK`, `GAME_WINDOW=UNLOCK_PHASE`, `ACTION_STATE=INITIALIZING`, `ACTION_STEP=DECLARED`, `BLOCK_ATTEMPT=0`, `CONSECUTIVE_PASSES=0`, `INDEX=0` on `ActionEffectView`, `LIMITED_BLEED=false`). Always return primitive or non-null types.
+    - **Genuinely optional / contextual attributes (`optional*(attr)` -> `Optional<T>`):** Attributes legitimately absent in valid game states (`CARD_ID`/`SOURCE_CARD` on innate actions/effects, `SUBJECT` on player-level effects, `EFFECT_LEVEL` on disciplineless cards, `PARENT` on root `GameActionView`, `TARGET_*`, `BLOCKING_MINION`, `ACTION_OUTCOME`, `CURRENT_ACTION`, `PRIORITY_PLAYER`, `CURRENT_BLOCKING_PLAYER`, `IMPULSE_PLAYER`).
 - **Documentation**
     - All classes must be documented with Javadoc.
     - All public methods must be documented with Javadoc.
     - All public fields must be documented with Javadoc.
+    - Never use absolute local filesystem paths or `file://` URLs in repository documentation or design documents; always use repository-relative paths (e.g., `../src/main/java/...` or `../AGENTS.md` from inside `docs/`).
 
 ## Testing & Quality
 - All methods should be unit tested. Do not commit code that is not tested.

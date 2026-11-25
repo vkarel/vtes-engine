@@ -20,6 +20,8 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
 import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.ActionOutcome;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameWindow;
@@ -29,6 +31,7 @@ import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.ProvideGameActionArgument;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.GameActionView;
@@ -450,13 +453,15 @@ class GameEventHandlerTest {
                 .build());
         gameView.passCancelPriority();
 
-        // Finalize Sudden Reversal -> stack NOT empty yet (cancelled Auspex still remains)
+        // Finalize Sudden Reversal -> CheckGameStateEvent pushed ahead of cancelled Auspex finalization
         game.handleEvent();
         assertThat(gameView.currentGameAction()).contains(auspexAction);
         assertThat(alice.hand()).isEmpty();
         assertThat(bob.hand()).isEmpty();
+        assertThat(game.queue().peek()).isEqualTo(Events.checkGameState());
 
-        // Finalize cancelled Auspex -> stack is now empty, DrawToHandSizeEvents enqueued
+        // Handle CheckGameStateEvent, then finalize cancelled Auspex -> DrawToHandSizeEvents enqueued
+        game.handleEvent();
         game.handleEvent();
         assertThat(gameView.currentGameAction()).isEmpty();
         assertThat(game.queue().toList()).containsExactly(
@@ -1077,5 +1082,253 @@ class GameEventHandlerTest {
         assertThatThrownBy(() -> handler.handleBurnPermanent(game, null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("Event is null");
+    }
+
+    @Test
+    void shouldHandleCheckGameStateClockwiseOustSelfOustAndMidActionInvalidation() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity aliceE = EntityUtils.player("Alice", gameId);
+        Entity bobE = EntityUtils.player("Bob", gameId);
+        Entity charlesE = EntityUtils.player("Charles", gameId);
+        aliceE.set(Attributes.POOL, "10");
+        bobE.set(Attributes.POOL, "0");
+        charlesE.set(Attributes.POOL, "0");
+
+        Environment env = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .gameActionDefinitions(StandardGameActions.create())
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(aliceE)
+                .entity(bobE)
+                .entity(charlesE)
+                .build();
+        game.reconcile();
+        GameView gameView = game.view();
+        PlayerView alice = game.getView(aliceE.id(), PlayerView.class);
+        PlayerView bob = game.getView(bobE.id(), PlayerView.class);
+        PlayerView charles = game.getView(charlesE.id(), PlayerView.class);
+        alice.set(Attributes.PREY, bob.id());
+        alice.set(Attributes.PREDATOR, charles.id());
+        bob.set(Attributes.PREY, charles.id());
+        bob.set(Attributes.PREDATOR, alice.id());
+        charles.set(Attributes.PREY, alice.id());
+        charles.set(Attributes.PREDATOR, bob.id());
+        gameView.setActivePlayer(bob.id());
+
+        // Deduplication and null validation
+        GameEventHandler.enqueueCheckGameState(game);
+        GameEventHandler.enqueueCheckGameState(game);
+        assertThat(game.queue().stream().filter(CheckGameStateEvent.class::isInstance).count()).isEqualTo(1);
+        assertThatThrownBy(() -> GameEventHandler.enqueueCheckGameState(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("Game is null");
+        GameEventHandler handler = new GameEventHandler(game);
+        assertThatThrownBy(() -> handler.handleCheckGameState(null, Events.checkGameState()))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("Game is null");
+        assertThatThrownBy(() -> handler.handleCheckGameState(game, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("Event is null");
+
+        // Clockwise from ACTIVE_PLAYER = Bob: Bob is ousted first (Alice +1 VP), then Charles (Alice +2 VP)
+        game.handleEvent();
+        assertThat(bob.isOusted()).isTrue();
+        assertThat(charles.isOusted()).isTrue();
+        assertThat(alice.victoryPoints()).isEqualTo(3);
+        assertThat(bob.victoryPoints()).isZero();
+
+        // Sole surviving Methuselah with 0 pool does not self-oust or gain extra VPs,
+        // and players without an initialized POOL attribute are ignored
+        alice.set(Attributes.POOL, 0);
+        handler.handleCheckGameState(game, Events.checkGameState());
+        assertThat(alice.isOusted()).isFalse();
+        assertThat(alice.victoryPoints()).isEqualTo(3);
+
+        Entity noPoolPlayer1 = EntityUtils.player("NoPool1", gameId);
+        Entity noPoolPlayer2 = EntityUtils.player("NoPool2", gameId);
+        noPoolPlayer1.set(Attributes.PREDATOR, noPoolPlayer2.id().toString());
+        noPoolPlayer1.set(Attributes.PREY, noPoolPlayer2.id().toString());
+        noPoolPlayer2.set(Attributes.PREDATOR, noPoolPlayer1.id().toString());
+        noPoolPlayer2.set(Attributes.PREY, noPoolPlayer1.id().toString());
+        game.registerEntity(noPoolPlayer1);
+        game.registerEntity(noPoolPlayer2);
+        handler.handleCheckGameState(game, Events.checkGameState());
+        assertThat(game.getView(noPoolPlayer1.id(), PlayerView.class).isOusted()).isFalse();
+        assertThat(game.getView(noPoolPlayer2.id(), PlayerView.class).isOusted()).isFalse();
+
+        // Self-ousting on Direct Intervention: cancels parent and discards DI first, then CheckGameStateEvent
+        // ousts Bob cleanly and moves DI to REMOVED while preventing Bob from drawing replacement cards
+        UUID selfOustGameId = UUID.randomUUID();
+        Entity g2 = EntityUtils.createTestGame(selfOustGameId);
+        Entity a2E = EntityUtils.player("Alice", selfOustGameId);
+        Entity b2E = EntityUtils.player("Bob", selfOustGameId);
+        a2E.set(Attributes.POOL, "10");
+        b2E.set(Attributes.POOL, "1");
+        b2E.set(Attributes.HAND_SIZE, "2");
+        Entity actorE = EntityUtils.card("201634", Region.READY, a2E.id());
+        actorE.set(Attributes.BLOOD, "4");
+        Entity governE = indexedCard("100845", Region.HAND, a2E.id(), 0);
+        Entity diE = indexedCard("100545", Region.HAND, b2E.id(), 0);
+        Entity bobLibE = indexedCard("100001", Region.LIBRARY, b2E.id(), 0);
+        Entity bobOtherE = EntityUtils.card("200002", Region.READY, b2E.id());
+
+        Game game2 = new Game.Builder()
+                .environment(env)
+                .id(selfOustGameId)
+                .entity(g2)
+                .entity(a2E)
+                .entity(b2E)
+                .entity(actorE)
+                .entity(governE)
+                .entity(diE)
+                .entity(bobLibE)
+                .entity(bobOtherE)
+                .build();
+        game2.reconcile();
+        GameView gv2 = game2.view();
+        PlayerView a2 = game2.getView(a2E.id(), PlayerView.class);
+        PlayerView b2 = game2.getView(b2E.id(), PlayerView.class);
+        b2.set(Attributes.MASTER_ACTIONS, 1);
+        a2.set(Attributes.PREY, b2.id());
+        a2.set(Attributes.PREDATOR, b2.id());
+        b2.set(Attributes.PREY, a2.id());
+        b2.set(Attributes.PREDATOR, a2.id());
+        gv2.setActivePlayer(a2.id());
+        gv2.setPhase(Phase.MINION);
+        gv2.setWindow(GameWindow.MINION_PHASE_ACTION);
+
+        GameActionView governAction = gv2.newGameAction(ChooseGameAction.builder()
+                .gameId(selfOustGameId).playerId(a2.id()).actionId("100845")
+                .providerId(governE.id()).subjectId(actorE.id()).build());
+        governAction.handleArgument(Attributes.TARGET_PLAYER, b2.id().toString());
+        assertThat(gv2.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+        gv2.newGameAction(ChooseGameAction.builder()
+                .gameId(selfOustGameId).playerId(b2.id()).actionId("100545")
+                .subjectId(diE.id()).build());
+        gv2.passCancelPriority(); // Alice passes on DI -> DI READY & GameActionFinalizeEvent queued
+        game2.handleEvent(); // Finalize DI
+
+        assertThat(b2.pool()).isZero();
+        assertThat(b2.isOusted()).isFalse();
+        assertThat(game2.getView(diE.id()).region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(governAction.state()).isEqualTo(GameActionState.CANCELLED);
+        assertThat(game2.queue().peek()).isEqualTo(Events.checkGameState());
+
+        while (game2.handleEvent()) {
+            // CheckGameStateEvent ousts Bob -> BurnPermanentEvent -> cancelled govern finalize -> DrawToHandSize
+        }
+        assertThat(b2.isOusted()).isTrue();
+        assertThat(game2.getView(diE.id()).region()).isEqualTo(Region.REMOVED);
+        assertThat(b2.hand()).isEmpty();
+        assertThat(game2.getView(bobLibE.id()).region()).isEqualTo(Region.REMOVED);
+        assertThat(a2.victoryPoints()).isEqualTo(2);
+
+        // Mid-action participant invalidation via BurnPermanentEvent + CheckGameStateEvent
+        UUID actionGameId = UUID.randomUUID();
+        Entity g3 = EntityUtils.createTestGame(actionGameId);
+        Entity a3E = EntityUtils.player("Alice", actionGameId);
+        Entity b3E = EntityUtils.player("Bob", actionGameId);
+        a3E.set(Attributes.POOL, "10");
+        b3E.set(Attributes.POOL, "10");
+        Entity actor1E = EntityUtils.card("200001", Region.READY, a3E.id());
+        Entity actor2E = EntityUtils.card("200002", Region.READY, a3E.id());
+        Entity blockerE = EntityUtils.card("200003", Region.READY, b3E.id());
+        Entity torporVampE = EntityUtils.card("200004", Region.TORPOR, a3E.id());
+        Entity allyTargetE = EntityUtils.card("100001", Region.READY, b3E.id());
+
+        Game game3 = new Game.Builder()
+                .environment(env)
+                .id(actionGameId)
+                .entity(g3)
+                .entity(a3E)
+                .entity(b3E)
+                .entity(actor1E)
+                .entity(actor2E)
+                .entity(blockerE)
+                .entity(torporVampE)
+                .entity(allyTargetE)
+                .build();
+        game3.reconcile();
+        GameView gv3 = game3.view();
+        PlayerView a3 = game3.getView(a3E.id(), PlayerView.class);
+        PlayerView b3 = game3.getView(b3E.id(), PlayerView.class);
+        a3.set(Attributes.PREY, b3.id());
+        a3.set(Attributes.PREDATOR, b3.id());
+        b3.set(Attributes.PREY, a3.id());
+        b3.set(Attributes.PREDATOR, a3.id());
+        gv3.setActivePlayer(a3.id());
+        gv3.setPhase(Phase.MINION);
+
+        // 1. Rescue targeting a vampire in TORPOR remains valid on CheckGameStateEvent
+        ActionView rescue = ActionView.builder(game3)
+                .actionDefinitionId(StandardGameActions.RESCUE)
+                .actingMinionId(actor1E.id())
+                .actingPlayerId(a3.id())
+                .blockingOrder(List.of(b3.id()))
+                .argument(Attributes.TARGET_MINION, torporVampE.id())
+                .build();
+        gv3.set(Attributes.CURRENT_ACTION, rescue.id());
+        rescue.set(Attributes.CURRENT_BLOCKING_PLAYER, b3.id());
+        rescue.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+        rescue.set(Attributes.IMPULSE_PLAYER, a3.id());
+        handler.handleCheckGameState(game3, Events.checkGameState());
+        assertThat(rescue.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
+
+        // 2. Burning blocking minion in BLOCK_ATTEMPT forces cease -> SELECT_BLOCKERS with impulse to Alice
+        rescue.passImpulse(a3.id());
+        rescue.declareBlock(b3.id(), blockerE.id());
+        assertThat(rescue.state()).isEqualTo(ActionState.BLOCK_ATTEMPT);
+        game3.getView(blockerE.id()).burn();
+        while (game3.handleEvent()) {
+            // BurnPermanentEvent -> CheckGameStateEvent -> enforceBlockRestrictions
+        }
+        assertThat(rescue.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
+        assertThat(rescue.blockingMinionId()).isEmpty();
+        assertThat(rescue.hasAttemptedBlock(blockerE.id())).isTrue();
+        assertThat(rescue.impulsePlayerId()).contains(a3.id());
+
+        // 3. Burning TARGET_MINION fails the action cleanly
+        game3.getView(torporVampE.id()).burn();
+        game3.handleEvent(); // BurnPermanentEvent pushes CheckGameStateEvent
+        assertThat(game3.queue().peek()).isEqualTo(Events.checkGameState());
+        game3.handleEvent(); // CheckGameStateEvent transitions rescue to RESOLVING(FAILED)
+        assertThat(rescue.state()).isEqualTo(ActionState.RESOLVING);
+        assertThat(rescue.outcome()).contains(ActionOutcome.FAILED);
+        while (game3.handleEvent()) {
+            // ResolveActionEvent + final CheckGameStateEvent
+        }
+        assertThat(gv3.currentAction()).isEmpty();
+
+        // 4. Burning actingMinion mid-action fails the action cleanly
+        ActionView bleed2 = ActionView.builder(game3)
+                .actionDefinitionId(StandardGameActions.BLEED)
+                .actingMinionId(actor2E.id())
+                .actingPlayerId(a3.id())
+                .directed(true)
+                .blockingOrder(List.of(b3.id()))
+                .argument(Attributes.TARGET_PLAYER, b3.id())
+                .build();
+        gv3.set(Attributes.CURRENT_ACTION, bleed2.id());
+        bleed2.set(Attributes.CURRENT_BLOCKING_PLAYER, b3.id());
+        bleed2.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+        bleed2.set(Attributes.IMPULSE_PLAYER, a3.id());
+
+        game3.getView(actor2E.id()).burn();
+        game3.handleEvent(); // BurnPermanentEvent -> pushes CheckGameStateEvent
+        game3.handleEvent(); // CheckGameStateEvent -> RESOLVING(FAILED)
+        assertThat(bleed2.state()).isEqualTo(ActionState.RESOLVING);
+        assertThat(bleed2.outcome()).contains(ActionOutcome.FAILED);
+        while (game3.handleEvent()) {
+            // ResolveActionEvent
+        }
+        assertThat(gv3.currentAction()).isEmpty();
+        assertThat(b3.pool()).isEqualTo(10);
     }
 }

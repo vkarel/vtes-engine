@@ -251,7 +251,7 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
                 "Cannot declare blocked outside BLOCK_ATTEMPT");
         context.require(() -> action.blockingMinionId().isPresent(),
                 "Cannot declare blocked without a blocking minion");
-        context.require(() -> Optional.of(message.playerId()).equals(action.actingPlayerId()),
+        context.require(() -> message.playerId().equals(action.actingPlayerId()),
                 "Only the acting player can declare the action blocked");
         context.require(() -> Optional.of(message.playerId()).equals(action.impulsePlayerId()),
                 "Acting player does not hold action impulse");

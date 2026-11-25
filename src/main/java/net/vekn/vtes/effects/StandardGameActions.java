@@ -221,7 +221,7 @@ public final class StandardGameActions {
                     int amount = actionView.optionalInteger(Attributes.AMOUNT, 1);
                     int transfersCost = amount;
                     player.set(Attributes.TRANSFERS, player.transfers() - transfersCost);
-                    player.set(Attributes.POOL, player.pool() - amount);
+                    payPool(game, player, amount);
                     card.set(Attributes.BLOOD, card.optionalInteger(Attributes.BLOOD, 0) + amount);
                 })
                 .build();
@@ -360,16 +360,16 @@ public final class StandardGameActions {
         if (game == null || action == null || attributeName == null) {
             return false;
         }
-        Optional<UUID> actorController = action.actingPlayerId();
+        UUID actorController = action.actingPlayerId();
         Optional<UUID> targetId = action.optionalId(attributeName);
-        if (actorController.isEmpty() || targetId.isEmpty()) {
+        if (targetId.isEmpty()) {
             return false;
         }
         return game.views()
                 .filter(v -> targetId.get().equals(v.id()))
                 .findFirst()
                 .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
-                .map(targetController -> !targetController.equals(actorController.get()))
+                .map(targetController -> !targetController.equals(actorController))
                 .orElse(false);
     }
 
@@ -473,7 +473,8 @@ public final class StandardGameActions {
 
     /**
      * Resolves a bleed action against the target Methuselah, deducting {@link ActionView#bleedAmount()}
-     * pool (floored at {@code 0} bleed) and ousting the target player if their pool drops to {@code 0} or less.
+     * pool (floored at {@code 0} bleed); any resulting oust is processed asynchronously by
+     * {@link net.vekn.vtes.events.CheckGameStateEvent}.
      *
      * @param game   the game instance, may be {@code null}
      * @param action the ongoing bleed action view, may be {@code null}
@@ -492,10 +493,7 @@ public final class StandardGameActions {
         if (amount <= 0) {
             return 0;
         }
-        target.set(Attributes.POOL, target.pool() - amount);
-        if (target.pool() <= 0) {
-            game.view().oustPlayer(target);
-        }
+        payPool(game, target, amount);
         return amount;
     }
 
@@ -718,8 +716,8 @@ public final class StandardGameActions {
     }
 
     /**
-     * Deducts {@code amount} pool counters from {@code player} and ousts the player if their
-     * pool drops to {@code 0} or less.
+     * Deducts {@code amount} pool counters from {@code player}. Any resulting oust when pool drops to
+     * {@code 0} or less is handled asynchronously by {@link net.vekn.vtes.events.CheckGameStateEvent}.
      *
      * @param game   the game instance, may be {@code null}
      * @param player the player paying pool, may be {@code null}
@@ -730,9 +728,6 @@ public final class StandardGameActions {
             return;
         }
         player.set(Attributes.POOL, player.pool() - amount);
-        if (game != null && player.pool() <= 0) {
-            game.view().oustPlayer(player);
-        }
     }
 
     /**
@@ -942,7 +937,7 @@ public final class StandardGameActions {
         action.actingPlayer().ifPresent(PlayerView::reconcile);
         card.optionalId(Attributes.CONTROLLER)
                 .flatMap(id -> Optional.ofNullable(resolvePlayerView(game, id)))
-                .filter(p -> action.actingPlayerId().map(actorPlayerId -> !actorPlayerId.equals(p.id())).orElse(true))
+                .filter(p -> !action.actingPlayerId().equals(p.id()))
                 .ifPresent(PlayerView::reconcile);
     }
 
@@ -996,13 +991,10 @@ public final class StandardGameActions {
         if (action == null || amount <= 0) {
             return;
         }
-        Optional<UUID> actingPlayerId = action.actingPlayerId();
-        if (actingPlayerId.isEmpty()) {
-            return;
-        }
+        UUID actingPlayerId = action.actingPlayerId();
         action.targetCard()
                 .filter(target -> target.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
-                .filter(target -> target.optionalId(Attributes.CONTROLLER).map(actingPlayerId.get()::equals).orElse(false))
+                .filter(target -> target.optionalId(Attributes.CONTROLLER).map(actingPlayerId::equals).orElse(false))
                 .ifPresent(target -> gainBlood(target, amount));
     }
 
@@ -1186,7 +1178,7 @@ public final class StandardGameActions {
                 Optional<ActionView> currentAction = game.view().currentAction();
                 if (currentAction.isPresent()) {
                     ActionView act = currentAction.get();
-                    if (Optional.of(candidateId).equals(act.actingPlayerId())
+                    if (candidateId.equals(act.actingPlayerId())
                             || Optional.of(candidateId).equals(act.targetPlayerId())) {
                         return false;
                     }

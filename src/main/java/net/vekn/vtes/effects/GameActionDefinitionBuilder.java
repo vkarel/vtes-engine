@@ -17,6 +17,7 @@ import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
@@ -727,12 +728,14 @@ public class GameActionDefinitionBuilder {
                     Optional<ActionView> ongoingOpt = game.view().currentAction();
                     if (ongoingOpt.isPresent()) {
                         ActionView ongoing = ongoingOpt.get();
-                        ActionEffectView effectView = ActionEffectView.createFrom(
-                                game, ongoing, actionView, resolvedEffectDef);
-                        ongoing.onEffectAttached(effectView);
                         if (actionEvaluator != null) {
                             actionEvaluator.accept(game, actionView);
                         }
+                        ActionEffectView effectView = ActionEffectView.createFrom(
+                                game, ongoing, actionView, resolvedEffectDef);
+                        ongoing.onEffectAttached(effectView);
+                        actionView.provider().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
+                        actionView.subject().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
                         return;
                     }
                 }

@@ -2,28 +2,28 @@
 
 ## 1. Overview & Design Goals
 
-This document specifies **viewer-scoped client serialization** for *Vampire: The Eternal Struggle*. While the engine already provides lossless entity persistence via [`Game.toJson()`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/Game.java#L500-L509) and [`Game.Builder.fromJson(String)`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/Game.java#L650-L661) (which serialize raw [`Entity`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/model/Entity.java#L21-L71) maps for server persistence), clients cannot receive raw engine entities because:
+This document specifies **viewer-scoped client serialization** for *Vampire: The Eternal Struggle*. While the engine already provides lossless entity persistence via [`Game.toJson()`](../src/main/java/net/vekn/vtes/Game.java#L500-L509) and [`Game.Builder.fromJson(String)`](../src/main/java/net/vekn/vtes/Game.java#L650-L661) (which serialize raw [`Entity`](../src/main/java/net/vekn/vtes/model/Entity.java#L21-L71) maps for server persistence), clients cannot receive raw engine entities because:
 1. **Strict hidden-information isolation**: Cards in `LIBRARY`, `CRYPT`, opponent `HAND`, opponent `UNCONTROLLED` identities/`capacity`, and opponent legal actions must never leave the server for an unauthorized recipient.
-2. **Evaluated attribute audit trails**: In-play permanents/minions and player attributes such as `handSize` have live modifiers computed by [`View.value(String, String)`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/View.java#L572-L594) returning [`Value<T>`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/Value.java#L16-L85) (`value` plus audit-trail `explanations`), which are not stored verbatim on raw `Entity` attributes.
+2. **Evaluated attribute audit trails**: In-play permanents/minions and player attributes such as `handSize` have live modifiers computed by [`View.value(String, String)`](../src/main/java/net/vekn/vtes/views/View.java#L572-L594) returning [`Value<T>`](../src/main/java/net/vekn/vtes/views/Value.java#L16-L85) (`value` plus audit-trail `explanations`), which are not stored verbatim on raw `Entity` attributes.
 3. **Incremental deltas alongside full snapshots**: Normal turn-by-turn play uses lightweight incremental updates (`DIRTY`), while initial join and player reconnect require full viewer-scoped state (`ALL`).
 
 ### Core Architectural Invariants
 
 - **Separation from Persistence**: `Game.toJson()` / `Game.Builder.fromJson()` remains untouched for lossless server-side persistence. Client projection lives in a dedicated package `net.vekn.vtes.client`.
 - **Zero Information Leakage (Including Delta Removals)**: Neither `ALL` nor `DIRTY` payloads ever expose UUIDs or metadata of hidden cards to unauthorized viewers.
-- **Read-Only, Multi-Recipient Safe Projection**: Projecting or serializing client state never mutates serialized `Entity` attributes and never clears [`Game`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/Game.java#L50) dirty state. A server loop can project a single dirty cycle once per connected player (plus spectators) and call `game.clearDirty()` afterwards.
+- **Read-Only, Multi-Recipient Safe Projection**: Projecting or serializing client state never mutates serialized `Entity` attributes and never clears [`Game`](../src/main/java/net/vekn/vtes/Game.java#L50) dirty state. A server loop can project a single dirty cycle once per connected player (plus spectators) and call `game.clearDirty()` afterwards.
 - **Configurable, Extensible Attribute Sets**: Exposed attributes per category are declared in a fluent `ClientSerializationProfile` (with `standard()` defaults and `toBuilder()`) so additional attributes can be enabled without altering serializer logic.
-- **Action Parity with `ChooseGameAction`**: Every serialized action entry contains the exact per-action payload needed alongside `game.id` and viewer `playerId` to build [`ChooseGameAction`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/messages/ChooseGameAction.java#L9-L68).
+- **Action Parity with `ChooseGameAction`**: Every serialized action entry contains the exact per-action payload needed alongside `game.id` and viewer `playerId` to build [`ChooseGameAction`](../src/main/java/net/vekn/vtes/messages/ChooseGameAction.java#L9-L68).
 - **Explicit Deferrals**:
   - `Region.AS_IS_PLAYED` is intentionally omitted until its client presentation is designed.
-  - Ongoing minion action context ([`ActionView`](file:///home/karel/vtes-projects/vtes-engine/docs/action-design.md#L33-L63), `EntityType.ACTION`, `EntityType.ACTION_EFFECT`) and open stack actions ([`GameActionView`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/GameActionView.java#L31-L42), `EntityType.GAME_ACTION`) are deferred to a follow-up design.
-- **Code Style Alignment ([AGENTS.md](file:///home/karel/vtes-projects/vtes-engine/AGENTS.md))**: Fluent builders (`builder()` / `toBuilder()`), composition over inheritance, CamelCase classes/methods, PascalCase enums, UPPER_SNAKE_CASE constants, **no `get`/`set` accessor prefixes**, complete Javadoc on all classes/public methods/public fields, and unit tests for every public method.
+  - Ongoing minion action context ([`ActionView`](action-design.md#L33-L63), `EntityType.ACTION`, `EntityType.ACTION_EFFECT`) and open stack actions ([`GameActionView`](../src/main/java/net/vekn/vtes/views/GameActionView.java#L31-L42), `EntityType.GAME_ACTION`) are deferred to a follow-up design.
+- **Code Style Alignment ([AGENTS.md](../AGENTS.md))**: Fluent builders (`builder()` / `toBuilder()`), composition over inheritance, CamelCase classes/methods, PascalCase enums, UPPER_SNAKE_CASE constants, **no `get`/`set` accessor prefixes**, complete Javadoc on all classes/public methods/public fields, and unit tests for every public method.
 
 ---
 
 ## 2. Client DTO Model (`net.vekn.vtes.client`)
 
-All client DTOs are immutable Java records (using record accessors without `get`/`set` prefixes) serialized via Jackson (`Environment.objectMapper()`, configured in [`Environment.java`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/Environment.java#L97-L128)), with `@JsonInclude(JsonInclude.Include.NON_NULL)` omitting non-applicable or absent optional fields.
+All client DTOs are immutable Java records (using record accessors without `get`/`set` prefixes) serialized via Jackson (`Environment.objectMapper()`, configured in [`Environment.java`](../src/main/java/net/vekn/vtes/Environment.java#L97-L128)), with `@JsonInclude(JsonInclude.Include.NON_NULL)` omitting non-applicable or absent optional fields.
 
 ### 2.1 Mode & Value Primitives
 
@@ -564,7 +564,7 @@ To **Bob** for the exact same dirty cycle (Bob never saw Alice's `HAND` card `aa
 ### 3.1 Classification by `Region` & `EntityType`
 
 In the engine, entities of the same gameplay role may carry either `CARD` or a specialized `EntityType`:
-- Crypt cards drawn via [`PlayerView.drawCryptCard()`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/PlayerView.java#L406-L417) are `EntityType.CARD` in `Region.UNCONTROLLED`, and when influenced out by [`StandardGameActions.INFLUENCE_OUT`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/effects/StandardGameActions.java#L284-L309) move directly to `Region.READY` as `EntityType.CARD`. Tests and builders also construct `EntityType.MINION` and `EntityType.UNCONTROLLED`.
+- Crypt cards drawn via [`PlayerView.drawCryptCard()`](../src/main/java/net/vekn/vtes/views/PlayerView.java#L406-L417) are `EntityType.CARD` in `Region.UNCONTROLLED`, and when influenced out by [`StandardGameActions.INFLUENCE_OUT`](../src/main/java/net/vekn/vtes/effects/StandardGameActions.java#L284-L309) move directly to `Region.READY` as `EntityType.CARD`. Tests and builders also construct `EntityType.MINION` and `EntityType.UNCONTROLLED`.
 - Equipped equipment, retainers, locations, and in-play masters are `EntityType.CARD` (or `EntityType.PERMANENT`) in `Region.IN_PLAY` with `Attributes.ATTACHED_TO` pointing to their host (`MinionView`, `CardView`, or `PlayerView`).
 
 Therefore, client projection classifies **header entities** by `EntityType` (`GAME`, `PLAYER`), skips internal/deferred entities (`GAME_ACTION`, `ACTION`, `ACTION_EFFECT`, `CONTEXT`), and classifies all card/table entities **by `Attributes.REGION`**:
@@ -584,7 +584,7 @@ Therefore, client projection classifies **header entities** by `EntityType` (`GA
 | `Region.READY`, `Region.TORPOR`, `Region.IN_PLAY`, `Region.CONTESTED` | `id`, `type`, `region`, `controllerId`, `cardId`, `evaluatedAttributes` (full `ClientValue`s incl. `attachedTo`), **`usableGameActions`** iff controlled non-contested minion | `id`, `type`, `region`, `controllerId`, `cardId`, `evaluatedAttributes` (full `ClientValue`s incl. `attachedTo`), **no `usableGameActions`** | `ClientGameUpdate.entities` |
 
 > [!NOTE]
-> What about **ousted players** in `ClientGameUpdate.players`? [`GameView.players()`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/GameView.java#L488-L490) lists active (non-ousted) players; however, `EntityType.PLAYER` entities remain registered in `Game` with `OUSTED = "true"`. Including all `EntityType.PLAYER` entities sorted by seating order (active ring followed by ousted players sorted by UUID) ensures clients also receive `ousted: "true"` and `victoryPoints` updates when a Methuselah is ousted. Ousted players have `cryptCount = 0`, `libraryCount = 0`, `handCount = 0`, and empty `possibleGameActions`.
+> What about **ousted players** in `ClientGameUpdate.players`? [`GameView.players()`](../src/main/java/net/vekn/vtes/views/GameView.java#L488-L490) lists active (non-ousted) players; however, `EntityType.PLAYER` entities remain registered in `Game` with `OUSTED = "true"`. Including all `EntityType.PLAYER` entities sorted by seating order (active ring followed by ousted players sorted by UUID) ensures clients also receive `ousted: "true"` and `victoryPoints` updates when a Methuselah is ousted. Ousted players have `cryptCount = 0`, `libraryCount = 0`, `handCount = 0`, and empty `possibleGameActions`.
 
 ### 3.2 Deterministic Ordering Rules
 
@@ -602,7 +602,7 @@ To ensure deterministic serialization across JSON save/load and unit tests:
 
 ## 4. Usable Action Discovery & `ChooseGameAction` Parity
 
-Action discovery mirrors the exact usability and validation rules of [`GameView.newGameAction(ChooseGameAction)`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/GameView.java#L209-L280) and [possible-actions-and-mandatory-rules-design.md](file:///home/karel/vtes-projects/vtes-engine/docs/possible-actions-and-mandatory-rules-design.md#L199-L259):
+Action discovery mirrors the exact usability and validation rules of [`GameView.newGameAction(ChooseGameAction)`](../src/main/java/net/vekn/vtes/views/GameView.java#L209-L280) and [possible-actions-and-mandatory-rules-design.md](possible-actions-and-mandatory-rules-design.md#L199-L259):
 
 ### 4.1 Complete Action Mapping Table
 
@@ -622,14 +622,14 @@ When the viewer (`viewerPlayerId`) exists and is **not** ousted (`!viewer.isOust
    A minion eligible for `usableGameActions` must satisfy **all** of:
    - Controlled by `viewerPlayerId`,
    - `view.isInPlay() && !view.isContested()`,
-   - [`CardRequirements.isMinion().test(game, view)`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/cards/CardRequirements.java#L163-L169) is `true`.
+   - [`CardRequirements.isMinion().test(game, view)`](../src/main/java/net/vekn/vtes/cards/CardRequirements.java#L163-L169) is `true`.
    Checking `CardRequirements.isMinion()` rather than only `EntityType.MINION` is essential because influenced-out vampires via `StandardGameActions.INFLUENCE_OUT` remain `EntityType.CARD` in `Region.READY` (as do ally `Card`s).
 2. **Non-Minion Controlled Permanents**:
    Locations, Equipment, Retainers, and in-play Masters controlled by the viewer do **not** receive `usableGameActions` (`usableGameActions == null`), per requirement; actions provided *by* those permanents appear on the hosting minion (with `providerId = permanent.id()`) or on `ClientPlayer.possibleGameActions` (with `providerId = permanent.id()`).
 3. **Preserving `providerId` in `GameActionMap` & `View`**:
-   Currently [`GameActionMap`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/model/GameActionMap.java#L17-L170) keys internally by `(providerId, gameActionId)` but its public `.values()` method discards `providerId`. Batch 1 exposes:
+   Currently [`GameActionMap`](../src/main/java/net/vekn/vtes/model/GameActionMap.java#L17-L170) keys internally by `(providerId, gameActionId)` but its public `.values()` method discards `providerId`. Batch 1 exposes:
    - `public record GameActionEntry(UUID providerId, GameActionDefinition definition)` and `public List<GameActionEntry> entries()` on `GameActionMap`,
-   - `public List<GameActionMap.GameActionEntry> gameActionEntries()` on [`View`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/View.java#L729-L743).
+   - `public List<GameActionMap.GameActionEntry> gameActionEntries()` on [`View`](../src/main/java/net/vekn/vtes/views/View.java#L729-L743).
 4. **Deduplication**:
    Within each list (`possibleGameActions` or a minion's `usableGameActions`), actions are deduplicated by `ClientChooseAction(actionId, subjectId, providerId)` preserving insertion order. Different physical copies of the same hand card (e.g., two copies of *Conditioning* in hand) have distinct `providerId`s (`handCard1.id` vs `handCard2.id`) and remain distinguishable.
 
@@ -641,7 +641,7 @@ To let serialized attributes expand smoothly as new rules are implemented, attri
 
 ### 5.1 Default Attribute Sets (`ClientSerializationProfile.standard()`)
 
-Constants from [`Attributes.java`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/Attributes.java#L6-L166):
+Constants from [`Attributes.java`](../src/main/java/net/vekn/vtes/views/Attributes.java#L6-L166):
 
 | Category | Storage / DTO Target | Default Attributes & Optional Defaults |
 | :--- | :--- | :--- |
@@ -699,19 +699,19 @@ for (PlayerView player : game.view().players()) {
 game.clearDirty();
 ```
 
-### 6.2 Engine Dirty-Tracking Enhancements ([`Game.java`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/Game.java) & [`View.java`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/View.java))
+### 6.2 Engine Dirty-Tracking Enhancements ([`Game.java`](../src/main/java/net/vekn/vtes/Game.java) & [`View.java`](../src/main/java/net/vekn/vtes/views/View.java))
 
-Currently [`Game.dirtyEntities()`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/Game.java#L298-L312) is package-private (`Set<UUID>`) with three gaps that would break `DIRTY` delta accuracy. Batch 1 closes all three cleanly without persisting any transient state into `Entity`:
+Currently [`Game.dirtyEntities()`](../src/main/java/net/vekn/vtes/Game.java#L298-L312) is package-private (`Set<UUID>`) with three gaps that would break `DIRTY` delta accuracy. Batch 1 closes all three cleanly without persisting any transient state into `Entity`:
 
 #### 1. Public Dirty-Cycle & Mapper Accessors on `Game`
 Promote `dirtyEntities()`, `hasDirtyEntities()`, and `clearDirty()` to `public` with full Javadoc, and expose `public ObjectMapper objectMapper()` delegating to `environment.objectMapper()`.
 
 #### 2. Host Dirty Propagation for Derived `Value` Attributes
 Attaching, detaching, removing, or suppressing an attached card alters evaluated `Value` attributes (`bleedAmount`, `stealth`, `intercept`, `handSize`, etc.) on the **host** (`MinionView` or `PlayerView`) without mutating the host entity's own raw attributes. Therefore:
-- [`View.attachView(View)`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/View.java#L419-L432) and [`View.detachView(View)`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/View.java#L440-L454) mark host `this` dirty (`markDirty()`).
-- [`Game.removeEntity(UUID)`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/Game.java#L396-L411) marks `hostId` dirty (when present and not being removed itself) before removing the entity.
-- [`View.addAttributeEffect`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/View.java#L462-L490), `removeAttributeEffect`, and `clearAttributeEffects` mark both `this` dirty and its `attachedTo()` host dirty (if attached).
-- [`View.onAttributeChanged`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/View.java#L905-L923), when `REGION`, `CONTESTED`, or `EFFECT_LEVEL` changes on an attached card (e.g., an attached equipment becomes `CONTESTED` or burns to `ASH_HEAP`), marks its `attachedTo()` host dirty if present.
+- [`View.attachView(View)`](../src/main/java/net/vekn/vtes/views/View.java#L419-L432) and [`View.detachView(View)`](../src/main/java/net/vekn/vtes/views/View.java#L440-L454) mark host `this` dirty (`markDirty()`).
+- [`Game.removeEntity(UUID)`](../src/main/java/net/vekn/vtes/Game.java#L396-L411) marks `hostId` dirty (when present and not being removed itself) before removing the entity.
+- [`View.addAttributeEffect`](../src/main/java/net/vekn/vtes/views/View.java#L462-L490), `removeAttributeEffect`, and `clearAttributeEffects` mark both `this` dirty and its `attachedTo()` host dirty (if attached).
+- [`View.onAttributeChanged`](../src/main/java/net/vekn/vtes/views/View.java#L905-L923), when `REGION`, `CONTESTED`, or `EFFECT_LEVEL` changes on an attached card (e.g., an attached equipment becomes `CONTESTED` or burns to `ASH_HEAP`), marks its `attachedTo()` host dirty if present.
 
 #### 3. Leak-Free `removedEntityIds` via Transient `DirtyOrigin` Snapshots
 When a visible card leaves the game (`Game.removeEntity`) or moves into a region hidden from a viewer (e.g., `HAND -> AS_IS_PLAYED`, `ASH_HEAP -> LIBRARY`), that viewer's client must remove the stale UUID from its local store. At the same time, cards moving *from* hidden zones (`LIBRARY -> LIBRARY` shuffle, `LIBRARY -> HAND` for an opponent) must **never** leak their UUIDs into opponent deltas.
@@ -723,9 +723,9 @@ record DirtyOrigin(EntityType type, Region region, UUID controllerId) { }
 private final Map<UUID, DirtyOrigin> dirtyOrigins = new HashMap<>();
 private final Map<UUID, DirtyOrigin> removedOrigins = new HashMap<>();
 ```
-- **Before mutating `REGION` or `CONTROLLER` in [`View.set(String, String)`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/View.java#L122-L132)**: if `!attribute.equals(Attributes.INDEX)`, call `game.recordDirtyOrigin(this)` which does `dirtyOrigins.putIfAbsent(view.id(), currentOrigin)`—preserving the entity's **initial** visibility classification at the start of the dirty cycle even if it transitions across multiple regions within one event chain (e.g., `HAND -> AS_IS_PLAYED -> ASH_HEAP`).
-- **On [`Game.registerEntity(Entity)`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/Game.java#L336-L350)**: does **not** record a `DirtyOrigin` (brand-new entities could not have been previously held by a client unless they already existed prior to this cycle).
-- **On [`Game.removeEntity(UUID)`](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/Game.java#L396-L411)**: before deleting from `entities`/`views`, captures `DirtyOrigin origin = dirtyOrigins.getOrDefault(entityId, currentOrigin)` into `removedOrigins.putIfAbsent(entityId, origin)`.
+- **Before mutating `REGION` or `CONTROLLER` in [`View.set(String, String)`](../src/main/java/net/vekn/vtes/views/View.java#L122-L132)**: if `!attribute.equals(Attributes.INDEX)`, call `game.recordDirtyOrigin(this)` which does `dirtyOrigins.putIfAbsent(view.id(), currentOrigin)`—preserving the entity's **initial** visibility classification at the start of the dirty cycle even if it transitions across multiple regions within one event chain (e.g., `HAND -> AS_IS_PLAYED -> ASH_HEAP`).
+- **On [`Game.registerEntity(Entity)`](../src/main/java/net/vekn/vtes/Game.java#L336-L350)**: does **not** record a `DirtyOrigin` (brand-new entities could not have been previously held by a client unless they already existed prior to this cycle).
+- **On [`Game.removeEntity(UUID)`](../src/main/java/net/vekn/vtes/Game.java#L396-L411)**: before deleting from `entities`/`views`, captures `DirtyOrigin origin = dirtyOrigins.getOrDefault(entityId, currentOrigin)` into `removedOrigins.putIfAbsent(entityId, origin)`.
 - **Evaluating `removedEntityIds` for `viewerPlayerId` in `DIRTY` mode**:
   For each `(entityId, preCycleOrigin)` in `removedOrigins` unioned with `dirtyOrigins` (where `entityId` is either no longer registered in `game` OR its *current* `(type, region, controllerId)` is NOT visible to `viewerPlayerId`):
   Include `entityId` in `removedEntityIds` **if and only if** `isVisibleToViewer(preCycleOrigin.type(), preCycleOrigin.region(), preCycleOrigin.controllerId(), viewerPlayerId)` is `true`!

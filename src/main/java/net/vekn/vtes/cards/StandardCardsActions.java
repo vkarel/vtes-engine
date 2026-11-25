@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards;
 
 import java.util.Map;
+import java.util.UUID;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.enums.Phase;
@@ -3172,10 +3173,11 @@ final class StandardCardsActions {
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     payActingMinionBlood(action, 1);
-                                    action.actingPlayerId().ifPresent(playerId -> game.views()
+                                    UUID playerId = action.actingPlayerId();
+                                    game.views()
                                             .filter(v -> v.optionalId(Attributes.CONTROLLER).map(playerId::equals).orElse(false))
                                             .filter(v -> isVampire().test(game, v) && isReadyAndUnlocked().test(game, v))
-                                            .forEach(v -> gainBlood(v, 1)));
+                                            .forEach(v -> gainBlood(v, 1));
                                 }))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));

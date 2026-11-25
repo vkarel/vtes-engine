@@ -7,8 +7,8 @@ This document specifies the design for **`drawToHandsize` (`DrawToHandSizeEvent`
 ### Core Confirmed Principles
 
 - **No `DRAW_WINDOW`**: `drawToHandsize` does **not** introduce a separate `GameWindow`. It operates purely through `GameEventQueue`, `GameEventHandler`, `GameView.newGameAction(...)`, and `GameActionDefinition`s assigned to the drawing `PlayerView`.
-- **Direct `newGameAction` Execution**: [GameEventHandler.handleDrawToHandSize](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/events/GameEventHandler.java#L47-L49) initiates draw `GameAction`s directly via [GameView.newGameAction](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/GameView.java#L198-L257) without pausing or waiting for an external `ChooseGameAction` message.
-- **Post-Action Refill When the Action Stack Drains**: Whenever the last active `GameActionView` on the stack finishes finalizing (`game.removeGameAction(actionView)` returns `true` in [GameEventHandler.handleGameActionFinalize](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/events/GameEventHandler.java#L73-L93)), the handler pushes `Events.drawToHandsize(...)` into `game.queue()` (via `pushFirst`, deduplicated) for any player whose `hand().size() < handSize()`—prioritizing the finalized action's controller and also covering any other player in the stack below hand size (e.g., an out-of-turn player who played *Sudden Reversal* inside a nested cancel window).
+- **Direct `newGameAction` Execution**: [GameEventHandler.handleDrawToHandSize](../src/main/java/net/vekn/vtes/events/GameEventHandler.java#L47-L49) initiates draw `GameAction`s directly via [GameView.newGameAction](../src/main/java/net/vekn/vtes/views/GameView.java#L198-L257) without pausing or waiting for an external `ChooseGameAction` message.
+- **Post-Action Refill When the Action Stack Drains**: Whenever the last active `GameActionView` on the stack finishes finalizing (`game.removeGameAction(actionView)` returns `true` in [GameEventHandler.handleGameActionFinalize](../src/main/java/net/vekn/vtes/events/GameEventHandler.java#L73-L93)), the handler pushes `Events.drawToHandsize(...)` into `game.queue()` (via `pushFirst`, deduplicated) for any player whose `hand().size() < handSize()`—prioritizing the finalized action's controller and also covering any other player in the stack below hand size (e.g., an out-of-turn player who played *Sudden Reversal* inside a nested cancel window).
 - **Composable / Replaceable Draw Actions**: Baseline drawing executes one card at a time via `StandardGameActions.DRAW_CARD`, while card effects in play can introduce alternative or replacement draw actions via `DrawActionRole` (e.g., *Visit from the Capuchin* `102126` burning a counter instead of replacing a card, or *Infernal Pursuit* `100980` drawing an additional card and discarding down to hand size).
 - **Requirement-Free `DISCARD_CARD`**: `StandardGameActions.DISCARD_CARD` imposes **no usability requirements** (no phase, active-player, or turn-state restriction). It validates only its `Attributes.TARGET_CARD` argument (a card controlled by the acting player in `Region.HAND`), moves the card to `Region.ASH_HEAP`, and immediately pushes `Events.drawToHandsize(player.id())` into `game.queue()`.
 
@@ -48,51 +48,51 @@ public enum DrawActionRole {
 
 ### 2.2 `GameActionDefinition` & `GameActionDefinitionBuilder` Extensions
 
-- On [GameActionDefinition.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/effects/GameActionDefinition.java):
+- On [GameActionDefinition.java](../src/main/java/net/vekn/vtes/effects/GameActionDefinition.java):
   - `default DrawActionRole drawRole() { return DrawActionRole.NONE; }`
-- On [GameActionDefinitionBuilder.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/effects/GameActionDefinitionBuilder.java):
+- On [GameActionDefinitionBuilder.java](../src/main/java/net/vekn/vtes/effects/GameActionDefinitionBuilder.java):
   - `.drawRole(DrawActionRole role)` — explicitly configures the draw role (non-null).
   - `.standardDraw()` — shorthand for `.drawRole(DrawActionRole.STANDARD)`.
   - `.replacementDraw()` — shorthand for `.drawRole(DrawActionRole.REPLACEMENT)`.
 
 ### 2.3 `GameEventQueue.pushFirst(GameEvent)`
 
-Add `pushFirst(GameEvent event)` (`queue.addFirst(event)`) to [GameEventQueue.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/events/GameEventQueue.java), matching the priority insertion helper also planned in [triggers-design.md](triggers-design.md):
+Add `pushFirst(GameEvent event)` (`queue.addFirst(event)`) to [GameEventQueue.java](../src/main/java/net/vekn/vtes/events/GameEventQueue.java), matching the priority insertion helper also planned in [triggers-design.md](triggers-design.md):
 
-- **Used by [GameActionView.advanceStateMachine()](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/GameActionView.java#L304-L318) and [GameView.closeCancelWindow](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/GameView.java#L381-L395)** when pushing `Events.gameActionFinalize(action.id())`. This guarantees that finalization of an active action resolves **before** any already-queued downstream events (such as Player 2's initial `DrawToHandSizeEvent` queued by [GameEventHandler.handleGameInit](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/events/GameEventHandler.java#L122-L135), or `EndOfTurnEvent`).
+- **Used by [GameActionView.advanceStateMachine()](../src/main/java/net/vekn/vtes/views/GameActionView.java#L304-L318) and [GameView.closeCancelWindow](../src/main/java/net/vekn/vtes/views/GameView.java#L381-L395)** when pushing `Events.gameActionFinalize(action.id())`. This guarantees that finalization of an active action resolves **before** any already-queued downstream events (such as Player 2's initial `DrawToHandSizeEvent` queued by [GameEventHandler.handleGameInit](../src/main/java/net/vekn/vtes/events/GameEventHandler.java#L122-L135), or `EndOfTurnEvent`).
 - **Used by `handleGameActionFinalize` and `DISCARD_CARD`** when enqueuing `Events.drawToHandsize(...)`, ensuring each player's multi-card refill completes sequentially before subsequent queued events execute.
 
 ### 2.4 `Attributes` & `CardRequirements`
 
-- On [Attributes.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/Attributes.java):
+- On [Attributes.java](../src/main/java/net/vekn/vtes/views/Attributes.java):
   - Add `String TARGET_CARD = "targetCard";` (consistent with `TARGET_PLAYER` and `TARGET_MINION`).
-- On [CardRequirements.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/cards/CardRequirements.java):
+- On [CardRequirements.java](../src/main/java/net/vekn/vtes/cards/CardRequirements.java):
   - Add `hasCardsInLibrary()`: returns `true` when `subject != null && subject.type() == EntityType.PLAYER && !subject.as(PlayerView.class).library().isEmpty()`.
 
 ### 2.5 `View` & `PlayerView` Updates
 
-1. **Intrinsic Actions Hook on [View.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/View.java#L732-L740)**:
+1. **Intrinsic Actions Hook on [View.java](../src/main/java/net/vekn/vtes/views/View.java#L732-L740)**:
    - Add `protected List<String> intrinsicGameActionIds() { return List.of(); }`.
    - Update `assignSelfGameActions()` to resolve each ID from `intrinsicGameActionIds()` via `game.gameActionDefinitions().byId(...)` (skipping cleanly if not registered, e.g., minimal unit-test environments without standard actions) and register those assignable to `this` into `gameActions` under `providerId = entityId`.
-   - Override `intrinsicGameActionIds()` in [PlayerView.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/PlayerView.java) to return `List.of(StandardGameActions.DRAW_CARD, StandardGameActions.DISCARD_CARD)`.
-2. **Allow `PlayerView` to Receive `providedGameActions` ([View.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/View.java#L742-L798))**:
+   - Override `intrinsicGameActionIds()` in [PlayerView.java](../src/main/java/net/vekn/vtes/views/PlayerView.java) to return `List.of(StandardGameActions.DRAW_CARD, StandardGameActions.DISCARD_CARD)`.
+2. **Allow `PlayerView` to Receive `providedGameActions` ([View.java](../src/main/java/net/vekn/vtes/views/View.java#L742-L798))**:
    - Add `protected boolean canReceiveProvidedGameActions()` returning `(isInPlay() && !isContested()) || type() == EntityType.PLAYER`.
    - Replace `target.isInPlay() && !target.isContested()` checks in `assignProvidedGameActions()` and `receiveProvidedGameActions()` with `canReceiveProvidedGameActions()` (also addressing Gap #7 in [cleanup-and-refactoring-plan.md](cleanup-and-refactoring-plan.md#L75)) so in-play cards such as *Visit from the Capuchin* (`102126`) or combat effects such as *Infernal Pursuit* (`100980`) can attach replacement/alternative draw actions directly onto a `PlayerView`.
 3. **Evaluated Hand Size (`PlayerView.handSize()`)**:
-   - Update [PlayerView.handSize()](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/PlayerView.java#L171-L173) from `optionalInteger(Attributes.HAND_SIZE, 0)` to `integerValue(Attributes.HAND_SIZE, 0).value()`, matching [CardView.capacity()](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/CardView.java#L62-L64), so `+X hand size` `AttributeEffect`s (*Visit from the Capuchin* `102126`, *Elder Library* `100620`) take effect automatically when computing target hand size.
+   - Update [PlayerView.handSize()](../src/main/java/net/vekn/vtes/views/PlayerView.java#L171-L173) from `optionalInteger(Attributes.HAND_SIZE, 0)` to `integerValue(Attributes.HAND_SIZE, 0).value()`, matching [CardView.capacity()](../src/main/java/net/vekn/vtes/views/CardView.java#L62-L64), so `+X hand size` `AttributeEffect`s (*Visit from the Capuchin* `102126`, *Elder Library* `100620`) take effect automatically when computing target hand size.
 4. **Card Discard Helper (`PlayerView.discardCard`)**:
    - Add `public CardView discardCard(UUID cardId)` and `public CardView discardCard(CardView card)` on `PlayerView`:
      - Validate non-null input via `TraceContext`.
      - Require `card.controllerId().equals(id())` and `card.region() == Region.HAND` (throwing `EngineInvalidArgumentException` via `TraceContext` otherwise).
      - Compute `int nextAshHeapIndex = ashHeap().size()`, set `card.set(Attributes.INDEX, nextAshHeapIndex)`, and call `card.moveTo(Region.ASH_HEAP)`.
-     - Re-index remaining cards in `Region.HAND` contiguously (`0..n-1`) so subsequent [PlayerView.drawCard()](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/PlayerView.java#L324-L335) calls (which use `hand().size()` as the new index) never collide on `Attributes.INDEX`.
+     - Re-index remaining cards in `Region.HAND` contiguously (`0..n-1`) so subsequent [PlayerView.drawCard()](../src/main/java/net/vekn/vtes/views/PlayerView.java#L324-L335) calls (which use `hand().size()` as the new index) never collide on `Attributes.INDEX`.
      - Call `reconcile()` and return the discarded `CardView`.
 
 ---
 
 ## 3. `StandardGameActions`: `DRAW_CARD` & `DISCARD_CARD`
 
-### 3.1 `DRAW_CARD` ([StandardGameActions.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/effects/StandardGameActions.java#L121-L132))
+### 3.1 `DRAW_CARD` ([StandardGameActions.java](../src/main/java/net/vekn/vtes/effects/StandardGameActions.java#L121-L132))
 
 - **Constant**: `StandardGameActions.DRAW_CARD = "standard_draw_card"`
 - **Configuration**:
@@ -146,7 +146,7 @@ Add `pushFirst(GameEvent event)` (`queue.addFirst(event)`) to [GameEventQueue.ja
            .actionId(drawDef.id())
            .build());
    ```
-   - When `drawDef` is a 0-argument `USE` action (such as `DRAW_CARD`), [GameActionView.initGameAction()](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/GameActionView.java#L121-L142) immediately transitions it to `READY` and `pushFirst`es `GameActionFinalizeEvent`.
+   - When `drawDef` is a 0-argument `USE` action (such as `DRAW_CARD`), [GameActionView.initGameAction()](../src/main/java/net/vekn/vtes/views/GameActionView.java#L121-L142) immediately transitions it to `READY` and `pushFirst`es `GameActionFinalizeEvent`.
    - When `drawDef` requires arguments (future card-provided draw/discard flows), the action cleanly remains on the stack in `GameActionState.GATHERING_ARGUMENTS` (100% serializable) until arguments complete and finalize it.
 
 ### 4.2 `GameEventHandler.handleGameActionFinalize(Game, GameActionFinalizeEvent)`
@@ -207,28 +207,28 @@ Key invariants of `handleGameActionFinalize`:
 
 ## 6. Known Test Impacts & Pitfalls
 
-1. **[GameEventHandlerTest.shouldThrowOnUnimplementedHandleDrawToHandSize](file:///home/karel/vtes-projects/vtes-engine/src/test/java/net/vekn/vtes/events/GameEventHandlerTest.java#L50-L57)**:
+1. **[GameEventHandlerTest.shouldThrowOnUnimplementedHandleDrawToHandSize](../src/test/java/net/vekn/vtes/events/GameEventHandlerTest.java#L50-L57)**:
    - Currently asserts `UnsupportedOperationException` on `handleDrawToHandSize`. Must be replaced with positive behavioral unit tests covering single-player refill, multi-player sequential `GameInitEvent` refill, empty/short library termination, and replacement-role precedence.
-2. **[GameActionViewTest.shouldHandleGameActionFinalizeEventWhenReady](file:///home/karel/vtes-projects/vtes-engine/src/test/java/net/vekn/vtes/views/GameActionViewTest.java#L624-L669)**:
+2. **[GameActionViewTest.shouldHandleGameActionFinalizeEventWhenReady](../src/test/java/net/vekn/vtes/views/GameActionViewTest.java#L624-L669)**:
    - Uses `createTestGame` (which runs `gameInit()`, leaving `player1` with `handSize = 7` and `hand = 0`), manually polls the queue empty (`L653-655`), then asserts `customGame.queue().size() == 0` at `L663` after `GameActionFinalizeEvent` resolves the last action. Once `handleGameActionFinalize` pushes `DrawToHandSizeEvent` when `stackEmpty && hand.size() < handSize()`, `L663` must expect the queued `DrawToHandSizeEvent` (or set `HAND_SIZE = 0` for non-draw isolation).
-3. **[StandardGameActionsTest.shouldHandleDrawCardWhenLibraryIsEmpty](file:///home/karel/vtes-projects/vtes-engine/src/test/java/net/vekn/vtes/effects/StandardGameActionsTest.java#L121-L147)**:
+3. **[StandardGameActionsTest.shouldHandleDrawCardWhenLibraryIsEmpty](../src/test/java/net/vekn/vtes/effects/StandardGameActionsTest.java#L121-L147)**:
    - Currently initiates `DRAW_CARD` when `player.library()` is empty. Adding `hasCardsInLibrary()` to `DRAW_CARD.usable(...)` causes `GameView.newGameAction` to fail fast with `EngineInvalidArgumentException`; update this test to assert both `isUsable == false` and the fail-fast rejection, while testing empty-library termination on `DrawToHandSizeEvent` in `GameEventHandlerTest`.
 4. **Priority of `GameActionFinalizeEvent` (`pushFirst`)**:
-   - In multi-step flows (such as [StandardGameActionsTest.shouldEnforceMasterPhaseActionsAcrossNormalPlayRefillAndOutOfTurnCancel](file:///home/karel/vtes-projects/vtes-engine/src/test/java/net/vekn/vtes/effects/StandardGameActionsTest.java#L1755-L1870)), pushing `GameActionFinalizeEvent` with `pushFirst` guarantees finalization stays ahead of any queued `DrawToHandSizeEvent` or phase transition events.
+   - In multi-step flows (such as [StandardGameActionsTest.shouldEnforceMasterPhaseActionsAcrossNormalPlayRefillAndOutOfTurnCancel](../src/test/java/net/vekn/vtes/effects/StandardGameActionsTest.java#L1755-L1870)), pushing `GameActionFinalizeEvent` with `pushFirst` guarantees finalization stays ahead of any queued `DrawToHandSizeEvent` or phase transition events.
 
 ---
 
 ## 7. Phased Implementation Plan
 
-Following [AGENTS.md](file:///home/karel/vtes-projects/vtes-engine/AGENTS.md) (`<= 10` files per batch, Fluent Builder + Composition, no `get`/`set` accessor prefixes, full Javadoc, and unit tests for every new/modified method):
+Following [AGENTS.md](../AGENTS.md) (`<= 10` files per batch, Fluent Builder + Composition, no `get`/`set` accessor prefixes, full Javadoc, and unit tests for every new/modified method):
 
 1. **Batch 1 — Core Enum, Queue Priority, Requirements & Player View Helpers (10 files)**
    - Create `DrawActionRole.java` (`net.vekn.vtes.enums`).
    - Update `Attributes.java` (`TARGET_CARD`), `GameEventQueue.java` (`pushFirst`), `GameActionDefinition.java` (`drawRole()`), `GameActionDefinitionBuilder.java` (`.drawRole`, `.standardDraw`, `.replacementDraw`), `CardRequirements.java` (`hasCardsInLibrary`), `View.java` (`intrinsicGameActionIds`, `canReceiveProvidedGameActions`), and `PlayerView.java` (`intrinsicGameActionIds`, `handSize()` via modifier pipeline, `discardCard`).
-   - Update tests in [GameEventQueueTest.java](file:///home/karel/vtes-projects/vtes-engine/src/test/java/net/vekn/vtes/events/GameEventQueueTest.java) and [PlayerViewTest.java](file:///home/karel/vtes-projects/vtes-engine/src/test/java/net/vekn/vtes/views/PlayerViewTest.java).
+   - Update tests in [GameEventQueueTest.java](../src/test/java/net/vekn/vtes/events/GameEventQueueTest.java) and [PlayerViewTest.java](../src/test/java/net/vekn/vtes/views/PlayerViewTest.java).
 2. **Batch 2 — `DRAW_CARD`, `DISCARD_CARD`, Draw Refill & Finalize Orchestration (8 files)**
    - Update `GameActionView.java` (`pushFirst` for finalize), `GameView.java` (`pushFirst` for finalize on `closeCancelWindow`), `StandardGameActions.java` (`DRAW_CARD` with `standardDraw()` + `hasCardsInLibrary()`, `DISCARD_CARD` requirement-free + `handCardArgumentValidator()`, register in `create(Cards)`), and `GameEventHandler.java` (`handleDrawToHandSize`, `enqueueDrawToHandSize`, and stack-drain refill in `handleGameActionFinalize`).
-   - Update and expand tests in [GameEventHandlerTest.java](file:///home/karel/vtes-projects/vtes-engine/src/test/java/net/vekn/vtes/events/GameEventHandlerTest.java), [StandardGameActionsTest.java](file:///home/karel/vtes-projects/vtes-engine/src/test/java/net/vekn/vtes/effects/StandardGameActionsTest.java), [GameActionViewTest.java](file:///home/karel/vtes-projects/vtes-engine/src/test/java/net/vekn/vtes/views/GameActionViewTest.java), and [ViewTest.java](file:///home/karel/vtes-projects/vtes-engine/src/test/java/net/vekn/vtes/views/ViewTest.java).
+   - Update and expand tests in [GameEventHandlerTest.java](../src/test/java/net/vekn/vtes/events/GameEventHandlerTest.java), [StandardGameActionsTest.java](../src/test/java/net/vekn/vtes/effects/StandardGameActionsTest.java), [GameActionViewTest.java](../src/test/java/net/vekn/vtes/views/GameActionViewTest.java), and [ViewTest.java](../src/test/java/net/vekn/vtes/views/ViewTest.java).
 
 ---
 

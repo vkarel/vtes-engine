@@ -14,6 +14,7 @@ import net.vekn.vtes.effects.ActionEffectDefinitionsRepository;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionResolutionTiming;
@@ -126,6 +127,7 @@ class ActionEffectViewTest {
                 .type(EntityType.ACTION)
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.BLEED)
                 .build();
 
         Game game = new Game.Builder()
@@ -173,7 +175,7 @@ class ActionEffectViewTest {
         assertThat(fullEffect.effectLevel()).contains(Attributes.EFFECT_LEVEL_SUPERIOR);
         assertThat(fullEffect.blockAttempt()).isEqualTo(2);
         assertThat(fullEffect.index()).isEqualTo(3);
-        assertThat(fullEffect.action()).contains(actionView);
+        assertThat(fullEffect.action()).isSameAs(actionView);
         assertThat(fullEffect.mandatoryId(Attributes.TARGET_MINION)).isEqualTo(targetVampE.id());
         assertThat(fullEffect.optionalString(Attributes.REGION)).isEmpty();
         assertThat(fullEffect.get(Attributes.REGION)).isNull();
@@ -214,11 +216,21 @@ class ActionEffectViewTest {
                 .type(EntityType.ACTION)
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.BLEED)
                 .build();
         Entity rawWithoutDefId = Entity.builder()
                 .type(EntityType.ACTION_EFFECT)
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
+                .build();
+
+        Entity rawBlankDefId = Entity.builder()
+                .type(EntityType.ACTION_EFFECT)
+                .attribute(Attributes.OWNER, gameId)
+                .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ATTACHED_TO, actionE.id())
+                .attribute(Attributes.ACTION_EFFECT_DEFINITION_ID, "  ")
+                .attribute(Attributes.EFFECT_KIND, GameActionType.MODIFIER)
                 .build();
 
         Game game = new Game.Builder()
@@ -228,6 +240,7 @@ class ActionEffectViewTest {
                 .entity(p1)
                 .entity(actionE)
                 .entity(rawWithoutDefId)
+                .entity(rawBlankDefId)
                 .build();
 
         assertThatThrownBy(() -> ActionEffectView.builder().build())
@@ -264,6 +277,18 @@ class ActionEffectViewTest {
         ActionEffectView invalidEffectView = game.getView(rawWithoutDefId.id(), ActionEffectView.class);
         assertThatThrownBy(invalidEffectView::definition)
                 .isInstanceOf(EngineNoSuchElementException.class);
+        assertThatThrownBy(invalidEffectView::reconcile)
+                .isInstanceOf(EngineNoSuchElementException.class);
+        assertThatThrownBy(invalidEffectView::action)
+                .isInstanceOf(EngineNoSuchElementException.class);
+        assertThatThrownBy(invalidEffectView::effectKind)
+                .isInstanceOf(EngineNoSuchElementException.class);
+
+        ActionEffectView blankEffectView = game.getView(rawBlankDefId.id(), ActionEffectView.class);
+        assertThatThrownBy(blankEffectView::reconcile)
+                .isInstanceOf(EngineNoSuchElementException.class);
+        assertThatThrownBy(blankEffectView::definition)
+                .isInstanceOf(EngineNoSuchElementException.class);
     }
 
     @Test
@@ -283,6 +308,7 @@ class ActionEffectViewTest {
                 .type(EntityType.ACTION)
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.BLEED)
                 .build();
 
         Game game = new Game.Builder()
@@ -320,7 +346,7 @@ class ActionEffectViewTest {
         ActionEffectView reloadedEffect = reloaded.getView(effect.id(), ActionEffectView.class);
 
         assertThat(reloadedEffect.definition()).isSameAs(modEffectDef);
-        assertThat(reloadedEffect.action()).contains(reloadedAction);
+        assertThat(reloadedEffect.action()).isSameAs(reloadedAction);
         assertThat(reloadedAction.attachedViews()).containsExactly(reloadedEffect);
         assertThat(reloaded.getEntity(effect.id()).attributes()).isEqualTo(originalAttributes);
     }
@@ -349,6 +375,7 @@ class ActionEffectViewTest {
                 .type(EntityType.ACTION)
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.BLEED)
                 .attribute(Attributes.ACTING_MINION, vampE.id())
                 .attribute(Attributes.ACTING_PLAYER, p1.id())
                 .attribute(Attributes.ACTION_KIND, ActionKind.BLEED)

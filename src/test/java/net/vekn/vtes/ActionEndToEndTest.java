@@ -24,6 +24,7 @@ import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.events.CheckGameStateEvent;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.messages.CeaseBlock;
@@ -229,6 +230,34 @@ class ActionEndToEndTest {
                         .usable(allOf(isVampire(), CardRequirements.isHuntAction())))
                 .build());
 
+        // Paid modifier verifying evaluate runs BEFORE onAttach
+        cardMap.put("990324", CardBuilder.create("990324")
+                .name("Paid Stealth Mod")
+                .type("Action Modifier")
+                .bloodCost(1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth")
+                                .onAttach((g, act, eff) -> effectLog.add("mod_blood_on_attach:"
+                                        + eff.subject().map(s -> s.optionalInteger(Attributes.BLOOD, -1)).orElse(-1))))
+                        .usable(allOf(isVampire(), CardRequirements.canPayBlood(1)))
+                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1)))
+                .build());
+
+        // Unlock + requiresBlock + +2 intercept reaction (*Second Tradition*-style)
+        cardMap.put("990325", CardBuilder.create("990325")
+                .name("Second Tradition Reaction")
+                .type("Reaction")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 2, "+2 intercept")
+                                .requiresBlock()
+                                .onAttach((g, act, eff) -> eff.subject()
+                                        .ifPresent(s -> s.set(Attributes.LOCKED, false))))
+                        .usable(allOf(isVampire(), isReady(), CardRequirements.isLocked(),
+                                inActionState(ActionState.SELECT_BLOCKERS))))
+                .build());
+
         // Cancel event card (*Direct Intervention*-style)
         cardMap.put("990399", CardBuilder.create("990399")
                 .name("Direct Cancel")
@@ -416,6 +445,10 @@ class ActionEndToEndTest {
         passAllCancelPriority(f.game());
         drainQueue(f.game());
 
+        // Played action modifier moves to owner's ASH_HEAP immediately upon commit
+        assertThat(f.game().getView(modCard1E.id()).region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(f.alice().ashHeap()).extracting(View::id).containsExactly(modCard1E.id());
+
         assertThat(action.bleedAmount()).isEqualTo(3);
         GameActionDefinition m1Def = f.env().gameActionDefinitions().byId("990301");
         assertThat(m1Def.isUsable(f.game(), f.actor())).isFalse();
@@ -490,6 +523,9 @@ class ActionEndToEndTest {
         drainQueueUntilCancelWindow(reloaded);
         passAllCancelPriority(reloaded);
         drainQueue(reloaded);
+
+        // Deflection moves to Bob's ASH_HEAP immediately upon commit
+        assertThat(reloaded.getView(deflectCardE.id()).region()).isEqualTo(Region.ASH_HEAP);
 
         // Conditional modifier dynamically re-evaluates against Charles (who controls ready Ventrue -> 1 + 2 + 1 = 4)
         assertThat(reloadedAction.targetPlayerId()).contains(rCharles.id());
@@ -600,12 +636,18 @@ class ActionEndToEndTest {
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
         drainQueue(f.game());
 
-        // B1 ceases block; Bob declares B2 -> blockAttempt 2 starts at intercept 0 (attempt 1 I1 does NOT leak)
+        // B1 ceases block (impulse returns to Alice); Alice passes -> Bob declares B2 -> blockAttempt 2 starts at intercept 0 (attempt 1 I1 does NOT leak)
         f.game().input().receive(f.bobExtId(), CeaseBlock.builder()
                 .gameId(f.game().id()).playerId(f.bob().id()).build());
         drainQueue(f.game());
         assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
         assertThat(action.hasAttemptedBlock(f.bobBlocker1().id())).isTrue();
+        assertThat(action.impulsePlayerId()).contains(f.alice().id());
+
+        f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.alice().id()).build());
+        drainQueue(f.game());
+        assertThat(action.impulsePlayerId()).contains(f.bob().id());
 
         f.game().input().receive(f.bobExtId(), DeclareBlock.builder()
                 .gameId(f.game().id()).playerId(f.bob().id()).minionId(f.bobBlocker2().id()).build());
@@ -895,5 +937,112 @@ class ActionEndToEndTest {
         assertThat(f.bobBlocker1().optionalInteger(Attributes.BLOOD, 0)).isZero();
         assertThat(f.bobBlocker1().attachedViews()).isEmpty();
         assertThat(f.bob().ashHeap()).extracting(View::id).containsExactlyInAnyOrder(equipE.id(), f.bobBlocker1().id());
+    }
+
+    @Test
+    void shouldPayModifierCostBeforeOnAttachDiscardImmediatelyAndSupportUnlockInterceptBlockReaction() {
+        List<String> log = new ArrayList<>();
+        TableFixture f = createThreePlayerFixture(log);
+        Entity paidModCard = addCardToHand(f.game(), f.alice(), "990324", 0);
+        Entity reactBlockCard = addCardToHand(f.game(), f.bob(), "990325", 0);
+        f.bobBlocker1().set(Attributes.LOCKED, true);
+
+        declareStandardBleed(f, f.bob().id());
+        ActionView action = f.game().view().currentAction().orElseThrow();
+        assertThat(f.actor().optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
+
+        // Alice plays paid +1 stealth modifier -> blood cost (2 -> 1) is deducted BEFORE onAttach runs
+        // and card moves immediately to Alice's ASH_HEAP
+        f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .actionId("990324").providerId(paidModCard.id()).subjectId(f.actor().id()).build());
+        passAllCancelPriority(f.game());
+        drainQueue(f.game());
+
+        assertThat(log).containsExactly("mod_blood_on_attach:1");
+        assertThat(f.actor().optionalInteger(Attributes.BLOOD, 0)).isEqualTo(1);
+        assertThat(f.game().getView(paidModCard.id()).region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(action.stealth()).isEqualTo(1);
+
+        // Alice passes impulse -> Bob's locked B1 plays unlock + requiresBlock +2 intercept reaction
+        f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.alice().id()).build());
+        drainQueue(f.game());
+
+        f.game().input().receive(f.bobExtId(), ChooseGameAction.builder()
+                .gameId(f.game().id()).playerId(f.bob().id())
+                .actionId("990325").providerId(reactBlockCard.id()).subjectId(f.bobBlocker1().id()).build());
+        passAllCancelPriority(f.game());
+        drainQueue(f.game());
+
+        assertThat(f.bobBlocker1().optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        assertThat(f.game().getView(reactBlockCard.id()).region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(action.state()).isEqualTo(ActionState.BLOCK_ATTEMPT);
+        assertThat(action.blockAttempt()).isEqualTo(1);
+        assertThat(action.blockingMinionId()).contains(f.bobBlocker1().id());
+        assertThat(action.intercept()).isEqualTo(2);
+        // +2 intercept >= +1 stealth -> initial impulse goes to acting player Alice, who can DeclareBlocked
+        assertThat(action.impulsePlayerId()).contains(f.alice().id());
+
+        f.game().input().receive(f.aliceExtId(), DeclareBlocked.builder()
+                .gameId(f.game().id()).playerId(f.alice().id()).build());
+        drainQueue(f.game());
+
+        assertThat(f.bob().pool()).isEqualTo(10);
+        assertThat(f.game().view().currentAction()).isEmpty();
+    }
+
+    @Test
+    void shouldDeferOustCheckOnActionCommitAndOustAsynchronouslyAfterResolution() {
+        List<String> log = new ArrayList<>();
+        TableFixture f = createThreePlayerFixture(log);
+        Entity modCard = addCardToHand(f.game(), f.alice(), "990321", 0);
+        f.bob().set(Attributes.POOL, 1);
+
+        // 1. Declaring & committing a BLEED (GameActionType.ACTION) does NOT enqueue CheckGameStateEvent
+        f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .actionId(StandardGameActions.BLEED).subjectId(f.actor().id()).build());
+        f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .argumentName(Attributes.TARGET_PLAYER).value(f.bob().id().toString()).build());
+        drainQueueUntilCancelWindow(f.game());
+        passAllCancelPriority(f.game());
+        assertThat(f.game().queue().stream().noneMatch(CheckGameStateEvent.class::isInstance)).isTrue();
+        drainQueue(f.game());
+
+        // 2. Playing a MODIFIER enqueues CheckGameStateEvent upon finalize
+        f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .actionId("990321").providerId(modCard.id()).subjectId(f.actor().id()).build());
+        passAllCancelPriority(f.game());
+        assertThat(f.game().handleEvent()).isTrue(); // GameActionFinalizeEvent for modifier
+        assertThat(f.game().queue().peek()).isEqualTo(Events.checkGameState());
+        drainQueue(f.game());
+
+        // 3. Pass blockers & BLOCKS_DECLINED -> ResolveActionEvent reduces Bob's pool to 0 WITHOUT
+        // inline oust, letting ON_SUCCESS / ALWAYS finish, then CheckGameStateEvent ousts Bob
+        f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.alice().id()).build());
+        drainQueue(f.game());
+        f.game().input().receive(f.bobExtId(), DeclineBlocks.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drainQueue(f.game());
+        f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.alice().id()).build());
+        drainQueue(f.game());
+        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).build());
+        assertThat(f.game().handleEvent()).isTrue(); // PassActionImpulse -> enters RESOLVING & pushes ResolveActionEvent
+        assertThat(f.game().handleEvent()).isTrue(); // ResolveActionEvent -> drains 1 pool, runs mod callbacks, queues CheckGameStateEvent
+
+        assertThat(log).containsExactly("mod:on_success", "mod:always");
+        assertThat(f.bob().pool()).isZero();
+        assertThat(f.bob().isOusted()).isFalse();
+        assertThat(f.game().queue().peek()).isEqualTo(Events.checkGameState());
+
+        drainQueue(f.game());
+        assertThat(f.bob().isOusted()).isTrue();
+        assertThat(f.alice().victoryPoints()).isEqualTo(1);
     }
 }

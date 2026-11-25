@@ -126,6 +126,7 @@ class AttributeEffectTest {
                 .type(EntityType.ACTION)
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.BLEED)
                 .build();
         ActionEffectDefinition dummyEffectDef = ActionEffectDefinition.reaction("dummy").build();
         GameActionDefinition dummyDef = GameActionDefinitionBuilder.create("dummy")

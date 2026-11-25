@@ -1,9 +1,11 @@
 package net.vekn.vtes.events;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import net.vekn.vtes.Constants;
@@ -70,6 +72,80 @@ public class GameEventHandler {
         if (!alreadyQueued) {
             game.queue().pushFirst(drawEvent);
         }
+    }
+
+    /**
+     * Prepends a {@link CheckGameStateEvent} to the front of the game event queue if one is not
+     * already queued.
+     *
+     * @param game the game instance, must not be null
+     * @throws NullPointerException if {@code game} is null
+     */
+    public static void enqueueCheckGameState(Game game) {
+        Objects.requireNonNull(game, "Game is null");
+        if (game.queue().stream().noneMatch(CheckGameStateEvent.class::isInstance)) {
+            game.queue().pushFirst(Events.checkGameState());
+        }
+    }
+
+    /**
+     * Handles asynchronous state-based checks: scans non-ousted players in clockwise turn order
+     * starting from the active player to oust any player whose {@link Attributes#POOL} is
+     * explicitly initialized to {@code 0} or less while at least two active players remain in
+     * the circle, then validates active participants of any ongoing minion action.
+     *
+     * @param game  the game instance, must not be null
+     * @param event the check game state event, must not be null
+     * @throws NullPointerException if {@code game} or {@code event} is null
+     */
+    public void handleCheckGameState(Game game, CheckGameStateEvent event) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(event, "Event is null");
+        TraceContext context = TraceContext.of(game, "handleCheckGameState")
+                .argument("event", event)
+                .enter();
+
+        List<PlayerView> orderedPlayers = new ArrayList<>();
+        Set<UUID> seen = new HashSet<>();
+        UUID cursorId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
+        while (cursorId != null && seen.add(cursorId)) {
+            PlayerView player = resolvePlayerView(game, cursorId);
+            if (player == null) {
+                break;
+            }
+            if (!player.isOusted()) {
+                orderedPlayers.add(player);
+            }
+            cursorId = player.optionalId(Attributes.PREY).orElse(null);
+        }
+        List<PlayerView> gamePlayers = game.view().players();
+        List<PlayerView> fallbackPlayers = gamePlayers != null
+                ? gamePlayers
+                : game.views()
+                        .filter(v -> v.type() == EntityType.PLAYER)
+                        .map(v -> v.as(PlayerView.class))
+                        .toList();
+        for (PlayerView player : fallbackPlayers) {
+            if (seen.add(player.id()) && !player.isOusted()) {
+                orderedPlayers.add(player);
+            }
+        }
+        for (PlayerView player : orderedPlayers) {
+            boolean hasZeroOrNegativePool = player.optionalInteger(Attributes.POOL)
+                    .filter(pool -> pool <= 0)
+                    .isPresent();
+            boolean hasDistinctCircleLinks = player.optionalId(Attributes.PREDATOR)
+                    .filter(id -> !id.equals(player.id()))
+                    .isPresent()
+                    && player.optionalId(Attributes.PREY)
+                            .filter(id -> !id.equals(player.id()))
+                            .isPresent();
+            if (!player.isOusted() && hasZeroOrNegativePool && hasDistinctCircleLinks) {
+                game.view().oustPlayer(player);
+            }
+        }
+        game.view().currentAction().ifPresent(ActionView::validateActiveParticipants);
+        context.leave();
     }
 
     /**
@@ -195,6 +271,9 @@ public class GameEventHandler {
         if (previousController != null && !previousController.id().equals(ownerId)) {
             previousController.reconcile();
         }
+        if (game.view().currentAction().isPresent()) {
+            enqueueCheckGameState(game);
+        }
         context.leave();
     }
 
@@ -226,7 +305,10 @@ public class GameEventHandler {
      * {@link GameActionState#READY} state,
      * evaluates its definition (which initiates ongoing {@link ActionView}s,
      * attaches {@link ActionEffectView}s, or executes the instant card/ability
-     * effect directly) before marking it {@link GameActionState#RESOLVED}. If the
+     * effect directly) before marking it {@link GameActionState#RESOLVED}, and
+     * immediately moves any played {@link GameActionType#MODIFIER} or
+     * {@link GameActionType#REACTION} card still in {@link Region#AS_IS_PLAYED} to
+     * {@link Region#ASH_HEAP}. If the
      * action is {@link GameActionState#CANCELLED}, moves any played provider or
      * subject card still in {@link Region#AS_IS_PLAYED} to {@link Region#ASH_HEAP}.
      * Cleans up the action from the stack in all cases, enqueueing
@@ -240,11 +322,18 @@ public class GameEventHandler {
      */
     public void handleGameActionFinalize(Game game, GameActionFinalizeEvent event) {
         GameActionView actionView = game.getView(event.gameActionId(), GameActionView.class);
+        boolean wasReady = actionView.state() == GameActionState.READY;
+        GameActionType actionType = actionView.definition().type();
+        DrawActionRole drawRole = actionView.definition().drawRole();
         UUID controllerId = actionView.controllerId();
         View controllerView = actionView.controller();
-        if (actionView.state() == GameActionState.READY) {
+        if (wasReady) {
             actionView.definition().evaluate(game, actionView);
             actionView.setState(GameActionState.RESOLVED);
+            if (actionType == GameActionType.MODIFIER || actionType == GameActionType.REACTION) {
+                actionView.provider().ifPresent(card -> movePlayedCardToAshHeap(game, card));
+                actionView.subject().ifPresent(card -> movePlayedCardToAshHeap(game, card));
+            }
         } else if (actionView.state() == GameActionState.CANCELLED) {
             actionView.provider().ifPresent(card -> movePlayedCardToAshHeap(game, card));
             actionView.subject().ifPresent(card -> movePlayedCardToAshHeap(game, card));
@@ -262,6 +351,9 @@ public class GameEventHandler {
                             .ifPresent(game.view()::setPriorityPlayer);
                 }
             });
+        }
+        if (wasReady && actionType != GameActionType.ACTION && drawRole == DrawActionRole.NONE) {
+            enqueueCheckGameState(game);
         }
     }
 
@@ -500,7 +592,7 @@ public class GameEventHandler {
 
         ActionOutcome outcome = action.outcome().orElse(ActionOutcome.FAILED);
         UUID actionId = action.id();
-        UUID actingMinionId = action.actingMinionId().orElse(null);
+        UUID actingMinionId = action.actingMinionId();
         UUID blockingMinionId = action.blockingMinionId().orElse(null);
         List<ActionEffectView> effects = List.copyOf(action.attachedEffects());
         List<UUID> playedCardIds = new ArrayList<>();
@@ -510,17 +602,15 @@ public class GameEventHandler {
         }
 
         if (outcome == ActionOutcome.SUCCESSFUL) {
-            action.optionalDefinition().ifPresent(def -> def.resolve(game, action));
+            action.definition().resolve(game, action);
         }
 
         for (ActionEffectView effectView : effects) {
-            effectView.optionalDefinition().ifPresent(def -> {
-                for (ActionResolutionEffect resolutionEffect : def.resolutionEffects()) {
-                    if (resolutionEffect.timing().matches(outcome)) {
-                        resolutionEffect.effect().accept(game, action, effectView);
-                    }
+            for (ActionResolutionEffect resolutionEffect : effectView.definition().resolutionEffects()) {
+                if (resolutionEffect.timing().matches(outcome)) {
+                    resolutionEffect.effect().accept(game, action, effectView);
                 }
-            });
+            }
         }
 
         if (outcome == ActionOutcome.BLOCKED) {
@@ -556,6 +646,7 @@ public class GameEventHandler {
         if (currentWindow == GameWindow.ACTION_DECLARATION || currentWindow == GameWindow.REACTION_WINDOW) {
             gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
         }
+        enqueueCheckGameState(game);
         context.leave();
     }
 
@@ -565,8 +656,18 @@ public class GameEventHandler {
                 .orElseThrow(() -> context.noSuchElement("No active minion action in game").build());
     }
 
-    private static void movePlayedCardToAshHeap(Game game, View card) {
-        if (card.type() != EntityType.CARD
+    /**
+     * Moves a played card view still residing in {@link Region#AS_IS_PLAYED} to its
+     * owner's {@link Region#ASH_HEAP} and reconciles affected players. No-op when
+     * {@code game} or {@code card} is {@code null} or when {@code card} is not a card in
+     * {@link Region#AS_IS_PLAYED}.
+     *
+     * @param game the game instance, may be {@code null}
+     * @param card the played card view, may be {@code null}
+     */
+    public static void movePlayedCardToAshHeap(Game game, View card) {
+        if (game == null || card == null
+                || card.type() != EntityType.CARD
                 || card.optionalEnum(Attributes.REGION, Region.class, null) != Region.AS_IS_PLAYED) {
             return;
         }

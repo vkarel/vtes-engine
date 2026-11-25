@@ -2,15 +2,15 @@
 
 ## 1. Overview & Design Goals
 
-This document specifies the **Minion Action Subsystem** for *Vampire: The Eternal Struggle*, governing minion actions declared during `Phase.MINION`—both built-in actions (`BLEED`, `HUNT`, `RESCUE`, `DIABLERIE` in [StandardGameActions.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/effects/StandardGameActions.java#L312-L361)) and library Action cards or provided permanent actions (`GameActionType.ACTION`).
+This document specifies the **Minion Action Subsystem** for *Vampire: The Eternal Struggle*, governing minion actions declared during `Phase.MINION`—both built-in actions (`BLEED`, `HUNT`, `RESCUE`, `DIABLERIE` in [StandardGameActions.java](../src/main/java/net/vekn/vtes/effects/StandardGameActions.java#L312-L361)) and library Action cards or provided permanent actions (`GameActionType.ACTION`).
 
-Per [AGENTS.md](file:///home/karel/vtes-projects/vtes-engine/AGENTS.md), the design enforces:
+Per [AGENTS.md](../AGENTS.md), the design enforces:
 - **100% Serializability**: All durable action state lives inside `Entity` attributes using `UUID`, `String`, enum names, and integer/boolean strings. Static definitions and cached view lists are re-bound non-mutatingly inside `reconcile()`.
 - **Clean Separation (`GameActionView` vs. `ActionView`)**:
-  - [GameActionView](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/GameActionView.java) (`EntityType.GAME_ACTION`) handles **card/ability invocation**: moving a card in `HAND` to `Region.AS_IS_PLAYED`, gathering required arguments (`TARGET_PLAYER`, `TARGET_MINION`, `TARGET_CARD`, etc.), and running `GameWindow.CANCEL_WINDOW` (e.g., *Direct Intervention* or card-cancel checks).
-  - [ActionView](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/ActionView.java) (`EntityType.ACTION`) is created **once the initiating `GameActionView` commits as `GameActionState.READY`** and holds the ongoing minion action context across `SELECT_BLOCKERS`, `BLOCK_ATTEMPT`, `RESOLVING`, and `RESOLVED`.
+  - [GameActionView](../src/main/java/net/vekn/vtes/views/GameActionView.java) (`EntityType.GAME_ACTION`) handles **card/ability invocation**: moving a card in `HAND` to `Region.AS_IS_PLAYED`, gathering required arguments (`TARGET_PLAYER`, `TARGET_MINION`, `TARGET_CARD`, etc.), and running `GameWindow.CANCEL_WINDOW` (e.g., *Direct Intervention* or card-cancel checks).
+  - [ActionView](../src/main/java/net/vekn/vtes/views/ActionView.java) (`EntityType.ACTION`) is created **once the initiating `GameActionView` commits as `GameActionState.READY`** and holds the ongoing minion action context across `SELECT_BLOCKERS`, `BLOCK_ATTEMPT`, `BLOCKS_DECLINED`, `RESOLVING`, and `RESOLVED`.
 - **Nested Modifiers & Reactions Without Stack Deadlock**: Because the originating `GameActionView` creates `ActionView` and then pops off the `GAME_ACTION` stack, acting and defending minions play Action Modifiers (`GameActionType.MODIFIER`) and Reactions (`GameActionType.REACTION`) as independent `GameActionView` invocations (each gathering its own arguments and passing `CANCEL_WINDOW`), which attach durable `ActionEffectView` children (`EntityType.ACTION_EFFECT`) onto `ActionView`.
-- **Strict VTES Impulse & Dedicated Control Messages**: Acting and defending Methuselahs alternate impulse explicitly via `PassActionImpulse` and dedicated action-control messages (`DeclareBlock`, `CeaseBlock`, `DeclineBlocks`, `DeclareBlocked`) cleanly separated from `GameActionDefinition` card/ability plays.
+- **Strict VTES Impulse & Dedicated Control Messages**: Acting and defending Methuselahs alternate impulse explicitly via `PassActionImpulse` and dedicated action-control messages (`DeclareBlock`, `CeaseBlock`, `DeclineBlocks`, `DeclareBlocked`) cleanly separated from `GameActionDefinition` card/ability plays. *(Note: multi-player cross-table and undirected `BLOCKS_DECLINED` impulse ping-pong across non-target Methuselahs is deferred design work; the current state machine alternates impulse between `actingPlayerId` and `currentBlockingPlayerId`. Following a `ActionOutcome.BLOCKED` result, the Combat subsystem will integrate next.)*
 
 ---
 
@@ -18,64 +18,70 @@ Per [AGENTS.md](file:///home/karel/vtes-projects/vtes-engine/AGENTS.md), the des
 
 ### 2.1 Lifecycle Hand-off from `GameActionView` to `ActionView`
 
-When a player selects an action (`ChooseGameAction` -> [GameView.newGameAction](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/GameView.java#L200-L257)):
+When a player selects an action (`ChooseGameAction` -> [GameView.newGameAction](../src/main/java/net/vekn/vtes/views/GameView.java#L200-L257)):
 1. `GameActionView` initializes (`EntityType.GAME_ACTION`, `type = GameActionType.ACTION`), moving any hand card (whether `subject` or `provider`) to `Region.AS_IS_PLAYED`.
 2. `GameActionView` collects all declared arguments (`TARGET_PLAYER`, `TARGET_MINION`, `TARGET_CARD`, etc.).
 3. `GameActionView` opens `GameWindow.CANCEL_WINDOW`.
    - If `CANCELLED`: `handleGameActionFinalize` moves the `AS_IS_PLAYED` card to `Region.ASH_HEAP` without locking the minion or creating an `Action` entity.
-   - If `READY`: [GameEventHandler.handleGameActionFinalize](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/events/GameEventHandler.java#L225-L251) delegates `GameActionType.ACTION` commit to `ActionView`:
-     - Creates and registers a new `EntityType.ACTION` (`ActionView`), copies `GAME_ACTION_ID`, `CARD_ID` (if card-backed), `SOURCE_CARD` (physical card/permanent UUID if present), `SUBJECT` / `ACTING_MINION`, `ACTING_PLAYER`, `EFFECT_LEVEL`, and **all gathered arguments** onto the `Action` entity.
+   - If `READY`: [GameEventHandler.handleGameActionFinalize](../src/main/java/net/vekn/vtes/events/GameEventHandler.java) evaluates `actionView.definition().evaluate(game, actionView)`, which for `GameActionType.ACTION` delegates to `ActionView.createFrom(game, actionView, actionDef)`:
+     - Creates and registers a new `EntityType.ACTION` (`ActionView`), persisting `ACTION_DEFINITION_ID`, `CARD_ID` (if card-backed), `SOURCE_CARD` (physical card/permanent UUID if present), `SUBJECT` / `ACTING_MINION`, `ACTING_PLAYER`, `EFFECT_LEVEL`, and **all gathered arguments** onto the `Action` entity (`GameActionView` becomes obsolete and is removed from the stack).
      - Sets `Attributes.CURRENT_ACTION` on `GameView` to the new `Action` entity UUID.
-     - Locks the acting minion (`LOCKED = true`) when `def.locksActingMinion()` is `true` (default for minion actions).
-     - Computes initial `DIRECTED` flag and `BLOCKING_ORDER`, enters `ActionState.SELECT_BLOCKERS` with `IMPULSE_PLAYER = actingPlayerId`, `CONSECUTIVE_PASSES = 0`, and updates `GameWindow` (`ACTION_DECLARATION` when acting player holds impulse, `REACTION_WINDOW` when blocking player holds impulse).
-     - Removes the originating `GameActionView` from the stack so replacement draws (`DrawToHandSizeEvent`) and nested modifiers/reactions proceed normally.
+     - Locks the acting minion (`LOCKED = true`) when `actionDef.locksActingMinion()` is `true` (default for minion actions).
+     - Computes initial `DIRECTED` flag (`actionDef.isDirected(game, actionView)`) and `BLOCKING_ORDER`. Under the current 2-player impulse model, if `BLOCKING_ORDER` is empty it transitions directly to `ActionState.RESOLVING` (`ActionOutcome.SUCCESSFUL`); otherwise it enters `ActionState.SELECT_BLOCKERS` with `CURRENT_BLOCKING_PLAYER = order.getFirst()`, `IMPULSE_PLAYER = actingPlayerId`, `CONSECUTIVE_PASSES = 0`, and syncs `GameWindow` (`ACTION_DECLARATION` when acting player holds impulse, `REACTION_WINDOW` when blocking player holds impulse).
+     - Removes the originating `GameActionView` from the stack so replacement draws (`DrawToHandSizeEvent`) and nested modifiers/reactions proceed normally. State-based oust checks (`CheckGameStateEvent`) are intentionally **deferred** on `GameActionType.ACTION` commit until action resolution (`ResolveActionEvent`).
 
 ### 2.2 `ActionView` (`EntityType.ACTION`) Serialized State
 
-[ActionView](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/ActionView.java#L23-L31) keeps `owner()` and `controller()` resolving to `GameView` (`game.id()`) so oust cleanup (`GameView.oustPlayer`) and card ownership filters never treat an active action as a permanent controlled by a player.
+[ActionView](../src/main/java/net/vekn/vtes/views/ActionView.java) keeps `owner()` and `controller()` resolving to `GameView` (`game.id()`) so oust cleanup (`GameView.oustPlayer`) and card ownership filters never treat an active action as a permanent controlled by a player.
 
-| Attribute Constant (`Attributes`) | Type / Format | Meaning & Lifecycle Role |
+Per [AGENTS.md](../AGENTS.md), every attribute follows the mandatory / defaulted / optional contract:
+
+| Attribute Constant (`Attributes`) | Kind / Type | Meaning & Lifecycle Role |
 | :--- | :--- | :--- |
-| `GAME_ACTION_ID` | `String` | Definition ID of the declared action; used in `ActionView.reconcile()` to re-bind `definition` and access its `actionResolver` |
-| `CARD_ID` | `String` *(opt.)* | Static `Card.id()` when initiated from a card; absent for built-in actions |
-| `SOURCE_CARD` | `UUID` *(opt.)* | Physical card entity UUID (`AS_IS_PLAYED` hand card or providing permanent in play) |
-| `SUBJECT` / `ACTING_MINION` | `UUID` | Acting minion entity UUID |
-| `ACTING_PLAYER` | `UUID` | Controlling Methuselah UUID at declaration time |
-| `EFFECT_LEVEL` | `String` *(opt.)* | Inferior/superior play mode marker when applicable |
-| `ARGUMENTS` | `String` (CSV) | Ordered names of arguments copied from the originating `GameActionView` (`targetPlayer`, `targetMinion`, `targetCard`, etc.) |
-| `TARGET` / `TARGET_PLAYER` / `TARGET_MINION` / `TARGET_CARD` / ... | `String` / `UUID` | All gathered argument values persisted directly on `Action` for inspection and reaction mutation (e.g., *Deflection*) |
-| `ACTION_KIND` | `ActionKind` | Semantic kind (`BLEED`, `HUNT`, `RESCUE`, `DIABLERIE`, `POLITICAL`, `EQUIP`, `RECRUIT`, `EMPLOY`, `ENTER_COMBAT`, `OTHER`) |
-| `DIRECTED` | `boolean` | `true` when directed at another Methuselah or a permanent/minion controlled by another Methuselah; `false` when undirected |
-| `ACTION_STEP` | `ActionState` | Current step (`DECLARED`, `SELECT_BLOCKERS`, `BLOCK_ATTEMPT`, `RESOLVING`, `RESOLVED`) |
-| `ACTION_OUTCOME` | `ActionOutcome` *(opt.)* | Final resolution outcome (`SUCCESSFUL`, `BLOCKED`, `FAILED`) set upon entering `RESOLVING` |
-| `BLOCKING_MINION` | `UUID` *(opt.)* | Currently blocking minion UUID (`null` when unblocked/selecting; at most one blocker at any time) |
-| `BLOCK_ATTEMPT` | `int` | Starts at `0`; increments by `1` whenever a minion declares a block (scopes intercept effects to the active attempt) |
-| `ATTEMPTED_BLOCKERS` | `String` (CSV `UUID`) | Minions whose block attempt ceased or failed in the current target cycle; cleared if target changes |
-| `BLOCKING_ORDER` | `String` (CSV `UUID`) | Ordered eligible blocking Methuselahs: `[targetPlayer]` for directed actions; `[prey, predator]` (deduplicated, excluding active player and ousted players) for undirected actions |
-| `CURRENT_BLOCKING_PLAYER` | `UUID` *(opt.)* | Methuselah currently invited to block or respond in `BLOCKING_ORDER` |
-| `IMPULSE_PLAYER` | `UUID` *(opt.)* | Methuselah currently holding action impulse (kept separate from `GameView.PRIORITY_PLAYER` used by `CANCEL_WINDOW`) |
-| `CONSECUTIVE_PASSES` | `int` | `0` or `1`; resets to `0` on any played modifier, reaction, or block state transition; advances state at `2` |
-| `EFFECT_SEQUENCE` | `int` | Monotonic counter assigning deterministic `Attributes.INDEX` to attached `ActionEffectView`s |
-| `STEALTH` | `int` | Base action stealth (e.g., `1` for `HUNT`, `0` for `BLEED`, or card-defined base stealth) |
-| `BLEED_AMOUNT` / `HUNT_AMOUNT` | `int` | Base action amounts (`1` for bleed/hunt unless overridden by definition), modified via `View.integerValue` |
+| `ACTION_DEFINITION_ID` | **Mandatory** (`String`) | Ongoing `ActionDefinition` ID; validated in `Builder.build()` and unconditionally bound to `definition` in `ActionView.reconcile()` |
+| `ACTING_MINION` | **Mandatory** (`UUID`) | Acting minion entity UUID; enforced in `Builder.build()` (`SUBJECT` also persisted alongside) |
+| `ACTING_PLAYER` | **Mandatory** (`UUID`) | Controlling Methuselah UUID at declaration time; enforced in `Builder.build()` |
+| `ACTION_KIND` | Defaulted (`ActionKind`, `OTHER`) | Semantic kind (`BLEED`, `HUNT`, `RESCUE`, `DIABLERIE`, `POLITICAL`, `EQUIP`, `RECRUIT`, `EMPLOY`, `ENTER_COMBAT`, `OTHER`) |
+| `DIRECTED` | Defaulted (`boolean`, `false`) | `true` when directed at another Methuselah or a permanent/minion controlled by another Methuselah; `false` when undirected |
+| `ACTION_STEP` | Defaulted (`ActionState`, `DECLARED`) | Current step (`DECLARED`, `SELECT_BLOCKERS`, `BLOCK_ATTEMPT`, `BLOCKS_DECLINED`, `RESOLVING`, `RESOLVED`) |
+| `BLOCK_ATTEMPT` | Defaulted (`int`, `0`) | Starts at `0`; increments by `1` whenever a minion declares a block (scopes intercept effects to the active attempt) |
+| `CONSECUTIVE_PASSES` | Defaulted (`int`, `0`) | `0` or `1`; resets to `0` on any played modifier, reaction, or block state transition; advances state at `2` |
+| `EFFECT_SEQUENCE` | Defaulted (`int`, `0`) | Monotonic counter assigning deterministic `Attributes.INDEX` to attached `ActionEffectView`s |
+| `STEALTH` | Defaulted (`int`, `0`) | Base action stealth (e.g., `1` for `HUNT`, `0` for `BLEED`, or card-defined base stealth) |
+| `BLEED_AMOUNT` / `HUNT_AMOUNT` | Defaulted (`int`, `1` base) | Base action amounts (`1` base stealth/bleed on `ActionDefinition.baseBleed()` stored as delta `BLEED_AMOUNT` on the action when non-zero; `actingMinion` defaults to `1`), modified via `View.integerValue` |
+| `CARD_ID` | Optional (`String`) | Static `Card.id()` when initiated from a card; absent for built-in actions |
+| `SOURCE_CARD` | Optional (`UUID`) | Physical card entity UUID (`AS_IS_PLAYED` hand card or providing permanent in play) |
+| `EFFECT_LEVEL` | Optional (`String`) | Inferior/superior play mode marker when applicable |
+| `ARGUMENTS` | Optional (`String` CSV) | Ordered names of arguments copied from the originating `GameActionView` (`targetPlayer`, `targetMinion`, `targetCard`, etc.) |
+| `TARGET` / `TARGET_PLAYER` / `TARGET_MINION` / `TARGET_CARD` / ... | Optional (`String` / `UUID`) | Gathered argument values persisted directly on `Action` for inspection and reaction mutation (e.g., *Deflection*) |
+| `ACTION_OUTCOME` | Optional (`ActionOutcome`) | Final resolution outcome (`SUCCESSFUL`, `BLOCKED`, `FAILED`) set upon entering `RESOLVING` |
+| `BLOCKING_MINION` | Optional (`UUID`) | Currently blocking minion UUID (`null` when unblocked/selecting; at most one blocker at any time) |
+| `ATTEMPTED_BLOCKERS` | Optional (`String` CSV `UUID`) | Minions whose block attempt ceased or failed during this action; **preserved for the full action lifetime** (including across target redirects and player advances) |
+| `BLOCKING_ORDER` | Optional (`String` CSV `UUID`) | Ordered eligible blocking Methuselahs: `[targetPlayer]` for directed actions; `[prey, predator]` (deduplicated, excluding active player and ousted players) for undirected actions |
+| `CURRENT_BLOCKING_PLAYER` | Optional (`UUID`) | Methuselah currently invited to block or respond in `BLOCKING_ORDER` |
+| `IMPULSE_PLAYER` | Optional (`UUID`) | Methuselah currently holding action impulse (kept separate from `GameView.PRIORITY_PLAYER` used by `CANCEL_WINDOW`) |
 
 `GameView` exposes `Optional<ActionView> currentAction()` backed by `Attributes.CURRENT_ACTION`.
 
 > [!IMPORTANT]
-> `GameView.oustPlayer(PlayerView)` ([GameView.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/GameView.java#L456-L515)) must exclude `EntityType.ACTION` and `EntityType.ACTION_EFFECT` alongside `EntityType.GAME` and `EntityType.GAME_ACTION` when partitioning controlled entities. If an active action's `ACTING_PLAYER` or current directed `TARGET_PLAYER` is ousted before resolution, or its `actingMinion` leaves play, the engine transitions the active action cleanly to `RESOLVING(ActionOutcome.FAILED)`.
+> `GameView.oustPlayer(PlayerView)` ([GameView.java](../src/main/java/net/vekn/vtes/views/GameView.java)) excludes `EntityType.ACTION` and `EntityType.ACTION_EFFECT` alongside `EntityType.GAME` and `EntityType.GAME_ACTION` when partitioning controlled entities. Player oust checks (`pool <= 0` with at least two active players remaining) run asynchronously via [CheckGameStateEvent](../src/main/java/net/vekn/vtes/events/CheckGameStateEvent.java) in clockwise turn order from `ACTIVE_PLAYER`, followed by `ActionView.validateActiveParticipants()` (failing the action if `actingMinion` left `Region.READY`, directed `targetPlayer` was ousted, or `targetMinion` moved to `ASH_HEAP`/`REMOVED` — leaving `TORPOR` valid for Rescue/Diablerie — and calling `enforceBlockRestrictions()` if a declared blocker left `Region.READY`).
 
 ### 2.3 `ActionEffectView` (`EntityType.ACTION_EFFECT`) & Deterministic Reconciliation
 
-When a `GameActionType.MODIFIER` or `GameActionType.REACTION` `GameActionView` reaches `READY`, finalizing it in `GameEventHandler.handleGameActionFinalize`:
-1. Moves its source hand card (if still in `AS_IS_PLAYED`) to `Region.ASH_HEAP` and reconciles its controller. *(Exceptions such as permanent/lingering cards can move to `IN_PLAY` in `onAttach`.)*
-2. Creates an `EntityType.ACTION_EFFECT` (`ActionEffectView`) owned and controlled by `game.id()`, attached to `ActionView` via `Attributes.ATTACHED_TO = action.id()` with **no `REGION` attribute** (so [View.providedAttributeEffects](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/View.java#L510-L532) always treats it as active while attached to `ActionView`).
-3. Serializes `GAME_ACTION_ID`, `CARD_ID` (if card-backed), `EFFECT_KIND` (`MODIFIER` or `REACTION`), `SUBJECT` (acting or reacting minion UUID), `CONTROLLER` (`game.id()`) / `EFFECT_PLAYER` (playing Methuselah UUID), `EFFECT_LEVEL`, `BLOCK_ATTEMPT` (current `action.blockAttempt()`, scoping reaction intercept to that attempt), monotonic `INDEX = action.nextEffectSequence()`, and **all gathered arguments** from the modifier/reaction `GameActionView`.
-4. Invokes any immediate `onAttach` hook defined by the modifier/reaction (e.g., *Deflection* changing `TARGET_PLAYER`, *Second Tradition* unlocking and declaring block, *Obedience* failing the action).
-5. Resets `action.consecutivePasses()` to `0`, runs `action.enforceBlockRestrictions()`, reconciles `ActionView`, and keeps `IMPULSE_PLAYER` with the player who played the card (unless an immediate state transition—such as target change or forced block cease—transfers impulse).
+When a `GameActionType.MODIFIER` or `GameActionType.REACTION` `GameActionView` reaches `READY`, its definition evaluator executes:
+1. **Runs play-cost evaluation first**: invokes any configured `evaluate(...)` hook (e.g., `paySubjectBlood` / `payPool`) **before** creating or attaching the `ActionEffectView`.
+2. Creates an `EntityType.ACTION_EFFECT` (`ActionEffectView`) owned and controlled by `game.id()`, mandatorily attached to `ActionView` via `Attributes.ATTACHED_TO = action.id()` with **no `REGION` attribute** (so [View.providedAttributeEffects](../src/main/java/net/vekn/vtes/views/View.java) always treats it as active while attached to `ActionView`).
+3. Serializes mandatory `ACTION_EFFECT_DEFINITION_ID`, mandatory `ATTACHED_TO` (`action()` returns non-null `ActionView`), mandatory `EFFECT_KIND` (`MODIFIER` or `REACTION`), `LIMITED_BLEED` (default `false`), `BLOCK_ATTEMPT` (default `0`, scoped to current `action.blockAttempt()`), `INDEX` (default `0`, set monotonically via `action.nextEffectSequence()`), plus optional `CARD_ID`, `SOURCE_CARD`, `SUBJECT`, `EFFECT_PLAYER`, `EFFECT_LEVEL`, and **all gathered arguments** from the modifier/reaction `GameActionView`. No `GAME_ACTION_ID` attribute is stored on `ActionEffectView`.
+4. Invokes `onEffectAttached(effectView)`:
+   - Resets `CONSECUTIVE_PASSES = 0`.
+   - Invokes `effectView.definition().onAttach(game, action, effectView)` **first** (so unlock-and-block reactions like *Second Tradition* / *Organized Resistance* unlock the vampire before block declaration and intercept checks, and cards like *Deflection* / *Obedience* mutate target/state).
+   - If `effectView.definition().requiresBlockDeclaration() && action.blockingMinionId().isEmpty()`, declares `effectView.subject()` as blocking (`declareBlockFromReaction`), updating `effectView`'s `BLOCK_ATTEMPT` to the incremented `blockAttempt` **before** evaluating initial impulse (`intercept() >= stealth()`).
+   - Enforces block restrictions (`action.enforceBlockRestrictions()`) and syncs `GameWindow`.
+5. **Immediate discard on commit**: moves any played `MODIFIER`/`REACTION` card still in `Region.AS_IS_PLAYED` to the owner's `Region.ASH_HEAP` immediately during commit/finalization (unless moved elsewhere, e.g., to `Region.IN_PLAY`, by card logic). *(Only the ongoing `ACTION` card itself stays in `AS_IS_PLAYED` until `handleResolveAction`; `handleResolveAction` keeps an idempotent cleanup pass for action cards and direct test fixtures.)* Upon finalizing a non-`ACTION`, non-draw `GameActionView` in `READY` state, `handleGameActionFinalize` pushes `CheckGameStateEvent` ahead of any `DrawToHandSizeEvent`.
 
 **Deterministic JSON Deserialization (`reconcile()`)**:
 - `Game.reconcile()` rebuilds `View.attachedViews()` across `HashMap`-stored entities; `ActionView.attachedEffects()` sorts attached `ActionEffectView`s by `Attributes.INDEX` (`Comparator.comparingInt(View::index)`) so modifier evaluation and `ActionResolutionEffect` execution order are 100% invariant across JSON save/load.
-- `ActionEffectView.reconcile()` re-binds its transient `GameActionDefinition` via `GAME_ACTION_ID` just like `GameActionView.reconcile()`.
+- `ActionEffectView.reconcile()` unconditionally resolves and caches its transient `ActionEffectDefinition` via mandatory `ACTION_EFFECT_DEFINITION_ID` (throwing `EngineNoSuchElementException` if missing or unknown).
 
 ### 2.4 Once-per-Action Card Play Limits
 
@@ -90,17 +96,18 @@ Per VTES rules:
 
 ### 3.1 New Enums (`net.vekn.vtes.enums`)
 
-- **`EntityType.ACTION_EFFECT`**: Added to [EntityType.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/enums/EntityType.java), mapped to `ActionEffectView::new` in `Views`.
+- **`EntityType.ACTION_EFFECT`**: Added to [EntityType.java](../src/main/java/net/vekn/vtes/enums/EntityType.java), mapped to `ActionEffectView::new` in `Views`.
 - **`ActionState`**:
   - `DECLARED` — transient initialization step upon creating `ActionView` before transitioning to `SELECT_BLOCKERS`
   - `SELECT_BLOCKERS` — acting player and `CURRENT_BLOCKING_PLAYER` pass impulse; blockers may be declared or declined
   - `BLOCK_ATTEMPT` — a single `blockingMinion` has declared a block; stealth, intercept, block-ceasing, and block-forbidding effects play out via impulse ping-pong
+  - `BLOCKS_DECLINED` — all eligible blocking Methuselahs declined or passed; acting player and final defending player hold one impulse exchange (allowing post-decline reactions such as *Deflection* or final modifiers) before entering `RESOLVING(SUCCESSFUL)`
   - `RESOLVING` — outcome decided (`SUCCESSFUL`, `BLOCKED`, or `FAILED`); awaiting `ResolveActionEvent` execution
   - `RESOLVED` — effects evaluated and cleanup complete
 - **`ActionOutcome`**:
   - `SUCCESSFUL` — unblocked (or unblockable) action succeeds
-  - `BLOCKED` — action is blocked by `blockingMinion` (fails to succeed and transitions toward combat)
-  - `FAILED` — action fails without being blocked (e.g., *Obedience*, invalidated/missing target)
+  - `BLOCKED` — action is blocked by `blockingMinion` (fails to succeed and transitions toward Combat in the upcoming Combat milestone)
+  - `FAILED` — action fails without being blocked (e.g., *Obedience*, invalidated/missing target, actor left ready region)
 - **`ActionKind`**:
   - `BLEED`, `HUNT`, `RESCUE`, `DIABLERIE`, `POLITICAL`, `EQUIP`, `RECRUIT`, `EMPLOY`, `ENTER_COMBAT`, `OTHER`
 - **`ActionResolutionTiming`**:
@@ -145,30 +152,33 @@ public interface ActionContextCondition {
 ```
 
 > [!NOTE]
-> `CardEffect` ([CardEffect.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/effects/CardEffect.java)) can either be retired once `ActionResolutionEffect` + `actionAttributeEffects` + `onAttach` ship on `GameActionDefinition`, or implemented by action-chain helpers if externalized card-effect classes are later added. All action-chain behaviors below serialize strictly via `GAME_ACTION_ID` on `ActionView` / `ActionEffectView` so static lambdas never need Java serialization.
+> `CardEffect` ([CardEffect.java](../src/main/java/net/vekn/vtes/effects/CardEffect.java)) can either be retired once `ActionResolutionEffect` + `attributeEffects` + `onAttach` cover card chains, or implemented by action-chain helpers if externalized card-effect classes are later added. All action-chain behaviors serialize strictly via `ACTION_DEFINITION_ID` on `ActionView` and `ACTION_EFFECT_DEFINITION_ID` (plus `LIMITED_BLEED`, `EFFECT_KIND`, and `ATTACHED_TO`) on `ActionEffectView`, so static lambdas never need Java serialization.
 
-### 3.3 `GameActionDefinition` & `GameActionDefinitionBuilder` Extensions
+### 3.3 Decoupled Definition Composition (`GameActionDefinition`, `ActionDefinition`, `ActionEffectDefinition`)
 
-Extend [GameActionDefinition](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/effects/GameActionDefinition.java) and [GameActionDefinitionBuilder](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/effects/GameActionDefinitionBuilder.java) with backwards-compatible defaults:
+[GameActionDefinition](../src/main/java/net/vekn/vtes/effects/GameActionDefinition.java) handles play/invocation eligibility, arguments, and commitment; [GameActionDefinitionBuilder](../src/main/java/net/vekn/vtes/effects/GameActionDefinitionBuilder.java) composes:
 
-- **Shared metadata**:
+- **Shared play metadata**:
   - `Optional<String> cardId()` *(populated automatically by `CardBuilder` when building card definitions so `MODIFIER`/`REACTION` once-per-action baseline usability works with 2-arg `isUsable(Game, View)`)*
-- **For `GameActionType.ACTION`**:
-  - `Optional<ActionKind> actionKind()` (e.g., `.bleed()`, `.hunt()`, `.rescue()`, `.diablerie()`, `.actionKind(ActionKind)`)
+- **Ongoing minion action ([ActionDefinition](../src/main/java/net/vekn/vtes/effects/ActionDefinition.java), composed via `.action(ActionDefinition...)`)**:
+  - `ActionKind actionKind()` (default `ActionKind.OTHER`, configured via `.bleed()`, `.hunt()`, `.rescue()`, `.diablerie()`, `.actionKind(ActionKind)`)
   - `int baseStealth()` (default `0`; `1` for `HUNT`)
-  - `boolean locksActingMinion()` (default `true`; overrideable via `.unlocksAfterAction()` / `.locksActingMinion(boolean)` for special cases)
-  - `boolean isDirected(Game, GameActionView)` (defaults to `false` for `HUNT`, `true` for `BLEED`/`RESCUE`/`DIABLERIE`, or computed from target player/card controller)
-  - `BiConsumer<Game, ActionView> actionResolver()` (`.resolveAction(...)`, executed **only** when `outcome == ActionOutcome.SUCCESSFUL`)
-- **For `GameActionType.MODIFIER` / `GameActionType.REACTION`**:
-  - `List<AttributeEffect> actionAttributeEffects()` — ongoing action-level deltas while attached to `ActionView` (`+1 stealth`, `+1 intercept`, `+2 bleedAmount`, `+1 huntAmount`, `-1 bleedAmount`, or context-conditional `+1 bleedAmount` using `ActionContextAttributeEffect`)
+  - `int baseBleed()` (default `0`)
+  - `boolean locksActingMinion()` (default `true`; overrideable via `.locksActingMinion(boolean)`)
+  - `boolean isDirected(Game, ActionView)` (true for `BLEED`/`ENTER_COMBAT` or cross-player targets on `ActionView`, or fixed/custom predicate)
+  - `resolve(Game, ActionView)` (`.resolveAction(...)`, executed **only** when `outcome == ActionOutcome.SUCCESSFUL`)
+- **Attached effect ([ActionEffectDefinition](../src/main/java/net/vekn/vtes/effects/ActionEffectDefinition.java), composed via `.modifier(ActionEffectDefinition...)` or `.reaction(ActionEffectDefinition...)`)**:
+  - `GameActionType effectKind()` (`MODIFIER` or `REACTION`)
+  - `List<AttributeEffect> attributeEffects()` — ongoing action-level deltas while attached to `ActionView` (deltas targeting `INTERCEPT` are auto-scoped in `ActionEffectDefinition.Builder.build()`)
   - `List<BlockRestrictionPredicate> blockRestrictions()` (`.forbidsBlock(...)`)
-  - `List<ActionResolutionEffect> resolutionEffects()` (`.onActionSuccess(...)`, `.onActionFailure(...)`, `.onActionBlocked(...)`, `.onActionFailedUnblocked(...)`, `.onActionResolution(...)`)
-  - `boolean requiresBlockDeclaration()` (`.requiresBlock()` — reaction also declares the reacting minion as the blocker upon attaching, e.g., *Second Tradition*, *Eagle's Sight*, *Forced Awakening* + block)
-  - `ActionEffectConsumer onAttachEffect()` (`.onAttach(...)` — immediate side effect when the `ActionEffectView` attaches, e.g., *Deflection* calling `action.changeTargetPlayer(...)`, *Obedience* calling `action.fail()`, *Wake with Evening's Freshness* marking usable while locked)
+  - `List<ActionResolutionEffect> resolutionEffects()` (`.onSuccess(...)`, `.onFailure(...)`, `.onBlocked(...)`, `.onFailedUnblocked(...)`, `.onResolution(...)`)
+  - `boolean requiresBlockDeclaration()` (`.requiresBlock()`)
+  - `boolean isLimitedBleed()` (`.limitedBleed()`, persisted on `ActionEffectView` as `Attributes.LIMITED_BLEED`)
+  - `onAttach(Game, ActionView, ActionEffectView)` (`.onAttach(...)`)
 - **Automatic Baseline Usability in `GameActionDefinitionBuilder.build()`**:
   Paralleling how `.master()` and `.masterOutOfTurn()` automatically prepend phase/priority checks:
-  - **`GameActionType.MODIFIER`**: prepends `hasActiveAction()`, `inActionState(ActionState.SELECT_BLOCKERS, ActionState.BLOCK_ATTEMPT)`, `hasImpulse()`, `isActingMinion()`, and (if `cardId != null`) `notPlayedModifierInAction(cardId)`.
-  - **`GameActionType.REACTION`**: prepends `hasActiveAction()`, `inActionState(ActionState.SELECT_BLOCKERS, ActionState.BLOCK_ATTEMPT)`, `hasImpulse()`, `not(isActingMinion())`, `isBlockingOrEligibleReactionSubject()`, and (if `cardId != null`) `notPlayedReactionInAction(cardId)`.
+  - **`GameActionType.MODIFIER`**: prepends `hasActiveAction()`, `inActionState(ActionState.SELECT_BLOCKERS, ActionState.BLOCK_ATTEMPT, ActionState.BLOCKS_DECLINED)`, `hasImpulse()`, `isActingMinion()`, and (when configured) `notPlayedModifierInAction(cardId)` / `notPlayedLimitedBleedModifier()`.
+  - **`GameActionType.REACTION`**: prepends `hasActiveAction()`, `inActionState(ActionState.SELECT_BLOCKERS, ActionState.BLOCK_ATTEMPT, ActionState.BLOCKS_DECLINED)`, `hasImpulse()`, `not(isActingMinion())`, `isCurrentBlockingPlayer()`, and (if `cardId != null`) `notPlayedReactionInAction(cardId)`.
 
 > [!NOTE]
 > Playing minion-scoped `HAND` cards (`Action`, `Modifier`, `Reaction`) requires tracking the hand card UUID separately from the acting/reacting minion (`subject`), matching `ChooseGameAction.providerId` / `Attributes.PROVIDER` designed in [possible-actions-and-mandatory-rules-design.md](possible-actions-and-mandatory-rules-design.md#L255-L260). `GameActionView.initGameAction()` moves whichever of `provider()` or `subject()` is a `CARD` in `Region.HAND` to `Region.AS_IS_PLAYED`.
@@ -179,7 +189,7 @@ Extend [GameActionDefinition](file:///home/karel/vtes-projects/vtes-engine/src/m
 
 ### 4.1 Live Action Attribute Evaluation (`ActionView`)
 
-`ActionView` overrides `providedAttributeEffects` / delegates to [View.integerValue](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/views/View.java#L603-L606) over attached `ActionEffectView`s ordered by `INDEX` so conditional effects re-evaluate automatically whenever state or arguments change:
+`ActionView` overrides `providedAttributeEffects` / delegates to [View.integerValue](../src/main/java/net/vekn/vtes/views/View.java#L603-L606) over attached `ActionEffectView`s ordered by `INDEX` so conditional effects re-evaluate automatically whenever state or arguments change:
 
 1. **Conditional Action Effects (`ConditionalActionAttributeEffect`)**:
    - Extends `NumericAttributeEffect` / implements `AttributeEffect` with an `ActionContextCondition` evaluated dynamically inside `appliesTo(String attribute, View provider, View host)` using `(host.game(), host.as(ActionView.class), provider.as(ActionEffectView.class))`.
@@ -189,10 +199,10 @@ Extend [GameActionDefinition](file:///home/karel/vtes-projects/vtes-engine/src/m
    - Stealth modifiers from `ActionEffectView` (and innate acting-minion/equipment stealth) persist for the entire action across all block attempts.
 3. **Blocking-Minion Intercept (`action.intercept()`)**:
    - Returns `0` if `blockingMinion().isEmpty()`.
-   - Otherwise equals `blockingMinion.integerValue(Attributes.INTERCEPT, 0).value()` (minion/equipment/location intercept) **plus** all intercept `AttributeEffect` deltas on attached `ActionEffectView`s where `effectView.effectKind() == REACTION` and `effectView.blockAttempt() == action.blockAttempt()` and `blockingMinionId.equals(effectView.subjectId())`.
-   - **Per-attempt scoping**: If Blocker A gains +2 intercept during attempt #1 and then ceases blocking (`CeaseBlock`), Blocker B in attempt #2 starts fresh with Blocker B's own intercept (`blockAttempt == 2` filters out attempt #1's reaction intercept).
+   - Otherwise equals `blockingMinion.integerValue(Attributes.INTERCEPT, 0).value()` (minion/equipment/location intercept) **plus** action-level `INTERCEPT` deltas (`action.integerValue(Attributes.INTERCEPT, 0).value()`) contributed by attached `ActionEffectView`s, where `ActionEffectDefinition.Builder.build()` automatically wraps any `Attributes.INTERCEPT` effect with `ActionContextCondition.hasBlockingMinion()` (for modifiers) or `ActionContextCondition.matchesCurrentBlockAttempt()` (for reactions, verifying `effectView.blockAttempt() == action.blockAttempt()` and matching blocker).
+   - **Per-attempt & `requiresBlock()` scoping**: If Blocker A gains +2 intercept during attempt #1 and then ceases blocking (`CeaseBlock`), Blocker B in attempt #2 starts fresh with Blocker B's own intercept (`blockAttempt == 2` filters out attempt #1's reaction intercept). When a reaction card specifies `.requiresBlock()` together with `+intercept` (e.g., *Second Tradition: Domain*, *Organized Resistance*), `onAttach` executes before `declareBlockFromReaction`, and `activateBlock` updates the triggering `ActionEffectView`'s `BLOCK_ATTEMPT` to the incremented `blockAttempt` before evaluating `intercept() >= stealth()` for initial impulse.
 4. **Bleed & Hunt Amounts (`action.bleedAmount()`, `action.huntAmount()`)**:
-   - `bleedAmount()`: `Math.max(0, actingMinion.integerValue(Attributes.BLEED_AMOUNT, 1).value() + bleedModifierDelta)` where `bleedModifierDelta` comes from `action.integerValue(Attributes.BLEED_AMOUNT, 0)` across all attached `ActionEffectView`s (e.g., *Conditioning* `+2`/`+3`, conditional `+1`, *Telepathic Counter* `-1`/`-2`).
+   - `bleedAmount()`: `Math.max(0, actingMinion.integerValue(Attributes.BLEED_AMOUNT, 1).value() + bleedModifierDelta)` where `bleedModifierDelta` comes from `action.integerValue(Attributes.BLEED_AMOUNT, 0)` combining the action's base bleed delta (`ActionDefinition.baseBleed()`) and all attached `ActionEffectView`s (e.g., *Conditioning* `+2`/`+3`, conditional `+1`, *Telepathic Counter* `-1`/`-2`).
    - `huntAmount()`: `Math.max(0, actingMinion.integerValue(Attributes.HUNT_AMOUNT, 1).value() + action.integerValue(Attributes.HUNT_AMOUNT, 0).value())`.
 
 ### 4.2 Block Restrictions & Enforcement
@@ -214,7 +224,7 @@ Extend [GameActionDefinition](file:///home/karel/vtes-projects/vtes-engine/src/m
 2. When redirecting a bleed/directed action via `changeTargetPlayer(UUID newTargetPlayerId)`:
    - Validates `newTargetPlayerId` is an active (non-ousted) Methuselah different from current `TARGET_PLAYER` (and valid for the card/action, e.g., another Methuselah besides the acting player for a bleed).
    - Updates `Attributes.TARGET_PLAYER` (and `Attributes.TARGET` if pointing to player).
-   - Clears `BLOCKING_MINION`, clears `ATTEMPTED_BLOCKERS` (new defending Methuselah's minions have not yet attempted to block), and keeps `action.stealth()` and existing `ActionEffectView`s intact (while conditional modifiers dynamically re-evaluate against the new `TARGET_PLAYER`).
+   - Clears `BLOCKING_MINION`, **preserves `ATTEMPTED_BLOCKERS`** (so any minion that already failed or ceased blocking this action cannot re-attempt to block if bounced back), and keeps `action.stealth()` and existing `ActionEffectView`s intact (while conditional modifiers dynamically re-evaluate against the new `TARGET_PLAYER`).
    - Recomputes `BLOCKING_ORDER = [newTargetPlayerId]`, sets `CURRENT_BLOCKING_PLAYER = newTargetPlayerId`.
    - Sets `ACTION_STEP = ActionState.SELECT_BLOCKERS`, `IMPULSE_PLAYER = actingPlayerId`, and `CONSECUTIVE_PASSES = 0`.
    - Note: `ActionView.redirectedAction()` also respects any existing bleed once-per-minion/NRA rules (no extra bleed attempt is consumed; the same bleed action is simply redirected).
@@ -228,18 +238,24 @@ Extend [GameActionDefinition](file:///home/karel/vtes-projects/vtes-engine/src/m
 ```mermaid
 stateDiagram-v2
     [*] --> SELECT_BLOCKERS: "Action GameAction READY -> lock actor, init BLOCKING_ORDER"
+    [*] --> RESOLVING: "Action GameAction READY with empty BLOCKING_ORDER -> SUCCESSFUL"
     SELECT_BLOCKERS --> BLOCK_ATTEMPT: "DeclareBlock or requiresBlock Reaction"
     SELECT_BLOCKERS --> SELECT_BLOCKERS: "Next player in BLOCKING_ORDER after DeclineBlocks or 2 Passes"
-    SELECT_BLOCKERS --> SELECT_BLOCKERS: "Deflection redirects TARGET_PLAYER"
-    SELECT_BLOCKERS --> RESOLVING: "All blockers pass or DeclineBlocks -> SUCCESSFUL"
+    SELECT_BLOCKERS --> SELECT_BLOCKERS: "Redirect (changeTargetPlayer)"
+    SELECT_BLOCKERS --> BLOCKS_DECLINED: "All players in BLOCKING_ORDER declined or passed"
     SELECT_BLOCKERS --> RESOLVING: "Action-ending reaction (e.g. Obedience) -> FAILED"
 
-    BLOCK_ATTEMPT --> SELECT_BLOCKERS: "CeaseBlock or forbidden blocker or Deflection redirect"
-    BLOCK_ATTEMPT --> SELECT_BLOCKERS: "2 Consecutive Passes when stealth > intercept"
-    BLOCK_ATTEMPT --> RESOLVING: "DeclineBlocks -> next player or SUCCESSFUL"
+    BLOCK_ATTEMPT --> SELECT_BLOCKERS: "CeaseBlock or forbidden blocker or redirect -> impulse actingPlayer"
+    BLOCK_ATTEMPT --> SELECT_BLOCKERS: "2 Consecutive Passes when stealth > intercept -> impulse actingPlayer"
+    BLOCK_ATTEMPT --> SELECT_BLOCKERS: "DeclineBlocks when another blocking player remains"
+    BLOCK_ATTEMPT --> BLOCKS_DECLINED: "DeclineBlocks on final blocking player"
     BLOCK_ATTEMPT --> RESOLVING: "DeclareBlocked (when intercept >= stealth) -> BLOCKED"
     BLOCK_ATTEMPT --> RESOLVING: "2 Consecutive Passes when intercept >= stealth -> BLOCKED"
     BLOCK_ATTEMPT --> RESOLVING: "Action-ending reaction -> FAILED"
+
+    BLOCKS_DECLINED --> SELECT_BLOCKERS: "Deflection redirects TARGET_PLAYER"
+    BLOCKS_DECLINED --> RESOLVING: "2 Consecutive Passes -> SUCCESSFUL"
+    BLOCKS_DECLINED --> RESOLVING: "Action-ending reaction -> FAILED"
 
     RESOLVING --> RESOLVED: "Handle ResolveActionEvent"
     RESOLVED --> [*]
@@ -247,7 +263,7 @@ stateDiagram-v2
 
 ### 5.2 Strict Impulse Ping-Pong Mechanics
 
-During `ActionState.SELECT_BLOCKERS` and `ActionState.BLOCK_ATTEMPT`, priority between the acting player and the current defending/blocking player is governed strictly by `IMPULSE_PLAYER` and `CONSECUTIVE_PASSES`:
+During `ActionState.SELECT_BLOCKERS`, `ActionState.BLOCK_ATTEMPT`, and `ActionState.BLOCKS_DECLINED`, priority between the acting player and the current defending/blocking player is governed strictly by `IMPULSE_PLAYER` and `CONSECUTIVE_PASSES`:
 
 1. **Window & Priority Separation**:
    - Whenever `IMPULSE_PLAYER == actingPlayerId`, `GameView` sets `GAME_WINDOW = GameWindow.ACTION_DECLARATION`.
@@ -256,31 +272,32 @@ During `ActionState.SELECT_BLOCKERS` and `ActionState.BLOCK_ATTEMPT`, priority b
 2. **Playing Modifiers / Reactions Keeps Impulse**:
    - Only `actingPlayer` may play `GameActionType.MODIFIER` cards, and only while holding `IMPULSE_PLAYER`.
    - Only `currentBlockingPlayer` (or eligible reacting player when in `REACTION_WINDOW`) may play `GameActionType.REACTION` cards, and only while holding `IMPULSE_PLAYER`.
-   - Note: Reactions that play *"as the action is announced"* or during `BLOCK_ATTEMPT` check `CardRequirements.inActionState(...)` and `hasImpulse()`. Any committed modifier/reaction resets `CONSECUTIVE_PASSES = 0` and leaves `IMPULSE_PLAYER` with the player who played it (so the player can chain e.g. stealth + bleed modifier before passing impulse), unless an immediate redirection/cease explicitly resets impulse.
+   - Note: Reactions that play *"as the action is announced"* or during `BLOCK_ATTEMPT` or `BLOCKS_DECLINED` check `CardRequirements.inActionState(...)` and `hasImpulse()`. Any committed modifier/reaction resets `CONSECUTIVE_PASSES = 0` and leaves `IMPULSE_PLAYER` with the player who played it (so the player can chain e.g. stealth + bleed modifier before passing impulse), unless an immediate redirection/cease explicitly resets impulse.
 3. **Initial Impulse on State Entry**:
-   - Entering `SELECT_BLOCKERS` starts with `IMPULSE_PLAYER = actingPlayerId`, `CONSECUTIVE_PASSES = 0`.
-   - Entering `BLOCK_ATTEMPT` (`declareBlock`) starts with `IMPULSE_PLAYER = (intercept >= stealth) ? actingPlayerId : currentBlockingPlayerId` and `CONSECUTIVE_PASSES = 0` (the acting player has first chance to boost stealth if currently behind, whereas if stealth already leads intercept the blocking player has first chance to add intercept).
+   - Entering `SELECT_BLOCKERS` or `BLOCKS_DECLINED` starts with `IMPULSE_PLAYER = actingPlayerId`, `CONSECUTIVE_PASSES = 0`.
+   - Entering `BLOCK_ATTEMPT` (`declareBlock` / `requiresBlock` reaction) starts with `IMPULSE_PLAYER = (intercept >= stealth) ? actingPlayerId : currentBlockingPlayerId` and `CONSECUTIVE_PASSES = 0` (the acting player has first chance to boost stealth if currently behind, whereas if stealth already leads intercept the blocking player has first chance to add intercept).
 4. **Passing Impulse (`PassActionImpulse`)**:
-   - Valid in `SELECT_BLOCKERS` or `BLOCK_ATTEMPT` when `playerId == IMPULSE_PLAYER`, `CANCEL_WINDOW` is closed, and no `GameActionView` is active on the stack.
+   - Valid in `SELECT_BLOCKERS`, `BLOCK_ATTEMPT`, or `BLOCKS_DECLINED` when `playerId == IMPULSE_PLAYER`, `CANCEL_WINDOW` is closed, and no `GameActionView` is active on the stack.
    - Increments `CONSECUTIVE_PASSES` by `1`.
    - If `CONSECUTIVE_PASSES < 2`: swaps `IMPULSE_PLAYER` to the other participant (`actingPlayerId <-> currentBlockingPlayerId`) and updates `GameWindow`.
    - If `CONSECUTIVE_PASSES >= 2` (both players passed consecutively with no play):
-     - In `SELECT_BLOCKERS`: advances past `currentBlockingPlayer` to the next player in `BLOCKING_ORDER` (resetting `IMPULSE_PLAYER = actingPlayerId`, `CONSECUTIVE_PASSES = 0`), or transitions to `RESOLVING(ActionOutcome.SUCCESSFUL)` if no players remain in `BLOCKING_ORDER`.
+     - In `SELECT_BLOCKERS`: advances past `currentBlockingPlayer` to the next player in `BLOCKING_ORDER` (resetting `IMPULSE_PLAYER = actingPlayerId`, `CONSECUTIVE_PASSES = 0`, while preserving `ATTEMPTED_BLOCKERS`), or enters `BLOCKS_DECLINED` (`IMPULSE_PLAYER = actingPlayerId`, `CONSECUTIVE_PASSES = 0`) if no active blocking players remain in `BLOCKING_ORDER`.
+     - In `BLOCKS_DECLINED`: clears `CURRENT_BLOCKING_PLAYER` and transitions to `RESOLVING(ActionOutcome.SUCCESSFUL)`!
      - In `BLOCK_ATTEMPT`:
        - If `action.intercept() >= action.stealth()`: transitions to `RESOLVING(ActionOutcome.BLOCKED)`!
-       - If `action.stealth() > action.intercept()`: block attempt fails! Moves `blockingMinion` out of `BLOCKING_MINION` into `ATTEMPTED_BLOCKERS`, transitions to `SELECT_BLOCKERS`, sets `CONSECUTIVE_PASSES = 0`, and returns `IMPULSE_PLAYER = currentBlockingPlayerId` so that defending player may immediately attempt to block with a *different* eligible minion or pass/decline.
+       - If `action.stealth() > action.intercept()`: block attempt fails! Moves `blockingMinion` out of `BLOCKING_MINION` into `ATTEMPTED_BLOCKERS`, transitions to `SELECT_BLOCKERS`, sets `CONSECUTIVE_PASSES = 0`, and **returns `IMPULSE_PLAYER = actingPlayerId`** per VTES rules.
 
 ### 5.3 Dedicated Control Messages & Events
 
-Player decisions advance the action via dedicated `GameMessage` implementations (`net.vekn.vtes.messages`) routed through [GameMessageHandler](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/messages/GameMessageHandler.java) -> `GameEventQueue` -> [GameEventHandler](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/events/GameEventHandler.java):
+Player decisions advance the action via dedicated `GameMessage` implementations (`net.vekn.vtes.messages`) routed through [GameMessageHandler](../src/main/java/net/vekn/vtes/messages/GameMessageHandler.java) -> `GameEventQueue` -> [GameEventHandler](../src/main/java/net/vekn/vtes/events/GameEventHandler.java):
 
 | Message -> Event | Sender Guard | Action State & Condition Guard | Effect on `ActionView` & Queue |
 | :--- | :--- | :--- | :--- |
 | `DeclareBlock(gameId, playerId, minionId)` -> `DeclareBlockEvent` | `playerId == currentBlockingPlayerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `SELECT_BLOCKERS`; `blockingMinion == null`; `canDeclareBlock(minion)` (`READY`, unlocked, controlled by `playerId`, not in `ATTEMPTED_BLOCKERS`, `!isBlockingForbidden(minion)`) | Sets `BLOCKING_MINION = minionId`, increments `BLOCK_ATTEMPT`, sets `ACTION_STEP = BLOCK_ATTEMPT`, `CONSECUTIVE_PASSES = 0`, `IMPULSE_PLAYER = (intercept >= stealth) ? actingPlayer : blockingPlayer` |
-| `CeaseBlock(gameId, playerId)` -> `CeaseBlockEvent` | `playerId == currentBlockingPlayerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `BLOCK_ATTEMPT`; `blockingMinion != null` | Adds `blockingMinion` to `ATTEMPTED_BLOCKERS`, clears `BLOCKING_MINION`, sets `ACTION_STEP = SELECT_BLOCKERS`, `CONSECUTIVE_PASSES = 0`, `IMPULSE_PLAYER = currentBlockingPlayerId` |
-| `DeclineBlocks(gameId, playerId)` -> `DeclineBlocksEvent` | `playerId == currentBlockingPlayerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `SELECT_BLOCKERS` or `BLOCK_ATTEMPT` | If `blockingMinion != null`, clears it; advances `CURRENT_BLOCKING_PLAYER` to next player in `BLOCKING_ORDER` (`SELECT_BLOCKERS`, `IMPULSE_PLAYER = actingPlayer`, `CONSECUTIVE_PASSES = 0`, clearing `ATTEMPTED_BLOCKERS`), or if none remain enters `RESOLVING(SUCCESSFUL)` and queues `ResolveActionEvent` via `pushFirst` |
+| `CeaseBlock(gameId, playerId)` -> `CeaseBlockEvent` | `playerId == currentBlockingPlayerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `BLOCK_ATTEMPT`; `blockingMinion != null` | Adds `blockingMinion` to `ATTEMPTED_BLOCKERS`, clears `BLOCKING_MINION`, sets `ACTION_STEP = SELECT_BLOCKERS`, `CONSECUTIVE_PASSES = 0`, `IMPULSE_PLAYER = actingPlayerId` |
+| `DeclineBlocks(gameId, playerId)` -> `DeclineBlocksEvent` | `playerId == currentBlockingPlayerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `SELECT_BLOCKERS` or `BLOCK_ATTEMPT` | Clears `BLOCKING_MINION` (preserving `ATTEMPTED_BLOCKERS`); advances `CURRENT_BLOCKING_PLAYER` to next active player in `BLOCKING_ORDER` (`SELECT_BLOCKERS`, `IMPULSE_PLAYER = actingPlayer`, `CONSECUTIVE_PASSES = 0`), or enters `BLOCKS_DECLINED` (`IMPULSE_PLAYER = actingPlayer`) if none remain (or `RESOLVING(SUCCESSFUL)` if the defending player is already ousted) |
 | `DeclareBlocked(gameId, playerId)` -> `DeclareBlockedEvent` | `playerId == actingPlayerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `BLOCK_ATTEMPT`; `blockingMinion != null && action.intercept() >= action.stealth()` | Sets `ACTION_OUTCOME = BLOCKED`, `ACTION_STEP = RESOLVING`, clears `IMPULSE_PLAYER`, queues `ResolveActionEvent` via `pushFirst` |
-| `PassActionImpulse(gameId, playerId)` -> `PassActionImpulseEvent` | `playerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `SELECT_BLOCKERS` or `BLOCK_ATTEMPT` | Increments `CONSECUTIVE_PASSES` and either toggles `IMPULSE_PLAYER` (`< 2`) or resolves the step (`>= 2`) per Section 5.2 |
+| `PassActionImpulse(gameId, playerId)` -> `PassActionImpulseEvent` | `playerId == impulsePlayerId`; no open `GAME_ACTION` / `CANCEL_WINDOW` | `SELECT_BLOCKERS`, `BLOCK_ATTEMPT`, or `BLOCKS_DECLINED` | Increments `CONSECUTIVE_PASSES` and either toggles `IMPULSE_PLAYER` (`< 2`) or resolves the step (`>= 2`) per Section 5.2 |
 
 **Defense-in-Depth Validation**: Both `GameMessageHandler` (synchronously on receive) and `ActionView` (when executing events) enforce the state/impulse/intercept preconditions via `TraceContext` (`EngineInvalidArgumentException`), preventing stale queued events after an intervening state change.
 
@@ -288,7 +305,7 @@ Player decisions advance the action via dedicated `GameMessage` implementations 
 
 ## 6. `CardRequirements` Extensions for `isUsable`
 
-Add composable `BiPredicate<Game, View>` predicates to [CardRequirements.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/cards/CardRequirements.java) so action, modifier, reaction, and block constraints live directly inside card `.usable(...)` definitions:
+Add composable `BiPredicate<Game, View>` predicates to [CardRequirements.java](../src/main/java/net/vekn/vtes/cards/CardRequirements.java) so action, modifier, reaction, and block constraints live directly inside card `.usable(...)` definitions:
 
 ### 6.1 Action Context & Impulse Predicates
 - `hasActiveAction()` — `game.view().currentAction().isPresent()`
@@ -331,27 +348,27 @@ Add composable `BiPredicate<Game, View>` predicates to [CardRequirements.java](f
 
 ## 7. Built-in Standard Actions & Resolution Pipeline (`ResolveActionEvent`)
 
-### 7.1 Built-in Standard Actions ([StandardGameActions.java](file:///home/karel/vtes-projects/vtes-engine/src/main/java/net/vekn/vtes/effects/StandardGameActions.java))
+### 7.1 Built-in Standard Actions ([StandardGameActions.java](../src/main/java/net/vekn/vtes/effects/StandardGameActions.java))
 
 Every built-in minion action converts from `.use()`/stub `.action()` into a full `GameActionType.ACTION` definition with arguments and `.resolveAction(...)`:
 
 | Built-in Action | Kind & Directed | Stealth | Arguments | Resolution Effect (Only on `ActionOutcome.SUCCESSFUL`) |
 | :--- | :--- | :---: | :--- | :--- |
-| `BLEED` | `ActionKind.BLEED`, directed (`true`) | `0` | `TARGET_PLAYER`: active player's current `preyId()` (or valid bleed target validated at declaration) | Computes `amount = action.bleedAmount()`; burns `amount` pool from target player (`target.set(POOL, target.pool() - amount)`); triggers `game.view().oustPlayer(target)` if `target.pool() <= 0` |
+| `BLEED` | `ActionKind.BLEED`, directed (`true`) | `0` | `TARGET_PLAYER`: active player's current `preyId()` (or valid bleed target validated at declaration) | Computes `amount = action.bleedAmount()`; burns `amount` pool from target player via `payPool`; resulting oust is processed asynchronously afterward via `CheckGameStateEvent` |
 | `HUNT` | `ActionKind.HUNT`, undirected (`false`) | `1` | *(none)* | Computes `amount = action.huntAmount()`; acting vampire gains `amount` blood from blood bank (`actingMinion.set(BLOOD, blood + amount)`) |
 | `RESCUE` | `ActionKind.RESCUE`, undirected/directed (`false` if rescuing own torpor vampire; `true` if targeting another Methuselah's vampire) | `0` | `TARGET_MINION`: ready/torpor check -> must be a vampire in `Region.TORPOR` | Moves target vampire from `Region.TORPOR` to `Region.READY` (`target.moveTo(Region.READY)`), reconciling its controller *(payment/blood transfer options if specified by rescue variant)* |
 | `DIABLERIE` | `ActionKind.DIABLERIE`, directed if targeting another Methuselah's torpor vampire (`false` if own) | `0` | `TARGET_MINION`: vampire in `Region.TORPOR` | Executes diablerie resolution hook (burns target vampire to `ASH_HEAP`, transfers equipment/blood options, initiates Blood Hunt hook on older victim) |
 
 *(Note: Built-in `BLEED` still respects `READY_MINION_ACTION` + `isActivePlayer()` + NRA per [possible-actions-and-mandatory-rules-design.md](possible-actions-and-mandatory-rules-design.md); `HUNT` remains `.unlimited()` and conditional `.mandatory(...)` when `BLOOD == 0`.)*
 
-### 7.2 `GameEventHandler.handleResolveAction(Game, ResolveActionEvent)`
+### 7.2 `GameEventHandler.handleResolveAction(Game, ResolveActionEvent)` & `CheckGameStateEvent`
 
 Executed deterministically from `GameEventQueue`:
 1. Look up `ActionView action = game.getView(event.actionId(), ActionView.class)`. Return idempotently if missing or `action.state() != ActionState.RESOLVING`.
 2. Read `ActionOutcome outcome = action.outcome()`.
 3. **Action's own effect (`SUCCESSFUL` only)**:
-   - If `outcome == ActionOutcome.SUCCESSFUL`, invoke `action.definition().resolveAction(game, action)`.
-   - Never invoke `resolveAction` for `ActionOutcome.BLOCKED` or `ActionOutcome.FAILED`.
+   - If `outcome == ActionOutcome.SUCCESSFUL`, invoke `action.definition().resolve(game, action)`.
+   - Never invoke `resolve` for `ActionOutcome.BLOCKED` or `ActionOutcome.FAILED`.
 4. **Attached modifier & reaction resolution effects**:
    - Collect attached `ActionEffectView`s sorted strictly by `Attributes.INDEX`.
    - For each `ActionEffectView effectView`, iterate `effectView.definition().resolutionEffects()` and execute every `ActionResolutionEffect` where `resolutionEffect.timing().matches(outcome)`:
@@ -359,12 +376,15 @@ Executed deterministically from `GameEventQueue`:
      - `BLOCKED` runs `ON_FAILURE`, `ON_BLOCKED`, and `ALWAYS`
      - `FAILED` runs `ON_FAILURE`, `ON_FAILED_UNBLOCKED`, and `ALWAYS`
 5. **Blocked transition**:
-   - If `outcome == ActionOutcome.BLOCKED`, invoke the combat transition hook between `action.actingMinion()` and `action.blockingMinion()` (creating a combat session once the Combat subsystem is implemented, and ensuring both combatants remain tracked cleanly).
+   - If `outcome == ActionOutcome.BLOCKED`, logs/invokes the combat transition hook between `action.actingMinion()` and `action.blockingMinion()` (the full Combat session lifecycle will be implemented in the upcoming Combat milestone).
 6. **Card & Entity cleanup**:
-   - Move any `SOURCE_CARD` still in `Region.AS_IS_PLAYED` to `Region.ASH_HEAP` and reconcile its controller *(cards already moved to `Region.IN_PLAY` by equipment/ally/retainer/political resolvers stay in `IN_PLAY`)*.
-   - Set `action.setState(ActionState.RESOLVED)`.
+   - Move any action card (`SOURCE_CARD`) still in `Region.AS_IS_PLAYED` (plus defensive fallback for any effect `SOURCE_CARD` still in `AS_IS_PLAYED`) to `Region.ASH_HEAP` and reconcile affected players *(cards already moved to `Region.IN_PLAY` by equipment/ally/retainer/political resolvers stay in `IN_PLAY`, and committed modifiers/reactions already moved to `ASH_HEAP` in Step 2.3)*.
+   - Set `action.set(ACTION_STEP, ActionState.RESOLVED)`.
    - Delete every attached `ActionEffectView` entity and the `Action` entity via `game.removeEntity(...)`.
-   - Clear `Attributes.CURRENT_ACTION` on `GameView` and restore `GameWindow.MINION_PHASE_ACTION`.
+   - Clear `Attributes.CURRENT_ACTION` on `GameView` and restore `GameWindow.MINION_PHASE_ACTION` when in `ACTION_DECLARATION` or `REACTION_WINDOW`.
+7. **Asynchronous state check (`CheckGameStateEvent`)**:
+   - Enqueue `CheckGameStateEvent` via `pushFirst` at the end of `handleResolveAction`, as well as after every `READY` non-`ACTION`, non-draw `GameActionFinalizeEvent` (`MASTER`, `MODIFIER`, `REACTION`, `USE`) and after mid-action `BurnPermanentEvent`.
+   - Because oust checks are deferred until `CheckGameStateEvent` rather than running synchronously inside `payPool` / `resolveBleedAction`, all action resolution callbacks (`ON_SUCCESS`, `ALWAYS`) and card cleanup complete before a fatally bled or self-ousted Methuselah is removed from the table.
 
 ---
 
@@ -373,15 +393,15 @@ Executed deterministically from `GameEventQueue`:
 ### 8.1 Bleed + Conditional Modifier + JSON Save/Load + *Deflection* Redirect
 
 Setup: Alice's vampire `A` bleeds Bob (`Bleed` action). Bob controls no ready Ventrue, whereas Charles (Bob's prey) controls a ready Ventrue.
-1. Alice plays `BLEED` with `A` (`TARGET_PLAYER = Bob`). `CANCEL_WINDOW` closes (`READY`), creating `ActionView` (`ACTION_KIND = BLEED`, `DIRECTED = true`, `BLOCKING_ORDER = [Bob]`, `CURRENT_BLOCKING_PLAYER = Bob`, `IMPULSE_PLAYER = Alice`, `stealth = 0`, `bleedAmount = 1`), locking `A`, and popping the `GameActionView`.
-2. Alice plays a conditional modifier `M1` (*+2 bleed, plus +1 bleed against a Methuselah controlling a ready Ventrue*). `ActionEffectView` attaches to `ActionView`. Live `action.bleedAmount()` evaluates to `1 + 2 = 3` (since Bob has no ready Ventrue). `M1`'s `CARD_ID` is now recorded on `ActionView` for `A`, so `A` cannot play a second copy of `M1`.
-3. **JSON Serialize & Deserialize**: Game state saves and reloads cleanly. `Game.reconcile()` re-links `ActionView`, `ActionEffectView` (sorted by `INDEX`), and re-binds their static `GameActionDefinition`s—`action.bleedAmount()` is still `3`, and `A` still cannot replay `M1`.
-4. Alice calls `PassActionImpulse` (`CONSECUTIVE_PASSES = 1`, `IMPULSE_PLAYER = Bob`, `GAME_WINDOW = REACTION_WINDOW`).
-5. Bob's unlocked vampire `B1` plays *Deflection* (`TARGET_PLAYER = Charles`). `Deflection`'s `onAttach` calls `action.changeTargetPlayer(Charles)`:
+1. Alice plays `BLEED` with `A` (`TARGET_PLAYER = Bob`). `CANCEL_WINDOW` closes (`READY`), creating `ActionView` (`ACTION_KIND = BLEED`, `DIRECTED = true`, `BLOCKING_ORDER = [Bob]`, `CURRENT_BLOCKING_PLAYER = Bob`, `IMPULSE_PLAYER = Alice`, `stealth = 0`, `bleedAmount = 1`), locking `A`, and popping the `GameActionView` (without triggering `CheckGameStateEvent`).
+2. Alice plays a conditional modifier `M1` (*+2 bleed, plus +1 bleed against a Methuselah controlling a ready Ventrue*). `ActionEffectView` attaches to `ActionView`, and `M1` moves to Alice's `ASH_HEAP` immediately on commit. Live `action.bleedAmount()` evaluates to `1 + 2 = 3` (since Bob has no ready Ventrue). `M1`'s `CARD_ID` is now recorded on `ActionView` for `A`, so `A` cannot play a second copy of `M1`.
+3. **JSON Serialize & Deserialize**: Game state saves and reloads cleanly. `Game.reconcile()` re-links `ActionView`, `ActionEffectView` (sorted by `INDEX`), and re-binds their static `ActionDefinition` and `ActionEffectDefinition` instances—`action.bleedAmount()` is still `3`, and `A` still cannot replay `M1`.
+4. Alice passes impulse and Bob calls `DeclineBlocks`, entering `ActionState.BLOCKS_DECLINED` (`IMPULSE_PLAYER = Alice`). Alice passes impulse (`IMPULSE_PLAYER = Bob`, `GAME_WINDOW = REACTION_WINDOW`).
+5. Bob's unlocked vampire `B1` plays *Deflection* (`TARGET_PLAYER = Charles`) in `BLOCKS_DECLINED` (`Deflection` moves to Bob's `ASH_HEAP` immediately on commit). `Deflection`'s `onAttach` calls `action.changeTargetPlayer(Charles)`:
    - `TARGET_PLAYER` becomes `Charles`.
    - `M1` re-evaluates dynamically against `Charles`: Charles controls a ready Ventrue, so `action.bleedAmount()` is now **`1 + 2 + 1 = 4`**!
    - `BLOCKING_ORDER` recomputes to `[Charles]`, `CURRENT_BLOCKING_PLAYER = Charles`, `ACTION_STEP` resets to `SELECT_BLOCKERS`, `IMPULSE_PLAYER = Alice`, `CONSECUTIVE_PASSES = 0`.
-6. Alice and Charles both pass impulse (`CONSECUTIVE_PASSES == 2`). `ActionView` transitions to `RESOLVING(SUCCESSFUL)` -> `ResolveActionEvent` runs `BLEED`'s resolver -> Charles burns `4` pool, and `Action` + `ActionEffectView`s clean up.
+6. Alice and Charles both pass impulse in `SELECT_BLOCKERS` (`BLOCKS_DECLINED` opens), then both pass again in `BLOCKS_DECLINED`. `ActionView` transitions to `RESOLVING(SUCCESSFUL)` -> `ResolveActionEvent` runs `BLEED`'s resolver (`payPool` reduces Charles's pool by `4`) and cleans up `Action` + `ActionEffectView`s -> `CheckGameStateEvent` ousts Charles and awards Bob Victory Points.
 
 ### 8.2 Stealth/Intercept War, `CeaseBlock`, 2nd Blocker & `DeclareBlocked`
 
@@ -394,7 +414,7 @@ Setup: Alice declares `BLEED` on Bob (`stealth = 0`).
    - Now `stealth (1) > intercept (0)`: `canGainStealth()` becomes `false` for `A`, while `canGainIntercept()` becomes `true` for `B1`. Alice passes impulse to Bob.
 4. Bob plays *Enhanced Senses* at `[aus]` (`+1 intercept`, scoped to `BLOCK_ATTEMPT = 1`, `SUBJECT = B1` -> `intercept = 1`). `B1` cannot play a second *Enhanced Senses*, and because `intercept (1) >= stealth (1)`, `canGainIntercept()` is `false` for `B1`. Bob passes impulse to Alice.
 5. Suppose Alice has no more stealth: `canDeclareBlocked` is `true` because `blockingMinion != null && intercept (1) >= stealth (1)`. Or if Alice plays `[OBF]` *Mask of a Thousand Faces* / +2 stealth (`stealth = 3 > intercept = 1`) and passes, Bob can either play +intercept or call `CeaseBlock`:
-   - `B1` ceases blocking (`ATTEMPTED_BLOCKERS = [B1]`, `ACTION_STEP = SELECT_BLOCKERS`, `IMPULSE_PLAYER = Bob`).
+   - `B1` ceases blocking (`ATTEMPTED_BLOCKERS = [B1]`, `ACTION_STEP = SELECT_BLOCKERS`, `IMPULSE_PLAYER = Alice`). Alice passes impulse back to Bob.
    - Bob calls `DeclareBlock(minion = B2)`: `BLOCK_ATTEMPT` increments to `2`. Because `Enhanced Senses` was scoped to `blockAttempt == 1` (`SUBJECT = B1`), `action.intercept()` starts at `B2`'s base intercept (`0`), while `action.stealth()` remains `3`!
 
 ### 8.3 Block-Forbidding Effects (*Seduction* & *Elder Impersonation*)
@@ -413,7 +433,7 @@ Suppose Alice attaches `ModA` (`ON_SUCCESS`: unlock acting minion; `ON_FAILURE`:
 
 ## 9. Phased Implementation Plan
 
-Following [AGENTS.md](file:///home/karel/vtes-projects/vtes-engine/AGENTS.md) (`<= 10` files per batch, Fluent Builder + Composition, no `get`/`set` accessor prefixes, full Javadoc, and comprehensive JUnit 5 tests):
+Following [AGENTS.md](../AGENTS.md) (`<= 10` files per batch, Fluent Builder + Composition, no `get`/`set` accessor prefixes, full Javadoc, and comprehensive JUnit 5 tests):
 
 1. **Batch 1 — Core Contracts, Views & Attribute Pipeline (`<= 10` files)**
    - Enums: `ActionState`, `ActionOutcome`, `ActionKind`, `ActionResolutionTiming`, `EntityType.ACTION_EFFECT`.
