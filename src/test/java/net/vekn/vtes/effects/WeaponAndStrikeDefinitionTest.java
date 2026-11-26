@@ -338,7 +338,7 @@ class WeaponAndStrikeDefinitionTest {
     }
 
     @Test
-    void cardViewAllyAndImbuedCombatantsResolveHandWeaponAndSpecialStrikes() {
+    void allyAndImbuedMinionCombatantsResolveHandAndWeaponStrikes() {
         Card allyDef = CardBuilder.create("ally-card-test")
                 .name("Test Ally")
                 .type("Ally")
@@ -401,7 +401,7 @@ class WeaponAndStrikeDefinitionTest {
                         .build())
                 .entity(Entity.builder()
                         .id(allyId)
-                        .type(EntityType.CARD)
+                        .type(EntityType.MINION)
                         .attribute(Attributes.OWNER, p1Id)
                         .attribute(Attributes.CONTROLLER, p1Id)
                         .attribute(Attributes.CARD_ID, allyDef.id())
@@ -410,7 +410,7 @@ class WeaponAndStrikeDefinitionTest {
                         .build())
                 .entity(Entity.builder()
                         .id(imbuedId)
-                        .type(EntityType.CARD)
+                        .type(EntityType.MINION)
                         .attribute(Attributes.OWNER, p2Id)
                         .attribute(Attributes.CONTROLLER, p2Id)
                         .attribute(Attributes.CARD_ID, imbuedDef.id())
@@ -436,8 +436,13 @@ class WeaponAndStrikeDefinitionTest {
                 .build();
         game.view().setCurrentCombat(combat.id());
 
-        assertTrue(combat.actingMinion() instanceof CardView);
-        assertTrue(combat.defendingMinion() instanceof CardView);
+        assertTrue(combat.actingMinion() instanceof MinionView);
+        assertTrue(combat.defendingMinion() instanceof MinionView);
+
+        MinionView ally = game.getView(allyId, MinionView.class);
+        MinionView imbued = game.getView(imbuedId, MinionView.class);
+        assertEquals(2, ally.strength());
+        assertEquals(1, imbued.strength());
 
         combat.chooseStrike(p1Id, StrikeKind.WEAPON_STRIKE, weaponId, null, null, false, false);
         combat.chooseStrike(p2Id, StrikeKind.HAND_STRIKE, null, null, null, false, false);
@@ -446,11 +451,11 @@ class WeaponAndStrikeDefinitionTest {
         combat.passImpulse(p1Id);
         combat.passImpulse(p2Id);
 
-        CardView ally = game.getView(allyId, CardView.class);
-        CardView imbued = game.getView(imbuedId, CardView.class);
         assertEquals(2, ally.optionalInteger(Attributes.LIFE, 0));
         assertEquals(0, imbued.optionalInteger(Attributes.LIFE, 0));
         assertTrue(combat.isBeingIncapacitated(imbuedId));
+        assertTrue(imbued.beingIncapacitated());
+        assertTrue(imbued.leavingReadyRegion());
         assertEquals(
                 Optional.of(new PendingRegionChange(imbuedId, Region.INCAPACITATED, RegionChangeCause.ZERO_LIFE)),
                 combat.pendingRegionChange(imbuedId));
