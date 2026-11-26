@@ -8,10 +8,10 @@ import java.util.UUID;
 @FunctionalInterface
 public interface GameInput {
     /**
-     * Receives a client game message from an external player identifier.
+     * Receives a client inbound game message from an external player identifier.
      *
      * @param playerExternalId the external UUID of the sending player
-     * @param message the message received
+     * @param message          the inbound message received
      */
-    void receive(UUID playerExternalId, GameMessage message);
+    void receive(UUID playerExternalId, InboundGameMessage message);
 }

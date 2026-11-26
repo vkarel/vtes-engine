@@ -6,7 +6,7 @@ import java.util.UUID;
 /**
  * Message indicating that a player has selected an action to initiate or play.
  */
-public class ChooseGameAction implements GameMessage {
+public class ChooseGameAction implements InboundGameMessage {
     private final UUID gameId;
     private final UUID playerId;
     private final String actionId;
@@ -75,7 +75,7 @@ public class ChooseGameAction implements GameMessage {
     /**
      * Fluent builder for {@link ChooseGameAction}.
      */
-    public static final class Builder extends GameMessage.Builder<Builder> {
+    public static final class Builder extends InboundGameMessage.Builder<Builder> {
         private String actionId;
         private UUID subjectId;
         private UUID providerId;

@@ -6,7 +6,7 @@ import java.util.UUID;
 /**
  * Message supplying an argument value for an active or pending game action.
  */
-public class ProvideGameActionArgument implements GameMessage {
+public class ProvideGameActionArgument implements InboundGameMessage {
     private final UUID gameId;
     private final UUID playerId;
     private final UUID gameActionId;
@@ -75,7 +75,7 @@ public class ProvideGameActionArgument implements GameMessage {
     /**
      * Fluent builder for {@link ProvideGameActionArgument}.
      */
-    public static final class Builder extends GameMessage.Builder<Builder> {
+    public static final class Builder extends InboundGameMessage.Builder<Builder> {
         private UUID gameActionId;
         private String argumentName;
         private String value;

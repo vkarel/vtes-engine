@@ -1417,6 +1417,161 @@ public class CombatView extends View {
     }
 
     /**
+     * Read-only summary of a currently usable combat maneuver grant for a combatant minion.
+     *
+     * @param sourceId    backing combat effect or equipped source entity UUID
+     * @param grant       underlying {@link ManeuverGrant} definition
+     * @param targetRange concrete resulting {@link CombatRange} when declared
+     */
+    public record AvailableManeuver(UUID sourceId, ManeuverGrant grant, CombatRange targetRange) {
+    }
+
+    /**
+     * Read-only summary of a currently usable combat press grant for a combatant minion.
+     *
+     * @param sourceId  backing combat effect or equipped source entity UUID
+     * @param grant     underlying {@link PressGrant} definition
+     * @param direction concrete press direction ({@link PressDirection#CONTINUE} or {@link PressDirection#END})
+     */
+    public record AvailablePress(UUID sourceId, PressGrant grant, PressDirection direction) {
+    }
+
+    /**
+     * Read-only summary of a currently usable damage prevention grant and matching pending packets.
+     *
+     * @param sourceId        backing combat effect entity UUID
+     * @param spec            underlying {@link DamagePreventionSpec} definition
+     * @param targetPacketIds matching pending damage packet IDs eligible for prevention
+     */
+    public record AvailablePrevention(UUID sourceId, DamagePreventionSpec spec, List<Integer> targetPacketIds) {
+        /**
+         * Constructs an {@link AvailablePrevention}, defensively copying packet identifiers.
+         */
+        public AvailablePrevention {
+            targetPacketIds = targetPacketIds != null ? List.copyOf(targetPacketIds) : List.of();
+        }
+    }
+
+    /**
+     * Returns all currently usable maneuver grants for {@code minionId} during
+     * {@link CombatStep#DETERMINE_RANGE}, respecting consecutive-maneuver restrictions, usage
+     * budgets, range applicability, and contextual predicates.
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @return unmodifiable list of currently available maneuvers
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not a participant
+     */
+    public List<AvailableManeuver> availableManeuverGrants(UUID minionId) {
+        TraceContext context = TraceContext.of(this, "availableManeuverGrants")
+                .argument("minionId", minionId)
+                .requireNonNull(minionId, "minionId is null");
+        context.require(() -> isCombatant(minionId), "Minion '${minionId}' is not a participant in combat");
+        if (step() != CombatStep.DETERMINE_RANGE || minionId.equals(lastManeuverMinionId().orElse(null))) {
+            return List.of();
+        }
+        View minion = game().getView(minionId);
+        CombatRange currentRange = range();
+        List<AvailableManeuver> result = new ArrayList<>();
+        for (GrantSource<ManeuverGrant> entry : activeManeuverGrants(minionId)) {
+            ManeuverGrant grant = entry.grant();
+            View sourceView = entry.sourceView();
+            String token = usageToken(minionId, sourceView.id(), grant.grantId());
+            if (grant.appliesTo(currentRange)
+                    && isGrantUsageAvailable(grant.usage(), token)
+                    && grant.isUsable(game(), this, minion, sourceView)) {
+                result.add(new AvailableManeuver(sourceView.id(), grant, grant.direction().targetRange(currentRange)));
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Returns all currently usable press grants for {@code minionId} during {@link CombatStep#PRESS},
+     * respecting consecutive-press restrictions, usage budgets, net-press applicability, and
+     * contextual predicates.
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @return unmodifiable list of currently available presses
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not a participant
+     */
+    public List<AvailablePress> availablePressGrants(UUID minionId) {
+        TraceContext context = TraceContext.of(this, "availablePressGrants")
+                .argument("minionId", minionId)
+                .requireNonNull(minionId, "minionId is null");
+        context.require(() -> isCombatant(minionId), "Minion '${minionId}' is not a participant in combat");
+        if (step() != CombatStep.PRESS || minionId.equals(lastPressMinionId().orElse(null))) {
+            return List.of();
+        }
+        View minion = game().getView(minionId);
+        boolean continuing = pressContinues();
+        List<AvailablePress> result = new ArrayList<>();
+        for (GrantSource<PressGrant> entry : activePressGrants(minionId)) {
+            PressGrant grant = entry.grant();
+            View sourceView = entry.sourceView();
+            String token = usageToken(minionId, sourceView.id(), grant.grantId());
+            if (grant.appliesTo(continuing)
+                    && isGrantUsageAvailable(grant.usage(), token)
+                    && grant.isUsable(game(), this, minion, sourceView)) {
+                PressDirection targetDir = grant.direction().resultingContinues(continuing)
+                        ? PressDirection.CONTINUE
+                        : PressDirection.END;
+                result.add(new AvailablePress(sourceView.id(), grant, targetDir));
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Returns all currently usable damage prevention grants and matching pending packet IDs for
+     * {@code minionId} during {@link CombatStep#DAMAGE_RESOLUTION}.
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @return unmodifiable list of currently available prevention options
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not a participant
+     */
+    public List<AvailablePrevention> availablePreventionGrants(UUID minionId) {
+        TraceContext context = TraceContext.of(this, "availablePreventionGrants")
+                .argument("minionId", minionId)
+                .requireNonNull(minionId, "minionId is null");
+        context.require(() -> isCombatant(minionId), "Minion '${minionId}' is not a participant in combat");
+        if (step() != CombatStep.DAMAGE_RESOLUTION) {
+            return List.of();
+        }
+        List<DamagePacket> targetPackets = new ArrayList<>();
+        for (DamagePacket packet : pendingDamagePackets()) {
+            if (packet.remaining() > 0
+                    && (minionId.equals(packet.targetMinionId())
+                            || isAttachedToMinion(minionId, packet.targetMinionId()))) {
+                targetPackets.add(packet);
+            }
+        }
+        if (targetPackets.isEmpty()) {
+            return List.of();
+        }
+        List<AvailablePrevention> result = new ArrayList<>();
+        for (CombatEffectView effect : attachedEffects()) {
+            UUID subject = effect.subjectId().orElse(null);
+            if ((subject == null || minionId.equals(subject)) && effect.hasRemainingUses()) {
+                for (DamagePreventionSpec spec : effect.definition().preventionSpecs()) {
+                    String token = usageToken(minionId, effect.id(), spec.grantId());
+                    if (isGrantUsageAvailable(spec.usage(), token)) {
+                        List<Integer> matchingPacketIds = new ArrayList<>();
+                        for (DamagePacket packet : targetPackets) {
+                            if (spec.matches(packet)) {
+                                matchingPacketIds.add(packet.packetId());
+                            }
+                        }
+                        if (!matchingPacketIds.isEmpty()) {
+                            result.add(new AvailablePrevention(effect.id(), spec, matchingPacketIds));
+                        }
+                    }
+                }
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /**
      * Computes all currently legal {@link StrikeCandidate} options for {@code minionId} at the
      * current {@link #range()} after filtering by once-per-round weapon rules and active
      * {@link StrikeRestrictionPredicate}s. Falls back to {@link StrikeKind#NONE} only when no other

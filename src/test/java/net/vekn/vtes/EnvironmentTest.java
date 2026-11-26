@@ -9,8 +9,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.client.ClientGameUpdate;
+import net.vekn.vtes.client.ClientSerializationMode;
 import net.vekn.vtes.client.ClientSerializationProfile;
 import net.vekn.vtes.client.ClientStateSerializer;
+import net.vekn.vtes.decks.DeckValidator;
+import net.vekn.vtes.decks.StandardDeckValidator;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionDefinitions;
 import net.vekn.vtes.effects.ActionDefinitionsRepository;
@@ -22,9 +26,9 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.GameActionDefinitionsRepository;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.messages.ChooseGameAction;
-import net.vekn.vtes.messages.GameMessage;
 import net.vekn.vtes.messages.GameOutput;
+import net.vekn.vtes.messages.GameStateMessage;
+import net.vekn.vtes.messages.OutboundGameMessage;
 import net.vekn.vtes.utils.TextFormatter;
 import net.vekn.vtes.views.Views;
 
@@ -45,7 +49,7 @@ class EnvironmentTest {
         ActionEffectDefinitions effectDefs = new ActionEffectDefinitionsRepository(List.of(customEffectDef));
 
         AtomicReference<UUID> sentPlayer = new AtomicReference<>();
-        AtomicReference<GameMessage> sentMessage = new AtomicReference<>();
+        AtomicReference<OutboundGameMessage> sentMessage = new AtomicReference<>();
         GameOutput output = (playerExternalId, message) -> {
             sentPlayer.set(playerExternalId);
             sentMessage.set(message);
@@ -83,10 +87,12 @@ class EnvironmentTest {
         assertThat(env.clientStateSerializer()).isSameAs(customSerializer);
 
         UUID playerExternalId = UUID.randomUUID();
-        GameMessage msg = ChooseGameAction.builder()
+        ClientGameUpdate update = new ClientGameUpdate(ClientSerializationMode.DIRTY, null, List.of(), List.of(), null);
+        OutboundGameMessage msg = GameStateMessage.builder()
                 .gameId(UUID.randomUUID())
                 .playerId(UUID.randomUUID())
-                .actionId("hunt")
+                .sequence(1)
+                .state(update)
                 .build();
 
         env.output().send(playerExternalId, msg);
@@ -116,10 +122,11 @@ class EnvironmentTest {
         assertThat(env.clientStateSerializer()).isNotNull();
 
         UUID playerExternalId = UUID.randomUUID();
-        GameMessage msg = ChooseGameAction.builder()
+        ClientGameUpdate update = new ClientGameUpdate(ClientSerializationMode.DIRTY, null, List.of(), List.of(), null);
+        OutboundGameMessage msg = GameStateMessage.builder()
                 .gameId(UUID.randomUUID())
                 .playerId(UUID.randomUUID())
-                .actionId("hunt")
+                .state(update)
                 .build();
         env.output().send(playerExternalId, msg);
     }

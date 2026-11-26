@@ -11,7 +11,7 @@ import java.util.UUID;
  * {@link net.vekn.vtes.enums.CombatStep#PRESS}, {@link net.vekn.vtes.enums.CombatStep#END_OF_ROUND}, or
  * {@link net.vekn.vtes.enums.CombatStep#END_OF_COMBAT}).
  */
-public class PassCombatImpulse implements GameMessage {
+public class PassCombatImpulse implements InboundGameMessage {
     private final UUID gameId;
     private final UUID playerId;
 
@@ -47,7 +47,7 @@ public class PassCombatImpulse implements GameMessage {
     /**
      * Fluent builder for {@link PassCombatImpulse}.
      */
-    public static final class Builder extends GameMessage.Builder<Builder> {
+    public static final class Builder extends InboundGameMessage.Builder<Builder> {
 
         /**
          * Constructs a new builder for {@link PassCombatImpulse}.

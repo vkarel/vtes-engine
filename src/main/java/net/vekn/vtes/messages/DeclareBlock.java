@@ -7,7 +7,7 @@ import java.util.UUID;
  * Message indicating that a defending player declares one of their ready unlocked
  * minions as blocking the active minion action.
  */
-public class DeclareBlock implements GameMessage {
+public class DeclareBlock implements InboundGameMessage {
     private final UUID gameId;
     private final UUID playerId;
     private final UUID minionId;
@@ -54,7 +54,7 @@ public class DeclareBlock implements GameMessage {
     /**
      * Fluent builder for {@link DeclareBlock}.
      */
-    public static final class Builder extends GameMessage.Builder<Builder> {
+    public static final class Builder extends InboundGameMessage.Builder<Builder> {
         private UUID minionId;
 
         /**

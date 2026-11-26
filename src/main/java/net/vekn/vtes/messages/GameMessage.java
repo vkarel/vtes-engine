@@ -38,18 +38,12 @@ public interface GameMessage {
     UUID gameId();
 
     /**
-     * Returns the UUID of the player sending this message.
+     * Returns the UUID of the player sending an inbound message, or receiving an outbound
+     * message ({@code null} for spectator-bound outbound messages).
      *
-     * @return the player UUID
+     * @return the player UUID, or {@code null} for spectator outbound messages
      */
     UUID playerId();
-
-    /**
-     * Dispatches this message to the appropriate handler method on {@link GameMessageHandler}.
-     *
-     * @param handler the message handler
-     */
-    void handle(GameMessageHandler handler);
 
     /**
      * Base builder for constructing {@link GameMessage} instances.

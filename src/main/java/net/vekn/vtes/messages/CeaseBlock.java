@@ -7,7 +7,7 @@ import java.util.UUID;
  * Message indicating that the current blocking player withdraws their active
  * blocking minion from the current block attempt.
  */
-public class CeaseBlock implements GameMessage {
+public class CeaseBlock implements InboundGameMessage {
     private final UUID gameId;
     private final UUID playerId;
 
@@ -43,7 +43,7 @@ public class CeaseBlock implements GameMessage {
     /**
      * Fluent builder for {@link CeaseBlock}.
      */
-    public static final class Builder extends GameMessage.Builder<Builder> {
+    public static final class Builder extends InboundGameMessage.Builder<Builder> {
 
         /**
          * Constructs a new builder for {@link CeaseBlock}.

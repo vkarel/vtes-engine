@@ -71,6 +71,8 @@ public interface Attributes {
     String CURRENT_REFERENDUM = "currentReferendum";
     /** Attribute key for the currently active combat UUID. */
     String CURRENT_COMBAT = "currentCombat";
+    /** Attribute key for the monotonic outbound message sequence counter. */
+    String MESSAGE_SEQUENCE = "messageSequence";
     /** Attribute key for the Methuselah UUID currently controlling The Edge. */
     String EDGE_HOLDER = "edgeHolder";
     /** Attribute key indicating whether The Edge unlock-phase +1 pool bonus was already used this unlock phase. */

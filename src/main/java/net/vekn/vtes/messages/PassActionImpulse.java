@@ -7,7 +7,7 @@ import java.util.UUID;
  * Message indicating that the player holding action impulse passes impulse
  * during blocker selection or block attempt resolution.
  */
-public class PassActionImpulse implements GameMessage {
+public class PassActionImpulse implements InboundGameMessage {
     private final UUID gameId;
     private final UUID playerId;
 
@@ -43,7 +43,7 @@ public class PassActionImpulse implements GameMessage {
     /**
      * Fluent builder for {@link PassActionImpulse}.
      */
-    public static final class Builder extends GameMessage.Builder<Builder> {
+    public static final class Builder extends InboundGameMessage.Builder<Builder> {
 
         /**
          * Constructs a new builder for {@link PassActionImpulse}.

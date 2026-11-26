@@ -182,6 +182,31 @@ public class GameView extends View {
         setPhase(Phase.UNLOCK);
     }
 
+    /**
+     * Returns the current monotonic outbound message sequence counter persisted on this game
+     * ({@code 0L} before any outbound broadcast has occurred).
+     *
+     * @return current non-negative message sequence number
+     */
+    public long messageSequence() {
+        return optionalString(Attributes.MESSAGE_SEQUENCE)
+                .map(Long::parseLong)
+                .orElse(0L);
+    }
+
+    /**
+     * Increments and persists {@link Attributes#MESSAGE_SEQUENCE} directly on the underlying game
+     * entity without marking this view dirty, so monotonic sequence numbers survive JSON save/reload
+     * without triggering synthetic {@link net.vekn.vtes.client.ClientGame} deltas.
+     *
+     * @return the newly allocated monotonic sequence number ({@code >= 1})
+     */
+    public long advanceMessageSequence() {
+        long next = messageSequence() + 1L;
+        getEntity().set(Attributes.MESSAGE_SEQUENCE, Long.toString(next));
+        return next;
+    }
+
     @Override
     protected boolean typeAssert() {
         return getEntity().type().equals(EntityType.GAME);

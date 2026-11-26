@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.views.Attributes;
 
 /**
@@ -27,6 +28,7 @@ public final class ClientSerializationProfile {
     private final Set<String> handAttributes;
     private final Set<String> ashHeapAttributes;
     private final Set<String> removedAttributes;
+    private final Set<String> asIsPlayedAttributes;
 
     private ClientSerializationProfile(Builder builder) {
         this.gameAttributes = unmodifiableSet(builder.gameAttributes);
@@ -39,16 +41,22 @@ public final class ClientSerializationProfile {
         this.handAttributes = unmodifiableSet(builder.handAttributes);
         this.ashHeapAttributes = unmodifiableSet(builder.ashHeapAttributes);
         this.removedAttributes = unmodifiableSet(builder.removedAttributes);
+        this.asIsPlayedAttributes = unmodifiableSet(builder.asIsPlayedAttributes);
     }
 
     private static ClientSerializationProfile createStandardProfile() {
-        return builder()
+        Builder builder = builder()
                 .gameAttribute(Attributes.ROUND)
                 .gameAttribute(Attributes.ACTIVE_PLAYER)
                 .gameAttribute(Attributes.PHASE)
                 .gameAttribute(Attributes.GAME_WINDOW)
                 .gameAttribute(Attributes.PRIORITY_PLAYER)
+                .gameAttribute(Attributes.GAME_ACTION)
+                .gameAttribute(Attributes.CURRENT_ACTION)
+                .gameAttribute(Attributes.CURRENT_REFERENDUM)
                 .gameAttribute(Attributes.CURRENT_COMBAT)
+                .gameAttribute(Attributes.EDGE_HOLDER)
+                .gameAttribute(Attributes.EDGE_UNLOCK_USED)
                 .playerAttribute(Attributes.PLAYER_NAME)
                 .playerAttribute(Attributes.POOL)
                 .playerAttribute(Attributes.PREDATOR)
@@ -58,6 +66,7 @@ public final class ClientSerializationProfile {
                 .playerAttribute(Attributes.MASTER_ACTIONS)
                 .playerAttribute(Attributes.OUSTED)
                 .playerEvaluatedAttribute(Attributes.HAND_SIZE, "0")
+                .playerEvaluatedAttribute(Attributes.VOTES)
                 .inPlayAttribute(Attributes.OWNER)
                 .inPlayAttribute(Attributes.ATTACHED_TO)
                 .inPlayAttribute(Attributes.EFFECT_LEVEL)
@@ -72,17 +81,26 @@ public final class ClientSerializationProfile {
                 .inPlayAttribute(Attributes.BLEED_AMOUNT)
                 .inPlayAttribute(Attributes.STEALTH)
                 .inPlayAttribute(Attributes.INTERCEPT)
+                .inPlayAttribute(Attributes.STRENGTH)
+                .inPlayAttribute(Attributes.HUNT_AMOUNT)
+                .inPlayAttribute(Attributes.VOTES)
                 .minionEvaluatedDefault(Attributes.BLOOD, "0")
                 .minionEvaluatedDefault(Attributes.LOCKED, "false")
                 .minionEvaluatedDefault(Attributes.BLEED_AMOUNT, "1")
                 .minionEvaluatedDefault(Attributes.STEALTH, "0")
                 .minionEvaluatedDefault(Attributes.INTERCEPT, "0")
+                .minionEvaluatedDefault(Attributes.STRENGTH, "1")
+                .minionEvaluatedDefault(Attributes.HUNT_AMOUNT, "1")
                 .uncontrolledSelfAttribute(Attributes.INDEX)
                 .uncontrolledSelfAttribute(Attributes.BLOOD)
                 .uncontrolledSelfAttribute(Attributes.CAPACITY)
                 .uncontrolledOtherAttribute(Attributes.INDEX)
                 .uncontrolledOtherAttribute(Attributes.BLOOD)
-                .build();
+                .asIsPlayedAttribute(Attributes.EFFECT_LEVEL);
+        for (String discipline : Disciplines.ALL) {
+            builder.inPlayAttribute(discipline);
+        }
+        return builder.build();
     }
 
     private static Set<String> unmodifiableSet(Collection<String> source) {
@@ -216,6 +234,15 @@ public final class ClientSerializationProfile {
     }
 
     /**
+     * Returns the ordered set of simple attribute keys serialized for cards in {@code AS_IS_PLAYED}.
+     *
+     * @return unmodifiable set of as-is-played attribute keys
+     */
+    public Set<String> asIsPlayedAttributes() {
+        return asIsPlayedAttributes;
+    }
+
+    /**
      * Fluent builder for constructing {@link ClientSerializationProfile} instances.
      */
     public static final class Builder {
@@ -229,6 +256,7 @@ public final class ClientSerializationProfile {
         private final Set<String> handAttributes = new LinkedHashSet<>();
         private final Set<String> ashHeapAttributes = new LinkedHashSet<>();
         private final Set<String> removedAttributes = new LinkedHashSet<>();
+        private final Set<String> asIsPlayedAttributes = new LinkedHashSet<>();
 
         /**
          * Creates an empty builder for {@link ClientSerializationProfile}.
@@ -247,6 +275,7 @@ public final class ClientSerializationProfile {
             this.handAttributes.addAll(source.handAttributes);
             this.ashHeapAttributes.addAll(source.ashHeapAttributes);
             this.removedAttributes.addAll(source.removedAttributes);
+            this.asIsPlayedAttributes.addAll(source.asIsPlayedAttributes);
         }
 
         private static void replaceSet(Set<String> target, Collection<String> source, String fieldName) {
@@ -506,6 +535,28 @@ public final class ClientSerializationProfile {
          */
         public Builder removedAttribute(String attribute) {
             removedAttributes.add(Objects.requireNonNull(attribute, "attribute key is null"));
+            return this;
+        }
+
+        /**
+         * Replaces the configured simple attribute keys for cards in {@code AS_IS_PLAYED}.
+         *
+         * @param attributes attribute keys, must not be null or contain nulls
+         * @return this builder
+         */
+        public Builder asIsPlayedAttributes(Collection<String> attributes) {
+            replaceSet(asIsPlayedAttributes, attributes, "asIsPlayedAttributes");
+            return this;
+        }
+
+        /**
+         * Adds a simple attribute key for cards in {@code AS_IS_PLAYED}.
+         *
+         * @param attribute attribute key, must not be null
+         * @return this builder
+         */
+        public Builder asIsPlayedAttribute(String attribute) {
+            asIsPlayedAttributes.add(Objects.requireNonNull(attribute, "attribute key is null"));
             return this;
         }
 

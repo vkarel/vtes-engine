@@ -9,7 +9,7 @@ import net.vekn.vtes.enums.StrikeKind;
  * Message indicating that the Methuselah holding combat impulse declares a strike for their
  * combatant minion during {@link net.vekn.vtes.enums.CombatStep#CHOOSE_STRIKES}.
  */
-public class ChooseStrike implements GameMessage {
+public class ChooseStrike implements InboundGameMessage {
     private final UUID gameId;
     private final UUID playerId;
     private final StrikeKind kind;
@@ -129,7 +129,7 @@ public class ChooseStrike implements GameMessage {
     /**
      * Fluent builder for {@link ChooseStrike}.
      */
-    public static final class Builder extends GameMessage.Builder<Builder> {
+    public static final class Builder extends InboundGameMessage.Builder<Builder> {
         private StrikeKind kind;
         private UUID weaponCardId;
         private UUID sourceCardId;

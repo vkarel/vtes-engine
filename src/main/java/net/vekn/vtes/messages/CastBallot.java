@@ -10,7 +10,7 @@ import net.vekn.vtes.enums.VoteSide;
  * sub-referendum ballot with a controlled ready Priscus vampire during
  * {@link net.vekn.vtes.enums.ReferendumState#POLLING}.
  */
-public class CastBallot implements GameMessage {
+public class CastBallot implements InboundGameMessage {
     private final UUID gameId;
     private final UUID playerId;
     private final UUID minionId;
@@ -68,7 +68,7 @@ public class CastBallot implements GameMessage {
     /**
      * Fluent builder for {@link CastBallot}.
      */
-    public static final class Builder extends GameMessage.Builder<Builder> {
+    public static final class Builder extends InboundGameMessage.Builder<Builder> {
         private UUID minionId;
         private VoteSide side;
 

@@ -10,7 +10,7 @@ import net.vekn.vtes.enums.VoteSide;
  * during {@link net.vekn.vtes.enums.ReferendumState#POLLING}, either from a controlled
  * voting minion, from player-level votes, or by burning The Edge for 1 vote.
  */
-public class CastVotes implements GameMessage {
+public class CastVotes implements InboundGameMessage {
     private final UUID gameId;
     private final UUID playerId;
     private final UUID sourceId;
@@ -108,7 +108,7 @@ public class CastVotes implements GameMessage {
     /**
      * Fluent builder for {@link CastVotes}.
      */
-    public static final class Builder extends GameMessage.Builder<Builder> {
+    public static final class Builder extends InboundGameMessage.Builder<Builder> {
         private UUID sourceId;
         private VoteSide side;
         private int amount = 1;

@@ -9,7 +9,7 @@ import java.util.UUID;
  * {@link net.vekn.vtes.enums.ReferendumState#POLLING}, or
  * {@link net.vekn.vtes.enums.ReferendumState#POST_REFERENDUM}.
  */
-public class PassReferendumImpulse implements GameMessage {
+public class PassReferendumImpulse implements InboundGameMessage {
     private final UUID gameId;
     private final UUID playerId;
 
@@ -45,7 +45,7 @@ public class PassReferendumImpulse implements GameMessage {
     /**
      * Fluent builder for {@link PassReferendumImpulse}.
      */
-    public static final class Builder extends GameMessage.Builder<Builder> {
+    public static final class Builder extends InboundGameMessage.Builder<Builder> {
 
         /**
          * Constructs a new builder for {@link PassReferendumImpulse}.

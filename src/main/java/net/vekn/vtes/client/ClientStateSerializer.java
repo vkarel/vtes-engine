@@ -19,16 +19,30 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.effects.GameActionArgument;
 import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.DamageSourceKind;
+import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.EngineSerializationException;
 import net.vekn.vtes.model.GameActionMap;
+import net.vekn.vtes.views.ActionEffectView;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.CombatEffectView;
+import net.vekn.vtes.views.CombatView;
+import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.Value;
 import net.vekn.vtes.views.View;
 
@@ -42,38 +56,13 @@ import net.vekn.vtes.views.View;
  */
 public final class ClientStateSerializer {
     private static final ClientStateSerializer DEFAULT_INSTANCE = builder().build();
-    private static final Set<String> COMBAT_PROJECTED_ATTRIBUTES = new LinkedHashSet<>(List.of(
-            Attributes.ACTING_MINION,
-            Attributes.DEFENDING_MINION,
-            Attributes.ACTING_PLAYER,
-            Attributes.DEFENDING_PLAYER,
-            Attributes.COMBAT_ROUND,
-            Attributes.COMBAT_STEP,
-            Attributes.COMBAT_RANGE,
-            Attributes.IMPULSE_PLAYER,
-            Attributes.PRESS_CONTINUES,
-            Attributes.COMBAT_ENDED_BY_STRIKE,
-            Attributes.ACTING_DECLARED_STRIKE,
-            Attributes.DEFENDING_DECLARED_STRIKE,
-            Attributes.PENDING_DAMAGE_PACKETS,
-            Attributes.PENDING_REGION_CHANGES,
-            Attributes.LAST_MANEUVER_MINION,
-            Attributes.LAST_PRESS_MINION,
-            Attributes.ACTING_ADDITIONAL_STRIKES,
-            Attributes.DEFENDING_ADDITIONAL_STRIKES,
-            Attributes.CONTINUE_ACTION_AFTER_COMBAT,
-            Attributes.ACTION));
-    private static final Set<String> COMBAT_EFFECT_PROJECTED_ATTRIBUTES = new LinkedHashSet<>(List.of(
-            Attributes.ATTACHED_TO,
-            Attributes.COMBAT_EFFECT_DEFINITION_ID,
-            Attributes.COMBAT_DURATION,
-            Attributes.INDEX,
-            Attributes.USES_REMAINING,
-            Attributes.SUBJECT,
-            Attributes.SOURCE_CARD,
-            Attributes.EFFECT_LEVEL,
+    private static final List<String> ACTION_EFFECT_ARGUMENTS = List.of(
+            Attributes.TARGET_PLAYER,
             Attributes.TARGET_MINION,
-            Attributes.AMOUNT));
+            Attributes.TARGET_CARD,
+            Attributes.TARGET,
+            Attributes.AMOUNT,
+            Attributes.ALLOCATIONS);
 
     private final ClientSerializationProfile profile;
     private final ObjectMapper objectMapper;
@@ -208,9 +197,14 @@ public final class ClientStateSerializer {
         List<PlayerView> orderedPlayers = orderPlayers(game, allPlayerViews);
         PlayerView viewerPlayer = resolveViewerPlayer(viewsById, viewerPlayerId);
         boolean viewerCanAct = viewerPlayer != null && !viewerPlayer.isOusted();
-        boolean hasOngoingAction = game.view().currentAction().isPresent()
-                || game.view().currentReferendum().isPresent()
-                || game.view().currentCombat().isPresent();
+
+        Optional<GameActionView> currentGameAction = resolveCurrentGameAction(game, viewsById);
+        Optional<ActionView> currentAction = game.view().currentAction();
+        Optional<ReferendumView> currentReferendum = game.view().currentReferendum();
+        Optional<CombatView> currentCombat = game.view().currentCombat();
+        boolean hasOngoingAction = currentAction.isPresent()
+                || currentReferendum.isPresent()
+                || currentCombat.isPresent();
 
         if (mode == ClientSerializationMode.ALL) {
             ClientGame clientGame = projectGame(game.view());
@@ -228,7 +222,29 @@ public final class ClientStateSerializer {
             }
             List<ClientEntity> entities = projectAndSortEntities(
                     game, tableCandidates, viewerPlayerId, viewerCanAct, viewerHandCards, hasOngoingAction);
-            return new ClientGameUpdate(ClientSerializationMode.ALL, clientGame, players, entities, null);
+            ClientGameAction clientGameAction = currentGameAction.map(ClientStateSerializer::projectGameAction).orElse(null);
+            ClientAction clientAction = currentAction.map(ClientStateSerializer::projectAction).orElse(null);
+            ClientReferendum clientReferendum = currentReferendum.map(ClientStateSerializer::projectReferendum).orElse(null);
+            ClientCombat clientCombat = currentCombat.map(ClientStateSerializer::projectCombat).orElse(null);
+            ClientPrompts prompts = projectPrompts(
+                    game,
+                    viewerPlayer,
+                    tableCandidates,
+                    currentGameAction,
+                    currentAction,
+                    currentReferendum,
+                    currentCombat);
+            return new ClientGameUpdate(
+                    ClientSerializationMode.ALL,
+                    clientGame,
+                    players,
+                    entities,
+                    null,
+                    clientGameAction,
+                    clientAction,
+                    clientReferendum,
+                    clientCombat,
+                    prompts);
         }
 
         return projectDirty(
@@ -236,10 +252,15 @@ public final class ClientStateSerializer {
                 viewsById,
                 orderedPlayers,
                 tableCandidates,
+                viewerPlayer,
                 viewerPlayerId,
                 viewerCanAct,
                 viewerHandCards,
                 hasOngoingAction,
+                currentGameAction,
+                currentAction,
+                currentReferendum,
+                currentCombat,
                 cryptCounts,
                 libraryCounts,
                 handCounts);
@@ -297,10 +318,15 @@ public final class ClientStateSerializer {
             Map<UUID, View> viewsById,
             List<PlayerView> orderedPlayers,
             List<View> tableCandidates,
+            PlayerView viewerPlayer,
             UUID viewerPlayerId,
             boolean viewerCanAct,
             List<CardView> viewerHandCards,
             boolean hasOngoingAction,
+            Optional<GameActionView> currentGameAction,
+            Optional<ActionView> currentAction,
+            Optional<ReferendumView> currentReferendum,
+            Optional<CombatView> currentCombat,
             Map<UUID, Integer> cryptCounts,
             Map<UUID, Integer> libraryCounts,
             Map<UUID, Integer> handCounts) {
@@ -343,7 +369,93 @@ public final class ClientStateSerializer {
                 game, dirtyViews, viewerPlayerId, viewerCanAct, viewerHandCards, hasOngoingAction);
 
         List<UUID> removedEntityIds = collectRemovedEntityIds(game, viewsById, viewerPlayerId);
-        return new ClientGameUpdate(ClientSerializationMode.DIRTY, clientGame, players, entities, removedEntityIds);
+
+        boolean gameActionDirty = currentGameAction
+                .map(ga -> actionContextChanged || game.isDirty(ga.id()))
+                .orElse(false);
+        boolean actionDirty = currentAction
+                .map(a -> actionContextChanged
+                        || isViewOrAttachedDirty(game, viewsById, a.actingMinionId())
+                        || a.blockingMinionId()
+                                .map(id -> isViewOrAttachedDirty(game, viewsById, id))
+                                .orElse(false))
+                .orElse(false);
+        boolean referendumDirty = currentReferendum
+                .map(r -> actionContextChanged || !affectedPlayerIds.isEmpty())
+                .orElse(false);
+        boolean combatDirty = currentCombat
+                .map(c -> actionContextChanged
+                        || isViewOrAttachedDirty(game, viewsById, c.actingMinionId())
+                        || isViewOrAttachedDirty(game, viewsById, c.defendingMinionId()))
+                .orElse(false);
+
+        ClientGameAction clientGameAction = gameActionDirty
+                ? currentGameAction.map(ClientStateSerializer::projectGameAction).orElse(null)
+                : null;
+        ClientAction clientAction = actionDirty
+                ? currentAction.map(ClientStateSerializer::projectAction).orElse(null)
+                : null;
+        ClientReferendum clientReferendum = referendumDirty
+                ? currentReferendum.map(ClientStateSerializer::projectReferendum).orElse(null)
+                : null;
+        ClientCombat clientCombat = combatDirty
+                ? currentCombat.map(ClientStateSerializer::projectCombat).orElse(null)
+                : null;
+
+        boolean anyContextDirty = actionContextChanged
+                || gameActionDirty
+                || actionDirty
+                || referendumDirty
+                || combatDirty;
+        ClientPrompts prompts = (viewerCanAct && anyContextDirty)
+                ? projectPrompts(
+                        game,
+                        viewerPlayer,
+                        tableCandidates,
+                        currentGameAction,
+                        currentAction,
+                        currentReferendum,
+                        currentCombat)
+                : null;
+
+        return new ClientGameUpdate(
+                ClientSerializationMode.DIRTY,
+                clientGame,
+                players,
+                entities,
+                removedEntityIds,
+                clientGameAction,
+                clientAction,
+                clientReferendum,
+                clientCombat,
+                prompts);
+    }
+
+    private static boolean isViewOrAttachedDirty(Game game, Map<UUID, View> viewsById, UUID viewId) {
+        if (viewId == null) {
+            return false;
+        }
+        if (game.isDirty(viewId)
+                || game.dirtyOrigins().containsKey(viewId)
+                || game.removedOrigins().containsKey(viewId)) {
+            return true;
+        }
+        View view = viewsById.get(viewId);
+        if (view != null) {
+            for (View attached : view.attachedViews()) {
+                if (game.isDirty(attached.id())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static Optional<GameActionView> resolveCurrentGameAction(Game game, Map<UUID, View> viewsById) {
+        return game.view().optionalId(Attributes.GAME_ACTION)
+                .map(viewsById::get)
+                .filter(GameActionView.class::isInstance)
+                .map(GameActionView.class::cast);
     }
 
     private static boolean isActionRefreshEligible(Game game, View view) {
@@ -546,28 +658,6 @@ public final class ClientStateSerializer {
             boolean viewerCanAct,
             List<CardView> viewerHandCards,
             boolean hasOngoingAction) {
-        if (view.type() == EntityType.COMBAT) {
-            return new ClientEntity(
-                    view.id(),
-                    EntityType.COMBAT,
-                    Region.GAME,
-                    view.optionalId(Attributes.CONTROLLER).orElse(null),
-                    null,
-                    projectPlainAttributes(view, COMBAT_PROJECTED_ATTRIBUTES),
-                    null,
-                    null);
-        }
-        if (view.type() == EntityType.COMBAT_EFFECT) {
-            return new ClientEntity(
-                    view.id(),
-                    EntityType.COMBAT_EFFECT,
-                    Region.GAME,
-                    view.optionalId(Attributes.CONTROLLER).orElse(null),
-                    view.optionalString(Attributes.CARD_ID).orElse(null),
-                    projectPlainAttributes(view, COMBAT_EFFECT_PROJECTED_ATTRIBUTES),
-                    null,
-                    null);
-        }
         Region region = view.region();
         UUID controllerId = view.optionalId(Attributes.CONTROLLER).orElse(null);
         boolean isSelf = viewerPlayerId != null && viewerPlayerId.equals(controllerId);
@@ -581,6 +671,7 @@ public final class ClientStateSerializer {
             case HAND -> plainAttrs = projectPlainAttributes(view, profile.handAttributes());
             case ASH_HEAP -> plainAttrs = projectPlainAttributes(view, profile.ashHeapAttributes());
             case REMOVED -> plainAttrs = projectPlainAttributes(view, profile.removedAttributes());
+            case AS_IS_PLAYED -> plainAttrs = projectPlainAttributes(view, profile.asIsPlayedAttributes());
             case UNCONTROLLED -> {
                 if (isSelf) {
                     plainAttrs = projectPlainAttributes(view, profile.uncontrolledSelfAttributes());
@@ -613,6 +704,406 @@ public final class ClientStateSerializer {
                 plainAttrs,
                 evaluatedAttrs,
                 usableActions);
+    }
+
+    private static ClientGameAction projectGameAction(GameActionView ga) {
+        Map<String, String> arguments = new LinkedHashMap<>();
+        for (GameActionArgument arg : ga.definition().arguments()) {
+            String name = arg.name();
+            ga.optionalString(name).ifPresent(val -> arguments.put(name, val));
+        }
+        return new ClientGameAction(
+                ga.id(),
+                ga.definition().id(),
+                ga.actionType(),
+                ga.state(),
+                ga.controllerId(),
+                ga.subjectId().orElse(null),
+                ga.providerId().orElse(null),
+                ga.optionalId(Attributes.PARENT).orElse(null),
+                ga.currentArgumentName().orElse(null),
+                ga.remainingArgumentNames(),
+                arguments);
+    }
+
+    private static ClientAction projectAction(ActionView action) {
+        Map<String, String> arguments = new LinkedHashMap<>();
+        for (String argName : action.argumentNames()) {
+            action.argument(argName).ifPresent(val -> arguments.put(argName, val));
+        }
+        for (String standardArg : ACTION_EFFECT_ARGUMENTS) {
+            if (!arguments.containsKey(standardArg)) {
+                action.argument(standardArg).ifPresent(val -> arguments.put(standardArg, val));
+            }
+        }
+        List<ClientActionEffect> effects = action.attachedEffects().stream()
+                .map(ClientStateSerializer::projectActionEffect)
+                .toList();
+        return new ClientAction(
+                action.id(),
+                action.actionDefinitionId(),
+                action.actionKind(),
+                action.state(),
+                action.outcome().orElse(null),
+                action.actingMinionId(),
+                action.actingPlayerId(),
+                action.optionalCardId().orElse(null),
+                action.sourceCardId().orElse(null),
+                action.effectLevel().orElse(null),
+                action.isDirected(),
+                action.targetPlayerId().orElse(null),
+                action.targetMinionId().orElse(null),
+                action.targetCardId().orElse(null),
+                action.blockingMinionId().orElse(null),
+                action.currentBlockingPlayerId().orElse(null),
+                action.blockAttempt(),
+                action.blockingOrder(),
+                action.declinedBlockPlayerIds(),
+                action.attemptedBlockerIds(),
+                action.impulsePlayerId().orElse(null),
+                action.consecutivePasses(),
+                action.stealth(),
+                action.intercept(),
+                action.bleedAmount(),
+                action.huntAmount(),
+                arguments,
+                effects);
+    }
+
+    private static ClientActionEffect projectActionEffect(ActionEffectView effect) {
+        Map<String, String> arguments = new LinkedHashMap<>();
+        for (String standardArg : ACTION_EFFECT_ARGUMENTS) {
+            effect.optionalString(standardArg).ifPresent(val -> arguments.put(standardArg, val));
+        }
+        return new ClientActionEffect(
+                effect.id(),
+                effect.actionEffectDefinitionId(),
+                effect.effectKind(),
+                effect.optionalCardId().orElse(null),
+                effect.optionalId(Attributes.SOURCE_CARD).orElse(null),
+                effect.subjectId().orElse(null),
+                effect.effectPlayerId().orElse(null),
+                effect.effectLevel().orElse(null),
+                effect.blockAttempt(),
+                effect.index(),
+                effect.isLimitedBleed(),
+                arguments);
+    }
+
+    private static ClientReferendum projectReferendum(ReferendumView referendum) {
+        Map<String, String> arguments = new LinkedHashMap<>();
+        for (String argName : referendum.argumentNames()) {
+            referendum.argument(argName).ifPresent(val -> arguments.put(argName, val));
+        }
+        referendum.allocationsRaw().ifPresent(raw -> arguments.putIfAbsent(Attributes.ALLOCATIONS, raw));
+        List<ClientCastVote> castVotes = referendum.castVotes().stream()
+                .map(v -> new ClientCastVote(v.kind(), v.sourceId(), v.playerId(), v.side(), v.amount()))
+                .toList();
+        List<ClientCastBallot> castBallots = referendum.castBallots().stream()
+                .map(b -> new ClientCastBallot(b.minionId(), b.playerId(), b.side()))
+                .toList();
+        return new ClientReferendum(
+                referendum.id(),
+                referendum.referendumDefinitionId(),
+                referendum.state(),
+                referendum.outcome().orElse(null),
+                referendum.callingPlayerId(),
+                referendum.callingMinionId().orElse(null),
+                referendum.actionId().orElse(null),
+                referendum.optionalCardId().orElse(null),
+                referendum.sourceCardId().orElse(null),
+                referendum.targetPlayerId().orElse(null),
+                referendum.targetMinionId().orElse(null),
+                referendum.impulsePlayerId().orElse(null),
+                referendum.consecutivePasses(),
+                referendum.castVotesFor(),
+                referendum.castVotesAgainst(),
+                referendum.priscusVotesFor(),
+                referendum.priscusVotesAgainst(),
+                referendum.effectiveVotesFor(),
+                referendum.effectiveVotesAgainst(),
+                referendum.ballotsFor(),
+                referendum.ballotsAgainst(),
+                referendum.passedBy(),
+                referendum.isEdgeBurned(),
+                referendum.abstainingMinionIds(),
+                arguments,
+                castVotes,
+                castBallots);
+    }
+
+    private static ClientCombat projectCombat(CombatView combat) {
+        UUID actingMinionId = combat.actingMinionId();
+        UUID defendingMinionId = combat.defendingMinionId();
+        List<ClientDamagePacket> packets = combat.pendingDamagePackets().stream()
+                .map(ClientDamagePacket::from)
+                .toList();
+        List<ClientPendingRegionChange> regionChanges = combat.pendingRegionChanges().values().stream()
+                .map(ClientPendingRegionChange::from)
+                .toList();
+        List<ClientCombatEffect> effects = combat.attachedEffects().stream()
+                .map(ClientStateSerializer::projectCombatEffect)
+                .toList();
+        return new ClientCombat(
+                combat.id(),
+                combat.parentActionId().orElse(null),
+                actingMinionId,
+                defendingMinionId,
+                combat.actingPlayerId(),
+                combat.defendingPlayerId(),
+                combat.round(),
+                combat.step(),
+                combat.range(),
+                combat.strikePass(),
+                combat.impulsePlayerId().orElse(null),
+                combat.consecutivePasses(),
+                combat.pressContinues(),
+                combat.combatEndedByStrike(),
+                combat.continueActionAfterCombat(),
+                combat.effectiveStrength(actingMinionId),
+                combat.effectiveStrength(defendingMinionId),
+                combat.additionalStrikes(actingMinionId),
+                combat.additionalStrikes(defendingMinionId),
+                combat.hasDodged(actingMinionId),
+                combat.hasDodged(defendingMinionId),
+                combat.lastManeuverMinionId().orElse(null),
+                combat.lastPressMinionId().orElse(null),
+                combat.actingDeclaredStrike().map(ClientDeclaredStrike::from).orElse(null),
+                combat.defendingDeclaredStrike().map(ClientDeclaredStrike::from).orElse(null),
+                packets,
+                regionChanges,
+                effects);
+    }
+
+    private static ClientCombatEffect projectCombatEffect(CombatEffectView effect) {
+        return new ClientCombatEffect(
+                effect.id(),
+                effect.definitionId(),
+                effect.duration(),
+                effect.index(),
+                effect.usesRemaining(),
+                effect.subjectId().orElse(null),
+                effect.sourceCardId().orElse(null),
+                effect.optionalCardId().orElse(null),
+                effect.effectLevel().orElse(null),
+                effect.targetMinionId().orElse(null),
+                effect.amount().orElse(null));
+    }
+
+    private static ClientPrompts projectPrompts(
+            Game game,
+            PlayerView viewerPlayer,
+            List<View> tableCandidates,
+            Optional<GameActionView> currentGameAction,
+            Optional<ActionView> currentAction,
+            Optional<ReferendumView> currentReferendum,
+            Optional<CombatView> currentCombat) {
+        if (viewerPlayer == null || viewerPlayer.isOusted()) {
+            return null;
+        }
+        UUID viewerId = viewerPlayer.id();
+
+        ClientArgumentPrompt argumentPrompt = currentGameAction
+                .filter(ga -> ga.state() == GameActionState.GATHERING_ARGUMENTS)
+                .filter(ga -> viewerId.equals(ga.controllerId()))
+                .flatMap(ga -> ga.currentArgumentName().map(argName -> new ClientArgumentPrompt(
+                        ga.id(),
+                        ga.definition().id(),
+                        argName,
+                        ga.remainingArgumentNames())))
+                .orElse(null);
+
+        boolean blockedByStackOrCancel = game.view().currentWindow() == GameWindow.CANCEL_WINDOW
+                || currentGameAction.isPresent();
+
+        ClientActionPrompt actionPrompt = !blockedByStackOrCancel
+                ? currentAction
+                        .map(action -> buildActionPrompt(game, viewerId, tableCandidates, action))
+                        .orElse(null)
+                : null;
+
+        ClientReferendumPrompt referendumPrompt = !blockedByStackOrCancel
+                ? currentReferendum
+                        .map(ref -> buildReferendumPrompt(viewerPlayer, tableCandidates, ref))
+                        .orElse(null)
+                : null;
+
+        ClientCombatPrompt combatPrompt = !blockedByStackOrCancel
+                ? currentCombat
+                        .map(combat -> buildCombatPrompt(viewerId, combat))
+                        .orElse(null)
+                : null;
+
+        if (argumentPrompt == null
+                && actionPrompt == null
+                && referendumPrompt == null
+                && combatPrompt == null) {
+            return ClientPrompts.empty();
+        }
+        return new ClientPrompts(argumentPrompt, actionPrompt, referendumPrompt, combatPrompt);
+    }
+
+    private static ClientActionPrompt buildActionPrompt(
+            Game game,
+            UUID viewerId,
+            List<View> tableCandidates,
+            ActionView action) {
+        ActionState state = action.state();
+        if (state != ActionState.SELECT_BLOCKERS
+                && state != ActionState.BLOCK_ATTEMPT
+                && state != ActionState.BLOCKS_DECLINED) {
+            return null;
+        }
+        if (!Optional.of(viewerId).equals(action.impulsePlayerId())) {
+            return null;
+        }
+        boolean hasBlocker = action.blockingMinionId().isPresent();
+        boolean canDeclineBlocks = action.canPlayerDeclineBlocks(viewerId);
+        boolean canCeaseBlock = state == ActionState.BLOCK_ATTEMPT
+                && hasBlocker
+                && Optional.of(viewerId).equals(action.currentBlockingPlayerId());
+        boolean canDeclareBlocked = state == ActionState.BLOCK_ATTEMPT
+                && hasBlocker
+                && viewerId.equals(action.actingPlayerId())
+                && action.intercept() >= action.stealth();
+        List<UUID> eligibleBlockerIds = action.canPlayerDeclareBlock(viewerId)
+                ? tableCandidates.stream()
+                        .filter(v -> viewerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(v -> CardRequirements.canDeclareBlock().test(game, v))
+                        .map(View::id)
+                        .sorted()
+                        .toList()
+                : List.of();
+        return new ClientActionPrompt(
+                action.id(),
+                state,
+                true,
+                canDeclineBlocks,
+                canCeaseBlock,
+                canDeclareBlocked,
+                eligibleBlockerIds);
+    }
+
+    private static ClientReferendumPrompt buildReferendumPrompt(
+            PlayerView viewerPlayer,
+            List<View> tableCandidates,
+            ReferendumView referendum) {
+        ReferendumState state = referendum.state();
+        if (state != ReferendumState.PRE_POLLING
+                && state != ReferendumState.POLLING
+                && state != ReferendumState.POST_REFERENDUM) {
+            return null;
+        }
+        UUID viewerId = viewerPlayer.id();
+        if (!Optional.of(viewerId).equals(referendum.impulsePlayerId())) {
+            return null;
+        }
+        boolean polling = state == ReferendumState.POLLING;
+        boolean canBurnEdge = polling && referendum.canBurnEdgeForVote(viewerId);
+        int availablePlayerVotes = polling ? referendum.availableVotesForPlayer(viewerPlayer) : 0;
+        List<ClientVoteSource> availableMinionVotes = polling
+                ? tableCandidates.stream()
+                        .filter(v -> viewerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .sorted(Comparator.comparing(View::id))
+                        .map(v -> new Object() {
+                            final UUID id = v.id();
+                            final int votes = referendum.availableVotesForMinion(v);
+                        })
+                        .filter(entry -> entry.votes > 0)
+                        .map(entry -> new ClientVoteSource(entry.id, entry.votes))
+                        .toList()
+                : List.of();
+        List<UUID> availableBallotMinionIds = polling
+                ? tableCandidates.stream()
+                        .filter(v -> viewerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .sorted(Comparator.comparing(View::id))
+                        .filter(v -> referendum.availableBallotsForMinion(v) >= 1)
+                        .map(View::id)
+                        .toList()
+                : List.of();
+        return new ClientReferendumPrompt(
+                referendum.id(),
+                state,
+                true,
+                canBurnEdge,
+                availablePlayerVotes,
+                availableMinionVotes,
+                availableBallotMinionIds);
+    }
+
+    private static ClientCombatPrompt buildCombatPrompt(UUID viewerId, CombatView combat) {
+        if (!viewerId.equals(combat.actingPlayerId()) && !viewerId.equals(combat.defendingPlayerId())) {
+            return null;
+        }
+        if (!Optional.of(viewerId).equals(combat.impulsePlayerId())) {
+            return null;
+        }
+        CombatStep step = combat.step();
+        UUID minionId = combat.combatantForPlayer(viewerId);
+        boolean mandatoryManeuver = step == CombatStep.DETERMINE_RANGE
+                && combat.hasUnfulfilledMandatoryManeuver(minionId);
+        boolean mandatoryPress = step == CombatStep.PRESS
+                && combat.hasUnfulfilledMandatoryPress(minionId);
+        boolean canPassImpulse = combat.isInteractiveImpulseStep(step)
+                && !mandatoryManeuver
+                && !mandatoryPress;
+
+        List<ClientManeuverOption> maneuverOptions = step == CombatStep.DETERMINE_RANGE
+                ? combat.availableManeuverGrants(minionId).stream()
+                        .map(avail -> new ClientManeuverOption(
+                                avail.sourceId(),
+                                avail.grant().grantId(),
+                                avail.targetRange(),
+                                avail.grant().isMandatory(),
+                                avail.grant().usage()))
+                        .toList()
+                : List.of();
+
+        List<ClientStrikeOption> strikeOptions = step == CombatStep.CHOOSE_STRIKES
+                ? combat.legalStrikeCandidates(minionId).stream()
+                        .map(ClientStrikeOption::from)
+                        .toList()
+                : List.of();
+
+        List<ClientPreventionOption> preventionOptions = step == CombatStep.DAMAGE_RESOLUTION
+                ? combat.availablePreventionGrants(minionId).stream()
+                        .map(avail -> new ClientPreventionOption(
+                                avail.sourceId(),
+                                avail.spec().grantId(),
+                                avail.spec().amount(),
+                                avail.targetPacketIds(),
+                                avail.spec().allowedTypes().stream()
+                                        .sorted(Comparator.comparingInt(DamageType::ordinal))
+                                        .toList(),
+                                avail.spec().allowedSources().stream()
+                                        .sorted(Comparator.comparingInt(DamageSourceKind::ordinal))
+                                        .toList(),
+                                avail.spec().usage()))
+                        .toList()
+                : List.of();
+
+        List<ClientPressOption> pressOptions = step == CombatStep.PRESS
+                ? combat.availablePressGrants(minionId).stream()
+                        .map(avail -> new ClientPressOption(
+                                avail.sourceId(),
+                                avail.grant().grantId(),
+                                avail.direction(),
+                                avail.grant().isMandatory(),
+                                avail.grant().usage()))
+                        .toList()
+                : List.of();
+
+        return new ClientCombatPrompt(
+                combat.id(),
+                step,
+                minionId,
+                canPassImpulse,
+                mandatoryManeuver,
+                mandatoryPress,
+                maneuverOptions,
+                strikeOptions,
+                preventionOptions,
+                pressOptions);
     }
 
     private static Map<String, String> projectPlainAttributes(View view, Set<String> keys) {
@@ -747,6 +1238,8 @@ public final class ClientStateSerializer {
                 || type == EntityType.ACTION
                 || type == EntityType.ACTION_EFFECT
                 || type == EntityType.REFERENDUM
+                || type == EntityType.COMBAT
+                || type == EntityType.COMBAT_EFFECT
                 || type == EntityType.CONTEXT;
     }
 
@@ -764,19 +1257,13 @@ public final class ClientStateSerializer {
             Region region,
             UUID controllerId,
             UUID viewerPlayerId) {
-        if (type == null || isNonProjectedInternalType(type)) {
-            return false;
-        }
-        if (type == EntityType.COMBAT || type == EntityType.COMBAT_EFFECT) {
-            return true;
-        }
-        if (region == null) {
+        if (type == null || isNonProjectedInternalType(type) || region == null) {
             return false;
         }
         return switch (region) {
-            case LIBRARY, CRYPT, AS_IS_PLAYED, GAME -> false;
+            case LIBRARY, CRYPT, GAME -> false;
             case HAND -> viewerPlayerId != null && viewerPlayerId.equals(controllerId);
-            case UNCONTROLLED, ASH_HEAP, REMOVED, READY, TORPOR, INCAPACITATED, IN_PLAY, CONTESTED -> true;
+            case AS_IS_PLAYED, UNCONTROLLED, ASH_HEAP, REMOVED, READY, TORPOR, INCAPACITATED, IN_PLAY, CONTESTED -> true;
         };
     }
 
@@ -806,10 +1293,9 @@ public final class ClientStateSerializer {
         }
 
         /**
-         * Sets an optional custom Jackson {@link ObjectMapper} for JSON serialization.
-         * When {@code null}, {@link Game#objectMapper()} is used.
+         * Sets an explicit {@link ObjectMapper} override for JSON formatting.
          *
-         * @param objectMapper custom object mapper, or {@code null} to use game default
+         * @param objectMapper custom object mapper, or {@code null} to use each game's mapper
          * @return this builder
          */
         public Builder objectMapper(ObjectMapper objectMapper) {
@@ -818,9 +1304,9 @@ public final class ClientStateSerializer {
         }
 
         /**
-         * Builds and returns a configured {@link ClientStateSerializer}.
+         * Builds and returns an immutable {@link ClientStateSerializer}.
          *
-         * @return a new client state serializer
+         * @return configured serializer instance
          */
         public ClientStateSerializer build() {
             return new ClientStateSerializer(this);

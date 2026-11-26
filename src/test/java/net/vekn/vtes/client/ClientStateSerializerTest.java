@@ -223,15 +223,17 @@ class ClientStateSerializerTest {
         assertThat(bobOther.possibleGameActions()).isNull();
 
         Map<UUID, ClientEntity> aliceEntities = mapById(aliceUpdate.entities());
-        // Never leak hidden or deferred zones
+        // Never leak hidden zones; AS_IS_PLAYED IS publicly visible to all
         assertThat(aliceEntities.keySet()).doesNotContain(
-                aliceLib.id(), aliceCrypt.id(), aliceAsPlayed.id(),
+                aliceLib.id(), aliceCrypt.id(),
                 bobLib.id(), bobCrypt.id(), bobHand.id());
+        assertThat(aliceEntities.get(aliceAsPlayed.id()).region()).isEqualTo(Region.AS_IS_PLAYED);
+        assertThat(aliceEntities.get(aliceAsPlayed.id()).cardId()).isEqualTo("100104");
 
-        // HAND, ASH_HEAP, REMOVED have no extra attributes or evaluatedAttributes or usable actions
+        // HAND, ASH_HEAP, REMOVED, AS_IS_PLAYED have no extra attributes or evaluatedAttributes or usable actions
         for (UUID minimalId : List.of(
                 aliceHandMaster.id(), aliceHandGovern.id(), aliceAsh.id(), aliceRemoved.id(),
-                bobAsh.id(), bobRemoved.id())) {
+                aliceAsPlayed.id(), bobAsh.id(), bobRemoved.id())) {
             ClientEntity ce = aliceEntities.get(minimalId);
             assertThat(ce).isNotNull();
             assertThat(ce.cardId()).isNotBlank();
@@ -262,6 +264,9 @@ class ClientStateSerializerTest {
         assertThat(madisonDto.evaluatedAttributes().get(Attributes.BLEED_AMOUNT).value()).isEqualTo("2");
         assertThat(madisonDto.evaluatedAttributes().get(Attributes.BLEED_AMOUNT).explanations())
                 .containsExactly("Default value", "+1 bleedAmount from Laptop Computer");
+        assertThat(madisonDto.evaluatedAttributes().get(Attributes.STRENGTH).value()).isEqualTo("1");
+        assertThat(madisonDto.evaluatedAttributes().get(Attributes.HUNT_AMOUNT).value()).isEqualTo("1");
+        assertThat(madisonDto.evaluatedAttributes()).containsKey("Dominate");
         assertThat(madisonDto.usableGameActions())
                 .contains(
                         new ClientChooseAction(StandardGameActions.BLEED, madison.id(), madison.id()),
@@ -294,10 +299,13 @@ class ClientStateSerializerTest {
         assertThat(torporDto.evaluatedAttributes().get(Attributes.BLOOD).value()).isEqualTo("1");
         assertThat(torporDto.usableGameActions()).isEmpty();
 
-        // Bob [to others] cannot see Alice's minions' usable actions, Alice's hand, or Alice's uncontrolled cardId
+        // Bob [to others] cannot see Alice's minions' usable actions, Alice's hand, or Alice's uncontrolled cardId,
+        // but DOES see AS_IS_PLAYED public cards
         ClientGameUpdate bobUpdate = serializer.project(t.game(), t.bob().id());
         Map<UUID, ClientEntity> bobEntities = mapById(bobUpdate.entities());
         assertThat(bobEntities.keySet()).doesNotContain(aliceHandMaster.id(), aliceHandGovern.id());
+        assertThat(bobEntities.get(aliceAsPlayed.id()).region()).isEqualTo(Region.AS_IS_PLAYED);
+        assertThat(bobEntities.get(aliceAsPlayed.id()).cardId()).isEqualTo("100104");
         assertThat(bobEntities.get(aliceUncontrolled.id()).cardId()).isNull();
         assertThat(bobEntities.get(aliceUncontrolled.id()).attributes()).doesNotContainKey(Attributes.CAPACITY);
         assertThat(bobEntities.get(madison.id()).usableGameActions()).isNull();
@@ -412,6 +420,10 @@ class ClientStateSerializerTest {
         ClientGameUpdate duringUpdate = ClientStateSerializer.create().project(t.game(), t.alice().id());
         Map<UUID, ClientEntity> duringEntities = mapById(duringUpdate.entities());
         assertThat(duringEntities).doesNotContainKeys(ongoing.id(), ongoingEffect.id(), gameActionEntity.id());
+        assertThat(duringUpdate.action()).isNotNull();
+        assertThat(duringUpdate.action().id()).isEqualTo(ongoing.id());
+        assertThat(duringUpdate.action().effects()).hasSize(1);
+        assertThat(duringUpdate.action().effects().getFirst().id()).isEqualTo(ongoingEffect.id());
         ClientEntity readyOtherDuring = duringEntities.get(otherVamp.id());
         assertThat(readyOtherDuring.usableGameActions())
                 .extracting(ClientChooseAction::actionId)
@@ -531,13 +543,18 @@ class ClientStateSerializerTest {
 
         t.game().clearDirty();
 
-        // Scenario 2: Alice plays HAND -> AS_IS_PLAYED; Bob receives NO removedEntityIds for Alice's hidden hand card
+        // Scenario 2: Alice plays HAND -> AS_IS_PLAYED (revealed publicly); and moves another hidden card HAND -> LIBRARY
+        View aliceToLib = addCard(t.game(), t.alice(), "100104", Region.HAND, 1);
+        t.game().clearDirty();
         aliceHandCard.moveTo(Region.AS_IS_PLAYED);
+        aliceToLib.moveTo(Region.LIBRARY);
         t.alice().reconcile();
 
         ClientGameUpdate alicePlayDelta = serializer.project(t.game(), t.alice().id(), ClientSerializationMode.DIRTY);
         ClientGameUpdate bobPlayDelta = serializer.project(t.game(), t.bob().id(), ClientSerializationMode.DIRTY);
-        assertThat(alicePlayDelta.removedEntityIds()).containsExactly(aliceHandCard.id());
+        assertThat(mapById(alicePlayDelta.entities()).get(aliceHandCard.id()).region()).isEqualTo(Region.AS_IS_PLAYED);
+        assertThat(mapById(bobPlayDelta.entities()).get(aliceHandCard.id()).region()).isEqualTo(Region.AS_IS_PLAYED);
+        assertThat(alicePlayDelta.removedEntityIds()).containsExactly(aliceToLib.id());
         assertThat(bobPlayDelta.removedEntityIds()).isNull();
         t.game().clearDirty();
 

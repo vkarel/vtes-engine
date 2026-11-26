@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -696,7 +697,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
 
     /**
      * Prepares and sends an incremental ({@link ClientSerializationMode#DIRTY})
-     * {@link GameStateMessage} to each player via {@link GameOutput#send(UUID, net.vekn.vtes.messages.GameMessage)},
+     * {@link GameStateMessage} to each player via {@link GameOutput#send(UUID, net.vekn.vtes.messages.OutboundGameMessage)},
      * skipping players whose delta is empty, and clears all dirty tracking state once sent.
      */
     public void sendGameState() {
@@ -705,7 +706,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
 
     /**
      * Prepares and sends a viewer-specific {@link GameStateMessage} to every player registered in
-     * the game via {@link GameOutput#send(UUID, net.vekn.vtes.messages.GameMessage)}, skipping
+     * the game via {@link GameOutput#send(UUID, net.vekn.vtes.messages.OutboundGameMessage)}, skipping
      * empty deltas when {@code mode} is {@link ClientSerializationMode#DIRTY}, and clears all
      * dirty tracking state afterwards.
      *
@@ -713,10 +714,34 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      * @throws EngineInvalidArgumentException if {@code mode} is null
      */
     public void sendGameState(ClientSerializationMode mode) {
+        sendGameState(mode, List.of());
+    }
+
+    /**
+     * Prepares and sends viewer-specific {@link GameStateMessage} updates in {@code mode} to every
+     * registered player as well as every external spectator subscriber in {@code spectatorExternalIds}
+     * (sharing a single monotonic sequence number when at least one message is dispatched), skipping
+     * empty deltas in {@link ClientSerializationMode#DIRTY} mode, and clears all dirty tracking state afterwards.
+     *
+     * @param mode                 full snapshot ({@code ALL}) or incremental delta ({@code DIRTY}), must not be null
+     * @param spectatorExternalIds external subscriber UUIDs receiving redacted spectator views, must not be null or contain nulls
+     * @throws EngineInvalidArgumentException if {@code mode} is null, {@code spectatorExternalIds} is null, or contains a null element
+     */
+    public void sendGameState(ClientSerializationMode mode, Collection<UUID> spectatorExternalIds) {
         TraceContext context = TraceContext.of(this, "sendGameState")
                 .argument("mode", mode)
+                .argument("spectatorExternalIds", spectatorExternalIds)
                 .requireNonNull(mode, "Mode is null")
+                .requireNonNull(spectatorExternalIds, "SpectatorExternalIds is null")
                 .enter();
+
+        Set<UUID> deduplicatedSpectators = new LinkedHashSet<>();
+        for (UUID spectatorId : spectatorExternalIds) {
+            if (spectatorId == null) {
+                throw context.invalidArgument("SpectatorExternalId element is null").build();
+            }
+            deduplicatedSpectators.add(spectatorId);
+        }
 
         List<PlayerView> orderedPlayers = new ArrayList<>();
         Set<UUID> seenPlayerIds = new HashSet<>();
@@ -735,8 +760,34 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                 .sorted(Comparator.comparing(View::id))
                 .forEach(orderedPlayers::add);
 
+        record PendingDispatch(UUID externalId, UUID viewerPlayerId, ClientGameUpdate update) {
+        }
+        List<PendingDispatch> pending = new ArrayList<>(orderedPlayers.size() + deduplicatedSpectators.size());
+
         for (PlayerView player : orderedPlayers) {
-            sendGameStateToPlayer(player, mode);
+            ClientGameUpdate update = environment.clientStateSerializer().project(this, player.id(), mode);
+            if (mode == ClientSerializationMode.ALL || !isEmptyDelta(update)) {
+                pending.add(new PendingDispatch(player.playerExternalId(), player.id(), update));
+            }
+        }
+        for (UUID spectatorExternalId : deduplicatedSpectators) {
+            ClientGameUpdate update = environment.clientStateSerializer().project(this, (UUID) null, mode);
+            if (mode == ClientSerializationMode.ALL || !isEmptyDelta(update)) {
+                pending.add(new PendingDispatch(spectatorExternalId, null, update));
+            }
+        }
+
+        if (!pending.isEmpty()) {
+            long sequence = view().advanceMessageSequence();
+            for (PendingDispatch entry : pending) {
+                GameStateMessage message = GameStateMessage.builder()
+                        .gameId(id)
+                        .playerId(entry.viewerPlayerId())
+                        .sequence(sequence)
+                        .state(entry.update())
+                        .build();
+                environment.output().send(entry.externalId(), message);
+            }
         }
         clearDirty();
         context.leave();
@@ -745,7 +796,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
     /**
      * Prepares and sends a viewer-specific {@link GameStateMessage} to a single player
      * (e.g., for initial sync or reconnect with {@link ClientSerializationMode#ALL}), without
-     * clearing pending dirty tracking state for other players.
+     * advancing the broadcast sequence or clearing pending dirty tracking state for other players.
      *
      * @param playerId entity UUID of the target {@link PlayerView}, must not be null
      * @param mode     full snapshot ({@code ALL}) or incremental delta ({@code DIRTY}), must not be null
@@ -766,7 +817,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
 
     /**
      * Prepares and sends a viewer-specific {@link GameStateMessage} to a single player view,
-     * without clearing pending dirty tracking state for other players.
+     * without advancing the broadcast sequence or clearing pending dirty tracking state for other players.
      *
      * @param player the target player view, must not be null
      * @param mode   full snapshot ({@code ALL}) or incremental delta ({@code DIRTY}), must not be null
@@ -784,6 +835,37 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         context.leave();
     }
 
+    /**
+     * Prepares and sends a redacted spectator {@link GameStateMessage} ({@code playerId == null})
+     * to a single spectator subscriber without advancing the broadcast sequence or clearing pending
+     * dirty tracking state.
+     *
+     * @param spectatorExternalId external UUID of the target spectator subscriber, must not be null
+     * @param mode                full snapshot ({@code ALL}) or incremental delta ({@code DIRTY}), must not be null
+     * @throws EngineInvalidArgumentException if {@code spectatorExternalId} or {@code mode} is null
+     */
+    public void sendGameStateToSpectator(UUID spectatorExternalId, ClientSerializationMode mode) {
+        TraceContext context = TraceContext.of(this, "sendGameStateToSpectator")
+                .argument("spectatorExternalId", spectatorExternalId)
+                .argument("mode", mode)
+                .requireNonNull(spectatorExternalId, "SpectatorExternalId is null")
+                .requireNonNull(mode, "Mode is null")
+                .enter();
+        ClientGameUpdate update = environment.clientStateSerializer().project(this, (UUID) null, mode);
+        if (mode == ClientSerializationMode.DIRTY && isEmptyDelta(update)) {
+            context.leave();
+            return;
+        }
+        GameStateMessage message = GameStateMessage.builder()
+                .gameId(id)
+                .playerId(null)
+                .sequence(view().messageSequence())
+                .state(update)
+                .build();
+        environment.output().send(spectatorExternalId, message);
+        context.leave();
+    }
+
     private void sendGameStateToPlayer(PlayerView player, ClientSerializationMode mode) {
         ClientGameUpdate update = environment.clientStateSerializer().project(this, player.id(), mode);
         if (mode == ClientSerializationMode.DIRTY && isEmptyDelta(update)) {
@@ -792,6 +874,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         GameStateMessage message = GameStateMessage.builder()
                 .gameId(id)
                 .playerId(player.id())
+                .sequence(view().messageSequence())
                 .state(update)
                 .build();
         environment.output().send(player.playerExternalId(), message);
@@ -801,7 +884,12 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         return update.game() == null
                 && update.players().isEmpty()
                 && update.entities().isEmpty()
-                && update.removedEntityIds() == null;
+                && update.removedEntityIds() == null
+                && update.gameAction() == null
+                && update.action() == null
+                && update.referendum() == null
+                && update.combat() == null
+                && update.prompts() == null;
     }
 
     /**

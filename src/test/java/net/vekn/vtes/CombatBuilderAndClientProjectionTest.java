@@ -428,7 +428,8 @@ class CombatBuilderAndClientProjectionTest {
                 .build();
         combat.reconcile();
 
-        // ALL projection for actor's controller includes CURRENT_COMBAT, COMBAT, COMBAT_EFFECT, and Torn Signpost usable action
+        // ALL projection for actor's controller includes CURRENT_COMBAT, ClientCombat DTO, ClientCombatPrompt,
+        // Torn Signpost usable action, and omits flat COMBAT/COMBAT_EFFECT entities
         ClientGameUpdate allP1 = serializer.project(f.game(), f.p1(), ClientSerializationMode.ALL);
         assertThat(allP1.game().attributes())
                 .containsEntry(Attributes.CURRENT_COMBAT, combat.id().toString())
@@ -436,23 +437,24 @@ class CombatBuilderAndClientProjectionTest {
 
         Map<UUID, ClientEntity> entitiesById = allP1.entities().stream()
                 .collect(java.util.stream.Collectors.toMap(ClientEntity::id, e -> e));
-        ClientEntity combatDto = entitiesById.get(combat.id());
-        assertThat(combatDto).isNotNull();
-        assertThat(combatDto.type()).isEqualTo(EntityType.COMBAT);
-        assertThat(combatDto.region()).isEqualTo(Region.GAME);
-        assertThat(combatDto.attributes())
-                .containsEntry(Attributes.ACTING_MINION, f.actor().id().toString())
-                .containsEntry(Attributes.DEFENDING_MINION, f.defender().id().toString())
-                .containsEntry(Attributes.COMBAT_STEP, CombatStep.BEFORE_STRIKES.name())
-                .containsEntry(Attributes.COMBAT_RANGE, CombatRange.LONG.name());
+        assertThat(entitiesById).doesNotContainKeys(combat.id(), effect.id());
 
-        ClientEntity effectDto = entitiesById.get(effect.id());
-        assertThat(effectDto).isNotNull();
-        assertThat(effectDto.type()).isEqualTo(EntityType.COMBAT_EFFECT);
-        assertThat(effectDto.cardId()).isEqualTo("101993-test");
-        assertThat(effectDto.attributes())
-                .containsEntry(Attributes.ATTACHED_TO, combat.id().toString())
-                .containsEntry(Attributes.COMBAT_EFFECT_DEFINITION_ID, "torn-signpost:inf");
+        assertThat(allP1.combat()).isNotNull();
+        assertThat(allP1.combat().id()).isEqualTo(combat.id());
+        assertThat(allP1.combat().actingMinionId()).isEqualTo(f.actor().id());
+        assertThat(allP1.combat().defendingMinionId()).isEqualTo(f.defender().id());
+        assertThat(allP1.combat().step()).isEqualTo(CombatStep.BEFORE_STRIKES);
+        assertThat(allP1.combat().range()).isEqualTo(CombatRange.LONG);
+        assertThat(allP1.combat().effects()).hasSize(1);
+        assertThat(allP1.combat().effects().getFirst().id()).isEqualTo(effect.id());
+        assertThat(allP1.combat().effects().getFirst().definitionId()).isEqualTo("torn-signpost:inf");
+        assertThat(allP1.combat().effects().getFirst().cardId()).isEqualTo("101993-test");
+
+        assertThat(allP1.prompts()).isNotNull();
+        assertThat(allP1.prompts().combatPrompt()).isNotNull();
+        assertThat(allP1.prompts().combatPrompt().canPassImpulse()).isTrue();
+        assertThat(allP1.prompts().combatPrompt().step()).isEqualTo(CombatStep.BEFORE_STRIKES);
+        assertThat(allP1.prompts().combatPrompt().minionId()).isEqualTo(f.actor().id());
 
         ClientEntity actorDto = entitiesById.get(f.actor().id());
         assertThat(actorDto.usableGameActions())
@@ -464,13 +466,14 @@ class CombatBuilderAndClientProjectionTest {
         // Bystander controlled by p1 is not a combatant -> zero combat cards usable
         assertThat(entitiesById.get(f.bystander().id()).usableGameActions()).isEmpty();
 
-        // Spectators see public COMBAT and COMBAT_EFFECT entities as well
+        // Spectators see ClientCombat (and its attached effects) with prompts == null
         ClientGameUpdate spectator = serializer.project(f.game(), (UUID) null, ClientSerializationMode.ALL);
-        List<UUID> spectatorIds = new ArrayList<>();
-        spectator.entities().forEach(e -> spectatorIds.add(e.id()));
-        assertThat(spectatorIds).contains(combat.id(), effect.id());
+        assertThat(spectator.combat()).isNotNull();
+        assertThat(spectator.combat().id()).isEqualTo(combat.id());
+        assertThat(spectator.combat().effects()).extracting(e -> e.id()).containsExactly(effect.id());
+        assertThat(spectator.prompts()).isNull();
 
-        // DIRTY deletion of combat and combat effect emits their IDs cleanly in removedEntityIds
+        // DIRTY deletion of combat clears ClientCombat, removes CURRENT_COMBAT attribute, and clears prompts
         f.game().clearDirty();
         f.game().removeEntity(effect.id());
         f.game().removeEntity(combat.id());
@@ -478,7 +481,8 @@ class CombatBuilderAndClientProjectionTest {
         f.game().view().setWindow(GameWindow.MINION_PHASE_ACTION);
 
         ClientGameUpdate delta = serializer.project(f.game(), f.p2(), ClientSerializationMode.DIRTY);
-        assertThat(delta.removedEntityIds()).containsExactlyInAnyOrder(combat.id(), effect.id());
+        assertThat(delta.combat()).isNull();
         assertThat(delta.game().attributes()).doesNotContainKey(Attributes.CURRENT_COMBAT);
+        assertThat(delta.prompts().isEmpty()).isTrue();
     }
 }

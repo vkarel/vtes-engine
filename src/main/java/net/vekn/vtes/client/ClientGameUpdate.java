@@ -16,6 +16,11 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param players          projected player summaries
  * @param entities         projected visible entities
  * @param removedEntityIds entity UUIDs that ceased to be visible to this viewer in the current {@code DIRTY} cycle (null when empty or in {@code ALL})
+ * @param gameAction       active top-of-stack game action projection (null when absent or unchanged in {@code DIRTY})
+ * @param action           active minion action projection (null when absent or unchanged in {@code DIRTY})
+ * @param referendum       active referendum projection (null when absent or unchanged in {@code DIRTY})
+ * @param combat           active combat encounter projection (null when absent or unchanged in {@code DIRTY})
+ * @param prompts          viewer-scoped legal control prompts (null for spectators, ousted players, or unchanged {@code DIRTY} cycles)
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ClientGameUpdate(
@@ -23,7 +28,31 @@ public record ClientGameUpdate(
         ClientGame game,
         List<ClientPlayer> players,
         List<ClientEntity> entities,
-        List<UUID> removedEntityIds) {
+        List<UUID> removedEntityIds,
+        ClientGameAction gameAction,
+        ClientAction action,
+        ClientReferendum referendum,
+        ClientCombat combat,
+        ClientPrompts prompts) {
+
+    /**
+     * Convenience constructor producing a {@link ClientGameUpdate} without ongoing context
+     * projections or control prompts.
+     *
+     * @param mode             serialization mode used to produce this payload, must not be null
+     * @param game             projected game header
+     * @param players          projected player summaries
+     * @param entities         projected visible entities
+     * @param removedEntityIds removed entity UUIDs
+     */
+    public ClientGameUpdate(
+            ClientSerializationMode mode,
+            ClientGame game,
+            List<ClientPlayer> players,
+            List<ClientEntity> entities,
+            List<UUID> removedEntityIds) {
+        this(mode, game, players, entities, removedEntityIds, null, null, null, null, null);
+    }
 
     /**
      * Constructs a {@link ClientGameUpdate}, validating {@code mode} and defensively copying lists.

@@ -27,7 +27,7 @@ import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
 
 /**
- * Message handler that authenticates, validates, and processes incoming {@link GameMessage}
+ * Message handler that authenticates, validates, and processes incoming {@link InboundGameMessage}
  * instances against the target {@link Game}.
  */
 public final class GameMessageHandler implements GameInput, GameProvider, LoggerProvider {
@@ -69,7 +69,7 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
     }
 
     @Override
-    public void receive(UUID playerExternalId, GameMessage message) {
+    public void receive(UUID playerExternalId, InboundGameMessage message) {
         TraceContext context = TraceContext.of(this, "receive")
                 .argument("playerExternalId", playerExternalId)
                 .argument("message", message)
@@ -590,23 +590,6 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
                 message.direction()));
         context.fine("Queued declare press " + message.direction() + " for player " + message.playerId());
         context.leave();
-    }
-
-    /**
-     * Handles an outbound {@link GameStateMessage} by rejecting it, as game state
-     * notifications are outbound-only messages sent via {@link GameOutput} and cannot
-     * be submitted as client input.
-     *
-     * @param message the game state message, must not be null
-     * @throws EngineInvalidArgumentException always, either because {@code message} is null
-     *                                        or because outbound state messages are invalid input
-     */
-    public void handleGameStateMessage(GameStateMessage message) {
-        TraceContext context = TraceContext.of(this, "handleGameStateMessage")
-                .argument("message", message)
-                .requireNonNull(message, "Message is null");
-        throw context.invalidArgument("GameStateMessage is an outbound message and cannot be handled as input")
-                .build();
     }
 
     private ActionView requireActiveAction(TraceContext context) {

@@ -10,7 +10,7 @@ import net.vekn.vtes.enums.CombatRange;
  * during {@link net.vekn.vtes.enums.CombatStep#DETERMINE_RANGE} to change combat range to
  * {@link #targetRange()}.
  */
-public class DeclareManeuver implements GameMessage {
+public class DeclareManeuver implements InboundGameMessage {
     private final UUID gameId;
     private final UUID playerId;
     private final UUID sourceId;
@@ -88,7 +88,7 @@ public class DeclareManeuver implements GameMessage {
     /**
      * Fluent builder for {@link DeclareManeuver}.
      */
-    public static final class Builder extends GameMessage.Builder<Builder> {
+    public static final class Builder extends InboundGameMessage.Builder<Builder> {
         private UUID sourceId;
         private String grantId;
         private CombatRange targetRange;

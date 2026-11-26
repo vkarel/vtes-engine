@@ -7,7 +7,7 @@ import java.util.UUID;
  * Message indicating that the current blocking player declines further block attempts
  * for the ongoing minion action.
  */
-public class DeclineBlocks implements GameMessage {
+public class DeclineBlocks implements InboundGameMessage {
     private final UUID gameId;
     private final UUID playerId;
 
@@ -43,7 +43,7 @@ public class DeclineBlocks implements GameMessage {
     /**
      * Fluent builder for {@link DeclineBlocks}.
      */
-    public static final class Builder extends GameMessage.Builder<Builder> {
+    public static final class Builder extends InboundGameMessage.Builder<Builder> {
 
         /**
          * Constructs a new builder for {@link DeclineBlocks}.

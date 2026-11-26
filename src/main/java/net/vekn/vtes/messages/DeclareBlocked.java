@@ -7,7 +7,7 @@ import java.util.UUID;
  * Message indicating that the acting player declares the ongoing minion action blocked
  * by the currently declared blocking minion when intercept meets or exceeds stealth.
  */
-public class DeclareBlocked implements GameMessage {
+public class DeclareBlocked implements InboundGameMessage {
     private final UUID gameId;
     private final UUID playerId;
 
@@ -43,7 +43,7 @@ public class DeclareBlocked implements GameMessage {
     /**
      * Fluent builder for {@link DeclareBlocked}.
      */
-    public static final class Builder extends GameMessage.Builder<Builder> {
+    public static final class Builder extends InboundGameMessage.Builder<Builder> {
 
         /**
          * Constructs a new builder for {@link DeclareBlocked}.

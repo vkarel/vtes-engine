@@ -13,10 +13,11 @@ This document specifies **viewer-scoped client serialization** for *Vampire: The
 - **Zero Information Leakage (Including Delta Removals)**: Neither `ALL` nor `DIRTY` payloads ever expose UUIDs or metadata of hidden cards to unauthorized viewers.
 - **Read-Only, Multi-Recipient Safe Projection**: Projecting or serializing client state never mutates serialized `Entity` attributes and never clears [`Game`](../src/main/java/net/vekn/vtes/Game.java#L50) dirty state. A server loop can project a single dirty cycle once per connected player (plus spectators) and call `game.clearDirty()` afterwards.
 - **Configurable, Extensible Attribute Sets**: Exposed attributes per category are declared in a fluent `ClientSerializationProfile` (with `standard()` defaults and `toBuilder()`) so additional attributes can be enabled without altering serializer logic.
-- **Action Parity with `ChooseGameAction`**: Every serialized action entry contains the exact per-action payload needed alongside `game.id` and viewer `playerId` to build [`ChooseGameAction`](../src/main/java/net/vekn/vtes/messages/ChooseGameAction.java#L9-L68).
-- **Explicit Deferrals**:
-  - `Region.AS_IS_PLAYED` is intentionally omitted until its client presentation is designed.
-  - Ongoing minion action context ([`ActionView`](action-design.md#L33-L63), `EntityType.ACTION`, `EntityType.ACTION_EFFECT`) and open stack actions ([`GameActionView`](../src/main/java/net/vekn/vtes/views/GameActionView.java#L31-L42), `EntityType.GAME_ACTION`) are deferred to a follow-up design.
+- **Action Parity with Client Messages**: Every projected action entry and control prompt provides the exact fields needed alongside `game.id` and viewer `playerId` to construct inbound commands ([`ChooseGameAction`](../src/main/java/net/vekn/vtes/messages/ChooseGameAction.java#L9-L68), [`ProvideGameActionArgument`](../src/main/java/net/vekn/vtes/messages/ProvideGameActionArgument.java), action/referendum/combat impulse and response commands).
+- **Full Ongoing Context & Public Play Visibility**:
+  - `Region.AS_IS_PLAYED` cards are projected publicly in `entities` across all viewers and spectators.
+  - Ongoing stack actions ([`GameActionView`](../src/main/java/net/vekn/vtes/views/GameActionView.java)), minion actions ([`ActionView`](action-design.md)), referendums ([`ReferendumView`](../src/main/java/net/vekn/vtes/views/ReferendumView.java)), and combats ([`CombatView`](combat-design.md)) are projected as typed context DTOs on `ClientGameUpdate` (`gameAction`, `action`, `referendum`, `combat`), alongside viewer-scoped `ClientPrompts`.
+  - Inbound vs. outbound messages are strictly separated via [`InboundGameMessage`](../src/main/java/net/vekn/vtes/messages/InboundGameMessage.java) and [`OutboundGameMessage`](../src/main/java/net/vekn/vtes/messages/OutboundGameMessage.java) / [`GameStateMessage`](../src/main/java/net/vekn/vtes/messages/GameStateMessage.java) (supporting both seated players and nullable-`playerId` spectators with monotonic persisted `sequence`).
 - **Code Style Alignment ([AGENTS.md](../AGENTS.md))**: Fluent builders (`builder()` / `toBuilder()`), composition over inheritance, CamelCase classes/methods, PascalCase enums, UPPER_SNAKE_CASE constants, **no `get`/`set` accessor prefixes**, complete Javadoc on all classes/public methods/public fields, and unit tests for every public method.
 
 ---
@@ -575,8 +576,9 @@ Therefore, client projection classifies **header entities** by `EntityType` (`GA
 | `EntityType.PLAYER` | `id`, plain `attributes`, evaluated `handSize`, counts, **`possibleGameActions`** | `id`, plain `attributes`, evaluated `handSize`, counts, **no `possibleGameActions`** | `ClientGameUpdate.players` |
 | `Region.LIBRARY` | Omitted | Omitted | — |
 | `Region.CRYPT` | Omitted | Omitted | — |
-| `Region.AS_IS_PLAYED` | Omitted *(deferred)* | Omitted *(deferred)* | — |
-| `EntityType.GAME_ACTION`, `ACTION`, `ACTION_EFFECT`, `CONTEXT` | Omitted *(deferred / internal)* | Omitted *(deferred / internal)* | — |
+| `Region.AS_IS_PLAYED` | `id`, `type`, `region`, `controllerId`, `cardId`, `asIsPlayedAttributes` (`effectLevel`) | Same as self | `ClientGameUpdate.entities` |
+| `EntityType.GAME_ACTION`, `ACTION`, `ACTION_EFFECT`, `REFERENDUM`, `COMBAT`, `COMBAT_EFFECT` | Typed context DTOs (`gameAction`, `action`, `referendum`, `combat`) + viewer-scoped `prompts` | Typed context DTOs; `prompts` present for active non-ousted opponent (often empty), `null` for spectators/ousted | `ClientGameUpdate.gameAction`, `action`, `referendum`, `combat`, `prompts` |
+| `EntityType.CONTEXT` | Omitted *(internal)* | Omitted *(internal)* | — |
 | `Region.HAND` | `id`, `type`, `region`, `controllerId`, `cardId` (no extra attributes, no actions) | Omitted | `ClientGameUpdate.entities` |
 | `Region.UNCONTROLLED` | `id`, `type`, `region`, `controllerId`, `cardId`, simple `attributes` (`index`, `blood`, `capacity`), **`usableGameActions`** | Redacted: `id`, `type`, `region`, `controllerId`, **no `cardId`**, simple `attributes` (`index`, `blood`), no actions | `ClientGameUpdate.entities` |
 | `Region.ASH_HEAP` | `id`, `type`, `region`, `controllerId`, `cardId` (no extra attributes, no actions) | Same as self | `ClientGameUpdate.entities` |
@@ -645,16 +647,17 @@ Constants from [`Attributes.java`](../src/main/java/net/vekn/vtes/views/Attribut
 
 | Category | Storage / DTO Target | Default Attributes & Optional Defaults |
 | :--- | :--- | :--- |
-| **`gameAttributes`** (`Set<String>`) | `ClientGame.attributes` (raw `Entity`/view strings, non-null) | `ROUND`, `ACTIVE_PLAYER`, `PHASE`, `GAME_WINDOW`, `PRIORITY_PLAYER` |
+| **`gameAttributes`** (`Set<String>`) | `ClientGame.attributes` (raw `Entity`/view strings, non-null) | `ROUND`, `ACTIVE_PLAYER`, `PHASE`, `GAME_WINDOW`, `PRIORITY_PLAYER`, `GAME_ACTION`, `CURRENT_ACTION`, `CURRENT_REFERENDUM`, `CURRENT_COMBAT`, `EDGE_HOLDER`, `EDGE_UNLOCK_USED` |
 | **`playerAttributes`** (`Set<String>`) | `ClientPlayer.attributes` (raw `Entity`/view strings, non-null) | `PLAYER_NAME` (`"name"`), `POOL`, `PREDATOR`, `PREY`, `VICTORY_POINTS`, `TRANSFERS`, `MASTER_ACTIONS`, `OUSTED` |
-| **`playerEvaluatedAttributes`** (`Map<String, String>`) | `ClientPlayer.evaluatedAttributes` via `player.value(attr, default)` | `HAND_SIZE -> "0"` |
-| **`inPlayAttributes`** (`Map<String, String>`) | `ClientEntity.evaluatedAttributes` for `READY`, `TORPOR`, `IN_PLAY`, `CONTESTED` via `view.value(attr, default)` | `OWNER`, `ATTACHED_TO`, `EFFECT_LEVEL`, `CONTESTED`, `LOCKED`, `BLOOD`, `CAPACITY`, `LIFE`, `CLAN`, `SECT`, `TITLE`, `BLEED_AMOUNT`, `STEALTH`, `INTERCEPT` *(all default `null` unless overridden per minion below)* |
-| **`minionEvaluatedDefaults`** (`Map<String, String>`) | Default fallback passed to `view.value(attr, default)` when projecting a minion (`isMinion()`) in play | `BLOOD -> "0"`, `LOCKED -> "false"`, `BLEED_AMOUNT -> "1"`, `STEALTH -> "0"`, `INTERCEPT -> "0"` |
+| **`playerEvaluatedAttributes`** (`Map<String, String>`) | `ClientPlayer.evaluatedAttributes` via `player.value(attr, default)` | `HAND_SIZE -> "0"`, `VOTES -> null` |
+| **`inPlayAttributes`** (`Map<String, String>`) | `ClientEntity.evaluatedAttributes` for `READY`, `TORPOR`, `INCAPACITATED`, `IN_PLAY`, `CONTESTED` via `view.value(attr, default)` | `OWNER`, `ATTACHED_TO`, `EFFECT_LEVEL`, `CONTESTED`, `LOCKED`, `BLOOD`, `CAPACITY`, `LIFE`, `CLAN`, `SECT`, `TITLE`, `BLEED_AMOUNT`, `STEALTH`, `INTERCEPT`, `STRENGTH`, `HUNT_AMOUNT`, `VOTES`, and all `Disciplines.ALL` *(default `null` unless overridden per minion below)* |
+| **`minionEvaluatedDefaults`** (`Map<String, String>`) | Default fallback passed to `view.value(attr, default)` when projecting a minion (`isMinion()`) in play | `BLOOD -> "0"`, `LOCKED -> "false"`, `BLEED_AMOUNT -> "1"`, `STEALTH -> "0"`, `INTERCEPT -> "0"`, `STRENGTH -> "1"`, `HUNT_AMOUNT -> "1"` |
 | **`uncontrolledSelfAttributes`** (`Set<String>`) | `ClientEntity.attributes` (simple `Map<String, String>`) for viewer's own `UNCONTROLLED` | `INDEX`, `BLOOD`, `CAPACITY` |
 | **`uncontrolledOtherAttributes`** (`Set<String>`) | `ClientEntity.attributes` (simple `Map<String, String>`) for opponent `UNCONTROLLED` (redacted) | `INDEX`, `BLOOD` *(intentionally excludes `CAPACITY` and `OWNER`/`CARD_ID`)* |
 | **`handAttributes`** (`Set<String>`) | `ClientEntity.attributes` for viewer's `HAND` | `Set.of()` *(empty -> `attributes` is `null`/omitted)* |
 | **`ashHeapAttributes`** (`Set<String>`) | `ClientEntity.attributes` for `ASH_HEAP` | `Set.of()` *(empty -> `attributes` is `null`/omitted)* |
 | **`removedAttributes`** (`Set<String>`) | `ClientEntity.attributes` for `REMOVED` | `Set.of()` *(empty -> `attributes` is `null`/omitted)* |
+| **`asIsPlayedAttributes`** (`Set<String>`) | `ClientEntity.attributes` for `AS_IS_PLAYED` | `EFFECT_LEVEL` |
 
 ### 5.2 Evaluation & Omission Rules
 
@@ -798,8 +801,27 @@ Package `src/main/java/net/vekn/vtes/client/`:
 
 ---
 
-## 8. Verification Criteria
+- **Verification Criteria** (`-Xlint:all,-processing,-serial -Werror`, `-Xdoclint:all -quiet`, and full `mvn -o clean test`) apply across all client projection and messaging modules.
 
-- **Strict Compilation**: `javac --release 24 -Xlint:all,-processing,-serial -Werror` passes with zero warnings/errors on main and test sources.
-- **Javadoc Lint**: `javadoc --release 24 -Xdoclint:all -quiet` passes with zero missing-tag or broken-link warnings.
-- **Full Test Suite**: `mvn -o clean test` passes with zero failures, errors, or skipped tests.
+---
+
+## 9. Finalized Context DTOs, Prompts & Outbound Messaging
+
+### 9.1 Typed Context & Prompt Fields on `ClientGameUpdate`
+
+`ClientGameUpdate` carries five optional fields alongside `mode`, `game`, `players`, `entities`, and `removedEntityIds`:
+- **`gameAction`** ([`ClientGameAction`](../src/main/java/net/vekn/vtes/client/ClientGameAction.java)): Active top-of-stack action metadata, `currentArgumentName`, `remainingArgumentNames`, and gathered `arguments`.
+- **`action`** ([`ClientAction`](../src/main/java/net/vekn/vtes/client/ClientAction.java)): Ongoing minion action state, targets, blocker order/declines/attempts, impulse, live evaluated `stealth`/`intercept`/`bleedAmount`/`huntAmount`, and ordered [`ClientActionEffect`](../src/main/java/net/vekn/vtes/client/ClientActionEffect.java) entries.
+- **`referendum`** ([`ClientReferendum`](../src/main/java/net/vekn/vtes/client/ClientReferendum.java)): Active political vote totals (standard, Priscus 3-vote block, combined effective totals, ballots), Edge-burn status, abstaining minions, and structured [`ClientCastVote`](../src/main/java/net/vekn/vtes/client/ClientCastVote.java) / [`ClientCastBallot`](../src/main/java/net/vekn/vtes/client/ClientCastBallot.java) records.
+- **`combat`** ([`ClientCombat`](../src/main/java/net/vekn/vtes/client/ClientCombat.java)): Active combat round, step, range, strike pass, impulse, live evaluated strengths, [`ClientDeclaredStrike`](../src/main/java/net/vekn/vtes/client/ClientDeclaredStrike.java)s, [`ClientDamagePacket`](../src/main/java/net/vekn/vtes/client/ClientDamagePacket.java)s, [`ClientPendingRegionChange`](../src/main/java/net/vekn/vtes/client/ClientPendingRegionChange.java)s, and [`ClientCombatEffect`](../src/main/java/net/vekn/vtes/client/ClientCombatEffect.java)s.
+- **`prompts`** ([`ClientPrompts`](../src/main/java/net/vekn/vtes/client/ClientPrompts.java)): Viewer-scoped container holding [`ClientArgumentPrompt`](../src/main/java/net/vekn/vtes/client/ClientArgumentPrompt.java), [`ClientActionPrompt`](../src/main/java/net/vekn/vtes/client/ClientActionPrompt.java), [`ClientReferendumPrompt`](../src/main/java/net/vekn/vtes/client/ClientReferendumPrompt.java), and [`ClientCombatPrompt`](../src/main/java/net/vekn/vtes/client/ClientCombatPrompt.java). Omitted (`null`) for spectators and ousted players; emitted as `ClientPrompts.empty()` (`{}`) in `DIRTY` mode when context changes clear prior prompts so clients reset UI controls deterministically.
+
+### 9.2 Inbound vs. Outbound `GameMessage` Hierarchy & Dispatch
+
+- **`GameMessage`** (`@JsonTypeInfo` / `@JsonSubTypes`): Shared polymorphic base (`gameId()`, nullable `playerId()`).
+- **`InboundGameMessage extends GameMessage`**: Client-to-engine commands carrying `handle(GameMessageHandler)` and accepted exclusively by `GameInput.receive(UUID, InboundGameMessage)`.
+- **`OutboundGameMessage extends GameMessage`**: Engine-to-client messages adding monotonic `long sequence()` and `isSpectator()` (`playerId() == null`), dispatched exclusively through `GameOutput.send(UUID, OutboundGameMessage)`.
+- **`GameStateMessage implements OutboundGameMessage`**: Carries `(gameId, nullable playerId, sequence, ClientGameUpdate state)` with `@JsonInclude(NON_NULL)`.
+- **Explicit Caller-Driven Dispatch on [`Game`](../src/main/java/net/vekn/vtes/Game.java)**:
+  - `sendGameState()`, `sendGameState(mode)`, and `sendGameState(mode, spectatorExternalIds)` assign a shared persisted monotonic `Attributes.MESSAGE_SEQUENCE` across all non-empty recipients before clearing dirty state (`GameView.advanceMessageSequence()` persists directly on the entity without dirtying `GameView`).
+  - `sendGameState(playerId/PlayerView, mode)` and `sendGameStateToSpectator(spectatorExternalId, mode)` target a single reconnect/initial subscriber without advancing the broadcast sequence or clearing pending dirty state.

@@ -8,7 +8,7 @@ import java.util.UUID;
  * capability during {@link net.vekn.vtes.enums.CombatStep#DAMAGE_RESOLUTION} against a
  * specific pending {@link net.vekn.vtes.effects.DamagePacket}.
  */
-public class PreventDamage implements GameMessage {
+public class PreventDamage implements InboundGameMessage {
     private final UUID gameId;
     private final UUID playerId;
     private final UUID sourceId;
@@ -104,7 +104,7 @@ public class PreventDamage implements GameMessage {
     /**
      * Fluent builder for {@link PreventDamage}.
      */
-    public static final class Builder extends GameMessage.Builder<Builder> {
+    public static final class Builder extends InboundGameMessage.Builder<Builder> {
         private UUID sourceId;
         private String grantId;
         private int packetId = -1;

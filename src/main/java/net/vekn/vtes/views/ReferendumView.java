@@ -780,6 +780,57 @@ public class ReferendumView extends View {
     }
 
     /**
+     * Read-only view projection of a standard or Edge vote entry cast during this referendum.
+     *
+     * @param kind     vote source category ({@code MINION}, {@code PLAYER}, or {@code EDGE})
+     * @param sourceId voting minion or player entity UUID
+     * @param playerId Methuselah player UUID who cast the votes
+     * @param side     vote side ({@link VoteSide#FOR} or {@link VoteSide#AGAINST})
+     * @param amount   number of votes cast
+     */
+    public record CastVote(String kind, UUID sourceId, UUID playerId, VoteSide side, int amount) {
+    }
+
+    /**
+     * Read-only view projection of a Priscus sub-referendum ballot cast during this referendum.
+     *
+     * @param minionId Priscus vampire entity UUID
+     * @param playerId Methuselah player UUID who cast the ballot
+     * @param side     ballot side ({@link VoteSide#FOR} or {@link VoteSide#AGAINST})
+     */
+    public record CastBallotEntry(UUID minionId, UUID playerId, VoteSide side) {
+    }
+
+    /**
+     * Returns an unmodifiable chronological list of all standard and Edge votes cast in this
+     * referendum.
+     *
+     * @return unmodifiable list of cast vote entries
+     */
+    public List<CastVote> castVotes() {
+        return parseCastVotes().stream()
+                .map(entry -> new CastVote(
+                        entry.kind().name(),
+                        entry.sourceId(),
+                        entry.playerId(),
+                        entry.side(),
+                        entry.amount()))
+                .toList();
+    }
+
+    /**
+     * Returns an unmodifiable chronological list of all Priscus sub-referendum ballots cast in
+     * this referendum.
+     *
+     * @return unmodifiable list of cast ballot entries
+     */
+    public List<CastBallotEntry> castBallots() {
+        return parseCastBallots().stream()
+                .map(entry -> new CastBallotEntry(entry.minionId(), entry.playerId(), entry.side()))
+                .toList();
+    }
+
+    /**
      * Returns the clockwise list of active (non-ousted) Methuselah UUIDs starting from
      * {@link #callingPlayerId()}.
      *
