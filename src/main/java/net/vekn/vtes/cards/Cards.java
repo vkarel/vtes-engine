@@ -4,6 +4,7 @@ import java.util.List;
 
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.ReferendumDefinition;
 
@@ -57,6 +58,16 @@ public interface Cards {
      * @return list of card-defined referendum definitions
      */
     default List<ReferendumDefinition> referendumDefinitions() {
+        return List.of();
+    }
+
+    /**
+     * Returns all {@link CombatEffectDefinition} instances declared directly by
+     * cards stored in this repository.
+     *
+     * @return list of card-defined combat effect definitions
+     */
+    default List<CombatEffectDefinition> combatEffectDefinitions() {
         return List.of();
     }
 }

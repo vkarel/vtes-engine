@@ -7,6 +7,7 @@ import java.util.logging.Logger;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.ReferendumState;
@@ -18,6 +19,7 @@ import net.vekn.vtes.model.GameProvider;
 import net.vekn.vtes.model.LoggerProvider;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.PlayerView;
@@ -416,6 +418,181 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
     }
 
     /**
+     * Handles a {@link PassCombatImpulse} message by validating active combat state,
+     * interactive impulse step, combat impulse ownership, and absence of unfulfilled
+     * mandatory maneuvers or presses before queueing a {@link net.vekn.vtes.events.PassCombatImpulseEvent}.
+     *
+     * @param message the pass combat impulse message, must not be null
+     * @throws EngineInvalidArgumentException if {@code message} is null, cancel/game-action stack
+     *                                        blocks progression, wrong step, caller does not hold
+     *                                        combat impulse, or a mandatory maneuver/press is unfulfilled
+     * @throws EngineNoSuchElementException   if no active combat exists
+     */
+    public void handlePassCombatImpulse(PassCombatImpulse message) {
+        TraceContext context = TraceContext.of(this, "handlePassCombatImpulse")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null")
+                .enter();
+        CombatView combat = requireActiveCombat(context);
+        requireNoOpenGameActionOrCancelWindow(context);
+        CombatStep current = combat.step();
+        context.require(() -> combat.isInteractiveImpulseStep(current),
+                "Cannot pass combat impulse in step " + current);
+        context.require(() -> Optional.of(message.playerId()).equals(combat.impulsePlayerId()),
+                "Player does not hold combat impulse");
+        if (current == CombatStep.DETERMINE_RANGE) {
+            context.require(() -> !combat.hasUnfulfilledMandatoryManeuverForPlayer(message.playerId()),
+                    "Cannot pass combat impulse while an unfulfilled mandatory maneuver exists");
+        } else if (current == CombatStep.PRESS) {
+            context.require(() -> !combat.hasUnfulfilledMandatoryPressForPlayer(message.playerId()),
+                    "Cannot pass combat impulse while an unfulfilled mandatory press exists");
+        }
+        game.queue().push(Events.passCombatImpulse(message.playerId()));
+        context.fine("Queued pass combat impulse for player " + message.playerId());
+        context.leave();
+    }
+
+    /**
+     * Handles a {@link DeclareManeuver} message by validating active combat state,
+     * {@link CombatStep#DETERMINE_RANGE}, combat impulse ownership, consecutive-maneuver
+     * restrictions, and range change before queueing a {@link net.vekn.vtes.events.DeclareManeuverEvent}.
+     *
+     * @param message the declare maneuver message, must not be null
+     * @throws EngineInvalidArgumentException if {@code message} is null, cancel/game-action stack
+     *                                        blocks progression, step is not {@code DETERMINE_RANGE},
+     *                                        caller does not hold combat impulse, minion maneuvered
+     *                                        last, or target range equals current range
+     * @throws EngineNoSuchElementException   if no active combat exists
+     */
+    public void handleDeclareManeuver(DeclareManeuver message) {
+        TraceContext context = TraceContext.of(this, "handleDeclareManeuver")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null")
+                .enter();
+        CombatView combat = requireActiveCombat(context);
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> combat.step() == CombatStep.DETERMINE_RANGE,
+                "Cannot declare maneuver outside DETERMINE_RANGE");
+        context.require(() -> Optional.of(message.playerId()).equals(combat.impulsePlayerId()),
+                "Player does not hold combat impulse");
+        UUID minionId = combat.combatantForPlayer(message.playerId());
+        context.require(() -> !minionId.equals(combat.lastManeuverMinionId().orElse(null)),
+                "Minion cannot use two maneuvers in a row");
+        context.require(() -> message.targetRange() != combat.range(),
+                "Maneuver target range must differ from current range");
+        game.queue().push(Events.declareManeuver(
+                message.playerId(),
+                message.sourceId(),
+                message.grantId(),
+                message.targetRange()));
+        context.fine("Queued declare maneuver to " + message.targetRange() + " for player " + message.playerId());
+        context.leave();
+    }
+
+    /**
+     * Handles a {@link ChooseStrike} message by validating active combat state,
+     * {@link CombatStep#CHOOSE_STRIKES}, and combat impulse ownership before queueing a
+     * {@link net.vekn.vtes.events.ChooseStrikeEvent}.
+     *
+     * @param message the choose strike message, must not be null
+     * @throws EngineInvalidArgumentException if {@code message} is null, cancel/game-action stack
+     *                                        blocks progression, step is not {@code CHOOSE_STRIKES},
+     *                                        or caller does not hold combat impulse
+     * @throws EngineNoSuchElementException   if no active combat exists
+     */
+    public void handleChooseStrike(ChooseStrike message) {
+        TraceContext context = TraceContext.of(this, "handleChooseStrike")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null")
+                .enter();
+        CombatView combat = requireActiveCombat(context);
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> combat.step() == CombatStep.CHOOSE_STRIKES,
+                "Cannot choose strike outside CHOOSE_STRIKES");
+        context.require(() -> Optional.of(message.playerId()).equals(combat.impulsePlayerId()),
+                "Player does not hold combat impulse");
+        game.queue().push(Events.chooseStrike(
+                message.playerId(),
+                message.kind(),
+                message.weaponCardId(),
+                message.sourceCardId(),
+                message.strikeDefinitionId(),
+                message.firstStrike(),
+                message.continueActionAfterCombat()));
+        context.fine("Queued choose strike " + message.kind() + " for player " + message.playerId());
+        context.leave();
+    }
+
+    /**
+     * Handles a {@link PreventDamage} message by validating active combat state,
+     * {@link CombatStep#DAMAGE_RESOLUTION}, and combat impulse ownership before queueing a
+     * {@link net.vekn.vtes.events.PreventDamageEvent}.
+     *
+     * @param message the prevent damage message, must not be null
+     * @throws EngineInvalidArgumentException if {@code message} is null, cancel/game-action stack
+     *                                        blocks progression, step is not {@code DAMAGE_RESOLUTION},
+     *                                        or caller does not hold combat impulse
+     * @throws EngineNoSuchElementException   if no active combat exists
+     */
+    public void handlePreventDamage(PreventDamage message) {
+        TraceContext context = TraceContext.of(this, "handlePreventDamage")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null")
+                .enter();
+        CombatView combat = requireActiveCombat(context);
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> combat.step() == CombatStep.DAMAGE_RESOLUTION,
+                "Cannot prevent damage outside DAMAGE_RESOLUTION");
+        context.require(() -> Optional.of(message.playerId()).equals(combat.impulsePlayerId()),
+                "Player does not hold combat impulse");
+        game.queue().push(Events.preventDamage(
+                message.playerId(),
+                message.sourceId(),
+                message.grantId(),
+                message.packetId(),
+                message.amount()));
+        context.fine("Queued prevent damage (" + message.amount() + ") for player " + message.playerId());
+        context.leave();
+    }
+
+    /**
+     * Handles a {@link DeclarePress} message by validating active combat state,
+     * {@link CombatStep#PRESS}, combat impulse ownership, consecutive-press restrictions,
+     * and press state change before queueing a {@link net.vekn.vtes.events.DeclarePressEvent}.
+     *
+     * @param message the declare press message, must not be null
+     * @throws EngineInvalidArgumentException if {@code message} is null, cancel/game-action stack
+     *                                        blocks progression, step is not {@code PRESS},
+     *                                        caller does not hold combat impulse, minion pressed
+     *                                        last, or press direction does not alter press state
+     * @throws EngineNoSuchElementException   if no active combat exists
+     */
+    public void handleDeclarePress(DeclarePress message) {
+        TraceContext context = TraceContext.of(this, "handleDeclarePress")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null")
+                .enter();
+        CombatView combat = requireActiveCombat(context);
+        requireNoOpenGameActionOrCancelWindow(context);
+        context.require(() -> combat.step() == CombatStep.PRESS,
+                "Cannot declare press outside PRESS");
+        context.require(() -> Optional.of(message.playerId()).equals(combat.impulsePlayerId()),
+                "Player does not hold combat impulse");
+        UUID minionId = combat.combatantForPlayer(message.playerId());
+        context.require(() -> !minionId.equals(combat.lastPressMinionId().orElse(null)),
+                "Minion cannot use two presses in a row");
+        context.require(() -> message.direction().appliesTo(combat.pressContinues()),
+                "Press direction does not alter current press state");
+        game.queue().push(Events.declarePress(
+                message.playerId(),
+                message.sourceId(),
+                message.grantId(),
+                message.direction()));
+        context.fine("Queued declare press " + message.direction() + " for player " + message.playerId());
+        context.leave();
+    }
+
+    /**
      * Handles an outbound {@link GameStateMessage} by rejecting it, as game state
      * notifications are outbound-only messages sent via {@link GameOutput} and cannot
      * be submitted as client input.
@@ -440,6 +617,11 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
     private ReferendumView requireActiveReferendum(TraceContext context) {
         return game.view().currentReferendum()
                 .orElseThrow(() -> context.noSuchElement("No active referendum in game").build());
+    }
+
+    private CombatView requireActiveCombat(TraceContext context) {
+        return game.view().currentCombat()
+                .orElseThrow(() -> context.noSuchElement("No active combat in game").build());
     }
 
     private void requireNoOpenGameActionOrCancelWindow(TraceContext context) {

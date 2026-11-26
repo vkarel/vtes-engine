@@ -13,6 +13,7 @@ import java.util.function.Predicate;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
@@ -21,6 +22,8 @@ import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatEffectView;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
@@ -42,10 +45,13 @@ public class GameActionDefinitionBuilder {
     private ReferendumDefinition.Builder referendumDefinitionBuilder;
     private ActionEffectDefinition actionEffectDefinition;
     private ActionEffectDefinition.Builder actionEffectDefinitionBuilder;
+    private CombatEffectDefinition combatEffectDefinition;
+    private CombatEffectDefinition.Builder combatEffectDefinitionBuilder;
     private ActionDefinition builtActionDefinition;
     private ReferendumDefinition builtReferendumDefinition;
     private GameActionDefinition builtReferendumTermsGameActionDefinition;
     private ActionEffectDefinition builtActionEffectDefinition;
+    private CombatEffectDefinition builtCombatEffectDefinition;
     private final List<GameActionArgument> arguments = new ArrayList<>();
     private BiConsumer<Game, GameActionView> evaluator;
     private BiPredicate<Game, View> assignability;
@@ -173,6 +179,8 @@ public class GameActionDefinitionBuilder {
         this.referendumDefinitionBuilder = null;
         this.actionEffectDefinition = null;
         this.actionEffectDefinitionBuilder = null;
+        this.combatEffectDefinition = null;
+        this.combatEffectDefinitionBuilder = null;
         return type(GameActionType.ACTION);
     }
 
@@ -191,6 +199,8 @@ public class GameActionDefinitionBuilder {
         this.referendumDefinitionBuilder = null;
         this.actionEffectDefinition = null;
         this.actionEffectDefinitionBuilder = null;
+        this.combatEffectDefinition = null;
+        this.combatEffectDefinitionBuilder = null;
         return type(GameActionType.ACTION);
     }
 
@@ -273,6 +283,8 @@ public class GameActionDefinitionBuilder {
         this.actionEffectDefinitionBuilder = null;
         this.actionDefinition = null;
         this.actionDefinitionBuilder = null;
+        this.combatEffectDefinition = null;
+        this.combatEffectDefinitionBuilder = null;
         return type(GameActionType.MODIFIER);
     }
 
@@ -291,6 +303,8 @@ public class GameActionDefinitionBuilder {
         this.actionEffectDefinition = null;
         this.actionDefinition = null;
         this.actionDefinitionBuilder = null;
+        this.combatEffectDefinition = null;
+        this.combatEffectDefinitionBuilder = null;
         return type(GameActionType.MODIFIER);
     }
 
@@ -322,6 +336,8 @@ public class GameActionDefinitionBuilder {
         this.actionEffectDefinitionBuilder = null;
         this.actionDefinition = null;
         this.actionDefinitionBuilder = null;
+        this.combatEffectDefinition = null;
+        this.combatEffectDefinitionBuilder = null;
         return type(GameActionType.REACTION);
     }
 
@@ -340,6 +356,8 @@ public class GameActionDefinitionBuilder {
         this.actionEffectDefinition = null;
         this.actionDefinition = null;
         this.actionDefinitionBuilder = null;
+        this.combatEffectDefinition = null;
+        this.combatEffectDefinitionBuilder = null;
         return type(GameActionType.REACTION);
     }
 
@@ -349,6 +367,46 @@ public class GameActionDefinitionBuilder {
      * @return this builder
      */
     public GameActionDefinitionBuilder combat() {
+        return type(GameActionType.COMBAT);
+    }
+
+    /**
+     * Configures the action type as {@link GameActionType#COMBAT} backed by a pre-built
+     * {@link CombatEffectDefinition}.
+     *
+     * @param definition the combat effect definition, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code definition} is null
+     */
+    public GameActionDefinitionBuilder combat(CombatEffectDefinition definition) {
+        this.combatEffectDefinition = Objects.requireNonNull(definition, "CombatEffectDefinition is null");
+        this.combatEffectDefinitionBuilder = null;
+        this.actionDefinition = null;
+        this.actionDefinitionBuilder = null;
+        this.referendumDefinition = null;
+        this.referendumDefinitionBuilder = null;
+        this.actionEffectDefinition = null;
+        this.actionEffectDefinitionBuilder = null;
+        return type(GameActionType.COMBAT);
+    }
+
+    /**
+     * Configures the action type as {@link GameActionType#COMBAT} backed by a composed
+     * {@link CombatEffectDefinition.Builder}, defaulting any unset definition ID to this game action ID.
+     *
+     * @param builder the combat effect definition builder, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code builder} is null
+     */
+    public GameActionDefinitionBuilder combat(CombatEffectDefinition.Builder builder) {
+        this.combatEffectDefinitionBuilder = Objects.requireNonNull(builder, "CombatEffectDefinition builder is null");
+        this.combatEffectDefinition = null;
+        this.actionDefinition = null;
+        this.actionDefinitionBuilder = null;
+        this.referendumDefinition = null;
+        this.referendumDefinitionBuilder = null;
+        this.actionEffectDefinition = null;
+        this.actionEffectDefinitionBuilder = null;
         return type(GameActionType.COMBAT);
     }
 
@@ -678,6 +736,16 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Returns the {@link CombatEffectDefinition} built during the most recent {@link #build()}
+     * call when this builder configures a {@link GameActionType#COMBAT}.
+     *
+     * @return optional built combat effect definition
+     */
+    public Optional<CombatEffectDefinition> definedCombatEffectDefinition() {
+        return Optional.ofNullable(builtCombatEffectDefinition);
+    }
+
+    /**
      * Builds and returns a new {@link GameActionDefinition} instance.
      *
      * @return the constructed game action definition
@@ -769,10 +837,26 @@ public class GameActionDefinitionBuilder {
         }
         this.builtActionEffectDefinition = resolvedEffectDef;
 
+        final CombatEffectDefinition resolvedCombatEffectDef;
+        if (actionType == GameActionType.COMBAT
+                && (this.combatEffectDefinition != null || this.combatEffectDefinitionBuilder != null)) {
+            if (this.combatEffectDefinition != null) {
+                resolvedCombatEffectDef = this.combatEffectDefinition;
+            } else {
+                if (this.combatEffectDefinitionBuilder.id() == null) {
+                    this.combatEffectDefinitionBuilder.id(actionId);
+                }
+                resolvedCombatEffectDef = this.combatEffectDefinitionBuilder.build();
+            }
+        } else {
+            resolvedCombatEffectDef = null;
+        }
+        this.builtCombatEffectDefinition = resolvedCombatEffectDef;
+
         final boolean effectiveLimitedBleed = resolvedEffectDef != null && resolvedEffectDef.isLimitedBleed();
         final BiPredicate<Game, View> actionAssignability = this.assignability;
         final BiPredicate<Game, View> baselineUsability = buildBaselineUsability(
-                actionType, this.outOfTurn, actionCardId.orElse(null), effectiveLimitedBleed);
+                actionType, this.outOfTurn, actionCardId.orElse(null), effectiveLimitedBleed, resolvedCombatEffectDef);
         final BiPredicate<Game, View> actionUsability;
         if (baselineUsability != null && this.usability != null) {
             actionUsability = baselineUsability.and(this.usability);
@@ -851,6 +935,36 @@ public class GameActionDefinitionBuilder {
                         return;
                     }
                 }
+                if (actionType == GameActionType.COMBAT && actionView.parent() == null) {
+                    Optional<CombatView> combatOpt = game.view().currentCombat();
+                    if (combatOpt.isPresent()) {
+                        CombatView combat = combatOpt.get();
+                        if (actionEvaluator != null) {
+                            actionEvaluator.accept(game, actionView);
+                        }
+                        if (resolvedCombatEffectDef != null) {
+                            CombatEffectView effectView = CombatEffectView.builder(game)
+                                    .combatId(combat.id())
+                                    .definitionId(resolvedCombatEffectDef.id())
+                                    .duration(resolvedCombatEffectDef.duration())
+                                    .usesRemaining(resolvedCombatEffectDef.initialUses())
+                                    .index(combat.nextEffectSequence())
+                                    .subjectId(actionView.subjectId().orElse(null))
+                                    .sourceCardId(actionView.providerId().orElse(null))
+                                    .cardId(actionCardId.orElse(null))
+                                    .build();
+                            combat.reconcile();
+                            resolvedCombatEffectDef.onAttach(game, combat, effectView);
+                        }
+                        actionView.provider().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
+                        actionView.subject().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
+                        if (combat.isInteractiveImpulseStep(combat.step())
+                                && Optional.of(actionView.controllerId()).equals(combat.impulsePlayerId())) {
+                            combat.recordImpulsePlay(actionView.controllerId());
+                        }
+                        return;
+                    }
+                }
                 if (actionEvaluator != null) {
                     actionEvaluator.accept(game, actionView);
                 }
@@ -862,7 +976,8 @@ public class GameActionDefinitionBuilder {
             GameActionType actionType,
             boolean outOfTurn,
             String cardId,
-            boolean limitedBleed) {
+            boolean limitedBleed,
+            CombatEffectDefinition combatEffectDef) {
         return switch (actionType) {
             case MASTER -> outOfTurn
                     ? CardRequirements.allOf(
@@ -905,6 +1020,19 @@ public class GameActionDefinitionBuilder {
                 yield cardId != null && !cardId.isBlank()
                         ? base.and(CardRequirements.notPlayedReactionInAction(cardId))
                         : base;
+            }
+            case COMBAT -> {
+                BiPredicate<Game, View> base = CardRequirements.allOf(
+                        CardRequirements.hasActiveCombat(),
+                        (game, subject) -> game != null && game.view().currentWindow().isCombatWindow(),
+                        CardRequirements.isCombatant(),
+                        CardRequirements.isReady(),
+                        CardRequirements.hasCombatImpulse());
+                if (combatEffectDef != null && !combatEffectDef.usableSteps().isEmpty()) {
+                    base = base.and(CardRequirements.inCombatStep(
+                            combatEffectDef.usableSteps().toArray(CombatStep[]::new)));
+                }
+                yield base;
             }
             default -> null;
         };

@@ -20,6 +20,7 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.messages.CeaseBlock;
@@ -33,6 +34,7 @@ import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
@@ -467,6 +469,7 @@ class ActionMultiPlayerBlockingTest {
         t.game().input().receive(t.aliceExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        finishCombatNoDamage(t.game());
         assertThat(t.game().view().currentAction()).isEmpty();
         assertThat(t.bob().pool()).isEqualTo(20);
     }
@@ -561,6 +564,7 @@ class ActionMultiPlayerBlockingTest {
         t.game().input().receive(t.aliceExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        finishCombatNoDamage(t.game());
 
         // Verify [ani] Falcon's Eye (100694) pays 1 blood for +1 intercept when blocking undirected HUNT (base stealth=1)
         actor.set(Attributes.LOCKED, false);
@@ -592,6 +596,7 @@ class ActionMultiPlayerBlockingTest {
         t.game().input().receive(t.aliceExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        finishCombatNoDamage(t.game());
 
         // 2. Forced Awakening: burns 1 blood if subject did NOT successfully block, burns 0 blood if subject DID block
         actor.set(Attributes.LOCKED, false);
@@ -643,6 +648,7 @@ class ActionMultiPlayerBlockingTest {
         t.game().input().receive(t.bobExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.bob().id()).build());
         drainQueue(t.game());
+        finishCombatNoDamage(t.game());
         assertThat(charlesForcedLocked.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4); // blocked -> 0 blood burned!
 
         // Confirm Bob's [aus] Eagle's Sight (100598) works normally in BLOCK_ATTEMPT
@@ -720,6 +726,7 @@ class ActionMultiPlayerBlockingTest {
         t.game().input().receive(t.aliceExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        finishCombatNoDamage(t.game());
 
         // Anneke locked + woken via On the Qui Vive can STILL passively block Vampire,
         // but CANNOT passively block Ally action!
@@ -773,6 +780,7 @@ class ActionMultiPlayerBlockingTest {
         t.game().input().receive(t.aliceExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        finishCombatNoDamage(t.game());
 
         // 3. Organized Resistance (102230):
         //    Mode 2: locked Baron unlocks another Anarch (Coach Tyrone) -> +1 intercept & blocks
@@ -800,6 +808,7 @@ class ActionMultiPlayerBlockingTest {
         t.game().input().receive(t.aliceExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        finishCombatNoDamage(t.game());
 
         //    Mode 1: on a new bleed where Coach Tyrone blocks, locked Baron plays Mode 1 to give Coach Tyrone +1 intercept
         aliceVampire.set(Attributes.LOCKED, false);
@@ -825,9 +834,29 @@ class ActionMultiPlayerBlockingTest {
         t.game().input().receive(t.aliceExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        finishCombatNoDamage(t.game());
 
         // Sanity check Bob's On the Qui Vive card
         assertThat(t.defs().byId("101321").isAssignable(t.game(), bobLockedBaron)).isTrue();
         assertThat(t.game().getView(quiViveBob.id()).region()).isEqualTo(Region.HAND);
+    }
+
+    private static void finishCombatNoDamage(Game game) {
+        CombatView combat = game.view().currentCombat().orElseThrow();
+        for (int s = 0; s < 3; s++) {
+            for (int p = 0; p < 2; p++) {
+                game.queue().push(Events.passCombatImpulse(combat.impulsePlayerId().orElseThrow()));
+                drainQueue(game);
+            }
+        }
+        game.queue().push(Events.chooseStrike(
+                combat.actingPlayerId(), StrikeKind.COMBAT_ENDS, null, null, null, false, false));
+        game.queue().push(Events.chooseStrike(
+                combat.defendingPlayerId(), StrikeKind.HAND_STRIKE, null, null, null, false, false));
+        drainQueue(game);
+        for (int p = 0; p < 2; p++) {
+            game.queue().push(Events.passCombatImpulse(combat.impulsePlayerId().orElseThrow()));
+            drainQueue(game);
+        }
     }
 }

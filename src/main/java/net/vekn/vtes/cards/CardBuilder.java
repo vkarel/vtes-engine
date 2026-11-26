@@ -12,6 +12,7 @@ import java.util.function.Predicate;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.CrossTableBlockPredicate;
 import net.vekn.vtes.effects.EnumAttributeEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
@@ -19,6 +20,7 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.WeaponDefinition;
 import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Sect;
@@ -36,6 +38,8 @@ public final class CardBuilder {
     private final List<ActionDefinition> definedActionDefinitions = new ArrayList<>();
     private final List<ActionEffectDefinition> definedActionEffectDefinitions = new ArrayList<>();
     private final List<ReferendumDefinition> definedReferendumDefinitions = new ArrayList<>();
+    private final List<CombatEffectDefinition> definedCombatEffectDefinitions = new ArrayList<>();
+    private WeaponDefinition weaponDefinition;
     private final List<PendingAction> pendingGameActions = new ArrayList<>();
     private final List<AttributeEffect> attributeEffects = new ArrayList<>();
     private final List<CrossTableBlockPredicate> crossTableBlockPredicates = new ArrayList<>();
@@ -1352,6 +1356,57 @@ public final class CardBuilder {
     }
 
     /**
+     * Configures the {@link WeaponDefinition} for this equipment/weapon card.
+     *
+     * @param weaponDefinition weapon definition, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code weaponDefinition} is null
+     */
+    public CardBuilder weapon(WeaponDefinition weaponDefinition) {
+        this.weaponDefinition = Objects.requireNonNull(weaponDefinition, "WeaponDefinition is null");
+        return this;
+    }
+
+    /**
+     * Configures the {@link WeaponDefinition} for this equipment/weapon card from a builder.
+     *
+     * @param builder weapon definition builder, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code builder} is null
+     */
+    public CardBuilder weapon(WeaponDefinition.Builder builder) {
+        return weapon(Objects.requireNonNull(builder, "WeaponDefinition builder is null").build());
+    }
+
+    /**
+     * Registers an inline {@link CombatEffectDefinition} provided by this card.
+     *
+     * @param definition combat effect definition, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code definition} is null
+     */
+    public CardBuilder combatEffect(CombatEffectDefinition definition) {
+        definedCombatEffectDefinitions.add(Objects.requireNonNull(definition, "CombatEffectDefinition is null"));
+        return this;
+    }
+
+    /**
+     * Registers an inline {@link CombatEffectDefinition} built from {@code builder}, defaulting
+     * any unset identifier to the card ID if already configured on this builder.
+     *
+     * @param builder combat effect definition builder, must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code builder} is null
+     */
+    public CardBuilder combatEffect(CombatEffectDefinition.Builder builder) {
+        Objects.requireNonNull(builder, "CombatEffectDefinition builder is null");
+        if (builder.id() == null && attributes.get(Card.ID) != null) {
+            builder.id(attributes.get(Card.ID));
+        }
+        return combatEffect(builder.build());
+    }
+
+    /**
      * Builds and returns an immutable {@link Card} instance, automatically attaching
      * standard crypt and vampire game actions based on card classification.
      *
@@ -1364,6 +1419,7 @@ public final class CardBuilder {
         List<ActionDefinition> resolvedActionDefs = new ArrayList<>(definedActionDefinitions);
         List<ActionEffectDefinition> resolvedEffectDefs = new ArrayList<>(definedActionEffectDefinitions);
         List<ReferendumDefinition> resolvedReferendumDefs = new ArrayList<>(definedReferendumDefinitions);
+        List<CombatEffectDefinition> resolvedCombatEffectDefs = new ArrayList<>(definedCombatEffectDefinitions);
         Set<String> usedDefinitionIds = new HashSet<>();
         for (GameActionDefinition existing : resolvedDefinitions) {
             usedDefinitionIds.add(existing.id());
@@ -1396,6 +1452,7 @@ public final class CardBuilder {
             actionBuilder.definedActionDefinition().ifPresent(resolvedActionDefs::add);
             actionBuilder.definedActionEffectDefinition().ifPresent(resolvedEffectDefs::add);
             actionBuilder.definedReferendumDefinition().ifPresent(resolvedReferendumDefs::add);
+            actionBuilder.definedCombatEffectDefinition().ifPresent(resolvedCombatEffectDefs::add);
             actionBuilder.definedReferendumTermsGameActionDefinition().ifPresent(termsDef -> {
                 usedDefinitionIds.add(termsDef.id());
                 resolvedDefinitions.add(termsDef);
@@ -1429,7 +1486,9 @@ public final class CardBuilder {
                 resolvedActionDefs,
                 resolvedEffectDefs,
                 crossTableBlockPredicates,
-                resolvedReferendumDefs);
+                resolvedReferendumDefs,
+                resolvedCombatEffectDefs,
+                weaponDefinition);
     }
 
     private static void addUnique(List<String> list, String value) {

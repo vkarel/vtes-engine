@@ -7,9 +7,14 @@ import java.util.UUID;
 import java.util.function.BiPredicate;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.CombatRange;
+import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.DamageSourceKind;
+import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
@@ -20,9 +25,11 @@ import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
@@ -1633,6 +1640,200 @@ public final class CardRequirements {
         return view != null
                 && view.type() == EntityType.CARD
                 && view.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED;
+    }
+
+    /**
+     * Requires an active combat encounter to be present on {@link net.vekn.vtes.views.GameView#currentCombat()}.
+     *
+     * @return active-combat requirement predicate
+     */
+    public static BiPredicate<Game, View> hasActiveCombat() {
+        return (game, subject) -> game != null && game.view().currentCombat().isPresent();
+    }
+
+    /**
+     * Requires an active combat whose current {@link CombatStep} matches any value in {@code steps}.
+     *
+     * @param steps allowed combat steps, must not be null or contain null elements
+     * @return combat step requirement predicate
+     */
+    public static BiPredicate<Game, View> inCombatStep(CombatStep... steps) {
+        Objects.requireNonNull(steps, "steps is null");
+        for (CombatStep step : steps) {
+            Objects.requireNonNull(step, "CombatStep element is null");
+        }
+        return (game, subject) -> game != null && game.view().currentCombat()
+                .map(CombatView::step)
+                .map(actual -> Arrays.asList(steps).contains(actual))
+                .orElse(false);
+    }
+
+    /**
+     * Requires an active combat at the specified engagement {@link CombatRange}.
+     *
+     * @param range required engagement range, must not be null
+     * @return combat range requirement predicate
+     */
+    public static BiPredicate<Game, View> atCombatRange(CombatRange range) {
+        Objects.requireNonNull(range, "range is null");
+        return (game, subject) -> game != null && game.view().currentCombat()
+                .map(combat -> combat.range() == range)
+                .orElse(false);
+    }
+
+    /**
+     * Requires {@code subject} to be one of the two active combatants in the current combat.
+     *
+     * @return combatant participation requirement predicate
+     */
+    public static BiPredicate<Game, View> isCombatant() {
+        return (game, subject) -> game != null && subject != null && game.view().currentCombat()
+                .map(combat -> combat.isCombatant(subject.id()))
+                .orElse(false);
+    }
+
+    /**
+     * Requires {@code subject} to be the acting combatant in the current combat.
+     *
+     * @return acting-combatant requirement predicate
+     */
+    public static BiPredicate<Game, View> isActingCombatant() {
+        return (game, subject) -> game != null && subject != null && game.view().currentCombat()
+                .map(combat -> combat.isActingMinion(subject.id()))
+                .orElse(false);
+    }
+
+    /**
+     * Requires {@code subject} to be the defending combatant in the current combat.
+     *
+     * @return defending-combatant requirement predicate
+     */
+    public static BiPredicate<Game, View> isDefendingCombatant() {
+        return (game, subject) -> game != null && subject != null && game.view().currentCombat()
+                .map(combat -> combat.isDefendingMinion(subject.id()))
+                .orElse(false);
+    }
+
+    /**
+     * Requires the subject player (or controller of {@code subject}) to hold combat impulse
+     * in the active combat encounter.
+     *
+     * @return combat-impulse requirement predicate
+     */
+    public static BiPredicate<Game, View> hasCombatImpulse() {
+        return (game, subject) -> {
+            UUID playerId = resolvePlayerId(subject);
+            return game != null && playerId != null && game.view().currentCombat()
+                    .flatMap(CombatView::impulsePlayerId)
+                    .map(playerId::equals)
+                    .orElse(false);
+        };
+    }
+
+    /**
+     * Requires {@code subject} not to currently be marked going to {@link Region#TORPOR}
+     * in an active combat.
+     *
+     * @return not-going-to-torpor requirement predicate
+     */
+    public static BiPredicate<Game, View> notGoingToTorpor() {
+        return (game, subject) -> game != null && subject != null
+                && !game.view().currentCombat()
+                        .map(combat -> combat.isGoingToTorpor(subject.id()))
+                        .orElse(false);
+    }
+
+    /**
+     * Requires {@code subject} to currently reside uncontested in {@link Region#READY} and not
+     * have any pending transition out of the ready region at end of combat.
+     *
+     * @return not-leaving-ready-region requirement predicate
+     */
+    public static BiPredicate<Game, View> notLeavingReadyRegion() {
+        return (game, subject) -> game != null
+                && subject != null
+                && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !subject.isContested()
+                && !game.view().currentCombat()
+                        .map(combat -> combat.isLeavingReadyRegion(subject.id()))
+                        .orElse(false);
+    }
+
+    /**
+     * Requires {@code subject} to be an active combatant whose opposing minion is currently
+     * marked going to {@link Region#TORPOR}.
+     *
+     * @return opposing-going-to-torpor requirement predicate
+     */
+    public static BiPredicate<Game, View> opposingMinionGoingToTorpor() {
+        return (game, subject) -> game != null && subject != null && game.view().currentCombat()
+                .filter(combat -> combat.isCombatant(subject.id()))
+                .map(combat -> combat.isGoingToTorpor(combat.opposingMinionId(subject.id())))
+                .orElse(false);
+    }
+
+    /**
+     * Requires {@code subject} to have at least one pending unprevented {@link DamagePacket}
+     * in the active combat (optionally filtered to {@code types} if non-empty).
+     *
+     * @param types optional damage type filter (empty matches any type)
+     * @return pending-damage requirement predicate
+     */
+    public static BiPredicate<Game, View> hasPendingDamage(DamageType... types) {
+        Objects.requireNonNull(types, "types is null");
+        for (DamageType type : types) {
+            Objects.requireNonNull(type, "DamageType element is null");
+        }
+        return (game, subject) -> game != null && subject != null && game.view().currentCombat()
+                .map(combat -> combat.pendingDamagePackets().stream()
+                        .filter(packet -> packet.remaining() > 0 && subject.id().equals(packet.targetMinionId()))
+                        .anyMatch(packet -> types.length == 0
+                                || Arrays.asList(types).contains(packet.damageType())))
+                .orElse(false);
+    }
+
+    /**
+     * Requires {@code subject} to have at least one pending unprevented {@link DamagePacket}
+     * inflicted by the opposing minion ({@link DamageSourceKind#MINION}).
+     *
+     * @return opposing-minion-damage requirement predicate
+     */
+    public static BiPredicate<Game, View> hasOpposingMinionDamage() {
+        return (game, subject) -> game != null && subject != null && game.view().currentCombat()
+                .map(combat -> combat.pendingDamagePackets().stream()
+                        .anyMatch(packet -> packet.remaining() > 0
+                                && subject.id().equals(packet.targetMinionId())
+                                && packet.sourceKind() == DamageSourceKind.MINION))
+                .orElse(false);
+    }
+
+    /**
+     * Requires {@code subject} to be an active combatant that currently has at least one legal
+     * strike candidate matching {@code kind}.
+     *
+     * @param kind required strike kind, must not be null
+     * @return playable-strike-kind requirement predicate
+     */
+    public static BiPredicate<Game, View> hasPlayableStrikeKind(StrikeKind kind) {
+        Objects.requireNonNull(kind, "StrikeKind is null");
+        return (game, subject) -> game != null && subject != null && game.view().currentCombat()
+                .filter(combat -> combat.isCombatant(subject.id()))
+                .map(combat -> combat.legalStrikeCandidates(subject.id()).stream()
+                        .anyMatch(candidate -> candidate.kind() == kind))
+                .orElse(false);
+    }
+
+    /**
+     * Requires {@code subject} to be an active combatant whose opposing minion has lost at least
+     * 1 blood specifically to damage during the current combat round.
+     *
+     * @return opposing-blood-lost-to-damage requirement predicate
+     */
+    public static BiPredicate<Game, View> opposingMinionLostBloodToDamageThisRound() {
+        return (game, subject) -> game != null && subject != null && game.view().currentCombat()
+                .filter(combat -> combat.isCombatant(subject.id()))
+                .map(combat -> combat.bloodLostToDamageThisRound(combat.opposingMinionId(subject.id())) > 0)
+                .orElse(false);
     }
 
     private static UUID resolvePlayerId(View subject) {

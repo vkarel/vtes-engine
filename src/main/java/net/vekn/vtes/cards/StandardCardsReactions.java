@@ -2,10 +2,16 @@ package net.vekn.vtes.cards;
 
 import java.util.Map;
 import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.CombatCarryoverSpec;
+import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.CombatEffectDuration;
+import net.vekn.vtes.enums.CombatGrantUsage;
+import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Sect;
@@ -1979,14 +1985,25 @@ final class StandardCardsReactions {
                 .name("Spirit's Touch")
                 .type("Reaction")
                 .disciplines("aus")
+                .combatEffect(CombatEffectDefinition.builder("101850:maneuver")
+                        .duration(CombatEffectDuration.UNTIL_USED)
+                        .initialUses(1)
+                        .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Spirit's Touch"))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReadyToReact()))
+                        .usable(allOf(isReadyToReact(), canGainIntercept())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Spirit's Touch")
+                                .combatCarryover(CombatCarryoverSpec.onBlocked(
+                                        CombatCarryoverSpec.Target.EFFECT_SUBJECT, "101850:maneuver")))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(isReadyToReact())));
+                        .usable(allOf(isReadyToReact(), canGainIntercept()))));
 
         add(cards, CardBuilder.create("101864")
                 .name("Steadfastness")

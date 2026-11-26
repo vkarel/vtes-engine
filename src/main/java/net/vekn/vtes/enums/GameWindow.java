@@ -31,9 +31,49 @@ public enum GameWindow {
     REACTION_WINDOW,
 
     /**
-     * Window within a round of combat.
+     * Window during a combat round before range is determined.
      */
-    COMBAT_ROUND,
+    COMBAT_BEFORE_RANGE,
+
+    /**
+     * Window during a combat round when range is determined via maneuvers.
+     */
+    COMBAT_DETERMINE_RANGE,
+
+    /**
+     * Window during a combat round after range is set and before strikes are chosen.
+     */
+    COMBAT_BEFORE_STRIKES,
+
+    /**
+     * Window during a combat round when combatants choose and resolve strikes.
+     */
+    COMBAT_CHOOSE_STRIKES,
+
+    /**
+     * Window during combat damage resolution when players may play damage prevention effects.
+     */
+    COMBAT_DAMAGE_RESOLUTION,
+
+    /**
+     * Window during a combat round when combatants may gain additional strikes.
+     */
+    COMBAT_ADDITIONAL_STRIKES,
+
+    /**
+     * Window during a combat round when combatants may play or use presses.
+     */
+    COMBAT_PRESS,
+
+    /**
+     * Window at the end of a round of combat before continuing to a new round or ending combat.
+     */
+    COMBAT_END_OF_ROUND,
+
+    /**
+     * Window at the end of combat before resolving pending minion region transitions and parent action resumption.
+     */
+    COMBAT_END_OF_COMBAT,
 
     /**
      * Window during the influence phase to transfer blood or play cards.
@@ -68,5 +108,25 @@ public enum GameWindow {
     /**
      * Window after referendum tallying and resolution for post-referendum effects (e.g. Voter Captivation).
      */
-    REFERENDUM_POST
+    REFERENDUM_POST;
+
+    /**
+     * Returns {@code true} if this window belongs to an active combat sequence.
+     *
+     * @return {@code true} for combat step windows, {@code false} otherwise
+     */
+    public boolean isCombatWindow() {
+        return switch (this) {
+            case COMBAT_BEFORE_RANGE,
+                    COMBAT_DETERMINE_RANGE,
+                    COMBAT_BEFORE_STRIKES,
+                    COMBAT_CHOOSE_STRIKES,
+                    COMBAT_DAMAGE_RESOLUTION,
+                    COMBAT_ADDITIONAL_STRIKES,
+                    COMBAT_PRESS,
+                    COMBAT_END_OF_ROUND,
+                    COMBAT_END_OF_COMBAT -> true;
+            default -> false;
+        };
+    }
 }

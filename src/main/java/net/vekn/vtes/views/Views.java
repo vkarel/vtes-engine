@@ -18,17 +18,19 @@ public final class Views {
     private Views() {
     }
 
-    private final Map<EntityType, BiFunction<Game, UUID, ? extends View>> viewMappers = Map.of(
-            EntityType.GAME, GameView::new,
-            EntityType.PLAYER, PlayerView::new,
-            EntityType.MINION, MinionView::new,
-            EntityType.UNCONTROLLED, UncontrolledView::new,
-            EntityType.ACTION, ActionView::new,
-            EntityType.ACTION_EFFECT, ActionEffectView::new,
-            EntityType.REFERENDUM, ReferendumView::new,
-            EntityType.CARD, CardView::new,
-            EntityType.PERMANENT, PermanentView::new,
-            EntityType.GAME_ACTION, GameActionView::new);
+    private final Map<EntityType, BiFunction<Game, UUID, ? extends View>> viewMappers = Map.ofEntries(
+            Map.entry(EntityType.GAME, GameView::new),
+            Map.entry(EntityType.PLAYER, PlayerView::new),
+            Map.entry(EntityType.MINION, MinionView::new),
+            Map.entry(EntityType.UNCONTROLLED, UncontrolledView::new),
+            Map.entry(EntityType.ACTION, ActionView::new),
+            Map.entry(EntityType.ACTION_EFFECT, ActionEffectView::new),
+            Map.entry(EntityType.REFERENDUM, ReferendumView::new),
+            Map.entry(EntityType.COMBAT, CombatView::new),
+            Map.entry(EntityType.COMBAT_EFFECT, CombatEffectView::new),
+            Map.entry(EntityType.CARD, CardView::new),
+            Map.entry(EntityType.PERMANENT, PermanentView::new),
+            Map.entry(EntityType.GAME_ACTION, GameActionView::new));
 
     /**
      * Resolves the entity by its identifier in the game and returns its corresponding view.

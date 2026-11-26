@@ -14,6 +14,7 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.DeclareBlock;
@@ -25,6 +26,7 @@ import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
@@ -637,6 +639,7 @@ class StandardCardsMastersAndPermanentsTest {
         t.game().input().receive(t.aliceExt(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        finishCombatNoDamage(t.game());
         assertThat(t.alice().pool()).isEqualTo(19);
         assertThat(t.game().getView(razorBlocked.id()).region()).isEqualTo(Region.ASH_HEAP);
 
@@ -772,5 +775,24 @@ class StandardCardsMastersAndPermanentsTest {
         // Accorri keeps Tasha Morgan (+1 bleed) only -> bleed reverts 3 -> 2
         assertThat(accorri.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(2);
         assertThat(bobActor.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(1);
+    }
+
+    private static void finishCombatNoDamage(Game game) {
+        CombatView combat = game.view().currentCombat().orElseThrow();
+        for (int s = 0; s < 3; s++) {
+            for (int p = 0; p < 2; p++) {
+                game.queue().push(Events.passCombatImpulse(combat.impulsePlayerId().orElseThrow()));
+                drainQueue(game);
+            }
+        }
+        game.queue().push(Events.chooseStrike(
+                combat.actingPlayerId(), StrikeKind.COMBAT_ENDS, null, null, null, false, false));
+        game.queue().push(Events.chooseStrike(
+                combat.defendingPlayerId(), StrikeKind.HAND_STRIKE, null, null, null, false, false));
+        drainQueue(game);
+        for (int p = 0; p < 2; p++) {
+            game.queue().push(Events.passCombatImpulse(combat.impulsePlayerId().orElseThrow()));
+            drainQueue(game);
+        }
     }
 }

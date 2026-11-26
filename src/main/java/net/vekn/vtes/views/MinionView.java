@@ -3,6 +3,7 @@ package net.vekn.vtes.views;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.enums.EntityType;
 
 /**
@@ -46,6 +47,69 @@ public class MinionView extends View {
      */
     public int capacity() {
         return integerValue(Attributes.CAPACITY, 0).value();
+    }
+
+    /**
+     * Returns the current combat strength of this minion (evaluating base card strength or
+     * minion attribute default {@code 1} together with active attribute effects).
+     *
+     * @return non-negative minion strength
+     */
+    public int strength() {
+        int baseStrength = optionalCard()
+                .map(card -> card.get(Card.STRENGTH))
+                .filter(raw -> !raw.isBlank())
+                .map(Integer::parseInt)
+                .orElse(1);
+        return Math.max(0, integerValue(Attributes.STRENGTH, baseStrength).value());
+    }
+
+    /**
+     * Returns {@code true} if this minion is currently marked to enter torpor at the end of
+     * the active combat.
+     *
+     * @return {@code true} when marked going to torpor
+     */
+    public boolean goingToTorpor() {
+        return game().view().currentCombat()
+                .map(combat -> combat.isGoingToTorpor(id()))
+                .orElse(false);
+    }
+
+    /**
+     * Returns {@code true} if this Imbued minion is currently marked to become incapacitated
+     * at the end of the active combat.
+     *
+     * @return {@code true} when marked for incapacitation
+     */
+    public boolean beingIncapacitated() {
+        return game().view().currentCombat()
+                .map(combat -> combat.isBeingIncapacitated(id()))
+                .orElse(false);
+    }
+
+    /**
+     * Returns {@code true} if this minion is currently marked to be burned to the ash heap at the
+     * end of the active combat.
+     *
+     * @return {@code true} when marked for burning
+     */
+    public boolean beingBurned() {
+        return game().view().currentCombat()
+                .map(combat -> combat.isBeingBurned(id()))
+                .orElse(false);
+    }
+
+    /**
+     * Returns {@code true} if this minion has any pending transition out of {@code Region.READY}
+     * queued at the end of the active combat.
+     *
+     * @return {@code true} when leaving ready region at end of combat
+     */
+    public boolean leavingReadyRegion() {
+        return game().view().currentCombat()
+                .map(combat -> combat.isLeavingReadyRegion(id()))
+                .orElse(false);
     }
 
     /**

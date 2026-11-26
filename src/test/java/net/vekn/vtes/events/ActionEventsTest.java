@@ -29,6 +29,7 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.model.Entity;
@@ -36,6 +37,7 @@ import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
@@ -381,6 +383,32 @@ class ActionEventsTest {
 
         while (f.game().handleEvent()) {
             // drain queue
+        }
+
+        assertThat(action.state()).isEqualTo(ActionState.IN_COMBAT);
+        assertThat(f.game().view().currentCombat()).isPresent();
+
+        CombatView combat = f.game().view().currentCombat().orElseThrow();
+        for (int s = 0; s < 3; s++) {
+            for (int p = 0; p < 2; p++) {
+                f.game().queue().push(Events.passCombatImpulse(combat.impulsePlayerId().orElseThrow()));
+                while (f.game().handleEvent()) {
+                    // drain queue
+                }
+            }
+        }
+        f.game().queue().push(Events.chooseStrike(
+                combat.actingPlayerId(), StrikeKind.COMBAT_ENDS, null, null, null, false, false));
+        f.game().queue().push(Events.chooseStrike(
+                combat.defendingPlayerId(), StrikeKind.HAND_STRIKE, null, null, null, false, false));
+        while (f.game().handleEvent()) {
+            // drain queue
+        }
+        for (int p = 0; p < 2; p++) {
+            f.game().queue().push(Events.passCombatImpulse(combat.impulsePlayerId().orElseThrow()));
+            while (f.game().handleEvent()) {
+                // drain queue
+            }
         }
 
         assertThat(log).containsExactly(

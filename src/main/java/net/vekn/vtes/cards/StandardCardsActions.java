@@ -3,8 +3,15 @@ package net.vekn.vtes.cards;
 import java.util.Map;
 import java.util.UUID;
 import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.CombatCarryoverSpec;
+import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.PressGrant;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.CombatEffectDuration;
+import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
@@ -694,8 +701,24 @@ final class StandardCardsActions {
         add(cards, CardBuilder.create("100266")
                 .name("Bum's Rush")
                 .type("Action")
+                .combatEffect(CombatEffectDefinition.builder("100266:press")
+                        .duration(CombatEffectDuration.UNTIL_USED)
+                        .initialUses(1)
+                        .pressGrant(PressGrant.builder("press")
+                                .direction(PressDirection.CONTINUE)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction)
+                                .combatCarryover(CombatCarryoverSpec.onEnterCombat(
+                                        CombatCarryoverSpec.Target.ACTING_MINION, "100266:press")))
+                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) ->
+                                StandardGameActions.minionTargetValidator(isReady()).test(actionView, valueStr)
+                                        && !actionView.controllerId().equals(
+                                                actionView.game().getView(UUID.fromString(valueStr.trim())).controllerId()))
                         .assignable(isMinion())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 

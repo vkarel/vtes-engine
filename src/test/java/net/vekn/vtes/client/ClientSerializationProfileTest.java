@@ -32,7 +32,8 @@ class ClientSerializationProfileTest {
                 Attributes.ACTIVE_PLAYER,
                 Attributes.PHASE,
                 Attributes.GAME_WINDOW,
-                Attributes.PRIORITY_PLAYER);
+                Attributes.PRIORITY_PLAYER,
+                Attributes.CURRENT_COMBAT);
         assertThat(standard.playerAttributes()).containsExactly(
                 Attributes.PLAYER_NAME,
                 Attributes.POOL,

@@ -227,14 +227,14 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     }
 
     /**
-     * Returns {@code true} if this entity is currently in play (READY, TORPOR, or
-     * IN_PLAY).
+     * Returns {@code true} if this entity is currently in play (READY, TORPOR, INCAPACITATED,
+     * or IN_PLAY).
      *
      * @return {@code true} if in play; {@code false} otherwise
      */
     public boolean isInPlay() {
         Region r = optionalEnum(Attributes.REGION, Region.class, null);
-        return r == Region.READY || r == Region.TORPOR || r == Region.IN_PLAY;
+        return r == Region.READY || r == Region.TORPOR || r == Region.INCAPACITATED || r == Region.IN_PLAY;
     }
 
     /**

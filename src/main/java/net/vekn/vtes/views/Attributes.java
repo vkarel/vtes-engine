@@ -69,6 +69,8 @@ public interface Attributes {
     String CURRENT_ACTION = "currentAction";
     /** Attribute key for the currently active referendum UUID. */
     String CURRENT_REFERENDUM = "currentReferendum";
+    /** Attribute key for the currently active combat UUID. */
+    String CURRENT_COMBAT = "currentCombat";
     /** Attribute key for the Methuselah UUID currently controlling The Edge. */
     String EDGE_HOLDER = "edgeHolder";
     /** Attribute key indicating whether The Edge unlock-phase +1 pool bonus was already used this unlock phase. */
@@ -197,6 +199,8 @@ public interface Attributes {
     // Minion attributes
     /** Attribute key for the minion's current blood counters. */
     String BLOOD = "blood";
+    /** Attribute key for the minion's evaluated combat strength. */
+    String STRENGTH = "strength";
     /** Attribute key for the vampire's capacity. */
     String CAPACITY = "capacity";
     /** Attribute key for the locked/tapped boolean flag. */
@@ -211,4 +215,70 @@ public interface Attributes {
     String TITLE = "title";
     /** Attribute key for the contested state boolean flag. */
     String CONTESTED = "contested";
+
+    // Combat & CombatEffect attributes
+    /** Attribute key for the defending minion UUID in an ongoing combat. */
+    String DEFENDING_MINION = "defendingMinion";
+    /** Attribute key for the defending Methuselah player UUID in an ongoing combat. */
+    String DEFENDING_PLAYER = "defendingPlayer";
+    /** Attribute key for the current 1-based combat round counter. */
+    String COMBAT_ROUND = "combatRound";
+    /** Attribute key for the current {@link net.vekn.vtes.enums.CombatStep} of an ongoing combat. */
+    String COMBAT_STEP = "combatStep";
+    /** Attribute key for the current {@link net.vekn.vtes.enums.CombatRange} of the combat round. */
+    String COMBAT_RANGE = "combatRange";
+    /** Attribute key for the 0-based strike pass index within a round ({@code 0} standard, {@code 1+} additional). */
+    String STRIKE_PASS = "strikePass";
+    /** Attribute key indicating whether the net press state causes combat to continue into another round. */
+    String PRESS_CONTINUES = "pressContinues";
+    /** Attribute key indicating whether combat was terminated by a Strike: Combat Ends effect. */
+    String COMBAT_ENDED_BY_STRIKE = "combatEndedByStrike";
+    /** Attribute key for remaining additional strikes granted to the acting minion this round. */
+    String ACTING_ADDITIONAL_STRIKES = "actingAdditionalStrikes";
+    /** Attribute key for remaining additional strikes granted to the defending minion this round. */
+    String DEFENDING_ADDITIONAL_STRIKES = "defendingAdditionalStrikes";
+    /** Attribute key for the monotonic damage packet sequence counter within a combat. */
+    String DAMAGE_SEQUENCE = "damageSequence";
+    /** Attribute key indicating whether the acting minion's resolving strike is a dodge. */
+    String ACTING_DODGED = "actingDodged";
+    /** Attribute key indicating whether the defending minion's resolving strike is a dodge. */
+    String DEFENDING_DODGED = "defendingDodged";
+    /** Attribute key for blood lost specifically to damage by the acting vampire in the current round. */
+    String ACTING_BLOOD_LOST_TO_DAMAGE_ROUND = "actingBloodLostToDamageRound";
+    /** Attribute key for blood lost specifically to damage by the defending vampire in the current round. */
+    String DEFENDING_BLOOD_LOST_TO_DAMAGE_ROUND = "defendingBloodLostToDamageRound";
+    /** Attribute key for total unprevented damage inflicted on the acting minion in the current round. */
+    String ACTING_DAMAGE_INFLICTED_ROUND = "actingDamageInflictedRound";
+    /** Attribute key for total unprevented damage inflicted on the defending minion in the current round. */
+    String DEFENDING_DAMAGE_INFLICTED_ROUND = "defendingDamageInflictedRound";
+    /** Attribute key indicating whether the suspended parent action resumes unblocked when combat ends. */
+    String CONTINUE_ACTION_AFTER_COMBAT = "continueActionAfterCombat";
+    /** Attribute key storing serialized pending minion region transitions to apply at end of combat. */
+    String PENDING_REGION_CHANGES = "pendingRegionChanges";
+    /** Attribute key storing once-per-combat usage tokens for attached equipment, retainers, and abilities. */
+    String COMBAT_USED_ACTIONS = "combatUsedActions";
+    /** Attribute key storing once-per-round usage tokens cleared at the end of each combat round. */
+    String COMBAT_ROUND_USED_ACTIONS = "combatRoundUsedActions";
+    /** Attribute key storing weapon entity UUIDs already used to strike during the current combat round. */
+    String USED_WEAPONS_ROUND = "usedWeaponsRound";
+    /** Attribute key storing serialized pending combat damage packets awaiting prevention and mending. */
+    String PENDING_DAMAGE_PACKETS = "pendingDamagePackets";
+    /** Attribute key for the minion UUID that most recently used a maneuver in the current round. */
+    String LAST_MANEUVER_MINION = "lastManeuverMinion";
+    /** Attribute key for the minion UUID that most recently used a press in the current round. */
+    String LAST_PRESS_MINION = "lastPressMinion";
+    /** Attribute key for the {@link net.vekn.vtes.enums.CombatStep} to resume after damage resolution finishes. */
+    String RETURN_COMBAT_STEP = "returnCombatStep";
+    /** Attribute key storing the serialized declared strike of the acting minion for the current strike pass. */
+    String ACTING_DECLARED_STRIKE = "actingDeclaredStrike";
+    /** Attribute key storing the serialized declared strike of the defending minion for the current strike pass. */
+    String DEFENDING_DECLARED_STRIKE = "defendingDeclaredStrike";
+    /** Attribute key for the card UUID scheduling a chained combat after the current combat ends. */
+    String CHAINED_COMBAT_CARD = "chainedCombatCard";
+    /** Attribute key for the static combat effect definition identifier on an attached combat effect entity. */
+    String COMBAT_EFFECT_DEFINITION_ID = "combatEffectDefinitionId";
+    /** Attribute key for the {@code CombatEffectDuration} lifetime of a combat effect. */
+    String COMBAT_DURATION = "combatDuration";
+    /** Attribute key for remaining activations on a limited-use combat effect ({@code -1} when unlimited). */
+    String USES_REMAINING = "usesRemaining";
 }

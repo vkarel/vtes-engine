@@ -378,6 +378,52 @@ public class GameView extends View {
     }
 
     /**
+     * Returns the optional UUID of the currently active {@link CombatView}.
+     *
+     * @return optional current combat UUID
+     */
+    public Optional<UUID> currentCombatId() {
+        return optionalId(Attributes.CURRENT_COMBAT);
+    }
+
+    /**
+     * Resolves and returns the currently active {@link CombatView}, safely returning empty
+     * if absent or if the underlying entity has already been removed.
+     *
+     * @return optional current combat view
+     */
+    public Optional<CombatView> currentCombat() {
+        return currentCombatId().flatMap(combatId -> game().views()
+                .filter(v -> combatId.equals(v.id()))
+                .filter(CombatView.class::isInstance)
+                .map(CombatView.class::cast)
+                .findFirst());
+    }
+
+    /**
+     * Sets {@link Attributes#CURRENT_COMBAT} to the specified active combat UUID.
+     *
+     * @param combatId combat entity UUID, must not be null
+     * @throws EngineInvalidArgumentException if {@code combatId} is null
+     */
+    public void setCurrentCombat(UUID combatId) {
+        TraceContext.of(this, "setCurrentCombat")
+                .argument("combatId", combatId)
+                .requireNonNull(combatId, "CombatId is null");
+        set(Attributes.CURRENT_COMBAT, combatId);
+    }
+
+    /**
+     * Clears the current ongoing combat reference on this game view.
+     */
+    public void clearCurrentCombat() {
+        optionalId(Attributes.CURRENT_COMBAT).ifPresent(combatId -> {
+            getEntity().set(Attributes.CURRENT_COMBAT, null);
+            markDirty();
+        });
+    }
+
+    /**
      * Returns the optional UUID of the Methuselah who currently controls The Edge.
      *
      * @return optional Edge holder player UUID
@@ -737,7 +783,9 @@ public class GameView extends View {
                         && view.type() != EntityType.GAME_ACTION
                         && view.type() != EntityType.ACTION
                         && view.type() != EntityType.ACTION_EFFECT
-                        && view.type() != EntityType.REFERENDUM)
+                        && view.type() != EntityType.REFERENDUM
+                        && view.type() != EntityType.COMBAT
+                        && view.type() != EntityType.COMBAT_EFFECT)
                 .filter(view -> Optional.of(oustedPlayerId).equals(view.optionalId(Attributes.CONTROLLER)))
                 .toList();
         for (View controlled : controlledViews) {
@@ -763,6 +811,7 @@ public class GameView extends View {
             clearEdge();
         }
         currentReferendum().ifPresent(ref -> ref.handlePlayerOusted(oustedPlayerId));
+        currentCombat().ifPresent(combat -> combat.handlePlayerOusted(oustedPlayerId));
         currentAction().ifPresent(action -> action.handlePlayerOusted(oustedPlayerId));
 
         if (predatorId.equals(preyId)) {

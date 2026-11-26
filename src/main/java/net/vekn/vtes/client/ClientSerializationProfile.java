@@ -48,6 +48,7 @@ public final class ClientSerializationProfile {
                 .gameAttribute(Attributes.PHASE)
                 .gameAttribute(Attributes.GAME_WINDOW)
                 .gameAttribute(Attributes.PRIORITY_PLAYER)
+                .gameAttribute(Attributes.CURRENT_COMBAT)
                 .playerAttribute(Attributes.PLAYER_NAME)
                 .playerAttribute(Attributes.POOL)
                 .playerAttribute(Attributes.PREDATOR)

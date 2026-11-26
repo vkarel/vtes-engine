@@ -24,6 +24,7 @@ import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.events.CheckGameStateEvent;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
@@ -39,6 +40,7 @@ import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
@@ -711,6 +713,7 @@ class ActionEndToEndTest {
         f.game().input().receive(f.aliceExtId(), DeclareBlocked.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
         drainQueue(f.game());
+        finishCombatNoDamage(f.game());
 
         assertThat(f.bob().pool()).isEqualTo(10); // bleed was blocked -> no pool burned
         assertThat(f.game().view().currentAction()).isEmpty();
@@ -1047,9 +1050,29 @@ class ActionEndToEndTest {
         f.game().input().receive(f.aliceExtId(), DeclareBlocked.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
         drainQueue(f.game());
+        finishCombatNoDamage(f.game());
 
         assertThat(f.bob().pool()).isEqualTo(10);
         assertThat(f.game().view().currentAction()).isEmpty();
+    }
+
+    private static void finishCombatNoDamage(Game game) {
+        CombatView combat = game.view().currentCombat().orElseThrow();
+        for (int s = 0; s < 3; s++) {
+            for (int p = 0; p < 2; p++) {
+                game.queue().push(Events.passCombatImpulse(combat.impulsePlayerId().orElseThrow()));
+                drainQueue(game);
+            }
+        }
+        game.queue().push(Events.chooseStrike(
+                combat.actingPlayerId(), StrikeKind.COMBAT_ENDS, null, null, null, false, false));
+        game.queue().push(Events.chooseStrike(
+                combat.defendingPlayerId(), StrikeKind.HAND_STRIKE, null, null, null, false, false));
+        drainQueue(game);
+        for (int p = 0; p < 2; p++) {
+            game.queue().push(Events.passCombatImpulse(combat.impulsePlayerId().orElseThrow()));
+            drainQueue(game);
+        }
     }
 
     @Test

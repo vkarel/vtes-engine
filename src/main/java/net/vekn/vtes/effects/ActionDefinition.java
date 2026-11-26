@@ -1,5 +1,6 @@
 package net.vekn.vtes.effects;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -139,6 +140,16 @@ public interface ActionDefinition {
     }
 
     /**
+     * Returns combat carryover specifications promoted when this action initiates combat (either
+     * via being blocked or via enter-combat resolution).
+     *
+     * @return unmodifiable list of combat carryover specifications
+     */
+    default List<CombatCarryoverSpec> combatCarryovers() {
+        return List.of();
+    }
+
+    /**
      * Creates a new empty {@link Builder} for constructing an {@link ActionDefinition}.
      *
      * @return a new builder
@@ -170,6 +181,7 @@ public interface ActionDefinition {
         private String referendumDefinitionId;
         private BiPredicate<Game, ActionView> directedPredicate;
         private BiConsumer<Game, ActionView> resolver;
+        private final List<CombatCarryoverSpec> combatCarryovers = new ArrayList<>();
 
         private Builder() {
         }
@@ -253,6 +265,27 @@ public interface ActionDefinition {
          */
         public Builder diablerie() {
             return actionKind(ActionKind.DIABLERIE);
+        }
+
+        /**
+         * Configures this action as a directed {@link ActionKind#ENTER_COMBAT} action.
+         *
+         * @return this builder
+         */
+        public Builder enterCombat() {
+            return actionKind(ActionKind.ENTER_COMBAT).directed(true);
+        }
+
+        /**
+         * Registers a combat carryover specification promoted into the resulting combat.
+         *
+         * @param carryover combat carryover specification, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code carryover} is null
+         */
+        public Builder combatCarryover(CombatCarryoverSpec carryover) {
+            this.combatCarryovers.add(Objects.requireNonNull(carryover, "CombatCarryoverSpec is null"));
+            return this;
         }
 
         /**
@@ -389,6 +422,7 @@ public interface ActionDefinition {
             final String refDefId = this.referendumDefinitionId;
             final BiPredicate<Game, ActionView> directed = this.directedPredicate;
             final BiConsumer<Game, ActionView> actionResolver = this.resolver;
+            final List<CombatCarryoverSpec> carryovers = List.copyOf(this.combatCarryovers);
 
             return new ActionDefinition() {
                 @Override
@@ -419,6 +453,11 @@ public interface ActionDefinition {
                 @Override
                 public Optional<String> referendumDefinitionId() {
                     return Optional.ofNullable(refDefId);
+                }
+
+                @Override
+                public List<CombatCarryoverSpec> combatCarryovers() {
+                    return carryovers;
                 }
 
                 @Override

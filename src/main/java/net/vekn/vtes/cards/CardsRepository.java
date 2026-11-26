@@ -6,6 +6,7 @@ import java.util.NoSuchElementException;
 
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.ReferendumDefinition;
 
@@ -57,6 +58,13 @@ public class CardsRepository implements Cards {
     public List<ReferendumDefinition> referendumDefinitions() {
         return cards.values().stream()
                 .flatMap(card -> card.definedReferendumDefinitions().stream())
+                .toList();
+    }
+
+    @Override
+    public List<CombatEffectDefinition> combatEffectDefinitions() {
+        return cards.values().stream()
+                .flatMap(card -> card.definedCombatEffectDefinitions().stream())
                 .toList();
     }
 }

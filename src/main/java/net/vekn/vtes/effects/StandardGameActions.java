@@ -35,6 +35,7 @@ import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.ReferendumView;
@@ -1449,6 +1450,53 @@ public final class StandardGameActions {
     public static ReferendumDefinitions referendumDefinitions(Cards cards) {
         Objects.requireNonNull(cards, "Cards is null");
         return new ReferendumDefinitionsRepository(cards.referendumDefinitions());
+    }
+
+    /**
+     * Creates a {@link CombatEffectDefinitions} registry populated with all combat effect
+     * definitions declared on {@link StandardCards}.
+     *
+     * @return the initialized standard combat effect definitions repository
+     */
+    public static CombatEffectDefinitions combatEffectDefinitions() {
+        return combatEffectDefinitions(StandardCards.create());
+    }
+
+    /**
+     * Creates a {@link CombatEffectDefinitions} registry populated with all combat effect
+     * definitions declared by the cards in {@code cards}.
+     *
+     * @param cards card repository whose card-level combat effect definitions are included, must not be null
+     * @return the initialized combat effect definitions repository
+     */
+    public static CombatEffectDefinitions combatEffectDefinitions(Cards cards) {
+        Objects.requireNonNull(cards, "Cards is null");
+        return new CombatEffectDefinitionsRepository(cards.combatEffectDefinitions());
+    }
+
+    /**
+     * Resolves a successful enter-combat minion action (such as Bum's Rush) by validating its
+     * target minion in {@link Region#READY} and opening a {@link CombatView} with the parent action
+     * suspended in {@link ActionState#IN_COMBAT}.
+     *
+     * @param game   the current game instance, must not be null
+     * @param action the resolved enter-combat action view, must not be null
+     */
+    public static void resolveEnterCombatAction(Game game, ActionView action) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(action, "ActionView is null");
+        TraceContext context = TraceContext.of(game, "StandardGameActions.resolveEnterCombatAction")
+                .argument("action", action)
+                .enter();
+        UUID targetMinionId = action.optionalId(Attributes.TARGET_MINION)
+                .or(() -> action.optionalId(Attributes.TARGET))
+                .orElseThrow(() -> context.invalidArgument("Enter-combat action requires target minion").build());
+        View targetMinion = game.getView(targetMinionId);
+        context.require(() -> targetMinion.type() == EntityType.MINION
+                        && targetMinion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY,
+                "Target minion for enter-combat action must be in READY region");
+        CombatView.createFromAction(game, action, targetMinionId, false);
+        context.leave();
     }
 
     /**

@@ -24,11 +24,14 @@ import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatEffectView;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.PlayerView;
@@ -416,6 +419,126 @@ public class GameEventHandler {
     }
 
     /**
+     * Handles unified asynchronous minion region transitions (moving a minion to {@link Region#TORPOR},
+     * {@link Region#INCAPACITATED}, {@link Region#ASH_HEAP}, {@link Region#REMOVED}, or {@link Region#READY})
+     * with cause attribution. Burning to {@link Region#ASH_HEAP} or {@link Region#REMOVED} schedules
+     * attached equipment and retainers to burn asynchronously ahead of subsequent game-state checks
+     * and resets transient in-play attributes, whereas {@link Region#TORPOR} and
+     * {@link Region#INCAPACITATED} relocate and lock the minion while preserving attachments.
+     *
+     * @param game  the game instance, must not be null
+     * @param event the change minion region event, must not be null
+     * @throws NullPointerException if {@code game} or {@code event} is null
+     */
+    public void handleChangeMinionRegion(Game game, ChangeMinionRegionEvent event) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(event, "Event is null");
+        TraceContext context = TraceContext.of(game, "handleChangeMinionRegion")
+                .argument("event", event)
+                .enter();
+
+        View minionView = game.views()
+                .filter(v -> event.minionId().equals(v.id()))
+                .findFirst()
+                .orElse(null);
+        if (minionView == null) {
+            context.leave();
+            return;
+        }
+        Region currentRegion = minionView.optionalEnum(Attributes.REGION, Region.class, null);
+        Region targetRegion = event.targetRegion();
+        if (currentRegion == targetRegion
+                || currentRegion == Region.ASH_HEAP
+                || currentRegion == Region.REMOVED) {
+            context.leave();
+            return;
+        }
+
+        UUID ownerId = minionView.optionalId(Attributes.OWNER).orElse(null);
+        UUID previousControllerId = minionView.optionalId(Attributes.CONTROLLER).orElse(null);
+        PlayerView ownerPlayer = resolvePlayerView(game, ownerId);
+        PlayerView previousController = resolvePlayerView(game, previousControllerId);
+
+        if (targetRegion == Region.ASH_HEAP || targetRegion == Region.REMOVED) {
+            List<View> attachedLeafFirst = new ArrayList<>();
+            collectAttachedLeafFirst(minionView, attachedLeafFirst);
+            for (int i = attachedLeafFirst.size() - 1; i >= 0; i--) {
+                View attached = attachedLeafFirst.get(i);
+                Region attachedRegion = attached.optionalEnum(Attributes.REGION, Region.class, null);
+                if (attachedRegion == Region.ASH_HEAP || attachedRegion == Region.REMOVED) {
+                    continue;
+                }
+                boolean alreadyQueued = game.queue().stream()
+                        .anyMatch(queued -> queued instanceof BurnPermanentEvent burnEvent
+                                && burnEvent.permanentId().equals(attached.id()));
+                if (!alreadyQueued) {
+                    Region attachedTarget = resolveAttachedBurnRegion(game, attached, targetRegion);
+                    game.queue().pushFirst(Events.burnPermanent(attached.id(), attachedTarget));
+                }
+            }
+
+            for (View stale : List.copyOf(minionView.attachedViews())) {
+                minionView.detachView(stale);
+            }
+            minionView.attachedTo().ifPresent(host -> host.detachView(minionView));
+            minionView.revokeProvidedGameActions();
+
+            if (minionView.optionalBoolean(Attributes.LOCKED, false)) {
+                minionView.set(Attributes.LOCKED, false);
+            }
+            if (minionView.optionalInteger(Attributes.BLOOD, 0) != 0) {
+                minionView.set(Attributes.BLOOD, 0);
+            }
+            if (minionView.optionalInteger(Attributes.LIFE).filter(life -> life != 0).isPresent()) {
+                minionView.set(Attributes.LIFE, 0);
+            }
+            if (ownerId != null && !ownerId.equals(previousControllerId)) {
+                minionView.set(Attributes.CONTROLLER, ownerId);
+            }
+
+            minionView.moveTo(targetRegion);
+            reconcileAffectedPlayers(ownerPlayer, previousController);
+            enqueueCheckGameState(game);
+            context.leave();
+            return;
+        }
+
+        minionView.moveTo(targetRegion);
+        if (targetRegion == Region.TORPOR || targetRegion == Region.INCAPACITATED) {
+            minionView.set(Attributes.LOCKED, true);
+        }
+        reconcileAffectedPlayers(ownerPlayer, previousController);
+        context.leave();
+    }
+
+    private static void collectAttachedLeafFirst(View host, List<View> collected) {
+        for (View attached : List.copyOf(host.attachedViews())) {
+            collectAttachedLeafFirst(attached, collected);
+            collected.add(attached);
+        }
+    }
+
+    private static Region resolveAttachedBurnRegion(Game game, View attached, Region hostTargetRegion) {
+        if (hostTargetRegion != Region.REMOVED) {
+            return Region.ASH_HEAP;
+        }
+        boolean controlledByOusted = attached.optionalId(Attributes.CONTROLLER)
+                .map(id -> resolvePlayerView(game, id))
+                .map(PlayerView::isOusted)
+                .orElse(false);
+        return controlledByOusted ? Region.REMOVED : Region.ASH_HEAP;
+    }
+
+    private static void reconcileAffectedPlayers(PlayerView ownerPlayer, PlayerView controllerPlayer) {
+        if (ownerPlayer != null) {
+            ownerPlayer.reconcile();
+        }
+        if (controllerPlayer != null && (ownerPlayer == null || !controllerPlayer.id().equals(ownerPlayer.id()))) {
+            controllerPlayer.reconcile();
+        }
+    }
+
+    /**
      * Handles initializing a game by shuffling libraries and crypts, setting
      * starting pool,
      * initial hand size, victory points, master actions, drawing initial
@@ -562,16 +685,14 @@ public class GameEventHandler {
     /**
      * Handles resolving an active minion action that has transitioned into
      * {@link ActionState#RESOLVING}: executes the action's own resolver (on
-     * {@link ActionOutcome#SUCCESSFUL} only), runs matching deferred resolution
-     * effects from
-     * attached {@link ActionEffectView}s in {@link Attributes#INDEX} order, logs
-     * combat
-     * transition on {@link ActionOutcome#BLOCKED}, moves played cards still in
-     * {@link Region#AS_IS_PLAYED} to {@link Region#ASH_HEAP} (leaving
-     * {@link Region#IN_PLAY}
+     * {@link ActionOutcome#SUCCESSFUL} only, suspending in {@link ActionState#IN_COMBAT}
+     * if enter-combat opens combat), opens combat via {@link CombatView#createFromAction}
+     * and suspends in {@link ActionState#IN_COMBAT} on {@link ActionOutcome#BLOCKED},
+     * runs matching deferred resolution effects from attached {@link ActionEffectView}s in
+     * {@link Attributes#INDEX} order for non-combat resolution, moves played cards still in
+     * {@link Region#AS_IS_PLAYED} to {@link Region#ASH_HEAP} (leaving {@link Region#IN_PLAY}
      * cards intact), removes action and effect entities safely, clears
-     * {@link Attributes#CURRENT_ACTION}, and restores
-     * {@link GameWindow#MINION_PHASE_ACTION}
+     * {@link Attributes#CURRENT_ACTION}, and restores {@link GameWindow#MINION_PHASE_ACTION}
      * when the current window is {@link GameWindow#ACTION_DECLARATION} or
      * {@link GameWindow#REACTION_WINDOW}. Idempotent if the action is absent or not
      * resolving.
@@ -614,6 +735,20 @@ public class GameEventHandler {
 
         if (outcome == ActionOutcome.SUCCESSFUL) {
             action.definition().resolve(game, action);
+            if (action.state() == ActionState.IN_COMBAT) {
+                context.leave();
+                return;
+            }
+        }
+
+        if (outcome == ActionOutcome.BLOCKED && blockingMinionId != null) {
+            context.info("Action blocked; combat begins between "
+                    + actingMinionId
+                    + " and "
+                    + blockingMinionId);
+            CombatView.createFromAction(game, action, blockingMinionId, true);
+            context.leave();
+            return;
         }
 
         for (ActionEffectView effectView : effects) {
@@ -622,13 +757,6 @@ public class GameEventHandler {
                     resolutionEffect.effect().accept(game, action, effectView);
                 }
             }
-        }
-
-        if (outcome == ActionOutcome.BLOCKED) {
-            context.info("Action blocked; combat begins between "
-                    + actingMinionId
-                    + " and "
-                    + blockingMinionId);
         }
 
         for (UUID sourceId : playedCardIds) {
@@ -806,6 +934,236 @@ public class GameEventHandler {
         context.leave();
     }
 
+    /**
+     * Handles passing combat impulse in the currently active combat encounter.
+     *
+     * @param game  the game instance, must not be null
+     * @param event the pass combat impulse event, must not be null
+     * @throws NullPointerException if {@code game} or {@code event} is null
+     */
+    public void handlePassCombatImpulse(Game game, PassCombatImpulseEvent event) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(event, "Event is null");
+        TraceContext context = TraceContext.of(game, "handlePassCombatImpulse")
+                .argument("event", event)
+                .enter();
+        CombatView combat = requireActiveCombat(game, "handlePassCombatImpulse");
+        combat.passImpulse(event.playerId());
+        context.leave();
+    }
+
+    /**
+     * Handles declaring a maneuver grant in the currently active combat encounter.
+     *
+     * @param game  the game instance, must not be null
+     * @param event the declare maneuver event, must not be null
+     * @throws NullPointerException if {@code game} or {@code event} is null
+     */
+    public void handleDeclareManeuver(Game game, DeclareManeuverEvent event) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(event, "Event is null");
+        TraceContext context = TraceContext.of(game, "handleDeclareManeuver")
+                .argument("event", event)
+                .enter();
+        CombatView combat = requireActiveCombat(game, "handleDeclareManeuver");
+        combat.declareManeuver(event.playerId(), event.sourceId(), event.grantId(), event.targetRange());
+        context.leave();
+    }
+
+    /**
+     * Handles declaring a combat strike in the currently active combat encounter.
+     *
+     * @param game  the game instance, must not be null
+     * @param event the choose strike event, must not be null
+     * @throws NullPointerException if {@code game} or {@code event} is null
+     */
+    public void handleChooseStrike(Game game, ChooseStrikeEvent event) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(event, "Event is null");
+        TraceContext context = TraceContext.of(game, "handleChooseStrike")
+                .argument("event", event)
+                .enter();
+        CombatView combat = requireActiveCombat(game, "handleChooseStrike");
+        combat.chooseStrike(
+                event.playerId(),
+                event.kind(),
+                event.weaponCardId(),
+                event.sourceCardId(),
+                event.strikeDefinitionId(),
+                event.firstStrike(),
+                event.continueActionAfterCombat());
+        context.leave();
+    }
+
+    /**
+     * Handles applying a damage prevention grant in the currently active combat encounter.
+     *
+     * @param game  the game instance, must not be null
+     * @param event the prevent damage event, must not be null
+     * @throws NullPointerException if {@code game} or {@code event} is null
+     */
+    public void handlePreventDamage(Game game, PreventDamageEvent event) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(event, "Event is null");
+        TraceContext context = TraceContext.of(game, "handlePreventDamage")
+                .argument("event", event)
+                .enter();
+        CombatView combat = requireActiveCombat(game, "handlePreventDamage");
+        combat.preventDamage(event.playerId(), event.sourceId(), event.grantId(), event.packetId(), event.amount());
+        context.leave();
+    }
+
+    /**
+     * Handles declaring a press grant in the currently active combat encounter.
+     *
+     * @param game  the game instance, must not be null
+     * @param event the declare press event, must not be null
+     * @throws NullPointerException if {@code game} or {@code event} is null
+     */
+    public void handleDeclarePress(Game game, DeclarePressEvent event) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(event, "Event is null");
+        TraceContext context = TraceContext.of(game, "handleDeclarePress")
+                .argument("event", event)
+                .enter();
+        CombatView combat = requireActiveCombat(game, "handleDeclarePress");
+        combat.declarePress(event.playerId(), event.sourceId(), event.grantId(), event.direction());
+        context.leave();
+    }
+
+    /**
+     * Handles {@link ResumeActionAfterCombatEvent} at the end of combat: removes attached
+     * {@link CombatEffectView}s and {@link CombatView}, clears {@link Attributes#CURRENT_COMBAT},
+     * and either resumes the suspended {@link ActionState#IN_COMBAT} parent {@link ActionView}
+     * in {@link ActionState#BLOCKS_DECLINED} (when {@code continueActionAfterCombat} is set and the
+     * acting minion remains ready and uncontested) or completes standard post-action finalization
+     * and card cleanup.
+     *
+     * @param game  the game instance, must not be null
+     * @param event the resume-after-combat event, must not be null
+     * @throws NullPointerException if {@code game} or {@code event} is null
+     */
+    public void handleResumeActionAfterCombat(Game game, ResumeActionAfterCombatEvent event) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(event, "Event is null");
+        TraceContext context = TraceContext.of(game, "handleResumeActionAfterCombat")
+                .argument("event", event)
+                .enter();
+        Optional<CombatView> optionalCombat = game.views()
+                .filter(v -> event.combatId().equals(v.id()))
+                .filter(CombatView.class::isInstance)
+                .map(CombatView.class::cast)
+                .findFirst();
+        if (optionalCombat.isEmpty()) {
+            context.leave();
+            return;
+        }
+        CombatView combat = optionalCombat.get();
+        boolean continueAction = combat.continueActionAfterCombat();
+        UUID actingMinionId = combat.actingMinionId();
+        UUID parentActionId = event.actionId() != null
+                ? event.actionId()
+                : combat.parentActionId().orElse(null);
+
+        for (CombatEffectView effectView : List.copyOf(combat.attachedEffects())) {
+            if (game.views().anyMatch(v -> effectView.id().equals(v.id()))) {
+                game.removeEntity(effectView.id());
+            }
+        }
+        if (game.views().anyMatch(v -> combat.id().equals(v.id()))) {
+            game.removeEntity(combat.id());
+        }
+        GameView gameView = game.view();
+        if (Optional.of(combat.id()).equals(gameView.currentCombatId())) {
+            gameView.clearCurrentCombat();
+        }
+
+        Optional<ActionView> optionalAction = parentActionId == null
+                ? Optional.empty()
+                : game.views()
+                        .filter(v -> parentActionId.equals(v.id()))
+                        .filter(ActionView.class::isInstance)
+                        .map(ActionView.class::cast)
+                        .filter(a -> a.state() == ActionState.IN_COMBAT)
+                        .findFirst();
+
+        if (optionalAction.isEmpty()) {
+            if (gameView.currentWindow().isCombatWindow()) {
+                gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
+            }
+            enqueueCheckGameState(game);
+            context.leave();
+            return;
+        }
+
+        ActionView action = optionalAction.get();
+        Optional<View> actingMinion = game.views().filter(v -> actingMinionId.equals(v.id())).findFirst();
+        boolean actingReadyAndUncontested = actingMinion
+                .map(m -> m.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !m.isContested())
+                .orElse(false);
+
+        if (continueAction && actingReadyAndUncontested) {
+            action.set(Attributes.BLOCKING_MINION, (UUID) null);
+            action.set(Attributes.ACTION_OUTCOME, (String) null);
+            action.set(Attributes.CONSECUTIVE_PASSES, 0);
+            action.set(Attributes.ACTION_STEP, ActionState.BLOCKS_DECLINED);
+            action.set(Attributes.IMPULSE_PLAYER, action.actingPlayerId());
+            gameView.setWindow(GameWindow.REACTION_WINDOW);
+            context.leave();
+            return;
+        }
+
+        ActionOutcome outcome = action.outcome().orElse(ActionOutcome.FAILED);
+        List<ActionEffectView> effects = List.copyOf(action.attachedEffects());
+        List<UUID> playedCardIds = new ArrayList<>();
+        action.sourceCardId().ifPresent(playedCardIds::add);
+        for (ActionEffectView effectView : effects) {
+            effectView.optionalId(Attributes.SOURCE_CARD).ifPresent(playedCardIds::add);
+        }
+
+        for (ActionEffectView effectView : effects) {
+            for (ActionResolutionEffect resolutionEffect : effectView.definition().resolutionEffects()) {
+                if (resolutionEffect.timing().matches(outcome)) {
+                    resolutionEffect.effect().accept(game, action, effectView);
+                }
+            }
+        }
+
+        for (UUID sourceId : playedCardIds) {
+            game.views()
+                    .filter(v -> sourceId.equals(v.id()))
+                    .findFirst()
+                    .ifPresent(card -> movePlayedCardToAshHeap(game, card));
+        }
+
+        for (ActionEffectView effectView : effects) {
+            UUID effectId = effectView.id();
+            if (game.views().anyMatch(v -> effectId.equals(v.id()))) {
+                game.removeEntity(effectId);
+            }
+        }
+        if (game.views().anyMatch(v -> action.id().equals(v.id()))) {
+            action.set(Attributes.ACTION_STEP, ActionState.RESOLVED);
+            game.removeEntity(action.id());
+        }
+        if (Optional.of(action.id()).equals(gameView.currentActionId())) {
+            gameView.clearCurrentAction();
+        }
+        GameWindow currentWindow = gameView.currentWindow();
+        if (currentWindow.isCombatWindow()
+                || currentWindow == GameWindow.ACTION_DECLARATION
+                || currentWindow == GameWindow.REACTION_WINDOW
+                || currentWindow == GameWindow.REFERENDUM_TERMS
+                || currentWindow == GameWindow.REFERENDUM_PRE_POLLING
+                || currentWindow == GameWindow.REFERENDUM_POLLING
+                || currentWindow == GameWindow.REFERENDUM_POST) {
+            gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
+        }
+        enqueueCheckGameState(game);
+        context.leave();
+    }
+
     private static ActionView requireActiveAction(Game game, String operation) {
         TraceContext context = TraceContext.of(game, operation);
         return game.view().currentAction()
@@ -816,6 +1174,12 @@ public class GameEventHandler {
         TraceContext context = TraceContext.of(game, operation);
         return game.view().currentReferendum()
                 .orElseThrow(() -> context.noSuchElement("No active referendum in game").build());
+    }
+
+    private static CombatView requireActiveCombat(Game game, String operation) {
+        TraceContext context = TraceContext.of(game, operation);
+        return game.view().currentCombat()
+                .orElseThrow(() -> context.noSuchElement("No active combat in game").build());
     }
 
     /**

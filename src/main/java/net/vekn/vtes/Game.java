@@ -28,6 +28,7 @@ import net.vekn.vtes.decks.Deck;
 import net.vekn.vtes.decks.DeckValidator;
 import net.vekn.vtes.effects.ActionDefinitions;
 import net.vekn.vtes.effects.ActionEffectDefinitions;
+import net.vekn.vtes.effects.CombatEffectDefinitions;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.ReferendumDefinitions;
 import net.vekn.vtes.enums.EntityType;
@@ -219,6 +220,15 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      */
     public ReferendumDefinitions referendumDefinitions() {
         return environment.referendumDefinitions();
+    }
+
+    /**
+     * Returns the attached combat effect definitions repository for this game.
+     *
+     * @return the combat effect definitions repository
+     */
+    public CombatEffectDefinitions combatEffectDefinitions() {
+        return environment.combatEffectDefinitions();
     }
 
     /**

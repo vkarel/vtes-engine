@@ -2,8 +2,12 @@ package net.vekn.vtes.events;
 
 import java.util.UUID;
 
+import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.RegionChangeCause;
+import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.VoteSide;
 
 /**
@@ -231,5 +235,114 @@ public class Events {
      */
     public static PassReferendumImpulseEvent passReferendumImpulse(UUID playerId) {
         return new PassReferendumImpulseEvent(playerId);
+    }
+
+    /**
+     * Creates a new event to activate a combat maneuver grant during range determination.
+     *
+     * @param playerId    the Methuselah declaring the maneuver, must not be null
+     * @param sourceId    the UUID of the combat effect or equipped source providing the grant, must not be null
+     * @param grantId     the maneuver grant identifier on {@code sourceId}, must not be blank
+     * @param targetRange the desired resulting {@link CombatRange}, must not be null
+     * @return a new {@link DeclareManeuverEvent}
+     */
+    public static DeclareManeuverEvent declareManeuver(
+            UUID playerId, UUID sourceId, String grantId, CombatRange targetRange) {
+        return new DeclareManeuverEvent(playerId, sourceId, grantId, targetRange);
+    }
+
+    /**
+     * Creates a new event to declare a combat strike during {@code CHOOSE_STRIKES}.
+     *
+     * @param playerId                  the Methuselah declaring the strike, must not be null
+     * @param kind                      strike classification, must not be null
+     * @param weaponCardId              equipped weapon entity UUID (required for {@link StrikeKind#WEAPON_STRIKE})
+     * @param sourceCardId              optional backing combat card or effect entity UUID
+     * @param strikeDefinitionId        optional static strike or combat effect definition identifier
+     * @param firstStrike               {@code true} for First Strike timing
+     * @param continueActionAfterCombat {@code true} if Combat Ends resumes suspended parent action unblocked
+     * @return a new {@link ChooseStrikeEvent}
+     */
+    public static ChooseStrikeEvent chooseStrike(
+            UUID playerId,
+            StrikeKind kind,
+            UUID weaponCardId,
+            UUID sourceCardId,
+            String strikeDefinitionId,
+            boolean firstStrike,
+            boolean continueActionAfterCombat) {
+        return new ChooseStrikeEvent(
+                playerId,
+                kind,
+                weaponCardId,
+                sourceCardId,
+                strikeDefinitionId,
+                firstStrike,
+                continueActionAfterCombat);
+    }
+
+    /**
+     * Creates a new event to apply a damage prevention grant during damage resolution.
+     *
+     * @param playerId Methuselah applying prevention, must not be null
+     * @param sourceId UUID of the combat effect or backing source providing prevention, must not be null
+     * @param grantId  identifier of the damage prevention spec on {@code sourceId}, must not be blank
+     * @param packetId non-negative target damage packet ID
+     * @param amount   positive damage points to prevent
+     * @return a new {@link PreventDamageEvent}
+     */
+    public static PreventDamageEvent preventDamage(
+            UUID playerId, UUID sourceId, String grantId, int packetId, int amount) {
+        return new PreventDamageEvent(playerId, sourceId, grantId, packetId, amount);
+    }
+
+    /**
+     * Creates a new event to activate a combat press grant during the press step.
+     *
+     * @param playerId  the Methuselah declaring the press, must not be null
+     * @param sourceId  the UUID of the combat effect or equipped source providing the grant, must not be null
+     * @param grantId   the press grant identifier on {@code sourceId}, must not be blank
+     * @param direction the concrete press direction ({@link PressDirection#CONTINUE} or {@link PressDirection#END}),
+     *                  must not be null
+     * @return a new {@link DeclarePressEvent}
+     */
+    public static DeclarePressEvent declarePress(
+            UUID playerId, UUID sourceId, String grantId, PressDirection direction) {
+        return new DeclarePressEvent(playerId, sourceId, grantId, direction);
+    }
+
+    /**
+     * Creates a new event for {@code playerId} to pass combat impulse in the current combat step.
+     *
+     * @param playerId the Methuselah passing combat impulse, must not be null
+     * @return a new {@link PassCombatImpulseEvent}
+     */
+    public static PassCombatImpulseEvent passCombatImpulse(UUID playerId) {
+        return new PassCombatImpulseEvent(playerId);
+    }
+
+    /**
+     * Creates a new unified minion-region transition event carrying target region and cause attribution.
+     *
+     * @param minionId     UUID of the minion changing region, must not be null
+     * @param targetRegion destination region, must not be null
+     * @param cause        cause attribution for leaving the prior region, must not be null
+     * @return a new {@link ChangeMinionRegionEvent}
+     */
+    public static ChangeMinionRegionEvent changeMinionRegion(
+            UUID minionId, Region targetRegion, RegionChangeCause cause) {
+        return new ChangeMinionRegionEvent(minionId, targetRegion, cause);
+    }
+
+    /**
+     * Creates a new internal event scheduled at end of combat to tear down {@code combatId}
+     * and either resume the suspended parent action unblocked or finalize it normally.
+     *
+     * @param combatId UUID of the closing combat entity, must not be null
+     * @param actionId optional UUID of the suspended parent minion action entity, or {@code null}
+     * @return a new {@link ResumeActionAfterCombatEvent}
+     */
+    public static ResumeActionAfterCombatEvent resumeActionAfterCombat(UUID combatId, UUID actionId) {
+        return new ResumeActionAfterCombatEvent(combatId, actionId);
     }
 }

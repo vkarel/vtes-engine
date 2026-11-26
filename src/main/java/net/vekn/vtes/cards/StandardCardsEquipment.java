@@ -1,11 +1,20 @@
 package net.vekn.vtes.cards;
 
 import java.util.Map;
+import java.util.Set;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.StrikeDefinition;
+import net.vekn.vtes.effects.WeaponDefinition;
+import net.vekn.vtes.enums.CombatGrantUsage;
+import net.vekn.vtes.enums.CombatRange;
+import net.vekn.vtes.enums.CombatRangeDirection;
+import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
 
@@ -37,8 +46,25 @@ final class StandardCardsEquipment {
                 .name(".44 Magnum")
                 .type("Equipment")
                 .poolCost(2)
+                .weapon(WeaponDefinition.builder(
+                                StrikeDefinition.fixedDamage(
+                                        "100001:strike",
+                                        StrikeKind.WEAPON_STRIKE,
+                                        2,
+                                        DamageType.NORMAL,
+                                        Set.of(CombatRange.CLOSE, CombatRange.LONG),
+                                        false))
+                        .weaponType(WeaponDefinition.WeaponType.RANGED)
+                        .maneuverGrant(ManeuverGrant.builder("100001:maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 2, 0, null)))
                         .assignable(isMinion())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
 

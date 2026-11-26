@@ -56,6 +56,16 @@ public enum EntityType {
     REFERENDUM,
 
     /**
+     * Ongoing combat encounter entity between two minions.
+     */
+    COMBAT,
+
+    /**
+     * Applied combat effect or action-to-combat carryover attached to an active combat.
+     */
+    COMBAT_EFFECT,
+
+    /**
      * Execution trace context entity used for formatted diagnostics.
      */
     CONTEXT

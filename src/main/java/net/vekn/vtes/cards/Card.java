@@ -1,13 +1,16 @@
 package net.vekn.vtes.cards;
 
 import java.util.List;
+import java.util.Optional;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.CrossTableBlockPredicate;
 import net.vekn.vtes.effects.ReferendumDefinition;
+import net.vekn.vtes.effects.WeaponDefinition;
 import net.vekn.vtes.model.AttributeEffectProvider;
 import net.vekn.vtes.model.AttributeProvider;
 import net.vekn.vtes.model.GameActionProvider;
@@ -165,6 +168,24 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     default List<ReferendumDefinition> definedReferendumDefinitions() {
         return List.of();
+    }
+
+    /**
+     * Returns any inline {@link CombatEffectDefinition} instances declared directly by this card.
+     *
+     * @return unmodifiable list of card-defined combat effect definitions
+     */
+    default List<CombatEffectDefinition> definedCombatEffectDefinitions() {
+        return List.of();
+    }
+
+    /**
+     * Returns the optional {@link WeaponDefinition} attached to this equipment/weapon card.
+     *
+     * @return optional weapon definition
+     */
+    default Optional<WeaponDefinition> weaponDefinition() {
+        return Optional.empty();
     }
 
     /**

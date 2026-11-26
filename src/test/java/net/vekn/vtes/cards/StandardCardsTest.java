@@ -20,6 +20,7 @@ import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.MinionView;
 import net.vekn.vtes.views.PlayerView;
@@ -309,7 +310,19 @@ class StandardCardsTest {
         GameActionDefinition acrobaticsSup = cardActionDefs.byId("100020_2");
         assertThat(acrobatics.isAssignable(game, caineMinion)).isTrue();
         assertThat(acrobaticsSup.isAssignable(game, caineMinion)).isTrue(); // Aríete has CEL
+        assertThat(acrobatics.isUsable(game, caineMinion)).isFalse(); // no active combat yet
+
+        CombatView tempCombat = CombatView.builder(game)
+                .actingMinionId(caineMinion.id())
+                .defendingMinionId(ministryMinion.id())
+                .build();
+        gameView.setCurrentCombat(tempCombat.id());
+        gameView.setWindow(GameWindow.COMBAT_BEFORE_RANGE);
         assertThat(acrobatics.isUsable(game, caineMinion)).isTrue();
+        assertThat(acrobatics.isUsable(game, princeMinion)).isFalse(); // not in active combat
+        gameView.clearCurrentCombat();
+        game.removeEntity(tempCombat.id());
+        gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
 
         // Combo & Choice Inferior/Superior Combat
         assertThat(cards.byId("102385").definedGameActions()).hasSize(2); // Meia Lua: [cel][pot], [CEL][POT]

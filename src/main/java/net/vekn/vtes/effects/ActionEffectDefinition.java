@@ -75,6 +75,15 @@ public interface ActionEffectDefinition {
     }
 
     /**
+     * Returns combat carryover specifications promoted when the host action initiates combat.
+     *
+     * @return unmodifiable list of combat carryover specifications
+     */
+    default List<CombatCarryoverSpec> combatCarryovers() {
+        return List.of();
+    }
+
+    /**
      * Returns {@code true} if attaching this reaction requires declaring its subject minion as the
      * blocking minion on the active action.
      *
@@ -198,6 +207,7 @@ public interface ActionEffectDefinition {
         private final List<BlockRestrictionPredicate> blockRestrictions = new ArrayList<>();
         private final List<ActionResolutionEffect> resolutionEffects = new ArrayList<>();
         private final List<ReferendumEffectConsumer> referendumResolvedEffects = new ArrayList<>();
+        private final List<CombatCarryoverSpec> combatCarryovers = new ArrayList<>();
         private boolean requiresBlockDeclaration;
         private boolean limitedBleed;
         private boolean wakesSubject;
@@ -535,6 +545,19 @@ public interface ActionEffectDefinition {
         }
 
         /**
+         * Registers a combat carryover specification promoted into any matching combat resulting
+         * from the host action.
+         *
+         * @param carryover combat carryover specification, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code carryover} is null
+         */
+        public Builder combatCarryover(CombatCarryoverSpec carryover) {
+            this.combatCarryovers.add(Objects.requireNonNull(carryover, "CombatCarryoverSpec is null"));
+            return this;
+        }
+
+        /**
          * Builds and returns a new immutable {@link ActionEffectDefinition} instance.
          *
          * @return the constructed action effect definition
@@ -552,6 +575,7 @@ public interface ActionEffectDefinition {
             final List<BlockRestrictionPredicate> blockRules = List.copyOf(this.blockRestrictions);
             final List<ActionResolutionEffect> resEffects = List.copyOf(this.resolutionEffects);
             final List<ReferendumEffectConsumer> refResolvedEffects = List.copyOf(this.referendumResolvedEffects);
+            final List<CombatCarryoverSpec> carryovers = List.copyOf(this.combatCarryovers);
             final boolean forceBlock = this.requiresBlockDeclaration;
             final boolean isLimitedBleedMod = this.limitedBleed;
             final boolean isWakingSubject = this.wakesSubject;
@@ -587,6 +611,11 @@ public interface ActionEffectDefinition {
                 @Override
                 public List<ReferendumEffectConsumer> referendumResolvedEffects() {
                     return refResolvedEffects;
+                }
+
+                @Override
+                public List<CombatCarryoverSpec> combatCarryovers() {
+                    return carryovers;
                 }
 
                 @Override

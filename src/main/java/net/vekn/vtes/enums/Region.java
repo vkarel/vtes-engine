@@ -20,6 +20,11 @@ public enum Region {
     TORPOR,
 
     /**
+     * Incapacitated region for Imbued minions reduced to zero life.
+     */
+    INCAPACITATED,
+
+    /**
      * A player's private hand of library cards.
      */
     HAND,

@@ -42,6 +42,38 @@ import net.vekn.vtes.views.View;
  */
 public final class ClientStateSerializer {
     private static final ClientStateSerializer DEFAULT_INSTANCE = builder().build();
+    private static final Set<String> COMBAT_PROJECTED_ATTRIBUTES = new LinkedHashSet<>(List.of(
+            Attributes.ACTING_MINION,
+            Attributes.DEFENDING_MINION,
+            Attributes.ACTING_PLAYER,
+            Attributes.DEFENDING_PLAYER,
+            Attributes.COMBAT_ROUND,
+            Attributes.COMBAT_STEP,
+            Attributes.COMBAT_RANGE,
+            Attributes.IMPULSE_PLAYER,
+            Attributes.PRESS_CONTINUES,
+            Attributes.COMBAT_ENDED_BY_STRIKE,
+            Attributes.ACTING_DECLARED_STRIKE,
+            Attributes.DEFENDING_DECLARED_STRIKE,
+            Attributes.PENDING_DAMAGE_PACKETS,
+            Attributes.PENDING_REGION_CHANGES,
+            Attributes.LAST_MANEUVER_MINION,
+            Attributes.LAST_PRESS_MINION,
+            Attributes.ACTING_ADDITIONAL_STRIKES,
+            Attributes.DEFENDING_ADDITIONAL_STRIKES,
+            Attributes.CONTINUE_ACTION_AFTER_COMBAT,
+            Attributes.ACTION));
+    private static final Set<String> COMBAT_EFFECT_PROJECTED_ATTRIBUTES = new LinkedHashSet<>(List.of(
+            Attributes.ATTACHED_TO,
+            Attributes.COMBAT_EFFECT_DEFINITION_ID,
+            Attributes.COMBAT_DURATION,
+            Attributes.INDEX,
+            Attributes.USES_REMAINING,
+            Attributes.SUBJECT,
+            Attributes.SOURCE_CARD,
+            Attributes.EFFECT_LEVEL,
+            Attributes.TARGET_MINION,
+            Attributes.AMOUNT));
 
     private final ClientSerializationProfile profile;
     private final ObjectMapper objectMapper;
@@ -177,7 +209,8 @@ public final class ClientStateSerializer {
         PlayerView viewerPlayer = resolveViewerPlayer(viewsById, viewerPlayerId);
         boolean viewerCanAct = viewerPlayer != null && !viewerPlayer.isOusted();
         boolean hasOngoingAction = game.view().currentAction().isPresent()
-                || game.view().currentReferendum().isPresent();
+                || game.view().currentReferendum().isPresent()
+                || game.view().currentCombat().isPresent();
 
         if (mode == ClientSerializationMode.ALL) {
             ClientGame clientGame = projectGame(game.view());
@@ -328,18 +361,22 @@ public final class ClientStateSerializer {
             if (dirtyView != null) {
                 if (dirtyView.type() == EntityType.PLAYER) {
                     affected.add(dirtyView.id());
-                } else if (!isNonProjectedInternalType(dirtyView.type())) {
+                } else if (!isNonProjectedInternalType(dirtyView.type()) && !isActionRelatedType(dirtyView.type())) {
                     dirtyView.optionalId(Attributes.CONTROLLER).ifPresent(affected::add);
                 }
             }
         }
         for (Game.DirtyOrigin origin : game.dirtyOrigins().values()) {
-            if (origin.controllerId() != null && !isNonProjectedInternalType(origin.type())) {
+            if (origin.controllerId() != null
+                    && !isNonProjectedInternalType(origin.type())
+                    && !isActionRelatedType(origin.type())) {
                 affected.add(origin.controllerId());
             }
         }
         for (Game.DirtyOrigin origin : game.removedOrigins().values()) {
-            if (origin.controllerId() != null && !isNonProjectedInternalType(origin.type())) {
+            if (origin.controllerId() != null
+                    && !isNonProjectedInternalType(origin.type())
+                    && !isActionRelatedType(origin.type())) {
                 affected.add(origin.controllerId());
             }
         }
@@ -509,6 +546,28 @@ public final class ClientStateSerializer {
             boolean viewerCanAct,
             List<CardView> viewerHandCards,
             boolean hasOngoingAction) {
+        if (view.type() == EntityType.COMBAT) {
+            return new ClientEntity(
+                    view.id(),
+                    EntityType.COMBAT,
+                    Region.GAME,
+                    view.optionalId(Attributes.CONTROLLER).orElse(null),
+                    null,
+                    projectPlainAttributes(view, COMBAT_PROJECTED_ATTRIBUTES),
+                    null,
+                    null);
+        }
+        if (view.type() == EntityType.COMBAT_EFFECT) {
+            return new ClientEntity(
+                    view.id(),
+                    EntityType.COMBAT_EFFECT,
+                    Region.GAME,
+                    view.optionalId(Attributes.CONTROLLER).orElse(null),
+                    view.optionalString(Attributes.CARD_ID).orElse(null),
+                    projectPlainAttributes(view, COMBAT_EFFECT_PROJECTED_ATTRIBUTES),
+                    null,
+                    null);
+        }
         Region region = view.region();
         UUID controllerId = view.optionalId(Attributes.CONTROLLER).orElse(null);
         boolean isSelf = viewerPlayerId != null && viewerPlayerId.equals(controllerId);
@@ -533,7 +592,7 @@ public final class ClientStateSerializer {
                     plainAttrs = projectPlainAttributes(view, profile.uncontrolledOtherAttributes());
                 }
             }
-            case READY, TORPOR, IN_PLAY, CONTESTED -> {
+            case READY, TORPOR, INCAPACITATED, IN_PLAY, CONTESTED -> {
                 boolean isMinion = CardRequirements.isMinion().test(game, view);
                 evaluatedAttrs = projectInPlayEvaluatedAttributes(view, isMinion);
                 if (isSelf && viewerCanAct && view.isInPlay() && !view.isContested() && isMinion) {
@@ -695,6 +754,8 @@ public final class ClientStateSerializer {
         return type == EntityType.ACTION
                 || type == EntityType.ACTION_EFFECT
                 || type == EntityType.REFERENDUM
+                || type == EntityType.COMBAT
+                || type == EntityType.COMBAT_EFFECT
                 || type == EntityType.GAME_ACTION;
     }
 
@@ -703,13 +764,19 @@ public final class ClientStateSerializer {
             Region region,
             UUID controllerId,
             UUID viewerPlayerId) {
-        if (type == null || region == null || isNonProjectedInternalType(type)) {
+        if (type == null || isNonProjectedInternalType(type)) {
+            return false;
+        }
+        if (type == EntityType.COMBAT || type == EntityType.COMBAT_EFFECT) {
+            return true;
+        }
+        if (region == null) {
             return false;
         }
         return switch (region) {
             case LIBRARY, CRYPT, AS_IS_PLAYED, GAME -> false;
             case HAND -> viewerPlayerId != null && viewerPlayerId.equals(controllerId);
-            case UNCONTROLLED, ASH_HEAP, REMOVED, READY, TORPOR, IN_PLAY, CONTESTED -> true;
+            case UNCONTROLLED, ASH_HEAP, REMOVED, READY, TORPOR, INCAPACITATED, IN_PLAY, CONTESTED -> true;
         };
     }
 

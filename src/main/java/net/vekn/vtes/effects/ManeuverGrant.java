@@ -1,0 +1,165 @@
+package net.vekn.vtes.effects;
+
+import java.util.Objects;
+
+import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.CombatGrantObligation;
+import net.vekn.vtes.enums.CombatGrantUsage;
+import net.vekn.vtes.enums.CombatRange;
+import net.vekn.vtes.enums.CombatRangeDirection;
+import net.vekn.vtes.views.View;
+
+/**
+ * Declarative specification of a combat maneuver granted by an attached combat effect,
+ * equipped weapon, retainer, or minion card, distinguishing optional vs. mandatory usage.
+ *
+ * @param grantId    identifier distinguishing this maneuver grant on its source, must not be blank
+ * @param obligation {@link CombatGrantObligation#OPTIONAL} or {@link CombatGrantObligation#MANDATORY}, must not be null
+ * @param direction  target range direction ({@code CLOSE}, {@code LONG}, or {@code EITHER}), must not be null
+ * @param usage      usage budget governing reuse across rounds/combats, must not be null
+ * @param usableWhen contextual predicate evaluated dynamically against combat/minion/source
+ */
+public record ManeuverGrant(
+        String grantId,
+        CombatGrantObligation obligation,
+        CombatRangeDirection direction,
+        CombatGrantUsage usage,
+        CombatCondition usableWhen) {
+
+    /**
+     * Compact constructor validating grant fields and defaulting null {@code usableWhen} to {@link CombatCondition#always()}.
+     */
+    public ManeuverGrant {
+        if (grantId == null || grantId.isBlank()) {
+            throw new IllegalArgumentException("grantId must not be blank");
+        }
+        grantId = grantId.trim();
+        Objects.requireNonNull(obligation, "obligation is null");
+        Objects.requireNonNull(direction, "direction is null");
+        Objects.requireNonNull(usage, "usage is null");
+        usableWhen = usableWhen != null ? usableWhen : CombatCondition.always();
+    }
+
+    /**
+     * Returns {@code true} if this maneuver grant is mandatory and blocks passing impulse when applicable.
+     *
+     * @return {@code true} when {@code obligation == CombatGrantObligation.MANDATORY}
+     */
+    public boolean isMandatory() {
+        return obligation == CombatGrantObligation.MANDATORY;
+    }
+
+    /**
+     * Returns {@code true} if this maneuver can change combat range from {@code currentRange}.
+     *
+     * @param currentRange current round range, must not be null
+     * @return {@code true} if applicable
+     */
+    public boolean appliesTo(CombatRange currentRange) {
+        return direction.appliesTo(currentRange);
+    }
+
+    /**
+     * Evaluates the contextual usability condition for this maneuver grant.
+     *
+     * @param game   the current game instance
+     * @param combat the ongoing combat view
+     * @param minion the combatant minion
+     * @param source the backing source view (card, weapon, or combat effect)
+     * @return {@code true} if usable in the current context
+     */
+    public boolean isUsable(Game game, View combat, View minion, View source) {
+        return usableWhen.test(game, combat, minion, source);
+    }
+
+    /**
+     * Creates a new fluent builder initialized with {@code grantId}.
+     *
+     * @param grantId maneuver grant identifier, must not be blank
+     * @return a new builder
+     */
+    public static Builder builder(String grantId) {
+        return new Builder(grantId);
+    }
+
+    /**
+     * Fluent builder for {@link ManeuverGrant}.
+     */
+    public static final class Builder {
+        private final String grantId;
+        private CombatGrantObligation obligation = CombatGrantObligation.OPTIONAL;
+        private CombatRangeDirection direction = CombatRangeDirection.EITHER;
+        private CombatGrantUsage usage = CombatGrantUsage.ONCE_PER_COMBAT;
+        private CombatCondition usableWhen = CombatCondition.always();
+
+        private Builder(String grantId) {
+            if (grantId == null || grantId.isBlank()) {
+                throw new IllegalArgumentException("grantId must not be blank");
+            }
+            this.grantId = grantId.trim();
+        }
+
+        /**
+         * Sets optional vs. mandatory obligation.
+         *
+         * @param obligation obligation mode, must not be null
+         * @return this builder
+         */
+        public Builder obligation(CombatGrantObligation obligation) {
+            this.obligation = obligation;
+            return this;
+        }
+
+        /**
+         * Marks this grant as {@link CombatGrantObligation#MANDATORY}.
+         *
+         * @return this builder
+         */
+        public Builder mandatory() {
+            this.obligation = CombatGrantObligation.MANDATORY;
+            return this;
+        }
+
+        /**
+         * Sets the maneuver range direction.
+         *
+         * @param direction range direction, must not be null
+         * @return this builder
+         */
+        public Builder direction(CombatRangeDirection direction) {
+            this.direction = direction;
+            return this;
+        }
+
+        /**
+         * Sets the usage frequency limit.
+         *
+         * @param usage usage budget, must not be null
+         * @return this builder
+         */
+        public Builder usage(CombatGrantUsage usage) {
+            this.usage = usage;
+            return this;
+        }
+
+        /**
+         * Sets the contextual usability predicate.
+         *
+         * @param usableWhen condition predicate, null resets to {@link CombatCondition#always()}
+         * @return this builder
+         */
+        public Builder usableWhen(CombatCondition usableWhen) {
+            this.usableWhen = usableWhen;
+            return this;
+        }
+
+        /**
+         * Builds the immutable {@link ManeuverGrant}.
+         *
+         * @return constructed {@link ManeuverGrant}
+         */
+        public ManeuverGrant build() {
+            return new ManeuverGrant(grantId, obligation, direction, usage, usableWhen);
+        }
+    }
+}

@@ -22,6 +22,11 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
         @JsonSubTypes.Type(value = CastVotes.class, name = "CAST_VOTES"),
         @JsonSubTypes.Type(value = CastBallot.class, name = "CAST_BALLOT"),
         @JsonSubTypes.Type(value = PassReferendumImpulse.class, name = "PASS_REFERENDUM_IMPULSE"),
+        @JsonSubTypes.Type(value = DeclareManeuver.class, name = "DECLARE_MANEUVER"),
+        @JsonSubTypes.Type(value = ChooseStrike.class, name = "CHOOSE_STRIKE"),
+        @JsonSubTypes.Type(value = PreventDamage.class, name = "PREVENT_DAMAGE"),
+        @JsonSubTypes.Type(value = DeclarePress.class, name = "DECLARE_PRESS"),
+        @JsonSubTypes.Type(value = PassCombatImpulse.class, name = "PASS_COMBAT_IMPULSE"),
         @JsonSubTypes.Type(value = GameStateMessage.class, name = "GAME_STATE"),
 })
 public interface GameMessage {

@@ -1,13 +1,20 @@
 package net.vekn.vtes.cards;
 
 import java.util.Map;
+import java.util.UUID;
 import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.CombatEffectDuration;
+import net.vekn.vtes.enums.DamageSourceKind;
+import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.View;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
 
@@ -1009,12 +1016,44 @@ final class StandardCardsAlliesAndRetainers {
                 .type("Retainer")
                 .disciplines("ani")
                 .bloodCost(1)
+                .combatEffect(CombatEffectDefinition.builder("101254:strike")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .onStrikeResolve((game, combat, effect) -> {
+                            View source = effect.sourceCardId()
+                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                    .orElse(null);
+                            if (source == null || !source.isInPlay() || source.isContested()) {
+                                return;
+                            }
+                            effect.subjectId().ifPresent(ownerMinionId -> {
+                                if (!combat.isCombatant(ownerMinionId)) {
+                                    return;
+                                }
+                                combat.addPendingDamagePacket(DamagePacket.builder()
+                                        .packetId(combat.nextDamageSequence())
+                                        .targetMinionId(combat.opposingMinionId(ownerMinionId))
+                                        .sourceKind(DamageSourceKind.RETAINER)
+                                        .sourceEntityId(source.id())
+                                        .sourceCardId("101254")
+                                        .damageType(DamageType.NORMAL)
+                                        .initialAmount(1)
+                                        .build());
+                            });
+                        }))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 1, 0, 1, Attributes.EFFECT_LEVEL_INFERIOR)))
                         .assignable(allOf(isVampire(), hasDiscipline("ani")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 1, 0, 2, Attributes.EFFECT_LEVEL_SUPERIOR)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
 

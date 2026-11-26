@@ -31,6 +31,11 @@ public enum ActionState {
     REFERENDUM,
 
     /**
+     * Action is suspended while combat triggered by a block or an enter-combat action resolves.
+     */
+    IN_COMBAT,
+
+    /**
      * Action outcome has been decided and awaits resolution event execution.
      */
     RESOLVING,

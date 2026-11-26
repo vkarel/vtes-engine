@@ -10,6 +10,8 @@ import net.vekn.vtes.decks.DeckValidator;
 import net.vekn.vtes.decks.StandardDeckValidator;
 import net.vekn.vtes.effects.ActionDefinitions;
 import net.vekn.vtes.effects.ActionEffectDefinitions;
+import net.vekn.vtes.effects.CombatEffectDefinitions;
+import net.vekn.vtes.effects.CombatEffectDefinitionsRepository;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.ReferendumDefinitions;
 import net.vekn.vtes.effects.StandardGameActions;
@@ -28,6 +30,7 @@ public final class Environment {
     private final ActionDefinitions actionDefinitions;
     private final ActionEffectDefinitions actionEffectDefinitions;
     private final ReferendumDefinitions referendumDefinitions;
+    private final CombatEffectDefinitions combatEffectDefinitions;
     private final GameOutput output;
     private final ObjectMapper objectMapper;
     private final DeckValidator deckValidator;
@@ -41,6 +44,7 @@ public final class Environment {
             ActionDefinitions actionDefinitions,
             ActionEffectDefinitions actionEffectDefinitions,
             ReferendumDefinitions referendumDefinitions,
+            CombatEffectDefinitions combatEffectDefinitions,
             GameOutput output,
             ObjectMapper objectMapper,
             DeckValidator deckValidator,
@@ -52,6 +56,8 @@ public final class Environment {
         this.actionDefinitions = Objects.requireNonNull(actionDefinitions, "ActionDefinitions is null");
         this.actionEffectDefinitions = Objects.requireNonNull(actionEffectDefinitions, "ActionEffectDefinitions is null");
         this.referendumDefinitions = Objects.requireNonNull(referendumDefinitions, "ReferendumDefinitions is null");
+        this.combatEffectDefinitions = Objects.requireNonNull(
+                combatEffectDefinitions, "CombatEffectDefinitions is null");
         this.output = Objects.requireNonNull(output, "Output is null");
         this.objectMapper = Objects.requireNonNull(objectMapper, "ObjectMapper is null");
         this.deckValidator = Objects.requireNonNull(deckValidator, "DeckValidator is null");
@@ -123,6 +129,15 @@ public final class Environment {
     }
 
     /**
+     * Returns the repository of attached combat effect definitions.
+     *
+     * @return the combat effect definitions repository
+     */
+    public CombatEffectDefinitions combatEffectDefinitions() {
+        return combatEffectDefinitions;
+    }
+
+    /**
      * Returns the message output channel for outbound game communication.
      *
      * @return the game output channel
@@ -179,6 +194,7 @@ public final class Environment {
         private ActionDefinitions actionDefinitions;
         private ActionEffectDefinitions actionEffectDefinitions;
         private ReferendumDefinitions referendumDefinitions;
+        private CombatEffectDefinitions combatEffectDefinitions;
         private GameOutput output = (playerExternalId, message) -> {
         };
         private ObjectMapper objectMapper = new ObjectMapper();
@@ -267,6 +283,19 @@ public final class Environment {
         }
 
         /**
+         * Sets the attached combat effect definitions repository.
+         *
+         * @param combatEffectDefinitions the combat effect definitions repository, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code combatEffectDefinitions} is null
+         */
+        public Builder combatEffectDefinitions(CombatEffectDefinitions combatEffectDefinitions) {
+            this.combatEffectDefinitions = Objects.requireNonNull(
+                    combatEffectDefinitions, "CombatEffectDefinitions is null");
+            return this;
+        }
+
+        /**
          * Sets the outbound game message channel.
          *
          * @param output the outbound message handler, must not be null
@@ -345,6 +374,9 @@ public final class Environment {
             ReferendumDefinitions resolvedReferendumDefs = referendumDefinitions != null
                     ? referendumDefinitions
                     : StandardGameActions.referendumDefinitions(cardsRepository);
+            CombatEffectDefinitions resolvedCombatEffectDefs = combatEffectDefinitions != null
+                    ? combatEffectDefinitions
+                    : StandardGameActions.combatEffectDefinitions(cardsRepository);
             return new Environment(
                     cardsRepository,
                     views,
@@ -352,6 +384,7 @@ public final class Environment {
                     resolvedActionDefs,
                     resolvedEffectDefs,
                     resolvedReferendumDefs,
+                    resolvedCombatEffectDefs,
                     output,
                     objectMapper,
                     deckValidator,
