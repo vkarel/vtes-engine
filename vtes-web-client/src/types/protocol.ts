@@ -1,0 +1,249 @@
+/**
+ * Serialization mode emitted by {@code vtes-engine}'s {@code ClientStateSerializer}.
+ */
+export type ClientSerializationMode = 'ALL' | 'DIRTY';
+
+export type EntityType =
+  | 'GAME'
+  | 'PLAYER'
+  | 'MINION'
+  | 'CARD'
+  | 'GAME_ACTION'
+  | 'ACTION'
+  | 'ACTION_EFFECT'
+  | 'REFERENDUM'
+  | 'COMBAT'
+  | 'COMBAT_EFFECT'
+  | 'TRACE';
+
+export type Region =
+  | 'LIBRARY'
+  | 'ASH_HEAP'
+  | 'HAND'
+  | 'CRYPT'
+  | 'UNCONTROLLED'
+  | 'READY'
+  | 'TORPOR'
+  | 'REMOVED_FROM_GAME';
+
+export interface ClientValue {
+  value: string;
+  explanations?: string[] | null;
+}
+
+export interface ClientChooseAction {
+  actionId: string;
+  subjectId?: string | null;
+  providerId?: string | null;
+}
+
+export interface ClientGame {
+  id: string;
+  activePlayerId?: string | null;
+  impulsePlayerId?: string | null;
+  attributes: Record<string, string>;
+}
+
+export interface ClientPlayer {
+  id: string;
+  attributes: Record<string, string>;
+  evaluatedAttributes?: Record<string, ClientValue> | null;
+  cryptCount: number;
+  libraryCount: number;
+  handCount: number;
+  possibleGameActions?: ClientChooseAction[] | null;
+}
+
+export interface ClientEntity {
+  id: string;
+  type: EntityType;
+  region: Region;
+  controllerId?: string | null;
+  cardId?: string | null;
+  attributes?: Record<string, string> | null;
+  evaluatedAttributes?: Record<string, ClientValue> | null;
+  usableGameActions?: ClientChooseAction[] | null;
+}
+
+export interface ClientArgumentPrompt {
+  gameActionId: string;
+  gameActionDefinitionId: string;
+  argumentName: string;
+  remainingArgumentNames: string[];
+}
+
+export interface ClientActionPrompt {
+  actionId: string;
+  state: string;
+  canPassImpulse: boolean;
+  canDeclineBlocks: boolean;
+  canCeaseBlock: boolean;
+  canDeclareBlocked: boolean;
+  eligibleBlockerIds: string[];
+}
+
+export interface ClientReferendumPrompt {
+  referendumId: string;
+  state: string;
+  canPassImpulse: boolean;
+  canBurnEdge: boolean;
+  availablePlayerVotes: number;
+  availableMinionVotes: Array<{
+    minionId: string;
+    availableVotes: number;
+  }>;
+  availableBallotMinionIds: string[];
+}
+
+export interface ClientCombatPrompt {
+  combatId: string;
+  step: string;
+  minionId: string;
+  canPassImpulse: boolean;
+  mandatoryManeuverRequired: boolean;
+  mandatoryPressRequired: boolean;
+  maneuverOptions: Array<Record<string, unknown>>;
+  strikeOptions: Array<Record<string, unknown>>;
+  preventionOptions: Array<Record<string, unknown>>;
+  pressOptions: Array<Record<string, unknown>>;
+}
+
+export interface ClientPrompts {
+  argumentPrompt?: ClientArgumentPrompt | null;
+  actionPrompt?: ClientActionPrompt | null;
+  referendumPrompt?: ClientReferendumPrompt | null;
+  combatPrompt?: ClientCombatPrompt | null;
+}
+
+export interface ClientGameUpdate {
+  mode: ClientSerializationMode;
+  game?: ClientGame | null;
+  players?: ClientPlayer[] | null;
+  entities?: ClientEntity[] | null;
+  removedEntityIds?: string[] | null;
+  gameAction?: Record<string, unknown> | null;
+  action?: Record<string, unknown> | null;
+  referendum?: Record<string, unknown> | null;
+  combat?: Record<string, unknown> | null;
+  prompts?: ClientPrompts | null;
+}
+
+export interface GameStateMessage {
+  type: 'GAME_STATE';
+  gameId: string;
+  playerId?: string | null;
+  sequence: number;
+  state: ClientGameUpdate;
+}
+
+export const WsFrameTypes = {
+  SUBSCRIBE_GAME: 'SUBSCRIBE_GAME',
+  UNSUBSCRIBE_GAME: 'UNSUBSCRIBE_GAME',
+  PING: 'PING',
+  PONG: 'PONG',
+  ERROR: 'ERROR',
+} as const;
+
+export interface PongFrame {
+  type: typeof WsFrameTypes.PONG;
+  timestamp: number;
+}
+
+export interface ErrorFrame {
+  type: typeof WsFrameTypes.ERROR;
+  code: string;
+  message: string;
+  gameId?: string | null;
+}
+
+export type ServerWsFrame = GameStateMessage | PongFrame | ErrorFrame;
+
+export interface ChooseGameActionCommand {
+  type: 'CHOOSE_GAME_ACTION';
+  gameId: string;
+  playerId: string;
+  actionId: string;
+  subjectId?: string | null;
+  providerId?: string | null;
+  correlationId?: string;
+}
+
+export interface ProvideGameActionArgumentCommand {
+  type: 'PROVIDE_GAME_ACTION_ARGUMENT';
+  gameId: string;
+  playerId: string;
+  gameActionId?: string | null;
+  argumentName: string;
+  value: string;
+  correlationId?: string;
+}
+
+export interface PassImpulseCommand {
+  type: 'PASS_ACTION_IMPULSE' | 'PASS_REFERENDUM_IMPULSE' | 'PASS_COMBAT_IMPULSE';
+  gameId: string;
+  playerId: string;
+  correlationId?: string;
+}
+
+export type OutboundGameplayCommand =
+  | ChooseGameActionCommand
+  | ProvideGameActionArgumentCommand
+  | PassImpulseCommand
+  | (Record<string, unknown> & {
+      type: string;
+      gameId: string;
+      playerId?: string;
+      correlationId?: string;
+    });
+
+export interface SubscribeGameFrame {
+  type: typeof WsFrameTypes.SUBSCRIBE_GAME;
+  gameId: string;
+  asSpectator?: boolean;
+  correlationId?: string;
+}
+
+export interface UnsubscribeGameFrame {
+  type: typeof WsFrameTypes.UNSUBSCRIBE_GAME;
+  gameId: string;
+  correlationId?: string;
+}
+
+export interface PingFrame {
+  type: typeof WsFrameTypes.PING;
+  timestamp: number;
+  correlationId?: string;
+}
+
+export type ClientWsFrame =
+  | SubscribeGameFrame
+  | UnsubscribeGameFrame
+  | PingFrame
+  | OutboundGameplayCommand;
+
+/**
+ * Raw card shape returned by {@code https://static.krcg.org/data/vtes.json}.
+ */
+export interface RawKrcgCard {
+  id: number | string;
+  name: string;
+  url?: string;
+  types?: string[];
+  clans?: string[];
+  capacity?: number;
+  card_text?: string;
+  disciplines?: string[];
+  group?: string;
+}
+
+export interface KrcgCard {
+  id: string;
+  name: string;
+  url: string;
+  types: string[];
+  clans?: string[];
+  capacity?: number;
+  cardText?: string;
+  disciplines?: string[];
+  group?: string;
+}

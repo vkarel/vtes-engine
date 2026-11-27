@@ -4,6 +4,7 @@
 #   - 1x vtes-registry   (host port 8081 -> container 8080): player/game directory, least-loaded placement, epoch fencing
 #   - 2x vtes-backend    (host ports 8082, 8083 -> container 8080): exercises placement, split-brain fencing & lazy reconstitution
 #   - 2x vtes-frontend   (host ports 8080, 8084 -> container 8080): exercises cross-frontend routing & duplicate-socket superseding
+#   - 1x vtes-web-client (host port 5173 -> container 80): React/Redux/PixiJS web UI + nginx /ws proxy to vtes-frontend-1
 #   - vtes-game-store    named volume shared across backend instances for snapshot reconstitution tests
 #
 # Build & startup modes (run from repository root):
@@ -17,18 +18,21 @@
 #   - JVM mode (fast dev / debugging):
 #       mvn package -DskipTests
 #       VTES_DOCKERFILE=src/main/docker/Dockerfile.jvm docker compose -f docker/docker-compose.yml up --build
-#   - Observability stack (optional Grafana OTLP traces/logs + Prometheus metrics on http://localhost:3000):
+#   - Observability stack (Grafana on http://localhost:3000, Prometheus UI on http://localhost:9090/targets;
+#     docker/prometheus.yaml scrapes /q/metrics across all 5 service nodes):
 #       VTES_OTEL_TRACES_EXPORTER=otlp docker compose -f docker/docker-compose.yml --profile observability up --build
 #
 # Module implementation readiness:
 #   - vtes-registry  : Implemented (REST + scheduler + native/JVM Dockerfiles + OTel/Micrometer)
 #   - vtes-backend   : Implemented (REST + File/InMemory GameStore + native/JVM Dockerfiles + OTel/Micrometer)
 #   - vtes-frontend  : Implemented (Vert.x /ws + REST + native/JVM Dockerfiles + OTel/Micrometer)
+#   - vtes-web-client: Implemented (React/Redux/PixiJS UI + nginx SPA & /ws proxy)
 
 x-backend-env: &backend-env
   QUARKUS_HTTP_PORT: "8080"
   QUARKUS_LOG_LEVEL: "${VTES_LOG_LEVEL:-INFO}"
   QUARKUS_OTEL_TRACES_EXPORTER: "${VTES_OTEL_TRACES_EXPORTER:-none}"
+  QUARKUS_OTEL_LOGS_EXPORTER: "${VTES_OTEL_LOGS_EXPORTER:-none}"
   QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: "${VTES_OTEL_ENDPOINT:-http://otel-lgtm:4317}"
   VTES_BACKEND_REGISTRY_URL: http://vtes-registry:8080
   VTES_BACKEND_LEASE_TTL_MS: "${VTES_BACKEND_LEASE_TTL_MS:-30000}"
@@ -60,6 +64,7 @@ x-frontend-env: &frontend-env
   QUARKUS_HTTP_PORT: "8080"
   QUARKUS_LOG_LEVEL: "${VTES_LOG_LEVEL:-INFO}"
   QUARKUS_OTEL_TRACES_EXPORTER: "${VTES_OTEL_TRACES_EXPORTER:-none}"
+  QUARKUS_OTEL_LOGS_EXPORTER: "${VTES_OTEL_LOGS_EXPORTER:-none}"
   QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: "${VTES_OTEL_ENDPOINT:-http://otel-lgtm:4317}"
   VTES_FRONTEND_REGISTRY_URL: http://vtes-registry:8080
   VTES_FRONTEND_HEARTBEAT_INTERVAL_MS: "${VTES_FRONTEND_HEARTBEAT_INTERVAL_MS:-10000}"
@@ -98,7 +103,9 @@ services:
       QUARKUS_HTTP_PORT: "8080"
       QUARKUS_LOG_LEVEL: "${VTES_LOG_LEVEL:-INFO}"
       QUARKUS_OTEL_TRACES_EXPORTER: "${VTES_OTEL_TRACES_EXPORTER:-none}"
+      QUARKUS_OTEL_LOGS_EXPORTER: "${VTES_OTEL_LOGS_EXPORTER:-none}"
       QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: "${VTES_OTEL_ENDPOINT:-http://otel-lgtm:4317}"
+      QUARKUS_OTEL_RESOURCE_ATTRIBUTES: service.instance.id=registry-1
       VTES_REGISTRY_DEFAULT_GAME_LEASE_TTL_MS: "${VTES_REGISTRY_GAME_LEASE_TTL_MS:-30000}"
       VTES_REGISTRY_DEFAULT_PLAYER_TTL_MS: "${VTES_REGISTRY_PLAYER_TTL_MS:-60000}"
       VTES_REGISTRY_SWEEP_INTERVAL_MS: "${VTES_REGISTRY_SWEEP_INTERVAL_MS:-5000}"
@@ -119,6 +126,7 @@ services:
       - "8082:8080"
     environment:
       <<: *backend-env
+      QUARKUS_OTEL_RESOURCE_ATTRIBUTES: service.instance.id=backend-1
       VTES_BACKEND_INSTANCE_ID: backend-1
       VTES_BACKEND_PUBLIC_URL: http://vtes-backend-1:8080
 
@@ -129,6 +137,7 @@ services:
       - "8083:8080"
     environment:
       <<: *backend-env
+      QUARKUS_OTEL_RESOURCE_ATTRIBUTES: service.instance.id=backend-2
       VTES_BACKEND_INSTANCE_ID: backend-2
       VTES_BACKEND_PUBLIC_URL: http://vtes-backend-2:8080
 
@@ -139,6 +148,7 @@ services:
       - "8080:8080"
     environment:
       <<: *frontend-env
+      QUARKUS_OTEL_RESOURCE_ATTRIBUTES: service.instance.id=frontend-1
       VTES_FRONTEND_INSTANCE_ID: frontend-1
       VTES_FRONTEND_PUBLIC_URL: http://vtes-frontend-1:8080
 
@@ -149,8 +159,34 @@ services:
       - "8084:8080"
     environment:
       <<: *frontend-env
+      QUARKUS_OTEL_RESOURCE_ATTRIBUTES: service.instance.id=frontend-2
       VTES_FRONTEND_INSTANCE_ID: frontend-2
       VTES_FRONTEND_PUBLIC_URL: http://vtes-frontend-2:8080
+
+  vtes-web-client:
+    build:
+      context: ../vtes-web-client
+      dockerfile: Dockerfile
+      args:
+        VITE_WS_URL: /ws
+        VITE_KRCG_DATA_URL: https://static.krcg.org/data/vtes.json
+    container_name: vtes-web-client
+    ports:
+      - "5173:80"
+    depends_on:
+      vtes-frontend-1:
+        condition: service_healthy
+      vtes-frontend-2:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:80/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - vtes-net
 
   otel-lgtm:
     image: grafana/otel-lgtm:latest
@@ -161,6 +197,9 @@ services:
       - "3000:3000"
       - "4317:4317"
       - "4318:4318"
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
     networks:
       - vtes-net
 

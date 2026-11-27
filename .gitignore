@@ -37,3 +37,7 @@ replay_pid*
 # OS
 .DS_Store
 Thumbs.db
+
+# Node / Web Client
+node_modules/
+dist/

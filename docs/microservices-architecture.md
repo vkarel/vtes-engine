@@ -307,7 +307,7 @@ The [docker/docker-compose.yml](../docker/docker-compose.yml) file defines a mul
 | `vtes-backend-2` | `8080` | `8083` | `VTES_BACKEND_INSTANCE_ID=backend-2`, `VTES_BACKEND_PUBLIC_URL=http://vtes-backend-2:8080`, `VTES_BACKEND_REGISTRY_URL=http://vtes-registry:8080`, `VTES_BACKEND_STORE_TYPE=file`, `VTES_BACKEND_STORE_DIR=/var/lib/vtes/games` |
 | `vtes-frontend-1` | `8080` | `8080` | `VTES_FRONTEND_INSTANCE_ID=frontend-1`, `VTES_FRONTEND_PUBLIC_URL=http://vtes-frontend-1:8080`, `VTES_FRONTEND_REGISTRY_URL=http://vtes-registry:8080` |
 | `vtes-frontend-2` | `8080` | `8084` | `VTES_FRONTEND_INSTANCE_ID=frontend-2`, `VTES_FRONTEND_PUBLIC_URL=http://vtes-frontend-2:8080`, `VTES_FRONTEND_REGISTRY_URL=http://vtes-registry:8080` |
-| `otel-lgtm` *(optional)* | `3000`, `4317`, `4318` | `3000`, `4317`, `4318` | Grafana OTLP traces/logs/metrics UI (`--profile observability`) |
+| `otel-lgtm` *(optional)* | `3000`, `4317`, `4318`, `9090` | `3000`, `4317`, `4318`, `9090` | Grafana OTLP traces/logs UI (`--profile observability`) + Prometheus UI/scraper ([prometheus.yaml](../docker/prometheus.yaml)) |
 
 Startup modes controlled by `VTES_DOCKERFILE` (run from repository root):
 
@@ -320,7 +320,7 @@ docker compose -f docker/docker-compose.yml up --build
 mvn package -DskipTests
 VTES_DOCKERFILE=src/main/docker/Dockerfile.jvm docker compose -f docker/docker-compose.yml up --build
 
-# Native + Grafana OTLP observability
+# Native + Grafana OTLP observability & Prometheus scraping
 VTES_OTEL_TRACES_EXPORTER=otlp docker compose -f docker/docker-compose.yml --profile observability up --build
 ```
 
@@ -328,7 +328,7 @@ VTES_OTEL_TRACES_EXPORTER=otlp docker compose -f docker/docker-compose.yml --pro
 
 - **Trace & Correlation Propagation**: Each service installs a JAX-RS correlation filter ([FrontendCorrelationFilter](../vtes-frontend/src/main/java/net/vekn/vtes/frontend/FrontendCorrelationFilter.java), [RegistryCorrelationFilter](../vtes-registry/src/main/java/net/vekn/vtes/registry/RegistryCorrelationFilter.java), [BackendCorrelationFilter](../vtes-backend/src/main/java/net/vekn/vtes/backend/BackendCorrelationFilter.java)) and propagates `X-Correlation-Id` ([TraceHeaders](../vtes-protocol/src/main/java/net/vekn/vtes/protocol/TraceHeaders.java)) plus W3C `traceparent` / `tracestate` across outbound HTTP calls.
 - **WebSocket Frame Spans**: `FrontendSessionManager` starts an OpenTelemetry `ws.frame` server span per inbound client frame, binding `correlationId`, `traceId`, `spanId`, `gameId`, and `playerId` into SLF4J MDC.
-- **Prometheus Scrape Endpoints**: All three services expose `/q/metrics` with active-instance/session/game gauges, claim/message/frame counters, and forwarding/processing timers.
+- **Prometheus Scrape Endpoints**: All three services expose `/q/metrics` with active-instance/session/game gauges, claim/message/frame counters, and forwarding/processing timers. In Compose observability mode, [prometheus.yaml](../docker/prometheus.yaml) is mounted into `otel-lgtm` at `/otel-lgtm/prometheus.yaml` to scrape `/q/metrics` across all five service containers (`vtes-registry:8080`, `vtes-backend-1:8080`, `vtes-backend-2:8080`, `vtes-frontend-1:8080`, `vtes-frontend-2:8080`).
 
 ---
 

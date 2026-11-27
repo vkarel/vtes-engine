@@ -1,0 +1,26 @@
+import { configureStore } from '@reduxjs/toolkit';
+import { useDispatch, useSelector } from 'react-redux';
+
+import cardsReducer from './cardsSlice';
+import gameReducer from './gameSlice';
+import { createWsMiddleware, type WebSocketFactory } from './wsMiddleware';
+
+export function createAppStore(wsFactory?: WebSocketFactory) {
+  return configureStore({
+    reducer: {
+      cards: cardsReducer,
+      game: gameReducer,
+    },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(createWsMiddleware(wsFactory)),
+  });
+}
+
+export const store = createAppStore();
+
+export type AppStore = ReturnType<typeof createAppStore>;
+export type RootState = ReturnType<AppStore['getState']>;
+export type AppDispatch = AppStore['dispatch'];
+
+export const useAppDispatch = useDispatch.withTypes<AppDispatch>();
+export const useAppSelector = useSelector.withTypes<RootState>();

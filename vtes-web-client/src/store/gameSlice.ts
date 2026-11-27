@@ -1,0 +1,240 @@
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+
+import type {
+  ClientEntity,
+  ClientGame,
+  ClientPlayer,
+  ClientPrompts,
+  ErrorFrame,
+  GameStateMessage,
+} from '../types/protocol';
+
+export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected';
+
+export interface GameUiState {
+  connectionStatus: ConnectionStatus;
+  wsUrl: string | null;
+  playerExternalId: string | null;
+  subscribedGameId: string | null;
+  asSpectator: boolean;
+  viewerPlayerId: string | null;
+  isSpectator: boolean;
+  lastSequence: number | null;
+  needsResync: boolean;
+  game: ClientGame | null;
+  playerOrder: string[];
+  playersById: Record<string, ClientPlayer>;
+  entitiesById: Record<string, ClientEntity>;
+  gameAction: Record<string, unknown> | null;
+  action: Record<string, unknown> | null;
+  referendum: Record<string, unknown> | null;
+  combat: Record<string, unknown> | null;
+  prompts: ClientPrompts | null;
+  selectedEntityId: string | null;
+  lastError: ErrorFrame | null;
+  eventLog: string[];
+}
+
+const initialState: GameUiState = {
+  connectionStatus: 'disconnected',
+  wsUrl: null,
+  playerExternalId: null,
+  subscribedGameId: null,
+  asSpectator: false,
+  viewerPlayerId: null,
+  isSpectator: false,
+  lastSequence: null,
+  needsResync: false,
+  game: null,
+  playerOrder: [],
+  playersById: {},
+  entitiesById: {},
+  gameAction: null,
+  action: null,
+  referendum: null,
+  combat: null,
+  prompts: null,
+  selectedEntityId: null,
+  lastError: null,
+  eventLog: [],
+};
+
+const MAX_LOG_ENTRIES = 50;
+
+function appendLog(state: GameUiState, line: string): void {
+  state.eventLog.push(line);
+  if (state.eventLog.length > MAX_LOG_ENTRIES) {
+    state.eventLog.splice(0, state.eventLog.length - MAX_LOG_ENTRIES);
+  }
+}
+
+const gameSlice = createSlice({
+  name: 'game',
+  initialState,
+  reducers: {
+    wsConnecting: (
+      state,
+      action: PayloadAction<{
+        wsUrl: string;
+        playerExternalId: string;
+        gameId?: string;
+        asSpectator?: boolean;
+      }>,
+    ) => {
+      state.connectionStatus = 'connecting';
+      state.wsUrl = action.payload.wsUrl;
+      state.playerExternalId = action.payload.playerExternalId;
+      state.subscribedGameId = action.payload.gameId ?? state.subscribedGameId;
+      state.asSpectator = Boolean(action.payload.asSpectator);
+      state.lastError = null;
+      appendLog(state, `Connecting WebSocket as ${action.payload.playerExternalId}`);
+    },
+    wsConnected: (state) => {
+      state.connectionStatus = 'connected';
+      state.lastError = null;
+      appendLog(state, 'WebSocket connected');
+    },
+    wsDisconnected: (state, action: PayloadAction<{ reason?: string } | undefined>) => {
+      state.connectionStatus = 'disconnected';
+      appendLog(state, `WebSocket disconnected${action.payload?.reason ? `: ${action.payload.reason}` : ''}`);
+    },
+    wsSubscriptionRequested: (
+      state,
+      action: PayloadAction<{ gameId: string; asSpectator?: boolean }>,
+    ) => {
+      state.subscribedGameId = action.payload.gameId;
+      state.asSpectator = Boolean(action.payload.asSpectator);
+      state.needsResync = false;
+      appendLog(state, `Subscribed to game ${action.payload.gameId}`);
+    },
+    wsErrorReceived: (state, action: PayloadAction<ErrorFrame>) => {
+      state.lastError = action.payload;
+      appendLog(state, `[ERROR ${action.payload.code}] ${action.payload.message}`);
+    },
+    applyGameState: (state, action: PayloadAction<GameStateMessage>) => {
+      const msg = action.payload;
+      const update = msg.state;
+
+      state.subscribedGameId = msg.gameId;
+      state.viewerPlayerId = msg.playerId ?? null;
+      state.isSpectator = msg.playerId == null;
+
+      if (update.mode === 'ALL') {
+        state.lastSequence = msg.sequence;
+        state.needsResync = false;
+        state.game = update.game ?? state.game;
+
+        const playersById: Record<string, ClientPlayer> = {};
+        const playerOrder: string[] = [];
+        for (const p of update.players ?? []) {
+          playersById[p.id] = p;
+          playerOrder.push(p.id);
+        }
+        state.playerOrder = playerOrder;
+        state.playersById = playersById;
+
+        const entitiesById: Record<string, ClientEntity> = {};
+        for (const entity of update.entities ?? []) {
+          entitiesById[entity.id] = entity;
+        }
+        state.entitiesById = entitiesById;
+
+        if (state.selectedEntityId && !entitiesById[state.selectedEntityId]) {
+          state.selectedEntityId = null;
+        }
+
+        state.gameAction = update.gameAction ?? null;
+        state.action = update.action ?? null;
+        state.referendum = update.referendum ?? null;
+        state.combat = update.combat ?? null;
+        state.prompts = update.prompts ?? null;
+
+        appendLog(state, `Applied FULL snapshot seq=${msg.sequence} (${Object.keys(entitiesById).length} entities)`);
+        return;
+      }
+
+      // DIRTY incremental update handling
+      if (state.lastSequence !== null && msg.sequence <= state.lastSequence) {
+        return;
+      }
+      if (state.lastSequence !== null && msg.sequence > state.lastSequence + 1) {
+        state.needsResync = true;
+        appendLog(
+          state,
+          `Detected sequence gap (last=${state.lastSequence}, received=${msg.sequence}); resync requested`,
+        );
+      }
+      state.lastSequence = msg.sequence;
+
+      if (update.game !== undefined && update.game !== null) {
+        state.game = update.game;
+      }
+
+      if (update.players) {
+        for (const p of update.players) {
+          if (!state.playersById[p.id]) {
+            state.playerOrder.push(p.id);
+          }
+          state.playersById[p.id] = p;
+        }
+      }
+
+      if (update.entities) {
+        for (const entity of update.entities) {
+          state.entitiesById[entity.id] = entity;
+        }
+      }
+
+      if (update.removedEntityIds) {
+        for (const removedId of update.removedEntityIds) {
+          delete state.entitiesById[removedId];
+          if (state.selectedEntityId === removedId) {
+            state.selectedEntityId = null;
+          }
+        }
+      }
+
+      if (update.gameAction !== undefined) {
+        state.gameAction = update.gameAction;
+      }
+      if (update.action !== undefined) {
+        state.action = update.action;
+      }
+      if (update.referendum !== undefined) {
+        state.referendum = update.referendum;
+      }
+      if (update.combat !== undefined) {
+        state.combat = update.combat;
+      }
+      if (update.prompts !== undefined) {
+        state.prompts = update.prompts;
+      }
+
+      appendLog(
+        state,
+        `Applied DIRTY delta seq=${msg.sequence} (+${update.entities?.length ?? 0}/-${update.removedEntityIds?.length ?? 0})`,
+      );
+    },
+    selectEntity: (state, action: PayloadAction<string | null>) => {
+      state.selectedEntityId = action.payload;
+    },
+    clearError: (state) => {
+      state.lastError = null;
+    },
+    resetGameState: () => initialState,
+  },
+});
+
+export const {
+  wsConnecting,
+  wsConnected,
+  wsDisconnected,
+  wsSubscriptionRequested,
+  wsErrorReceived,
+  applyGameState,
+  selectEntity,
+  clearError,
+  resetGameState,
+} = gameSlice.actions;
+
+export default gameSlice.reducer;
