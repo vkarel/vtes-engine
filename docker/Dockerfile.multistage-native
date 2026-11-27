@@ -1,0 +1,36 @@
+FROM ghcr.io/graalvm/native-image-community:24 AS builder
+
+ARG SERVICE_MODULE=vtes-registry
+
+RUN microdnf install -y maven findutils \
+    && microdnf clean all
+
+WORKDIR /build
+
+COPY pom.xml .
+COPY vtes-engine/pom.xml vtes-engine/pom.xml
+COPY vtes-protocol/pom.xml vtes-protocol/pom.xml
+COPY vtes-registry/pom.xml vtes-registry/pom.xml
+COPY vtes-backend/pom.xml vtes-backend/pom.xml
+COPY vtes-frontend/pom.xml vtes-frontend/pom.xml
+
+COPY vtes-engine/src vtes-engine/src
+COPY vtes-protocol/src vtes-protocol/src
+COPY vtes-registry/src vtes-registry/src
+COPY vtes-backend/src vtes-backend/src
+COPY vtes-frontend/src vtes-frontend/src
+
+RUN mvn -B -pl "${SERVICE_MODULE}" -am package -Pnative -DskipTests \
+    && cp "${SERVICE_MODULE}"/target/*-runner /build/application
+
+FROM registry.access.redhat.com/ubi9/ubi-minimal:9.5
+WORKDIR /work/
+RUN mkdir -p /var/lib/vtes/games \
+    && chown 1001:root /work /var/lib/vtes/games \
+    && chmod "g+rwX" /work /var/lib/vtes/games
+COPY --from=builder --chown=1001:root /build/application /work/application
+
+EXPOSE 8080
+USER 1001
+
+ENTRYPOINT ["./application", "-Dquarkus.http.host=0.0.0.0"]

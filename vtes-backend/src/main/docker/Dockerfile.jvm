@@ -1,0 +1,15 @@
+FROM eclipse-temurin:24-jre
+WORKDIR /deployments
+RUN mkdir -p /var/lib/vtes/games \
+    && chown 1001:root /deployments /var/lib/vtes/games \
+    && chmod "g+rwX" /deployments /var/lib/vtes/games
+
+COPY --chown=1001:root target/quarkus-app/lib/ /deployments/lib/
+COPY --chown=1001:root target/quarkus-app/*.jar /deployments/
+COPY --chown=1001:root target/quarkus-app/app/ /deployments/app/
+COPY --chown=1001:root target/quarkus-app/quarkus/ /deployments/quarkus/
+
+EXPOSE 8080
+USER 1001
+
+ENTRYPOINT ["java", "--add-opens", "java.base/java.lang=ALL-UNNAMED", "-Dquarkus.http.host=0.0.0.0", "-jar", "/deployments/quarkus-run.jar"]

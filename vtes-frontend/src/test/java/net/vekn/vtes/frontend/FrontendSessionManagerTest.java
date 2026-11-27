@@ -1,0 +1,225 @@
+package net.vekn.vtes.frontend;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import net.vekn.vtes.protocol.FrontendInstanceRegistration;
+import net.vekn.vtes.protocol.GameRoute;
+import net.vekn.vtes.protocol.InboundMessageEnvelope;
+import net.vekn.vtes.protocol.OutboundMessageEnvelope;
+import net.vekn.vtes.protocol.PlayerRegistrationRequest;
+import net.vekn.vtes.protocol.PlayerRegistrationResponse;
+import net.vekn.vtes.protocol.PlayerRoute;
+import net.vekn.vtes.protocol.SubscribeGameRequest;
+import net.vekn.vtes.protocol.WsFrameTypes;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class FrontendSessionManagerTest {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final Clock FIXED_CLOCK =
+            Clock.fixed(Instant.ofEpochMilli(1_700_000_000_000L), ZoneOffset.UTC);
+
+    private static final class FakeClientSocket implements FrontendSessionManager.ClientSocket {
+        private final List<String> sentFrames = new CopyOnWriteArrayList<>();
+        private final AtomicBoolean open = new AtomicBoolean(true);
+        private int closeCode = -1;
+        private String closeReason;
+
+        @Override
+        public void sendText(String payload) {
+            sentFrames.add(payload);
+        }
+
+        @Override
+        public void close(int statusCode, String reason) {
+            open.set(false);
+            closeCode = statusCode;
+            closeReason = reason;
+        }
+
+        @Override
+        public boolean isOpen() {
+            return open.get();
+        }
+    }
+
+    private static final class StubClusterClient implements FrontendClusterClient {
+        private final Map<UUID, PlayerRoute> playerRoutes = new ConcurrentHashMap<>();
+        private final Map<UUID, GameRoute> gameRoutes = new ConcurrentHashMap<>();
+        private final List<String> remoteSupersedes = new ArrayList<>();
+        private final List<SubscribeGameRequest> subscribed = new ArrayList<>();
+        private final List<String> unsubscribed = new ArrayList<>();
+        private final List<InboundMessageEnvelope> forwarded = new ArrayList<>();
+        private final Map<String, BackendCallResult> messageResultsByUrl = new ConcurrentHashMap<>();
+
+        @Override
+        public void registerFrontend(FrontendInstanceRegistration registration) {
+        }
+
+        @Override
+        public void unregisterFrontend(String instanceId) {
+        }
+
+        @Override
+        public PlayerRegistrationResponse registerPlayer(PlayerRegistrationRequest request) {
+            PlayerRoute previous = playerRoutes.get(request.playerExternalId());
+            if (previous != null && previous.connectionEpoch() > request.connectionEpoch()) {
+                return new PlayerRegistrationResponse(previous, null);
+            }
+            PlayerRoute current = new PlayerRoute(
+                    request.playerExternalId(),
+                    request.frontendInstanceId(),
+                    request.frontendBaseUrl(),
+                    request.connectionEpoch(),
+                    2_000_000_000_000L);
+            playerRoutes.put(request.playerExternalId(), current);
+            return new PlayerRegistrationResponse(current, previous);
+        }
+
+        @Override
+        public void unregisterPlayer(UUID playerExternalId, long connectionEpoch) {
+            playerRoutes.compute(playerExternalId, (id, existing) ->
+                    (existing != null && existing.connectionEpoch() == connectionEpoch) ? null : existing);
+        }
+
+        @Override
+        public Optional<GameRoute> findGame(UUID gameId) {
+            return Optional.ofNullable(gameRoutes.get(gameId));
+        }
+
+        @Override
+        public Optional<GameRoute> claimGame(UUID gameId) {
+            return Optional.ofNullable(gameRoutes.get(gameId));
+        }
+
+        @Override
+        public void supersedeRemoteSession(String frontendBaseUrl, UUID playerExternalId, long supersededByEpoch) {
+            remoteSupersedes.add(frontendBaseUrl + "|" + playerExternalId + "|" + supersededByEpoch);
+        }
+
+        @Override
+        public BackendCallResult subscribeGame(String backendBaseUrl, SubscribeGameRequest request) {
+            subscribed.add(request);
+            return BackendCallResult.ok();
+        }
+
+        @Override
+        public void unsubscribeGame(String backendBaseUrl, UUID gameId, UUID playerExternalId) {
+            unsubscribed.add(backendBaseUrl + "|" + gameId + "|" + playerExternalId);
+        }
+
+        @Override
+        public BackendCallResult sendInboundMessage(String backendBaseUrl, InboundMessageEnvelope envelope) {
+            forwarded.add(envelope);
+            return messageResultsByUrl.getOrDefault(backendBaseUrl, BackendCallResult.ok());
+        }
+    }
+
+    @Test
+    void shouldHandleLifecycleSupersedingPingDeliveryAndStaleBackendRetry() throws Exception {
+        StubClusterClient cluster = new StubClusterClient();
+        FrontendSessionManager manager = new FrontendSessionManager(
+                cluster, MAPPER, "frontend-1", "http://fe-1:8080", 60_000L, FIXED_CLOCK);
+
+        UUID aliceExt = UUID.randomUUID();
+        UUID offlineExt = UUID.randomUUID();
+        UUID gameId = UUID.randomUUID();
+
+        // Previous remote route on frontend-0 gets superseded on Alice's first local connect
+        cluster.playerRoutes.put(aliceExt, new PlayerRoute(
+                aliceExt, "frontend-0", "http://fe-0:8080", 10L, 2_000_000_000_000L));
+
+        FakeClientSocket socket1 = new FakeClientSocket();
+        long epoch1 = manager.onConnect(aliceExt, socket1);
+        assertThat(cluster.remoteSupersedes).containsExactly("http://fe-0:8080|" + aliceExt + "|" + epoch1);
+        assertThat(manager.activeSessionCount()).isEqualTo(1);
+
+        // Local reconnect supersedes socket1 and ignores delayed socket1 disconnect cleanup
+        FakeClientSocket socket2 = new FakeClientSocket();
+        long epoch2 = manager.onConnect(aliceExt, socket2);
+        assertThat(epoch2).isGreaterThan(epoch1);
+        assertThat(socket1.isOpen()).isFalse();
+        assertThat(socket1.closeCode).isEqualTo(1000);
+
+        manager.onDisconnect(aliceExt, epoch1);
+        assertThat(manager.activeSessionCount()).isEqualTo(1);
+        assertThat(cluster.playerRoutes.get(aliceExt).connectionEpoch()).isEqualTo(epoch2);
+
+        // Ping -> Pong
+        manager.onClientText(aliceExt, epoch2, "{\"type\":\"PING\",\"timestamp\":12345}");
+        JsonNode pong = MAPPER.readTree(socket2.sentFrames.getLast());
+        assertThat(pong.get("type").asText()).isEqualTo(WsFrameTypes.PONG);
+        assertThat(pong.get("timestamp").asLong()).isEqualTo(12345L);
+
+        // Stale frame on old epoch1 is ignored
+        int frameCountBefore = socket2.sentFrames.size();
+        manager.onClientText(aliceExt, epoch1, "{\"type\":\"PING\",\"timestamp\":999}");
+        assertThat(socket2.sentFrames).hasSize(frameCountBefore);
+
+        // Outbound deliver works for Alice and returns false for offline player
+        assertThat(manager.deliver(new OutboundMessageEnvelope(
+                aliceExt, gameId, 1L, "{\"type\":\"GAME_STATE\"}"))).isTrue();
+        assertThat(socket2.sentFrames.getLast()).isEqualTo("{\"type\":\"GAME_STATE\"}");
+        assertThat(manager.deliver(new OutboundMessageEnvelope(
+                offlineExt, gameId, 1L, "{\"type\":\"GAME_STATE\"}"))).isFalse();
+
+        // Subscribe to game routed to backend-1
+        cluster.gameRoutes.put(gameId, new GameRoute(
+                gameId, "backend-1", "http://be-1:8082", 1L, 2_000_000_000_000L));
+        manager.onClientText(aliceExt, epoch2,
+                "{\"type\":\"SUBSCRIBE_GAME\",\"gameId\":\"" + gameId + "\",\"asSpectator\":false}");
+        assertThat(cluster.subscribed).hasSize(1);
+        assertThat(cluster.subscribed.getFirst().leaseEpoch()).isEqualTo(1L);
+
+        // Cached backend-1 returns STALE_ROUTE -> invalidates cache, claims backend-2 (epoch=2), retries & succeeds
+        cluster.messageResultsByUrl.put("http://be-1:8082",
+                FrontendClusterClient.BackendCallResult.staleRoute("STALE_LEASE", "Fenced"));
+        cluster.gameRoutes.put(gameId, new GameRoute(
+                gameId, "backend-2", "http://be-2:8083", 2L, 2_000_000_000_000L));
+        String movePayload = "{\"type\":\"PASS_ACTION_IMPULSE\",\"gameId\":\"" + gameId + "\"}";
+        manager.onClientText(aliceExt, epoch2, movePayload);
+
+        assertThat(cluster.forwarded).hasSize(2);
+        assertThat(cluster.forwarded.get(0).leaseEpoch()).isEqualTo(1L);
+        assertThat(cluster.forwarded.get(1).leaseEpoch()).isEqualTo(2L);
+
+        // Client validation error emits structured ERROR frame without retrying
+        cluster.messageResultsByUrl.put("http://be-2:8083",
+                FrontendClusterClient.BackendCallResult.clientError("INVALID_MESSAGE", "Not impulse holder"));
+        int forwardedBefore = cluster.forwarded.size();
+        manager.onClientText(aliceExt, epoch2, movePayload);
+        assertThat(cluster.forwarded).hasSize(forwardedBefore + 1);
+        JsonNode errFrame = MAPPER.readTree(socket2.sentFrames.getLast());
+        assertThat(errFrame.get("type").asText()).isEqualTo(WsFrameTypes.ERROR);
+        assertThat(errFrame.get("code").asText()).isEqualTo("INVALID_MESSAGE");
+        assertThat(errFrame.get("gameId").asText()).isEqualTo(gameId.toString());
+
+        // Malformed JSON emits INVALID_JSON ERROR frame
+        manager.onClientText(aliceExt, epoch2, "{broken");
+        JsonNode jsonErr = MAPPER.readTree(socket2.sentFrames.getLast());
+        assertThat(jsonErr.get("type").asText()).isEqualTo(WsFrameTypes.ERROR);
+        assertThat(jsonErr.get("code").asText()).isEqualTo("INVALID_JSON");
+
+        // Remote supersede ignores stale epoch and closes on newer epoch
+        assertThat(manager.supersedeLocalSession(aliceExt, epoch2)).isFalse();
+        assertThat(manager.supersedeLocalSession(aliceExt, epoch2 + 1L)).isTrue();
+        assertThat(socket2.isOpen()).isFalse();
+        assertThat(manager.activeSessionCount()).isZero();
+    }
+}

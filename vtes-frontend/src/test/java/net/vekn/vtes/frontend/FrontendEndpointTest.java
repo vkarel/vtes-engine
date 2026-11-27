@@ -1,0 +1,291 @@
+package net.vekn.vtes.frontend;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import io.opentelemetry.api.trace.Span;
+import io.quarkus.test.Mock;
+import io.quarkus.test.common.http.TestHTTPResource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.http.ContentType;
+import net.vekn.vtes.protocol.FrontendInstanceRegistration;
+import net.vekn.vtes.protocol.GameRoute;
+import net.vekn.vtes.protocol.InboundMessageEnvelope;
+import net.vekn.vtes.protocol.OutboundMessageEnvelope;
+import net.vekn.vtes.protocol.PlayerRegistrationRequest;
+import net.vekn.vtes.protocol.PlayerRegistrationResponse;
+import net.vekn.vtes.protocol.PlayerRoute;
+import net.vekn.vtes.protocol.SubscribeGameRequest;
+import net.vekn.vtes.protocol.TraceHeaders;
+import net.vekn.vtes.protocol.WsFrameTypes;
+
+import static io.restassured.RestAssured.given;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.is;
+
+@QuarkusTest
+class FrontendEndpointTest {
+
+    public record CapturedCall(String correlationId, boolean validSpan, Object payload) {
+    }
+
+    @Mock
+    @ApplicationScoped
+    public static class StubFrontendClusterClient implements FrontendClusterClient {
+
+        private final Map<UUID, PlayerRoute> players = new ConcurrentHashMap<>();
+        private final Map<UUID, GameRoute> games = new ConcurrentHashMap<>();
+        private final List<CapturedCall> subscribed = new CopyOnWriteArrayList<>();
+        private final List<CapturedCall> messages = new CopyOnWriteArrayList<>();
+
+        public void reset() {
+            players.clear();
+            games.clear();
+            subscribed.clear();
+            messages.clear();
+        }
+
+        public void putGameRoute(GameRoute route) {
+            games.put(route.gameId(), route);
+        }
+
+        public List<CapturedCall> subscribed() {
+            return subscribed;
+        }
+
+        public List<CapturedCall> messages() {
+            return messages;
+        }
+
+        @Override
+        public void registerFrontend(FrontendInstanceRegistration registration) {
+        }
+
+        @Override
+        public void unregisterFrontend(String instanceId) {
+        }
+
+        @Override
+        public PlayerRegistrationResponse registerPlayer(PlayerRegistrationRequest request) {
+            PlayerRoute previous = players.get(request.playerExternalId());
+            PlayerRoute current = new PlayerRoute(
+                    request.playerExternalId(),
+                    request.frontendInstanceId(),
+                    request.frontendBaseUrl(),
+                    request.connectionEpoch(),
+                    2_000_000_000_000L);
+            players.put(request.playerExternalId(), current);
+            return new PlayerRegistrationResponse(current, previous);
+        }
+
+        @Override
+        public void unregisterPlayer(UUID playerExternalId, long connectionEpoch) {
+            players.compute(playerExternalId, (id, existing) ->
+                    (existing != null && existing.connectionEpoch() == connectionEpoch) ? null : existing);
+        }
+
+        @Override
+        public Optional<GameRoute> findGame(UUID gameId) {
+            return Optional.ofNullable(games.get(gameId));
+        }
+
+        @Override
+        public Optional<GameRoute> claimGame(UUID gameId) {
+            return Optional.ofNullable(games.get(gameId));
+        }
+
+        @Override
+        public void supersedeRemoteSession(String frontendBaseUrl, UUID playerExternalId, long supersededByEpoch) {
+        }
+
+        @Override
+        public BackendCallResult subscribeGame(String backendBaseUrl, SubscribeGameRequest request) {
+            subscribed.add(new CapturedCall(
+                    MDC.get(TraceHeaders.MDC_CORRELATION_ID),
+                    Span.current().getSpanContext().isValid(),
+                    request));
+            return BackendCallResult.ok();
+        }
+
+        @Override
+        public void unsubscribeGame(String backendBaseUrl, UUID gameId, UUID playerExternalId) {
+        }
+
+        @Override
+        public BackendCallResult sendInboundMessage(String backendBaseUrl, InboundMessageEnvelope envelope) {
+            messages.add(new CapturedCall(
+                    MDC.get(TraceHeaders.MDC_CORRELATION_ID),
+                    Span.current().getSpanContext().isValid(),
+                    envelope));
+            return BackendCallResult.ok();
+        }
+    }
+
+    @TestHTTPResource("/ws")
+    URI wsBaseUri;
+
+    @Inject
+    FrontendSessionManager sessionManager;
+
+    @Inject
+    StubFrontendClusterClient clusterClient;
+
+    @Inject
+    ObjectMapper objectMapper;
+
+    @BeforeEach
+    void resetState() {
+        sessionManager.clear();
+        clusterClient.reset();
+    }
+
+    @Test
+    void shouldServeHealthMetricsLiveWebSocketDeliveryAndCorrelationPropagation() throws Exception {
+        given()
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-health-1")
+                .when().get("/api/v1/frontend/health")
+                .then()
+                .statusCode(200)
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-health-1")
+                .body("status", is("UP"))
+                .body("instanceId", is("frontend-1"))
+                .body("activeSessions", is(0));
+
+        given()
+                .when().get("/q/metrics")
+                .then()
+                .statusCode(200)
+                .body(containsString("vtes_frontend_sessions_active"));
+
+        given()
+                .when().get("/ws")
+                .then()
+                .statusCode(400)
+                .body("code", is("INVALID_PLAYER_ID"));
+
+        UUID aliceId = UUID.randomUUID();
+        UUID gameId = UUID.randomUUID();
+        clusterClient.putGameRoute(new GameRoute(
+                gameId, "backend-1", "http://backend-1:8082", 1L, 2_000_000_000_000L));
+
+        BlockingQueue<String> incoming = new LinkedBlockingQueue<>();
+        CompletableFuture<Integer> closedCode = new CompletableFuture<>();
+
+        URI wsUri = URI.create(wsBaseUri.toString().replaceFirst("^http", "ws") + "?playerId=" + aliceId);
+        HttpClient client = HttpClient.newHttpClient();
+        WebSocket ws = client.newWebSocketBuilder()
+                .buildAsync(wsUri, new WebSocket.Listener() {
+                    private final StringBuilder buffer = new StringBuilder();
+
+                    @Override
+                    public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+                        buffer.append(data);
+                        if (last) {
+                            incoming.offer(buffer.toString());
+                            buffer.setLength(0);
+                        }
+                        webSocket.request(1);
+                        return null;
+                    }
+
+                    @Override
+                    public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
+                        closedCode.complete(statusCode);
+                        return null;
+                    }
+                })
+                .get(5, TimeUnit.SECONDS);
+
+        // 1. Live PING -> PONG
+        ws.sendText("{\"type\":\"PING\",\"timestamp\":4242}", true).get(5, TimeUnit.SECONDS);
+        String pongRaw = incoming.poll(5, TimeUnit.SECONDS);
+        assertThat(pongRaw).isNotNull();
+        JsonNode pong = objectMapper.readTree(pongRaw);
+        assertThat(pong.get("type").asText()).isEqualTo(WsFrameTypes.PONG);
+        assertThat(pong.get("timestamp").asLong()).isEqualTo(4242L);
+
+        // 2. SUBSCRIBE_GAME propagates correlationId and valid OTel span
+        ws.sendText("{\"type\":\"SUBSCRIBE_GAME\",\"gameId\":\"" + gameId + "\",\"correlationId\":\"corr-ws-123\"}",
+                true).get(5, TimeUnit.SECONDS);
+        waitUntil(() -> !clusterClient.subscribed().isEmpty());
+        CapturedCall subCall = clusterClient.subscribed().getFirst();
+        assertThat(subCall.correlationId()).isEqualTo("corr-ws-123");
+        assertThat(subCall.validSpan()).isTrue();
+        assertThat(((SubscribeGameRequest) subCall.payload()).gameId()).isEqualTo(gameId);
+
+        // 3. Gameplay frame forwards raw JSON with correlationId and valid OTel span
+        String moveJson = "{\"type\":\"PASS_ACTION_IMPULSE\",\"gameId\":\"" + gameId
+                + "\",\"correlationId\":\"corr-move-456\"}";
+        ws.sendText(moveJson, true).get(5, TimeUnit.SECONDS);
+        waitUntil(() -> !clusterClient.messages().isEmpty());
+        CapturedCall msgCall = clusterClient.messages().getFirst();
+        assertThat(msgCall.correlationId()).isEqualTo("corr-move-456");
+        assertThat(msgCall.validSpan()).isTrue();
+        assertThat(((InboundMessageEnvelope) msgCall.payload()).payloadJson()).isEqualTo(moveJson);
+
+        // 4. Backend push via REST /deliver pushes payload to open WebSocket & echoes correlation header
+        String statePayload = "{\"type\":\"GAME_STATE\",\"gameId\":\"" + gameId + "\",\"sequence\":1}";
+        given()
+                .contentType(ContentType.JSON)
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-push-999")
+                .body(new OutboundMessageEnvelope(aliceId, gameId, 1L, statePayload))
+                .when().post("/api/v1/frontend/deliver")
+                .then()
+                .statusCode(204)
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-push-999");
+
+        String deliveredFrame = incoming.poll(5, TimeUnit.SECONDS);
+        assertThat(deliveredFrame).isEqualTo(statePayload);
+
+        // 5. Deliver to offline player -> 404 PLAYER_OFFLINE
+        given()
+                .contentType(ContentType.JSON)
+                .body(new OutboundMessageEnvelope(UUID.randomUUID(), gameId, 1L, statePayload))
+                .when().post("/api/v1/frontend/deliver")
+                .then()
+                .statusCode(404)
+                .body("code", is("PLAYER_OFFLINE"));
+
+        // 6. Supersede session closes live WebSocket cleanly with status 1000
+        given()
+                .queryParam("supersededByEpoch", Long.MAX_VALUE)
+                .when().delete("/api/v1/frontend/sessions/{playerExternalId}", aliceId)
+                .then()
+                .statusCode(204);
+
+        assertThat(closedCode.get(5, TimeUnit.SECONDS)).isEqualTo(1000);
+    }
+
+    private static void waitUntil(java.util.function.BooleanSupplier condition) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 5_000L;
+        while (!condition.getAsBoolean()) {
+            if (System.currentTimeMillis() >= deadline) {
+                throw new AssertionError("Timed out waiting for async frontend call");
+            }
+            Thread.sleep(20L);
+        }
+    }
+}

@@ -18,7 +18,11 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.ClaimGameRequest;
 import net.vekn.vtes.protocol.ErrorResponse;
@@ -31,29 +35,41 @@ import net.vekn.vtes.protocol.PlayerRoute;
 
 /**
  * REST API resource for {@code vtes-registry}, exposing instance registration, player-to-frontend
- * routing, and fenced game-to-backend lease placement endpoints.
+ * routing, fenced game-to-backend lease placement endpoints, structured logging, and Micrometer
+ * counters.
  */
 @Path("/api/v1/registry")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class RegistryResource {
+    private static final Logger LOG = LoggerFactory.getLogger(RegistryResource.class);
 
     private final RegistryStore store;
     private final long defaultGameLeaseTtlMs;
+    private final Counter claimsAssignedCounter;
+    private final Counter claimsNoBackendCounter;
+    private final Counter playerRegistrationsCounter;
+    private final Counter leaseConflictsCounter;
 
     /**
      * Constructs the registry REST resource.
      *
      * @param store                 backing registry store, must not be null
+     * @param meterRegistry         Micrometer meter registry, must not be null
      * @param defaultGameLeaseTtlMs default game lease duration in milliseconds
      */
     @Inject
     public RegistryResource(
             RegistryStore store,
+            MeterRegistry meterRegistry,
             @ConfigProperty(name = "vtes.registry.default-game-lease-ttl-ms", defaultValue = "30000")
             long defaultGameLeaseTtlMs) {
         this.store = store;
         this.defaultGameLeaseTtlMs = defaultGameLeaseTtlMs;
+        this.claimsAssignedCounter = meterRegistry.counter("vtes.registry.claims", "outcome", "assigned");
+        this.claimsNoBackendCounter = meterRegistry.counter("vtes.registry.claims", "outcome", "no_backend");
+        this.playerRegistrationsCounter = meterRegistry.counter("vtes.registry.player.registrations");
+        this.leaseConflictsCounter = meterRegistry.counter("vtes.registry.lease.conflicts");
     }
 
     /**
@@ -83,6 +99,8 @@ public class RegistryResource {
             return badRequest("INVALID_REGISTRATION", "Path instanceId does not match registration payload", null);
         }
         store.registerBackend(registration);
+        LOG.debug("Registered backend heartbeat instanceId={} activeGames={} baseUrl={}",
+                instanceId, registration.activeGames(), registration.baseUrl());
         return Response.noContent().build();
     }
 
@@ -99,6 +117,7 @@ public class RegistryResource {
             return badRequest("INVALID_INSTANCE_ID", "instanceId must not be blank", null);
         }
         store.unregisterBackend(instanceId);
+        LOG.info("Unregistered backend instanceId={}", instanceId);
         return Response.noContent().build();
     }
 
@@ -118,6 +137,7 @@ public class RegistryResource {
             return badRequest("INVALID_REGISTRATION", "Path instanceId does not match registration payload", null);
         }
         store.registerFrontend(registration);
+        LOG.debug("Registered frontend heartbeat instanceId={} baseUrl={}", instanceId, registration.baseUrl());
         return Response.noContent().build();
     }
 
@@ -134,6 +154,7 @@ public class RegistryResource {
             return badRequest("INVALID_INSTANCE_ID", "instanceId must not be blank", null);
         }
         store.unregisterFrontend(instanceId);
+        LOG.info("Unregistered frontend instanceId={}", instanceId);
         return Response.noContent().build();
     }
 
@@ -153,6 +174,12 @@ public class RegistryResource {
             return badRequest("INVALID_PLAYER_REGISTRATION", "Path playerExternalId does not match request", null);
         }
         PlayerRegistrationResponse response = store.registerPlayer(request);
+        playerRegistrationsCounter.increment();
+        LOG.info("Registered player route player={} frontend={} epoch={} supersededPrevious={}",
+                playerExternalId,
+                response.currentRoute().frontendInstanceId(),
+                response.currentRoute().connectionEpoch(),
+                response.previousRoute() != null);
         return Response.ok(response).build();
     }
 
@@ -172,12 +199,18 @@ public class RegistryResource {
             return badRequest("INVALID_CONNECTION_EPOCH", "connectionEpoch query param must be >= 1", null);
         }
         return switch (store.unregisterPlayer(playerExternalId, connectionEpoch)) {
-            case DELETED -> Response.noContent().build();
+            case DELETED -> {
+                LOG.debug("Unregistered player route player={} epoch={}", playerExternalId, connectionEpoch);
+                yield Response.noContent().build();
+            }
             case NOT_FOUND -> notFound("PLAYER_ROUTE_NOT_FOUND", "No active route for player " + playerExternalId, null);
-            case CONFLICT -> Response.status(Response.Status.CONFLICT)
-                    .entity(new ErrorResponse("STALE_CONNECTION_EPOCH",
-                            "Stored connectionEpoch differs from " + connectionEpoch, null))
-                    .build();
+            case CONFLICT -> {
+                LOG.warn("Rejected stale player unregister player={} epoch={}", playerExternalId, connectionEpoch);
+                yield Response.status(Response.Status.CONFLICT)
+                        .entity(new ErrorResponse("STALE_CONNECTION_EPOCH",
+                                "Stored connectionEpoch differs from " + connectionEpoch, null))
+                        .build();
+            }
         };
     }
 
@@ -228,12 +261,20 @@ public class RegistryResource {
             return badRequest("INVALID_CLAIM_REQUEST", "Path gameId does not match request payload", gameId);
         }
         ClaimGameRequest effective = request != null ? request : new ClaimGameRequest(gameId, null, 0L);
-        return store.claimGame(effective, defaultGameLeaseTtlMs)
-                .<Response>map(route -> Response.ok(route).build())
-                .orElseGet(() -> Response.status(Response.Status.SERVICE_UNAVAILABLE)
-                        .entity(new ErrorResponse("NO_HEALTHY_BACKEND",
-                                "No healthy backend instances available to host game " + gameId, gameId))
-                        .build());
+        Optional<GameRoute> claimed = store.claimGame(effective, defaultGameLeaseTtlMs);
+        if (claimed.isPresent()) {
+            GameRoute route = claimed.get();
+            claimsAssignedCounter.increment();
+            LOG.info("Assigned game lease game={} backend={} leaseEpoch={}",
+                    gameId, route.backendInstanceId(), route.leaseEpoch());
+            return Response.ok(route).build();
+        }
+        claimsNoBackendCounter.increment();
+        LOG.warn("Failed to claim game lease: no healthy backends game={}", gameId);
+        return Response.status(Response.Status.SERVICE_UNAVAILABLE)
+                .entity(new ErrorResponse("NO_HEALTHY_BACKEND",
+                        "No healthy backend instances available to host game " + gameId, gameId))
+                .build();
     }
 
     /**
@@ -253,12 +294,21 @@ public class RegistryResource {
         }
         RegistryStore.LeaseRenewalResult result = store.renewGameLease(gameId, request);
         return switch (result.status()) {
-            case RENEWED -> Response.ok(result.route()).build();
+            case RENEWED -> {
+                LOG.debug("Renewed game lease game={} backend={} leaseEpoch={}",
+                        gameId, result.route().backendInstanceId(), result.route().leaseEpoch());
+                yield Response.ok(result.route()).build();
+            }
             case NOT_FOUND -> notFound("GAME_LEASE_NOT_FOUND", "No active lease for game " + gameId, gameId);
-            case CONFLICT -> Response.status(Response.Status.CONFLICT)
-                    .entity(new ErrorResponse("STALE_LEASE",
-                            "Game lease is held by another backend or newer epoch", gameId))
-                    .build();
+            case CONFLICT -> {
+                leaseConflictsCounter.increment();
+                LOG.warn("Rejected stale lease renewal game={} backend={} epoch={}",
+                        gameId, request.backendInstanceId(), request.leaseEpoch());
+                yield Response.status(Response.Status.CONFLICT)
+                        .entity(new ErrorResponse("STALE_LEASE",
+                                "Game lease is held by another backend or newer epoch", gameId))
+                        .build();
+            }
         };
     }
 
@@ -281,12 +331,21 @@ public class RegistryResource {
                     "backendInstanceId must be non-blank and leaseEpoch must be >= 1", gameId);
         }
         return switch (store.releaseGame(gameId, backendInstanceId, leaseEpoch)) {
-            case DELETED -> Response.noContent().build();
+            case DELETED -> {
+                LOG.info("Released game lease game={} backend={} leaseEpoch={}",
+                        gameId, backendInstanceId, leaseEpoch);
+                yield Response.noContent().build();
+            }
             case NOT_FOUND -> notFound("GAME_LEASE_NOT_FOUND", "No active lease for game " + gameId, gameId);
-            case CONFLICT -> Response.status(Response.Status.CONFLICT)
-                    .entity(new ErrorResponse("STALE_LEASE",
-                            "Game lease is held by another backend or newer epoch", gameId))
-                    .build();
+            case CONFLICT -> {
+                leaseConflictsCounter.increment();
+                LOG.warn("Rejected stale lease release game={} backend={} leaseEpoch={}",
+                        gameId, backendInstanceId, leaseEpoch);
+                yield Response.status(Response.Status.CONFLICT)
+                        .entity(new ErrorResponse("STALE_LEASE",
+                                "Game lease is held by another backend or newer epoch", gameId))
+                        .build();
+            }
         };
     }
 

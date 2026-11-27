@@ -16,15 +16,19 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.slf4j.MDC;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.context.Context;
 import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.ClaimGameRequest;
 import net.vekn.vtes.protocol.GameRoute;
 import net.vekn.vtes.protocol.LeaseRenewalRequest;
 import net.vekn.vtes.protocol.OutboundMessageEnvelope;
 import net.vekn.vtes.protocol.PlayerRoute;
+import net.vekn.vtes.protocol.TraceHeaders;
 
 /**
  * JDK {@link HttpClient}-backed implementation of {@link BackendClusterClient} communicating with
@@ -35,28 +39,42 @@ public class HttpBackendClusterClient implements BackendClusterClient {
 
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
+    private final OpenTelemetry openTelemetry;
     private final String registryBaseUrl;
 
     /**
-     * Constructs the cluster HTTP client configured with the registry base URL and Jackson mapper.
+     * Constructs the cluster HTTP client configured with the registry base URL, Jackson mapper,
+     * and OpenTelemetry context propagator.
      *
      * @param objectMapper    JSON serializer/deserializer, must not be null
+     * @param openTelemetry   OpenTelemetry entry point for W3C header propagation, must not be null
      * @param registryBaseUrl base URL of {@code vtes-registry}, must not be null or blank
      */
     @Inject
     public HttpBackendClusterClient(
             ObjectMapper objectMapper,
+            OpenTelemetry openTelemetry,
             @ConfigProperty(name = "vtes.backend.registry-url", defaultValue = "http://localhost:8081")
             String registryBaseUrl) {
         this(
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build(),
                 objectMapper,
+                openTelemetry,
                 registryBaseUrl);
     }
 
     HttpBackendClusterClient(HttpClient httpClient, ObjectMapper objectMapper, String registryBaseUrl) {
+        this(httpClient, objectMapper, OpenTelemetry.noop(), registryBaseUrl);
+    }
+
+    private HttpBackendClusterClient(
+            HttpClient httpClient,
+            ObjectMapper objectMapper,
+            OpenTelemetry openTelemetry,
+            String registryBaseUrl) {
         this.httpClient = Objects.requireNonNull(httpClient, "httpClient is null");
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper is null");
+        this.openTelemetry = Objects.requireNonNull(openTelemetry, "openTelemetry is null");
         this.registryBaseUrl = trimTrailingSlash(Objects.requireNonNull(registryBaseUrl, "registryBaseUrl is null"));
     }
 
@@ -71,10 +89,9 @@ public class HttpBackendClusterClient implements BackendClusterClient {
     public void unregisterBackend(String instanceId) {
         Objects.requireNonNull(instanceId, "instanceId is null");
         String url = registryBaseUrl + "/api/v1/registry/instances/backends/" + encode(instanceId);
-        HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+        HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(3))
-                .DELETE()
-                .build();
+                .DELETE());
         try {
             httpClient.send(req, HttpResponse.BodyHandlers.discarding());
         } catch (IOException | InterruptedException e) {
@@ -115,10 +132,9 @@ public class HttpBackendClusterClient implements BackendClusterClient {
         String url = registryBaseUrl + "/api/v1/registry/games/" + gameId
                 + "?backendInstanceId=" + encode(backendInstanceId)
                 + "&leaseEpoch=" + leaseEpoch;
-        HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+        HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(3))
-                .DELETE()
-                .build();
+                .DELETE());
         try {
             httpClient.send(req, HttpResponse.BodyHandlers.discarding());
         } catch (IOException | InterruptedException e) {
@@ -130,11 +146,10 @@ public class HttpBackendClusterClient implements BackendClusterClient {
     public Optional<PlayerRoute> findPlayer(UUID playerExternalId) {
         Objects.requireNonNull(playerExternalId, "playerExternalId is null");
         String url = registryBaseUrl + "/api/v1/registry/players/" + playerExternalId;
-        HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+        HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(3))
                 .header("Accept", "application/json")
-                .GET()
-                .build();
+                .GET());
         try {
             HttpResponse<String> response = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() == 404) {
@@ -155,11 +170,10 @@ public class HttpBackendClusterClient implements BackendClusterClient {
         String url = trimTrailingSlash(frontendBaseUrl) + "/api/v1/frontend/deliver";
         try {
             String json = objectMapper.writeValueAsString(envelope);
-            HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+            HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(3))
                     .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(json))
-                    .build();
+                    .POST(HttpRequest.BodyPublishers.ofString(json)));
             HttpResponse<Void> response = httpClient.send(req, HttpResponse.BodyHandlers.discarding());
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
                 return true;
@@ -177,12 +191,11 @@ public class HttpBackendClusterClient implements BackendClusterClient {
     private HttpResponse<String> sendJson(String method, String url, Object body, boolean require2xx) {
         try {
             String json = objectMapper.writeValueAsString(body);
-            HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+            HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(3))
                     .header("Content-Type", "application/json")
                     .header("Accept", "application/json")
-                    .method(method, HttpRequest.BodyPublishers.ofString(json))
-                    .build();
+                    .method(method, HttpRequest.BodyPublishers.ofString(json)));
             HttpResponse<String> response = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
             if (require2xx) {
                 ensure2xx(response, method + " " + url);
@@ -191,6 +204,20 @@ public class HttpBackendClusterClient implements BackendClusterClient {
         } catch (IOException | InterruptedException e) {
             restoreInterrupt(e);
             throw new IllegalStateException("HTTP request failed for " + method + " " + url, e);
+        }
+    }
+
+    private HttpRequest buildRequest(HttpRequest.Builder builder) {
+        injectTraceHeaders(builder);
+        return builder.build();
+    }
+
+    private void injectTraceHeaders(HttpRequest.Builder builder) {
+        openTelemetry.getPropagators().getTextMapPropagator()
+                .inject(Context.current(), builder, HttpRequest.Builder::header);
+        String correlationId = MDC.get(TraceHeaders.MDC_CORRELATION_ID);
+        if (correlationId != null && !correlationId.isBlank()) {
+            builder.header(TraceHeaders.X_CORRELATION_ID, correlationId);
         }
     }
 

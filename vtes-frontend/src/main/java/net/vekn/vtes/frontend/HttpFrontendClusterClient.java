@@ -1,0 +1,324 @@
+package net.vekn.vtes.frontend;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.slf4j.MDC;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.context.Context;
+import net.vekn.vtes.protocol.ClaimGameRequest;
+import net.vekn.vtes.protocol.ErrorResponse;
+import net.vekn.vtes.protocol.FrontendInstanceRegistration;
+import net.vekn.vtes.protocol.GameRoute;
+import net.vekn.vtes.protocol.InboundMessageEnvelope;
+import net.vekn.vtes.protocol.PlayerRegistrationRequest;
+import net.vekn.vtes.protocol.PlayerRegistrationResponse;
+import net.vekn.vtes.protocol.SubscribeGameRequest;
+import net.vekn.vtes.protocol.TraceHeaders;
+
+/**
+ * JDK {@link HttpClient}-backed implementation of {@link FrontendClusterClient} communicating with
+ * {@code vtes-registry}, peer {@code vtes-frontend} nodes, and {@code vtes-backend} hosts over
+ * JSON/HTTP.
+ */
+@ApplicationScoped
+public class HttpFrontendClusterClient implements FrontendClusterClient {
+
+    private final HttpClient httpClient;
+    private final ObjectMapper objectMapper;
+    private final OpenTelemetry openTelemetry;
+    private final String registryBaseUrl;
+
+    /**
+     * Constructs the HTTP cluster client configured with the registry URL, Quarkus Jackson mapper,
+     * and OpenTelemetry context propagator.
+     *
+     * @param objectMapper    JSON serializer/deserializer, must not be null
+     * @param openTelemetry   OpenTelemetry entry point for W3C header propagation, must not be null
+     * @param registryBaseUrl base URL of {@code vtes-registry}, must not be null
+     */
+    @Inject
+    public HttpFrontendClusterClient(
+            ObjectMapper objectMapper,
+            OpenTelemetry openTelemetry,
+            @ConfigProperty(name = "vtes.frontend.registry-url", defaultValue = "http://localhost:8081")
+            String registryBaseUrl) {
+        this(
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build(),
+                objectMapper,
+                openTelemetry,
+                registryBaseUrl);
+    }
+
+    HttpFrontendClusterClient(HttpClient httpClient, ObjectMapper objectMapper, String registryBaseUrl) {
+        this(httpClient, objectMapper, OpenTelemetry.noop(), registryBaseUrl);
+    }
+
+    private HttpFrontendClusterClient(
+            HttpClient httpClient,
+            ObjectMapper objectMapper,
+            OpenTelemetry openTelemetry,
+            String registryBaseUrl) {
+        this.httpClient = Objects.requireNonNull(httpClient, "httpClient is null");
+        this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper is null");
+        this.openTelemetry = Objects.requireNonNull(openTelemetry, "openTelemetry is null");
+        this.registryBaseUrl = trimTrailingSlash(Objects.requireNonNull(registryBaseUrl, "registryBaseUrl is null"));
+    }
+
+    @Override
+    public void registerFrontend(FrontendInstanceRegistration registration) {
+        Objects.requireNonNull(registration, "registration is null");
+        String url = registryBaseUrl + "/api/v1/registry/instances/frontends/" + encode(registration.instanceId());
+        sendJson("PUT", url, registration, true);
+    }
+
+    @Override
+    public void unregisterFrontend(String instanceId) {
+        Objects.requireNonNull(instanceId, "instanceId is null");
+        String url = registryBaseUrl + "/api/v1/registry/instances/frontends/" + encode(instanceId);
+        HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(3))
+                .DELETE());
+        try {
+            httpClient.send(req, HttpResponse.BodyHandlers.discarding());
+        } catch (IOException | InterruptedException e) {
+            restoreInterrupt(e);
+        }
+    }
+
+    @Override
+    public PlayerRegistrationResponse registerPlayer(PlayerRegistrationRequest request) {
+        Objects.requireNonNull(request, "request is null");
+        String url = registryBaseUrl + "/api/v1/registry/players/" + request.playerExternalId();
+        HttpResponse<String> response = sendJson("PUT", url, request, true);
+        return readJson(response.body(), PlayerRegistrationResponse.class);
+    }
+
+    @Override
+    public void unregisterPlayer(UUID playerExternalId, long connectionEpoch) {
+        Objects.requireNonNull(playerExternalId, "playerExternalId is null");
+        String url = registryBaseUrl + "/api/v1/registry/players/" + playerExternalId
+                + "?connectionEpoch=" + connectionEpoch;
+        HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(3))
+                .DELETE());
+        try {
+            httpClient.send(req, HttpResponse.BodyHandlers.discarding());
+        } catch (IOException | InterruptedException e) {
+            restoreInterrupt(e);
+        }
+    }
+
+    @Override
+    public Optional<GameRoute> findGame(UUID gameId) {
+        Objects.requireNonNull(gameId, "gameId is null");
+        String url = registryBaseUrl + "/api/v1/registry/games/" + gameId;
+        HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(3))
+                .header("Accept", "application/json")
+                .GET());
+        try {
+            HttpResponse<String> response = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 404) {
+                return Optional.empty();
+            }
+            ensure2xx(response, "findGame");
+            return Optional.of(readJson(response.body(), GameRoute.class));
+        } catch (IOException | InterruptedException e) {
+            restoreInterrupt(e);
+            throw new IllegalStateException("Failed to look up game route from registry", e);
+        }
+    }
+
+    @Override
+    public Optional<GameRoute> claimGame(UUID gameId) {
+        Objects.requireNonNull(gameId, "gameId is null");
+        String url = registryBaseUrl + "/api/v1/registry/games/" + gameId + "/claim";
+        HttpResponse<String> response = sendJson(
+                "POST", url, new ClaimGameRequest(gameId, null, 0L), false);
+        if (response.statusCode() == 404 || response.statusCode() == 503) {
+            return Optional.empty();
+        }
+        ensure2xx(response, "claimGame");
+        return Optional.of(readJson(response.body(), GameRoute.class));
+    }
+
+    @Override
+    public void supersedeRemoteSession(String frontendBaseUrl, UUID playerExternalId, long supersededByEpoch) {
+        Objects.requireNonNull(frontendBaseUrl, "frontendBaseUrl is null");
+        Objects.requireNonNull(playerExternalId, "playerExternalId is null");
+        String url = trimTrailingSlash(frontendBaseUrl) + "/api/v1/frontend/sessions/" + playerExternalId
+                + "?supersededByEpoch=" + supersededByEpoch;
+        HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(2))
+                .DELETE());
+        try {
+            httpClient.send(req, HttpResponse.BodyHandlers.discarding());
+        } catch (IOException | InterruptedException e) {
+            restoreInterrupt(e);
+        }
+    }
+
+    @Override
+    public BackendCallResult subscribeGame(String backendBaseUrl, SubscribeGameRequest request) {
+        Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
+        Objects.requireNonNull(request, "request is null");
+        String url = trimTrailingSlash(backendBaseUrl)
+                + "/api/v1/backend/games/" + request.gameId() + "/subscribe";
+        return postToBackend(url, request);
+    }
+
+    @Override
+    public void unsubscribeGame(String backendBaseUrl, UUID gameId, UUID playerExternalId) {
+        Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
+        Objects.requireNonNull(gameId, "gameId is null");
+        Objects.requireNonNull(playerExternalId, "playerExternalId is null");
+        String url = trimTrailingSlash(backendBaseUrl)
+                + "/api/v1/backend/games/" + gameId
+                + "/unsubscribe?playerExternalId=" + playerExternalId;
+        HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(2))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.noBody()));
+        try {
+            httpClient.send(req, HttpResponse.BodyHandlers.discarding());
+        } catch (IOException | InterruptedException e) {
+            restoreInterrupt(e);
+        }
+    }
+
+    @Override
+    public BackendCallResult sendInboundMessage(String backendBaseUrl, InboundMessageEnvelope envelope) {
+        Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
+        Objects.requireNonNull(envelope, "envelope is null");
+        String url = trimTrailingSlash(backendBaseUrl)
+                + "/api/v1/backend/games/" + envelope.gameId() + "/messages";
+        return postToBackend(url, envelope);
+    }
+
+    private BackendCallResult postToBackend(String url, Object body) {
+        try {
+            String json = objectMapper.writeValueAsString(body);
+            HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(5))
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json)));
+            HttpResponse<String> response = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            int status = response.statusCode();
+            if (status >= 200 && status < 300) {
+                return BackendCallResult.ok();
+            }
+            ErrorResponse err = tryReadError(response.body());
+            String code = err != null ? err.code() : "HTTP_" + status;
+            String message = err != null ? err.message() : nonBlankOrFallback(response.body(), "Backend returned HTTP " + status);
+            if (status == 409) {
+                return BackendCallResult.staleRoute(code, message);
+            }
+            if (status == 404) {
+                return BackendCallResult.notFound(code, message);
+            }
+            if (status == 400) {
+                return BackendCallResult.clientError(code, message);
+            }
+            return BackendCallResult.unavailable(code, message);
+        } catch (IOException | InterruptedException e) {
+            restoreInterrupt(e);
+            String msg = nonBlankOrFallback(e.getMessage(), "Backend unreachable");
+            return BackendCallResult.staleRoute("BACKEND_UNREACHABLE", msg);
+        }
+    }
+
+    private ErrorResponse tryReadError(String body) {
+        if (body == null || body.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(body, ErrorResponse.class);
+        } catch (IOException ignored) {
+            return null;
+        }
+    }
+
+    private HttpResponse<String> sendJson(String method, String url, Object body, boolean require2xx) {
+        try {
+            String json = objectMapper.writeValueAsString(body);
+            HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(3))
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .method(method, HttpRequest.BodyPublishers.ofString(json)));
+            HttpResponse<String> response = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (require2xx) {
+                ensure2xx(response, method + " " + url);
+            }
+            return response;
+        } catch (IOException | InterruptedException e) {
+            restoreInterrupt(e);
+            throw new IllegalStateException("HTTP request failed for " + method + " " + url, e);
+        }
+    }
+
+    private HttpRequest buildRequest(HttpRequest.Builder builder) {
+        injectTraceHeaders(builder);
+        return builder.build();
+    }
+
+    private void injectTraceHeaders(HttpRequest.Builder builder) {
+        openTelemetry.getPropagators().getTextMapPropagator()
+                .inject(Context.current(), builder, HttpRequest.Builder::header);
+        String correlationId = MDC.get(TraceHeaders.MDC_CORRELATION_ID);
+        if (correlationId != null && !correlationId.isBlank()) {
+            builder.header(TraceHeaders.X_CORRELATION_ID, correlationId);
+        }
+    }
+
+    private <T> T readJson(String body, Class<T> type) {
+        try {
+            return objectMapper.readValue(body, type);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to deserialize " + type.getSimpleName(), e);
+        }
+    }
+
+    private static void ensure2xx(HttpResponse<String> response, String operation) {
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new IllegalStateException(
+                    operation + " failed with HTTP " + response.statusCode() + ": " + response.body());
+        }
+    }
+
+    private static void restoreInterrupt(Exception e) {
+        if (e instanceof InterruptedException) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static String nonBlankOrFallback(String value, String fallback) {
+        return (value == null || value.isBlank()) ? fallback : value;
+    }
+
+    private static String trimTrailingSlash(String url) {
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+}

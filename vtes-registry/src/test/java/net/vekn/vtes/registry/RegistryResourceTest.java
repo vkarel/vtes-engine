@@ -17,9 +17,11 @@ import net.vekn.vtes.protocol.LeaseRenewalRequest;
 import net.vekn.vtes.protocol.PlayerRegistrationRequest;
 import net.vekn.vtes.protocol.PlayerRegistrationResponse;
 import net.vekn.vtes.protocol.PlayerRoute;
+import net.vekn.vtes.protocol.TraceHeaders;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
 
 @QuarkusTest
@@ -106,12 +108,14 @@ class RegistryResourceTest {
         given().get("/api/v1/registry/players/{playerExternalId}", playerId)
                 .then().statusCode(404);
 
-        // Claim selects least-loaded backend (backend-light, leaseEpoch 1)
+        // Claim selects least-loaded backend (backend-light, leaseEpoch 1) and echoes X-Correlation-Id
         GameRoute claimed = given()
                 .contentType(ContentType.JSON)
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-reg-claim-1")
                 .body(new ClaimGameRequest(gameId, null, 0L))
                 .post("/api/v1/registry/games/{gameId}/claim", gameId)
                 .then().statusCode(200)
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-reg-claim-1")
                 .extract().as(GameRoute.class);
         assertThat(claimed.backendInstanceId()).isEqualTo("backend-light");
         assertThat(claimed.leaseEpoch()).isEqualTo(1L);
@@ -149,5 +153,13 @@ class RegistryResourceTest {
         given().queryParam("backendInstanceId", "backend-heavy").queryParam("leaseEpoch", 2L)
                 .delete("/api/v1/registry/games/{gameId}", gameId)
                 .then().statusCode(204);
+
+        // Prometheus metrics exposed
+        given()
+                .when().get("/q/metrics")
+                .then()
+                .statusCode(200)
+                .body(containsString("vtes_registry_backends_active"))
+                .body(containsString("vtes_registry_claims_total"));
     }
 }

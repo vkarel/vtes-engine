@@ -17,9 +17,15 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
 import io.vertx.core.Vertx;
@@ -46,6 +52,7 @@ import net.vekn.vtes.protocol.LeaseRenewalRequest;
 import net.vekn.vtes.protocol.OutboundMessageEnvelope;
 import net.vekn.vtes.protocol.PlayerRoute;
 import net.vekn.vtes.protocol.SubscribeGameRequest;
+import net.vekn.vtes.protocol.TraceHeaders;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.Views;
@@ -53,7 +60,8 @@ import net.vekn.vtes.views.Views;
 /**
  * Coordinates live {@link Game} execution inside {@code vtes-backend}, enforcing per-game
  * serialized command execution, {@link GameStore} snapshot persistence with lease fencing, lazy
- * reconstitution, and {@code GameOutput} delivery routed through {@code vtes-registry}.
+ * reconstitution, {@code GameOutput} delivery routed through {@code vtes-registry}, and Micrometer
+ * / SLF4J observability.
  */
 @ApplicationScoped
 public class GameManager {
@@ -77,6 +85,7 @@ public class GameManager {
 
     private final GameStore gameStore;
     private final BackendClusterClient clusterClient;
+    private final MeterRegistry meterRegistry;
     private volatile Environment environment;
     private final Clock clock;
     private final Vertx vertx;
@@ -89,13 +98,25 @@ public class GameManager {
     private final ConcurrentHashMap<UUID, ReentrantLock> gameLocks = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, PlayerRoute> playerRouteCache = new ConcurrentHashMap<>();
     private final ThreadLocal<List<PendingOutbound>> outboundBuffer = new ThreadLocal<>();
+    private final Counter gamesCreatedCounter;
+    private final Counter messagesOkCounter;
+    private final Counter messagesStaleLeaseCounter;
+    private final Counter messagesErrorCounter;
+    private final Counter reconstitutionsCounter;
+    private final Counter leaseFencesCounter;
+    private final Counter outboundDeliveredCounter;
+    private final Counter outboundRetriedCounter;
+    private final Counter outboundOfflineCounter;
+    private final Timer messageDurationTimer;
     private Long heartbeatTimerId;
 
     /**
-     * Constructs the CDI-managed game manager wired to Quarkus configuration and Vert.x timers.
+     * Constructs the CDI-managed game manager wired to Quarkus configuration, Micrometer metrics,
+     * and Vert.x timers.
      *
      * @param gameStore           snapshot store, must not be null
      * @param clusterClient       registry and frontend client, must not be null
+     * @param meterRegistry       Micrometer meter registry, must not be null
      * @param vertx               Vert.x instance for periodic heartbeats
      * @param instanceId          unique backend instance ID
      * @param publicUrl           reachable internal HTTP base URL for this backend
@@ -107,6 +128,7 @@ public class GameManager {
     public GameManager(
             GameStore gameStore,
             BackendClusterClient clusterClient,
+            MeterRegistry meterRegistry,
             Vertx vertx,
             @ConfigProperty(name = "vtes.backend.instance-id", defaultValue = "backend-1") String instanceId,
             @ConfigProperty(name = "vtes.backend.public-url", defaultValue = "http://localhost:8082") String publicUrl,
@@ -117,6 +139,7 @@ public class GameManager {
         this(
                 gameStore,
                 clusterClient,
+                meterRegistry,
                 Clock.systemUTC(),
                 vertx,
                 instanceId,
@@ -143,12 +166,23 @@ public class GameManager {
             String publicUrl,
             long leaseTtlMs,
             Clock clock) {
-        this(gameStore, clusterClient, clock, null, instanceId, publicUrl, leaseTtlMs, 0L, false);
+        this(
+                gameStore,
+                clusterClient,
+                new SimpleMeterRegistry(),
+                clock,
+                null,
+                instanceId,
+                publicUrl,
+                leaseTtlMs,
+                0L,
+                false);
     }
 
     private GameManager(
             GameStore gameStore,
             BackendClusterClient clusterClient,
+            MeterRegistry meterRegistry,
             Clock clock,
             Vertx vertx,
             String instanceId,
@@ -158,6 +192,7 @@ public class GameManager {
             boolean heartbeatEnabled) {
         this.gameStore = Objects.requireNonNull(gameStore, "gameStore is null");
         this.clusterClient = Objects.requireNonNull(clusterClient, "clusterClient is null");
+        this.meterRegistry = Objects.requireNonNull(meterRegistry, "meterRegistry is null");
         this.clock = Objects.requireNonNull(clock, "clock is null");
         this.vertx = vertx;
         this.instanceId = Objects.requireNonNull(instanceId, "instanceId is null");
@@ -165,6 +200,23 @@ public class GameManager {
         this.leaseTtlMs = leaseTtlMs;
         this.heartbeatIntervalMs = heartbeatIntervalMs;
         this.heartbeatEnabled = heartbeatEnabled;
+
+        Gauge.builder("vtes.backend.games.active", games, ConcurrentHashMap::size)
+                .description("Number of live VTES games loaded in backend memory")
+                .register(this.meterRegistry);
+        this.gamesCreatedCounter = this.meterRegistry.counter("vtes.backend.games.created");
+        this.messagesOkCounter = this.meterRegistry.counter("vtes.backend.messages", "outcome", "ok");
+        this.messagesStaleLeaseCounter = this.meterRegistry.counter("vtes.backend.messages", "outcome", "stale_lease");
+        this.messagesErrorCounter = this.meterRegistry.counter("vtes.backend.messages", "outcome", "error");
+        this.reconstitutionsCounter = this.meterRegistry.counter("vtes.backend.reconstitutions");
+        this.leaseFencesCounter = this.meterRegistry.counter("vtes.backend.lease.fences");
+        this.outboundDeliveredCounter = this.meterRegistry.counter(
+                "vtes.backend.outbound.deliveries", "outcome", "delivered");
+        this.outboundRetriedCounter = this.meterRegistry.counter(
+                "vtes.backend.outbound.deliveries", "outcome", "retried");
+        this.outboundOfflineCounter = this.meterRegistry.counter(
+                "vtes.backend.outbound.deliveries", "outcome", "offline");
+        this.messageDurationTimer = this.meterRegistry.timer("vtes.backend.message.duration");
     }
 
     private Environment environment() {
@@ -249,6 +301,8 @@ public class GameManager {
     public CreateGameResponse createGame(CreateGameRequest request) {
         Objects.requireNonNull(request, "request is null");
         UUID gameId = request.gameId() != null ? request.gameId() : UUID.randomUUID();
+        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
+        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
         ReentrantLock lock = lockFor(gameId);
         lock.lock();
         try {
@@ -260,6 +314,9 @@ public class GameManager {
             if (instanceId.equals(route.backendInstanceId())) {
                 games.put(gameId, new ManagedGame(game, route.leaseEpoch(), saved.version()));
             }
+            gamesCreatedCounter.increment();
+            LOG.info("Created game game={} ownerBackend={} leaseEpoch={} players={}",
+                    gameId, route.backendInstanceId(), route.leaseEpoch(), request.players().size());
             return new CreateGameResponse(
                     gameId,
                     route.backendInstanceId(),
@@ -267,6 +324,7 @@ public class GameManager {
                     route.leaseEpoch());
         } finally {
             lock.unlock();
+            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
         }
     }
 
@@ -278,6 +336,10 @@ public class GameManager {
      */
     public void subscribe(SubscribeGameRequest request) {
         Objects.requireNonNull(request, "request is null");
+        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
+        String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
+        MDC.put(TraceHeaders.MDC_GAME_ID, request.gameId().toString());
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.playerExternalId().toString());
         ReentrantLock lock = lockFor(request.gameId());
         lock.lock();
         try {
@@ -285,13 +347,19 @@ public class GameManager {
             Game game = managed.game;
             Optional<PlayerView> seated = findSeatedPlayer(game, request.playerExternalId());
             if (!request.spectator() && seated.isPresent()) {
+                LOG.info("Syncing seated player game={} player={} leaseEpoch={}",
+                        request.gameId(), request.playerExternalId(), managed.leaseEpoch);
                 game.sendGameState(seated.get(), ClientSerializationMode.ALL);
             } else {
                 managed.spectators.add(request.playerExternalId());
+                LOG.info("Subscribed spectator game={} player={} leaseEpoch={}",
+                        request.gameId(), request.playerExternalId(), managed.leaseEpoch);
                 game.sendGameStateToSpectator(request.playerExternalId(), ClientSerializationMode.ALL);
             }
         } finally {
             lock.unlock();
+            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
+            restoreMdc(TraceHeaders.MDC_PLAYER_ID, prevPlayer);
         }
     }
 
@@ -304,15 +372,21 @@ public class GameManager {
     public void unsubscribe(UUID gameId, UUID playerExternalId) {
         Objects.requireNonNull(gameId, "gameId is null");
         Objects.requireNonNull(playerExternalId, "playerExternalId is null");
+        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
+        String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
+        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, playerExternalId.toString());
         ReentrantLock lock = lockFor(gameId);
         lock.lock();
         try {
             ManagedGame managed = games.get(gameId);
-            if (managed != null) {
-                managed.spectators.remove(playerExternalId);
+            if (managed != null && managed.spectators.remove(playerExternalId)) {
+                LOG.info("Unsubscribed spectator game={} player={}", gameId, playerExternalId);
             }
         } finally {
             lock.unlock();
+            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
+            restoreMdc(TraceHeaders.MDC_PLAYER_ID, prevPlayer);
         }
     }
 
@@ -325,43 +399,71 @@ public class GameManager {
      */
     public void handleInboundMessage(InboundMessageEnvelope envelope) {
         Objects.requireNonNull(envelope, "envelope is null");
-        InboundGameMessage message = parseInboundMessage(envelope.payloadJson());
-        if (!envelope.gameId().equals(message.gameId())) {
-            throw new IllegalArgumentException(
-                    "Envelope gameId " + envelope.gameId() + " does not match message gameId " + message.gameId());
-        }
-
-        ReentrantLock lock = lockFor(envelope.gameId());
-        lock.lock();
-        List<PendingOutbound> pending = new ArrayList<>();
+        Timer.Sample sample = Timer.start(meterRegistry);
+        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
+        String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
+        MDC.put(TraceHeaders.MDC_GAME_ID, envelope.gameId().toString());
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, envelope.playerExternalId().toString());
         try {
-            ManagedGame managed = loadOrReconstitute(envelope.gameId(), envelope.leaseEpoch());
-            Game game = managed.game;
-            outboundBuffer.set(pending);
+            InboundGameMessage message = parseInboundMessage(envelope.payloadJson());
+            if (!envelope.gameId().equals(message.gameId())) {
+                throw new IllegalArgumentException(
+                        "Envelope gameId " + envelope.gameId() + " does not match message gameId " + message.gameId());
+            }
+
+            ReentrantLock lock = lockFor(envelope.gameId());
+            lock.lock();
+            List<PendingOutbound> pending = new ArrayList<>();
             try {
-                game.input().receive(envelope.playerExternalId(), message);
-                while (game.handleEvent()) {
-                    // drain all queued follow-up events
+                ManagedGame managed = loadOrReconstitute(envelope.gameId(), envelope.leaseEpoch());
+                Game game = managed.game;
+                outboundBuffer.set(pending);
+                try {
+                    game.input().receive(envelope.playerExternalId(), message);
+                    while (game.handleEvent()) {
+                        // drain all queued follow-up events
+                    }
+                    game.sendGameState(ClientSerializationMode.DIRTY, managed.spectators);
+                    GameStore.StoredGameSnapshot saved = gameStore.save(
+                            envelope.gameId(),
+                            managed.leaseEpoch,
+                            managed.version,
+                            game.toJson());
+                    managed.version = saved.version();
+                    messagesOkCounter.increment();
+                    LOG.info("Processed inbound message game={} player={} type={} newVersion={}",
+                            envelope.gameId(),
+                            envelope.playerExternalId(),
+                            message.getClass().getSimpleName(),
+                            saved.version());
+                } catch (GameStore.StaleLeaseException stale) {
+                    games.remove(envelope.gameId());
+                    pending.clear();
+                    leaseFencesCounter.increment();
+                    messagesStaleLeaseCounter.increment();
+                    LOG.warn("Fenced stale write game={} player={} attemptedEpoch={} reason={}",
+                            envelope.gameId(), envelope.playerExternalId(), managed.leaseEpoch, stale.getMessage());
+                    throw stale;
+                } finally {
+                    outboundBuffer.remove();
                 }
-                game.sendGameState(ClientSerializationMode.DIRTY, managed.spectators);
-                GameStore.StoredGameSnapshot saved = gameStore.save(
-                        envelope.gameId(),
-                        managed.leaseEpoch,
-                        managed.version,
-                        game.toJson());
-                managed.version = saved.version();
-            } catch (GameStore.StaleLeaseException stale) {
-                games.remove(envelope.gameId());
-                pending.clear();
-                throw stale;
+                for (PendingOutbound item : pending) {
+                    sendOutboundNow(item.recipientExternalId(), item.message());
+                }
             } finally {
-                outboundBuffer.remove();
+                lock.unlock();
             }
-            for (PendingOutbound item : pending) {
-                sendOutboundNow(item.recipientExternalId(), item.message());
-            }
+        } catch (GameStore.StaleLeaseException stale) {
+            throw stale;
+        } catch (RuntimeException e) {
+            messagesErrorCounter.increment();
+            LOG.warn("Failed inbound message game={} player={} reason={}",
+                    envelope.gameId(), envelope.playerExternalId(), e.getMessage());
+            throw e;
         } finally {
-            lock.unlock();
+            sample.stop(messageDurationTimer);
+            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
+            restoreMdc(TraceHeaders.MDC_PLAYER_ID, prevPlayer);
         }
     }
 
@@ -440,25 +542,45 @@ public class GameManager {
                 message.sequence(),
                 payloadJson);
 
-        Optional<PlayerRoute> routeOpt = resolvePlayerRoute(recipientExternalId);
-        if (routeOpt.isEmpty()) {
-            return;
-        }
-        PlayerRoute route = routeOpt.get();
-        if (clusterClient.deliverToFrontend(route.frontendBaseUrl(), envelope)) {
-            return;
-        }
+        String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, recipientExternalId.toString());
+        try {
+            Optional<PlayerRoute> routeOpt = resolvePlayerRoute(recipientExternalId);
+            if (routeOpt.isEmpty()) {
+                outboundOfflineCounter.increment();
+                LOG.debug("Skipping outbound push: recipient offline game={} recipient={} seq={}",
+                        message.gameId(), recipientExternalId, message.sequence());
+                return;
+            }
+            PlayerRoute route = routeOpt.get();
+            if (clusterClient.deliverToFrontend(route.frontendBaseUrl(), envelope)) {
+                outboundDeliveredCounter.increment();
+                LOG.debug("Delivered outbound message game={} recipient={} frontend={} seq={}",
+                        message.gameId(), recipientExternalId, route.frontendInstanceId(), message.sequence());
+                return;
+            }
 
-        // Evict stale cached route and retry once if registry reports a newer frontend
-        playerRouteCache.remove(recipientExternalId, route);
-        Optional<PlayerRoute> refreshedOpt = clusterClient.findPlayer(recipientExternalId);
-        if (refreshedOpt.isEmpty()) {
-            return;
-        }
-        PlayerRoute refreshed = refreshedOpt.get();
-        playerRouteCache.put(recipientExternalId, refreshed);
-        if (!refreshed.frontendBaseUrl().equals(route.frontendBaseUrl())) {
-            clusterClient.deliverToFrontend(refreshed.frontendBaseUrl(), envelope);
+            // Evict stale cached route and retry once if registry reports a newer frontend
+            playerRouteCache.remove(recipientExternalId, route);
+            Optional<PlayerRoute> refreshedOpt = clusterClient.findPlayer(recipientExternalId);
+            if (refreshedOpt.isEmpty()) {
+                outboundOfflineCounter.increment();
+                LOG.debug("Recipient offline after stale route eviction game={} recipient={} seq={}",
+                        message.gameId(), recipientExternalId, message.sequence());
+                return;
+            }
+            PlayerRoute refreshed = refreshedOpt.get();
+            playerRouteCache.put(recipientExternalId, refreshed);
+            if (!refreshed.frontendBaseUrl().equals(route.frontendBaseUrl())
+                    && clusterClient.deliverToFrontend(refreshed.frontendBaseUrl(), envelope)) {
+                outboundRetriedCounter.increment();
+                LOG.info("Retried outbound delivery to updated frontend game={} recipient={} frontend={} seq={}",
+                        message.gameId(), recipientExternalId, refreshed.frontendInstanceId(), message.sequence());
+            } else {
+                outboundOfflineCounter.increment();
+            }
+        } finally {
+            restoreMdc(TraceHeaders.MDC_PLAYER_ID, prevPlayer);
         }
     }
 
@@ -485,6 +607,7 @@ public class GameManager {
         GameStore.StoredGameSnapshot snapshot = gameStore.load(gameId)
                 .orElseThrow(() -> new GameStore.GameNotFoundException(gameId));
         if (expectedLeaseEpoch < snapshot.leaseEpoch()) {
+            leaseFencesCounter.increment();
             throw new GameStore.StaleLeaseException(
                     "Incoming leaseEpoch " + expectedLeaseEpoch + " predates snapshot leaseEpoch " + snapshot.leaseEpoch());
         }
@@ -498,7 +621,18 @@ public class GameManager {
 
         ManagedGame loaded = new ManagedGame(reconstituted, expectedLeaseEpoch, snapshot.version());
         games.put(gameId, loaded);
+        reconstitutionsCounter.increment();
+        LOG.info("Reconstituted game from snapshot game={} version={} leaseEpoch={}",
+                gameId, snapshot.version(), expectedLeaseEpoch);
         return loaded;
+    }
+
+    private static void restoreMdc(String key, String previousValue) {
+        if (previousValue == null) {
+            MDC.remove(key);
+        } else {
+            MDC.put(key, previousValue);
+        }
     }
 
     private Game buildNewGame(UUID gameId, List<CreateGameRequest.PlayerSeat> seats) {

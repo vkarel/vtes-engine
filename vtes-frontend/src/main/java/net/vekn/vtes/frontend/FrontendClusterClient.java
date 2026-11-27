@@ -1,0 +1,191 @@
+package net.vekn.vtes.frontend;
+
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+import net.vekn.vtes.protocol.FrontendInstanceRegistration;
+import net.vekn.vtes.protocol.GameRoute;
+import net.vekn.vtes.protocol.InboundMessageEnvelope;
+import net.vekn.vtes.protocol.PlayerRegistrationRequest;
+import net.vekn.vtes.protocol.PlayerRegistrationResponse;
+import net.vekn.vtes.protocol.SubscribeGameRequest;
+
+/**
+ * HTTP cluster communication boundary used by {@code vtes-frontend} to coordinate player/game
+ * routing with {@code vtes-registry}, supersede stale sockets on peer {@code vtes-frontend}
+ * instances, and forward subscriptions and gameplay commands to {@code vtes-backend}.
+ */
+public interface FrontendClusterClient {
+
+    /**
+     * Outcome classification for calls targeting a {@code vtes-backend} instance.
+     */
+    enum BackendStatus {
+        /** Backend accepted and processed the call ({@code 2xx}). */
+        OK,
+        /** Backend was fenced or unreachable ({@code 409} or I/O error); caller should invalidate route and retry. */
+        STALE_ROUTE,
+        /** Backend has no snapshot/route for the requested game ({@code 404}). */
+        NOT_FOUND,
+        /** Backend rejected the payload as invalid ({@code 400}); retrying elsewhere will not help. */
+        CLIENT_ERROR,
+        /** Backend or cluster returned another transient failure (such as {@code 5xx}). */
+        UNAVAILABLE
+    }
+
+    /**
+     * Normalized result returned from backend calls so callers can retry stale routes cleanly or
+     * emit structured WebSocket error frames.
+     *
+     * @param status       high-level call outcome, must not be null
+     * @param errorCode    optional machine-readable error code when {@code status != OK}
+     * @param errorMessage optional diagnostic error message when {@code status != OK}
+     */
+    record BackendCallResult(BackendStatus status, String errorCode, String errorMessage) {
+
+        /**
+         * Validates non-null outcome status.
+         */
+        public BackendCallResult {
+            Objects.requireNonNull(status, "status is null");
+        }
+
+        /**
+         * Creates a successful call result.
+         *
+         * @return {@code OK} result
+         */
+        public static BackendCallResult ok() {
+            return new BackendCallResult(BackendStatus.OK, null, null);
+        }
+
+        /**
+         * Creates a {@link BackendStatus#STALE_ROUTE} result indicating route invalidation and retry.
+         *
+         * @param errorCode    diagnostic error code
+         * @param errorMessage diagnostic detail message
+         * @return stale-route result
+         */
+        public static BackendCallResult staleRoute(String errorCode, String errorMessage) {
+            return new BackendCallResult(BackendStatus.STALE_ROUTE, errorCode, errorMessage);
+        }
+
+        /**
+         * Creates a {@link BackendStatus#NOT_FOUND} result indicating a missing game snapshot.
+         *
+         * @param errorCode    diagnostic error code
+         * @param errorMessage diagnostic detail message
+         * @return not-found result
+         */
+        public static BackendCallResult notFound(String errorCode, String errorMessage) {
+            return new BackendCallResult(BackendStatus.NOT_FOUND, errorCode, errorMessage);
+        }
+
+        /**
+         * Creates a {@link BackendStatus#CLIENT_ERROR} result indicating a rejected client payload.
+         *
+         * @param errorCode    diagnostic error code
+         * @param errorMessage diagnostic detail message
+         * @return client-error result
+         */
+        public static BackendCallResult clientError(String errorCode, String errorMessage) {
+            return new BackendCallResult(BackendStatus.CLIENT_ERROR, errorCode, errorMessage);
+        }
+
+        /**
+         * Creates a {@link BackendStatus#UNAVAILABLE} result indicating a downstream error.
+         *
+         * @param errorCode    diagnostic error code
+         * @param errorMessage diagnostic detail message
+         * @return unavailable result
+         */
+        public static BackendCallResult unavailable(String errorCode, String errorMessage) {
+            return new BackendCallResult(BackendStatus.UNAVAILABLE, errorCode, errorMessage);
+        }
+    }
+
+    /**
+     * Registers or refreshes this frontend instance heartbeat with {@code vtes-registry}.
+     *
+     * @param registration frontend heartbeat payload, must not be null
+     */
+    void registerFrontend(FrontendInstanceRegistration registration);
+
+    /**
+     * Deregisters this frontend instance from {@code vtes-registry} during shutdown.
+     *
+     * @param instanceId frontend instance identifier, must not be null
+     */
+    void unregisterFrontend(String instanceId);
+
+    /**
+     * Registers or refreshes an active client WebSocket route in {@code vtes-registry}.
+     *
+     * @param request player registration payload including monotonic {@code connectionEpoch}, must not be null
+     * @return registration response carrying current and any superseded previous route
+     */
+    PlayerRegistrationResponse registerPlayer(PlayerRegistrationRequest request);
+
+    /**
+     * Removes a player WebSocket route from {@code vtes-registry} if stored epoch matches
+     * {@code connectionEpoch}.
+     *
+     * @param playerExternalId authenticated external player UUID, must not be null
+     * @param connectionEpoch  session epoch being closed
+     */
+    void unregisterPlayer(UUID playerExternalId, long connectionEpoch);
+
+    /**
+     * Looks up the currently assigned {@code vtes-backend} route for {@code gameId} without claiming.
+     *
+     * @param gameId target game UUID, must not be null
+     * @return optional active game route
+     */
+    Optional<GameRoute> findGame(UUID gameId);
+
+    /**
+     * Atomically retrieves or claims a {@code vtes-backend} host route for {@code gameId}.
+     *
+     * @param gameId target game UUID, must not be null
+     * @return optional assigned game route, or empty if no backend is available
+     */
+    Optional<GameRoute> claimGame(UUID gameId);
+
+    /**
+     * Notifies a peer {@code vtes-frontend} instance to close a superseded WebSocket session for
+     * {@code playerExternalId}.
+     *
+     * @param frontendBaseUrl   reachable HTTP base URL of the peer frontend, must not be null
+     * @param playerExternalId  external player UUID, must not be null
+     * @param supersededByEpoch newer connection epoch superseding the remote socket
+     */
+    void supersedeRemoteSession(String frontendBaseUrl, UUID playerExternalId, long supersededByEpoch);
+
+    /**
+     * Sends a client game subscription request to the owning {@code vtes-backend} instance.
+     *
+     * @param backendBaseUrl reachable HTTP base URL of the target backend, must not be null
+     * @param request        subscription parameters, must not be null
+     * @return normalized backend call outcome
+     */
+    BackendCallResult subscribeGame(String backendBaseUrl, SubscribeGameRequest request);
+
+    /**
+     * Detaches a client viewer from spectator updates on the specified {@code vtes-backend}.
+     *
+     * @param backendBaseUrl   reachable HTTP base URL of the target backend, must not be null
+     * @param gameId           target game UUID, must not be null
+     * @param playerExternalId external viewer UUID, must not be null
+     */
+    void unsubscribeGame(String backendBaseUrl, UUID gameId, UUID playerExternalId);
+
+    /**
+     * Forwards a client gameplay message envelope to the owning {@code vtes-backend} instance.
+     *
+     * @param backendBaseUrl reachable HTTP base URL of the target backend, must not be null
+     * @param envelope       inbound message envelope carrying raw payload JSON, must not be null
+     * @return normalized backend call outcome
+     */
+    BackendCallResult sendInboundMessage(String backendBaseUrl, InboundMessageEnvelope envelope);
+}

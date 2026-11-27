@@ -1,0 +1,11 @@
+FROM registry.access.redhat.com/ubi9/ubi-minimal:9.5
+WORKDIR /work/
+RUN mkdir -p /var/lib/vtes/games \
+    && chown 1001:root /work /var/lib/vtes/games \
+    && chmod "g+rwX" /work /var/lib/vtes/games
+COPY --chown=1001:root target/*-runner /work/application
+
+EXPOSE 8080
+USER 1001
+
+ENTRYPOINT ["./application", "-Dquarkus.http.host=0.0.0.0"]

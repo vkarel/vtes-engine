@@ -7,21 +7,29 @@
 #   - vtes-game-store    named volume shared across backend instances for snapshot reconstitution tests
 #
 # Build & startup modes (run from repository root):
-#   - Native mode (default):
+#   - Native mode (default, uses pre-built target/*-runner):
 #       mvn package -Pnative -DskipTests
 #       docker compose -f docker/docker-compose.yml up --build
+#   - Self-contained Docker multi-stage native build (no host GraalVM/Maven required):
+#       docker build -f docker/Dockerfile.multistage-native --build-arg SERVICE_MODULE=vtes-registry -t vtes-registry:native .
+#       docker build -f docker/Dockerfile.multistage-native --build-arg SERVICE_MODULE=vtes-backend -t vtes-backend:native .
+#       docker build -f docker/Dockerfile.multistage-native --build-arg SERVICE_MODULE=vtes-frontend -t vtes-frontend:native .
 #   - JVM mode (fast dev / debugging):
 #       mvn package -DskipTests
 #       VTES_DOCKERFILE=src/main/docker/Dockerfile.jvm docker compose -f docker/docker-compose.yml up --build
+#   - Observability stack (optional Grafana OTLP traces/logs + Prometheus metrics on http://localhost:3000):
+#       VTES_OTEL_TRACES_EXPORTER=otlp docker compose -f docker/docker-compose.yml --profile observability up --build
 #
 # Module implementation readiness:
-#   - vtes-registry  : REST + scheduler + Dockerfiles implemented
-#   - vtes-backend   : Core GameManager/GameStore implemented; REST endpoints & Dockerfiles follow in Batch 4b-2
-#   - vtes-frontend  : Planned for Batch 5
+#   - vtes-registry  : Implemented (REST + scheduler + native/JVM Dockerfiles + OTel/Micrometer)
+#   - vtes-backend   : Implemented (REST + File/InMemory GameStore + native/JVM Dockerfiles + OTel/Micrometer)
+#   - vtes-frontend  : Implemented (Vert.x /ws + REST + native/JVM Dockerfiles + OTel/Micrometer)
 
 x-backend-env: &backend-env
   QUARKUS_HTTP_PORT: "8080"
   QUARKUS_LOG_LEVEL: "${VTES_LOG_LEVEL:-INFO}"
+  QUARKUS_OTEL_TRACES_EXPORTER: "${VTES_OTEL_TRACES_EXPORTER:-none}"
+  QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: "${VTES_OTEL_ENDPOINT:-http://otel-lgtm:4317}"
   VTES_BACKEND_REGISTRY_URL: http://vtes-registry:8080
   VTES_BACKEND_LEASE_TTL_MS: "${VTES_BACKEND_LEASE_TTL_MS:-30000}"
   VTES_BACKEND_HEARTBEAT_INTERVAL_MS: "${VTES_BACKEND_HEARTBEAT_INTERVAL_MS:-10000}"
@@ -51,6 +59,8 @@ x-backend-common: &backend-common
 x-frontend-env: &frontend-env
   QUARKUS_HTTP_PORT: "8080"
   QUARKUS_LOG_LEVEL: "${VTES_LOG_LEVEL:-INFO}"
+  QUARKUS_OTEL_TRACES_EXPORTER: "${VTES_OTEL_TRACES_EXPORTER:-none}"
+  QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: "${VTES_OTEL_ENDPOINT:-http://otel-lgtm:4317}"
   VTES_FRONTEND_REGISTRY_URL: http://vtes-registry:8080
   VTES_FRONTEND_HEARTBEAT_INTERVAL_MS: "${VTES_FRONTEND_HEARTBEAT_INTERVAL_MS:-10000}"
   VTES_FRONTEND_PLAYER_TTL_MS: "${VTES_FRONTEND_PLAYER_TTL_MS:-60000}"
@@ -87,6 +97,8 @@ services:
     environment:
       QUARKUS_HTTP_PORT: "8080"
       QUARKUS_LOG_LEVEL: "${VTES_LOG_LEVEL:-INFO}"
+      QUARKUS_OTEL_TRACES_EXPORTER: "${VTES_OTEL_TRACES_EXPORTER:-none}"
+      QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: "${VTES_OTEL_ENDPOINT:-http://otel-lgtm:4317}"
       VTES_REGISTRY_DEFAULT_GAME_LEASE_TTL_MS: "${VTES_REGISTRY_GAME_LEASE_TTL_MS:-30000}"
       VTES_REGISTRY_DEFAULT_PLAYER_TTL_MS: "${VTES_REGISTRY_PLAYER_TTL_MS:-60000}"
       VTES_REGISTRY_SWEEP_INTERVAL_MS: "${VTES_REGISTRY_SWEEP_INTERVAL_MS:-5000}"
@@ -139,6 +151,18 @@ services:
       <<: *frontend-env
       VTES_FRONTEND_INSTANCE_ID: frontend-2
       VTES_FRONTEND_PUBLIC_URL: http://vtes-frontend-2:8080
+
+  otel-lgtm:
+    image: grafana/otel-lgtm:latest
+    container_name: vtes-otel-lgtm
+    profiles:
+      - observability
+    ports:
+      - "3000:3000"
+      - "4317:4317"
+      - "4318:4318"
+    networks:
+      - vtes-net
 
 volumes:
   vtes-game-store:

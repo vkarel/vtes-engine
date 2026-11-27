@@ -2,19 +2,19 @@
 
 ## 1. Goals & Confirmed Decisions
 
-This document defines the multi-service architecture, Maven multi-module layout, REST/WebSocket protocols, failure-handling flows, and Quarkus native compilation setup for running [`Game`](../src/main/java/net/vekn/vtes/Game.java) across horizontally scalable services:
+This document defines the multi-service architecture, Maven multi-module layout, REST/WebSocket protocols, failure-handling flows, observability, and Quarkus native compilation setup for running [`Game`](../vtes-engine/src/main/java/net/vekn/vtes/Game.java) across horizontally scalable services:
 
 | Decision | Choice | Rationale |
 | :--- | :--- | :--- |
-| **Inter-service RPC** | Quarkus REST (HTTP/JSON) | Zero proto boilerplate, trivial JSON inspection with Jackson, first-class Quarkus REST + Rest Client + GraalVM native support. |
-| **Storage Backends** | Pluggable `RegistryStore` & `GameStore` with in-memory defaults | Zero-dependency local dev, fast JUnit/Quarkus tests, clean boundary for Redis (`RegistryStore`) and PostgreSQL JSONB (`GameStore`) adapters later. |
+| **Inter-service RPC** | Quarkus REST (HTTP/JSON) | Zero proto boilerplate, trivial JSON inspection with Jackson, first-class Quarkus REST + GraalVM native support. |
+| **Storage Backends** | Pluggable `RegistryStore` & `GameStore` with in-memory & file defaults | Zero-dependency local dev, fast JUnit/Quarkus tests, clean boundary for Redis (`RegistryStore`) and PostgreSQL JSONB (`GameStore`) adapters later. |
 | **Maven Module Split** | Root `vtes-parent` + `vtes-engine`, `vtes-protocol`, `vtes-registry`, `vtes-frontend`, `vtes-backend` | Keeps `vtes-frontend` and `vtes-registry` native binaries small and fast to compile by isolating card catalog and rules classes inside `vtes-engine` / `vtes-backend`. |
-| **Java & Native Stack** | Java 24 + Quarkus `3.35.3` + GraalVM CE 24 `native-image` | Matches the existing [root POM](../pom.xml) (`java.version=24`) and locally installed GraalVM CE 24, with multi-stage native Dockerfiles for reproducible builds. |
+| **Java & Native Stack** | Java 24 + Quarkus `3.29.2` + GraalVM CE 24 `native-image` | Matches the [root POM](../pom.xml) (`java.version=24`) and locally installed GraalVM CE 24, with multi-stage native Dockerfiles for reproducible builds. |
 
 ### Core Engine Invariants Preserved
 1. **Engine purity**: `vtes-engine` remains a pure Java library with zero Quarkus, HTTP, or WebSocket dependencies.
-2. **Serializable game state**: All live match state continues to reside in [`Entity`](../src/main/java/net/vekn/vtes/model/Entity.java) attributes persisted via `Game.toJson(...)` and reconstituted via `Game.fromJson(...)` + `reconcile()`.
-3. **Explicit I/O boundaries**: All messages entering a live `Game` flow through [`GameInput.receive(UUID, InboundGameMessage)`](../src/main/java/net/vekn/vtes/messages/GameInput.java) and all messages leaving flow through [`GameOutput.send(UUID, OutboundGameMessage)`](../src/main/java/net/vekn/vtes/messages/GameOutput.java). See [client-serialization-design.md](client-serialization-design.md) for the exact payload contracts.
+2. **Serializable game state**: All live match state continues to reside in [`Entity`](../vtes-engine/src/main/java/net/vekn/vtes/model/Entity.java) attributes persisted via `Game.toJson(...)` and reconstituted via `Game.fromJson(...)` + `reconcile()`.
+3. **Explicit I/O boundaries**: All messages entering a live `Game` flow through [`GameInput.receive(UUID, InboundGameMessage)`](../vtes-engine/src/main/java/net/vekn/vtes/messages/GameInput.java) and all messages leaving flow through [`GameOutput.send(UUID, OutboundGameMessage)`](../vtes-engine/src/main/java/net/vekn/vtes/messages/GameOutput.java). See [client-serialization-design.md](client-serialization-design.md) for the exact payload contracts.
 
 ---
 
@@ -27,14 +27,14 @@ flowchart LR
     BE <-->|"REST: heartbeat, claim lease, lookup player"| REG
     FE -->|"REST POST: InboundGameMessage / subscribe"| BE["vtes-backend (Quarkus Native)"]
     BE -->|"REST POST: OutboundGameMessage"| FE
-    BE <-->|"Save / Load JSON Snapshot"| STORE["GameStore (In-Memory / Postgres)"]
+    BE <-->|"Save / Load JSON Snapshot"| STORE["GameStore (In-Memory / File / Postgres)"]
 ```
 
 | Service | Owned State | Core Responsibilities |
 | :--- | :--- | :--- |
 | **`vtes-registry`** | `playerExternalId -> FrontendRoute` (`instanceId`, `baseUrl`, `connectionEpoch`, `expiresAt`); `gameId -> GameRoute` (`backendId`, `baseUrl`, `leaseEpoch`, `expiresAt`); `instanceId -> BackendNode` (`baseUrl`, `activeGames`, `lastHeartbeat`) | Single source of truth for player-to-frontend and game-to-backend routing; least-loaded backend placement; fencing epochs (`connectionEpoch`, `leaseEpoch`) to prevent stale overwrites and split-brain game execution. |
-| **`vtes-frontend`** | `Map<UUID, WebSocketConnection>` keyed by authenticated `playerExternalId`; short-lived local cache of `gameId -> GameRoute` | Terminates client WebSockets, authenticates `playerExternalId`, registers/heartbeats live sockets in `vtes-registry`, forwards `InboundGameMessage` & session commands (`SUBSCRIBE_GAME`, `UNSUBSCRIBE_GAME`) to the owning `vtes-backend`, and pushes received `OutboundGameMessage` JSON frames to connected clients. |
-| **`vtes-backend`** | `Map<UUID, ManagedGame>` keyed by `gameId` (each with a dedicated per-game serialization lock, subscriber/spectator tracking, and current `leaseEpoch`); short-lived cache of `playerExternalId -> FrontendRoute` | Hosts live [`Game`](../src/main/java/net/vekn/vtes/Game.java) instances, serializes command + `handleEvent()` drain per `gameId`, persists snapshots with lease fencing, lazily reconstitutes evicted/migrated games from `GameStore`, and routes `GameOutput` dispatches through `vtes-registry` to the target `vtes-frontend`. |
+| **`vtes-frontend`** | `Map<UUID, PlayerSession>` keyed by authenticated `playerExternalId`; short-lived local cache of `gameId -> GameRoute` | Terminates client WebSockets (`/ws`), authenticates `playerExternalId`, registers/heartbeats live sockets in `vtes-registry`, forwards `InboundGameMessage` & session commands (`SUBSCRIBE_GAME`, `UNSUBSCRIBE_GAME`) to the owning `vtes-backend`, and pushes received `OutboundGameMessage` JSON frames to connected clients. |
+| **`vtes-backend`** | `Map<UUID, ManagedGame>` keyed by `gameId` (each with a dedicated per-game serialization lock, subscriber/spectator tracking, and current `leaseEpoch`); short-lived cache of `playerExternalId -> FrontendRoute` | Hosts live [`Game`](../vtes-engine/src/main/java/net/vekn/vtes/Game.java) instances, serializes command + `handleEvent()` drain per `gameId`, persists snapshots with lease fencing, lazily reconstitutes evicted/migrated games from `GameStore`, and routes `GameOutput` dispatches through `vtes-registry` to the target `vtes-frontend`. |
 
 ---
 
@@ -44,20 +44,21 @@ flowchart LR
 
 ```text
 vtes-engine/                    (root aggregator POM: net.vekn:vtes-parent, packaging=pom)
-├── pom.xml                     (shared versions: Java 24, Quarkus 3.35.3 BOM, Jackson, Lombok, JUnit 5)
+├── pom.xml                     (shared versions: Java 24, Quarkus 3.29.2 BOM, Jackson, Lombok, JUnit 5)
 ├── docker/
-│   └── docker-compose.yml      (local multi-instance stack: registry + 2x backend + 2x frontend)
+│   ├── docker-compose.yml      (local multi-instance stack: registry + 2x backend + 2x frontend + optional otel-lgtm)
+│   └── Dockerfile.multistage-native
 ├── docs/                       (design & architecture documentation)
 ├── vtes-engine/                (pure Java rules engine moved cleanly from root src/)
 │   ├── pom.xml
 │   └── src/{main,test}/...
-├── vtes-protocol/              (tiny shared wire contracts & routing DTOs, Java 24)
+├── vtes-protocol/              (tiny shared wire contracts, TraceHeaders & routing DTOs, Java 24)
 │   ├── pom.xml
 │   └── src/{main,test}/java/net/vekn/vtes/protocol/...
 ├── vtes-registry/              (Quarkus REST microservice + RegistryStore)
 │   ├── pom.xml
 │   └── src/{main/java,main/resources,main/docker,test/java}/...
-├── vtes-frontend/              (Quarkus WebSockets Next + REST microservice)
+├── vtes-frontend/              (Quarkus Vert.x HTTP WebSockets + REST microservice)
 │   ├── pom.xml
 │   └── src/{main/java,main/resources,main/docker,test/java}/...
 └── vtes-backend/               (Quarkus REST microservice wrapping vtes-engine + GameStore)
@@ -80,10 +81,10 @@ flowchart BT
 - **Why `vtes-frontend` and `vtes-registry` do NOT depend on `vtes-engine`**:
   `vtes-engine` embeds all VTES card definitions, rule predicates, triggers, and Guava collections. Isolating the engine behind `vtes-protocol` ensures `vtes-frontend` and `vtes-registry` keep tiny native binaries and fast GraalVM compilation times.
 - **`vtes-frontend` envelope forwarding**:
-  On an inbound WebSocket message from a client, `vtes-frontend` deserializes just the lightweight routing envelope (`type`, `gameId`, `playerId`)—or passes the raw JSON payload along inside `InboundMessageEnvelope`—verifies authenticated `playerExternalId`, and forwards the raw JSON payload to `vtes-backend`, which performs full polymorphic [`InboundGameMessage`](../src/main/java/net/vekn/vtes/messages/InboundGameMessage.java) deserialization and engine validation.
+  On an inbound WebSocket message from a client, `vtes-frontend` deserializes just the lightweight routing envelope (`type`, `gameId`, optional `correlationId`) and forwards the raw JSON payload along inside `InboundMessageEnvelope` to `vtes-backend`, which performs full polymorphic [`InboundGameMessage`](../vtes-engine/src/main/java/net/vekn/vtes/messages/InboundGameMessage.java) deserialization and engine validation.
 - **Jackson & SLF4J compatibility**:
-  - Quarkus `3.35.3` uses JBoss LogManager (`org.jboss.slf4j:slf4j-jboss-logmanager`). Moving `logback-classic` in `vtes-engine/pom.xml` from `runtime` scope to `test` scope avoids multiple SLF4J binding warnings or Quarkus native-image build failures, while keeping `vtes-engine` tests identical.
-  - Quarkus `3.35.3` manages Jackson, JUnit 5, Mockito, and AssertJ in `io.quarkus:quarkus-bom`. Services import `quarkus-bom` while `vtes-engine` continues compiling standalone as a plain library jar.
+  - Quarkus `3.29.2` uses JBoss LogManager (`org.jboss.slf4j:slf4j-jboss-logmanager`). Moving `logback-classic` in `vtes-engine/pom.xml` from `runtime` scope to `test` scope avoids multiple SLF4J binding warnings or Quarkus native-image build failures, while keeping `vtes-engine` tests identical.
+  - Quarkus `3.29.2` manages Jackson, JUnit 5, Mockito, and AssertJ in `io.quarkus:quarkus-bom`. Services import `quarkus-bom` while `vtes-engine` continues compiling standalone as a plain library jar.
 
 ---
 
@@ -104,8 +105,8 @@ All frames are JSON objects:
      - `PONG`: `{ "type": "PONG", "timestamp": 1732700000 }`
      - `ERROR`: `{ "type": "ERROR", "code": "...", "message": "...", "gameId": "<uuid|null>" }`
 2. **Engine gameplay messages** (passed transparently):
-   - Client &rarr; Frontend &rarr; Backend: Standard polymorphic [`InboundGameMessage`](../src/main/java/net/vekn/vtes/messages/InboundGameMessage.java) JSON (`ChooseGameAction`, `ProvideGameActionArgument`, `DeclareBlock`, `ChooseStrike`, etc.), identified by `gameId`.
-   - Backend &rarr; Frontend &rarr; Client: Standard polymorphic [`OutboundGameMessage`](../src/main/java/net/vekn/vtes/messages/OutboundGameMessage.java) JSON ([`GameStateMessage`](../src/main/java/net/vekn/vtes/messages/GameStateMessage.java)).
+   - Client &rarr; Frontend &rarr; Backend: Standard polymorphic [`InboundGameMessage`](../vtes-engine/src/main/java/net/vekn/vtes/messages/InboundGameMessage.java) JSON (`ChooseGameAction`, `ProvideGameActionArgument`, `DeclareBlock`, `ChooseStrike`, etc.), identified by `gameId`.
+   - Backend &rarr; Frontend &rarr; Client: Standard polymorphic [`OutboundGameMessage`](../vtes-engine/src/main/java/net/vekn/vtes/messages/OutboundGameMessage.java) JSON ([`GameStateMessage`](../vtes-engine/src/main/java/net/vekn/vtes/messages/GameStateMessage.java)).
 
 ### 4.2 `vtes-protocol` Shared Contracts (`net.vekn.vtes.protocol`)
 
@@ -144,7 +145,7 @@ Key immutable Java `record` DTOs in `vtes-protocol`:
 
 | Method & Path | Caller | Semantics |
 | :--- | :--- | :--- |
-| `POST /games` | Admin / Matchmaker | Creates and persists a new [`Game`](../src/main/java/net/vekn/vtes/Game.java), claims a backend lease via `vtes-registry` (or loads locally when claimed as self), and saves initial snapshot in `GameStore`. |
+| `POST /games` | Admin / Matchmaker | Creates and persists a new [`Game`](../vtes-engine/src/main/java/net/vekn/vtes/Game.java), claims a backend lease via `vtes-registry` (or loads locally when claimed as self), and saves initial snapshot in `GameStore`. |
 | `POST /games/{gameId}/subscribe` | `vtes-frontend` | Registers spectator/player subscription interest and triggers immediate single-recipient `ClientSerializationMode.ALL` sync via `game.sendGameState(player, ALL)` or `sendGameStateToSpectator(externalId, ALL)`. Lazily reconstitutes `Game` from `GameStore` if not yet in memory. |
 | `POST /games/{gameId}/unsubscribe` | `vtes-frontend` | Removes `externalId` from the game's optional spectator set on explicit unsubscribe or WebSocket disconnect. |
 | `POST /games/{gameId}/messages` | `vtes-frontend` | Acquires per-`gameId` serialized lock, ensures `Game` is loaded/reconstituted under valid `leaseEpoch`, deserializes `InboundMessageEnvelope.payloadJson` into `InboundGameMessage`, calls `game.input().receive(playerExternalId, msg)`, drains `while (game.handleEvent()) {}`, persists snapshot with `leaseEpoch` check, and dispatches `game.sendGameState(ClientSerializationMode.DIRTY, spectators)`. |
@@ -230,7 +231,7 @@ sequenceDiagram
 ```
 
 **Key runtime behaviors:**
-- **Serialized per-`gameId` execution**: Only one thread enters a given `Game` at a time, guaranteeing [`GameEventQueue`](../src/main/java/net/vekn/vtes/events/GameEventQueue.java), `dirtyEntities`, `DirtyOrigin`, and `GameView.advanceMessageSequence()` remain race-free while multiple games run in parallel.
+- **Serialized per-`gameId` execution**: Only one thread enters a given `Game` at a time, guaranteeing [`GameEventQueue`](../vtes-engine/src/main/java/net/vekn/vtes/events/GameEventQueue.java), `dirtyEntities`, `DirtyOrigin`, and `GameView.advanceMessageSequence()` remain race-free while multiple games run in parallel.
 - **Offline recipient tolerance**: If Bob is currently disconnected (`GET /players/{bobExt}` returns `404` or `POST /deliver` returns `404`), `BackendGameOutput` logs at `FINE`/`DEBUG`, evicts any cached route for Bob, and completes cleanly without failing Alice's move.
 - **Stale backend route retry in `vtes-frontend`**: If `vtes-frontend` caches `gameId -> BE1` and receives `404` / connection refused or `409 Wrong Lease`, it invalidates the cached entry, calls `POST /games/{gameId}/claim` once to get the newly elected `BE2`, and retries delivery transparently.
 
@@ -271,7 +272,7 @@ sequenceDiagram
 
 ---
 
-## 7. Quarkus `3.35.3` + GraalVM 24 Native Compilation & Dockerfiles
+## 7. Quarkus `3.29.2` + GraalVM 24 Native Compilation, Observability & Dockerfiles
 
 ### 7.1 Build Modes
 
@@ -280,23 +281,24 @@ Because GraalVM CE 24 (`native-image`) is available both locally and in containe
   `mvn test` and `mvn quarkus:dev`
 - **Local GraalVM native executable** (using local `GRAALVM_HOME` / `native-image`):
   `mvn package -Pnative -DskipTests` (produces `target/*-runner`)
-- **Containerized Docker build without requiring host GraalVM** (multi-stage Dockerfile compiling inside a GraalVM 24 builder image and copying the resulting native binary into a minimal `ubi9/ubi-micro` or distroless runtime image):
-  - `src/main/docker/Dockerfile.native-micro` (for pre-built Linux `*-runner` via `-Dnative`)
-  - `src/main/docker/Dockerfile.multistage-native` (self-contained `docker build` using `ghcr.io/graalvm/native-image-community:24` + Maven wrapper/image to build directly from source)
-  - `src/main/docker/Dockerfile.jvm` (fast JVM container for debugging)
+- **Containerized Docker build without requiring host GraalVM** (multi-stage Dockerfile compiling inside a GraalVM 24 builder image and copying the resulting native binary into a minimal `ubi9/ubi-minimal` runtime image):
+  - `src/main/docker/Dockerfile.native` (`ubi9/ubi-minimal:9.5` with `curl` for Compose healthchecks)
+  - `src/main/docker/Dockerfile.native-micro` (ultra-minimal `quarkus-micro-image:2.0` for pre-built Linux `*-runner`)
+  - [../docker/Dockerfile.multistage-native](../docker/Dockerfile.multistage-native) (self-contained `docker build` using `ghcr.io/graalvm/native-image-community:24` + Maven with `--build-arg SERVICE_MODULE=...`)
+  - `src/main/docker/Dockerfile.jvm` (`eclipse-temurin:24-jre` fast-jar container for debugging)
 
-### 7.2 Reflection Registration in `vtes-backend` Native Image
+### 7.2 Reflection Registration in Native Images
 
-GraalVM `native-image` removes unreferenced reflection metadata at compile time. Because `vtes-engine` serializes:
-1. [`Entity`](../src/main/java/net/vekn/vtes/model/Entity.java) & engine views,
-2. [`GameMessage`](../src/main/java/net/vekn/vtes/messages/GameMessage.java), [`InboundGameMessage`](../src/main/java/net/vekn/vtes/messages/InboundGameMessage.java), [`OutboundGameMessage`](../src/main/java/net/vekn/vtes/messages/OutboundGameMessage.java), and all 16 message subclasses (`@JsonTypeInfo` / `@JsonSubTypes`),
-3. [`ClientGameUpdate`](../src/main/java/net/vekn/vtes/client/ClientGameUpdate.java) and all `net.vekn.vtes.client.*` records,
+GraalVM `native-image` removes unreferenced reflection metadata at compile time. `vtes-registry` ([ProtocolReflectionConfig](../vtes-registry/src/main/java/net/vekn/vtes/registry/ProtocolReflectionConfig.java)) and `vtes-frontend` ([FrontendReflectionConfig](../vtes-frontend/src/main/java/net/vekn/vtes/frontend/FrontendReflectionConfig.java)) register `vtes-protocol` DTOs. Because `vtes-backend` additionally serializes:
+1. [`Entity`](../vtes-engine/src/main/java/net/vekn/vtes/model/Entity.java) & engine views,
+2. [`GameMessage`](../vtes-engine/src/main/java/net/vekn/vtes/messages/GameMessage.java), [`InboundGameMessage`](../vtes-engine/src/main/java/net/vekn/vtes/messages/InboundGameMessage.java), [`OutboundGameMessage`](../vtes-engine/src/main/java/net/vekn/vtes/messages/OutboundGameMessage.java), and all 16 message subclasses (`@JsonTypeInfo` / `@JsonSubTypes`),
+3. [`ClientGameUpdate`](../vtes-engine/src/main/java/net/vekn/vtes/client/ClientGameUpdate.java) and all `net.vekn.vtes.client.*` records,
 
-`vtes-backend` provides a `@RegisterForReflection(targets = { ... })` configuration class listing these polymorphic/Jackson-bound classes (plus `@RegisterForReflection` on all `vtes-protocol` records), verified by `@QuarkusIntegrationTest` against the native binary.
+[`BackendReflectionConfig`](../vtes-backend/src/main/java/net/vekn/vtes/backend/BackendReflectionConfig.java) registers all of these classes alongside `GameStore.StoredGameSnapshot` and `vtes-protocol` records.
 
 ### 7.3 Local `docker/docker-compose.yml` Topology
 
-The [docker/docker-compose.yml](../docker/docker-compose.yml) file defines a multi-instance local testing environment across a dedicated `vtes-net` bridge network and a shared `vtes-game-store` volume (mounted at `/var/lib/vtes/games` on both backend nodes for split-brain lease fencing and lazy reconstitution testing):
+The [docker/docker-compose.yml](../docker/docker-compose.yml) file defines a multi-instance local testing environment across a dedicated `vtes-net` bridge network and a shared `vtes-game-store` volume (mounted at `/var/lib/vtes/games` on both backend nodes for split-brain lease fencing and lazy reconstitution testing), plus an optional `otel-lgtm` observability stack (`grafana/otel-lgtm`) under `--profile observability`:
 
 | Container | Internal Port | Host Port | Key Environment Variables |
 | :--- | :--- | :--- | :--- |
@@ -305,6 +307,7 @@ The [docker/docker-compose.yml](../docker/docker-compose.yml) file defines a mul
 | `vtes-backend-2` | `8080` | `8083` | `VTES_BACKEND_INSTANCE_ID=backend-2`, `VTES_BACKEND_PUBLIC_URL=http://vtes-backend-2:8080`, `VTES_BACKEND_REGISTRY_URL=http://vtes-registry:8080`, `VTES_BACKEND_STORE_TYPE=file`, `VTES_BACKEND_STORE_DIR=/var/lib/vtes/games` |
 | `vtes-frontend-1` | `8080` | `8080` | `VTES_FRONTEND_INSTANCE_ID=frontend-1`, `VTES_FRONTEND_PUBLIC_URL=http://vtes-frontend-1:8080`, `VTES_FRONTEND_REGISTRY_URL=http://vtes-registry:8080` |
 | `vtes-frontend-2` | `8080` | `8084` | `VTES_FRONTEND_INSTANCE_ID=frontend-2`, `VTES_FRONTEND_PUBLIC_URL=http://vtes-frontend-2:8080`, `VTES_FRONTEND_REGISTRY_URL=http://vtes-registry:8080` |
+| `otel-lgtm` *(optional)* | `3000`, `4317`, `4318` | `3000`, `4317`, `4318` | Grafana OTLP traces/logs/metrics UI (`--profile observability`) |
 
 Startup modes controlled by `VTES_DOCKERFILE` (run from repository root):
 
@@ -316,25 +319,32 @@ docker compose -f docker/docker-compose.yml up --build
 # JVM mode (fast local iteration)
 mvn package -DskipTests
 VTES_DOCKERFILE=src/main/docker/Dockerfile.jvm docker compose -f docker/docker-compose.yml up --build
+
+# Native + Grafana OTLP observability
+VTES_OTEL_TRACES_EXPORTER=otlp docker compose -f docker/docker-compose.yml --profile observability up --build
 ```
+
+### 7.4 Observability (`X-Correlation-Id`, OpenTelemetry & Micrometer)
+
+- **Trace & Correlation Propagation**: Each service installs a JAX-RS correlation filter ([FrontendCorrelationFilter](../vtes-frontend/src/main/java/net/vekn/vtes/frontend/FrontendCorrelationFilter.java), [RegistryCorrelationFilter](../vtes-registry/src/main/java/net/vekn/vtes/registry/RegistryCorrelationFilter.java), [BackendCorrelationFilter](../vtes-backend/src/main/java/net/vekn/vtes/backend/BackendCorrelationFilter.java)) and propagates `X-Correlation-Id` ([TraceHeaders](../vtes-protocol/src/main/java/net/vekn/vtes/protocol/TraceHeaders.java)) plus W3C `traceparent` / `tracestate` across outbound HTTP calls.
+- **WebSocket Frame Spans**: `FrontendSessionManager` starts an OpenTelemetry `ws.frame` server span per inbound client frame, binding `correlationId`, `traceId`, `spanId`, `gameId`, and `playerId` into SLF4J MDC.
+- **Prometheus Scrape Endpoints**: All three services expose `/q/metrics` with active-instance/session/game gauges, claim/message/frame counters, and forwarding/processing timers.
 
 ---
 
 ## 8. Phased Implementation Plan (`<= 10` Files per Batch)
 
-Implementation proceeds incrementally so every step compiles cleanly, passes strict checks, and remains easy to review:
+Implementation proceeded incrementally in reviewed batches:
 
-1. **Batch 1 — Multi-Module Maven Migration** (`<= 10` structural file edits + `git mv`):
-   - Create root aggregator `pom.xml` (`net.vekn:vtes-parent`, `<packaging>pom</packaging>`, Quarkus `3.35.3` BOM management, `native` profile).
-   - Move existing engine sources/tests/resources into `vtes-engine/` via `git mv`, adjust `vtes-engine/pom.xml` (inheriting parent, `logback-classic` scoped `test`).
-   - Verify all 492 existing `vtes-engine` tests and strict `javac` / `javadoc` checks pass unchanged.
-2. **Batch 2 — `vtes-protocol` Module**:
-   - Shared routing, envelope, registration, and subscription Java 24 records + Jackson round-trip unit tests.
-3. **Batch 3 — `vtes-registry` Microservice**:
-   - Quarkus REST + Scheduler app, `RegistryStore` & `InMemoryRegistryStore`, instance/player/game REST resource, `@QuarkusTest` suite covering epoch fencing and least-loaded placement, and Dockerfiles.
-4. **Batch 4 — `vtes-backend` Microservice**:
-   - Quarkus REST + Rest Client + Scheduler app, `GameStore` (`InMemoryGameStore` + `FileGameStore`), `GameManager` (per-game locks, snapshot save/load, lease fencing), `RegistryGameOutput` (`GameOutput` bridge), `@RegisterForReflection` config, `@QuarkusTest` suite covering game creation, reconstitution, and message processing, and Dockerfiles.
-5. **Batch 5 — `vtes-frontend` Microservice**:
-   - Quarkus WebSockets Next + REST + Rest Client + Scheduler app, `SessionRegistry` (`Map<UUID, WebSocketConnection>`), connection registration/epoch superseding, `SUBSCRIBE_GAME` / `InboundGameMessage` forwarding with stale-route retry, `/api/v1/frontend/deliver` push endpoint, `@QuarkusTest` WebSocket integration tests, and Dockerfiles.
-6. **Batch 6 — Docker Compose & Native Verification**:
-   - [docker/docker-compose.yml](../docker/docker-compose.yml), Quarkus native build verification (`mvn package -Pnative` / multi-stage Docker build), and updated documentation links.
+1. **Batch 1 — Multi-Module Maven Migration (Done)**:
+   - Root aggregator `pom.xml` (`net.vekn:vtes-parent`, `<packaging>pom</packaging>`, Quarkus `3.29.2` BOM management, `native` profile) and moved engine code into `vtes-engine/`.
+2. **Batch 2 — `vtes-protocol` Module (Done)**:
+   - Shared routing, envelope, registration, subscription, `WsFrameTypes`, and `TraceHeaders` records + unit tests.
+3. **Batch 3 — `vtes-registry` Microservice (Done)**:
+   - Quarkus REST + Scheduler app, `RegistryStore` & `InMemoryRegistryStore`, `RegistryResource`, `@QuarkusTest` suite, and Dockerfiles.
+4. **Batch 4 — `vtes-backend` Microservice (Done)**:
+   - Polymorphic Jackson creators on all 15 `InboundGameMessage` types, `GameStore` (`InMemoryGameStore` + file-locked `FileGameStore`), `GameManager`, `BackendResource`, `BackendReflectionConfig`, Dockerfiles, and `@QuarkusTest` suite.
+5. **Batch 5 — `vtes-frontend` Microservice & Observability (Done)**:
+   - Vert.x HTTP `/ws` router + `/api/v1/frontend` REST API, `FrontendSessionManager` (session superseding, stale-route retry), OpenTelemetry W3C `traceparent` + `X-Correlation-Id` + MDC filters + Micrometer/Prometheus metrics across all 3 services, optional `otel-lgtm` Compose profile, and `@QuarkusTest` live WebSocket tests.
+6. **Batch 6 — Docker Compose, Multi-Stage Native & Native Verification (Done)**:
+   - `docker/docker-compose.yml`, `docker/Dockerfile.multistage-native`, native `*-runner` compilation verification, and updated documentation.

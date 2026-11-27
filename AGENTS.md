@@ -33,6 +33,10 @@ The project is work in progress.
     - All public methods must be documented with Javadoc.
     - All public fields must be documented with Javadoc.
     - Never use absolute local filesystem paths or `file://` URLs in repository documentation or design documents; always use repository-relative paths (e.g., `../src/main/java/...` or `../AGENTS.md` from inside `docs/`).
+- **Observability (Tracing, Logging & Metrics)**
+    - All microservices (`vtes-frontend`, `vtes-registry`, `vtes-backend`) use Quarkus OpenTelemetry (W3C `traceparent` / `tracestate`, automatic MDC `traceId`/`spanId`, OTLP export) and Quarkus Micrometer (`quarkus-micrometer-registry-prometheus`, `/q/metrics`) for counters, timers, and gauges.
+    - Every client message and inter-service HTTP call must propagate a unique correlation identifier (`X-Correlation-Id`, defined in `net.vekn.vtes.protocol.TraceHeaders`) alongside W3C `traceparent` across `vtes-frontend` -> `vtes-registry` -> `vtes-backend` -> `vtes-frontend`, bound in SLF4J MDC (`correlationId`, `traceId`, `spanId`, `gameId`, `playerId`) and always cleaned up after handling.
+    - Emit structured `INFO`/`DEBUG` logs for lifecycle, routing, and state-transition milestones and Micrometer counters/timers/gauges on hot paths; never log secrets, tokens, or hidden private card hands.
 
 ## Testing & Quality
 - All methods should be unit tested. Do not commit code that is not tested.

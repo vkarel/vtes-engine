@@ -15,6 +15,9 @@ import jakarta.inject.Inject;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
 import io.vertx.core.Vertx;
@@ -29,7 +32,7 @@ import net.vekn.vtes.protocol.PlayerRoute;
 
 /**
  * Thread-safe in-memory {@link RegistryStore} backed by {@link ConcurrentHashMap} atomic
- * updates, monotonic fencing epochs, and periodic Vert.x timer eviction.
+ * updates, monotonic fencing epochs, periodic Vert.x timer eviction, and Micrometer gauges.
  */
 @ApplicationScoped
 public class InMemoryRegistryStore implements RegistryStore {
@@ -51,16 +54,19 @@ public class InMemoryRegistryStore implements RegistryStore {
     private Long timerId;
 
     /**
-     * Creates the CDI-managed registry store wired with UTC system clock and periodic sweep timer.
+     * Creates the CDI-managed registry store wired with UTC system clock, periodic sweep timer,
+     * and Micrometer registry gauges.
      *
      * @param vertx           Vert.x instance for scheduling expiration sweeps
+     * @param meterRegistry   Micrometer meter registry, must not be null
      * @param sweepIntervalMs interval in milliseconds between background eviction passes
      */
     @Inject
     public InMemoryRegistryStore(
             Vertx vertx,
+            MeterRegistry meterRegistry,
             @ConfigProperty(name = "vtes.registry.sweep-interval-ms", defaultValue = "5000") long sweepIntervalMs) {
-        this(Clock.systemUTC(), vertx, sweepIntervalMs);
+        this(Clock.systemUTC(), vertx, meterRegistry, sweepIntervalMs);
     }
 
     /**
@@ -70,13 +76,27 @@ public class InMemoryRegistryStore implements RegistryStore {
      * @param clock clock source used for TTL and expiration checks, must not be null
      */
     public InMemoryRegistryStore(Clock clock) {
-        this(clock, null, 0L);
+        this(clock, null, new SimpleMeterRegistry(), 0L);
     }
 
-    private InMemoryRegistryStore(Clock clock, Vertx vertx, long sweepIntervalMs) {
+    private InMemoryRegistryStore(Clock clock, Vertx vertx, MeterRegistry meterRegistry, long sweepIntervalMs) {
         this.clock = Objects.requireNonNull(clock, "clock is null");
         this.vertx = vertx;
+        Objects.requireNonNull(meterRegistry, "meterRegistry is null");
         this.sweepIntervalMs = sweepIntervalMs;
+
+        Gauge.builder("vtes.registry.backends.active", backends, ConcurrentHashMap::size)
+                .description("Number of registered healthy backend instances")
+                .register(meterRegistry);
+        Gauge.builder("vtes.registry.frontends.active", frontends, ConcurrentHashMap::size)
+                .description("Number of registered healthy frontend instances")
+                .register(meterRegistry);
+        Gauge.builder("vtes.registry.players.active", playerRoutes, ConcurrentHashMap::size)
+                .description("Number of active player WebSocket routes")
+                .register(meterRegistry);
+        Gauge.builder("vtes.registry.games.active", gameRoutes, ConcurrentHashMap::size)
+                .description("Number of active leased game routes")
+                .register(meterRegistry);
     }
 
     /**
