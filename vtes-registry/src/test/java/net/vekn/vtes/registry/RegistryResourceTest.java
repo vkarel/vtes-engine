@@ -1,0 +1,153 @@
+package net.vekn.vtes.registry;
+
+import java.util.UUID;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.http.ContentType;
+import net.vekn.vtes.protocol.BackendInstanceRegistration;
+import net.vekn.vtes.protocol.ClaimGameRequest;
+import net.vekn.vtes.protocol.FrontendInstanceRegistration;
+import net.vekn.vtes.protocol.GameRoute;
+import net.vekn.vtes.protocol.LeaseRenewalRequest;
+import net.vekn.vtes.protocol.PlayerRegistrationRequest;
+import net.vekn.vtes.protocol.PlayerRegistrationResponse;
+import net.vekn.vtes.protocol.PlayerRoute;
+
+import static io.restassured.RestAssured.given;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.is;
+
+@QuarkusTest
+class RegistryResourceTest {
+
+    @Inject
+    RegistryStore store;
+
+    @BeforeEach
+    void resetStore() {
+        store.clear();
+    }
+
+    @Test
+    void shouldExposeHealthEndpointAndFullRoutingLifecycle() {
+        given()
+                .when().get("/api/v1/registry/health")
+                .then()
+                .statusCode(200)
+                .body("status", is("UP"));
+
+        UUID gameId = UUID.randomUUID();
+        UUID playerId = UUID.randomUUID();
+
+        // Claiming before any backend registers returns 503 NO_HEALTHY_BACKEND
+        given()
+                .contentType(ContentType.JSON)
+                .post("/api/v1/registry/games/{gameId}/claim", gameId)
+                .then()
+                .statusCode(503)
+                .body("code", is("NO_HEALTHY_BACKEND"));
+
+        // Register two backends and two frontends
+        given().contentType(ContentType.JSON)
+                .body(new BackendInstanceRegistration("backend-heavy", "http://b-heavy:8080", 8, 30_000L))
+                .put("/api/v1/registry/instances/backends/backend-heavy")
+                .then().statusCode(204);
+        given().contentType(ContentType.JSON)
+                .body(new BackendInstanceRegistration("backend-light", "http://b-light:8080", 1, 30_000L))
+                .put("/api/v1/registry/instances/backends/backend-light")
+                .then().statusCode(204);
+        given().contentType(ContentType.JSON)
+                .body(new FrontendInstanceRegistration("frontend-1", "http://fe1:8080", 30_000L))
+                .put("/api/v1/registry/instances/frontends/frontend-1")
+                .then().statusCode(204);
+        given().contentType(ContentType.JSON)
+                .body(new FrontendInstanceRegistration("frontend-2", "http://fe2:8080", 30_000L))
+                .put("/api/v1/registry/instances/frontends/frontend-2")
+                .then().statusCode(204);
+
+        // Register player on frontend-1 then supersede on frontend-2
+        PlayerRegistrationResponse firstReg = given()
+                .contentType(ContentType.JSON)
+                .body(new PlayerRegistrationRequest(playerId, "frontend-1", "http://fe1:8080", 1L, 60_000L))
+                .put("/api/v1/registry/players/{playerExternalId}", playerId)
+                .then().statusCode(200)
+                .extract().as(PlayerRegistrationResponse.class);
+        assertThat(firstReg.currentRoute().frontendInstanceId()).isEqualTo("frontend-1");
+        assertThat(firstReg.previousRoute()).isNull();
+
+        PlayerRegistrationResponse secondReg = given()
+                .contentType(ContentType.JSON)
+                .body(new PlayerRegistrationRequest(playerId, "frontend-2", "http://fe2:8080", 2L, 60_000L))
+                .put("/api/v1/registry/players/{playerExternalId}", playerId)
+                .then().statusCode(200)
+                .extract().as(PlayerRegistrationResponse.class);
+        assertThat(secondReg.currentRoute().frontendInstanceId()).isEqualTo("frontend-2");
+        assertThat(secondReg.previousRoute()).isNotNull();
+        assertThat(secondReg.previousRoute().frontendInstanceId()).isEqualTo("frontend-1");
+
+        PlayerRoute lookedUpPlayer = given()
+                .get("/api/v1/registry/players/{playerExternalId}", playerId)
+                .then().statusCode(200)
+                .extract().as(PlayerRoute.class);
+        assertThat(lookedUpPlayer.frontendInstanceId()).isEqualTo("frontend-2");
+
+        // Stale disconnect on epoch 1 returns 409; epoch 2 deletes cleanly
+        given().queryParam("connectionEpoch", 1L)
+                .delete("/api/v1/registry/players/{playerExternalId}", playerId)
+                .then().statusCode(409);
+        given().queryParam("connectionEpoch", 2L)
+                .delete("/api/v1/registry/players/{playerExternalId}", playerId)
+                .then().statusCode(204);
+        given().get("/api/v1/registry/players/{playerExternalId}", playerId)
+                .then().statusCode(404);
+
+        // Claim selects least-loaded backend (backend-light, leaseEpoch 1)
+        GameRoute claimed = given()
+                .contentType(ContentType.JSON)
+                .body(new ClaimGameRequest(gameId, null, 0L))
+                .post("/api/v1/registry/games/{gameId}/claim", gameId)
+                .then().statusCode(200)
+                .extract().as(GameRoute.class);
+        assertThat(claimed.backendInstanceId()).isEqualTo("backend-light");
+        assertThat(claimed.leaseEpoch()).isEqualTo(1L);
+
+        // Lease renewal & conflict handling
+        given().contentType(ContentType.JSON)
+                .body(new LeaseRenewalRequest("backend-heavy", 1L, 30_000L))
+                .put("/api/v1/registry/games/{gameId}/lease", gameId)
+                .then().statusCode(409);
+        GameRoute renewed = given().contentType(ContentType.JSON)
+                .body(new LeaseRenewalRequest("backend-light", 1L, 45_000L))
+                .put("/api/v1/registry/games/{gameId}/lease", gameId)
+                .then().statusCode(200)
+                .extract().as(GameRoute.class);
+        assertThat(renewed.expiresAtEpochMs()).isGreaterThanOrEqualTo(claimed.expiresAtEpochMs());
+
+        // Deregistering backend-light causes subsequent claim to move to backend-heavy with epoch 2
+        given().delete("/api/v1/registry/instances/backends/backend-light")
+                .then().statusCode(204);
+        given().get("/api/v1/registry/games/{gameId}", gameId)
+                .then().statusCode(404);
+
+        GameRoute failedOver = given()
+                .contentType(ContentType.JSON)
+                .post("/api/v1/registry/games/{gameId}/claim", gameId)
+                .then().statusCode(200)
+                .extract().as(GameRoute.class);
+        assertThat(failedOver.backendInstanceId()).isEqualTo("backend-heavy");
+        assertThat(failedOver.leaseEpoch()).isEqualTo(2L);
+
+        // Compare-and-release game lease
+        given().queryParam("backendInstanceId", "backend-heavy").queryParam("leaseEpoch", 1L)
+                .delete("/api/v1/registry/games/{gameId}", gameId)
+                .then().statusCode(409);
+        given().queryParam("backendInstanceId", "backend-heavy").queryParam("leaseEpoch", 2L)
+                .delete("/api/v1/registry/games/{gameId}", gameId)
+                .then().statusCode(204);
+    }
+}

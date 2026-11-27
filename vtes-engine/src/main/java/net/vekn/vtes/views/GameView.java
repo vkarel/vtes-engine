@@ -1,0 +1,907 @@
+package net.vekn.vtes.views;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.UUID;
+
+import net.vekn.vtes.Constants;
+import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionState;
+import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
+import net.vekn.vtes.exceptions.TraceContext;
+import net.vekn.vtes.messages.ChooseGameAction;
+import net.vekn.vtes.model.Entity;
+
+/**
+ * Root game-level view representing the overall match state, current turn
+ * phase,
+ * active player, game window, priority resolution, cancel windows, and player
+ * ousting.
+ */
+public class GameView extends View {
+    private List<PlayerView> players;
+
+    /**
+     * Constructs a new game view for the specified game and game entity ID.
+     *
+     * @param game   the game instance
+     * @param gameId the UUID of the game entity
+     */
+    public GameView(Game game, UUID gameId) {
+        super(game, gameId);
+    }
+
+    @Override
+    public GameView owner() {
+        return game().getView(ownerId(), GameView.class);
+    }
+
+    @Override
+    public GameView controller() {
+        return game().getView(controllerId(), GameView.class);
+    }
+
+    /**
+     * Retrieves the {@link PlayerView} for a player by their UUID.
+     *
+     * @param playerId the UUID of the player, must not be null
+     * @return the player view
+     * @throws EngineInvalidArgumentException if {@code playerId} is null
+     */
+    public PlayerView player(UUID playerId) {
+        TraceContext.of(this, "player")
+                .argument("playerId", playerId)
+                .requireNonNull(playerId, "PlayerId is null");
+        return game().getView(playerId, PlayerView.class);
+    }
+
+    /**
+     * Returns the mandatory UUID of the currently active player whose turn it is.
+     *
+     * @return the active player UUID
+     */
+    public UUID activePlayerId() {
+        return mandatoryId(Attributes.ACTIVE_PLAYER);
+    }
+
+    /**
+     * Returns the {@link PlayerView} of the currently active player.
+     *
+     * @return the active player view
+     */
+    public PlayerView activePlayer() {
+        return player(activePlayerId());
+    }
+
+    /**
+     * Resolves the Methuselah UUID currently holding impulse or priority across the active
+     * engine context in canonical precedence order:
+     * <ol>
+     * <li>Top-of-stack {@link GameActionView} in {@link GameActionState#GATHERING_ARGUMENTS}
+     * with a pending {@link GameActionView#currentArgumentName()} &rarr; its controller;</li>
+     * <li>{@link GameWindow#CANCEL_WINDOW} &rarr; {@link #priorityPlayerId()};</li>
+     * <li>Active {@link CombatView} &rarr; {@link CombatView#impulsePlayerId()};</li>
+     * <li>Active {@link ReferendumView} &rarr; {@link ReferendumView#impulsePlayerId()};</li>
+     * <li>Active {@link ActionView} &rarr; {@link ActionView#impulsePlayerId()};</li>
+     * <li>Normal turn phase &rarr; {@link #priorityPlayerId()}, falling back to
+     * {@link Attributes#ACTIVE_PLAYER}.</li>
+     * </ol>
+     *
+     * @return optional UUID of the Methuselah currently holding impulse or priority
+     */
+    public Optional<UUID> impulsePlayerId() {
+        Optional<UUID> gatheringController = optionalId(Attributes.GAME_ACTION)
+                .flatMap(actionId -> game().views()
+                        .filter(v -> actionId.equals(v.id()))
+                        .filter(GameActionView.class::isInstance)
+                        .map(GameActionView.class::cast)
+                        .findFirst())
+                .filter(ga -> ga.state() == GameActionState.GATHERING_ARGUMENTS)
+                .filter(ga -> ga.currentArgumentName().isPresent())
+                .map(GameActionView::controllerId);
+        if (gatheringController.isPresent()) {
+            return gatheringController;
+        }
+        if (currentWindow() == GameWindow.CANCEL_WINDOW) {
+            return priorityPlayerId();
+        }
+        Optional<CombatView> combat = currentCombat();
+        if (combat.isPresent()) {
+            return combat.get().impulsePlayerId();
+        }
+        Optional<ReferendumView> referendum = currentReferendum();
+        if (referendum.isPresent()) {
+            return referendum.get().impulsePlayerId();
+        }
+        Optional<ActionView> action = currentAction();
+        if (action.isPresent()) {
+            return action.get().impulsePlayerId();
+        }
+        return priorityPlayerId().or(() -> optionalId(Attributes.ACTIVE_PLAYER));
+    }
+
+    /**
+     * Resolves and returns the {@link PlayerView} currently holding impulse or priority, if any.
+     *
+     * @return optional impulse player view
+     * @see #impulsePlayerId()
+     */
+    public Optional<PlayerView> impulsePlayer() {
+        return impulsePlayerId().map(this::player);
+    }
+
+    /**
+     * Sets the currently active player by their UUID.
+     *
+     * @param playerId the UUID of the active player, must not be null
+     * @throws EngineInvalidArgumentException if {@code playerId} is null
+     */
+    public void setActivePlayer(UUID playerId) {
+        TraceContext.of(this, "setActivePlayer")
+                .argument("playerId", playerId)
+                .requireNonNull(playerId, "PlayerId is null");
+        set(Attributes.ACTIVE_PLAYER, playerId);
+    }
+
+    /**
+     * Returns the current {@link Phase} of the turn (defaulting to
+     * {@link Phase#UNLOCK}).
+     *
+     * @return the current phase
+     */
+    public Phase phase() {
+        return optionalEnum(Attributes.PHASE, Phase.class, Phase.UNLOCK);
+    }
+
+    /**
+     * Sets the current turn phase.
+     *
+     * @param phase the new phase, must not be null
+     * @throws EngineInvalidArgumentException if {@code phase} is null
+     */
+    public void setPhase(Phase phase) {
+        TraceContext.of(this, "setPhase")
+                .argument("phase", phase)
+                .requireNonNull(phase, "Phase is null");
+        Phase previous = phase();
+        set(Attributes.PHASE, phase);
+        // AGENT: move phase-transition refills to player triggers in the future
+        if (phase == Phase.UNLOCK && optionalBoolean(Attributes.EDGE_UNLOCK_USED, false)) {
+            set(Attributes.EDGE_UNLOCK_USED, false);
+        }
+        if (previous == Phase.MASTER && phase != Phase.MASTER) {
+            optionalId(Attributes.ACTIVE_PLAYER)
+                    .map(id -> game().getView(id, PlayerView.class))
+                    .ifPresent(p -> p.set(Attributes.MASTER_ACTIONS, Constants.MASTER_PHASE_ACTIONS));
+        }
+        if (phase == Phase.INFLUENCE) {
+            optionalId(Attributes.ACTIVE_PLAYER)
+                    .map(id -> game().getView(id, PlayerView.class))
+                    .ifPresent(p -> p.set(Attributes.TRANSFERS, Constants.INFLUENCE_TRANSFERS));
+        }
+    }
+
+    /**
+     * Returns the current {@link GameWindow}.
+     *
+     * @return the current game window
+     */
+    public GameWindow currentWindow() {
+        return optionalEnum(Attributes.GAME_WINDOW, GameWindow.class, GameWindow.UNLOCK_PHASE);
+    }
+
+    /**
+     * Sets the current game window.
+     *
+     * @param window the game window, must not be null
+     * @throws EngineInvalidArgumentException if {@code window} is null
+     */
+    public void setWindow(GameWindow window) {
+        TraceContext.of(this, "setWindow")
+                .argument("window", window)
+                .requireNonNull(window, "GameWindow is null");
+        set(Attributes.GAME_WINDOW, window);
+    }
+
+    /**
+     * Advances the game to the next phase in the standard turn order:
+     * UNLOCK -> MASTER -> MINION -> INFLUENCE -> DISCARD -> (next turn).
+     */
+    public void nextPhase() {
+        Phase current = phase();
+        switch (current) {
+            case UNLOCK -> setPhase(Phase.MASTER);
+            case MASTER -> setPhase(Phase.MINION);
+            case MINION -> setPhase(Phase.INFLUENCE);
+            case INFLUENCE -> setPhase(Phase.DISCARD);
+            case DISCARD -> game().queue().push(Events.endOfTurn(activePlayerId()));
+        }
+    }
+
+    /**
+     * Advances the turn to the active player's prey and resets the phase to
+     * {@link Phase#UNLOCK}.
+     */
+    public void nextTurn() {
+        PlayerView active = activePlayer();
+        set(Attributes.ACTIVE_PLAYER, active.preyId());
+        setPhase(Phase.UNLOCK);
+    }
+
+    /**
+     * Returns the current monotonic outbound message sequence counter persisted on this game
+     * ({@code 0L} before any outbound broadcast has occurred).
+     *
+     * @return current non-negative message sequence number
+     */
+    public long messageSequence() {
+        return optionalString(Attributes.MESSAGE_SEQUENCE)
+                .map(Long::parseLong)
+                .orElse(0L);
+    }
+
+    /**
+     * Increments and persists {@link Attributes#MESSAGE_SEQUENCE} directly on the underlying game
+     * entity without marking this view dirty, so monotonic sequence numbers survive JSON save/reload
+     * without triggering synthetic {@link net.vekn.vtes.client.ClientGame} deltas.
+     *
+     * @return the newly allocated monotonic sequence number ({@code >= 1})
+     */
+    public long advanceMessageSequence() {
+        long next = messageSequence() + 1L;
+        getEntity().set(Attributes.MESSAGE_SEQUENCE, Long.toString(next));
+        return next;
+    }
+
+    @Override
+    protected boolean typeAssert() {
+        return getEntity().type().equals(EntityType.GAME);
+    }
+
+    /**
+     * Creates and registers a new {@link GameActionView} from a
+     * {@link ChooseGameAction} message,
+     * nesting it as a child of the current action if one exists on the stack.
+     *
+     * @param message the action selection message, must not be null
+     * @return the created game action view
+     * @throws EngineInvalidArgumentException if {@code message} is null, the action
+     *                                        is not assignable/usable,
+     *                                        a hand-card subject or provider is not
+     *                                        controlled by
+     *                                        {@code message.playerId()},
+     *                                        or a new {@link GameActionType#ACTION}
+     *                                        is initiated while another minion
+     *                                        action is already active
+     * @throws EngineNoSuchElementException   if {@code actionId} is missing or not
+     *                                        registered, or if
+     *                                        {@code message.playerId()},
+     *                                        {@code message.subjectId()}, or
+     *                                        {@code message.providerId()} does not
+     *                                        exist
+     */
+    public GameActionView newGameAction(ChooseGameAction message) {
+        TraceContext context = TraceContext.of(this, "newGameAction")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null");
+
+        UUID actionEntityId = UUID.randomUUID();
+        String actionId = message.actionId();
+        context.argument("actionId", actionId);
+        if (actionId == null || actionId.isEmpty()) {
+            throw context.noSuchElement("GameActionDefinition is missing").build();
+        }
+        GameActionDefinition def;
+        try {
+            def = game().gameActionDefinitions().byId(actionId);
+        } catch (NoSuchElementException e) {
+            throw context.noSuchElement("GameActionDefinition '${actionId}' not found")
+                    .cause(e)
+                    .build();
+        }
+
+        UUID controllerId = message.playerId();
+        View playerView = game().getView(controllerId);
+        View subjectView = message.subjectId() != null ? game().getView(message.subjectId()) : null;
+        if (subjectView != null && subjectView.type() == EntityType.CARD
+                && subjectView.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND) {
+            context.require(() -> controllerId.equals(subjectView.controllerId()),
+                    "Player does not control subject card in hand");
+        }
+        View providerView = message.providerId() != null ? game().getView(message.providerId()) : null;
+        if (providerView != null && providerView.type() == EntityType.CARD
+                && providerView.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND) {
+            context.require(() -> controllerId.equals(providerView.controllerId()),
+                    "Player does not control provider card in hand");
+        }
+        if (def.type() == GameActionType.ACTION) {
+            context.require(() -> currentAction().isEmpty(),
+                    "Cannot initiate a new minion action while another action is active");
+        }
+
+        View usabilityTarget;
+        if (subjectView != null && def.isAssignable(game(), subjectView)) {
+            usabilityTarget = subjectView;
+        } else if (providerView != null && def.isAssignable(game(), providerView)) {
+            usabilityTarget = providerView;
+        } else {
+            usabilityTarget = playerView;
+        }
+        context.require(() -> def.isAssignable(game(), usabilityTarget) && def.isUsable(game(), usabilityTarget),
+                "GameAction '${actionId}' is not usable");
+
+        Entity.Builder builder = Entity.builder()
+                .id(actionEntityId)
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, controllerId)
+                .attribute(Attributes.CONTROLLER, controllerId)
+                .attribute(Attributes.GAME_ACTION_ID, actionId)
+                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                .attribute(Attributes.CURRENT_ARGUMENT_INDEX, "0");
+
+        if (message.subjectId() != null) {
+            builder.attribute(Attributes.SUBJECT, message.subjectId().toString());
+        }
+        if (message.providerId() != null) {
+            builder.attribute(Attributes.PROVIDER, message.providerId().toString());
+        }
+
+        optionalId(Attributes.GAME_ACTION).ifPresent(parentActionId -> {
+            builder.attribute(Attributes.PARENT, parentActionId.toString());
+        });
+
+        Entity actionEntity = builder.build();
+        game().registerEntity(actionEntity);
+
+        set(Attributes.GAME_ACTION, actionEntityId);
+
+        GameActionView actionView = game().getView(actionEntityId, GameActionView.class);
+        actionView.initGameAction();
+        return actionView;
+    }
+
+    /**
+     * Returns the current top-of-stack {@link GameActionView}, if any action is
+     * active.
+     *
+     * @return optional current game action view
+     */
+    public Optional<GameActionView> currentGameAction() {
+        return optionalId(Attributes.GAME_ACTION)
+                .map(id -> game().getView(id, GameActionView.class));
+    }
+
+    /**
+     * Clears the current game action reference on this game view.
+     */
+    public void clearGameAction() {
+        optionalId(Attributes.GAME_ACTION).ifPresent(actionId -> {
+            getEntity().set(Attributes.GAME_ACTION, null);
+            markDirty();
+        });
+    }
+
+    /**
+     * Returns the optional UUID of the currently ongoing minion {@link ActionView}.
+     *
+     * @return optional current action UUID
+     */
+    public Optional<UUID> currentActionId() {
+        return optionalId(Attributes.CURRENT_ACTION);
+    }
+
+    /**
+     * Resolves and returns the currently ongoing minion {@link ActionView}, safely
+     * returning
+     * empty if absent or if the underlying entity has already been removed.
+     *
+     * @return optional current action view
+     */
+    public Optional<ActionView> currentAction() {
+        return currentActionId().flatMap(actionId -> game().views()
+                .filter(v -> actionId.equals(v.id()))
+                .filter(ActionView.class::isInstance)
+                .map(ActionView.class::cast)
+                .findFirst());
+    }
+
+    /**
+     * Clears the current ongoing minion action reference on this game view.
+     */
+    public void clearCurrentAction() {
+        optionalId(Attributes.CURRENT_ACTION).ifPresent(actionId -> {
+            getEntity().set(Attributes.CURRENT_ACTION, null);
+            markDirty();
+        });
+    }
+
+    /**
+     * Returns the optional UUID of the currently active {@link ReferendumView}.
+     *
+     * @return optional current referendum UUID
+     */
+    public Optional<UUID> currentReferendumId() {
+        return optionalId(Attributes.CURRENT_REFERENDUM);
+    }
+
+    /**
+     * Resolves and returns the currently active {@link ReferendumView}, safely returning empty
+     * if absent or if the underlying entity has already been removed.
+     *
+     * @return optional current referendum view
+     */
+    public Optional<ReferendumView> currentReferendum() {
+        return currentReferendumId().flatMap(refId -> game().views()
+                .filter(v -> refId.equals(v.id()))
+                .filter(ReferendumView.class::isInstance)
+                .map(ReferendumView.class::cast)
+                .findFirst());
+    }
+
+    /**
+     * Clears the current ongoing referendum reference on this game view.
+     */
+    public void clearCurrentReferendum() {
+        optionalId(Attributes.CURRENT_REFERENDUM).ifPresent(refId -> {
+            getEntity().set(Attributes.CURRENT_REFERENDUM, null);
+            markDirty();
+        });
+    }
+
+    /**
+     * Returns the optional UUID of the currently active {@link CombatView}.
+     *
+     * @return optional current combat UUID
+     */
+    public Optional<UUID> currentCombatId() {
+        return optionalId(Attributes.CURRENT_COMBAT);
+    }
+
+    /**
+     * Resolves and returns the currently active {@link CombatView}, safely returning empty
+     * if absent or if the underlying entity has already been removed.
+     *
+     * @return optional current combat view
+     */
+    public Optional<CombatView> currentCombat() {
+        return currentCombatId().flatMap(combatId -> game().views()
+                .filter(v -> combatId.equals(v.id()))
+                .filter(CombatView.class::isInstance)
+                .map(CombatView.class::cast)
+                .findFirst());
+    }
+
+    /**
+     * Sets {@link Attributes#CURRENT_COMBAT} to the specified active combat UUID.
+     *
+     * @param combatId combat entity UUID, must not be null
+     * @throws EngineInvalidArgumentException if {@code combatId} is null
+     */
+    public void setCurrentCombat(UUID combatId) {
+        TraceContext.of(this, "setCurrentCombat")
+                .argument("combatId", combatId)
+                .requireNonNull(combatId, "CombatId is null");
+        set(Attributes.CURRENT_COMBAT, combatId);
+    }
+
+    /**
+     * Clears the current ongoing combat reference on this game view.
+     */
+    public void clearCurrentCombat() {
+        optionalId(Attributes.CURRENT_COMBAT).ifPresent(combatId -> {
+            getEntity().set(Attributes.CURRENT_COMBAT, null);
+            markDirty();
+        });
+    }
+
+    /**
+     * Returns the optional UUID of the Methuselah who currently controls The Edge.
+     *
+     * @return optional Edge holder player UUID
+     */
+    public Optional<UUID> edgeHolderId() {
+        return optionalId(Attributes.EDGE_HOLDER);
+    }
+
+    /**
+     * Resolves and returns the active {@link PlayerView} who currently controls The Edge, if any.
+     *
+     * @return optional Edge holder player view
+     */
+    public Optional<PlayerView> edgeHolder() {
+        return edgeHolderId().flatMap(id -> game().views()
+                .filter(v -> id.equals(v.id()))
+                .filter(PlayerView.class::isInstance)
+                .map(PlayerView.class::cast)
+                .findFirst())
+                .filter(p -> !p.isOusted());
+    }
+
+    /**
+     * Tests whether {@code playerId} currently controls The Edge.
+     *
+     * @param playerId the player UUID to check
+     * @return {@code true} if {@code playerId} controls The Edge
+     */
+    public boolean hasEdge(UUID playerId) {
+        return playerId != null && Optional.of(playerId).equals(edgeHolderId());
+    }
+
+    /**
+     * Transfers control of The Edge to {@code playerId}.
+     *
+     * @param playerId the new Edge holder player UUID, must not be null or ousted
+     * @throws EngineInvalidArgumentException if {@code playerId} is null or ousted
+     */
+    public void setEdgeHolder(UUID playerId) {
+        TraceContext context = TraceContext.of(this, "setEdgeHolder")
+                .argument("playerId", playerId)
+                .requireNonNull(playerId, "PlayerId is null");
+        PlayerView holder = player(playerId);
+        context.require(() -> !holder.isOusted(), "Ousted player cannot hold The Edge");
+        set(Attributes.EDGE_HOLDER, playerId);
+    }
+
+    /**
+     * Returns The Edge to uncontrolled state (e.g., when burned during polling or when its holder
+     * is ousted).
+     */
+    public void clearEdge() {
+        optionalId(Attributes.EDGE_HOLDER).ifPresent(id -> {
+            getEntity().set(Attributes.EDGE_HOLDER, null);
+            markDirty();
+        });
+    }
+
+    /**
+     * Returns {@code true} if The Edge unlock-phase {@code +1} pool bonus has already been used
+     * during the current turn's unlock phase.
+     *
+     * @return {@code true} if already used this unlock phase
+     */
+    public boolean isEdgeUnlockUsed() {
+        return optionalBoolean(Attributes.EDGE_UNLOCK_USED, false);
+    }
+
+    /**
+     * Initiates the terms-gathering {@link GameActionView} for a referendum, setting
+     * {@link GameWindow#REFERENDUM_TERMS} and immediately creating the referendum if no
+     * terms arguments are declared.
+     *
+     * @param termsGameActionId the terms-gathering {@link GameActionDefinition} identifier, must not be null
+     * @param callingPlayerId   the calling Methuselah player UUID, must not be null
+     * @param callingMinionId   optional calling minion UUID
+     * @param parentActionId    optional parent ongoing {@link ActionView} UUID
+     * @param sourceCardId      optional physical source card UUID
+     * @return the created terms-gathering game action view
+     * @throws EngineInvalidArgumentException if {@code termsGameActionId} or {@code callingPlayerId} is null
+     * @throws EngineNoSuchElementException   if {@code termsGameActionId} is not registered
+     */
+    public GameActionView startReferendumTerms(
+            String termsGameActionId,
+            UUID callingPlayerId,
+            UUID callingMinionId,
+            UUID parentActionId,
+            UUID sourceCardId) {
+        TraceContext context = TraceContext.of(this, "startReferendumTerms")
+                .argument("termsGameActionId", termsGameActionId)
+                .argument("callingPlayerId", callingPlayerId)
+                .requireNonNull(termsGameActionId, "TermsGameActionId is null")
+                .requireNonNull(callingPlayerId, "CallingPlayerId is null")
+                .enter();
+        try {
+            game().gameActionDefinitions().byId(termsGameActionId);
+        } catch (NoSuchElementException e) {
+            throw context.noSuchElement("GameActionDefinition '${termsGameActionId}' not found")
+                    .cause(e)
+                    .build();
+        }
+
+        UUID actionEntityId = UUID.randomUUID();
+        Entity.Builder builder = Entity.builder()
+                .id(actionEntityId)
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, callingPlayerId)
+                .attribute(Attributes.CONTROLLER, callingPlayerId)
+                .attribute(Attributes.GAME_ACTION_ID, termsGameActionId)
+                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                .attribute(Attributes.CURRENT_ARGUMENT_INDEX, "0");
+
+        if (callingMinionId != null) {
+            builder.attribute(Attributes.SUBJECT, callingMinionId.toString());
+            builder.attribute(Attributes.ACTING_MINION, callingMinionId.toString());
+        }
+        if (parentActionId != null) {
+            builder.attribute(Attributes.ACTION, parentActionId.toString());
+        }
+        if (sourceCardId != null) {
+            builder.attribute(Attributes.SOURCE_CARD, sourceCardId.toString());
+        }
+        optionalId(Attributes.GAME_ACTION)
+                .ifPresent(parentGameActionId -> builder.attribute(Attributes.PARENT, parentGameActionId.toString()));
+
+        Entity entity = builder.build();
+        game().registerEntity(entity);
+        set(Attributes.GAME_ACTION, actionEntityId);
+        setWindow(GameWindow.REFERENDUM_TERMS);
+
+        GameActionView termsActionView = game().getView(actionEntityId, GameActionView.class);
+        termsActionView.initGameAction();
+        return context.leave(termsActionView);
+    }
+
+    /**
+     * Returns the optional UUID of the player who currently holds priority.
+     *
+     * @return optional priority player UUID
+     */
+    public Optional<UUID> priorityPlayerId() {
+        return optionalId(Attributes.PRIORITY_PLAYER);
+    }
+
+    /**
+     * Resolves and returns the {@link PlayerView} currently holding priority, if
+     * any.
+     *
+     * @return optional priority player view
+     */
+    public Optional<PlayerView> priorityPlayer() {
+        return priorityPlayerId().map(id -> game().getView(id, PlayerView.class));
+    }
+
+    /**
+     * Sets the player holding priority.
+     *
+     * @param playerId the UUID of the priority player
+     */
+    public void setPriorityPlayer(UUID playerId) {
+        set(Attributes.PRIORITY_PLAYER, playerId);
+    }
+
+    /**
+     * Opens a cancel window for the specified game action, saving the previous game
+     * window (and any interrupted parent cancel window's priority player) and
+     * awarding initial priority according to the controller's cancel order.
+     * If no other player exists in the cancel order (or controller is not a
+     * player),
+     * closes the cancel window immediately so the action proceeds directly to
+     * finalization.
+     *
+     * @param action the game action being played, must not be null
+     * @throws EngineInvalidArgumentException if {@code action} is null
+     */
+    public void openCancelWindow(GameActionView action) {
+        TraceContext.of(this, "openCancelWindow")
+                .argument("action", action)
+                .requireNonNull(action, "GameActionView is null");
+        if (currentWindow() == GameWindow.CANCEL_WINDOW && action.parent() != null) {
+            priorityPlayerId().ifPresent(id -> action.parent().set(Attributes.PRIORITY_PLAYER, id));
+        }
+        set(Attributes.GAME_ACTION, action.id());
+        set(Attributes.PREVIOUS_GAME_WINDOW, currentWindow());
+        action.set(Attributes.PREVIOUS_GAME_WINDOW, currentWindow());
+        setWindow(GameWindow.CANCEL_WINDOW);
+
+        View controllerView = action.controller();
+        if (controllerView instanceof PlayerView player) {
+            List<PlayerView> order = player.cancelOrder();
+            if (!order.isEmpty()) {
+                setPriorityPlayer(order.get(0).id());
+                return;
+            }
+        }
+        closeCancelWindow(action);
+    }
+
+    /**
+     * Passes cancel priority to the next player in the cancel order, or closes the
+     * cancel window
+     * if all eligible players have passed.
+     */
+    public void passCancelPriority() {
+        if (currentWindow() != GameWindow.CANCEL_WINDOW) {
+            return;
+        }
+        Optional<GameActionView> currentActionOpt = currentGameAction();
+        if (currentActionOpt.isEmpty()) {
+            return;
+        }
+        GameActionView currentAction = currentActionOpt.get();
+        View controllerView = currentAction.controller();
+        if (!(controllerView instanceof PlayerView player)) {
+            closeCancelWindow(currentAction);
+            return;
+        }
+        List<PlayerView> order = player.cancelOrder();
+
+        Optional<UUID> currentPriorityOpt = priorityPlayerId();
+        int nextIndex = -1;
+        if (currentPriorityOpt.isPresent()) {
+            for (int i = 0; i < order.size(); i++) {
+                if (order.get(i).id().equals(currentPriorityOpt.get())) {
+                    nextIndex = i + 1;
+                    break;
+                }
+            }
+        }
+
+        if (nextIndex >= 0 && nextIndex < order.size()) {
+            setPriorityPlayer(order.get(nextIndex).id());
+        } else {
+            closeCancelWindow(currentAction);
+        }
+    }
+
+    /**
+     * Closes the cancel window for an action, restores the previous game window,
+     * transitions non-cancelled actions to {@link GameActionState#READY}, and
+     * queues finalization.
+     *
+     * @param action the game action closing its cancel window, must not be null
+     * @throws EngineInvalidArgumentException if {@code action} is null
+     */
+    public void closeCancelWindow(GameActionView action) {
+        TraceContext.of(this, "closeCancelWindow")
+                .argument("action", action)
+                .requireNonNull(action, "GameActionView is null");
+        set(Attributes.PRIORITY_PLAYER, (UUID) null);
+        GameWindow prevWindow = action.optionalEnum(Attributes.PREVIOUS_GAME_WINDOW, GameWindow.class,
+                optionalEnum(Attributes.PREVIOUS_GAME_WINDOW, GameWindow.class, GameWindow.MINION_PHASE_ACTION));
+        setWindow(prevWindow);
+        set(Attributes.PREVIOUS_GAME_WINDOW, (String) null);
+
+        if (action.state() != GameActionState.CANCELLED) {
+            action.setState(GameActionState.READY);
+        }
+        game().queue().pushFirst(Events.gameActionFinalize(action.id()));
+    }
+
+    /**
+     * Queries and returns all active (non-ousted) player views currently registered
+     * in the game.
+     *
+     * @return list of active player views
+     */
+    protected List<PlayerView> fetchPlayers() {
+        return game().views().filter(view -> view.type().equals(EntityType.PLAYER))
+                .map(v -> v.as(PlayerView.class))
+                .filter(player -> !player.isOusted())
+                .toList();
+    }
+
+    /**
+     * Returns an unmodifiable list of players in the game.
+     *
+     * @return list of players
+     */
+    public List<PlayerView> players() {
+        return this.players;
+    }
+
+    @Override
+    public void reconcile() {
+        super.reconcile();
+        this.players = new ArrayList<>(fetchPlayers());
+    }
+
+    /**
+     * Randomizes player seating order, establishes circular predator/prey links,
+     * and sets the first seated player as the active player.
+     *
+     * @throws EngineInvalidArgumentException if players collection is null
+     */
+    public void randomOrder() {
+        TraceContext.of(this, "randomOrder")
+                .requireNonNull(players, "Players is null");
+        Collections.shuffle(players);
+        for (int i = 0; i < players.size(); i++) {
+            if (i == 0)
+                set(Attributes.ACTIVE_PLAYER, players.get(i).id());
+            players.get(i).set(Attributes.PREDATOR, players.get((i + 1) % players.size()).id());
+            players.get(i).set(Attributes.PREY, players.get((i - 1 + players.size()) % players.size()).id());
+        }
+    }
+
+    /**
+     * Ousts a player from the game, marking them ousted, rewiring the predator/prey
+     * circle,
+     * moving non-permanent controlled cards directly to {@link Region#REMOVED},
+     * calling
+     * {@link View#burn(Region)} with {@link Region#REMOVED} on every permanent they
+     * control
+     * (and with {@link Region#ASH_HEAP} on surviving players' cards attached
+     * directly to the
+     * ousted player), excluding them from active players, and awarding victory
+     * points to
+     * their predator.
+     *
+     * @param player the player view being ousted, must not be null or already
+     *               ousted
+     * @throws EngineInvalidArgumentException if {@code player} is null or already
+     *                                        ousted
+     */
+    public void oustPlayer(PlayerView player) {
+        TraceContext context = TraceContext.of(this, "oustPlayer")
+                .argument("player", player)
+                .requireNonNull(player, "Player is null")
+                .enter();
+        context.require(() -> !player.isOusted(), "Player is already ousted");
+
+        int victoryPoints = 1;
+        UUID oustedPlayerId = player.id();
+        UUID predatorId = player.predatorId();
+        UUID preyId = player.preyId();
+
+        PlayerView predator = player(predatorId);
+
+        player.set(Attributes.OUSTED, true);
+        player.set(Attributes.PREDATOR, (UUID) null);
+        player.set(Attributes.PREY, (UUID) null);
+
+        // remove ousted player from circle
+        predator.set(Attributes.PREY, preyId);
+        player(preyId).set(Attributes.PREDATOR, predatorId);
+
+        if (Optional.of(oustedPlayerId).equals(optionalId(Attributes.ACTIVE_PLAYER))) {
+            set(Attributes.ACTIVE_PLAYER, preyId);
+        }
+
+        // Partition controlled entities: permanents go through async burn -> REMOVED;
+        // non-permanent zones move directly to REMOVED.
+        List<View> controlledViews = game().views()
+                .filter(view -> !view.id().equals(oustedPlayerId))
+                .filter(view -> view.type() != EntityType.GAME
+                        && view.type() != EntityType.GAME_ACTION
+                        && view.type() != EntityType.ACTION
+                        && view.type() != EntityType.ACTION_EFFECT
+                        && view.type() != EntityType.REFERENDUM
+                        && view.type() != EntityType.COMBAT
+                        && view.type() != EntityType.COMBAT_EFFECT)
+                .filter(view -> Optional.of(oustedPlayerId).equals(view.optionalId(Attributes.CONTROLLER)))
+                .toList();
+        for (View controlled : controlledViews) {
+            if (controlled.isInPlay() || controlled.isContested()) {
+                controlled.burn(Region.REMOVED);
+            } else {
+                controlled.attachedTo().ifPresent(host -> host.detachView(controlled));
+                controlled.revokeProvidedGameActions();
+                controlled.moveTo(Region.REMOVED);
+            }
+        }
+        for (View attached : List.copyOf(player.attachedViews())) {
+            if (!Optional.of(oustedPlayerId).equals(attached.optionalId(Attributes.CONTROLLER))) {
+                attached.burn(Region.ASH_HEAP);
+            }
+        }
+
+        player.reconcile();
+        if (this.players != null) {
+            this.players.removeIf(p -> p.id().equals(oustedPlayerId));
+        }
+        if (hasEdge(oustedPlayerId)) {
+            clearEdge();
+        }
+        currentReferendum().ifPresent(ref -> ref.handlePlayerOusted(oustedPlayerId));
+        currentCombat().ifPresent(combat -> combat.handlePlayerOusted(oustedPlayerId));
+        currentAction().ifPresent(action -> action.handlePlayerOusted(oustedPlayerId));
+
+        if (predatorId.equals(preyId)) {
+            victoryPoints += 1;
+        }
+
+        // award victory points to predator
+        predator.set(Attributes.VICTORY_POINTS, predator.victoryPoints() + victoryPoints);
+        context.leave();
+    }
+}

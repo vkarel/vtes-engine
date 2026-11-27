@@ -133,14 +133,26 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Projected root game entry containing the game UUID and configured global attributes.
+ * Projected root game header containing the game UUID, current active and impulse Methuselah
+ * UUIDs, and configured global attributes.
  *
- * @param id         game entity UUID
- * @param attributes configured global game attributes
+ * @param id              game entity UUID
+ * @param activePlayerId  UUID of the active Methuselah whose turn it is (nullable before setup)
+ * @param impulsePlayerId UUID of the Methuselah currently holding impulse or priority across the
+ *                        active context (argument gathering, cancel window, combat, referendum,
+ *                        action, or active turn phase)
+ * @param attributes      configured global game attributes
  */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record ClientGame(
         UUID id,
+        UUID activePlayerId,
+        UUID impulsePlayerId,
         Map<String, String> attributes) {
+
+    public ClientGame(UUID id, Map<String, String> attributes) {
+        this(id, null, null, attributes);
+    }
 
     public ClientGame {
         Objects.requireNonNull(id, "id is null");
@@ -304,6 +316,8 @@ public record ClientGameUpdate(
   "mode": "ALL",
   "game": {
     "id": "11111111-1111-1111-1111-111111111111",
+    "activePlayerId": "22222222-2222-2222-2222-222222222222",
+    "impulsePlayerId": "22222222-2222-2222-2222-222222222222",
     "attributes": {
       "phase": "MINION",
       "gameWindow": "MINION_PHASE_ACTION",
@@ -476,6 +490,8 @@ To **Alice** (`HAND -> AS_IS_PLAYED` means the card transitioned out of Alice's 
   "mode": "DIRTY",
   "game": {
     "id": "11111111-1111-1111-1111-111111111111",
+    "activePlayerId": "22222222-2222-2222-2222-222222222222",
+    "impulsePlayerId": "33333333-3333-3333-3333-333333333333",
     "attributes": {
       "phase": "MINION",
       "gameWindow": "CANCEL_WINDOW",
@@ -528,6 +544,8 @@ To **Bob** for the exact same dirty cycle (Bob never saw Alice's `HAND` card `aa
   "mode": "DIRTY",
   "game": {
     "id": "11111111-1111-1111-1111-111111111111",
+    "activePlayerId": "22222222-2222-2222-2222-222222222222",
+    "impulsePlayerId": "33333333-3333-3333-3333-333333333333",
     "attributes": {
       "phase": "MINION",
       "gameWindow": "CANCEL_WINDOW",
@@ -748,7 +766,7 @@ private final Map<UUID, DirtyOrigin> removedOrigins = new HashMap<>();
 #### 4. Delta Selection Rules in `ClientStateSerializer` (`DIRTY` Mode)
 
 For a given `viewerPlayerId` in `ClientSerializationMode.DIRTY`:
-1. **`game` header**: Included iff `game.isDirty(game.id())`.
+1. **`game` header**: Included when `game.isDirty(game.id())` **or** any context entity (`GAME_ACTION`, `ACTION`, `ACTION_EFFECT`, `REFERENDUM`, `COMBAT`, `COMBAT_EFFECT`) is dirty/removed, so `ClientGame.activePlayerId` and `ClientGame.impulsePlayerId` (resolved in precedence order: `GATHERING_ARGUMENTS` controller > `CANCEL_WINDOW` `priorityPlayerId` > `CombatView.impulsePlayerId` > `ReferendumView.impulsePlayerId` > `ActionView.impulsePlayerId` > `priorityPlayerId` / `ACTIVE_PLAYER`) stay fresh even when an impulse transfer only mutates a child context entity.
 2. **Global action-context invalidation check**:
    `actionContextChanged` is `true` when any of:
    - `game.isDirty(game.id())` (e.g., `PHASE`, `GAME_WINDOW`, `ACTIVE_PLAYER`, `PRIORITY_PLAYER`, `CURRENT_ACTION`, or `GAME_ACTION` changed),

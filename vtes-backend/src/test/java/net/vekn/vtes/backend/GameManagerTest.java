@@ -1,0 +1,197 @@
+package net.vekn.vtes.backend;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
+
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import net.vekn.vtes.client.ClientSerializationMode;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.messages.ChooseGameAction;
+import net.vekn.vtes.messages.GameMessage;
+import net.vekn.vtes.messages.GameStateMessage;
+import net.vekn.vtes.protocol.BackendInstanceRegistration;
+import net.vekn.vtes.protocol.CreateGameRequest;
+import net.vekn.vtes.protocol.CreateGameResponse;
+import net.vekn.vtes.protocol.GameRoute;
+import net.vekn.vtes.protocol.LeaseRenewalRequest;
+import net.vekn.vtes.protocol.InboundMessageEnvelope;
+import net.vekn.vtes.protocol.OutboundMessageEnvelope;
+import net.vekn.vtes.protocol.PlayerRoute;
+import net.vekn.vtes.protocol.SubscribeGameRequest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class GameManagerTest {
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    private static final class StubClusterClient implements BackendClusterClient {
+        private final Map<UUID, PlayerRoute> players = new ConcurrentHashMap<>();
+        private final List<OutboundMessageEnvelope> delivered = new CopyOnWriteArrayList<>();
+        private final AtomicLong nextLeaseEpoch = new AtomicLong(1L);
+        private final Map<UUID, String> failingFrontendOnce = new ConcurrentHashMap<>();
+
+        private void registerPlayerRoute(UUID externalId, String frontendId, String baseUrl, long epoch) {
+            players.put(externalId, new PlayerRoute(
+                    externalId, frontendId, baseUrl, epoch, 2_000_000_000_000L));
+        }
+
+        @Override
+        public void registerBackend(BackendInstanceRegistration registration) {
+        }
+
+        @Override
+        public void unregisterBackend(String instanceId) {
+        }
+
+        @Override
+        public Optional<GameRoute> claimGame(UUID gameId, String preferredBackendId, long leaseTtlMs) {
+            return Optional.of(new GameRoute(
+                    gameId,
+                    preferredBackendId != null ? preferredBackendId : "backend-1",
+                    "http://backend-1:8082",
+                    nextLeaseEpoch.getAndIncrement(),
+                    2_000_000_000_000L));
+        }
+
+        @Override
+        public Optional<GameRoute> renewLease(UUID gameId, LeaseRenewalRequest request) {
+            return Optional.empty();
+        }
+
+        @Override
+        public void releaseGame(UUID gameId, String backendInstanceId, long leaseEpoch) {
+        }
+
+        @Override
+        public Optional<PlayerRoute> findPlayer(UUID playerExternalId) {
+            return Optional.ofNullable(players.get(playerExternalId));
+        }
+
+        @Override
+        public boolean deliverToFrontend(String frontendBaseUrl, OutboundMessageEnvelope envelope) {
+            if (failingFrontendOnce.remove(envelope.recipientExternalId(), frontendBaseUrl)) {
+                return false;
+            }
+            delivered.add(envelope);
+            return true;
+        }
+    }
+
+    @Test
+    void shouldCreateSubscribeExecuteReconstituteFenceAndRetryStaleFrontendRoutes() throws Exception {
+        InMemoryGameStore store = new InMemoryGameStore();
+        StubClusterClient cluster = new StubClusterClient();
+        GameManager manager = new GameManager(
+                store,
+                cluster,
+                "backend-1",
+                "http://backend-1:8082",
+                30_000L,
+                Clock.fixed(Instant.ofEpochMilli(1_700_000_000_000L), ZoneOffset.UTC));
+
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+        UUID charlieExt = UUID.randomUUID();
+
+        cluster.registerPlayerRoute(aliceExt, "fe-1", "http://fe-1:8080", 1L);
+        cluster.registerPlayerRoute(charlieExt, "fe-1", "http://fe-1:8080", 1L);
+        // bobExt intentionally unregistered (offline)
+
+        CreateGameResponse created = manager.createGame(new CreateGameRequest(
+                null,
+                List.of(
+                        new CreateGameRequest.PlayerSeat(
+                                aliceExt,
+                                "Alice",
+                                List.of("201557"),
+                                java.util.Collections.nCopies(9, "100845")),
+                        new CreateGameRequest.PlayerSeat(bobExt, "Bob", List.of("201529"), List.of("100845")))));
+        UUID gameId = created.gameId();
+        assertThat(created.leaseEpoch()).isEqualTo(1L);
+        assertThat(manager.activeGameCount()).isEqualTo(1);
+        assertThat(store.load(gameId)).isPresent();
+
+        // Subscribe Alice (player) and Charlie (spectator) -> initial ALL snapshots
+        manager.subscribe(new SubscribeGameRequest(aliceExt, gameId, 1L, false));
+        manager.subscribe(new SubscribeGameRequest(charlieExt, gameId, 1L, true));
+        assertThat(cluster.delivered).hasSize(2);
+
+        GameStateMessage aliceAll = (GameStateMessage) MAPPER.readValue(
+                cluster.delivered.get(0).payloadJson(), GameMessage.class);
+        GameStateMessage spectatorAll = (GameStateMessage) MAPPER.readValue(
+                cluster.delivered.get(1).payloadJson(), GameMessage.class);
+        assertThat(aliceAll.state().mode()).isEqualTo(ClientSerializationMode.ALL);
+        assertThat(aliceAll.isSpectator()).isFalse();
+        assertThat(spectatorAll.state().mode()).isEqualTo(ClientSerializationMode.ALL);
+        assertThat(spectatorAll.isSpectator()).isTrue();
+        assertThat(spectatorAll.state().prompts()).isNull();
+
+        UUID alicePlayerEntityId = aliceAll.playerId();
+        cluster.delivered.clear();
+
+        // Simulate Alice reconnecting to fe-2 while fe-1 is still cached on
+        // GameManager;
+        // fe-1 fails delivery once -> manager evicts cache, queries registry, and
+        // delivers to fe-2
+        cluster.failingFrontendOnce.put(aliceExt, "http://fe-1:8080");
+        cluster.registerPlayerRoute(aliceExt, "fe-2", "http://fe-2:8080", 2L);
+
+        String drawCardJson = MAPPER.writeValueAsString(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(alicePlayerEntityId)
+                .actionId(StandardGameActions.DRAW_CARD)
+                .build());
+        manager.handleInboundMessage(new InboundMessageEnvelope(aliceExt, gameId, 1L, drawCardJson));
+
+        assertThat(store.load(gameId).orElseThrow().version()).isEqualTo(2L);
+        assertThat(cluster.delivered).hasSize(2);
+        GameStateMessage aliceDelta = (GameStateMessage) MAPPER.readValue(
+                cluster.delivered.get(0).payloadJson(), GameMessage.class);
+        assertThat(aliceDelta.state().mode()).isEqualTo(ClientSerializationMode.DIRTY);
+        assertThat(aliceDelta.sequence()).isEqualTo(1L);
+        assertThat(aliceDelta.state().players())
+                .anySatisfy(p -> {
+                    assertThat(p.id()).isEqualTo(alicePlayerEntityId);
+                    assertThat(p.handCount()).isEqualTo(7);
+                    assertThat(p.libraryCount()).isEqualTo(2);
+                });
+
+        cluster.delivered.clear();
+
+        // Simulate backend crash/eviction and reconstitution on new leaseEpoch = 2
+        manager.evictLocalGame(gameId);
+        assertThat(manager.activeGameCount()).isZero();
+
+        manager.subscribe(new SubscribeGameRequest(aliceExt, gameId, 2L, false));
+        assertThat(manager.activeGameCount()).isEqualTo(1);
+        assertThat(cluster.delivered).hasSize(1);
+        GameStateMessage reconstitutedAll = (GameStateMessage) MAPPER.readValue(
+                cluster.delivered.getFirst().payloadJson(), GameMessage.class);
+        assertThat(reconstitutedAll.sequence()).isEqualTo(1L);
+
+        // Simulate split-brain fence: another backend saves with leaseEpoch = 3 in
+        // GameStore
+        GameStore.StoredGameSnapshot current = store.load(gameId).orElseThrow();
+        store.save(gameId, 3L, current.version(), current.stateJson());
+
+        assertThatThrownBy(() -> manager.handleInboundMessage(
+                new InboundMessageEnvelope(aliceExt, gameId, 2L, drawCardJson)))
+                .isInstanceOf(GameStore.StaleLeaseException.class);
+        assertThat(manager.activeGameCount()).isZero();
+        // Fenced write must not emit any new outbound messages after
+        // StaleLeaseException
+        assertThat(cluster.delivered).hasSize(1);
+    }
+}
