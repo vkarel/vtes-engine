@@ -45,7 +45,8 @@ flowchart LR
 ```text
 vtes-engine/                    (root aggregator POM: net.vekn:vtes-parent, packaging=pom)
 ├── pom.xml                     (shared versions: Java 24, Quarkus 3.35.3 BOM, Jackson, Lombok, JUnit 5)
-├── docker-compose.yml          (local 3-service stack: registry + backend + frontend)
+├── docker/
+│   └── docker-compose.yml      (local multi-instance stack: registry + 2x backend + 2x frontend)
 ├── docs/                       (design & architecture documentation)
 ├── vtes-engine/                (pure Java rules engine moved cleanly from root src/)
 │   ├── pom.xml
@@ -293,13 +294,29 @@ GraalVM `native-image` removes unreferenced reflection metadata at compile time.
 
 `vtes-backend` provides a `@RegisterForReflection(targets = { ... })` configuration class listing these polymorphic/Jackson-bound classes (plus `@RegisterForReflection` on all `vtes-protocol` records), verified by `@QuarkusIntegrationTest` against the native binary.
 
-### 7.3 Local `docker-compose.yml` Topology
+### 7.3 Local `docker/docker-compose.yml` Topology
+
+The [docker/docker-compose.yml](../docker/docker-compose.yml) file defines a multi-instance local testing environment across a dedicated `vtes-net` bridge network and a shared `vtes-game-store` volume (mounted at `/var/lib/vtes/games` on both backend nodes for split-brain lease fencing and lazy reconstitution testing):
 
 | Container | Internal Port | Host Port | Key Environment Variables |
 | :--- | :--- | :--- | :--- |
-| `vtes-registry` | `8080` | `8081` | `VTES_REGISTRY_GAME_LEASE_TTL=30s`, `VTES_REGISTRY_PLAYER_TTL=60s` |
-| `vtes-backend` | `8080` | `8082` | `VTES_INSTANCE_ID=backend-1`, `VTES_PUBLIC_URL=http://vtes-backend:8080`, `QUARKUS_REST_CLIENT_REGISTRY_URL=http://vtes-registry:8080` |
-| `vtes-frontend` | `8080` | `8080` | `VTES_INSTANCE_ID=frontend-1`, `VTES_PUBLIC_URL=http://vtes-frontend:8080`, `QUARKUS_REST_CLIENT_REGISTRY_URL=http://vtes-registry:8080` |
+| `vtes-registry` | `8080` | `8081` | `QUARKUS_HTTP_PORT=8080`, `VTES_REGISTRY_DEFAULT_GAME_LEASE_TTL_MS=30000`, `VTES_REGISTRY_DEFAULT_PLAYER_TTL_MS=60000`, `VTES_REGISTRY_SWEEP_INTERVAL_MS=5000` |
+| `vtes-backend-1` | `8080` | `8082` | `VTES_BACKEND_INSTANCE_ID=backend-1`, `VTES_BACKEND_PUBLIC_URL=http://vtes-backend-1:8080`, `VTES_BACKEND_REGISTRY_URL=http://vtes-registry:8080`, `VTES_BACKEND_STORE_TYPE=file`, `VTES_BACKEND_STORE_DIR=/var/lib/vtes/games` |
+| `vtes-backend-2` | `8080` | `8083` | `VTES_BACKEND_INSTANCE_ID=backend-2`, `VTES_BACKEND_PUBLIC_URL=http://vtes-backend-2:8080`, `VTES_BACKEND_REGISTRY_URL=http://vtes-registry:8080`, `VTES_BACKEND_STORE_TYPE=file`, `VTES_BACKEND_STORE_DIR=/var/lib/vtes/games` |
+| `vtes-frontend-1` | `8080` | `8080` | `VTES_FRONTEND_INSTANCE_ID=frontend-1`, `VTES_FRONTEND_PUBLIC_URL=http://vtes-frontend-1:8080`, `VTES_FRONTEND_REGISTRY_URL=http://vtes-registry:8080` |
+| `vtes-frontend-2` | `8080` | `8084` | `VTES_FRONTEND_INSTANCE_ID=frontend-2`, `VTES_FRONTEND_PUBLIC_URL=http://vtes-frontend-2:8080`, `VTES_FRONTEND_REGISTRY_URL=http://vtes-registry:8080` |
+
+Startup modes controlled by `VTES_DOCKERFILE` (run from repository root):
+
+```bash
+# Native mode (default: src/main/docker/Dockerfile.native)
+mvn package -Pnative -DskipTests
+docker compose -f docker/docker-compose.yml up --build
+
+# JVM mode (fast local iteration)
+mvn package -DskipTests
+VTES_DOCKERFILE=src/main/docker/Dockerfile.jvm docker compose -f docker/docker-compose.yml up --build
+```
 
 ---
 
@@ -320,4 +337,4 @@ Implementation proceeds incrementally so every step compiles cleanly, passes str
 5. **Batch 5 — `vtes-frontend` Microservice**:
    - Quarkus WebSockets Next + REST + Rest Client + Scheduler app, `SessionRegistry` (`Map<UUID, WebSocketConnection>`), connection registration/epoch superseding, `SUBSCRIBE_GAME` / `InboundGameMessage` forwarding with stale-route retry, `/api/v1/frontend/deliver` push endpoint, `@QuarkusTest` WebSocket integration tests, and Dockerfiles.
 6. **Batch 6 — Docker Compose & Native Verification**:
-   - Root `docker-compose.yml`, Quarkus native build verification (`mvn package -Pnative` / multi-stage Docker build), and updated documentation links.
+   - [docker/docker-compose.yml](../docker/docker-compose.yml), Quarkus native build verification (`mvn package -Pnative` / multi-stage Docker build), and updated documentation links.

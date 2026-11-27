@@ -1,177 +1,194 @@
-# VTES Engine
+# VTES Engine & Distributed Platform
 
-Vampire: The Eternal Struggle (VTES) rules engine and card library implemented in Java.
-
-## Overview
-
-VTES Engine is an in-progress game rules engine that models the rules of the *Vampire: The Eternal Struggle* customizable card game as described in the official rulebook. It manages card definitions, game state, entity attributes, views, and an event-driven queue for resolving actions and card interactions.
-
-Key characteristics:
-- **State Representation:** Entity-attribute model with view projections (`GameView`, `PlayerView`, `MinionView`, `CardView`, etc.).
-- **Serialization:** Designed to keep game state fully serializable and deserializable at all times.
-- **Card Library:** Built-in standard cards database and card builder matching card data from [KRCG VTES JSON](https://static.krcg.org/data/vtes.json).
-- **Architecture:** Prefers composition over inheritance and fluent builder APIs.
+*Vampire: The Eternal Struggle* (VTES) rules engine, card library, and horizontally scalable Quarkus microservices platform implemented in Java 24.
 
 ---
 
-## Tech Stack
+## Overview & Architecture
 
-- **Language:** Java 24 (JDK 24)
-- **Build System & Package Manager:** Apache Maven 3.9+
-- **Core Libraries & Frameworks:**
-  - [Google Guava](https://github.com/google/guava) (Utilities & collections)
-  - [Jackson](https://github.com/FasterXML/jackson) (`jackson-databind`, `jackson-annotations` for JSON data/serialization)
-  - [Project Lombok](https://projectlombok.org/) (Boilerplate reduction)
-  - [SLF4J](https://www.slf4j.org/) & [Logback](https://logback.qos.ch/) (Logging)
-- **Testing:**
-  - [JUnit 5 (Jupiter)](https://junit.org/junit5/)
-  - [Mockito](https://site.mockito.org/) (`mockito-core`, `mockito-junit-jupiter`)
-  - [AssertJ](https://assertj.github.io/doc/) (`assertj-core`)
+This repository is organized as a Maven multi-module platform (`net.vekn:vtes-parent`) separating the pure Java rules engine (`vtes-engine`) from the distributed Quarkus `3.29.2` runtime services (`vtes-registry`, `vtes-backend`, and planned `vtes-frontend`) communicating via shared wire DTOs (`vtes-protocol`).
 
----
+```mermaid
+flowchart LR
+    Client["Client (Browser / Desktop / Mobile)"] <-->|"WebSocket JSON (/ws)"| FE["vtes-frontend (Planned)"]
+    FE <-->|"REST: register player, claim/lookup game"| REG["vtes-registry (Quarkus Native)"]
+    BE <-->|"REST: heartbeat, lease, lookup player"| REG
+    FE -->|"REST POST: InboundGameMessage / subscribe"| BE["vtes-backend (Quarkus Native)"]
+    BE -->|"REST POST: OutboundGameMessage"| FE
+    BE <-->|"Save / Load JSON Snapshot"| STORE["GameStore (In-Memory / File)"]
+```
 
-## Requirements
-
-- **Java Development Kit (JDK):** Version 24 or newer
-- **Apache Maven:** Version 3.9 or newer
-
-Ensure `java -version` and `mvn -version` point to compatible installations.
+### Design Principles
+- **Engine Purity (`vtes-engine`)**: Zero Quarkus, HTTP, or WebSocket dependencies; models rules via an immutable-style `Entity` attribute map, view projections (`GameView`, `PlayerView`, `MinionView`, `CardView`, `ActionView`, `CombatView`, `ReferendumView`), fluent builders, and a deterministic event queue.
+- **Full Snapshot Serialization**: Complete game state persists via `Game.toJson(...)` and reconstitutes cleanly via `Game.fromJson(...)` + `reconcile()`, enabling backend failover and lazy game reconstitution.
+- **Client Redaction & Polymorphic Messaging**: `ClientStateSerializer` projects fog-of-war / spectator-redacted `ClientGameUpdate` payloads (`ALL` and `DIRTY` modes, including `activePlayerId` and `impulsePlayerId`), while `GameMessage` (`InboundGameMessage` / `OutboundGameMessage`) provides polymorphic Jackson serialization.
+- **Native-Friendly Service Isolation**: `vtes-registry` and `vtes-frontend` depend only on `vtes-protocol` (keeping GraalVM native binaries small), leaving card definitions and rules inside `vtes-engine` / `vtes-backend`.
 
 ---
 
-## Setup & Build Commands
+## Module Status
 
-Clone the repository and build using Maven:
+| Module | Status | Description & Key Components |
+| :--- | :--- | :--- |
+| `vtes-engine` | **Implemented** (active rules & card expansion) | Pure Java 24 VTES rules library: card repository ([KRCG JSON](https://static.krcg.org/data/vtes.json) compatible), deck validator, entity-attribute views, event queue, actions, blocking, political actions & referendums, combat (maneuvers, strikes, damage prevention, presses), triggers, client state serialization, and polymorphic Jackson `GameMessage` contracts. |
+| `vtes-protocol` | **Implemented** | Shared Java 24 immutable record DTOs for service registration (`BackendInstanceRegistration`, `FrontendInstanceRegistration`), routing/fencing (`PlayerRegistrationRequest`, `PlayerRoute`, `ClaimGameRequest`, `GameRoute`, `LeaseRenewalRequest`), messaging (`InboundMessageEnvelope`, `OutboundMessageEnvelope`), lifecycle (`CreateGameRequest`/`Response`, `SubscribeGameRequest`, `ErrorResponse`), and WebSocket frame types (`WsFrameTypes`). |
+| `vtes-registry` | **Implemented** | Quarkus `3.29.2` REST + Scheduler directory service (`/api/v1/registry/**`): `RegistryStore` / `InMemoryRegistryStore`, instance heartbeats, least-loaded backend game placement, monotonic epoch fencing (`connectionEpoch`, `leaseEpoch`), GraalVM reflection registration, and `Dockerfile.native`, `Dockerfile.native-micro`, and `Dockerfile.jvm`. |
+| `vtes-backend` | **In progress** (core implemented; REST & Dockerfiles next) | Quarkus `3.29.2` stateful game host: `GameStore` / `InMemoryGameStore`, `BackendClusterClient` / `HttpBackendClusterClient`, and `GameManager` (per-game locks, lease-fenced snapshot saves, flush-after-save outbound dispatch, lazy reconstitution). Pending: `BackendResource` (`/api/v1/backend/**`), `FileGameStore`, reflection registration, and Dockerfiles. |
+| `vtes-frontend` | **Planned** | Quarkus WebSockets + REST gateway: client session tracking (`Map<UUID, WebSocketConnection>`), player registration & duplicate-socket epoch superseding, `InboundGameMessage` forwarding with stale-route retry, and `/api/v1/frontend/deliver` push endpoint. |
 
-### Compile
+---
+
+## Tech Stack & Requirements
+
+- **Language:** Java 24 (JDK 24); GraalVM Community Edition 24 (`native-image`) for native builds
+- **Build System:** Apache Maven 3.9+ (`vtes-parent` aggregator)
+- **Microservice Framework:** Quarkus `3.29.2` (REST Jackson, Scheduler, Undertow / REST Client)
+- **Core Libraries:**
+  - [Google Guava](https://github.com/google/guava) `33.4.0-jre`
+  - [Jackson](https://github.com/FasterXML/jackson) `2.21.2`
+  - [Project Lombok](https://projectlombok.org/) `1.18.42`
+  - [SLF4J](https://www.slf4j.org/) `2.0.17` (`logback-classic` `1.5.18` in `vtes-engine` `test` scope; JBoss LogManager in Quarkus services)
+- **Testing:** JUnit 5 (`5.13.4`), Mockito (`5.21.0`), AssertJ (`3.27.3`), Quarkus Test (`@QuarkusTest`)
+- **Containers (Optional):** Docker & Docker Compose v2
+
+---
+
+## Build & Test Commands
+
 ```bash
+# Compile all modules
 mvn clean compile
-```
 
-### Run Tests
-```bash
+# Run full test suite across all implemented modules
 mvn test
-```
 
-### Full Verification & Package
-```bash
-mvn clean verify
-```
-
-### Package JAR
-```bash
+# Package JAR artifacts across all modules
 mvn clean package
+
+# Verify full Maven lifecycle
+mvn clean verify
+
+# Run tests for a single module (example: rules engine)
+mvn -pl vtes-engine test
+
+# Build Quarkus GraalVM native executables (requires GraalVM 24 / GRAALVM_HOME)
+mvn package -Pnative -DskipTests
 ```
 
 ---
 
-## Scripts
+## Local Multi-Instance Testing Environment (`docker/docker-compose.yml`)
 
-Currently, standard Apache Maven commands manage the build lifecycle and testing.
-- `mvn clean compile` — Compiles the source files.
-- `mvn test` — Executes JUnit 5 unit tests.
-- `mvn clean verify` — Executes verification and tests against the compiled artifacts.
-- `TODO:` Add CI/CD automation workflows (e.g., GitHub Actions) and helper scripts (e.g., card data sync scripts).
+[docker/docker-compose.yml](docker/docker-compose.yml) defines a multi-instance local test cluster on a dedicated `vtes-net` bridge network with a shared `vtes-game-store` volume (`/var/lib/vtes/games`) for testing placement, duplicate-socket superseding, split-brain lease fencing, and backend reconstitution:
+
+| Service | Host Port | Container Port | Role & Key Environment Variables |
+| :--- | :--- | :--- | :--- |
+| `vtes-registry` | `8081` | `8080` | Routing directory (`VTES_REGISTRY_DEFAULT_GAME_LEASE_TTL_MS=30000`, `VTES_REGISTRY_DEFAULT_PLAYER_TTL_MS=60000`, `VTES_REGISTRY_SWEEP_INTERVAL_MS=5000`) |
+| `vtes-backend-1` | `8082` | `8080` | Backend node 1 (`VTES_BACKEND_INSTANCE_ID=backend-1`, `VTES_BACKEND_STORE_TYPE=file`, `VTES_BACKEND_STORE_DIR=/var/lib/vtes/games`) |
+| `vtes-backend-2` | `8083` | `8080` | Backend node 2 (`VTES_BACKEND_INSTANCE_ID=backend-2`, `VTES_BACKEND_STORE_TYPE=file`, `VTES_BACKEND_STORE_DIR=/var/lib/vtes/games`) |
+| `vtes-frontend-1` | `8080` | `8080` | WebSocket gateway 1 (`VTES_FRONTEND_INSTANCE_ID=frontend-1`, `VTES_FRONTEND_REGISTRY_URL=http://vtes-registry:8080`) |
+| `vtes-frontend-2` | `8084` | `8080` | WebSocket gateway 2 (`VTES_FRONTEND_INSTANCE_ID=frontend-2`, `VTES_FRONTEND_REGISTRY_URL=http://vtes-registry:8080`) |
+
+Run from the repository root:
+
+```bash
+# Native container mode (default: src/main/docker/Dockerfile.native)
+mvn package -Pnative -DskipTests
+docker compose -f docker/docker-compose.yml up --build
+
+# JVM container mode (fast local iteration)
+mvn package -DskipTests
+VTES_DOCKERFILE=src/main/docker/Dockerfile.jvm docker compose -f docker/docker-compose.yml up --build
+```
+
+> **Current Stack Readiness:** `vtes-registry` already ships REST endpoints and Dockerfiles. Completing `vtes-backend` REST/Dockerfiles and implementing `vtes-frontend` is required before bringing up all five Compose services together.
 
 ---
 
-## Environment Variables
+## Programmatic Rules Engine Usage
 
-- `JAVA_HOME` — Path to your JDK 24 installation.
-- `MAVEN_HOME` / `M2_HOME` — Path to your Apache Maven installation (optional if `mvn` is on `PATH`).
-- *Runtime Application Variables:* None currently required for the core rules engine library.
-  - `TODO:` Define environment variables if external services (card data sync, web/WebSocket server, persistence backends) are integrated.
-
----
-
-## Entry Points & Usage
-
-`vtes-engine` is currently structured as a Java library without a standalone CLI or server executable.
-
-### Instantiating the Game Engine
-
-You can initialize and drive the engine programmatically:
+`vtes-engine` can still be embedded directly as a standalone Java library:
 
 ```java
 import java.util.UUID;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
-import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.views.Views;
 
-// 1. Initialize environment with standard card database and views
 var cards = StandardCards.create();
-var views = Views.instance();
-var environment = new Environment(cards, views);
+var environment = Environment.builder()
+        .cards(cards)
+        .views(Views.instance())
+        .gameActionDefinitions(StandardGameActions.create(cards))
+        .build();
 
-// 2. Build game instance with initial entities
 UUID gameId = UUID.randomUUID();
 Game game = new Game.Builder()
         .environment(environment)
         .id(gameId)
         .build();
 
-// 3. Process event queue
 while (game.handleEvent()) {
-    // Process game events
+    // Drain engine event queue
 }
 ```
-
-- `TODO:` Implement a standalone CLI runner or game server entry point (`main()` method).
 
 ---
 
 ## Tests
 
-Unit tests are written using JUnit 5, AssertJ, and Mockito.
+The repository currently includes **502 automated tests** across all four implemented modules:
 
-To run all unit tests:
-```bash
-mvn test
-```
-
-Test coverage includes:
-- **Game Engine & State:** `GameTest`, `GameViewTest`, `ViewTest`
-- **Events & Queue:** `GameEventQueueTest`, `GameEventHandlerTest`, `DrawToHandSizeEventTest`
-- **Cards & Disciplines:** `CardImplTest`, `DisciplineHelperTest`, `StandardCardsTest`, `DisciplineLevelTest`
+| Module | Test Count | Highlighted Coverage |
+| :--- | :--- | :--- |
+| `vtes-engine` | 493 | Rules engine, serialization/dirty tracking, views, actions, blocking, political referendums, combat loops, triggers, standard cards, polymorphic `InboundGameMessage` & `GameStateMessage` JSON codecs |
+| `vtes-protocol` | 4 | JSON round-trip serialization of registry & messaging protocol DTOs |
+| `vtes-registry` | 3 | `InMemoryRegistryStore` TTL/epoch fencing and `@QuarkusTest` `RegistryResource` HTTP endpoints |
+| `vtes-backend` | 2 | `InMemoryGameStore` lease fencing and `GameManager` creation/message-drain/dispatch flows |
 
 ---
 
-## Project Structure
+## Project Structure & Design Documentation
 
 ```text
 .
-├── pom.xml                               # Maven project descriptor & dependencies
-├── AGENTS.md                             # Repository rules & architecture directives
-├── README.md                             # Project documentation
-├── docs/
-│   └── requirements_roadmap.md           # Card requirements & engine roadmap
-└── src/
-    ├── main/
-    │   ├── java/net/vekn/vtes/
-    │   │   ├── Game.java                 # Core game orchestrator & builder
-    │   │   ├── Environment.java          # Card repository and view mappings provider
-    │   │   ├── EntitiesProvider.java     # Entity lookup interface
-    │   │   ├── GameOperation.java        # Operation abstraction on game state
-    │   │   ├── cards/                    # Card models, builder, repository & standard card sets
-    │   │   ├── effects/                  # Card effects and game action definitions
-    │   │   ├── enums/                    # Domain enums (Clan, Sect, Title, Region, etc.)
-    │   │   ├── events/                   # Event queue and event handlers
-    │   │   ├── exceptions/               # Domain-specific exception types
-    │   │   ├── messages/                 # Game communication & action messages
-    │   │   ├── model/                    # Entity-attribute core model
-    │   │   ├── triggers/                 # Reactive game trigger functions
-    │   │   ├── utils/                    # Conversion & string utilities
-    │   │   └── views/                    # Projection views for entities (Player, Minion, Card, etc.)
-    │   └── resources/                    # Application resources
-    └── test/
-        ├── java/net/vekn/vtes/           # Unit tests and test utilities
-        └── resources/                    # Test resources
+├── pom.xml                                     # Parent Maven POM (net.vekn:vtes-parent)
+├── AGENTS.md                                   # Repository rules, architecture & coding directives
+├── README.md                                   # Project overview and usage
+├── .dockerignore                               # Docker build context exclusions
+├── docker/
+│   └── docker-compose.yml                      # 5-service local multi-instance test topology
+├── docs/                                       # Architecture & game-rule design specifications
+│   ├── microservices-architecture.md           # Distributed platform, protocol & native build design
+│   ├── client-serialization-design.md          # Client state projection & redaction contract
+│   ├── action-design.md                        # Action & block resolution specification
+│   ├── combat-design.md                        # Combat steps, maneuvers, strikes, prevention & press
+│   ├── political-action-design.md              # Referendum & voting mechanics
+│   ├── draw-and-discard-design.md              # Draw-to-hand-size & discard flows
+│   ├── game-action-and-effect-design.md        # GameAction & ActionEffect model
+│   ├── possible-actions-and-mandatory-rules-design.md
+│   ├── triggers-design.md                      # Reactive trigger framework
+│   ├── cleanup-and-refactoring-plan.md         # Engineering notes & refactoring status
+│   └── requirements_roadmap.md                 # Card requirements & rules roadmap
+├── vtes-engine/                                # Pure Java 24 rules engine module
+│   ├── pom.xml
+│   └── src/{main,test}/...
+├── vtes-protocol/                              # Shared wire protocol records & envelopes
+│   ├── pom.xml
+│   └── src/{main,test}/java/net/vekn/vtes/protocol/...
+├── vtes-registry/                              # Quarkus REST directory & lease registry service
+│   ├── pom.xml
+│   └── src/{main,test}/...
+├── vtes-backend/                               # Quarkus game-hosting backend service (REST pending)
+│   ├── pom.xml
+│   └── src/{main,test}/...
+└── vtes-frontend/                              # WebSocket client gateway service (planned)
 ```
 
 ---
 
 ## License
 
-`TODO:` Specify open-source or proprietary license (e.g., MIT, Apache-2.0, etc.).
+`TODO:` Specify open-source or proprietary license.

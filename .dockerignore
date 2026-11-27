@@ -1,0 +1,10 @@
+.git
+.idea
+.vscode
+.junie
+docs
+*.md
+target/test-classes
+target/surefire-reports
+target/generated-sources
+**/src/test
