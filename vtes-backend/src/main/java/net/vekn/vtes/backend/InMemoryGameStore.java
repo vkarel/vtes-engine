@@ -7,13 +7,10 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
-import jakarta.enterprise.context.ApplicationScoped;
-
 /**
  * Thread-safe in-memory {@link GameStore} enforcing atomic initial creation, optimistic snapshot
  * versioning, and monotonic lease epoch fencing.
  */
-@ApplicationScoped
 public class InMemoryGameStore implements GameStore {
 
     private final Clock clock;

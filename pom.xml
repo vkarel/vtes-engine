@@ -17,6 +17,7 @@
         <module>vtes-protocol</module>
         <module>vtes-registry</module>
         <module>vtes-backend</module>
+        <module>vtes-frontend</module>
     </modules>
 
     <properties>
