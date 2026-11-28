@@ -1,0 +1,226 @@
+package net.vekn.vtes.effects;
+
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.BiPredicate;
+import java.util.function.Function;
+import java.util.function.ToIntFunction;
+
+import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.messages.ArgumentValue;
+import net.vekn.vtes.utils.Conversions;
+import net.vekn.vtes.views.GameActionView;
+
+/**
+ * {@link GameActionArgument} implementation that evaluates a bounded integer range
+ * ({@link ArgumentPromptSpec.NumberRangeSpec}) onto {@link GameActionView} and validates scalar
+ * numeric submissions against those bounds, step size, and optional custom rules.
+ */
+public final class NumberRangeArgument implements GameActionArgument {
+
+    private final String name;
+    private final ToIntFunction<GameActionView> minSupplier;
+    private final ToIntFunction<GameActionView> maxSupplier;
+    private final int step;
+    private final String unit;
+    private final Function<GameActionView, UUID> promptedPlayerSupplier;
+    private final BiPredicate<GameActionView, Integer> extraValidator;
+
+    private NumberRangeArgument(Builder builder) {
+        this.name = Objects.requireNonNull(builder.name, "Argument name is null");
+        this.minSupplier = Objects.requireNonNull(builder.minSupplier, "minSupplier is null");
+        this.maxSupplier = Objects.requireNonNull(builder.maxSupplier, "maxSupplier is null");
+        if (builder.step <= 0) {
+            throw new IllegalArgumentException("step must be > 0");
+        }
+        this.step = builder.step;
+        this.unit = builder.unit;
+        this.promptedPlayerSupplier = builder.promptedPlayerSupplier;
+        this.extraValidator = builder.extraValidator;
+    }
+
+    /**
+     * Creates a new fluent builder for a {@link NumberRangeArgument}.
+     *
+     * @param name target attribute/argument name, must not be null
+     * @return a new builder
+     */
+    public static Builder builder(String name) {
+        return new Builder(name);
+    }
+
+    @Override
+    public String name() {
+        return name;
+    }
+
+    @Override
+    public void evaluate(GameActionView actionView) {
+        Objects.requireNonNull(actionView, "actionView is null");
+        ArgumentPromptSpec.NumberRangeSpec spec = computeSpec(actionView);
+        if (spec == null) {
+            actionView.clearArgumentPrompt();
+            return;
+        }
+        UUID promptedPlayer = promptedPlayerSupplier != null ? promptedPlayerSupplier.apply(actionView) : null;
+        actionView.setArgumentPrompt(spec, promptedPlayer);
+    }
+
+    @Override
+    public boolean validate(GameActionView actionView, ArgumentValue value) {
+        if (!(value instanceof ArgumentValue.NumberValue(int chosen))) {
+            return false;
+        }
+        return validateNumber(actionView, chosen);
+    }
+
+    @Override
+    public boolean isValid(GameActionView actionView, String value) {
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        Optional<Integer> parsed = Conversions.optionalInteger(value.trim());
+        return parsed.filter(chosen -> validateNumber(actionView, chosen)).isPresent();
+    }
+
+    private boolean validateNumber(GameActionView actionView, int chosen) {
+        if (actionView == null) {
+            return false;
+        }
+        ArgumentPromptSpec.NumberRangeSpec spec = computeSpec(actionView);
+        if (spec == null || chosen < spec.min() || chosen > spec.max()) {
+            return false;
+        }
+        if ((chosen - spec.min()) % spec.step() != 0) {
+            return false;
+        }
+        return extraValidator == null || extraValidator.test(actionView, chosen);
+    }
+
+    private ArgumentPromptSpec.NumberRangeSpec computeSpec(GameActionView actionView) {
+        int min = minSupplier.applyAsInt(actionView);
+        int max = maxSupplier.applyAsInt(actionView);
+        if (max < min) {
+            return null;
+        }
+        return new ArgumentPromptSpec.NumberRangeSpec(min, max, step, unit);
+    }
+
+    /**
+     * Fluent builder for {@link NumberRangeArgument}.
+     */
+    public static final class Builder {
+        private final String name;
+        private ToIntFunction<GameActionView> minSupplier = av -> 0;
+        private ToIntFunction<GameActionView> maxSupplier;
+        private int step = 1;
+        private String unit;
+        private Function<GameActionView, UUID> promptedPlayerSupplier;
+        private BiPredicate<GameActionView, Integer> extraValidator;
+
+        private Builder(String name) {
+            this.name = Objects.requireNonNull(name, "Argument name is null");
+        }
+
+        /**
+         * Configures a constant inclusive minimum bound.
+         *
+         * @param min inclusive minimum integer
+         * @return this builder
+         */
+        public Builder min(int min) {
+            this.minSupplier = av -> min;
+            return this;
+        }
+
+        /**
+         * Configures a dynamic inclusive minimum bound supplier.
+         *
+         * @param minSupplier supplier evaluating the minimum from {@link GameActionView}
+         * @return this builder
+         */
+        public Builder min(ToIntFunction<GameActionView> minSupplier) {
+            this.minSupplier = Objects.requireNonNull(minSupplier, "minSupplier is null");
+            return this;
+        }
+
+        /**
+         * Configures a constant inclusive maximum bound.
+         *
+         * @param max inclusive maximum integer
+         * @return this builder
+         */
+        public Builder max(int max) {
+            this.maxSupplier = av -> max;
+            return this;
+        }
+
+        /**
+         * Configures a dynamic inclusive maximum bound supplier.
+         *
+         * @param maxSupplier supplier evaluating the maximum from {@link GameActionView}
+         * @return this builder
+         */
+        public Builder max(ToIntFunction<GameActionView> maxSupplier) {
+            this.maxSupplier = Objects.requireNonNull(maxSupplier, "maxSupplier is null");
+            return this;
+        }
+
+        /**
+         * Configures the increment step between valid numbers (default {@code 1}).
+         *
+         * @param step positive step size
+         * @return this builder
+         */
+        public Builder step(int step) {
+            if (step <= 0) {
+                throw new IllegalArgumentException("step must be > 0");
+            }
+            this.step = step;
+            return this;
+        }
+
+        /**
+         * Configures an optional unit label shown in the client prompt (e.g., {@code "blood"}).
+         *
+         * @param unit unit label
+         * @return this builder
+         */
+        public Builder unit(String unit) {
+            this.unit = unit;
+            return this;
+        }
+
+        /**
+         * Overrides which player should answer the prompt instead of the action controller.
+         *
+         * @param supplier supplier returning the prompted player's entity UUID
+         * @return this builder
+         */
+        public Builder promptedPlayer(Function<GameActionView, UUID> supplier) {
+            this.promptedPlayerSupplier = Objects.requireNonNull(supplier, "supplier is null");
+            return this;
+        }
+
+        /**
+         * Adds an optional secondary integer predicate evaluated alongside range checks.
+         *
+         * @param validator predicate validating the chosen integer
+         * @return this builder
+         */
+        public Builder validator(BiPredicate<GameActionView, Integer> validator) {
+            this.extraValidator = Objects.requireNonNull(validator, "validator is null");
+            return this;
+        }
+
+        /**
+         * Builds the immutable {@link NumberRangeArgument}.
+         *
+         * @return configured argument instance
+         */
+        public NumberRangeArgument build() {
+            return new NumberRangeArgument(this);
+        }
+    }
+}

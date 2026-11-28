@@ -65,11 +65,72 @@ export interface ClientEntity {
   usableGameActions?: ClientChooseAction[] | null;
 }
 
+export type OptionDomain = 'CLAN' | 'DISCIPLINE' | 'SECT' | 'CARD_TYPE' | 'CUSTOM';
+
+export interface OptionItem {
+  value: string;
+  label: string;
+}
+
+export interface NumberRangeSpec {
+  kind: 'NUMBER_RANGE';
+  min: number;
+  max: number;
+  step: number;
+  unit?: string | null;
+}
+
+export interface EntityChoiceSpec {
+  kind: 'ENTITY_CHOICE';
+  entityTypes: EntityType[];
+  regions?: Region[] | null;
+  candidateIds: string[];
+  minSelections: number;
+  maxSelections: number;
+}
+
+export interface AllocationSpec {
+  kind: 'ALLOCATION';
+  targetEntityTypes: EntityType[];
+  candidateIds: string[];
+  minTotal: number;
+  maxTotal: number;
+  minTargets: number;
+  maxTargets?: number | null;
+  minPerTarget: number;
+  maxPerTarget?: number | null;
+  perTargetMax?: Record<string, number> | null;
+  unit?: string | null;
+}
+
+export interface OptionChoiceSpec {
+  kind: 'OPTION_CHOICE';
+  domain: OptionDomain;
+  options: OptionItem[];
+  minSelections: number;
+  maxSelections: number;
+}
+
+export type ArgumentPromptSpec =
+  | NumberRangeSpec
+  | EntityChoiceSpec
+  | AllocationSpec
+  | OptionChoiceSpec;
+
+export type ArgumentValue =
+  | { kind: 'NUMBER'; value: number }
+  | { kind: 'ENTITIES'; entityIds: string[] }
+  | { kind: 'ALLOCATION'; allocations: Record<string, number> }
+  | { kind: 'OPTIONS'; values: string[] };
+
 export interface ClientArgumentPrompt {
   gameActionId: string;
   gameActionDefinitionId: string;
+  actionName?: string | null;
+  sourceCardId?: string | null;
   argumentName: string;
   remainingArgumentNames: string[];
+  spec?: ArgumentPromptSpec | null;
 }
 
 export interface ClientActionPrompt {
@@ -174,7 +235,8 @@ export interface ProvideGameActionArgumentCommand {
   playerId: string;
   gameActionId?: string | null;
   argumentName: string;
-  value: string;
+  value?: string;
+  argumentValue?: ArgumentValue;
   correlationId?: string;
 }
 

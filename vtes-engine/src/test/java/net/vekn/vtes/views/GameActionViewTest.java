@@ -219,7 +219,7 @@ class GameActionViewTest {
                                 Attributes.TARGET_MINION, minionP2.id().toString()))
                                 .isInstanceOf(EngineInvalidArgumentException.class);
 
-                assertThatThrownBy(() -> actionView.handleArgument(Attributes.TARGET_PLAYER, null))
+                assertThatThrownBy(() -> actionView.handleArgument(Attributes.TARGET_PLAYER, (String) null))
                                 .isInstanceOf(EngineInvalidArgumentException.class);
                 assertThatThrownBy(() -> actionView.handleArgument(null, player2.id().toString()))
                                 .isInstanceOf(EngineInvalidArgumentException.class);

@@ -756,7 +756,6 @@ class GameEventHandlerTest {
                 .subjectId(vampireEntity.id())
                 .build();
         GameActionView actionView = gameView.newGameAction(chooseMsg);
-        actionView.handleArgument(Attributes.TARGET_PLAYER, player1.preyId().toString());
 
         assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
         assertThat(gameView.priorityPlayerId()).contains(player2.id());
@@ -1207,7 +1206,6 @@ class GameEventHandlerTest {
         GameActionView governAction = gv2.newGameAction(ChooseGameAction.builder()
                 .gameId(selfOustGameId).playerId(a2.id()).actionId("100845")
                 .providerId(governE.id()).subjectId(actorE.id()).build());
-        governAction.handleArgument(Attributes.TARGET_PLAYER, b2.id().toString());
         assertThat(gv2.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
         gv2.newGameAction(ChooseGameAction.builder()
                 .gameId(selfOustGameId).playerId(b2.id()).actionId("100545")

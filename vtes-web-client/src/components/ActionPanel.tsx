@@ -1,10 +1,9 @@
-import { useState, type FormEvent } from 'react';
-
 import { useAppDispatch, useAppSelector } from '../store';
 import { selectCardById } from '../store/cardsSlice';
 import { clearError } from '../store/gameSlice';
 import { sendGameMessage } from '../store/wsMiddleware';
 import type { ClientChooseAction } from '../types/protocol';
+import { ArgumentPromptForm } from './ArgumentPromptForm';
 
 export function ActionPanel() {
   const dispatch = useAppDispatch();
@@ -21,8 +20,6 @@ export function ActionPanel() {
   const krcgCard = useAppSelector((state) =>
     selectCardById(state, selectedEntity?.cardId),
   );
-
-  const [argumentInput, setArgumentInput] = useState('');
 
   const viewer = viewerPlayerId ? playersById[viewerPlayerId] ?? null : null;
   const gameId = game?.id ?? null;
@@ -41,24 +38,6 @@ export function ActionPanel() {
         providerId: choice.providerId ?? null,
       }),
     );
-  };
-
-  const handleArgumentSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!gameId || !viewerPlayerId || !prompts?.argumentPrompt || !argumentInput.trim()) {
-      return;
-    }
-    dispatch(
-      sendGameMessage({
-        type: 'PROVIDE_GAME_ACTION_ARGUMENT',
-        gameId,
-        playerId: viewerPlayerId,
-        gameActionId: prompts.argumentPrompt.gameActionId,
-        argumentName: prompts.argumentPrompt.argumentName,
-        value: argumentInput.trim(),
-      }),
-    );
-    setArgumentInput('');
   };
 
   return (
@@ -132,35 +111,12 @@ export function ActionPanel() {
           </div>
         )}
 
-        {prompts?.argumentPrompt && (
-          <form className="prompt-card" onSubmit={handleArgumentSubmit}>
-            <div className="prompt-title">
-              Argument: {prompts.argumentPrompt.argumentName} (
-              {prompts.argumentPrompt.gameActionDefinitionId})
-            </div>
-            <div className="prompt-row">
-              <input
-                type="text"
-                value={argumentInput}
-                onChange={(e) => setArgumentInput(e.target.value)}
-                placeholder={
-                  selectedEntity
-                    ? `Value (selected ${selectedEntity.id})`
-                    : 'Enter argument value / entity UUID'
-                }
-              />
-              {selectedEntity && (
-                <button
-                  type="button"
-                  className="secondary-btn"
-                  onClick={() => setArgumentInput(selectedEntity.id)}
-                >
-                  Use Selected
-                </button>
-              )}
-              <button type="submit">Submit</button>
-            </div>
-          </form>
+        {prompts?.argumentPrompt && gameId && viewerPlayerId && (
+          <ArgumentPromptForm
+            gameId={gameId}
+            playerId={viewerPlayerId}
+            prompt={prompts.argumentPrompt}
+          />
         )}
 
         {prompts?.actionPrompt && gameId && viewerPlayerId && (

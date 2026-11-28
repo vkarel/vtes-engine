@@ -99,6 +99,10 @@ public interface Attributes {
     String ACTION_STATE = "actionState";
     /** Attribute key for the current argument index being gathered. */
     String CURRENT_ARGUMENT_INDEX = "currentArgumentIndex";
+    /** Attribute key storing JSON-serialized {@code ArgumentPromptSpec} for the active prompt. */
+    String ARGUMENT_PROMPT_SPEC = "argumentPromptSpec";
+    /** Attribute key storing the entity UUID of the player prompted for the current argument. */
+    String ARGUMENT_PROMPT_PLAYER = "argumentPromptPlayer";
     /** Attribute key for the stealth modifier value. */
     String STEALTH = "stealth";
     /** Attribute key for the intercept modifier value. */

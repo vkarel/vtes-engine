@@ -16,6 +16,7 @@ import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.Events;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.ActionView;
@@ -25,6 +26,7 @@ import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class StandardCardsReactionsTest {
 
@@ -146,16 +148,12 @@ class StandardCardsReactionsTest {
                 .actionId(StandardGameActions.BLEED)
                 .subjectId(actor.id())
                 .build());
-        t.game().input().receive(actorExt, net.vekn.vtes.messages.ProvideGameActionArgument.builder()
-                .gameId(t.game().id())
-                .playerId(actor.controllerId())
-                .argumentName(Attributes.TARGET_PLAYER)
-                .value(targetPlayerId.toString())
-                .build());
         drainUntilCancelWindow(t.game());
         passAllCancelPriority(t.game());
         drainQueue(t.game());
-        return t.game().view().currentAction().orElseThrow();
+        ActionView action = t.game().view().currentAction().orElseThrow();
+        assertThat(action.targetPlayerId()).contains(targetPlayerId);
+        return action;
     }
 
     private ActionView startHunt(Table t, View actor, UUID actorExt) {
@@ -511,7 +509,8 @@ class StandardCardsReactionsTest {
         t.game().input().receive(t.bobExt(), net.vekn.vtes.messages.ProvideGameActionArgument.builder()
                 .gameId(t.game().id()).playerId(t.bob().id())
                 .argumentName(Attributes.TARGET_PLAYER).value(t.alice().id().toString()).build());
-        drainQueue(t.game());
+        assertThatThrownBy(() -> drainQueue(t.game()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
         assertThat(bleed1.targetPlayerId()).contains(t.bob().id());
 
         t.game().input().receive(t.bobExt(), net.vekn.vtes.messages.ProvideGameActionArgument.builder()

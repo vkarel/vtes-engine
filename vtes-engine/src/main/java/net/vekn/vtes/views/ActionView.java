@@ -165,6 +165,16 @@ public class ActionView extends View {
                 });
             }
         }
+        if (actionDef.actionKind() == ActionKind.BLEED && !copiedArgs.contains(Attributes.TARGET_PLAYER)) {
+            findPlayerView(game, actingPlayerId)
+                    .flatMap(actor -> actor.optionalId(Attributes.PREY))
+                    .flatMap(preyId -> findPlayerView(game, preyId))
+                    .filter(prey -> !prey.isOusted() && !prey.id().equals(actingPlayerId))
+                    .ifPresent(prey -> {
+                        copiedArgs.add(Attributes.TARGET_PLAYER);
+                        builder.argument(Attributes.TARGET_PLAYER, prey.id().toString());
+                    });
+        }
 
         if (actionDef.locksActingMinion()) {
             actingMinion.set(Attributes.LOCKED, true);

@@ -1,0 +1,456 @@
+package net.vekn.vtes.effects;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import net.vekn.vtes.utils.EntityUtils;
+import net.vekn.vtes.Environment;
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Cards;
+import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.client.ClientArgumentPrompt;
+import net.vekn.vtes.client.ClientGameUpdate;
+import net.vekn.vtes.client.ClientSerializationMode;
+import net.vekn.vtes.client.ClientStateSerializer;
+import net.vekn.vtes.enums.Clan;
+import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionState;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.ReferendumOutcome;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
+import net.vekn.vtes.messages.ArgumentValue;
+import net.vekn.vtes.messages.ChooseGameAction;
+import net.vekn.vtes.messages.GameMessage;
+import net.vekn.vtes.messages.ProvideGameActionArgument;
+import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.GameActionView;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.ReferendumView;
+import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.Views;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class TypedGameActionArgumentsTest {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    private static Environment createEnv() {
+        Cards cards = StandardCards.create();
+        return Environment.builder()
+                .cards(cards)
+                .views(Views.instance())
+                .gameActionDefinitions(StandardGameActions.create(cards))
+                .actionDefinitions(StandardGameActions.actionDefinitions(cards))
+                .actionEffectDefinitions(StandardGameActions.actionEffectDefinitions(cards))
+                .build();
+    }
+
+    private static void drain(Game game) {
+        while (game.handleEvent()) {
+            // drain
+        }
+    }
+
+    private static Entity minionEntity(String name, UUID ownerId, String cardId, Region region, int blood) {
+        return Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, ownerId)
+                .attribute(Attributes.CONTROLLER, ownerId)
+                .attribute(Attributes.CARD_ID, cardId)
+                .attribute(Attributes.REGION, region)
+                .attribute(Attributes.BLOOD, blood)
+                .build();
+    }
+
+    @Test
+    void shouldRoundTripPolymorphicPromptSpecsAndProvideArgumentValues() throws Exception {
+        UUID e1 = UUID.randomUUID();
+        UUID e2 = UUID.randomUUID();
+        List<ArgumentPromptSpec> specs = List.of(
+                new ArgumentPromptSpec.NumberRangeSpec(1, 4, 1, "transfers"),
+                new ArgumentPromptSpec.EntityChoiceSpec(
+                        List.of(EntityType.MINION, EntityType.CARD),
+                        List.of(Region.READY),
+                        List.of(e1, e2),
+                        1,
+                        1),
+                new ArgumentPromptSpec.AllocationSpec(
+                        List.of(EntityType.PLAYER),
+                        List.of(e1, e2),
+                        4,
+                        4,
+                        2,
+                        null,
+                        1,
+                        3,
+                        Map.of(e1, 3, e2, 2),
+                        "pool"),
+                new ArgumentPromptSpec.OptionChoiceSpec(
+                        ArgumentPromptSpec.OptionDomain.CLAN,
+                        List.of(new ArgumentPromptSpec.OptionItem("TOREADOR", "Toreador")),
+                        1,
+                        1));
+
+        for (ArgumentPromptSpec spec : specs) {
+            String json = MAPPER.writeValueAsString(spec);
+            assertThat(MAPPER.readValue(json, ArgumentPromptSpec.class)).isEqualTo(spec);
+        }
+
+        UUID gameId = UUID.randomUUID();
+        UUID playerId = UUID.randomUUID();
+        UUID actionId = UUID.randomUUID();
+
+        List<ArgumentValue> values = List.of(
+                new ArgumentValue.NumberValue(3),
+                new ArgumentValue.EntitiesValue(List.of(e1)),
+                new ArgumentValue.AllocationValue(Map.of(e1, 2, e2, 2)),
+                new ArgumentValue.OptionsValue(List.of("TOREADOR")));
+
+        for (ArgumentValue val : values) {
+            ProvideGameActionArgument msg = ProvideGameActionArgument.builder()
+                    .gameId(gameId)
+                    .playerId(playerId)
+                    .gameActionId(actionId)
+                    .argumentName("arg")
+                    .argumentValue(val)
+                    .build();
+            String json = MAPPER.writeValueAsString(msg);
+            GameMessage parsed = MAPPER.readValue(json, GameMessage.class);
+            assertThat(parsed).isInstanceOf(ProvideGameActionArgument.class);
+            ProvideGameActionArgument restored = (ProvideGameActionArgument) parsed;
+            assertThat(restored.argumentValue()).isEqualTo(val);
+            assertThat(restored.value()).isEqualTo(val.toCanonicalString());
+        }
+    }
+
+    @Test
+    void shouldEvaluateSerializeSurviveSnapshotAndValidateInfluenceToNumberRange() {
+        Environment env = createEnv();
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+
+        Entity gameEntity = EntityUtils.createTestGame();
+        Entity alice = EntityUtils.player("Alice", gameEntity.id(), aliceExt);
+        alice.set(Attributes.TRANSFERS, "4");
+        alice.set(Attributes.POOL, "30");
+        Entity bob = EntityUtils.player("Bob", gameEntity.id(), bobExt);
+        alice.set(Attributes.PREY, bob.id().toString());
+        bob.set(Attributes.PREY, alice.id().toString());
+        gameEntity.set(Attributes.ACTIVE_PLAYER, alice.id().toString());
+        gameEntity.set(Attributes.PHASE, Phase.INFLUENCE.name());
+
+        Entity cryptCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, alice.id())
+                .attribute(Attributes.CONTROLLER, alice.id())
+                .attribute(Attributes.CARD_ID, "200016")
+                .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.BLOOD, 0)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameEntity.id())
+                .entity(gameEntity)
+                .entity(alice)
+                .entity(bob)
+                .entity(cryptCard)
+                .build();
+        game.reconcile();
+
+        game.input().receive(aliceExt, ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(alice.id())
+                .actionId(StandardGameActions.INFLUENCE_TO)
+                .subjectId(cryptCard.id())
+                .build());
+        drain(game);
+
+        // Snapshot reconstitution preserves evaluated NumberRangeSpec
+        Game reloaded = new Game.Builder()
+                .environment(env)
+                .id(game.id())
+                .fromJson(game.toJson())
+                .build();
+        reloaded.reconcile();
+
+        ClientStateSerializer serializer = ClientStateSerializer.builder().build();
+        ClientGameUpdate update = serializer.project(
+                reloaded, reloaded.getView(alice.id(), PlayerView.class), ClientSerializationMode.ALL);
+        ClientArgumentPrompt prompt = update.prompts().argumentPrompt();
+        assertThat(prompt).isNotNull();
+        assertThat(prompt.argumentName()).isEqualTo(Attributes.AMOUNT);
+        assertThat(prompt.spec()).isEqualTo(new ArgumentPromptSpec.NumberRangeSpec(1, 4, 1, "transfers"));
+
+        // Out-of-range typed value throws EngineInvalidArgumentException and preserves prompt
+        assertThatThrownBy(() -> {
+            reloaded.input().receive(aliceExt, ProvideGameActionArgument.builder()
+                    .gameId(reloaded.id())
+                    .playerId(alice.id())
+                    .gameActionId(prompt.gameActionId())
+                    .argumentName(Attributes.AMOUNT)
+                    .argumentValue(new ArgumentValue.NumberValue(9))
+                    .build());
+            drain(reloaded);
+        }).isInstanceOf(EngineInvalidArgumentException.class);
+        assertThat(reloaded.view().currentGameAction().orElseThrow().argumentPromptSpec()).isPresent();
+
+        // Valid NumberValue succeeds
+        reloaded.input().receive(aliceExt, ProvideGameActionArgument.builder()
+                .gameId(reloaded.id())
+                .playerId(alice.id())
+                .gameActionId(prompt.gameActionId())
+                .argumentName(Attributes.AMOUNT)
+                .argumentValue(new ArgumentValue.NumberValue(3))
+                .build());
+        drain(reloaded);
+
+        View reloadedCard = reloaded.getView(cryptCard.id());
+        assertThat(reloadedCard.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
+        assertThat(reloaded.getView(alice.id(), PlayerView.class).transfers()).isEqualTo(1);
+    }
+
+    @Test
+    void shouldEvaluateCollapsedEntityChoiceForPlayersAndPermanents() {
+        Environment env = createEnv();
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+
+        Entity gameEntity = EntityUtils.createTestGame();
+        Entity alice = EntityUtils.player("Alice", gameEntity.id(), aliceExt);
+        Entity bob = EntityUtils.player("Bob", gameEntity.id(), bobExt);
+        alice.set(Attributes.PREY, bob.id().toString());
+        bob.set(Attributes.PREY, alice.id().toString());
+        gameEntity.set(Attributes.ACTIVE_PLAYER, alice.id().toString());
+        gameEntity.set(Attributes.PHASE, Phase.MINION.name());
+
+        Entity aliceVampire = minionEntity("AliceVamp", alice.id(), "200122", Region.READY, 4);
+        Entity torporVamp = minionEntity("TorporVamp", alice.id(), "200022", Region.TORPOR, 0);
+        Entity kindredCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, alice.id())
+                .attribute(Attributes.CONTROLLER, alice.id())
+                .attribute(Attributes.CARD_ID, "101055")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameEntity.id())
+                .entity(gameEntity)
+                .entity(alice)
+                .entity(bob)
+                .entity(aliceVampire)
+                .entity(torporVamp)
+                .entity(kindredCard)
+                .build();
+        game.reconcile();
+
+        // Standard BLEED auto-targets prey without prompting for TARGET_PLAYER
+        game.input().receive(aliceExt, ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(alice.id())
+                .actionId(StandardGameActions.BLEED)
+                .subjectId(aliceVampire.id())
+                .build());
+        drain(game);
+        GameActionView bleedGa = game.view().currentGameAction().orElseThrow();
+        assertThat(bleedGa.argumentPromptSpec()).isEmpty();
+        bleedGa.cancel();
+        game.removeGameAction(bleedGa);
+
+        // Player selection exception (Kindred Spirits 101055)
+        game.input().receive(aliceExt, ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(alice.id())
+                .actionId("101055")
+                .providerId(kindredCard.id())
+                .subjectId(aliceVampire.id())
+                .build());
+        drain(game);
+
+        GameActionView kindredGa = game.view().currentGameAction().orElseThrow();
+        assertThat(kindredGa.argumentPromptSpec()).contains(new ArgumentPromptSpec.EntityChoiceSpec(
+                List.of(EntityType.PLAYER), null, List.of(bob.id()), 1, 1));
+        kindredGa.cancel();
+        game.removeGameAction(kindredGa);
+
+        // Minion/permanent selection (RESCUE from TORPOR)
+        game.input().receive(aliceExt, ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(alice.id())
+                .actionId(StandardGameActions.RESCUE)
+                .subjectId(aliceVampire.id())
+                .build());
+        drain(game);
+
+        ClientArgumentPrompt rescuePrompt = ClientStateSerializer.builder().build()
+                .project(game, game.getView(alice.id(), PlayerView.class), ClientSerializationMode.ALL)
+                .prompts()
+                .argumentPrompt();
+        assertThat(rescuePrompt.spec()).isEqualTo(new ArgumentPromptSpec.EntityChoiceSpec(
+                List.of(EntityType.MINION),
+                List.of(Region.TORPOR),
+                List.of(torporVamp.id()),
+                1,
+                1));
+
+        // Reject entity outside candidateIds
+        assertThatThrownBy(() -> {
+            game.input().receive(aliceExt, ProvideGameActionArgument.builder()
+                    .gameId(game.id())
+                    .playerId(alice.id())
+                    .gameActionId(rescuePrompt.gameActionId())
+                    .argumentName(Attributes.TARGET_MINION)
+                    .argumentValue(new ArgumentValue.EntitiesValue(List.of(aliceVampire.id())))
+                    .build());
+            drain(game);
+        }).isInstanceOf(EngineInvalidArgumentException.class);
+    }
+
+    @Test
+    void shouldEvaluateKineResourcesAndTwoStepParityShiftAllocationsAndClanOption() {
+        Environment env = createEnv();
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+        UUID carolExt = UUID.randomUUID();
+
+        Entity gameEntity = EntityUtils.createTestGame();
+        Entity alice = EntityUtils.player("Alice", gameEntity.id(), aliceExt);
+        alice.set(Attributes.POOL, "10");
+        Entity bob = EntityUtils.player("Bob", gameEntity.id(), bobExt);
+        bob.set(Attributes.POOL, "20");
+        Entity carol = EntityUtils.player("Carol", gameEntity.id(), carolExt);
+        carol.set(Attributes.POOL, "15");
+        alice.set(Attributes.PREY, bob.id().toString());
+        bob.set(Attributes.PREY, carol.id().toString());
+        carol.set(Attributes.PREY, alice.id().toString());
+        gameEntity.set(Attributes.ACTIVE_PLAYER, alice.id().toString());
+        gameEntity.set(Attributes.PHASE, Phase.MINION.name());
+
+        Entity actingVamp = minionEntity("PrinceVamp", alice.id(), "200107", Region.READY, 4);
+        Entity krcCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, alice.id())
+                .attribute(Attributes.CONTROLLER, alice.id())
+                .attribute(Attributes.CARD_ID, "101056")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        Entity parityCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, alice.id())
+                .attribute(Attributes.CONTROLLER, alice.id())
+                .attribute(Attributes.CARD_ID, "101353")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 1)
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameEntity.id())
+                .entity(gameEntity)
+                .entity(alice)
+                .entity(bob)
+                .entity(carol)
+                .entity(actingVamp)
+                .entity(krcCard)
+                .entity(parityCard)
+                .build();
+        game.reconcile();
+
+        // Kine Resources Contested terms prompt
+        GameActionView krcTerms = GameActionView.builder(game)
+                .ownerId(alice.id())
+                .controllerId(alice.id())
+                .gameActionId("101056:terms")
+                .build();
+        ArgumentPromptSpec.AllocationSpec krcSpec = (ArgumentPromptSpec.AllocationSpec)
+                krcTerms.argumentPromptSpec().orElseThrow();
+        assertThat(krcSpec.targetEntityTypes()).containsExactly(EntityType.PLAYER);
+        assertThat(krcSpec.candidateIds()).containsExactlyInAnyOrder(alice.id(), bob.id(), carol.id());
+        assertThat(krcSpec.minTotal()).isEqualTo(4);
+        assertThat(krcSpec.maxTotal()).isEqualTo(4);
+        assertThat(krcSpec.minTargets()).isEqualTo(2);
+        assertThat(krcSpec.maxTargets()).isNull();
+        assertThat(krcSpec.minPerTarget()).isEqualTo(1);
+        assertThat(krcSpec.maxPerTarget()).isNull();
+        assertThat(krcSpec.perTargetMax()).isNull();
+        assertThat(krcSpec.unit()).isEqualTo("pool");
+        assertThat(krcTerms.handleArgument(
+                Attributes.ALLOCATIONS,
+                new ArgumentValue.AllocationValue(Map.of(bob.id(), 4)))).isFalse();
+        assertThat(krcTerms.handleArgument(
+                Attributes.ALLOCATIONS,
+                new ArgumentValue.AllocationValue(Map.of(bob.id(), 2, carol.id(), 2)))).isTrue();
+        krcTerms.cancel();
+        game.removeGameAction(krcTerms);
+
+        // Two-step Parity Shift terms: step 1 targetPlayer -> step 2 AllocationSpec excludes chosen targetPlayer
+        GameActionView parityTerms = GameActionView.builder(game)
+                .ownerId(alice.id())
+                .controllerId(alice.id())
+                .gameActionId("101353:terms")
+                .build();
+        ArgumentPromptSpec.EntityChoiceSpec step1 = (ArgumentPromptSpec.EntityChoiceSpec)
+                parityTerms.argumentPromptSpec().orElseThrow();
+        assertThat(step1.entityTypes()).containsExactly(EntityType.PLAYER);
+        assertThat(step1.regions()).isNull();
+        assertThat(step1.candidateIds()).containsExactlyInAnyOrder(bob.id(), carol.id());
+        assertThat(step1.minSelections()).isEqualTo(1);
+        assertThat(step1.maxSelections()).isEqualTo(1);
+
+        assertThat(parityTerms.handleArgument(
+                Attributes.TARGET_PLAYER,
+                new ArgumentValue.EntitiesValue(List.of(bob.id())))).isTrue();
+
+        assertThat(parityTerms.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
+        ArgumentPromptSpec.AllocationSpec step2 = (ArgumentPromptSpec.AllocationSpec)
+                parityTerms.argumentPromptSpec().orElseThrow();
+        assertThat(step2.targetEntityTypes()).containsExactly(EntityType.PLAYER);
+        assertThat(step2.candidateIds()).containsExactlyInAnyOrder(alice.id(), carol.id());
+        assertThat(step2.minTotal()).isEqualTo(3);
+        assertThat(step2.maxTotal()).isEqualTo(3);
+        assertThat(step2.minTargets()).isEqualTo(1);
+        assertThat(step2.maxTargets()).isNull();
+        assertThat(step2.minPerTarget()).isEqualTo(1);
+        assertThat(step2.maxPerTarget()).isNull();
+        assertThat(step2.perTargetMax()).isNull();
+        assertThat(step2.unit()).isEqualTo("pool");
+        assertThat(parityTerms.handleArgument(
+                Attributes.ALLOCATIONS,
+                new ArgumentValue.AllocationValue(Map.of(alice.id(), 2, carol.id(), 1)))).isTrue();
+        parityTerms.cancel();
+        game.removeGameAction(parityTerms);
+
+        // OptionChoiceArgument.clan
+        GameActionArgument clanArg = StandardGameActions.clanArgument(Attributes.CLAN);
+        GameActionView clanAction = GameActionView.builder(game)
+                .ownerId(alice.id())
+                .controllerId(alice.id())
+                .gameActionId(StandardGameActions.INFLUENCE_OUT)
+                .build();
+        clanAction.setState(GameActionState.GATHERING_ARGUMENTS);
+        clanArg.evaluate(clanAction);
+
+        ArgumentPromptSpec.OptionChoiceSpec clanSpec = (ArgumentPromptSpec.OptionChoiceSpec)
+                clanAction.argumentPromptSpec().orElseThrow();
+        assertThat(clanSpec.domain()).isEqualTo(ArgumentPromptSpec.OptionDomain.CLAN);
+        assertThat(clanSpec.options()).hasSize(Clan.values().length);
+        assertThat(clanArg.validate(clanAction, new ArgumentValue.OptionsValue(List.of("TOREADOR")))).isTrue();
+        assertThat(clanArg.isValid(clanAction, "Brujah")).isTrue();
+        assertThat(clanArg.validate(clanAction, new ArgumentValue.OptionsValue(List.of("NOT_A_CLAN")))).isFalse();
+    }
+}

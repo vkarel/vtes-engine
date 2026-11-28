@@ -141,7 +141,8 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
                     .orElseThrow(() -> context.noSuchElement("No active game action found").build());
         }
 
-        game.queue().push(Events.gameActionArgument(actionId, message.argumentName(), message.value()));
+        game.queue().push(Events.gameActionArgument(
+                actionId, message.argumentName(), message.value(), message.argumentValue()));
         context.fine("Queued argument for action " + actionId);
         context.leave();
     }

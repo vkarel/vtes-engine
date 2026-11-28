@@ -249,7 +249,8 @@ class StandardCardsCombatIntegrationTest {
                 .argumentName(Attributes.TARGET_MINION)
                 .value(aliceAlly.id().toString())
                 .build());
-        drainEvents(f.game());
+        assertThatThrownBy(() -> drainEvents(f.game()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
         assertThat(f.game().view().currentGameAction()).isPresent().get()
                 .satisfies(ga -> {
                     assertThat(ga.state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
@@ -831,13 +832,6 @@ class StandardCardsCombatIntegrationTest {
                 .playerId(f.alice().id())
                 .actionId(StandardGameActions.BLEED)
                 .subjectId(aliceActor.id())
-                .build());
-        drainEvents(f.game());
-        f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
-                .gameId(f.game().id())
-                .playerId(f.alice().id())
-                .argumentName(Attributes.TARGET_PLAYER)
-                .value(f.bob().id().toString())
                 .build());
         drainEvents(f.game());
         passAllCancelPriority(f.game());

@@ -1,6 +1,7 @@
 package net.vekn.vtes.backend;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
+import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.client.ClientAction;
 import net.vekn.vtes.client.ClientActionEffect;
 import net.vekn.vtes.client.ClientActionPrompt;
@@ -28,6 +29,7 @@ import net.vekn.vtes.client.ClientReferendumPrompt;
 import net.vekn.vtes.client.ClientStrikeOption;
 import net.vekn.vtes.client.ClientValue;
 import net.vekn.vtes.client.ClientVoteSource;
+import net.vekn.vtes.messages.ArgumentValue;
 import net.vekn.vtes.messages.CastBallot;
 import net.vekn.vtes.messages.CastVotes;
 import net.vekn.vtes.messages.CeaseBlock;
@@ -98,6 +100,11 @@ import net.vekn.vtes.protocol.SubscribeGameRequest;
         OutboundGameMessage.class,
         ChooseGameAction.class,
         ProvideGameActionArgument.class,
+        ArgumentValue.class,
+        ArgumentValue.NumberValue.class,
+        ArgumentValue.EntitiesValue.class,
+        ArgumentValue.AllocationValue.class,
+        ArgumentValue.OptionsValue.class,
         DeclareBlock.class,
         CeaseBlock.class,
         DeclineBlocks.class,
@@ -132,6 +139,13 @@ import net.vekn.vtes.protocol.SubscribeGameRequest;
         ClientPrompts.class,
         ClientChooseAction.class,
         ClientArgumentPrompt.class,
+        ArgumentPromptSpec.class,
+        ArgumentPromptSpec.NumberRangeSpec.class,
+        ArgumentPromptSpec.EntityChoiceSpec.class,
+        ArgumentPromptSpec.AllocationSpec.class,
+        ArgumentPromptSpec.OptionChoiceSpec.class,
+        ArgumentPromptSpec.OptionDomain.class,
+        ArgumentPromptSpec.OptionItem.class,
         ClientActionPrompt.class,
         ClientReferendumPrompt.class,
         ClientCombatPrompt.class,

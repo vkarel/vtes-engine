@@ -913,12 +913,15 @@ public final class ClientStateSerializer {
 
         ClientArgumentPrompt argumentPrompt = currentGameAction
                 .filter(ga -> ga.state() == GameActionState.GATHERING_ARGUMENTS)
-                .filter(ga -> viewerId.equals(ga.controllerId()))
+                .filter(ga -> viewerId.equals(ga.argumentPromptPlayerId()))
                 .flatMap(ga -> ga.currentArgumentName().map(argName -> new ClientArgumentPrompt(
                         ga.id(),
                         ga.definition().id(),
+                        ga.definition().name(),
+                        resolveGameActionCardId(ga),
                         argName,
-                        ga.remainingArgumentNames())))
+                        ga.remainingArgumentNames(),
+                        ga.argumentPromptSpec().orElse(null))))
                 .orElse(null);
 
         boolean blockedByStackOrCancel = game.view().currentWindow() == GameWindow.CANCEL_WINDOW
@@ -949,6 +952,13 @@ public final class ClientStateSerializer {
             return ClientPrompts.empty();
         }
         return new ClientPrompts(argumentPrompt, actionPrompt, referendumPrompt, combatPrompt);
+    }
+
+    private static String resolveGameActionCardId(GameActionView ga) {
+        return ga.definition().cardId()
+                .or(() -> ga.provider().flatMap(v -> v.optionalString(Attributes.CARD_ID)))
+                .or(() -> ga.subject().flatMap(v -> v.optionalString(Attributes.CARD_ID)))
+                .orElse(null);
     }
 
     private static ClientActionPrompt buildActionPrompt(

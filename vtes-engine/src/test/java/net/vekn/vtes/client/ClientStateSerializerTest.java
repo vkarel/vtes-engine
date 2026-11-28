@@ -487,7 +487,7 @@ class ClientStateSerializerTest {
         assertThat(governAction.providerId()).isEqualTo(govern.id());
         assertThat(governAction.subjectId()).isEqualTo(madison.id());
 
-        // Initiate Govern via reconstructed ChooseGameAction and supply prey argument
+        // Initiate Govern (prey-only bleed) via reconstructed ChooseGameAction -> opens CANCEL_WINDOW immediately
         t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
                 .gameId(minionSnapshot.game().id())
                 .playerId(t.alice().id())
@@ -495,9 +495,6 @@ class ClientStateSerializerTest {
                 .subjectId(governAction.subjectId())
                 .providerId(governAction.providerId())
                 .build());
-        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .argumentName(Attributes.TARGET_PLAYER).value(t.bob().id().toString()).build());
         passAllCancelPriority(t.game());
         assertThat(t.game().view().currentAction()).isPresent();
         assertThat(bleedAction.actionId()).isEqualTo(StandardGameActions.BLEED);

@@ -44,8 +44,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ActionMultiPlayerBlockingTest {
 
-    private static final String ALLY_BLEED_ID = "test_ally_bleed";
-
     private record FourPlayerTable(
             Game game,
             Environment env,
@@ -79,24 +77,8 @@ class ActionMultiPlayerBlockingTest {
 
     private FourPlayerTable createFourPlayerTable() {
         Cards cards = StandardCards.create();
-        GameActionDefinitions standardDefs = StandardGameActions.create(cards);
-
-        ActionDefinition allyBleedOngoing = ActionDefinition.builder(ALLY_BLEED_ID)
-                .bleed()
-                .directed(true)
-                .resolveAction(StandardGameActions::resolveBleedAction)
-                .build();
-        GameActionDefinition allyBleedDef = GameActionDefinitionBuilder.create(ALLY_BLEED_ID)
-                .name("Ally Bleed")
-                .action(allyBleedOngoing)
-                .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedTargetValidator())
-                .assignable(CardRequirements.isAlly())
-                .usable(CardRequirements.allOf(CardRequirements.inPhase(Phase.MINION), CardRequirements.isReadyAndUnlocked()))
-                .build();
-
-        GameActionDefinitions defs = id -> ALLY_BLEED_ID.equals(id) ? allyBleedDef : standardDefs.byId(id);
-        ActionDefinitions stdActionDefs = StandardGameActions.actionDefinitions(cards);
-        ActionDefinitions actionDefs = id -> ALLY_BLEED_ID.equals(id) ? allyBleedOngoing : stdActionDefs.byId(id);
+        GameActionDefinitions defs = StandardGameActions.create(cards);
+        ActionDefinitions actionDefs = StandardGameActions.actionDefinitions(cards);
         ActionEffectDefinitions stdEffectDefs = StandardGameActions.actionEffectDefinitions(cards);
 
         Environment env = Environment.builder()
@@ -248,17 +230,16 @@ class ActionMultiPlayerBlockingTest {
         throw new AssertionError("Did not reach impulse holder " + desiredPlayerId);
     }
 
-    private static ActionView startBleed(FourPlayerTable t, View actor, UUID targetPlayerId) {
+    private static ActionView startBleed(FourPlayerTable t, View actor, UUID expectedTargetPlayerId) {
         t.game().input().receive(t.aliceExtId(), ChooseGameAction.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .actionId(StandardGameActions.BLEED).subjectId(actor.id()).build());
-        t.game().input().receive(t.aliceExtId(), ProvideGameActionArgument.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .argumentName(Attributes.TARGET_PLAYER).value(targetPlayerId.toString()).build());
         drainUntilCancelWindow(t.game());
         passAllCancelPriority(t.game());
         drainQueue(t.game());
-        return t.game().view().currentAction().orElseThrow();
+        ActionView action = t.game().view().currentAction().orElseThrow();
+        assertThat(action.targetPlayerId()).contains(expectedTargetPlayerId);
+        return action;
     }
 
     @Test
@@ -628,9 +609,6 @@ class ActionMultiPlayerBlockingTest {
         t.game().input().receive(t.bobExtId(), ChooseGameAction.builder()
                 .gameId(t.game().id()).playerId(t.bob().id())
                 .actionId(StandardGameActions.BLEED).subjectId(bobAttacker.id()).build());
-        t.game().input().receive(t.bobExtId(), ProvideGameActionArgument.builder()
-                .gameId(t.game().id()).playerId(t.bob().id())
-                .argumentName(Attributes.TARGET_PLAYER).value(t.charles().id().toString()).build());
         drainUntilCancelWindow(t.game());
         passAllCancelPriority(t.game());
         drainQueue(t.game());
@@ -734,10 +712,7 @@ class ActionMultiPlayerBlockingTest {
         charlesAnneke.set(Attributes.LOCKED, true);
         t.game().input().receive(t.aliceExtId(), ChooseGameAction.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
-                .actionId(ALLY_BLEED_ID).subjectId(aliceAlly.id()).build());
-        t.game().input().receive(t.aliceExtId(), ProvideGameActionArgument.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .argumentName(Attributes.TARGET_PLAYER).value(t.bob().id().toString()).build());
+                .actionId(StandardGameActions.BLEED).subjectId(aliceAlly.id()).build());
         drainUntilCancelWindow(t.game());
         passAllCancelPriority(t.game());
         drainQueue(t.game());

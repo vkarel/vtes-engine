@@ -16,6 +16,7 @@ import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.events.Events;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.DeclareBlock;
 import net.vekn.vtes.messages.DeclareBlocked;
@@ -32,6 +33,7 @@ import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class StandardCardsMastersAndPermanentsTest {
 
@@ -266,7 +268,8 @@ class StandardCardsMastersAndPermanentsTest {
         t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .argumentName(Attributes.TARGET_MINION).value(aliceTorpor.id().toString()).build());
-        drainQueue(t.game());
+        assertThatThrownBy(() -> drainQueue(t.game()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
         assertThat(aliceTorpor.optionalBoolean(Attributes.LOCKED, false)).isFalse();
         t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
@@ -307,13 +310,17 @@ class StandardCardsMastersAndPermanentsTest {
         t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .argumentName(Attributes.TARGET_MINION).value(aliceRich.id().toString()).build());
+        drainQueue(t.game());
         t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .argumentName(Attributes.AMOUNT).value("0").build());
+        assertThatThrownBy(() -> drainQueue(t.game()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
         t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .argumentName(Attributes.AMOUNT).value("7").build());
-        drainQueue(t.game());
+        assertThatThrownBy(() -> drainQueue(t.game()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
         assertThat(aliceRich.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(6);
         t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
@@ -342,7 +349,8 @@ class StandardCardsMastersAndPermanentsTest {
         t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .argumentName(Attributes.TARGET_CARD).value(cap7Unc.id().toString()).build());
-        drainQueue(t.game());
+        assertThatThrownBy(() -> drainQueue(t.game()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
         assertThat(cap7Unc.optionalInteger(Attributes.BLOOD, 0)).isZero();
         t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
@@ -383,9 +391,6 @@ class StandardCardsMastersAndPermanentsTest {
         t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .actionId(StandardGameActions.BLEED).subjectId(madison.id()).build());
-        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .argumentName(Attributes.TARGET_PLAYER).value(t.bob().id().toString()).build());
         drainUntilCancelWindow(t.game());
         assertThat(t.defs().byId("100545").isUsable(t.game(), t.bob())).isFalse();
         passAllCancelPriority(t.game());
@@ -406,9 +411,6 @@ class StandardCardsMastersAndPermanentsTest {
         t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .actionId("101089_2").providerId(legalSup1.id()).subjectId(madison.id()).build());
-        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .argumentName(Attributes.TARGET_PLAYER).value(t.bob().id().toString()).build());
         drainUntilCancelWindow(t.game());
         assertThat(t.game().view().priorityPlayerId()).contains(t.bob().id());
         assertThat(t.defs().byId("100545").isUsable(t.game(), t.bob())).isTrue();
@@ -433,9 +435,6 @@ class StandardCardsMastersAndPermanentsTest {
         t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .actionId("101089_2").providerId(legalSup2.id()).subjectId(madison.id()).build());
-        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .argumentName(Attributes.TARGET_PLAYER).value(t.bob().id().toString()).build());
         drainUntilCancelWindow(t.game());
 
         t.game().input().receive(t.bobExt(), ChooseGameAction.builder()

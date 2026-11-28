@@ -309,7 +309,16 @@ public class GameEventHandler {
      */
     public void handleGameActionArgument(Game game, GameActionArgumentEvent event) {
         GameActionView actionView = game.getView(event.gameActionId(), GameActionView.class);
-        actionView.handleArgument(event.argumentName(), event.value());
+        boolean accepted = event.argumentValue() != null
+                ? actionView.handleArgument(event.argumentName(), event.argumentValue())
+                : actionView.handleArgument(event.argumentName(), event.value());
+        if (!accepted) {
+            throw TraceContext.of(actionView, "handleGameActionArgument")
+                    .argument("argumentName", event.argumentName())
+                    .argument("value", event.value())
+                    .invalidArgument("Invalid value for argument '${argumentName}': ${value}")
+                    .build();
+        }
     }
 
     /**

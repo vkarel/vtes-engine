@@ -155,19 +155,29 @@ class ClientContextAndPromptsProjectionTest {
         Table t = createTable();
         View actor = addMinion(t.game(), t.alice(), "201557", 5);
         View blocker = addMinion(t.game(), t.bob(), "201529", 6);
-        View govern = addHandCard(t.game(), t.alice(), "100845", 0);
+        Entity uncVamp = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, t.alice().id())
+                .attribute(Attributes.CONTROLLER, t.alice().id())
+                .attribute(Attributes.CARD_ID, "200010")
+                .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.BLOOD, 0)
+                .build();
+        t.game().registerEntity(uncVamp);
+        View publicTrust = addHandCard(t.game(), t.alice(), "101513", 0);
         View conditioning = addHandCard(t.game(), t.alice(), "100401", 1); // +1 stealth/bleed mod
         t.game().clearDirty();
 
         ClientStateSerializer serializer = ClientStateSerializer.create();
 
-        // 1. Alice initiates Govern the Unaligned (superior requires targetPlayer argument)
+        // 1. Alice initiates Public Trust superior (requires targetCard argument, auto-targets prey)
         t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
                 .gameId(t.game().id())
                 .playerId(t.alice().id())
-                .actionId("100845")
+                .actionId("101513_2")
                 .subjectId(actor.id())
-                .providerId(govern.id())
+                .providerId(publicTrust.id())
                 .build());
         drain(t.game());
 
@@ -182,17 +192,17 @@ class ClientContextAndPromptsProjectionTest {
         assertThat(specGather.game().activePlayerId()).isEqualTo(t.alice().id());
         assertThat(specGather.game().impulsePlayerId()).isEqualTo(t.alice().id());
         assertThat(aliceGather.gameAction()).isNotNull();
-        assertThat(aliceGather.gameAction().gameActionId()).isEqualTo("100845");
+        assertThat(aliceGather.gameAction().gameActionId()).isEqualTo("101513_2");
         assertThat(aliceGather.gameAction().state()).isEqualTo(GameActionState.GATHERING_ARGUMENTS);
-        assertThat(aliceGather.gameAction().currentArgumentName()).isEqualTo(Attributes.TARGET_PLAYER);
+        assertThat(aliceGather.gameAction().currentArgumentName()).isEqualTo(Attributes.TARGET_CARD);
         assertThat(aliceGather.prompts().argumentPrompt()).isNotNull();
-        assertThat(aliceGather.prompts().argumentPrompt().argumentName()).isEqualTo(Attributes.TARGET_PLAYER);
+        assertThat(aliceGather.prompts().argumentPrompt().argumentName()).isEqualTo(Attributes.TARGET_CARD);
         assertThat(bobGather.prompts().argumentPrompt()).isNull();
         assertThat(specGather.prompts()).isNull();
         // Card played from hand moved to AS_IS_PLAYED and is publicly visible
         assertThat(bobGather.entities())
                 .anySatisfy(e -> {
-                    assertThat(e.id()).isEqualTo(govern.id());
+                    assertThat(e.id()).isEqualTo(publicTrust.id());
                     assertThat(e.region()).isEqualTo(Region.AS_IS_PLAYED);
                 });
 
@@ -201,8 +211,8 @@ class ClientContextAndPromptsProjectionTest {
                 .gameId(t.game().id())
                 .playerId(t.alice().id())
                 .gameActionId(aliceGather.gameAction().id())
-                .argumentName(Attributes.TARGET_PLAYER)
-                .value(t.bob().id().toString())
+                .argumentName(Attributes.TARGET_CARD)
+                .value(uncVamp.id().toString())
                 .build());
         drain(t.game());
         ClientGameUpdate cancelWindow = serializer.project(t.game(), t.bob(), ClientSerializationMode.ALL);

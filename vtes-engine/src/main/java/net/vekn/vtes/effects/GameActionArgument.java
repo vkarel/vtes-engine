@@ -5,6 +5,7 @@ import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
+import net.vekn.vtes.messages.ArgumentValue;
 import net.vekn.vtes.views.GameActionView;
 
 /**
@@ -26,6 +27,18 @@ public interface GameActionArgument {
      * @param actionView the game action view being evaluated
      */
     default void evaluate(GameActionView actionView) {
+    }
+
+    /**
+     * Validates a typed {@link ArgumentValue} submitted by a client against this argument's
+     * evaluated prompt specification and rules.
+     *
+     * @param actionView the game action view gathering arguments
+     * @param value      the structured argument value
+     * @return {@code true} if the argument value is valid, {@code false} otherwise
+     */
+    default boolean validate(GameActionView actionView, ArgumentValue value) {
+        return value != null && validate(actionView, value.toCanonicalString());
     }
 
     /**

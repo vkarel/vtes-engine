@@ -4,6 +4,7 @@ import { Application, Assets, Container, Graphics, Sprite, Text, Texture } from 
 import { useAppDispatch, useAppSelector } from '../store';
 import { selectEntity } from '../store/gameSlice';
 import type { ClientEntity, KrcgCard } from '../types/protocol';
+import { extractPromptCandidateIds } from './argumentPromptUtils';
 import {
   groupTableByPlayer,
   isEntityLocked,
@@ -31,8 +32,14 @@ export function PixiTableCanvas() {
   const entitiesById = useAppSelector((state) => state.game.entitiesById);
   const viewerPlayerId = useAppSelector((state) => state.game.viewerPlayerId);
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
+  const argumentPrompt = useAppSelector((state) => state.game.prompts?.argumentPrompt);
   const connectionStatus = useAppSelector((state) => state.game.connectionStatus);
   const cardsById = useAppSelector((state) => state.cards.cardsById);
+
+  const candidateIds = useMemo(
+    () => extractPromptCandidateIds(argumentPrompt),
+    [argumentPrompt],
+  );
 
   const tableProjection = useMemo(
     () => groupTableByPlayer(playerOrder, playersById, entitiesById, viewerPlayerId),
@@ -78,7 +85,7 @@ export function PixiTableCanvas() {
     };
   }, []);
 
-  // Re-render PixiJS scene whenever game state, selection, or newly loaded KRCG textures update
+  // Re-render PixiJS scene whenever game state, selection, candidates, or KRCG textures update
   useEffect(() => {
     const app = appRef.current;
     if (!app || !appReady) {
@@ -124,6 +131,7 @@ export function PixiTableCanvas() {
 
       const locked = isEntityLocked(entity);
       const selected = selectedEntityId === entity.id;
+      const isCandidate = candidateIds.has(entity.id);
       const inTorpor = entity.region === 'TORPOR';
       const faceDown = !entity.cardId;
 
@@ -136,8 +144,14 @@ export function PixiTableCanvas() {
       bg.roundRect(0, 0, CARD_W, CARD_H, 6)
         .fill(faceDown ? 0x261d2e : inTorpor ? 0x351822 : 0x211a2c)
         .stroke({
-          width: selected ? 2.5 : 1.5,
-          color: selected ? 0xd4a84f : inTorpor ? 0xb83244 : 0x514366,
+          width: selected || isCandidate ? 2.5 : 1.5,
+          color: selected
+            ? 0xd4a84f
+            : isCandidate
+              ? 0x38d9a9
+              : inTorpor
+                ? 0xb83244
+                : 0x514366,
         });
       tile.addChild(bg);
 
@@ -232,6 +246,8 @@ export function PixiTableCanvas() {
       const seatW = width - 24;
       const isActive = game.activePlayerId === seat.player.id;
       const hasImpulse = game.impulsePlayerId === seat.player.id;
+      const isCandidatePlayer = candidateIds.has(seat.player.id);
+      const isSelectedPlayer = selectedEntityId === seat.player.id;
 
       const seatContainer = new Container();
       seatContainer.x = 12;
@@ -239,15 +255,31 @@ export function PixiTableCanvas() {
 
       const seatBox = new Graphics();
       seatBox.roundRect(0, 0, seatW, rowHeight, 8).fill(0x191322).stroke({
-        width: isActive || hasImpulse ? 2 : 1,
-        color: hasImpulse ? 0xc73e52 : isActive ? 0xd4a84f : 0x352a45,
+        width: isSelectedPlayer || isCandidatePlayer || isActive || hasImpulse ? 2 : 1,
+        color: isSelectedPlayer
+          ? 0xd4a84f
+          : isCandidatePlayer
+            ? 0x38d9a9
+            : hasImpulse
+              ? 0xc73e52
+              : isActive
+                ? 0xd4a84f
+                : 0x352a45,
       });
+      if (isCandidatePlayer) {
+        seatBox.eventMode = 'static';
+        seatBox.cursor = 'pointer';
+        seatBox.on('pointertap', () => {
+          dispatch(selectEntity(seat.player.id));
+        });
+      }
       seatContainer.addChild(seatBox);
 
       const pool = seat.player.attributes.pool ?? '0';
       const statusBadges = [
         isActive ? '[ACTIVE]' : '',
         hasImpulse ? '[IMPULSE]' : '',
+        isCandidatePlayer ? '[TARGET]' : '',
         seat.player.attributes.ousted === 'true' ? '[OUSTED]' : '',
       ]
         .filter(Boolean)
@@ -256,9 +288,15 @@ export function PixiTableCanvas() {
       const header = new Text({
         text: `${readPlayerName(seat.player)}  |  Pool: ${pool}  |  Hand: ${seat.player.handCount}  Lib: ${seat.player.libraryCount}  Crypt: ${seat.player.cryptCount}  Ash: ${seat.ashHeapCount}  ${statusBadges}`,
         style: {
-          fill: hasImpulse ? '#ff9aa8' : isActive ? '#f0c878' : '#dfd6ea',
+          fill: isCandidatePlayer
+            ? '#6ee7c2'
+            : hasImpulse
+              ? '#ff9aa8'
+              : isActive
+                ? '#f0c878'
+                : '#dfd6ea',
           fontSize: 13,
-          fontWeight: isActive || hasImpulse ? 'bold' : 'normal',
+          fontWeight: isCandidatePlayer || isActive || hasImpulse ? 'bold' : 'normal',
           fontFamily: 'system-ui, sans-serif',
         },
       });
@@ -316,6 +354,7 @@ export function PixiTableCanvas() {
     app.stage.addChild(dockContainer);
   }, [
     appReady,
+    candidateIds,
     cardsById,
     connectionStatus,
     dispatch,

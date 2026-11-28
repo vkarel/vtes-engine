@@ -379,22 +379,18 @@ class ActionEndToEndTest {
         }
     }
 
-    private void declareStandardBleed(TableFixture f, UUID targetPlayerId) {
+    private void declareStandardBleed(TableFixture f, UUID expectedTargetPlayerId) {
         f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
                 .gameId(f.game().id())
                 .playerId(f.alice().id())
                 .actionId(StandardGameActions.BLEED)
                 .subjectId(f.actor().id())
                 .build());
-        f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
-                .gameId(f.game().id())
-                .playerId(f.alice().id())
-                .argumentName(Attributes.TARGET_PLAYER)
-                .value(targetPlayerId.toString())
-                .build());
         drainQueueUntilCancelWindow(f.game());
         passAllCancelPriority(f.game());
         drainQueue(f.game());
+        assertThat(f.game().view().currentAction().orElseThrow().targetPlayerId())
+                .contains(expectedTargetPlayerId);
     }
 
     private static void passCurrentImpulsePlayer(
@@ -918,7 +914,8 @@ class ActionEndToEndTest {
         f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
                 .gameId(f.game().id()).playerId(f.alice().id())
                 .argumentName(Attributes.TARGET_MINION).value(f.bobBlocker1().id().toString()).build());
-        drainQueue(f.game());
+        assertThatThrownBy(() -> drainQueue(f.game()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
         assertThat(f.game().view().currentGameAction().orElseThrow().state())
                 .isEqualTo(net.vekn.vtes.enums.GameActionState.GATHERING_ARGUMENTS);
 
@@ -1086,9 +1083,6 @@ class ActionEndToEndTest {
         f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
                 .gameId(f.game().id()).playerId(f.alice().id())
                 .actionId(StandardGameActions.BLEED).subjectId(f.actor().id()).build());
-        f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
-                .gameId(f.game().id()).playerId(f.alice().id())
-                .argumentName(Attributes.TARGET_PLAYER).value(f.bob().id().toString()).build());
         drainQueueUntilCancelWindow(f.game());
         passAllCancelPriority(f.game());
         assertThat(f.game().queue().stream().noneMatch(CheckGameStateEvent.class::isInstance)).isTrue();

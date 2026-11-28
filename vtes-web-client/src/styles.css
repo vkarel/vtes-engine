@@ -361,3 +361,66 @@ button:disabled {
   background: #2f2546;
   color: #d9c6ff;
 }
+
+.prompt-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.prompt-source-thumb {
+  width: 36px;
+  height: 50px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid #453759;
+}
+
+.prompt-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.allocation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.allocation-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: #1b1623;
+  border: 1px solid #352a45;
+  border-radius: 4px;
+}
+
+.allocation-label {
+  font-size: 12px;
+  color: #e8e1f0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.allocation-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.allocation-value {
+  min-width: 18px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.option-scroll {
+  max-height: 180px;
+  overflow-y: auto;
+}

@@ -9,6 +9,7 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.messages.ArgumentValue;
 
 /**
  * Static factory class for creating standard {@link GameEvent} instances.
@@ -56,6 +57,24 @@ public class Events {
      */
     public static GameActionArgumentEvent gameActionArgument(UUID gameActionId, String argumentName, String value) {
         return new GameActionArgumentEvent(gameActionId, argumentName, value);
+    }
+
+    /**
+     * Creates a new game action argument assignment event carrying both canonical string and
+     * optional structured {@link ArgumentValue}.
+     *
+     * @param gameActionId  the UUID of the game action
+     * @param argumentName  the name of the argument
+     * @param value         canonical serialized value of the argument
+     * @param argumentValue optional typed client argument answer
+     * @return a new {@link GameActionArgumentEvent}
+     */
+    public static GameActionArgumentEvent gameActionArgument(
+            UUID gameActionId,
+            String argumentName,
+            String value,
+            ArgumentValue argumentValue) {
+        return new GameActionArgumentEvent(gameActionId, argumentName, value, argumentValue);
     }
 
     /**

@@ -1,9 +1,12 @@
 package net.vekn.vtes.views;
 
+import java.util.List;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.Region;
 
 /**
  * View projection representing an individual card entity residing in a player's library,
@@ -29,6 +32,13 @@ public class CardView extends View {
     @Override
     public PlayerView controller() {
         return game().getView(controllerId(), PlayerView.class);
+    }
+
+    @Override
+    protected List<String> intrinsicGameActionIds() {
+        return optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                ? List.of(StandardGameActions.BLEED)
+                : List.of();
     }
 
     @Override

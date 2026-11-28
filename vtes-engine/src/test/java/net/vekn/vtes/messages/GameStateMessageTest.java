@@ -508,19 +508,28 @@ class GameStateMessageTest {
                                 .type(EntityType.MINION)
                                 .attribute(Attributes.OWNER, t.alice().id())
                                 .attribute(Attributes.CONTROLLER, t.alice().id())
-                                .attribute(Attributes.CARD_ID, "201557")
+                                .attribute(Attributes.CARD_ID, "200122")
                                 .attribute(Attributes.REGION, Region.READY)
                                 .attribute(Attributes.BLOOD, "5")
                                 .build();
+                Entity kindredCardE = Entity.builder()
+                                .type(EntityType.CARD)
+                                .attribute(Attributes.OWNER, t.alice().id())
+                                .attribute(Attributes.CONTROLLER, t.alice().id())
+                                .attribute(Attributes.CARD_ID, "101055")
+                                .attribute(Attributes.REGION, Region.HAND)
+                                .attribute(Attributes.INDEX, 0)
+                                .build();
                 t.game().registerEntity(vampE);
+                t.game().registerEntity(kindredCardE);
                 t.alice().reconcile();
 
                 t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
                                 .gameId(t.game().id())
                                 .playerId(t.alice().id())
-                                .actionId(StandardGameActions.BLEED)
+                                .actionId("101055")
                                 .subjectId(vampE.id())
-                                .providerId(vampE.id())
+                                .providerId(kindredCardE.id())
                                 .build());
                 while (t.game().handleEvent()) {
                         // drain
@@ -538,7 +547,7 @@ class GameStateMessageTest {
                 OutboundGameMessage decoded = t.game().objectMapper().readValue(json, OutboundGameMessage.class);
                 assertThat(decoded).isInstanceOf(GameStateMessage.class);
                 GameStateMessage parsed = (GameStateMessage) decoded;
-                assertThat(parsed.state().gameAction().gameActionId()).isEqualTo(StandardGameActions.BLEED);
+                assertThat(parsed.state().gameAction().gameActionId()).isEqualTo("101055");
                 assertThat(parsed.state().prompts().argumentPrompt().argumentName())
                                 .isEqualTo(Attributes.TARGET_PLAYER);
         }

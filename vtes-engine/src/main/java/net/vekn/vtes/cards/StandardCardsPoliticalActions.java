@@ -749,9 +749,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
-                                .termValidator(
-                                        Attributes.ALLOCATIONS,
-                                        StandardGameActions.playerPoolAllocationValidator(2, 4))
+                                .term(StandardGameActions.playerPoolAllocationArgument(Attributes.ALLOCATIONS, 2, 4))
                                 .resolvePassed(StandardGameActions::resolvePoolBurnAllocations))
                         .assignable(isVampire())
                         .usable(allOf(
@@ -885,12 +883,8 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
-                                .termValidator(
-                                        Attributes.TARGET_PLAYER,
-                                        StandardGameActions.playerWithMorePoolTargetValidator())
-                                .termValidator(
-                                        Attributes.ALLOCATIONS,
-                                        StandardGameActions.parityShiftAllocationValidator())
+                                .term(StandardGameActions.playerWithMorePoolTargetArgument(Attributes.TARGET_PLAYER))
+                                .term(StandardGameActions.parityShiftAllocationArgument(Attributes.ALLOCATIONS))
                                 .resolvePassed(StandardGameActions::resolveParityShift))
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
                         .usable(allOf(

@@ -676,9 +676,6 @@ class PoliticalActionEndToEndTest {
         reloaded.input().receive(t.aliceExt(), ChooseGameAction.builder()
                 .gameId(reloaded.id()).playerId(rAlice.id())
                 .actionId(StandardGameActions.BLEED).subjectId(rUntitled.id()).build());
-        reloaded.input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
-                .gameId(reloaded.id()).playerId(rAlice.id())
-                .argumentName(Attributes.TARGET_PLAYER).value(t.bob().id().toString()).build());
         drainEvents(reloaded);
         passCancelWindow(reloaded);
 

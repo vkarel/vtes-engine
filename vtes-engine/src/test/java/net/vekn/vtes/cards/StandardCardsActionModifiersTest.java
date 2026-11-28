@@ -153,12 +153,6 @@ class StandardCardsActionModifiersTest {
                 .actionId(StandardGameActions.BLEED)
                 .subjectId(actor.id())
                 .build());
-        t.game().input().receive(actorExt, ProvideGameActionArgument.builder()
-                .gameId(t.game().id())
-                .playerId(actor.controllerId())
-                .argumentName(Attributes.TARGET_PLAYER)
-                .value(t.bob().id().toString())
-                .build());
         drainUntilCancelWindow(t.game());
         passAllCancelPriority(t.game());
         drainQueue(t.game());
@@ -403,7 +397,8 @@ class StandardCardsActionModifiersTest {
         t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .argumentName(Attributes.TARGET_MINION).value(bobCap8.id().toString()).build());
-        drainQueue(t.game());
+        assertThatThrownBy(() -> drainQueue(t.game()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
         assertThat(bleedSalubri.isBlockingForbidden(bobCap8)).isFalse();
         t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())

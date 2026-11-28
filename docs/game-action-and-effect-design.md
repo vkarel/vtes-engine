@@ -38,7 +38,13 @@ The VTES rules engine models *Vampire: The Eternal Struggle* rules over **4,212 
 
 ### 3.2 `GameActionArgument` Contract
 
-Actions declare ordered argument specifications via `GameActionArgument`, combining pre-collection evaluation hooks (`evaluate(GameActionView)`) with synchronous/action-aware input validation (`validate` / `isValid`):
+Actions declare ordered argument specifications via [`GameActionArgument`](../vtes-engine/src/main/java/net/vekn/vtes/effects/GameActionArgument.java), which owns both evaluating legal options (`evaluate(GameActionView)` persisting a serializable `ArgumentPromptSpec` onto `GameActionView`) and validating client answers (`validate(GameActionView, ArgumentValue)` / `isValid(GameActionView, String)`):
+
+- **Concrete Typed Implementations**:
+  - [`NumberRangeArgument`](../vtes-engine/src/main/java/net/vekn/vtes/effects/NumberRangeArgument.java): bounded integers (`[min, max]`, `step`, `unit`) for `INFLUENCE_TO`, `INFLUENCE_FROM`, `Awe`, and `Voter Captivation`.
+  - [`EntityChoiceArgument`](../vtes-engine/src/main/java/net/vekn/vtes/effects/EntityChoiceArgument.java): unified player, minion, and in-play permanent/hand card selector (`entityTypes`, optional `regions`, `candidateIds`, selection bounds).
+  - [`AllocationArgument`](../vtes-engine/src/main/java/net/vekn/vtes/effects/AllocationArgument.java): point-distribution prompts (`total`, `minTargets`, `minPerTarget`, optional `perTargetMax`) for *Kine Resources Contested*, *Parity Shift*, and *Amici Noctis*.
+  - [`OptionChoiceArgument`](../vtes-engine/src/main/java/net/vekn/vtes/effects/OptionChoiceArgument.java): discrete domain options such as `OptionChoiceArgument.clan(...)` backed by `Clan`.
 
 ```java
 package net.vekn.vtes.effects;
@@ -46,12 +52,17 @@ package net.vekn.vtes.effects;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import net.vekn.vtes.messages.ArgumentValue;
 import net.vekn.vtes.views.GameActionView;
 
 public interface GameActionArgument {
     String name();
 
     default void evaluate(GameActionView actionView) {
+    }
+
+    default boolean validate(GameActionView actionView, ArgumentValue value) {
+        return value != null && validate(actionView, value.toCanonicalString());
     }
 
     default boolean validate(GameActionView actionView, String value) {

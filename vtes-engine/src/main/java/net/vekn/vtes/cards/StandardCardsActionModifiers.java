@@ -172,7 +172,7 @@ final class StandardCardsActionModifiers {
                         .modifier(ActionEffectDefinition.modifier()
                                 .onAttach((game, action, effect) -> game.view().currentReferendum()
                                         .ifPresent(ref -> StandardGameActions.resolveAmiciNoctis(game, ref, effect))))
-                        .argumentValidator(Attributes.ALLOCATIONS, StandardGameActions.amiciNoctisAllocationValidator())
+                        .argument(StandardGameActions.amiciNoctisAllocationArgument(Attributes.ALLOCATIONS))
                         .assignable(allOf(isVampire(), hasClan("Lasombra")))
                         .usable(allOf(
                                 isReady(),
@@ -271,7 +271,7 @@ final class StandardCardsActionModifiers {
                                 .onAttach((game, action, effect) -> effect.set(
                                         Attributes.VOTES,
                                         effect.optionalInteger(Attributes.AMOUNT, 0) + 1)))
-                        .argumentValidator(Attributes.AMOUNT, StandardGameActions.aweBloodAmountValidator())
+                        .argument(StandardGameActions.aweBloodAmountArgument(Attributes.AMOUNT))
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
                         .usable(allOf(
                                 isReady(),
@@ -283,7 +283,7 @@ final class StandardCardsActionModifiers {
                                 .onAttach((game, action, effect) -> effect.set(
                                         Attributes.VOTES,
                                         2 * effect.optionalInteger(Attributes.AMOUNT, 0) + 1)))
-                        .argumentValidator(Attributes.AMOUNT, StandardGameActions.aweBloodAmountValidator())
+                        .argument(StandardGameActions.aweBloodAmountArgument(Attributes.AMOUNT))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
                         .usable(allOf(
                                 isReady(),
@@ -3918,9 +3918,7 @@ final class StandardCardsActionModifiers {
                                 .onAttach((game, action, effect) -> game.view().currentReferendum()
                                         .ifPresent(ref -> StandardGameActions.resolveVoterCaptivation(
                                                 game, ref, effect, true))))
-                        .argumentValidator(
-                                Attributes.AMOUNT,
-                                StandardGameActions.voterCaptivationPoolAmountValidator())
+                        .argument(StandardGameActions.voterCaptivationPoolAmountArgument(Attributes.AMOUNT))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
                         .usable(allOf(
                                 isReady(),

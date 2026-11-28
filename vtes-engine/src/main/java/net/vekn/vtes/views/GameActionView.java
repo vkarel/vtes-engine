@@ -276,9 +276,41 @@ public class GameActionView extends View {
                 .argument("argumentName", argumentName)
                 .argument("value", value)
                 .requireNonNull(argumentName, "ArgumentName is null")
-                .requireNonNull(value, "Value is null")
-                .enter();
+                .requireNonNull(value, "Value is null");
+        return acceptValidatedArgument(context, argumentName, value, arg -> arg.validate(this, value));
+    }
 
+    /**
+     * Validates and sets a structured {@link net.vekn.vtes.messages.ArgumentValue} on this action,
+     * storing its canonical string representation and advancing the state machine if valid.
+     *
+     * @param argumentName  the expected argument name, must not be null
+     * @param argumentValue the typed client answer, must not be null
+     * @return {@code true} if the typed value was valid and accepted, {@code false} otherwise
+     * @throws EngineInvalidArgumentException if inputs are null, the action is not gathering
+     *                                        arguments, or {@code argumentName} mismatches
+     */
+    public boolean handleArgument(
+            String argumentName,
+            net.vekn.vtes.messages.ArgumentValue argumentValue) {
+        TraceContext context = TraceContext.of(this, "handleArgumentTyped")
+                .argument("argumentName", argumentName)
+                .argument("argumentValue", argumentValue)
+                .requireNonNull(argumentName, "ArgumentName is null")
+                .requireNonNull(argumentValue, "ArgumentValue is null");
+        return acceptValidatedArgument(
+                context,
+                argumentName,
+                argumentValue.toCanonicalString(),
+                arg -> arg.validate(this, argumentValue));
+    }
+
+    private boolean acceptValidatedArgument(
+            TraceContext context,
+            String argumentName,
+            String canonicalValue,
+            java.util.function.Predicate<GameActionArgument> validator) {
+        context.enter();
         context.require(() -> state() == GameActionState.GATHERING_ARGUMENTS,
                 "GameAction is not gathering arguments. Current state: ${this.actionState}");
 
@@ -290,10 +322,11 @@ public class GameActionView extends View {
         context.argument("expectedArg", expectedArg);
         context.require(() -> expectedArg.equals(argumentName),
                 "Expected argument '${expectedArg}' but received '${argumentName}'");
-        if (!currentArg.validate(this, value)) {
+        if (!validator.test(currentArg)) {
             return context.leave(false);
         }
-        set(argumentName, value);
+        set(argumentName, canonicalValue);
+        clearArgumentPrompt();
         set(Attributes.CURRENT_ARGUMENT_INDEX, currentArgumentIndex() + 1);
         advanceStateMachine();
         return context.leave(true);
@@ -309,6 +342,7 @@ public class GameActionView extends View {
             return;
         }
         if (currentArgumentIndex() >= definition().arguments().size()) {
+            clearArgumentPrompt();
             if (actionType() == GameActionType.USE || actionType() == GameActionType.REFERENDUM) {
                 setState(GameActionState.READY);
                 game().queue().pushFirst(Events.gameActionFinalize(id()));
@@ -324,6 +358,7 @@ public class GameActionView extends View {
      * Marks this action as cancelled.
      */
     public void cancel() {
+        clearArgumentPrompt();
         setState(GameActionState.CANCELLED);
     }
 
@@ -343,6 +378,76 @@ public class GameActionView extends View {
      */
     public void evaluateCurrentArgument() {
         currentArgument().ifPresent(arg -> arg.evaluate(this));
+    }
+
+    /**
+     * Persists a structured argument prompt specification on this action for projection to the
+     * action controller.
+     *
+     * @param spec evaluated prompt specification, or {@code null} to clear
+     */
+    public void setArgumentPrompt(net.vekn.vtes.client.ArgumentPromptSpec spec) {
+        setArgumentPrompt(spec, null);
+    }
+
+    /**
+     * Persists a structured argument prompt specification on this action targeting a specific player.
+     *
+     * @param spec             evaluated prompt specification, or {@code null} to clear
+     * @param promptedPlayerId player entity UUID expected to answer, or {@code null} to default to controller
+     */
+    public void setArgumentPrompt(net.vekn.vtes.client.ArgumentPromptSpec spec, UUID promptedPlayerId) {
+        if (spec == null) {
+            clearArgumentPrompt();
+            return;
+        }
+        try {
+            String json = game().objectMapper().writeValueAsString(spec);
+            set(Attributes.ARGUMENT_PROMPT_SPEC, json);
+            set(Attributes.ARGUMENT_PROMPT_PLAYER, promptedPlayerId != null ? promptedPlayerId.toString() : null);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw TraceContext.of(this, "setArgumentPrompt")
+                    .serialization("Failed to serialize ArgumentPromptSpec")
+                    .cause(e)
+                    .build();
+        }
+    }
+
+    /**
+     * Clears any currently stored structured argument prompt metadata from this action entity.
+     */
+    public void clearArgumentPrompt() {
+        set(Attributes.ARGUMENT_PROMPT_SPEC, (String) null);
+        set(Attributes.ARGUMENT_PROMPT_PLAYER, (String) null);
+    }
+
+    /**
+     * Returns the deserialized {@link net.vekn.vtes.client.ArgumentPromptSpec} evaluated for the
+     * current argument, if present.
+     *
+     * @return optional evaluated prompt specification
+     */
+    public Optional<net.vekn.vtes.client.ArgumentPromptSpec> argumentPromptSpec() {
+        return optionalString(Attributes.ARGUMENT_PROMPT_SPEC).map(json -> {
+            try {
+                return game().objectMapper().readValue(json, net.vekn.vtes.client.ArgumentPromptSpec.class);
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                throw TraceContext.of(this, "argumentPromptSpec")
+                        .serialization("Failed to deserialize ArgumentPromptSpec")
+                        .cause(e)
+                        .build();
+            }
+        });
+    }
+
+    /**
+     * Returns the entity UUID of the player expected to answer the current argument prompt
+     * (defaults to {@link #controllerId()} when no override is stored).
+     *
+     * @return prompted player entity UUID
+     */
+    public UUID argumentPromptPlayerId() {
+        return optionalId(Attributes.ARGUMENT_PROMPT_PLAYER).orElseGet(this::controllerId);
     }
 
     @Override

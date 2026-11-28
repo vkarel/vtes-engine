@@ -1,9 +1,11 @@
 package net.vekn.vtes.views;
 
+import java.util.List;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 
 /**
@@ -119,6 +121,11 @@ public class MinionView extends View {
      */
     public boolean isLocked() {
         return optionalBoolean(Attributes.LOCKED, false);
+    }
+
+    @Override
+    protected List<String> intrinsicGameActionIds() {
+        return List.of(StandardGameActions.BLEED);
     }
 
     @Override
