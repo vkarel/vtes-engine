@@ -217,7 +217,8 @@ class ClientStateSerializerTest {
         assertThat(aliceSelf.possibleGameActions())
                 .isNotNull()
                 .extracting(ClientChooseAction::actionId)
-                .contains(StandardGameActions.DRAW_CARD, StandardGameActions.DISCARD_CARD);
+                .contains(StandardGameActions.DRAW_CARD)
+                .doesNotContain(StandardGameActions.DISCARD_CARD);
 
         assertThat(bobOther.id()).isEqualTo(t.bob().id());
         assertThat(bobOther.cryptCount()).isEqualTo(1);
@@ -692,6 +693,30 @@ class ClientStateSerializerTest {
         assertThat(mapById(restoredDelta.entities()).get(richVamp.id()).usableGameActions())
                 .extracting(ClientChooseAction::actionId)
                 .contains(StandardGameActions.BLEED, "100845");
+
+        // Entering DISCARD phase projects DISCARD_CARD for Alice while discard action remains, then hides it once spent
+        t.game().view().setPhase(Phase.DISCARD);
+        t.game().handleAllEvents();
+        ClientPlayer aliceDiscard = playerById(
+                serializer.project(t.game(), t.alice().id()).players(),
+                t.alice().id());
+        ClientPlayer bobDiscard = playerById(
+                serializer.project(t.game(), t.bob().id()).players(),
+                t.bob().id());
+        assertThat(aliceDiscard.possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .contains(StandardGameActions.DISCARD_CARD);
+        assertThat(bobDiscard.possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .doesNotContain(StandardGameActions.DISCARD_CARD);
+
+        t.alice().set(Attributes.DISCARD_ACTIONS, 0);
+        ClientPlayer aliceAfterDiscard = playerById(
+                serializer.project(t.game(), t.alice().id()).players(),
+                t.alice().id());
+        assertThat(aliceAfterDiscard.possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .doesNotContain(StandardGameActions.DISCARD_CARD);
     }
 
     @Test

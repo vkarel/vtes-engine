@@ -206,6 +206,16 @@ public class PlayerView extends View {
     }
 
     /**
+     * Returns the number of discard phase actions available to this player during
+     * {@link net.vekn.vtes.enums.Phase#DISCARD}.
+     *
+     * @return discard actions count
+     */
+    public int discardActions() {
+        return optionalInteger(Attributes.DISCARD_ACTIONS, 0);
+    }
+
+    /**
      * Returns the sorted list of cards currently in this player's library.
      *
      * @return list of library card views
@@ -587,7 +597,8 @@ public class PlayerView extends View {
                 StandardTriggers.UNLOCK_PHASE_BEGIN_UNLOCK,
                 StandardTriggers.UNLOCK_PHASE_BEGIN_RESET_EDGE,
                 StandardTriggers.MASTER_PHASE_END_REFILL,
-                StandardTriggers.INFLUENCE_PHASE_BEGIN_TRANSFERS)) {
+                StandardTriggers.INFLUENCE_PHASE_BEGIN_TRANSFERS,
+                StandardTriggers.DISCARD_PHASE_BEGIN_ACTIONS)) {
             triggerDefs.findById(defId)
                     .ifPresent(def -> gameView.registerTrigger(Trigger.create(id(), id(), id(), def)));
         }

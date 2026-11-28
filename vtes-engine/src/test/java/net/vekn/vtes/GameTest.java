@@ -206,6 +206,20 @@ class GameTest {
 
         @Test
         void shouldAcceptValidMessageInGameInput() {
+                Entity handCard = Entity.builder()
+                                .type(EntityType.CARD)
+                                .attribute(Attributes.OWNER, playerEntity.id())
+                                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                                .attribute(Attributes.CARD_ID, "100001")
+                                .attribute(Attributes.REGION, Region.HAND)
+                                .attribute(Attributes.INDEX, 0)
+                                .build();
+                game.registerEntity(handCard);
+                game.reconcile();
+                game.view().setActivePlayer(playerEntity.id());
+                game.view().setPhase(Phase.DISCARD);
+                game.handleAllEvents();
+
                 ChooseGameAction message = ChooseGameAction.builder()
                                 .gameId(game.id())
                                 .playerId(playerEntity.id())

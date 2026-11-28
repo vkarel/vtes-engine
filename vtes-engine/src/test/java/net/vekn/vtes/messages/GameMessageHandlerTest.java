@@ -92,6 +92,9 @@ class GameMessageHandlerTest {
                 .build();
 
         GameView gameView = game.getView(game.id(), GameView.class);
+        gameView.setActivePlayer(playerEntity.id());
+        gameView.setPhase(Phase.DISCARD);
+        game.handleAllEvents();
         GameActionView currentAction = gameView.newGameAction(ChooseGameAction.builder()
                 .gameId(game.id())
                 .playerId(playerEntity.id())

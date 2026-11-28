@@ -158,6 +158,11 @@ public final class StandardGameActions {
                 && subject.controller().as(PlayerView.class).transfers() >= minTransfers;
     }
 
+    private static BiPredicate<Game, View> hasDiscardActions(int minActions) {
+        return (game, subject) -> subject instanceof PlayerView player
+                && player.discardActions() >= minActions;
+    }
+
     private static View requireUncontrolledSubject(GameActionView actionView, String actionName) {
         TraceContext actionContext = TraceContext.of(actionView, actionName);
         View card = actionView.subject()
@@ -216,10 +221,10 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates the definition for the requirement-free standard discard card game
-     * action,
-     * moving a chosen card from hand to the ash heap and immediately enqueueing
-     * {@link net.vekn.vtes.events.DrawToHandSizeEvent}.
+     * Creates the definition for the standard discard card game action, usable by the active
+     * Methuselah during {@link Phase#DISCARD} while holding at least one discard phase action and
+     * at least one card in hand. Spends one discard phase action, moves the chosen card from hand
+     * to the ash heap, and immediately enqueues {@link net.vekn.vtes.events.DrawToHandSizeEvent}.
      *
      * @return the {@link GameActionDefinition} for discarding a card from hand
      */
@@ -228,9 +233,22 @@ public final class StandardGameActions {
                 .name("Discard Card")
                 .use()
                 .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.DISCARD),
+                        inWindow(GameWindow.DISCARD_PHASE),
+                        isActivePlayer(),
+                        hasDiscardActions(1),
+                        (game, subject) -> game != null
+                                && game.view().currentGameAction().isEmpty()
+                                && subject instanceof PlayerView player
+                                && !player.hand().isEmpty()))
                 .argument(handCardArgument(Attributes.TARGET_CARD))
                 .evaluate((game, actionView) -> {
                     PlayerView player = actionView.controller().as(PlayerView.class);
+                    if (player.discardActions() > 0) {
+                        player.set(Attributes.DISCARD_ACTIONS, player.discardActions() - 1);
+                    }
                     UUID cardId = actionView.mandatoryId(Attributes.TARGET_CARD);
                     player.discardCard(cardId);
                     GameEventHandler.enqueueDrawToHandSize(game, player.id());

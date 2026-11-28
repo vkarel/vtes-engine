@@ -1,0 +1,163 @@
+package net.vekn.vtes.triggers;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import net.vekn.vtes.Constants;
+import net.vekn.vtes.cards.Cards;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.PlayerView;
+
+/**
+ * Factory and repository builder for built-in VTES engine phase triggers and card-defined triggers.
+ */
+public final class StandardTriggers {
+    /** Built-in unlock-phase begin trigger that unlocks the active Methuselah's locked in-play permanents. */
+    public static final String UNLOCK_PHASE_BEGIN_UNLOCK = "standard_unlock_phase_begin_unlock";
+    /** Built-in unlock-phase begin trigger that resets per-unlock-phase Edge pool usage. */
+    public static final String UNLOCK_PHASE_BEGIN_RESET_EDGE = "standard_unlock_phase_begin_reset_edge";
+    /** Built-in master-phase end trigger that refills a Methuselah's master phase actions. */
+    public static final String MASTER_PHASE_END_REFILL = "standard_master_phase_end_refill";
+    /** Built-in influence-phase begin trigger that grants the active Methuselah's influence transfers. */
+    public static final String INFLUENCE_PHASE_BEGIN_TRANSFERS = "standard_influence_phase_begin_transfers";
+    /** Built-in discard-phase begin trigger that grants the active Methuselah their discard phase action. */
+    public static final String DISCARD_PHASE_BEGIN_ACTIONS = "standard_discard_phase_begin_actions";
+
+    private StandardTriggers() {
+    }
+
+    /**
+     * Creates the built-in trigger definition that unlocks locked in-play permanents controlled by the
+     * active Methuselah at the start of their {@link Phase#UNLOCK}.
+     *
+     * @return unlock-phase unlock trigger definition
+     */
+    public static TriggerDefinition unlockPhaseBeginUnlock() {
+        return TriggerDefinitionBuilder.create(UNLOCK_PHASE_BEGIN_UNLOCK)
+                .name("Unlock Controlled Cards")
+                .onPhaseBegin(Phase.UNLOCK)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.subject(game)
+                        .map(v -> v.as(PlayerView.class))
+                        .ifPresent(player -> player.controlledPermanents().stream()
+                                .filter(v -> v.isInPlay() && v.optionalBoolean(Attributes.LOCKED, false))
+                                .forEach(v -> v.set(Attributes.LOCKED, false))))
+                .build();
+    }
+
+    /**
+     * Creates the built-in trigger definition that clears {@link Attributes#EDGE_UNLOCK_USED} at the
+     * start of {@link Phase#UNLOCK}.
+     *
+     * @return unlock-phase Edge reset trigger definition
+     */
+    public static TriggerDefinition unlockPhaseBeginResetEdge() {
+        return TriggerDefinitionBuilder.create(UNLOCK_PHASE_BEGIN_RESET_EDGE)
+                .name("Reset Edge Unlock Usage")
+                .onPhaseBegin(Phase.UNLOCK)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> {
+                    if (game.view().optionalBoolean(Attributes.EDGE_UNLOCK_USED, false)) {
+                        game.view().set(Attributes.EDGE_UNLOCK_USED, false);
+                    }
+                })
+                .build();
+    }
+
+    /**
+     * Creates the built-in trigger definition that refills {@link Attributes#MASTER_ACTIONS} when a
+     * Methuselah's {@link Phase#MASTER} ends.
+     *
+     * @return master-phase refill trigger definition
+     */
+    public static TriggerDefinition masterPhaseEndRefill() {
+        return TriggerDefinitionBuilder.create(MASTER_PHASE_END_REFILL)
+                .name("Refill Master Phase Action")
+                .onPhaseEnd(Phase.MASTER)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.subject(game)
+                        .map(v -> v.as(PlayerView.class))
+                        .ifPresent(player -> player.set(Attributes.MASTER_ACTIONS, Constants.MASTER_PHASE_ACTIONS)))
+                .build();
+    }
+
+    /**
+     * Creates the built-in trigger definition that grants opening-ramped influence transfers
+     * ({@code 1 -> 2 -> 3 -> 4}, remaining at {@link Constants#INFLUENCE_TRANSFERS} thereafter)
+     * when the active Methuselah enters {@link Phase#INFLUENCE}.
+     *
+     * @return influence-phase transfers trigger definition
+     */
+    public static TriggerDefinition influencePhaseBeginTransfers() {
+        return TriggerDefinitionBuilder.create(INFLUENCE_PHASE_BEGIN_TRANSFERS)
+                .name("Gain Influence Phase Transfers")
+                .onPhaseBegin(Phase.INFLUENCE)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.subject(game)
+                        .map(v -> v.as(PlayerView.class))
+                        .ifPresent(player -> player.set(
+                                Attributes.TRANSFERS,
+                                game.view().consumeNextInfluenceTransfers())))
+                .build();
+    }
+
+    /**
+     * Creates the built-in trigger definition that grants {@link Constants#DISCARD_PHASE_ACTIONS}
+     * discard phase action when the active Methuselah enters {@link Phase#DISCARD}.
+     *
+     * @return discard-phase actions trigger definition
+     */
+    public static TriggerDefinition discardPhaseBeginActions() {
+        return TriggerDefinitionBuilder.create(DISCARD_PHASE_BEGIN_ACTIONS)
+                .name("Gain Discard Phase Action")
+                .onPhaseBegin(Phase.DISCARD)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.subject(game)
+                        .map(v -> v.as(PlayerView.class))
+                        .ifPresent(player -> player.set(
+                                Attributes.DISCARD_ACTIONS,
+                                Constants.DISCARD_PHASE_ACTIONS)))
+                .build();
+    }
+
+    /**
+     * Creates a {@link TriggerDefinitions} repository containing all built-in standard triggers.
+     *
+     * @return repository containing standard engine triggers
+     */
+    public static TriggerDefinitions create() {
+        return create(null);
+    }
+
+    /**
+     * Creates a {@link TriggerDefinitions} repository containing all built-in standard triggers
+     * together with any inline trigger definitions declared by cards in {@code cards}.
+     *
+     * @param cards optional cards repository whose inline triggers should be indexed, may be null
+     * @return repository containing standard and card-defined triggers
+     */
+    public static TriggerDefinitions create(Cards cards) {
+        Map<String, TriggerDefinition> defs = new LinkedHashMap<>();
+        register(defs, unlockPhaseBeginUnlock());
+        register(defs, unlockPhaseBeginResetEdge());
+        register(defs, masterPhaseEndRefill());
+        register(defs, influencePhaseBeginTransfers());
+        register(defs, discardPhaseBeginActions());
+        if (cards != null) {
+            for (TriggerDefinition def : cards.triggerDefinitions()) {
+                defs.put(def.id(), def);
+            }
+        }
+        return new TriggerDefinitionsRepository(defs);
+    }
+
+    private static void register(Map<String, TriggerDefinition> defs, TriggerDefinition def) {
+        defs.put(def.id(), def);
+    }
+}

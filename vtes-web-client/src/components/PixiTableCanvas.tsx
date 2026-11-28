@@ -27,32 +27,32 @@ interface SeatScale {
 }
 
 const MINE_SCALE: SeatScale = {
-  cardW: 84,
-  cardH: 116,
-  gap: 8,
-  emptyRowH: 22,
-  attachPeek: 16,
-  pad: 10,
+  cardW: 112,
+  cardH: 156,
+  gap: 10,
+  emptyRowH: 26,
+  attachPeek: 22,
+  pad: 12,
 };
 
 const OPP_SCALE: SeatScale = {
-  cardW: 58,
-  cardH: 80,
-  gap: 6,
-  emptyRowH: 18,
-  attachPeek: 12,
-  pad: 8,
+  cardW: 96,
+  cardH: 134,
+  gap: 8,
+  emptyRowH: 24,
+  attachPeek: 18,
+  pad: 10,
 };
 
-const HAND_CARD_W = 84;
-const HAND_CARD_H = 116;
-const HAND_GAP = 8;
-const OUTER_PAD = 10;
-const TIER_GAP = 10;
-const COL_GAP = 10;
-const HEADER_H = 26;
-const ZONE_LABEL_H = 14;
-const ZONE_ROW_PAD = 5;
+const HAND_CARD_W = 112;
+const HAND_CARD_H = 156;
+const HAND_GAP = 10;
+const OUTER_PAD = 12;
+const TIER_GAP = 12;
+const COL_GAP = 12;
+const HEADER_H = 30;
+const ZONE_LABEL_H = 16;
+const ZONE_ROW_PAD = 8;
 
 const STATE_BADGE_REGIONS = new Set<string>([
   'TORPOR',
@@ -324,7 +324,7 @@ export function PixiTableCanvas() {
       const isCandidate = candidateIds.has(entity.id);
       const inTorpor = entity.region === 'TORPOR';
       const faceDown = !entity.cardId;
-      const compact = cardW < 70;
+      const isOppScale = cardW < 104;
 
       if (locked) {
         tile.alpha = 0.72;
@@ -332,7 +332,7 @@ export function PixiTableCanvas() {
       }
 
       const bg = new Graphics();
-      bg.roundRect(0, 0, cardW, cardH, compact ? 4 : 6)
+      bg.roundRect(0, 0, cardW, cardH, 6)
         .fill(faceDown ? 0x261d2e : inTorpor ? 0x351822 : 0x211a2c)
         .stroke({
           width: selected || isCandidate ? 2.5 : 1.5,
@@ -350,19 +350,19 @@ export function PixiTableCanvas() {
       if (faceDown) {
         const cardBack = new Graphics();
         cardBack
-          .roundRect(5, 5, cardW - 10, cardH - 10, 3)
+          .roundRect(7, 7, cardW - 14, cardH - 14, 4)
           .fill(0x2d1726)
-          .stroke({ width: 1, color: 0x7c3e58 });
+          .stroke({ width: 1.5, color: 0x7c3e58 });
         tile.addChild(cardBack);
 
         const backLabel = new Text({
           text: 'CRYPT',
           style: {
             fill: '#d9b8c8',
-            fontSize: compact ? 8 : 10,
+            fontSize: isOppScale ? 10 : 12,
             fontWeight: 'bold',
             fontFamily: 'system-ui, sans-serif',
-            letterSpacing: 1,
+            letterSpacing: 1.2,
           },
         });
         backLabel.anchor.set(0.5);
@@ -370,9 +370,9 @@ export function PixiTableCanvas() {
         backLabel.y = cardH / 2;
         tile.addChild(backLabel);
       } else if (texture) {
-        const inset = compact ? 2 : 3;
+        const inset = 3;
         const mask = new Graphics();
-        mask.roundRect(inset, inset, cardW - inset * 2, cardH - inset * 2, 3).fill(0xffffff);
+        mask.roundRect(inset, inset, cardW - inset * 2, cardH - inset * 2, 4).fill(0xffffff);
         tile.addChild(mask);
 
         const sprite = new Sprite(texture);
@@ -388,40 +388,40 @@ export function PixiTableCanvas() {
           text: label,
           style: {
             fill: '#e6ddf0',
-            fontSize: compact ? 9 : 11,
+            fontSize: isOppScale ? 11 : 12,
             fontFamily: 'system-ui, sans-serif',
             wordWrap: true,
-            wordWrapWidth: cardW - 10,
+            wordWrapWidth: cardW - 12,
           },
         });
-        cardTitle.x = 5;
-        cardTitle.y = 6;
+        cardTitle.x = 6;
+        cardTitle.y = 8;
         tile.addChild(cardTitle);
 
         const regionBadge = new Text({
           text: entity.region,
           style: {
             fill: inTorpor ? '#ff7c8c' : '#9c8db2',
-            fontSize: compact ? 7.5 : 8.5,
+            fontSize: 9,
             fontFamily: 'monospace',
           },
         });
-        regionBadge.x = 5;
-        regionBadge.y = cardH - 14;
+        regionBadge.x = 6;
+        regionBadge.y = cardH - 16;
         tile.addChild(regionBadge);
       }
 
-      const pillFont = compact ? 7 : 8;
-      let nextBadgeY = cardH - (compact ? 14 : 16);
+      const pillFont = isOppScale ? 9 : 10;
+      let nextBadgeY = cardH - 19;
       if (locked) {
-        drawBadgePill(tile, 'LOCKED', 3, nextBadgeY, 0x16101d, '#ffd982', 0xd4a84f, cardW - 6, pillFont);
-        nextBadgeY -= compact ? 13 : 15;
+        drawBadgePill(tile, 'LOCKED', 4, nextBadgeY, 0x16101d, '#ffd982', 0xd4a84f, cardW - 8, pillFont);
+        nextBadgeY -= 17;
       }
       if (STATE_BADGE_REGIONS.has(entity.region) && (texture || faceDown)) {
         const stateBg = inTorpor ? 0x5c1824 : 0x191322;
         const stateBorder = inTorpor ? 0xd9485f : 0x6f5a8c;
         const stateText = inTorpor ? '#ffd5dc' : '#dcd2ea';
-        drawBadgePill(tile, entity.region, 3, nextBadgeY, stateBg, stateText, stateBorder, cardW - 6, pillFont);
+        drawBadgePill(tile, entity.region, 4, nextBadgeY, stateBg, stateText, stateBorder, cardW - 8, pillFont);
       }
 
       // Top-right counter badge (blood/capacity or life)
@@ -436,9 +436,9 @@ export function PixiTableCanvas() {
         entity.region === 'UNCONTROLLED' &&
         Boolean(viewerPlayerId && entity.controllerId === viewerPlayerId);
 
-      const radius = compact ? 8 : 10;
-      const centerX = cardW - radius - 3;
-      const centerY = radius + 3;
+      const radius = 11;
+      const centerX = cardW - radius - 4;
+      const centerY = radius + 4;
 
       if (
         isOwnUncontrolled &&
@@ -449,19 +449,19 @@ export function PixiTableCanvas() {
         const label = `${bloodVal}/${capacityVal}`;
         const pillText = new Text({
           text: label,
-          style: { fill: '#ffffff', fontSize: compact ? 8.5 : 10, fontWeight: 'bold', fontFamily: 'sans-serif' },
+          style: { fill: '#ffffff', fontSize: 10.5, fontWeight: 'bold', fontFamily: 'sans-serif' },
         });
-        const pillW = Math.max(compact ? 22 : 28, Math.ceil(pillText.width) + 8);
-        const pillH = compact ? 15 : 18;
+        const pillW = Math.max(30, Math.ceil(pillText.width) + 10);
+        const pillH = 20;
         const pillBg = new Graphics();
         pillBg
-          .roundRect(cardW - pillW - 3, 3, pillW, pillH, pillH / 2)
+          .roundRect(cardW - pillW - 4, 4, pillW, pillH, pillH / 2)
           .fill(0xb83244)
           .stroke({ width: 1, color: 0xf4e8d1 });
         tile.addChild(pillBg);
         pillText.anchor.set(0.5);
-        pillText.x = cardW - pillW / 2 - 3;
-        pillText.y = 3 + pillH / 2;
+        pillText.x = cardW - pillW / 2 - 4;
+        pillText.y = 4 + pillH / 2;
         tile.addChild(pillText);
       } else if (!Number.isNaN(bloodVal) && bloodVal > 0) {
         const badge = new Graphics();
@@ -470,7 +470,7 @@ export function PixiTableCanvas() {
 
         const bloodText = new Text({
           text: String(bloodVal),
-          style: { fill: '#ffffff', fontSize: compact ? 9 : 11, fontWeight: 'bold', fontFamily: 'sans-serif' },
+          style: { fill: '#ffffff', fontSize: 11, fontWeight: 'bold', fontFamily: 'sans-serif' },
         });
         bloodText.anchor.set(0.5);
         bloodText.x = centerX;
@@ -483,7 +483,7 @@ export function PixiTableCanvas() {
 
         const lifeText = new Text({
           text: String(lifeVal),
-          style: { fill: '#ffffff', fontSize: compact ? 9 : 11, fontWeight: 'bold', fontFamily: 'sans-serif' },
+          style: { fill: '#ffffff', fontSize: 11, fontWeight: 'bold', fontFamily: 'sans-serif' },
         });
         lifeText.anchor.set(0.5);
         lifeText.x = centerX;
@@ -566,12 +566,12 @@ export function PixiTableCanvas() {
         seatContainer,
         roleStyle.label,
         scale.pad,
-        5,
+        6,
         roleStyle.bgColor,
         roleStyle.textColor,
         roleStyle.borderColor,
-        120,
-        9,
+        130,
+        10,
       );
 
       const pool = seat.player.attributes.pool ?? '0';
@@ -595,7 +595,7 @@ export function PixiTableCanvas() {
         ...(statusBadges ? [statusBadges] : []),
       ];
 
-      const compactHeader = seatW < 520;
+      const narrowHeader = seatW < 520;
       const header = new Text({
         text: statsParts.join(' · '),
         style: {
@@ -606,13 +606,13 @@ export function PixiTableCanvas() {
               : isActive
                 ? '#f0c878'
                 : '#dfd6ea',
-          fontSize: compactHeader ? 10.5 : 12,
+          fontSize: narrowHeader ? 12 : 13,
           fontWeight: isCandidatePlayer || isActive || hasImpulse ? 'bold' : 'normal',
           fontFamily: 'system-ui, sans-serif',
         },
       });
       header.x = scale.pad + pillW + 8;
-      header.y = compactHeader ? 6 : 5;
+      header.y = 6;
       seatContainer.addChild(header);
 
       // Header divider
@@ -645,7 +645,7 @@ export function PixiTableCanvas() {
         text: seat.locations.length > 0 ? `LOCATIONS (${seat.locations.length})` : 'LOCATIONS',
         style: {
           fill: seat.locations.length > 0 ? '#9c8db2' : '#584b6b',
-          fontSize: 9,
+          fontSize: 10,
           fontWeight: 'bold',
           fontFamily: 'monospace',
         },
@@ -668,7 +668,7 @@ export function PixiTableCanvas() {
         text: seat.readyMinions.length > 0 ? `READY (${seat.readyMinions.length})` : 'READY MINIONS',
         style: {
           fill: seat.readyMinions.length > 0 ? '#9c8db2' : '#584b6b',
-          fontSize: 9,
+          fontSize: 10,
           fontWeight: 'bold',
           fontFamily: 'monospace',
         },
@@ -692,7 +692,7 @@ export function PixiTableCanvas() {
         text: seat.torporMinions.length > 0 ? `TORPOR (${seat.torporMinions.length})` : 'TORPOR',
         style: {
           fill: seat.torporMinions.length > 0 ? '#d98a95' : '#584b6b',
-          fontSize: 9,
+          fontSize: 10,
           fontWeight: 'bold',
           fontFamily: 'monospace',
         },
@@ -705,7 +705,7 @@ export function PixiTableCanvas() {
         text: seat.uncontrolled.length > 0 ? `UNCONTROLLED (${seat.uncontrolled.length})` : 'UNCONTROLLED',
         style: {
           fill: seat.uncontrolled.length > 0 ? '#9c8db2' : '#584b6b',
-          fontSize: 9,
+          fontSize: 10,
           fontWeight: 'bold',
           fontFamily: 'monospace',
         },
@@ -721,7 +721,7 @@ export function PixiTableCanvas() {
           scale.cardW,
           scale.gap,
           innerW,
-          18,
+          24,
         );
         const row3HostY = row3Y + ZONE_LABEL_H + metrics.torporMaxAttach * scale.attachPeek;
 
@@ -779,7 +779,7 @@ export function PixiTableCanvas() {
     const mineMetrics = mine ? measureSeat(mine, MINE_SCALE) : null;
     const mineTierH = mineMetrics ? mineMetrics.totalH : 0;
 
-    const handDockH = HAND_CARD_H + 38;
+    const handDockH = HAND_CARD_H + 42;
 
     let totalContentH = OUTER_PAD;
     if (oustedStripH > 0) {
@@ -898,7 +898,7 @@ export function PixiTableCanvas() {
     tableProjection.viewerHand.forEach((entity, cardIdx) => {
       const cardX = MINE_SCALE.pad + (handPositions[cardIdx] ?? 0);
       const krcg = entity.cardId ? cardsById[entity.cardId] : undefined;
-      drawCardTile(dockContainer, entity, cardX, 28, HAND_CARD_W, HAND_CARD_H, krcg);
+      drawCardTile(dockContainer, entity, cardX, 32, HAND_CARD_W, HAND_CARD_H, krcg);
     });
 
     app.stage.addChild(dockContainer);

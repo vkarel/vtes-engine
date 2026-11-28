@@ -1,0 +1,280 @@
+package net.vekn.vtes.triggers;
+
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.BiPredicate;
+
+import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Phase;
+
+/**
+ * Fluent builder for constructing immutable {@link TriggerDefinition} instances.
+ */
+public final class TriggerDefinitionBuilder {
+    private String id;
+    private String name;
+    private TriggerType type;
+    private Phase phase;
+    private boolean matchSubject = true;
+    private TriggerSubjectScope subjectScope = TriggerSubjectScope.CONTROLLER;
+    private boolean optional;
+    private String effectLevel;
+    private BiPredicate<Game, Trigger> condition = (game, trigger) -> true;
+    private TriggerFunction effect;
+
+    private TriggerDefinitionBuilder() {
+    }
+
+    /**
+     * Creates an empty trigger definition builder.
+     *
+     * @return a new builder
+     */
+    public static TriggerDefinitionBuilder create() {
+        return new TriggerDefinitionBuilder();
+    }
+
+    /**
+     * Creates a trigger definition builder pre-populated with an identifier.
+     *
+     * @param id trigger definition identifier, must not be null
+     * @return a new builder
+     */
+    public static TriggerDefinitionBuilder create(String id) {
+        return new TriggerDefinitionBuilder().id(id);
+    }
+
+    /**
+     * Returns the currently configured identifier, or {@code null} if unset.
+     *
+     * @return nullable definition ID
+     */
+    public String id() {
+        return id;
+    }
+
+    /**
+     * Sets the unique definition identifier.
+     *
+     * @param id definition identifier, must not be null or blank
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder id(String id) {
+        this.id = Objects.requireNonNull(id, "TriggerDefinition ID is null");
+        return this;
+    }
+
+    /**
+     * Returns the currently configured display name, or {@code null} if unset.
+     *
+     * @return nullable display name
+     */
+    public String name() {
+        return name;
+    }
+
+    /**
+     * Sets the human-readable trigger name.
+     *
+     * @param name display name, may be null to fall back to {@code id}
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder name(String name) {
+        this.name = name;
+        return this;
+    }
+
+    /**
+     * Sets the trigger firing type.
+     *
+     * @param type trigger type, must not be null
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder type(TriggerType type) {
+        this.type = Objects.requireNonNull(type, "TriggerType is null");
+        return this;
+    }
+
+    /**
+     * Sets the optional turn phase filter.
+     *
+     * @param phase turn phase filter, may be null
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder phase(Phase phase) {
+        this.phase = phase;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire at the beginning of {@code phase}.
+     *
+     * @param phase turn phase, must not be null
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onPhaseBegin(Phase phase) {
+        this.type = TriggerType.PHASE_BEGIN;
+        this.phase = Objects.requireNonNull(phase, "Phase is null");
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire at the end of {@code phase}.
+     *
+     * @param phase turn phase, must not be null
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onPhaseEnd(Phase phase) {
+        this.type = TriggerType.PHASE_END;
+        this.phase = Objects.requireNonNull(phase, "Phase is null");
+        return this;
+    }
+
+    /**
+     * Configures whether {@code context.subjectId()} must equal {@code trigger.subjectId()}.
+     *
+     * @param matchSubject {@code true} to require matching subject; {@code false} for table-wide
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder matchSubject(boolean matchSubject) {
+        this.matchSubject = matchSubject;
+        return this;
+    }
+
+    /**
+     * Sets how an in-play source card resolves {@code trigger.subjectId()}.
+     *
+     * @param subjectScope subject resolution scope, must not be null
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder subjectScope(TriggerSubjectScope subjectScope) {
+        this.subjectScope = Objects.requireNonNull(subjectScope, "TriggerSubjectScope is null");
+        return this;
+    }
+
+    /**
+     * Sets whether the trigger effect is optional.
+     *
+     * @param optional {@code true} if optional
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder optional(boolean optional) {
+        this.optional = optional;
+        return this;
+    }
+
+    /**
+     * Restricts registration to cards played at the specified {@code Attributes.EFFECT_LEVEL}.
+     *
+     * @param effectLevel required effect level (e.g. {@code "inferior"} or {@code "superior"}), may be null
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder effectLevel(String effectLevel) {
+        this.effectLevel = effectLevel;
+        return this;
+    }
+
+    /**
+     * Sets the live condition predicate evaluated during matching and execution.
+     *
+     * @param condition condition predicate, must not be null
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder condition(BiPredicate<Game, Trigger> condition) {
+        this.condition = Objects.requireNonNull(condition, "Trigger condition is null");
+        return this;
+    }
+
+    /**
+     * Sets the execution function invoked when the trigger fires and its condition holds.
+     *
+     * @param effect trigger execution function, must not be null
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder effect(TriggerFunction effect) {
+        this.effect = Objects.requireNonNull(effect, "Trigger effect is null");
+        return this;
+    }
+
+    /**
+     * Builds and returns an immutable {@link TriggerDefinition}.
+     *
+     * @return built trigger definition
+     * @throws NullPointerException     if required properties ({@code id}, {@code type}, {@code effect}) are missing
+     * @throws IllegalArgumentException if {@code id} is blank
+     */
+    public TriggerDefinition build() {
+        Objects.requireNonNull(id, "TriggerDefinition ID is null");
+        if (id.isBlank()) {
+            throw new IllegalArgumentException("TriggerDefinition ID must not be blank");
+        }
+        Objects.requireNonNull(type, "TriggerType is null");
+        Objects.requireNonNull(effect, "Trigger effect is null");
+        Objects.requireNonNull(subjectScope, "TriggerSubjectScope is null");
+        Objects.requireNonNull(condition, "Trigger condition is null");
+
+        final String resolvedId = id;
+        final String resolvedName = name != null && !name.isBlank() ? name : resolvedId;
+        final TriggerType resolvedType = type;
+        final Optional<Phase> resolvedPhase = Optional.ofNullable(phase);
+        final boolean resolvedMatchSubject = matchSubject;
+        final TriggerSubjectScope resolvedSubjectScope = subjectScope;
+        final boolean resolvedOptional = optional;
+        final Optional<String> resolvedEffectLevel = Optional.ofNullable(effectLevel)
+                .filter(level -> !level.isBlank());
+        final BiPredicate<Game, Trigger> resolvedCondition = condition;
+        final TriggerFunction resolvedEffect = effect;
+
+        return new TriggerDefinition() {
+            @Override
+            public String id() {
+                return resolvedId;
+            }
+
+            @Override
+            public String name() {
+                return resolvedName;
+            }
+
+            @Override
+            public TriggerType type() {
+                return resolvedType;
+            }
+
+            @Override
+            public Optional<Phase> phase() {
+                return resolvedPhase;
+            }
+
+            @Override
+            public boolean matchSubject() {
+                return resolvedMatchSubject;
+            }
+
+            @Override
+            public TriggerSubjectScope subjectScope() {
+                return resolvedSubjectScope;
+            }
+
+            @Override
+            public boolean optional() {
+                return resolvedOptional;
+            }
+
+            @Override
+            public Optional<String> effectLevel() {
+                return resolvedEffectLevel;
+            }
+
+            @Override
+            public BiPredicate<Game, Trigger> condition() {
+                return resolvedCondition;
+            }
+
+            @Override
+            public TriggerFunction effect() {
+                return resolvedEffect;
+            }
+        };
+    }
+}

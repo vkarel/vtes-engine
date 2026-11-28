@@ -154,7 +154,7 @@ class StandardGameActionsTest {
         }
 
         @Test
-        void shouldDefineRequirementFreeDiscardCardAction() {
+        void shouldDefineDiscardCardActionRestrictedToDiscardPhaseWithDiscardAction() {
                 GameActionDefinition discardDef = StandardGameActions.discardCard();
 
                 assertThat(discardDef.id()).isEqualTo(StandardGameActions.DISCARD_CARD);
@@ -166,13 +166,16 @@ class StandardGameActionsTest {
                 assertThat(environment.gameActionDefinitions().byId(StandardGameActions.DISCARD_CARD)).isNotNull();
 
                 Entity p2Entity = EntityUtils.player("Bob", gameId);
+                Entity handCard = EntityUtils.card("100001", Region.HAND, playerEntity.id());
                 Game game = new Game.Builder()
                                 .environment(environment)
                                 .id(gameId)
                                 .entity(gameEntity)
                                 .entity(playerEntity)
                                 .entity(p2Entity)
+                                .entity(handCard)
                                 .build();
+                game.reconcile();
 
                 GameView gameView = game.view();
                 PlayerView p1 = game.getView(playerEntity.id(), PlayerView.class);
@@ -182,11 +185,34 @@ class StandardGameActionsTest {
                 assertThat(discardDef.isAssignable(game, p1)).isTrue();
                 assertThat(discardDef.isAssignable(game, gameView)).isFalse();
 
+                // Not usable outside DISCARD phase
                 for (Phase phase : Phase.values()) {
+                        if (phase == Phase.DISCARD) {
+                                continue;
+                        }
                         gameView.setPhase(phase);
-                        assertThat(discardDef.isUsable(game, p1)).isTrue();
-                        assertThat(discardDef.isUsable(game, p2)).isTrue();
+                        game.handleAllEvents();
+                        assertThat(discardDef.isUsable(game, p1)).isFalse();
+                        assertThat(discardDef.isUsable(game, p2)).isFalse();
                 }
+
+                // Entering DISCARD fires trigger granting 1 discard phase action to active player
+                gameView.setPhase(Phase.DISCARD);
+                assertThat(p1.discardActions()).isZero();
+                assertThat(discardDef.isUsable(game, p1)).isFalse();
+
+                game.handleAllEvents();
+                assertThat(p1.discardActions()).isEqualTo(Constants.DISCARD_PHASE_ACTIONS);
+                assertThat(discardDef.isUsable(game, p1)).isTrue();
+                assertThat(discardDef.isUsable(game, p2)).isFalse();
+
+                // Usable becomes false if hand is empty or discardActions == 0
+                p1.set(Attributes.DISCARD_ACTIONS, 0);
+                assertThat(discardDef.isUsable(game, p1)).isFalse();
+                p1.set(Attributes.DISCARD_ACTIONS, 1);
+                game.getView(handCard.id()).moveTo(Region.ASH_HEAP);
+                p1.reconcile();
+                assertThat(discardDef.isUsable(game, p1)).isFalse();
         }
 
         @Test
@@ -208,9 +234,13 @@ class StandardGameActionsTest {
                                 .entity(p1AshHeapCard)
                                 .entity(p2HandCard)
                                 .build();
+                game.reconcile();
 
                 GameView gameView = game.view();
                 PlayerView p1 = game.getView(playerEntity.id(), PlayerView.class);
+                gameView.setActivePlayer(p1.id());
+                gameView.setPhase(Phase.DISCARD);
+                game.handleAllEvents();
                 GameActionView actionView = gameView.newGameAction(ChooseGameAction.builder()
                                 .gameId(gameId)
                                 .playerId(p1.id())
@@ -258,9 +288,12 @@ class StandardGameActionsTest {
                 CardView c2 = player.drawCard().orElseThrow();
                 CardView expectedReplacement = player.library().getFirst();
 
-                // Execute DISCARD_CARD during UNLOCK phase to verify no phase requirements
-                // block it
-                game.view().setPhase(Phase.UNLOCK);
+                // Enter DISCARD phase -> begin-discard trigger grants 1 discard phase action
+                game.view().setActivePlayer(player.id());
+                game.view().setPhase(Phase.DISCARD);
+                game.handleAllEvents();
+                assertThat(player.discardActions()).isEqualTo(1);
+
                 GameActionView actionView = game.view().newGameAction(ChooseGameAction.builder()
                                 .gameId(gameId)
                                 .playerId(player.id())
@@ -281,9 +314,10 @@ class StandardGameActionsTest {
                 game.handleEvent();
                 assertThat(actionView.state()).isEqualTo(GameActionState.READY);
 
-                // Process GameActionFinalizeEvent -> discards c1, queues CheckGameStateEvent
-                // ahead of DrawToHandSizeEvent
+                // Process GameActionFinalizeEvent -> spends discard action, discards c1, queues
+                // CheckGameStateEvent ahead of DrawToHandSizeEvent
                 game.handleEvent();
+                assertThat(player.discardActions()).isZero();
                 assertThat(c1.region()).isEqualTo(Region.ASH_HEAP);
                 assertThat(player.ashHeap()).containsExactly(c1);
                 assertThat(player.hand()).containsExactly(c0, c2);
@@ -299,6 +333,15 @@ class StandardGameActionsTest {
                 }
                 assertThat(player.hand()).containsExactly(c0, c2, expectedReplacement);
                 assertThat(player.library()).hasSize(3);
+
+                // Attempting a second DISCARD_CARD in the same discard phase is rejected
+                assertThatThrownBy(() -> game.view().newGameAction(ChooseGameAction.builder()
+                                .gameId(gameId)
+                                .playerId(player.id())
+                                .actionId(StandardGameActions.DISCARD_CARD)
+                                .build()))
+                                .isInstanceOf(EngineInvalidArgumentException.class)
+                                .hasMessageContaining("is not usable");
         }
 
         @Test

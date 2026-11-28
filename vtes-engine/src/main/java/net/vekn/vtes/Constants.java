@@ -36,6 +36,12 @@ public interface Constants {
     int MASTER_PHASE_ACTIONS = 1;
 
     /**
+     * Standard number of discard phase actions granted to the active player at the start of the
+     * discard phase.
+     */
+    int DISCARD_PHASE_ACTIONS = 1;
+
+    /**
      * Standard uncontrolled region size.
      */
     int UNCONTROLLED_SIZE = STARTING_UNCONTROLLED_SIZE;

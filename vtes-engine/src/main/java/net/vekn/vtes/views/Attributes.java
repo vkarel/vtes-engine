@@ -47,6 +47,8 @@ public interface Attributes {
     String VICTORY_POINTS = "victoryPoints";
     /** Attribute key for the player's remaining transfers during the influence phase. */
     String TRANSFERS = "transfers";
+    /** Attribute key for the player's remaining discard phase actions during the discard phase. */
+    String DISCARD_ACTIONS = "discardActions";
     /** Attribute key indicating whether the player has been ousted from the game. */
     String OUSTED = "ousted";
 
