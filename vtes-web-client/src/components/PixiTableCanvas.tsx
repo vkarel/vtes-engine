@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 
 import { useAppDispatch, useAppSelector } from '../store';
+import { resolveEntityCardImageUrl } from '../store/cardsSlice';
 import { selectEntity } from '../store/gameSlice';
 import type { ClientEntity, KrcgCard } from '../types/protocol';
 import { extractPromptCandidateIds } from './argumentPromptUtils';
@@ -346,8 +347,22 @@ export function PixiTableCanvas() {
         });
       tile.addChild(bg);
 
-      const texture = !faceDown && krcgCard?.url ? requestTexture(krcgCard.url) : null;
-      if (faceDown) {
+      const imageUrl = resolveEntityCardImageUrl(entity, krcgCard);
+      const texture = imageUrl ? requestTexture(imageUrl) : null;
+      if (texture) {
+        const inset = 3;
+        const mask = new Graphics();
+        mask.roundRect(inset, inset, cardW - inset * 2, cardH - inset * 2, 4).fill(0xffffff);
+        tile.addChild(mask);
+
+        const sprite = new Sprite(texture);
+        sprite.x = inset;
+        sprite.y = inset;
+        sprite.width = cardW - inset * 2;
+        sprite.height = cardH - inset * 2;
+        sprite.mask = mask;
+        tile.addChild(sprite);
+      } else if (faceDown) {
         const cardBack = new Graphics();
         cardBack
           .roundRect(7, 7, cardW - 14, cardH - 14, 4)
@@ -369,19 +384,6 @@ export function PixiTableCanvas() {
         backLabel.x = cardW / 2;
         backLabel.y = cardH / 2;
         tile.addChild(backLabel);
-      } else if (texture) {
-        const inset = 3;
-        const mask = new Graphics();
-        mask.roundRect(inset, inset, cardW - inset * 2, cardH - inset * 2, 4).fill(0xffffff);
-        tile.addChild(mask);
-
-        const sprite = new Sprite(texture);
-        sprite.x = inset;
-        sprite.y = inset;
-        sprite.width = cardW - inset * 2;
-        sprite.height = cardH - inset * 2;
-        sprite.mask = mask;
-        tile.addChild(sprite);
       } else {
         const label = krcgCard?.name ?? entity.cardId ?? entity.type;
         const cardTitle = new Text({

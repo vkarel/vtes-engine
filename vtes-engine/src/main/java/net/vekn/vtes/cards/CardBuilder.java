@@ -1236,6 +1236,36 @@ public final class CardBuilder {
     }
 
     /**
+     * Sets whether this card cannot act.
+     *
+     * @param cannotAct whether card cannot act
+     * @return this builder
+     */
+    public CardBuilder withCannotAct(boolean cannotAct) {
+        this.attributes.put(Card.CANNOT_ACT, Boolean.toString(cannotAct));
+        return this;
+    }
+
+    /**
+     * Sets whether this card cannot act.
+     *
+     * @param cannotAct whether card cannot act
+     * @return this builder
+     */
+    public CardBuilder cannotAct(boolean cannotAct) {
+        return withCannotAct(cannotAct);
+    }
+
+    /**
+     * Marks this card as unable to perform actions.
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotAct() {
+        return withCannotAct(true);
+    }
+
+    /**
      * Sets whether the vampire has the Black Hand trait.
      *
      * @param blackHand whether card has the Black Hand trait

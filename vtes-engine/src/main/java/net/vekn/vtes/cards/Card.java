@@ -76,6 +76,8 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     String LOCATION = "location";
     /** Hunting ground trait attribute key. */
     String HUNTING_GROUND = "huntingGround";
+    /** Cannot-act trait attribute key (prevents the ally from taking actions). */
+    String CANNOT_ACT = "cannotAct";
     /** Path of Enlightenment attribute key. */
     String PATH = "path";
 
@@ -128,6 +130,24 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     default boolean isImbued() {
         return "Imbued".equals(get(TYPE));
+    }
+
+    /**
+     * Checks whether this card is an Ally library card.
+     *
+     * @return {@code true} if ally card, {@code false} otherwise
+     */
+    default boolean isAlly() {
+        return "Ally".equals(get(TYPE));
+    }
+
+    /**
+     * Checks whether this card is permanently prohibited from taking actions (e.g. "cannot act").
+     *
+     * @return {@code true} if cannot act, {@code false} otherwise
+     */
+    default boolean cannotAct() {
+        return Boolean.parseBoolean(get(CANNOT_ACT));
     }
 
     /**

@@ -145,7 +145,8 @@ public class MinionView extends View {
 
     @Override
     protected List<String> intrinsicGameActionIds() {
-        return List.of(StandardGameActions.BLEED);
+        boolean cannotAct = optionalCard().map(Card::cannotAct).orElse(false);
+        return cannotAct ? List.of() : List.of(StandardGameActions.BLEED);
     }
 
     @Override

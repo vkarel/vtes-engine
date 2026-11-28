@@ -264,6 +264,17 @@ public class GameEventHandler {
         if (permanent.optionalInteger(Attributes.BLOOD, 0) != 0) {
             permanent.set(Attributes.BLOOD, 0);
         }
+        for (String transientAttr : List.of(
+                Attributes.LIFE,
+                Attributes.STRENGTH,
+                Attributes.BLEED_AMOUNT,
+                Attributes.STEALTH,
+                Attributes.INTERCEPT,
+                Attributes.EFFECT_LEVEL)) {
+            if (permanent.get(transientAttr) != null) {
+                permanent.set(transientAttr, (String) null);
+            }
+        }
         if (ownerId != null && !ownerId.equals(previousControllerId)) {
             permanent.set(Attributes.CONTROLLER, ownerId);
         }

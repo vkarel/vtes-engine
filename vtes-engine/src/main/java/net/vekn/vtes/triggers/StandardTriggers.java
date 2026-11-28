@@ -4,10 +4,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import net.vekn.vtes.Constants;
+import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
 
 /**
  * Factory and repository builder for built-in VTES engine phase triggers and card-defined triggers.
@@ -23,6 +26,8 @@ public final class StandardTriggers {
     public static final String MASTER_PHASE_END_REFILL = "standard_master_phase_end_refill";
     /** Built-in influence-phase begin trigger that grants the active Methuselah's influence transfers. */
     public static final String INFLUENCE_PHASE_BEGIN_TRANSFERS = "standard_influence_phase_begin_transfers";
+    /** Built-in influence-phase begin trigger that moves controlled allies from uncontrolled to ready. */
+    public static final String INFLUENCE_PHASE_BEGIN_READY_ALLIES = "standard_influence_phase_begin_ready_allies";
     /** Built-in discard-phase begin trigger that grants the active Methuselah their discard phase action. */
     public static final String DISCARD_PHASE_BEGIN_ACTIONS = "standard_discard_phase_begin_actions";
 
@@ -134,6 +139,40 @@ public final class StandardTriggers {
     }
 
     /**
+     * Creates the built-in trigger definition that automatically moves controlled, non-contested
+     * allies from {@link Region#UNCONTROLLED} to {@link Region#READY} at the start of the active
+     * Methuselah's {@link Phase#INFLUENCE}.
+     *
+     * @return influence-phase ready-allies trigger definition
+     */
+    public static TriggerDefinition influencePhaseBeginReadyAllies() {
+        return TriggerDefinitionBuilder.create(INFLUENCE_PHASE_BEGIN_READY_ALLIES)
+                .name("Ready Recruited Allies")
+                .onPhaseBegin(Phase.INFLUENCE)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.subject(game)
+                        .map(v -> v.as(PlayerView.class))
+                        .ifPresent(player -> {
+                            java.util.UUID playerId = player.id();
+                            java.util.List<View> readyCandidates = game.views()
+                                    .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> !v.isContested())
+                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
+                                    .filter(v -> v.optionalCard().map(Card::isAlly).orElse(false))
+                                    .toList();
+                            if (!readyCandidates.isEmpty()) {
+                                for (View ally : readyCandidates) {
+                                    ally.moveTo(Region.READY);
+                                    game.checkContest(ally);
+                                }
+                                player.reconcile();
+                            }
+                        }))
+                .build();
+    }
+
+    /**
      * Creates the built-in trigger definition that grants {@link Constants#DISCARD_PHASE_ACTIONS}
      * discard phase action when the active Methuselah enters {@link Phase#DISCARD}.
      *
@@ -176,6 +215,7 @@ public final class StandardTriggers {
         register(defs, unlockPhaseEndClearHuntingGrounds());
         register(defs, masterPhaseEndRefill());
         register(defs, influencePhaseBeginTransfers());
+        register(defs, influencePhaseBeginReadyAllies());
         register(defs, discardPhaseBeginActions());
         if (cards != null) {
             for (TriggerDefinition def : cards.triggerDefinitions()) {

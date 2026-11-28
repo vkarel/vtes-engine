@@ -36,7 +36,9 @@ public class CardView extends View {
 
     @Override
     protected List<String> intrinsicGameActionIds() {
-        return optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+        boolean isReady = optionalEnum(Attributes.REGION, Region.class, null) == Region.READY;
+        boolean cannotAct = optionalCard().map(net.vekn.vtes.cards.Card::cannotAct).orElse(false);
+        return isReady && !cannotAct
                 ? List.of(StandardGameActions.BLEED)
                 : List.of();
     }
@@ -97,5 +99,14 @@ public class CardView extends View {
      */
     public int capacity() {
         return integerValue(Attributes.CAPACITY, 0).value();
+    }
+
+    /**
+     * Returns the current life counters on this ally or retainer card.
+     *
+     * @return life counters count
+     */
+    public int life() {
+        return optionalInteger(Attributes.LIFE, 0);
     }
 }

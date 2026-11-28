@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  CRYPT_CARD_BACK_URL,
   DEFAULT_KRCG_DATA_URL,
   loadKrcgCards,
   normalizeKrcgCatalog,
+  resolveEntityCardImageUrl,
   selectCardById,
   selectCardImageUrl,
 } from './cardsSlice';
@@ -150,6 +152,32 @@ describe('cardsSlice (KRCG database)', () => {
 
     expect(store.getState().cards.status).toBe('failed');
     expect(store.getState().cards.error).toContain('HTTP 503');
+  });
+
+  it('uses KRCG crypt card back only for face-down uncontrolled crypt cards', () => {
+    expect(CRYPT_CARD_BACK_URL).toBe('https://static.krcg.org/card/cardbackcrypt.jpg');
+    expect(
+      resolveEntityCardImageUrl({ region: 'UNCONTROLLED', cardId: null }, null),
+    ).toBe(CRYPT_CARD_BACK_URL);
+    expect(
+      resolveEntityCardImageUrl(
+        { region: 'UNCONTROLLED', cardId: '201557' },
+        { url: 'https://static.krcg.org/card/madisong6.jpg' },
+      ),
+    ).toBe('https://static.krcg.org/card/madisong6.jpg');
+    expect(
+      resolveEntityCardImageUrl(
+        { region: 'UNCONTROLLED', cardId: '100014' },
+        { url: 'https://static.krcg.org/card/abyssalhunter.jpg' },
+      ),
+    ).toBe('https://static.krcg.org/card/abyssalhunter.jpg');
+    expect(
+      resolveEntityCardImageUrl(
+        { region: 'READY', cardId: '201557' },
+        { url: 'https://static.krcg.org/card/madisong6.jpg' },
+      ),
+    ).toBe('https://static.krcg.org/card/madisong6.jpg');
+    expect(resolveEntityCardImageUrl({ region: 'READY', cardId: null }, null)).toBeNull();
   });
 });
 

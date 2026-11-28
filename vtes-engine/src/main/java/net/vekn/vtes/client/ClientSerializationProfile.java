@@ -94,8 +94,14 @@ public final class ClientSerializationProfile {
                 .uncontrolledSelfAttribute(Attributes.INDEX)
                 .uncontrolledSelfAttribute(Attributes.BLOOD)
                 .uncontrolledSelfAttribute(Attributes.CAPACITY)
+                .uncontrolledSelfAttribute(Attributes.LIFE)
+                .uncontrolledSelfAttribute(Attributes.STRENGTH)
+                .uncontrolledSelfAttribute(Attributes.BLEED_AMOUNT)
                 .uncontrolledOtherAttribute(Attributes.INDEX)
                 .uncontrolledOtherAttribute(Attributes.BLOOD)
+                .uncontrolledOtherAttribute(Attributes.LIFE)
+                .uncontrolledOtherAttribute(Attributes.STRENGTH)
+                .uncontrolledOtherAttribute(Attributes.BLEED_AMOUNT)
                 .asIsPlayedAttribute(Attributes.EFFECT_LEVEL);
         for (String discipline : Disciplines.ALL) {
             builder.inPlayAttribute(discipline);

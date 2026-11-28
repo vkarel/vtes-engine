@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { useAppDispatch, useAppSelector } from '../store';
-import { selectCardById } from '../store/cardsSlice';
+import { resolveEntityCardImageUrl, selectCardById } from '../store/cardsSlice';
 import { clearError } from '../store/gameSlice';
 import { sendGameMessage } from '../store/wsMiddleware';
 import type { ClientChooseAction, ClientEntity, KrcgCard } from '../types/protocol';
@@ -150,11 +150,12 @@ export function ActionPanel() {
   const krcgCard = useAppSelector((state) =>
     selectCardById(state, selectedEntity?.cardId),
   );
+  const previewImageUrl = resolveEntityCardImageUrl(selectedEntity, krcgCard);
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
     setFailedImageUrl(null);
-  }, [krcgCard?.url]);
+  }, [previewImageUrl]);
 
   const viewer = viewerPlayerId ? playersById[viewerPlayerId] ?? null : null;
   const gameId = game?.id ?? null;
@@ -200,12 +201,17 @@ export function ActionPanel() {
         <h3>Card / Entity Inspector</h3>
         {selectedEntity ? (
           <div className="inspector">
-            {krcgCard?.url && failedImageUrl !== krcgCard.url && (
+            {previewImageUrl && failedImageUrl !== previewImageUrl && (
               <img
-                src={krcgCard.url}
-                alt={krcgCard.name}
+                src={previewImageUrl}
+                alt={
+                  krcgCard?.name ??
+                  (selectedEntity.region === 'UNCONTROLLED'
+                    ? 'Uncontrolled Crypt Card'
+                    : selectedEntity.type)
+                }
                 className="card-preview"
-                onError={() => setFailedImageUrl(krcgCard.url)}
+                onError={() => setFailedImageUrl(previewImageUrl)}
               />
             )}
             <div className="inspector-meta">

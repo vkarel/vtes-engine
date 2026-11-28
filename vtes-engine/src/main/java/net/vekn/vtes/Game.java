@@ -602,7 +602,10 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         List<View> matches = views()
                 .filter(v -> !v.id().equals(enteringView.id()))
                 .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .filter(v -> v.isInPlay() || v.isContested())
+                .filter(v -> v.isInPlay()
+                        || v.isContested()
+                        || (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                                && v.optionalCard().map(Card::isAlly).orElse(false)))
                 .toList();
 
         if (!matches.isEmpty()) {

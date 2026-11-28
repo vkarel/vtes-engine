@@ -34,6 +34,8 @@ import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
+import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
+import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
@@ -61,6 +63,7 @@ import static net.vekn.vtes.cards.CardRequirements.inPhase;
 import static net.vekn.vtes.cards.CardRequirements.inRegion;
 import static net.vekn.vtes.cards.CardRequirements.inWindow;
 import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
+import static net.vekn.vtes.cards.CardRequirements.isAlly;
 import static net.vekn.vtes.cards.CardRequirements.isCrypt;
 import static net.vekn.vtes.cards.CardRequirements.isMinion;
 import static net.vekn.vtes.cards.CardRequirements.isPlayer;
@@ -1540,6 +1543,341 @@ public final class StandardGameActions {
                 .ifPresent(PlayerView::reconcile);
     }
 
+    /**
+     * Returns a provider usability predicate restricting an in-hand card's action to the
+     * {@link Region#HAND} region so recruitment or play-from-hand actions never appear on
+     * copies already in play or uncontrolled.
+     *
+     * @return hand-region provider usability predicate
+     */
+    public static GameActionDefinitionBuilder.ProviderPredicate handProviderUsable() {
+        return (game, provider, subject) -> provider != null
+                && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND;
+    }
+
+    /**
+     * Returns a provider usability predicate restricting an in-play permanent's own ability
+     * strictly to that uncontested in-play entity acting for itself.
+     *
+     * @return uncontested in-play self provider usability predicate
+     */
+    public static GameActionDefinitionBuilder.ProviderPredicate inPlaySelfProviderUsable() {
+        return (game, provider, subject) -> provider != null
+                && subject != null
+                && provider.id().equals(subject.id())
+                && provider.isInPlay()
+                && !provider.isContested();
+    }
+
+    /**
+     * Creates a typed {@link NumberRangeArgument} choosing {@code min..actingMinion.blood}
+     * for variable-X blood-cost recruit actions such as {@code Reanimated Corpse}.
+     *
+     * @param argumentName target attribute name, must not be null
+     * @param min          minimum allowed blood expenditure (inclusive)
+     * @return configured {@link NumberRangeArgument}
+     */
+    public static GameActionArgument variableBloodCostArgument(String argumentName, int min) {
+        return NumberRangeArgument.builder(argumentName)
+                .min(min)
+                .max(actionView -> {
+                    Game game = actionView.game();
+                    return actionView.optionalId(Attributes.ACTING_MINION)
+                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .or(actionView::subject)
+                            .map(actor -> actor.optionalInteger(Attributes.BLOOD, 0))
+                            .orElse(-1);
+                })
+                .unit("blood")
+                .build();
+    }
+
+    /**
+     * Creates an {@link ActionDefinition} for recruiting an Ally card from hand (undirected,
+     * {@code +1} stealth) paying fixed blood and/or pool costs on success.
+     *
+     * @param bloodCost   blood cost deducted from the acting minion on success
+     * @param poolCost    pool cost deducted from the acting player on success
+     * @param entersReady {@code true} if the ally enters {@link Region#READY} immediately,
+     *                    {@code false} for the normal {@link Region#UNCONTROLLED} region
+     * @return configured recruit ally action definition builder
+     */
+    public static ActionDefinition.Builder recruitAllyActionDefinition(
+            int bloodCost,
+            int poolCost,
+            boolean entersReady) {
+        return recruitAllyActionDefinition(bloodCost, poolCost, entersReady, null, null, null, null);
+    }
+
+    /**
+     * Creates an {@link ActionDefinition} for recruiting an Ally card from hand (undirected,
+     * {@code +1} stealth) paying fixed blood and/or pool costs on success and optionally overriding
+     * base life/strength/bleed (for superior discipline play modes).
+     *
+     * @param bloodCost        blood cost deducted from the acting minion on success
+     * @param poolCost         pool cost deducted from the acting player on success
+     * @param entersReady      {@code true} if the ally enters {@link Region#READY} immediately,
+     *                         {@code false} for {@link Region#UNCONTROLLED}
+     * @param lifeOverride     optional override for starting life, or {@code null} to use card life
+     * @param strengthOverride optional override for base strength, or {@code null} to use card strength
+     * @param bleedOverride    optional override for base bleed, or {@code null} to use card bleed
+     * @param effectLevel      optional play-mode effect level marker to persist, or {@code null}
+     * @return configured recruit ally action definition builder
+     */
+    public static ActionDefinition.Builder recruitAllyActionDefinition(
+            int bloodCost,
+            int poolCost,
+            boolean entersReady,
+            Integer lifeOverride,
+            Integer strengthOverride,
+            Integer bleedOverride,
+            String effectLevel) {
+        return ActionDefinition.builder()
+                .baseStealth(1)
+                .directed(false)
+                .resolveAction((game, action) -> resolveRecruitAllyAction(
+                        game, action, bloodCost, poolCost, entersReady,
+                        lifeOverride, strengthOverride, bleedOverride, effectLevel));
+    }
+
+    /**
+     * Creates an {@link ActionDefinition} for recruiting a variable-{@code X} blood cost Ally card
+     * from hand (undirected, {@code +1} stealth).
+     *
+     * @param entersReady {@code true} if the ally enters {@link Region#READY} immediately
+     * @param effectLevel optional play-mode effect level marker to persist, or {@code null}
+     * @return configured recruit ally action definition builder
+     */
+    public static ActionDefinition.Builder recruitVariableBloodAllyActionDefinition(
+            boolean entersReady,
+            String effectLevel) {
+        return ActionDefinition.builder()
+                .baseStealth(1)
+                .directed(false)
+                .resolveAction((game, action) -> {
+                    int x = Math.max(0, action.optionalInteger(Attributes.AMOUNT, 0));
+                    resolveRecruitAllyAction(game, action, x, 0, entersReady, null, null, null, effectLevel);
+                });
+    }
+
+    /**
+     * Resolves a successful Recruit Ally minion action by deducting costs, initializing basic ally
+     * attributes ({@link Attributes#LIFE}, {@link Attributes#STRENGTH}, {@link Attributes#BLEED_AMOUNT},
+     * plus optional passive {@link Attributes#STEALTH}/{@link Attributes#INTERCEPT} and
+     * {@code effectLevel}), moving the card to {@link Region#READY} or {@link Region#UNCONTROLLED},
+     * checking uniqueness contesting, and reconciling affected players.
+     *
+     * @param game             the game instance, may be {@code null}
+     * @param action           the ongoing minion action view, may be {@code null}
+     * @param bloodCost        blood cost deducted from the acting minion on success
+     * @param poolCost         pool cost deducted from the acting player on success
+     * @param entersReady      {@code true} to enter {@link Region#READY}, {@code false} for {@link Region#UNCONTROLLED}
+     * @param lifeOverride     optional starting life override, or {@code null}
+     * @param strengthOverride optional base strength override, or {@code null}
+     * @param bleedOverride    optional base bleed override, or {@code null}
+     * @param effectLevel      optional play-mode effect level marker, or {@code null}
+     */
+    public static void resolveRecruitAllyAction(
+            Game game,
+            ActionView action,
+            int bloodCost,
+            int poolCost,
+            boolean entersReady,
+            Integer lifeOverride,
+            Integer strengthOverride,
+            Integer bleedOverride,
+            String effectLevel) {
+        if (game == null || action == null) {
+            return;
+        }
+        if (bloodCost > 0) {
+            payActingMinionBlood(action, bloodCost);
+        }
+        if (poolCost > 0) {
+            action.actingPlayer().ifPresent(player -> payPool(game, player, poolCost));
+        }
+        Optional<View> sourceOpt = action.sourceCard();
+        if (sourceOpt.isEmpty()) {
+            return;
+        }
+        View card = sourceOpt.get();
+        if (effectLevel != null) {
+            card.setEffectLevel(effectLevel);
+        }
+        Card staticCard = card.optionalCard().orElse(null);
+        int life = lifeOverride != null ? lifeOverride : parseCardStat(staticCard, Card.LIFE, 1);
+        int strength = strengthOverride != null ? strengthOverride : parseCardStat(staticCard, Card.STRENGTH, 0);
+        int bleed = bleedOverride != null ? bleedOverride : parseCardStat(staticCard, Card.BLEED, 0);
+        int stealth = parseCardStat(staticCard, Card.STEALTH, 0);
+        int intercept = parseCardStat(staticCard, Card.INTERCEPT, 0);
+
+        card.set(Attributes.LIFE, life);
+        card.set(Attributes.STRENGTH, strength);
+        card.set(Attributes.BLEED_AMOUNT, bleed);
+        if (stealth != 0) {
+            card.set(Attributes.STEALTH, stealth);
+        }
+        if (intercept != 0) {
+            card.set(Attributes.INTERCEPT, intercept);
+        }
+
+        if (entersReady) {
+            card.moveTo(Region.READY);
+        } else {
+            card.optionalId(Attributes.CONTROLLER)
+                    .flatMap(id -> Optional.ofNullable(resolvePlayerView(game, id)))
+                    .ifPresent(ctrl -> card.set(Attributes.INDEX, ctrl.uncontrolled().size()));
+            card.moveTo(Region.UNCONTROLLED);
+        }
+        game.checkContest(card);
+        action.actingPlayer().ifPresent(PlayerView::reconcile);
+        card.optionalId(Attributes.CONTROLLER)
+                .flatMap(id -> Optional.ofNullable(resolvePlayerView(game, id)))
+                .filter(p -> !action.actingPlayerId().equals(p.id()))
+                .ifPresent(PlayerView::reconcile);
+    }
+
+    private static int parseCardStat(Card card, String attr, int fallback) {
+        if (card == null) {
+            return fallback;
+        }
+        String raw = card.get(attr);
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        return Integer.parseInt(raw.trim());
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for an in-play Ally's enter-combat
+     * {@code Ⓓ} action, strictly usable only by that uncontested ready Ally in play.
+     *
+     * @param vampiresOnly          {@code true} if the ally can only enter combat with a ready vampire
+     * @param extraTargetFilter     optional extra requirement on the target minion, or {@code null}
+     * @param lifeCost              optional life burned by the acting ally when the action succeeds
+     * @param baseStealth           innate stealth bonus on this enter-combat action
+     * @return configured enter-combat game action builder
+     */
+    public static GameActionDefinitionBuilder allyEnterCombatAction(
+            boolean vampiresOnly,
+            BiPredicate<Game, View> extraTargetFilter,
+            int lifeCost,
+            int baseStealth) {
+        BiPredicate<Game, View> usability = allOf(
+                inPhase(Phase.MINION),
+                isActivePlayer(),
+                isReadyAndUnlocked(),
+                (game, subject) -> subject != null
+                        && (lifeCost <= 0 || subject.optionalInteger(Attributes.LIFE, 0) >= lifeCost)
+                        && !eligibleAllyCombatTargets(game, subject, vampiresOnly, extraTargetFilter).isEmpty());
+        return GameActionDefinitionBuilder.create()
+                .name("Enter Combat")
+                .action(ActionDefinition.builder()
+                        .directed(true)
+                        .baseStealth(baseStealth)
+                        .enterCombat()
+                        .resolveAction((game, action) -> resolveAllyEnterCombatAction(game, action, lifeCost)))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(actionView -> actionView.subject()
+                                .map(subj -> eligibleAllyCombatTargets(
+                                        actionView.game(), subj, vampiresOnly, extraTargetFilter))
+                                .orElse(List.of()))
+                        .build())
+                .assignable(isAlly())
+                .usable(usability)
+                .usable(inPlaySelfProviderUsable());
+    }
+
+    private static List<UUID> eligibleAllyCombatTargets(
+            Game game,
+            View actingAlly,
+            boolean vampiresOnly,
+            BiPredicate<Game, View> extraTargetFilter) {
+        if (game == null || actingAlly == null) {
+            return List.of();
+        }
+        UUID controllerId = actingAlly.optionalId(Attributes.CONTROLLER).orElse(null);
+        return game.views()
+                .filter(v -> !v.id().equals(actingAlly.id()))
+                .filter(v -> isMinion().test(game, v))
+                .filter(v -> isReady().test(game, v) && !v.isContested())
+                .filter(v -> controllerId == null
+                        || !controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> !vampiresOnly || isVampire().test(game, v))
+                .filter(v -> extraTargetFilter == null || extraTargetFilter.test(game, v))
+                .map(View::id)
+                .toList();
+    }
+
+    private static void resolveAllyEnterCombatAction(Game game, ActionView action, int lifeCost) {
+        if (lifeCost > 0) {
+            Optional<View> actorOpt = action.actingMinion();
+            if (actorOpt.isEmpty()) {
+                return;
+            }
+            View ally = actorOpt.get();
+            int nextLife = Math.max(0, ally.optionalInteger(Attributes.LIFE, 0) - lifeCost);
+            ally.set(Attributes.LIFE, nextLife);
+            if (nextLife <= 0) {
+                ally.burn(Region.ASH_HEAP);
+                return;
+            }
+        }
+        resolveEnterCombatAction(game, action);
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for an in-play Ally's action to gain
+     * {@code amount} life (undirected), strictly usable only by that uncontested ready Ally.
+     *
+     * @param amount      positive life gained on resolution
+     * @param baseStealth innate stealth bonus on the action
+     * @return configured gain-life game action builder
+     */
+    public static GameActionDefinitionBuilder allyGainLifeAction(int amount, int baseStealth) {
+        return GameActionDefinitionBuilder.create()
+                .name("Gain Life")
+                .action(ActionDefinition.builder()
+                        .directed(false)
+                        .baseStealth(baseStealth)
+                        .resolveAction((game, action) -> action.actingMinion().ifPresent(ally -> {
+                            if (amount > 0) {
+                                ally.set(Attributes.LIFE, ally.optionalInteger(Attributes.LIFE, 0) + amount);
+                            }
+                        })))
+                .assignable(isAlly())
+                .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked()))
+                .usable(inPlaySelfProviderUsable());
+    }
+
+    /**
+     * Creates a {@link TriggerDefinitionBuilder} for an Ally's unlock-phase self-heal trigger,
+     * gaining {@code amount} life capped at its printed starting {@link Card#LIFE} when currently
+     * below starting life at the start of its controller's {@link Phase#UNLOCK}.
+     *
+     * @param amount positive maximum life healed per unlock phase
+     * @return configured trigger definition builder
+     */
+    public static TriggerDefinitionBuilder allyUnlockPhaseHealTrigger(int amount) {
+        return TriggerDefinitionBuilder.create()
+                .onPhaseBegin(Phase.UNLOCK)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(ally -> ally.isInPlay() && !ally.isContested())
+                        .ifPresent(ally -> {
+                            int maxLife = ally.optionalCard()
+                                    .map(card -> parseCardStat(card, Card.LIFE, 0))
+                                    .orElse(0);
+                            int currentLife = ally.optionalInteger(Attributes.LIFE, 0);
+                            if (maxLife > 0 && currentLife < maxLife && amount > 0) {
+                                ally.set(Attributes.LIFE, Math.min(maxLife, currentLife + amount));
+                            }
+                        }));
+    }
+
     private static Optional<View> resolvePlayedCard(GameActionView actionView) {
         return actionView.provider()
                 .filter(v -> v.type() == EntityType.CARD
@@ -1934,9 +2272,10 @@ public final class StandardGameActions {
                 .or(() -> action.optionalId(Attributes.TARGET))
                 .orElseThrow(() -> context.invalidArgument("Enter-combat action requires target minion").build());
         View targetMinion = game.getView(targetMinionId);
-        context.require(() -> targetMinion.type() == EntityType.MINION
-                && targetMinion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY,
-                "Target minion for enter-combat action must be in READY region");
+        context.require(() -> isMinion().test(game, targetMinion)
+                && targetMinion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !targetMinion.isContested(),
+                "Target minion for enter-combat action must be an uncontested minion in READY region");
         CombatView.createFromAction(game, action, targetMinionId, false);
         context.leave();
     }

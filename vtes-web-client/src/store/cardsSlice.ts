@@ -1,8 +1,9 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 
-import type { KrcgCard, RawKrcgCard } from '../types/protocol';
+import type { ClientEntity, KrcgCard, RawKrcgCard } from '../types/protocol';
 
 export const DEFAULT_KRCG_DATA_URL = 'https://static.krcg.org/data/vtes.json';
+export const CRYPT_CARD_BACK_URL = 'https://static.krcg.org/card/cardbackcrypt.jpg';
 
 export interface CardsState {
   status: 'idle' | 'loading' | 'loaded' | 'failed';
@@ -165,6 +166,23 @@ export const selectCardImageUrl = (
 ): string | null => {
   return selectCardById(state, cardId)?.url ?? null;
 };
+
+/**
+ * Resolves the artwork or card-back URL for a table entity, falling back to
+ * {@link CRYPT_CARD_BACK_URL} for other players' face-down uncontrolled crypt cards.
+ */
+export function resolveEntityCardImageUrl(
+  entity: Pick<ClientEntity, 'region' | 'cardId'> | null | undefined,
+  krcgCard: Pick<KrcgCard, 'url'> | null | undefined,
+): string | null {
+  if (!entity) {
+    return null;
+  }
+  if (entity.region === 'UNCONTROLLED' && !entity.cardId) {
+    return CRYPT_CARD_BACK_URL;
+  }
+  return krcgCard?.url ?? null;
+}
 
 export const selectCardsStatus = (state: { cards: CardsState }): CardsState['status'] =>
   state.cards.status;

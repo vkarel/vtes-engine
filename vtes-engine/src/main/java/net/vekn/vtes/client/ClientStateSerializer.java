@@ -693,13 +693,16 @@ public final class ClientStateSerializer {
             case REMOVED -> plainAttrs = projectPlainAttributes(view, profile.removedAttributes());
             case AS_IS_PLAYED -> plainAttrs = projectPlainAttributes(view, profile.asIsPlayedAttributes());
             case UNCONTROLLED -> {
+                boolean isFaceUpAlly = view.optionalCard().map(net.vekn.vtes.cards.Card::isAlly).orElse(false);
                 if (isSelf) {
                     plainAttrs = projectPlainAttributes(view, profile.uncontrolledSelfAttributes());
                     usableActions = viewerCanAct
                             ? collectSelfAssignedActions(game, view, hasOngoingAction, minionMandatoryOnly)
                             : List.of();
                 } else {
-                    cardId = null;
+                    if (!isFaceUpAlly) {
+                        cardId = null;
+                    }
                     plainAttrs = projectPlainAttributes(view, profile.uncontrolledOtherAttributes());
                 }
             }
