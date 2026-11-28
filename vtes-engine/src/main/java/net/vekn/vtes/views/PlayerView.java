@@ -309,7 +309,7 @@ public class PlayerView extends View {
                 continue;
             }
             View provider = resolveProvider(entry.providerId(), this);
-            if (def.isMandatory(g, provider, this) && def.isUsable(g, this)) {
+            if (def.isMandatory(g, provider, this) && def.isUsable(g, provider, this)) {
                 return true;
             }
         }
@@ -321,7 +321,7 @@ public class PlayerView extends View {
                     continue;
                 }
                 View provider = resolveProvider(entry.providerId(), perm);
-                if (def.isMandatory(g, provider, perm) && def.isUsable(g, perm)) {
+                if (def.isMandatory(g, provider, perm) && def.isUsable(g, provider, perm)) {
                     return true;
                 }
             }
@@ -333,14 +333,14 @@ public class PlayerView extends View {
             }
             for (GameActionDefinition def : cardOpt.get().gameActions(g).toList()) {
                 if (def.isAssignable(g, this)) {
-                    if (def.isMandatory(g, handCard, this) && def.isUsable(g, this)) {
+                    if (def.isMandatory(g, handCard, this) && def.isUsable(g, handCard, this)) {
                         return true;
                     }
                 } else {
                     for (View perm : permanents) {
                         if (def.isAssignable(g, perm)
                                 && def.isMandatory(g, handCard, perm)
-                                && def.isUsable(g, perm)) {
+                                && def.isUsable(g, handCard, perm)) {
                             return true;
                         }
                     }
@@ -596,6 +596,7 @@ public class PlayerView extends View {
         for (String defId : List.of(
                 StandardTriggers.UNLOCK_PHASE_BEGIN_UNLOCK,
                 StandardTriggers.UNLOCK_PHASE_BEGIN_RESET_EDGE,
+                StandardTriggers.UNLOCK_PHASE_END_CLEAR_HUNTING_GROUNDS,
                 StandardTriggers.MASTER_PHASE_END_REFILL,
                 StandardTriggers.INFLUENCE_PHASE_BEGIN_TRANSFERS,
                 StandardTriggers.DISCARD_PHASE_BEGIN_ACTIONS)) {

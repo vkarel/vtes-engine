@@ -65,6 +65,32 @@ public class CardView extends View {
     }
 
     /**
+     * Adds blood counters to this card. When this card is in an in-play region with positive
+     * evaluated {@link #capacity()} (such as an influenced-out vampire), blood gain is capped at
+     * capacity; otherwise (uncontrolled crypt card or non-capacity permanent), the full positive
+     * amount is added.
+     *
+     * @param amount requested blood counters to add
+     * @return actual number of blood counters gained ({@code 0} if {@code amount <= 0})
+     */
+    public int gainBlood(int amount) {
+        if (amount <= 0) {
+            return 0;
+        }
+        int currentBlood = blood();
+        if (isInPlay() && capacity() > 0) {
+            int availableRoom = Math.max(0, capacity() - currentBlood);
+            int gained = Math.min(amount, availableRoom);
+            if (gained > 0) {
+                set(Attributes.BLOOD, currentBlood + gained);
+            }
+            return gained;
+        }
+        set(Attributes.BLOOD, currentBlood + amount);
+        return amount;
+    }
+
+    /**
      * Returns the capacity of this vampire card, including active attribute effects.
      *
      * @return the vampire capacity, or 0 if not defined

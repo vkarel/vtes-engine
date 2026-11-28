@@ -72,6 +72,10 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     String BANNED = "banned";
     /** Uniqueness attribute key. */
     String UNIQUE = "unique";
+    /** Location trait attribute key. */
+    String LOCATION = "location";
+    /** Hunting ground trait attribute key. */
+    String HUNTING_GROUND = "huntingGround";
     /** Path of Enlightenment attribute key. */
     String PATH = "path";
 
@@ -137,6 +141,24 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
             return Boolean.parseBoolean(uniqueAttr);
         }
         return isCrypt();
+    }
+
+    /**
+     * Checks whether this card is a location permanent.
+     *
+     * @return {@code true} if location, {@code false} otherwise
+     */
+    default boolean isLocation() {
+        return Boolean.parseBoolean(get(LOCATION));
+    }
+
+    /**
+     * Checks whether this card is a hunting ground.
+     *
+     * @return {@code true} if hunting ground, {@code false} otherwise
+     */
+    default boolean isHuntingGround() {
+        return Boolean.parseBoolean(get(HUNTING_GROUND));
     }
 
     @Override

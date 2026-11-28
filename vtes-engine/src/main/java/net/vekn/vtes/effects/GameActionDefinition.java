@@ -90,6 +90,20 @@ public interface GameActionDefinition {
     }
 
     /**
+     * Tests whether this action can currently be initiated or used for the specified
+     * provider/subject pair in the current game state. Defaults to delegating to
+     * {@link #isUsable(Game, View)}.
+     *
+     * @param game     the current game instance
+     * @param provider the provider view supplying or backing this action
+     * @param subject  the subject view initiating or affected by the action
+     * @return {@code true} if usable right now, {@code false} otherwise
+     */
+    default boolean isUsable(Game game, View provider, View subject) {
+        return isUsable(game, subject);
+    }
+
+    /**
      * Tests whether this action is mandatory for the specified subject in the current game state.
      *
      * @param game    the current game instance

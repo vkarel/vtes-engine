@@ -1176,6 +1176,66 @@ public final class CardBuilder {
     }
 
     /**
+     * Sets whether this card is a location permanent.
+     *
+     * @param location whether card is a location
+     * @return this builder
+     */
+    public CardBuilder withLocation(boolean location) {
+        this.attributes.put(Card.LOCATION, Boolean.toString(location));
+        return this;
+    }
+
+    /**
+     * Sets whether this card is a location permanent.
+     *
+     * @param location whether card is a location
+     * @return this builder
+     */
+    public CardBuilder location(boolean location) {
+        return withLocation(location);
+    }
+
+    /**
+     * Marks this card as a location permanent.
+     *
+     * @return this builder
+     */
+    public CardBuilder location() {
+        return withLocation(true);
+    }
+
+    /**
+     * Sets whether this card is a hunting ground.
+     *
+     * @param huntingGround whether card is a hunting ground
+     * @return this builder
+     */
+    public CardBuilder withHuntingGround(boolean huntingGround) {
+        this.attributes.put(Card.HUNTING_GROUND, Boolean.toString(huntingGround));
+        return this;
+    }
+
+    /**
+     * Sets whether this card is a hunting ground.
+     *
+     * @param huntingGround whether card is a hunting ground
+     * @return this builder
+     */
+    public CardBuilder huntingGround(boolean huntingGround) {
+        return withHuntingGround(huntingGround);
+    }
+
+    /**
+     * Marks this card as a hunting ground.
+     *
+     * @return this builder
+     */
+    public CardBuilder huntingGround() {
+        return withHuntingGround(true);
+    }
+
+    /**
      * Sets whether the vampire has the Black Hand trait.
      *
      * @param blackHand whether card has the Black Hand trait

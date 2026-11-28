@@ -17,6 +17,8 @@ public final class StandardTriggers {
     public static final String UNLOCK_PHASE_BEGIN_UNLOCK = "standard_unlock_phase_begin_unlock";
     /** Built-in unlock-phase begin trigger that resets per-unlock-phase Edge pool usage. */
     public static final String UNLOCK_PHASE_BEGIN_RESET_EDGE = "standard_unlock_phase_begin_reset_edge";
+    /** Built-in unlock-phase end trigger that clears temporary hunting ground usage and blood-gain counters. */
+    public static final String UNLOCK_PHASE_END_CLEAR_HUNTING_GROUNDS = "standard_unlock_phase_end_clear_hunting_grounds";
     /** Built-in master-phase end trigger that refills a Methuselah's master phase actions. */
     public static final String MASTER_PHASE_END_REFILL = "standard_master_phase_end_refill";
     /** Built-in influence-phase begin trigger that grants the active Methuselah's influence transfers. */
@@ -64,6 +66,31 @@ public final class StandardTriggers {
                         game.view().set(Attributes.EDGE_UNLOCK_USED, false);
                     }
                 })
+                .build();
+    }
+
+    /**
+     * Creates the built-in trigger definition that removes temporary hunting ground
+     * counters ({@link Attributes#HUNTING_GROUND_BLOOD_GAINED} and
+     * {@link Attributes#HUNTING_GROUND_USED}) from all entities when the active
+     * Methuselah's {@link Phase#UNLOCK} ends.
+     *
+     * @return unlock-phase hunting ground cleanup trigger definition
+     */
+    public static TriggerDefinition unlockPhaseEndClearHuntingGrounds() {
+        return TriggerDefinitionBuilder.create(UNLOCK_PHASE_END_CLEAR_HUNTING_GROUNDS)
+                .name("Clear Hunting Ground Counters")
+                .onPhaseEnd(Phase.UNLOCK)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> game.views().toList().forEach(view -> {
+                    if (view.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) != 0) {
+                        view.set(Attributes.HUNTING_GROUND_BLOOD_GAINED, (String) null);
+                    }
+                    if (view.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) != 0) {
+                        view.set(Attributes.HUNTING_GROUND_USED, (String) null);
+                    }
+                }))
                 .build();
     }
 
@@ -146,6 +173,7 @@ public final class StandardTriggers {
         Map<String, TriggerDefinition> defs = new LinkedHashMap<>();
         register(defs, unlockPhaseBeginUnlock());
         register(defs, unlockPhaseBeginResetEdge());
+        register(defs, unlockPhaseEndClearHuntingGrounds());
         register(defs, masterPhaseEndRefill());
         register(defs, influencePhaseBeginTransfers());
         register(defs, discardPhaseBeginActions());

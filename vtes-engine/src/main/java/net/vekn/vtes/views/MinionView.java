@@ -43,6 +43,26 @@ public class MinionView extends View {
     }
 
     /**
+     * Adds blood counters to this minion capped at its current evaluated {@link #capacity()},
+     * returning the actual number of blood counters gained.
+     *
+     * @param amount requested blood counters to add
+     * @return actual number of blood counters gained ({@code 0} if {@code amount <= 0} or already at capacity)
+     */
+    public int gainBlood(int amount) {
+        if (amount <= 0) {
+            return 0;
+        }
+        int currentBlood = blood();
+        int availableRoom = Math.max(0, capacity() - currentBlood);
+        int gained = Math.min(amount, availableRoom);
+        if (gained > 0) {
+            set(Attributes.BLOOD, currentBlood + gained);
+        }
+        return gained;
+    }
+
+    /**
      * Returns the starting or current capacity of this vampire, including active attribute effects.
      *
      * @return capacity

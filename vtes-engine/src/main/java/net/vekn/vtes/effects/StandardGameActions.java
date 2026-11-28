@@ -28,6 +28,7 @@ import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
@@ -37,8 +38,10 @@ import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.GameActionView;
+import net.vekn.vtes.views.MinionView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
@@ -52,6 +55,7 @@ import static net.vekn.vtes.cards.CardRequirements.currentActionType;
 import static net.vekn.vtes.cards.CardRequirements.hasCardsInLibrary;
 import static net.vekn.vtes.cards.CardRequirements.hasClan;
 import static net.vekn.vtes.cards.CardRequirements.hasPriority;
+import static net.vekn.vtes.cards.CardRequirements.hasSect;
 import static net.vekn.vtes.cards.CardRequirements.hasSuperiorDiscipline;
 import static net.vekn.vtes.cards.CardRequirements.inPhase;
 import static net.vekn.vtes.cards.CardRequirements.inRegion;
@@ -836,6 +840,298 @@ public final class StandardGameActions {
                         }
                     });
                 });
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for playing a Location Hunting Ground Master card
+     * from hand into play attached to the controlling player, deducting {@code poolCost} and checking
+     * an optional {@code extraPlayRequirement}.
+     *
+     * @param poolCost             pool cost paid when playing the card ({@code 0} if free)
+     * @param extraPlayRequirement additional requirement on play (e.g. controlling a ready vampire of a
+     *                             specific clan or path), or {@code null} if none
+     * @return configured Master play action builder
+     */
+    public static GameActionDefinitionBuilder huntingGroundPlay(
+            int poolCost,
+            BiPredicate<Game, View> extraPlayRequirement) {
+        BiPredicate<Game, View> usability = inPhase(Phase.MASTER);
+        if (poolCost > 0) {
+            usability = usability.and(canPayPool(poolCost));
+        }
+        if (extraPlayRequirement != null) {
+            usability = usability.and(extraPlayRequirement);
+        }
+        return GameActionDefinitionBuilder.create()
+                .master()
+                .assignable(isPlayer())
+                .usable(usability)
+                .evaluate((game, actionView) -> {
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    if (poolCost > 0) {
+                        payPool(game, player, poolCost);
+                    }
+                    putPlayedMasterInPlay(game, actionView, player);
+                });
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for playing a Clan Hunting Ground Master card
+     * from hand into play, requiring the Methuselah to pay {@code poolCost} and control a ready
+     * vampire of {@code clan}.
+     *
+     * @param clan     required clan name, must not be null
+     * @param poolCost pool cost paid when playing the card
+     * @return configured Master play action builder
+     */
+    public static GameActionDefinitionBuilder clanHuntingGroundPlay(String clan, int poolCost) {
+        Objects.requireNonNull(clan, "Clan is null");
+        return huntingGroundPlay(
+                poolCost,
+                CardRequirements.controlsMinionMatching(allOf(isReady(), isVampire(), hasClan(clan))));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for the standard in-play Hunting Ground unlock-phase
+     * action granting 1 blood (capped at capacity) to any ready controlled vampire that has not yet
+     * gained blood from a hunting ground during this unlock phase.
+     *
+     * @return configured in-play Hunting Ground unlock action builder
+     */
+    public static GameActionDefinitionBuilder huntingGroundGainBlood() {
+        return huntingGroundGainBlood(null);
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for an in-play Hunting Ground unlock-phase
+     * action granting 1 blood (capped at capacity) to an eligible ready controlled vampire satisfying
+     * {@code targetVampireRequirement} that has not yet gained blood from a hunting ground this turn.
+     *
+     * @param targetVampireRequirement additional requirement tested against the recipient vampire, or
+     *                                 {@code null} to allow any ready controlled vampire
+     * @return configured in-play Hunting Ground unlock action builder
+     */
+    public static GameActionDefinitionBuilder huntingGroundGainBlood(BiPredicate<Game, View> targetVampireRequirement) {
+        return GameActionDefinitionBuilder.create()
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) == 0
+                        && subject instanceof PlayerView player
+                        && !eligibleHuntingGroundTargets(game, player, targetVampireRequirement).isEmpty())
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(actionView -> eligibleHuntingGroundTargets(
+                                actionView.game(),
+                                actionView.controller().as(PlayerView.class),
+                                targetVampireRequirement))
+                        .build())
+                .evaluate((game, actionView) -> {
+                    Optional<View> providerOpt = actionView.provider();
+                    if (providerOpt.isEmpty()) {
+                        return;
+                    }
+                    View provider = providerOpt.get();
+                    if (!provider.isInPlay()
+                            || provider.isContested()
+                            || provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) != 0) {
+                        return;
+                    }
+                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    if (target.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) != 0) {
+                        return;
+                    }
+                    provider.set(Attributes.HUNTING_GROUND_USED, 1);
+                    target.set(Attributes.HUNTING_GROUND_BLOOD_GAINED, 1);
+                    gainBloodCapped(target, 1);
+                });
+    }
+
+    /**
+     * Creates the unlock-phase action for Jungle Hunting Ground ({@code 101030}) that locks the
+     * location to store 1 blood counter when it currently has fewer than 3 blood.
+     *
+     * @return configured add-blood action builder
+     */
+    public static GameActionDefinitionBuilder jungleHuntingGroundAddBlood() {
+        return GameActionDefinitionBuilder.create()
+                .name("Jungle Hunting Ground: Add Blood")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && provider.optionalInteger(Attributes.BLOOD, 0) < 3)
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                    int current = provider.optionalInteger(Attributes.BLOOD, 0);
+                    if (!provider.isInPlay()
+                            || provider.isContested()
+                            || provider.optionalBoolean(Attributes.LOCKED, false)
+                            || current >= 3) {
+                        return;
+                    }
+                    provider.set(Attributes.LOCKED, true);
+                    provider.set(Attributes.BLOOD, current + 1);
+                }));
+    }
+
+    /**
+     * Creates the unlock-phase action for Jungle Hunting Ground ({@code 101030}) that locks the
+     * location to move all stored blood (capped at capacity) to an eligible ready Laibon vampire.
+     *
+     * @return configured move-blood action builder
+     */
+    public static GameActionDefinitionBuilder jungleHuntingGroundMoveBlood() {
+        BiPredicate<Game, View> laibonFilter = hasSect(Sect.LAIBON);
+        return GameActionDefinitionBuilder.create()
+                .name("Jungle Hunting Ground: Move Blood")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && provider.optionalInteger(Attributes.BLOOD, 0) >= 1
+                        && subject instanceof PlayerView player
+                        && !eligibleHuntingGroundTargets(game, player, laibonFilter).isEmpty())
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(actionView -> eligibleHuntingGroundTargets(
+                                actionView.game(),
+                                actionView.controller().as(PlayerView.class),
+                                laibonFilter))
+                        .build())
+                .evaluate((game, actionView) -> {
+                    Optional<View> providerOpt = actionView.provider();
+                    if (providerOpt.isEmpty()) {
+                        return;
+                    }
+                    View provider = providerOpt.get();
+                    int stored = provider.optionalInteger(Attributes.BLOOD, 0);
+                    if (!provider.isInPlay()
+                            || provider.isContested()
+                            || provider.optionalBoolean(Attributes.LOCKED, false)
+                            || stored <= 0) {
+                        return;
+                    }
+                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    if (target.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) != 0) {
+                        return;
+                    }
+                    provider.set(Attributes.LOCKED, true);
+                    provider.set(Attributes.BLOOD, 0);
+                    target.set(Attributes.HUNTING_GROUND_BLOOD_GAINED, 1);
+                    gainBloodCapped(target, stored);
+                });
+    }
+
+    /**
+     * Creates the unlock-phase action for Poacher's Hunting Ground ({@code 101404}), allowing the
+     * controlling Methuselah to give 1 blood (capped at capacity) to up to {@code X} ready Anarch
+     * vampires per unlock phase, where {@code X} is the number of non-derivative hunting grounds
+     * currently controlled by other Methuselahs.
+     *
+     * @return configured Poacher's Hunting Ground unlock action builder
+     */
+    public static GameActionDefinitionBuilder poachersHuntingGroundGainBlood() {
+        BiPredicate<Game, View> anarchFilter = hasSect(Sect.ANARCH);
+        return GameActionDefinitionBuilder.create()
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && subject instanceof PlayerView player
+                        && provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0)
+                                < countOtherPlayersNonDerivativeHuntingGrounds(game, player.id())
+                        && !eligibleHuntingGroundTargets(game, player, anarchFilter).isEmpty())
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(actionView -> eligibleHuntingGroundTargets(
+                                actionView.game(),
+                                actionView.controller().as(PlayerView.class),
+                                anarchFilter))
+                        .build())
+                .evaluate((game, actionView) -> {
+                    Optional<View> providerOpt = actionView.provider();
+                    if (providerOpt.isEmpty()) {
+                        return;
+                    }
+                    View provider = providerOpt.get();
+                    int used = provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0);
+                    int limit = countOtherPlayersNonDerivativeHuntingGrounds(game, actionView.controllerId());
+                    if (!provider.isInPlay() || provider.isContested() || used >= limit) {
+                        return;
+                    }
+                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    if (target.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) != 0) {
+                        return;
+                    }
+                    provider.set(Attributes.HUNTING_GROUND_USED, used + 1);
+                    target.set(Attributes.HUNTING_GROUND_BLOOD_GAINED, 1);
+                    gainBloodCapped(target, 1);
+                });
+    }
+
+    private static List<UUID> eligibleHuntingGroundTargets(
+            Game game,
+            PlayerView player,
+            BiPredicate<Game, View> extraFilter) {
+        if (game == null || player == null) {
+            return List.of();
+        }
+        UUID playerId = player.id();
+        return game.views()
+                .filter(v -> v.optionalId(Attributes.CONTROLLER).map(playerId::equals).orElse(false))
+                .filter(v -> !v.isContested())
+                .filter(v -> isVampire().test(game, v) && isReady().test(game, v))
+                .filter(v -> v.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) == 0)
+                .filter(v -> extraFilter == null || extraFilter.test(game, v))
+                .map(View::id)
+                .toList();
+    }
+
+    private static int countOtherPlayersNonDerivativeHuntingGrounds(Game game, UUID playerId) {
+        if (game == null || playerId == null) {
+            return 0;
+        }
+        return (int) game.views()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> v.optionalId(Attributes.CONTROLLER).map(id -> !playerId.equals(id)).orElse(false))
+                .filter(v -> v.optionalCard()
+                        .map(card -> card.isHuntingGround() && !"101404".equals(card.id()))
+                        .orElse(false))
+                .count();
     }
 
     /**
@@ -1664,7 +1960,8 @@ public final class StandardGameActions {
 
     /**
      * Adds blood counters to {@code minion} capped at its current evaluated
-     * capacity.
+     * capacity, delegating to {@link MinionView#gainBlood(int)} or
+     * {@link CardView#gainBlood(int)} when applicable.
      *
      * @param minion the minion receiving blood, must not be null
      * @param amount the requested amount of blood to gain
@@ -1674,6 +1971,12 @@ public final class StandardGameActions {
         Objects.requireNonNull(minion, "Minion is null");
         if (amount <= 0) {
             return 0;
+        }
+        if (minion instanceof MinionView minionView) {
+            return minionView.gainBlood(amount);
+        }
+        if (minion instanceof CardView cardView && cardView.isInPlay() && cardView.capacity() > 0) {
+            return cardView.gainBlood(amount);
         }
         int currentBlood = minion.optionalInteger(Attributes.BLOOD, 0);
         int capacity = minion.integerValue(Attributes.CAPACITY, 0).value();

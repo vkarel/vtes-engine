@@ -56,7 +56,24 @@ public class GameActionDefinitionBuilder {
     private BiConsumer<Game, GameActionView> evaluator;
     private BiPredicate<Game, View> assignability;
     private BiPredicate<Game, View> usability;
+    private ProviderPredicate providerUsability;
     private BiPredicate<Game, View> mandatoryPredicate;
+
+    /**
+     * Functional predicate evaluating usability against both the action provider and target subject.
+     */
+    @FunctionalInterface
+    public interface ProviderPredicate {
+        /**
+         * Tests whether an action supplied by {@code provider} can be used by {@code subject} in {@code game}.
+         *
+         * @param game     current game instance
+         * @param provider entity supplying or backing the action
+         * @param subject  entity initiating or affected by the action
+         * @return {@code true} if usable
+         */
+        boolean test(Game game, View provider, View subject);
+    }
 
     private GameActionDefinitionBuilder() {
     }
@@ -660,6 +677,23 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Configures or combines a provider-aware usability predicate checking whether this action
+     * can be used for a specific {@code (game, provider, subject)} tuple in the current game state.
+     *
+     * @param usability the provider-aware usability predicate, must not be null
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder usable(ProviderPredicate usability) {
+        Objects.requireNonNull(usability, "Usability is null");
+        ProviderPredicate existing = this.providerUsability;
+        this.providerUsability = existing == null
+                ? usability
+                : (game, provider, subject) -> existing.test(game, provider, subject)
+                        && usability.test(game, provider, subject);
+        return this;
+    }
+
+    /**
      * Marks this game action as unconditionally mandatory whenever it is usable.
      *
      * @return this builder
@@ -903,6 +937,7 @@ public class GameActionDefinitionBuilder {
         final boolean effectiveLimitedBleed = resolvedEffectDef != null && resolvedEffectDef.isLimitedBleed();
         final BiPredicate<Game, View> actionAssignability = this.assignability;
         final BiPredicate<Game, View> actionMandatory = this.mandatoryPredicate;
+        final ProviderPredicate actionProviderUsability = this.providerUsability;
         final BiPredicate<Game, View> baselineUsability = buildBaselineUsability(
                 actionType, this.outOfTurn, actionCardId.orElse(null), effectiveLimitedBleed, resolvedCombatEffectDef);
         final BiPredicate<Game, View> actionUsability;
@@ -957,6 +992,14 @@ public class GameActionDefinitionBuilder {
                     return actionUsability.test(game, subject);
                 }
                 return true;
+            }
+
+            @Override
+            public boolean isUsable(Game game, View provider, View subject) {
+                if (!isUsable(game, subject)) {
+                    return false;
+                }
+                return actionProviderUsability == null || actionProviderUsability.test(game, provider, subject);
             }
 
             @Override

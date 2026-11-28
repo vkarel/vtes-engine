@@ -428,10 +428,11 @@ public class GameView extends View {
         } else {
             usabilityTarget = playerView;
         }
-        context.require(() -> def.isAssignable(game(), usabilityTarget) && def.isUsable(game(), usabilityTarget),
+        View resolvedProvider = providerView != null ? providerView : usabilityTarget;
+        context.require(() -> def.isAssignable(game(), usabilityTarget)
+                        && def.isUsable(game(), resolvedProvider, usabilityTarget),
                 "GameAction '${actionId}' is not usable");
         if (playerView instanceof PlayerView actingPlayer && isMinionMandatoryOnly(actingPlayer)) {
-            View resolvedProvider = providerView != null ? providerView : usabilityTarget;
             context.require(() -> def.isMandatory(game(), resolvedProvider, usabilityTarget),
                     "GameAction '${actionId}' cannot be chosen while mandatory game actions remain in MINION phase");
         }

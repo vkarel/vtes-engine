@@ -1208,13 +1208,11 @@ public final class ClientStateSerializer {
             if (!isActionAllowedNow(def, hasOngoingAction)) {
                 continue;
             }
-            if (minionMandatoryOnly) {
-                View provider = resolveActionProvider(game, entry.providerId(), player);
-                if (!def.isMandatory(game, provider, player)) {
-                    continue;
-                }
+            View provider = resolveActionProvider(game, entry.providerId(), player);
+            if (minionMandatoryOnly && !def.isMandatory(game, provider, player)) {
+                continue;
             }
-            if (def.isUsable(game, player)) {
+            if (def.isUsable(game, provider, player)) {
                 actions.add(new ClientChooseAction(def.id(), player.id(), entry.providerId()));
             }
         }
@@ -1224,7 +1222,7 @@ public final class ClientStateSerializer {
                 cardOpt.get().gameActions(game)
                         .filter(def -> isActionAllowedNow(def, hasOngoingAction))
                         .filter(def -> !minionMandatoryOnly || def.isMandatory(game, handCard, player))
-                        .filter(def -> def.isAssignable(game, player) && def.isUsable(game, player))
+                        .filter(def -> def.isAssignable(game, player) && def.isUsable(game, handCard, player))
                         .forEach(def -> actions.add(new ClientChooseAction(def.id(), handCard.id(), handCard.id())));
             }
         }
@@ -1243,13 +1241,11 @@ public final class ClientStateSerializer {
             if (!isActionAllowedNow(def, hasOngoingAction)) {
                 continue;
             }
-            if (minionMandatoryOnly) {
-                View provider = resolveActionProvider(game, entry.providerId(), minion);
-                if (!def.isMandatory(game, provider, minion)) {
-                    continue;
-                }
+            View provider = resolveActionProvider(game, entry.providerId(), minion);
+            if (minionMandatoryOnly && !def.isMandatory(game, provider, minion)) {
+                continue;
             }
-            if (def.isUsable(game, minion)) {
+            if (def.isUsable(game, provider, minion)) {
                 actions.add(new ClientChooseAction(def.id(), minion.id(), entry.providerId()));
             }
         }
@@ -1259,7 +1255,7 @@ public final class ClientStateSerializer {
                 cardOpt.get().gameActions(game)
                         .filter(def -> isActionAllowedNow(def, hasOngoingAction))
                         .filter(def -> !minionMandatoryOnly || def.isMandatory(game, handCard, minion))
-                        .filter(def -> def.isAssignable(game, minion) && def.isUsable(game, minion))
+                        .filter(def -> def.isAssignable(game, minion) && def.isUsable(game, handCard, minion))
                         .forEach(def -> actions.add(new ClientChooseAction(def.id(), minion.id(), handCard.id())));
             }
         }
@@ -1277,13 +1273,11 @@ public final class ClientStateSerializer {
             if (!isActionAllowedNow(def, hasOngoingAction)) {
                 continue;
             }
-            if (minionMandatoryOnly) {
-                View provider = resolveActionProvider(game, entry.providerId(), target);
-                if (!def.isMandatory(game, provider, target)) {
-                    continue;
-                }
+            View provider = resolveActionProvider(game, entry.providerId(), target);
+            if (minionMandatoryOnly && !def.isMandatory(game, provider, target)) {
+                continue;
             }
-            if (def.isUsable(game, target)) {
+            if (def.isUsable(game, provider, target)) {
                 actions.add(new ClientChooseAction(def.id(), target.id(), entry.providerId()));
             }
         }

@@ -1,5 +1,6 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -7,6 +8,8 @@ import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.client.ClientChooseAction;
+import net.vekn.vtes.client.ClientStateSerializer;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
@@ -797,5 +800,281 @@ class StandardCardsMastersAndPermanentsTest {
             game.queue().push(Events.passCombatImpulse(combat.impulsePlayerId().orElseThrow()));
             drainQueue(game);
         }
+    }
+
+    @Test
+    void shouldResolveAll27LocationHuntingGroundsWithClanChecksUniquenessUnlockFeedingAndCleanup() {
+        Table t = createTable();
+        List<String> standardClanHuntingGroundIds = List.of(
+                "100015", "100049", "100108", "100136", "102287",
+                "100288", "100426", "100724", "100996", "101102",
+                "101243", "101354", "101415", "101421", "101753",
+                "101808", "101821", "101953", "102066", "102075",
+                "102084", "102150", "102212");
+        List<String> allLocationHuntingGroundIds = new java.util.ArrayList<>(standardClanHuntingGroundIds);
+        allLocationHuntingGroundIds.addAll(List.of("102311", "101344", "101030", "101404"));
+
+        for (String id : allLocationHuntingGroundIds) {
+            Card card = t.env().cards().byId(id);
+            assertThat(card.isUnique()).as("unique for %s", id).isTrue();
+            assertThat(card.isLocation()).as("location for %s", id).isTrue();
+            assertThat(card.isHuntingGround()).as("huntingGround for %s", id).isTrue();
+        }
+        Card trophyHg = t.env().cards().byId("102032");
+        assertThat(trophyHg.isLocation()).isFalse();
+
+        // Alice controls a ready Tremere (cap 2, blood 1) and a ready Malkavian CardView (cap 4, blood 3)
+        View tremere = addVampireInRegion(t.game(), t.alice(), "200058", Region.READY, 1); // Almiro Suarez, cap 2
+        Entity malkCardEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, t.alice().id())
+                .attribute(Attributes.CONTROLLER, t.alice().id())
+                .attribute(Attributes.CARD_ID, "200012") // Adelaide Davis (Malkavian), cap 4
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.BLOOD, 3)
+                .build();
+        t.game().registerEntity(malkCardEntity);
+        t.alice().reconcile();
+        View malkavian = t.game().getView(malkCardEntity.id());
+
+        View bobTremere = addVampireInRegion(t.game(), t.bob(), "200058", Region.READY, 1);
+
+        Entity academicAlice = addCardToHand(t.game(), t.alice(), "100015", 0);
+        Entity asylumAlice = addCardToHand(t.game(), t.alice(), "100108", 1);
+        Entity universityAlice = addCardToHand(t.game(), t.alice(), "102075", 2); // Tremere antitribu (not present)
+        Entity academicBob = addCardToHand(t.game(), t.bob(), "100015", 0);
+
+        // Cannot play University Hunting Ground without a ready Tremere antitribu
+        assertThat(t.defs().byId("102075").isUsable(t.game(), t.game().getView(universityAlice.id()), t.alice()))
+                .isFalse();
+
+        // Alice plays Academic Hunting Ground (100015) and Asylum Hunting Ground (100108)
+        t.alice().set(Attributes.MASTER_ACTIONS, 2);
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .actionId("100015").providerId(academicAlice.id()).subjectId(academicAlice.id()).build());
+        passAllCancelPriority(t.game());
+        drainQueue(t.game());
+
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .actionId("100108").providerId(asylumAlice.id()).subjectId(asylumAlice.id()).build());
+        passAllCancelPriority(t.game());
+        drainQueue(t.game());
+
+        assertThat(t.alice().pool()).isEqualTo(16);
+        assertThat(t.game().getView(academicAlice.id()).region()).isEqualTo(Region.IN_PLAY);
+        assertThat(t.game().getView(academicAlice.id()).attachedToId()).contains(t.alice().id());
+        assertThat(t.game().getView(asylumAlice.id()).region()).isEqualTo(Region.IN_PLAY);
+
+        // Not usable during MASTER phase
+        assertThat(t.alice().usableGameActions().stream().map(def -> def.id()))
+                .doesNotContain("100015_2", "100108_2");
+
+        // Advance back to Alice's UNLOCK phase
+        t.game().view().setPhase(Phase.UNLOCK);
+        t.game().handleAllEvents();
+        t.game().view().setWindow(GameWindow.UNLOCK_PHASE);
+
+        // Opponent cannot use Alice's hunting grounds
+        assertThat(t.bob().usableGameActions()).isEmpty();
+
+        // Alice uses Academic Hunting Ground on Adelaide (Malkavian, any clan allowed; reaches capacity 4)
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .actionId("100015_2").providerId(academicAlice.id()).build());
+        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .argumentName(Attributes.TARGET_MINION).value(malkavian.id().toString()).build());
+        t.game().handleAllEvents();
+
+        assertThat(malkavian.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
+        assertThat(malkavian.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0)).isEqualTo(1);
+        assertThat(t.game().getView(academicAlice.id()).optionalInteger(Attributes.HUNTING_GROUND_USED, 0)).isEqualTo(1);
+
+        // Same hunting ground is no longer offered by serializer
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+        List<ClientChooseAction> aliceChoices = serializer.project(t.game(), t.alice().id())
+                .players().stream()
+                .filter(p -> p.id().equals(t.alice().id()))
+                .findFirst().orElseThrow()
+                .possibleGameActions();
+        assertThat(aliceChoices).noneMatch(c -> "100015_2".equals(c.actionId()));
+        assertThat(aliceChoices).anyMatch(c -> "100108_2".equals(c.actionId()));
+
+        // Using Asylum Hunting Ground rejects Adelaide (already marked) and succeeds on Almiro Suarez (capped gain)
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .actionId("100108_2").providerId(asylumAlice.id()).build());
+        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .argumentName(Attributes.TARGET_MINION).value(malkavian.id().toString()).build());
+        assertThatThrownBy(() -> drainQueue(t.game()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
+        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .argumentName(Attributes.TARGET_MINION).value(tremere.id().toString()).build());
+        t.game().handleAllEvents();
+
+        assertThat(tremere.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2); // capped at cap 2
+        assertThat(tremere.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0)).isEqualTo(1);
+
+        // Leaving UNLOCK phase automatically clears temporary HG counters on both vampires and HGs
+        t.game().view().setPhase(Phase.MASTER);
+        t.game().handleAllEvents();
+        assertThat(malkavian.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED)).isEmpty();
+        assertThat(tremere.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED)).isEmpty();
+        assertThat(t.game().getView(academicAlice.id()).optionalInteger(Attributes.HUNTING_GROUND_USED)).isEmpty();
+        assertThat(t.game().getView(asylumAlice.id()).optionalInteger(Attributes.HUNTING_GROUND_USED)).isEmpty();
+
+        // Bob plays duplicate Academic Hunting Ground -> both copies are contested and revoked
+        t.game().view().setActivePlayer(t.bob().id());
+        t.game().view().setWindow(GameWindow.MASTER_PHASE);
+        assertThat(bobTremere.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(1);
+        t.game().input().receive(t.bobExt(), ChooseGameAction.builder()
+                .gameId(t.game().id()).playerId(t.bob().id())
+                .actionId("100015").providerId(academicBob.id()).subjectId(academicBob.id()).build());
+        passAllCancelPriority(t.game());
+        drainQueue(t.game());
+
+        assertThat(t.game().getView(academicAlice.id()).isContested()).isTrue();
+        assertThat(t.game().getView(academicBob.id()).isContested()).isTrue();
+
+        t.game().view().setActivePlayer(t.alice().id());
+        t.game().view().setPhase(Phase.UNLOCK);
+        t.game().handleAllEvents();
+        // Contested Academic Hunting Ground is unusable; uncontested Asylum Hunting Ground IS usable again
+        assertThat(t.alice().usableGameActions().stream().map(def -> def.id()))
+                .doesNotContain("100015_2")
+                .contains("100108_2");
+    }
+
+    @Test
+    void shouldResolveSpecialLocationHuntingGroundsBurialSitePalaceJungleAndPoachers() {
+        Table t = createTable();
+        View guruhiEmpty = addVampireInRegion(t.game(), t.alice(), "200130", Region.READY, 0); // Aren, Guruhi cap 7, 0 blood
+        View guruhiBlooded = addVampireInRegion(t.game(), t.alice(), "201053", Region.READY, 2); // Ngozi, Guruhi cap 9
+        View akunanse = addVampireInRegion(t.game(), t.alice(), "200028", Region.READY, 6); // Aisata Swanou, Akunanse & Laibon cap 7
+        View anarch1 = addVampireInRegion(t.game(), t.alice(), "200030", Region.READY, 2); // Aisha az-Zahra, Anarch cap 9
+        View anarch2 = addVampireInRegion(t.game(), t.alice(), "201664", Region.READY, 3); // Adrino Manauara, Anarch cap 8
+        View pathVamp = addVampireInRegion(t.game(), t.alice(), "201734", Region.READY, 1); // Abderrahim, Death and the Soul cap 9
+
+        // Bob controls 2 non-derivative HGs (Alice's own 3 HGs must not count toward Poacher's X = 2)
+        Entity bobHg1 = addCardToRegion(t.game(), t.bob(), "101808", Region.IN_PLAY, 0);
+        Entity bobHg2 = addCardToRegion(t.game(), t.bob(), "102150", Region.IN_PLAY, 1);
+        t.bob().attachView(t.game().getView(bobHg1.id()));
+        t.bob().attachView(t.game().getView(bobHg2.id()));
+
+        Entity burial = addCardToHand(t.game(), t.alice(), "102311", 0);
+        Entity palace = addCardToHand(t.game(), t.alice(), "101344", 1);
+        Entity jungle = addCardToHand(t.game(), t.alice(), "101030", 2);
+        Entity poachers = addCardToHand(t.game(), t.alice(), "101404", 3);
+
+        t.alice().set(Attributes.MASTER_ACTIONS, 4);
+        for (var play : List.of(
+                new String[] { "102311", burial.id().toString() },
+                new String[] { "101344", palace.id().toString() },
+                new String[] { "101030", jungle.id().toString() },
+                new String[] { "101404", poachers.id().toString() })) {
+            UUID cid = UUID.fromString(play[1]);
+            t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                    .gameId(t.game().id()).playerId(t.alice().id())
+                    .actionId(play[0]).providerId(cid).subjectId(cid).build());
+            passAllCancelPriority(t.game());
+            drainQueue(t.game());
+        }
+        // 2 (Burial Site) + 1 (Palace) + 1 (Jungle) + 0 (Poacher's) = 4 pool paid
+        assertThat(t.alice().pool()).isEqualTo(16);
+
+        // Unlock phase 1: Jungle stores 1 blood & locks; Palace only feeds Guruhi with >=1 blood (not guruhiEmpty);
+        // Poacher's feeds 2 distinct Anarchs (X = 2 from Bob's 2 non-derivative HGs, ignoring Charles's Poacher's)
+        t.game().view().setPhase(Phase.UNLOCK);
+        t.game().handleAllEvents();
+
+        // Jungle add blood (101030_2)
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .actionId("101030_2").providerId(jungle.id()).build());
+        t.game().handleAllEvents();
+        assertThat(t.game().getView(jungle.id()).optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        assertThat(t.game().getView(jungle.id()).optionalInteger(Attributes.BLOOD, 0)).isEqualTo(1);
+        assertThat(t.alice().usableGameActions().stream().map(def -> def.id()))
+                .doesNotContain("101030_2", "101030_3");
+
+        // Palace (101344_2): rejects guruhiEmpty (0 blood), accepts guruhiBlooded
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .actionId("101344_2").providerId(palace.id()).build());
+        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .argumentName(Attributes.TARGET_MINION).value(guruhiEmpty.id().toString()).build());
+        assertThatThrownBy(() -> drainQueue(t.game()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
+        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .argumentName(Attributes.TARGET_MINION).value(guruhiBlooded.id().toString()).build());
+        t.game().handleAllEvents();
+        assertThat(guruhiBlooded.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
+
+        // Burial Site (102311_2): feeds pathVamp
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .actionId("102311_2").providerId(burial.id()).build());
+        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .argumentName(Attributes.TARGET_MINION).value(pathVamp.id().toString()).build());
+        t.game().handleAllEvents();
+        assertThat(pathVamp.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
+
+        // Poacher's (101404_2): feeds anarch1 then anarch2 (X=2), then becomes unusable for a 3rd activation
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .actionId("101404_2").providerId(poachers.id()).build());
+        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .argumentName(Attributes.TARGET_MINION).value(anarch1.id().toString()).build());
+        t.game().handleAllEvents();
+        assertThat(anarch1.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
+
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .actionId("101404_2").providerId(poachers.id()).build());
+        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .argumentName(Attributes.TARGET_MINION).value(anarch2.id().toString()).build());
+        t.game().handleAllEvents();
+        assertThat(anarch2.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
+        assertThat(t.alice().usableGameActions().stream().map(def -> def.id()))
+                .doesNotContain("101404_2");
+
+        // Next turn -> Alice's next UNLOCK phase unlocks Jungle and resets HG counters; move stored blood to Laibon (capped)
+        t.game().view().setPhase(Phase.DISCARD);
+        t.game().view().nextTurn();
+        t.game().handleAllEvents();
+        t.game().view().setPhase(Phase.DISCARD);
+        t.game().view().nextTurn();
+        t.game().handleAllEvents();
+        t.game().view().setPhase(Phase.DISCARD);
+        t.game().view().nextTurn();
+        t.game().handleAllEvents();
+
+        assertThat(t.game().view().activePlayerId()).isEqualTo(t.alice().id());
+        assertThat(t.game().getView(jungle.id()).optionalBoolean(Attributes.LOCKED, false)).isFalse();
+
+        // Top up Jungle to 2 stored blood, then move all stored blood (capped at akunanse's cap 7: 6 -> 7)
+        t.game().getView(jungle.id()).set(Attributes.BLOOD, "2");
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .actionId("101030_3").providerId(jungle.id()).build());
+        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
+                .gameId(t.game().id()).playerId(t.alice().id())
+                .argumentName(Attributes.TARGET_MINION).value(akunanse.id().toString()).build());
+        t.game().handleAllEvents();
+
+        assertThat(t.game().getView(jungle.id()).optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        assertThat(t.game().getView(jungle.id()).optionalInteger(Attributes.BLOOD, 0)).isZero();
+        assertThat(akunanse.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(7);
+        assertThat(akunanse.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0)).isEqualTo(1);
     }
 }

@@ -762,9 +762,20 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @return list of usable game action definitions
      */
     public List<GameActionDefinition> usableGameActions() {
-        return gameActions.values().stream()
-                .filter(def -> def.isUsable(game, this))
+        return gameActions.entries().stream()
+                .filter(entry -> entry.definition().isUsable(game, resolveActionProvider(entry.providerId()), this))
+                .map(GameActionMap.GameActionEntry::definition)
                 .toList();
+    }
+
+    private View resolveActionProvider(UUID providerId) {
+        if (providerId == null || providerId.equals(entityId) || !hasGameViews()) {
+            return this;
+        }
+        return game.views()
+                .filter(v -> providerId.equals(v.id()))
+                .findFirst()
+                .orElse(this);
     }
 
     /**

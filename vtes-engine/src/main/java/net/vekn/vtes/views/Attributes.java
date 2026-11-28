@@ -225,6 +225,10 @@ public interface Attributes {
     String TITLE = "title";
     /** Attribute key for the contested state boolean flag. */
     String CONTESTED = "contested";
+    /** Temporary counter on a vampire marking that it has gained blood from a hunting ground this unlock phase. */
+    String HUNTING_GROUND_BLOOD_GAINED = "huntingGroundBloodGained";
+    /** Temporary counter on an in-play hunting ground tracking activations during the current unlock phase. */
+    String HUNTING_GROUND_USED = "huntingGroundUsed";
 
     // Combat & CombatEffect attributes
     /** Attribute key for the defending minion UUID in an ongoing combat. */

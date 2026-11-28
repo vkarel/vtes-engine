@@ -15,14 +15,19 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.CardsRepository;
+import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.GameActionDefinitionsRepository;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.GameView;
+import net.vekn.vtes.views.MinionView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.Views;
 
@@ -526,5 +531,157 @@ class TriggersIntegrationTest {
         reloadedGv.setPhase(Phase.INFLUENCE);
         reloaded.handleAllEvents();
         assertThat(reloadedAlice.transfers()).isEqualTo(4);
+    }
+
+    @Test
+    void shouldClearHuntingGroundCountersAtUnlockPhaseEndCapMinionBloodAndEnforceProviderUsability() {
+        Card providerCard = CardBuilder.create("990201")
+                .name("Test Hunting Ground")
+                .type("Master")
+                .providedGameAction("hg_test_use")
+                .build();
+        Card vampCard = CardBuilder.create("990202")
+                .name("Test Vampire")
+                .type("Vampire")
+                .capacity(4)
+                .build();
+        Card capModCard = CardBuilder.create("990203")
+                .name("Capacity Boost")
+                .type("Master")
+                .attributeEffect(Attributes.CAPACITY, 1)
+                .build();
+
+        GameActionDefinition providerGated = GameActionDefinitionBuilder.create("hg_test_use")
+                .name("Use Test HG")
+                .use()
+                .assignable(v -> v != null && v.type() == EntityType.PLAYER)
+                .usable((game, provider, subject) -> provider != null
+                        && provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) == 0)
+                .evaluate((game, av) -> av.provider().ifPresent(p -> p.set(Attributes.HUNTING_GROUND_USED, 1)))
+                .build();
+
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity aliceE = EntityUtils.player("Alice", gameId);
+        Entity bobE = EntityUtils.player("Bob", gameId);
+        Entity minionE = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, aliceE.id())
+                .attribute(Attributes.CONTROLLER, aliceE.id())
+                .attribute(Attributes.CARD_ID, "990202")
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.BLOOD, "3")
+                .attribute(Attributes.HUNTING_GROUND_BLOOD_GAINED, "1")
+                .build();
+        Entity readyCardVampE = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, aliceE.id())
+                .attribute(Attributes.CONTROLLER, aliceE.id())
+                .attribute(Attributes.CARD_ID, "990202")
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.BLOOD, "3")
+                .build();
+        Entity uncontrolledCardVampE = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, aliceE.id())
+                .attribute(Attributes.CONTROLLER, aliceE.id())
+                .attribute(Attributes.CARD_ID, "990202")
+                .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.BLOOD, "2")
+                .build();
+        Entity hgE = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, aliceE.id())
+                .attribute(Attributes.CONTROLLER, aliceE.id())
+                .attribute(Attributes.CARD_ID, "990201")
+                .attribute(Attributes.REGION, Region.IN_PLAY)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.HUNTING_GROUND_USED, "1")
+                .build();
+        Entity capModE = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, aliceE.id())
+                .attribute(Attributes.CONTROLLER, aliceE.id())
+                .attribute(Attributes.CARD_ID, "990203")
+                .attribute(Attributes.REGION, Region.IN_PLAY)
+                .attribute(Attributes.INDEX, 1)
+                .build();
+
+        Cards cards = new CardsRepository(Map.of(
+                "990201", providerCard,
+                "990202", vampCard,
+                "990203", capModCard));
+        Environment env = Environment.builder()
+                .cards(cards)
+                .views(Views.instance())
+                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(providerGated)))
+                .build();
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(aliceE)
+                .entity(bobE)
+                .entity(minionE)
+                .entity(readyCardVampE)
+                .entity(uncontrolledCardVampE)
+                .entity(hgE)
+                .entity(capModE)
+                .build();
+        game.reconcile();
+
+        GameView gv = game.view();
+        PlayerView alice = gv.player(aliceE.id());
+        PlayerView bob = gv.player(bobE.id());
+        linkPlayers(alice, bob);
+        gv.setActivePlayer(alice.id());
+
+        // Capped MinionView blood gain (base capacity 4, then +1 with attached modifier = 5)
+        MinionView minion = game.getView(minionE.id(), MinionView.class);
+        assertThat(minion.gainBlood(0)).isZero();
+        assertThat(minion.gainBlood(3)).isEqualTo(1);
+        assertThat(minion.blood()).isEqualTo(4);
+        assertThat(minion.gainBlood(1)).isZero();
+        minion.attachView(game.getView(capModE.id()));
+        assertThat(minion.gainBlood(3)).isEqualTo(1);
+        assertThat(minion.blood()).isEqualTo(5);
+
+        // CardView: ready in-play vampire caps at capacity; uncontrolled card does not cap
+        CardView readyCardVamp = game.getView(readyCardVampE.id(), CardView.class);
+        assertThat(readyCardVamp.gainBlood(5)).isEqualTo(1);
+        assertThat(readyCardVamp.blood()).isEqualTo(4);
+        CardView uncCardVamp = game.getView(uncontrolledCardVampE.id(), CardView.class);
+        assertThat(uncCardVamp.gainBlood(4)).isEqualTo(4);
+        assertThat(uncCardVamp.blood()).isEqualTo(6);
+
+        // Provider-gated action is hidden while HUNTING_GROUND_USED == 1
+        assertThat(alice.usableGameActions()).isEmpty();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> gv.newGameAction(ChooseGameAction.builder()
+                        .gameId(game.id())
+                        .playerId(alice.id())
+                        .providerId(hgE.id())
+                        .actionId("hg_test_use")
+                        .build()))
+                .isInstanceOf(RuntimeException.class);
+
+        // Transitioning UNLOCK -> MASTER automatically removes temporary HG counters
+        gv.setPhase(Phase.MASTER);
+        game.handleAllEvents();
+        assertThat(minion.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED)).isEmpty();
+        assertThat(game.getView(hgE.id()).optionalInteger(Attributes.HUNTING_GROUND_USED)).isEmpty();
+        assertThat(alice.usableGameActions()).extracting(GameActionDefinition::id).containsExactly("hg_test_use");
+
+        // Invoking the provider-gated action succeeds now and marks the provider again
+        gv.newGameAction(ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(alice.id())
+                .providerId(hgE.id())
+                .actionId("hg_test_use")
+                .build());
+        game.handleAllEvents();
+        assertThat(game.getView(hgE.id()).optionalInteger(Attributes.HUNTING_GROUND_USED)).contains(1);
+        assertThat(alice.usableGameActions()).isEmpty();
     }
 }

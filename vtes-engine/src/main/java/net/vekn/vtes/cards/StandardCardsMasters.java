@@ -71,13 +71,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Tremere")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Tremere")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Tremere", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("100017")
                 .name("Achilles' Heel")
@@ -171,14 +169,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Brujah antitribu")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(
-                                        allOf(isReady(), hasClan("Brujah antitribu")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Brujah antitribu", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("100050")
                 .name("Anachronism")
@@ -326,13 +321,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Malkavian")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Malkavian")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Malkavian", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("100114")
                 .name("Auspex")
@@ -366,13 +359,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Osebo")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Osebo")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Osebo", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("100140")
                 .name("Bastille Opera House")
@@ -436,13 +427,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Hecata")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Hecata")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Hecata", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("100165")
                 .name("Black Forest Base")
@@ -644,14 +633,13 @@ final class StandardCardsMasters {
                 .name("Burial Site Hunting Ground")
                 .type("Master")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(
-                                        allOf(isReady(), isVampire(), hasPath("Death and the Soul")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.huntingGroundPlay(
+                        2,
+                        controlsMinionMatching(allOf(isReady(), isVampire(), hasPath("Death and the Soul")))))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("100275")
                 .name("Cadet")
@@ -689,14 +677,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Gangrel antitribu")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(
-                                        allOf(isReady(), hasClan("Gangrel antitribu")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Gangrel antitribu", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("100292")
                 .name("Capitalist")
@@ -1022,14 +1007,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Ventrue antitribu")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(
-                                        allOf(isReady(), hasClan("Ventrue antitribu")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Ventrue antitribu", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("100438")
                 .name("Cracking the Wall")
@@ -1499,14 +1481,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Toreador antitribu")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(
-                                        allOf(isReady(), hasClan("Toreador antitribu")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Toreador antitribu", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("100728")
                 .name("Filchware's Pawn Shop")
@@ -2152,14 +2131,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Malkavian antitribu")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(
-                                        allOf(isReady(), hasClan("Malkavian antitribu")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Malkavian antitribu", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("100997")
                 .name("Insurance Scam")
@@ -2227,13 +2203,12 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Akunanse")
                 .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(1),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Akunanse")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Akunanse", 1))
+                .providedGameAction(StandardGameActions.jungleHuntingGroundAddBlood())
+                .providedGameAction(StandardGameActions.jungleHuntingGroundMoveBlood()));
 
         add(cards, CardBuilder.create("101067")
                 .name("KRCG News Radio")
@@ -2392,13 +2367,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Tzimisce")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Tzimisce")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Tzimisce", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("101103")
                 .name("Life Boon")
@@ -2766,13 +2739,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Giovanni")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Giovanni")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Giovanni", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("101253")
                 .name("Mundane")
@@ -2952,13 +2923,12 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Guruhi")
                 .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(1),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Guruhi")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Guruhi", 1))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood(
+                        allOf(hasClan("Guruhi"), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("101346")
                 .name("Palla Grande")
@@ -3026,13 +2996,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Ravnos")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Ravnos")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Ravnos", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("101360")
                 .name("Path of Death and the Soul")
@@ -3118,10 +3086,11 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101404")
                 .name("Poacher's Hunting Ground")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.huntingGroundPlay(0, null))
+                .providedGameAction(StandardGameActions.poachersHuntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("101410")
                 .name("Police Department")
@@ -3136,13 +3105,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Lasombra")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Lasombra")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Lasombra", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("101416")
                 .name("Political Seizure")
@@ -3162,13 +3129,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Ishtarri")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Ishtarri")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Ishtarri", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("101424")
                 .name("Potence")
@@ -3715,14 +3680,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Nosferatu antitribu")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(
-                                        allOf(isReady(), hasClan("Nosferatu antitribu")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Nosferatu antitribu", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("101768")
                 .name("Shock Troops")
@@ -3782,13 +3744,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Nosferatu")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Nosferatu")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Nosferatu", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("101810")
                 .name("Smear Campaign")
@@ -3824,13 +3784,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Toreador")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Toreador")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Toreador", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("101822")
                 .name("Society of Leopold")
@@ -4036,13 +3994,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Ministry")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Ministry")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Ministry", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("101955")
                 .name("Temptation of Greater Power")
@@ -4929,13 +4885,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Banu Haqim")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Banu Haqim")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Banu Haqim", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("102345")
                 .name("Unholy Sacrament")
@@ -4963,14 +4917,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Tremere antitribu")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(
-                                        allOf(isReady(), hasClan("Tremere antitribu")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Tremere antitribu", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("102080")
                 .name("Unnatural Disaster")
@@ -4986,13 +4937,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Ventrue")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Ventrue")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Ventrue", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("102086")
                 .name("Using the Advantage")
@@ -5189,13 +5138,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Brujah")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Brujah")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Brujah", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("102151")
                 .name("Wash")
@@ -5374,13 +5321,11 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Gangrel")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Gangrel")))))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Gangrel", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
         add(cards, CardBuilder.create("102368")
                 .name("Academia de Campe\u00f5es, S\u00e3o Paulo")
