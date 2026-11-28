@@ -708,6 +708,7 @@ class GameEventHandlerTest {
                 .attribute(Attributes.CONTROLLER, p1.id())
                 .attribute(Attributes.CARD_ID, "200001")
                 .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.BLOOD, 1)
                 .build();
 
         Environment env = Environment.builder()

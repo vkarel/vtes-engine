@@ -5,6 +5,26 @@ import { sendGameMessage } from '../store/wsMiddleware';
 import type { ClientChooseAction } from '../types/protocol';
 import { ArgumentPromptForm } from './ArgumentPromptForm';
 
+function formatPlayerActionLabel(choice: ClientChooseAction, phase: string | undefined): string {
+  if (choice.actionId === 'standard_end_phase') {
+    switch (phase) {
+      case 'UNLOCK':
+        return 'End Unlock Phase';
+      case 'MASTER':
+        return 'End Master Phase';
+      case 'MINION':
+        return 'End Minion Phase';
+      case 'INFLUENCE':
+        return 'End Influence Phase';
+      case 'DISCARD':
+        return 'End Turn';
+      default:
+        return 'End Phase';
+    }
+  }
+  return choice.actionId;
+}
+
 export function ActionPanel() {
   const dispatch = useAppDispatch();
   const game = useAppSelector((state) => state.game.game);
@@ -105,7 +125,7 @@ export function ActionPanel() {
                 type="button"
                 onClick={() => dispatchChooseAction(choice)}
               >
-                {choice.actionId}
+                {formatPlayerActionLabel(choice, game?.attributes?.phase)}
               </button>
             ))}
           </div>

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -165,7 +166,32 @@ public class GameView extends View {
     }
 
     /**
-     * Sets the current turn phase.
+     * Maps a turn {@link Phase} to its base interactive {@link GameWindow}.
+     *
+     * @param phase the turn phase, must not be null
+     * @return corresponding base game window
+     */
+    public static GameWindow baseWindowForPhase(Phase phase) {
+        Objects.requireNonNull(phase, "Phase is null");
+        return switch (phase) {
+            case UNLOCK -> GameWindow.UNLOCK_PHASE;
+            case MASTER -> GameWindow.MASTER_PHASE;
+            case MINION -> GameWindow.MINION_PHASE_ACTION;
+            case INFLUENCE -> GameWindow.INFLUENCE_PHASE;
+            case DISCARD -> GameWindow.DISCARD_PHASE;
+        };
+    }
+
+    private static boolean isBasePhaseWindow(GameWindow window) {
+        return window == GameWindow.UNLOCK_PHASE
+                || window == GameWindow.MASTER_PHASE
+                || window == GameWindow.MINION_PHASE_ACTION
+                || window == GameWindow.INFLUENCE_PHASE
+                || window == GameWindow.DISCARD_PHASE;
+    }
+
+    /**
+     * Sets the current turn phase and synchronizes the active {@link GameWindow} to that phase's base window.
      *
      * @param phase the new phase, must not be null
      * @throws EngineInvalidArgumentException if {@code phase} is null
@@ -176,6 +202,7 @@ public class GameView extends View {
                 .requireNonNull(phase, "Phase is null");
         Phase previous = phase();
         set(Attributes.PHASE, phase);
+        set(Attributes.GAME_WINDOW, baseWindowForPhase(phase));
         // AGENT: move phase-transition refills to player triggers in the future
         if (phase == Phase.UNLOCK && optionalBoolean(Attributes.EDGE_UNLOCK_USED, false)) {
             set(Attributes.EDGE_UNLOCK_USED, false);
@@ -215,11 +242,62 @@ public class GameView extends View {
     }
 
     /**
+     * Returns {@code true} if any non-ousted player currently has an unresolved mandatory game action.
+     *
+     * @return {@code true} if at least one mandatory game action is usable
+     */
+    public boolean hasMandatoryGameActions() {
+        List<PlayerView> activeList = players != null ? players : fetchPlayers();
+        return activeList.stream()
+                .filter(p -> !p.isOusted())
+                .anyMatch(PlayerView::hasMandatoryGameActions);
+    }
+
+    /**
+     * Returns {@code true} if no sub-window/action is open, the game is in a normal phase window,
+     * and no player has unresolved mandatory game actions.
+     *
+     * @return {@code true} if the current phase may end
+     */
+    public boolean canEndCurrentPhase() {
+        return currentGameAction().isEmpty()
+                && currentAction().isEmpty()
+                && currentCombat().isEmpty()
+                && currentReferendum().isEmpty()
+                && isBasePhaseWindow(currentWindow())
+                && !hasMandatoryGameActions();
+    }
+
+    /**
+     * Returns {@code true} when {@code player} is restricted to mandatory top-level actions during
+     * {@link Phase#MINION} (no open game/minion/combat/referendum stack and player has usable mandatory actions).
+     *
+     * @param player the player view to test, may be null
+     * @return {@code true} if only mandatory actions are legal for {@code player} right now
+     */
+    public boolean isMinionMandatoryOnly(PlayerView player) {
+        return player != null
+                && !player.isOusted()
+                && phase() == Phase.MINION
+                && currentGameAction().isEmpty()
+                && currentAction().isEmpty()
+                && currentCombat().isEmpty()
+                && currentReferendum().isEmpty()
+                && player.hasMandatoryGameActions();
+    }
+
+    /**
      * Advances the game to the next phase in the standard turn order:
      * UNLOCK -> MASTER -> MINION -> INFLUENCE -> DISCARD -> (next turn).
+     *
+     * @throws EngineInvalidArgumentException if any player still has unresolved mandatory game actions
      */
     public void nextPhase() {
         Phase current = phase();
+        TraceContext.of(this, "nextPhase")
+                .argument("phase", current)
+                .require(() -> !hasMandatoryGameActions(),
+                        "Cannot end phase ${phase}: mandatory game actions remain");
         switch (current) {
             case UNLOCK -> setPhase(Phase.MASTER);
             case MASTER -> setPhase(Phase.MINION);
@@ -340,6 +418,11 @@ public class GameView extends View {
         }
         context.require(() -> def.isAssignable(game(), usabilityTarget) && def.isUsable(game(), usabilityTarget),
                 "GameAction '${actionId}' is not usable");
+        if (playerView instanceof PlayerView actingPlayer && isMinionMandatoryOnly(actingPlayer)) {
+            View resolvedProvider = providerView != null ? providerView : usabilityTarget;
+            context.require(() -> def.isMandatory(game(), resolvedProvider, usabilityTarget),
+                    "GameAction '${actionId}' cannot be chosen while mandatory game actions remain in MINION phase");
+        }
 
         Entity.Builder builder = Entity.builder()
                 .id(actionEntityId)

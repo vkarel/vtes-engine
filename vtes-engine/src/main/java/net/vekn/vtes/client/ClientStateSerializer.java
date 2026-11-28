@@ -205,6 +205,7 @@ public final class ClientStateSerializer {
         boolean hasOngoingAction = currentAction.isPresent()
                 || currentReferendum.isPresent()
                 || currentCombat.isPresent();
+        boolean minionMandatoryOnly = viewerPlayer != null && game.view().isMinionMandatoryOnly(viewerPlayer);
 
         if (mode == ClientSerializationMode.ALL) {
             ClientGame clientGame = projectGame(game.view());
@@ -216,12 +217,14 @@ public final class ClientStateSerializer {
                         viewerPlayerId,
                         viewerHandCards,
                         hasOngoingAction,
+                        minionMandatoryOnly,
                         cryptCounts,
                         libraryCounts,
                         handCounts));
             }
             List<ClientEntity> entities = projectAndSortEntities(
-                    game, tableCandidates, viewerPlayerId, viewerCanAct, viewerHandCards, hasOngoingAction);
+                    game, tableCandidates, viewerPlayerId, viewerCanAct, viewerHandCards, hasOngoingAction,
+                    minionMandatoryOnly);
             ClientGameAction clientGameAction = currentGameAction.map(ClientStateSerializer::projectGameAction).orElse(null);
             ClientAction clientAction = currentAction.map(ClientStateSerializer::projectAction).orElse(null);
             ClientReferendum clientReferendum = currentReferendum.map(ClientStateSerializer::projectReferendum).orElse(null);
@@ -257,6 +260,7 @@ public final class ClientStateSerializer {
                 viewerCanAct,
                 viewerHandCards,
                 hasOngoingAction,
+                minionMandatoryOnly,
                 currentGameAction,
                 currentAction,
                 currentReferendum,
@@ -323,6 +327,7 @@ public final class ClientStateSerializer {
             boolean viewerCanAct,
             List<CardView> viewerHandCards,
             boolean hasOngoingAction,
+            boolean minionMandatoryOnly,
             Optional<GameActionView> currentGameAction,
             Optional<ActionView> currentAction,
             Optional<ReferendumView> currentReferendum,
@@ -348,6 +353,7 @@ public final class ClientStateSerializer {
                         viewerPlayerId,
                         viewerHandCards,
                         hasOngoingAction,
+                        minionMandatoryOnly,
                         cryptCounts,
                         libraryCounts,
                         handCounts));
@@ -367,7 +373,8 @@ public final class ClientStateSerializer {
             }
         }
         List<ClientEntity> entities = projectAndSortEntities(
-                game, dirtyViews, viewerPlayerId, viewerCanAct, viewerHandCards, hasOngoingAction);
+                game, dirtyViews, viewerPlayerId, viewerCanAct, viewerHandCards, hasOngoingAction,
+                minionMandatoryOnly);
 
         List<UUID> removedEntityIds = collectRemovedEntityIds(game, viewsById, viewerPlayerId);
 
@@ -610,6 +617,7 @@ public final class ClientStateSerializer {
             UUID viewerPlayerId,
             List<CardView> viewerHandCards,
             boolean hasOngoingAction,
+            boolean minionMandatoryOnly,
             Map<UUID, Integer> cryptCounts,
             Map<UUID, Integer> libraryCounts,
             Map<UUID, Integer> handCounts) {
@@ -623,7 +631,8 @@ public final class ClientStateSerializer {
 
         boolean isSelf = viewerPlayerId != null && viewerPlayerId.equals(player.id());
         List<ClientChooseAction> possibleActions = isSelf
-                ? collectPlayerPossibleActions(game, player, viewerHandCards, hasOngoingAction)
+                ? collectPlayerPossibleActions(
+                        game, player, viewerHandCards, hasOngoingAction, minionMandatoryOnly)
                 : null;
 
         return new ClientPlayer(
@@ -642,7 +651,8 @@ public final class ClientStateSerializer {
             UUID viewerPlayerId,
             boolean viewerCanAct,
             List<CardView> viewerHandCards,
-            boolean hasOngoingAction) {
+            boolean hasOngoingAction,
+            boolean minionMandatoryOnly) {
         List<View> sortedViews = new ArrayList<>(views);
         sortedViews.sort(Comparator
                 .comparingInt((View v) -> v.optionalEnum(Attributes.REGION, Region.class, Region.IN_PLAY).ordinal())
@@ -654,7 +664,8 @@ public final class ClientStateSerializer {
 
         List<ClientEntity> result = new ArrayList<>(sortedViews.size());
         for (View view : sortedViews) {
-            result.add(projectEntity(game, view, viewerPlayerId, viewerCanAct, viewerHandCards, hasOngoingAction));
+            result.add(projectEntity(
+                    game, view, viewerPlayerId, viewerCanAct, viewerHandCards, hasOngoingAction, minionMandatoryOnly));
         }
         return result;
     }
@@ -665,7 +676,8 @@ public final class ClientStateSerializer {
             UUID viewerPlayerId,
             boolean viewerCanAct,
             List<CardView> viewerHandCards,
-            boolean hasOngoingAction) {
+            boolean hasOngoingAction,
+            boolean minionMandatoryOnly) {
         Region region = view.region();
         UUID controllerId = view.optionalId(Attributes.CONTROLLER).orElse(null);
         boolean isSelf = viewerPlayerId != null && viewerPlayerId.equals(controllerId);
@@ -684,7 +696,7 @@ public final class ClientStateSerializer {
                 if (isSelf) {
                     plainAttrs = projectPlainAttributes(view, profile.uncontrolledSelfAttributes());
                     usableActions = viewerCanAct
-                            ? collectSelfAssignedActions(game, view, hasOngoingAction)
+                            ? collectSelfAssignedActions(game, view, hasOngoingAction, minionMandatoryOnly)
                             : List.of();
                 } else {
                     cardId = null;
@@ -695,7 +707,8 @@ public final class ClientStateSerializer {
                 boolean isMinion = CardRequirements.isMinion().test(game, view);
                 evaluatedAttrs = projectInPlayEvaluatedAttributes(view, isMinion);
                 if (isSelf && viewerCanAct && view.isInPlay() && !view.isContested() && isMinion) {
-                    usableActions = collectMinionUsableActions(game, view, viewerHandCards, hasOngoingAction);
+                    usableActions = collectMinionUsableActions(
+                            game, view, viewerHandCards, hasOngoingAction, minionMandatoryOnly);
                 }
             }
             default -> {
@@ -1184,14 +1197,24 @@ public final class ClientStateSerializer {
             Game game,
             PlayerView player,
             List<CardView> viewerHandCards,
-            boolean hasOngoingAction) {
+            boolean hasOngoingAction,
+            boolean minionMandatoryOnly) {
         if (player.isOusted()) {
             return List.of();
         }
         Set<ClientChooseAction> actions = new LinkedHashSet<>();
         for (GameActionMap.GameActionEntry entry : player.gameActionEntries()) {
             GameActionDefinition def = entry.definition();
-            if (isActionAllowedNow(def, hasOngoingAction) && def.isUsable(game, player)) {
+            if (!isActionAllowedNow(def, hasOngoingAction)) {
+                continue;
+            }
+            if (minionMandatoryOnly) {
+                View provider = resolveActionProvider(game, entry.providerId(), player);
+                if (!def.isMandatory(game, provider, player)) {
+                    continue;
+                }
+            }
+            if (def.isUsable(game, player)) {
                 actions.add(new ClientChooseAction(def.id(), player.id(), entry.providerId()));
             }
         }
@@ -1200,6 +1223,7 @@ public final class ClientStateSerializer {
             if (cardOpt.isPresent()) {
                 cardOpt.get().gameActions(game)
                         .filter(def -> isActionAllowedNow(def, hasOngoingAction))
+                        .filter(def -> !minionMandatoryOnly || def.isMandatory(game, handCard, player))
                         .filter(def -> def.isAssignable(game, player) && def.isUsable(game, player))
                         .forEach(def -> actions.add(new ClientChooseAction(def.id(), handCard.id(), handCard.id())));
             }
@@ -1211,11 +1235,21 @@ public final class ClientStateSerializer {
             Game game,
             View minion,
             List<CardView> viewerHandCards,
-            boolean hasOngoingAction) {
+            boolean hasOngoingAction,
+            boolean minionMandatoryOnly) {
         Set<ClientChooseAction> actions = new LinkedHashSet<>();
         for (GameActionMap.GameActionEntry entry : minion.gameActionEntries()) {
             GameActionDefinition def = entry.definition();
-            if (isActionAllowedNow(def, hasOngoingAction) && def.isUsable(game, minion)) {
+            if (!isActionAllowedNow(def, hasOngoingAction)) {
+                continue;
+            }
+            if (minionMandatoryOnly) {
+                View provider = resolveActionProvider(game, entry.providerId(), minion);
+                if (!def.isMandatory(game, provider, minion)) {
+                    continue;
+                }
+            }
+            if (def.isUsable(game, minion)) {
                 actions.add(new ClientChooseAction(def.id(), minion.id(), entry.providerId()));
             }
         }
@@ -1224,6 +1258,7 @@ public final class ClientStateSerializer {
             if (cardOpt.isPresent()) {
                 cardOpt.get().gameActions(game)
                         .filter(def -> isActionAllowedNow(def, hasOngoingAction))
+                        .filter(def -> !minionMandatoryOnly || def.isMandatory(game, handCard, minion))
                         .filter(def -> def.isAssignable(game, minion) && def.isUsable(game, minion))
                         .forEach(def -> actions.add(new ClientChooseAction(def.id(), minion.id(), handCard.id())));
             }
@@ -1234,15 +1269,35 @@ public final class ClientStateSerializer {
     private static List<ClientChooseAction> collectSelfAssignedActions(
             Game game,
             View target,
-            boolean hasOngoingAction) {
+            boolean hasOngoingAction,
+            boolean minionMandatoryOnly) {
         Set<ClientChooseAction> actions = new LinkedHashSet<>();
         for (GameActionMap.GameActionEntry entry : target.gameActionEntries()) {
             GameActionDefinition def = entry.definition();
-            if (isActionAllowedNow(def, hasOngoingAction) && def.isUsable(game, target)) {
+            if (!isActionAllowedNow(def, hasOngoingAction)) {
+                continue;
+            }
+            if (minionMandatoryOnly) {
+                View provider = resolveActionProvider(game, entry.providerId(), target);
+                if (!def.isMandatory(game, provider, target)) {
+                    continue;
+                }
+            }
+            if (def.isUsable(game, target)) {
                 actions.add(new ClientChooseAction(def.id(), target.id(), entry.providerId()));
             }
         }
         return List.copyOf(actions);
+    }
+
+    private static View resolveActionProvider(Game game, UUID providerId, View fallback) {
+        if (providerId == null || providerId.equals(fallback.id())) {
+            return fallback;
+        }
+        return game.views()
+                .filter(v -> providerId.equals(v.id()))
+                .findFirst()
+                .orElse(fallback);
     }
 
     private static boolean isActionAllowedNow(GameActionDefinition def, boolean hasOngoingAction) {

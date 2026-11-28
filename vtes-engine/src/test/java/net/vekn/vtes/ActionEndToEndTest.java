@@ -904,6 +904,7 @@ class ActionEndToEndTest {
         // 2. RESCUE own vampire in TORPOR (undirected) and validate opponent target directedness
         f.actor().set(Attributes.LOCKED, false);
         Entity ownTorporE = EntityUtils.card("200002", Region.TORPOR, f.alice().id());
+        ownTorporE.set(Attributes.BLOOD, "1");
         f.game().registerEntity(ownTorporE);
         f.alice().reconcile();
 

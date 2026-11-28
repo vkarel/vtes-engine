@@ -272,6 +272,7 @@ class GameMessageHandlerTest {
                 .attribute(Attributes.CONTROLLER, playerEntity.id())
                 .attribute(Attributes.CARD_ID, "200001")
                 .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.BLOOD, 1)
                 .build();
         Game game = new Game.Builder()
                 .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
@@ -311,6 +312,7 @@ class GameMessageHandlerTest {
                 .attribute(Attributes.CONTROLLER, playerEntity.id())
                 .attribute(Attributes.CARD_ID, "200001")
                 .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.BLOOD, 1)
                 .build();
         Game game = new Game.Builder()
                 .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())

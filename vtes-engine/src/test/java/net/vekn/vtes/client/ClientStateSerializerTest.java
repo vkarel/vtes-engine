@@ -646,6 +646,54 @@ class ClientStateSerializerTest {
         assertThat(bobSelf.possibleGameActions()).isEmpty();
     }
 
+    @Test
+    void shouldProjectEndPhaseForActivePlayerOnlyAndFilterToMandatoryActionsInMinionPhase() {
+        Table t = createTable();
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+
+        // Active player sees END_PHASE; non-active player does not
+        ClientGameUpdate aliceUnlock = serializer.project(t.game(), t.alice().id());
+        ClientGameUpdate bobUnlock = serializer.project(t.game(), t.bob().id());
+        assertThat(playerById(aliceUnlock.players(), t.alice().id()).possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .contains(StandardGameActions.END_PHASE);
+        assertThat(playerById(bobUnlock.players(), t.bob().id()).possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .doesNotContain(StandardGameActions.END_PHASE);
+
+        // In MINION phase: 0-blood vampire forces mandatory-only action projection for Alice
+        t.game().view().setPhase(Phase.MINION);
+        View emptyVamp = addMinion(t.game(), t.alice(), "200012", Region.READY, 0);
+        View richVamp = addMinion(t.game(), t.alice(), "201557", Region.READY, 4);
+        View bobEmptyVamp = addMinion(t.game(), t.bob(), "200012", Region.READY, 0);
+        addCard(t.game(), t.alice(), "100845", Region.HAND, 0);
+        t.game().clearDirty();
+
+        ClientGameUpdate minionRestricted = serializer.project(t.game(), t.alice().id());
+        ClientPlayer aliceRestricted = playerById(minionRestricted.players(), t.alice().id());
+        assertThat(aliceRestricted.possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .doesNotContain(StandardGameActions.END_PHASE, StandardGameActions.DRAW_CARD);
+
+        Map<UUID, ClientEntity> restrictedEntities = mapById(minionRestricted.entities());
+        assertThat(restrictedEntities.get(emptyVamp.id()).usableGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .containsExactly(StandardGameActions.HUNT);
+        assertThat(restrictedEntities.get(richVamp.id()).usableGameActions()).isEmpty();
+        assertThat(restrictedEntities.get(bobEmptyVamp.id()).usableGameActions()).isNull();
+
+        // Satisfying mandatory blood restores END_PHASE and optional actions in DIRTY delta
+        emptyVamp.set(Attributes.BLOOD, 1);
+        ClientGameUpdate restoredDelta = serializer.project(t.game(), t.alice().id(), ClientSerializationMode.DIRTY);
+        ClientPlayer aliceRestored = playerById(restoredDelta.players(), t.alice().id());
+        assertThat(aliceRestored.possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .contains(StandardGameActions.END_PHASE);
+        assertThat(mapById(restoredDelta.entities()).get(richVamp.id()).usableGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .contains(StandardGameActions.BLEED, "100845");
+    }
+
     private static Map<UUID, ClientEntity> mapById(List<ClientEntity> entities) {
         return entities.stream().collect(java.util.stream.Collectors.toMap(ClientEntity::id, e -> e));
     }

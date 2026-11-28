@@ -555,4 +555,48 @@ class GameViewTest {
         }
         assertThat(bob.hand()).isEmpty();
     }
+
+    @Test
+    void shouldSynchronizeGameWindowOnPhaseChangesAndBlockNextPhaseWhenMandatoryActionsRemain() {
+        gameView.reconcile();
+        gameView.randomOrder();
+
+        PlayerView active = gameView.activePlayer();
+        PlayerView nonActive = active.prey();
+
+        gameView.setPhase(Phase.UNLOCK);
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.UNLOCK_PHASE);
+        gameView.nextPhase();
+        assertThat(gameView.phase()).isEqualTo(Phase.MASTER);
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MASTER_PHASE);
+        gameView.nextPhase();
+        assertThat(gameView.phase()).isEqualTo(Phase.MINION);
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
+
+        // Non-active player having a 0-blood ready unlocked vampire does not block active player's MINION phase end
+        Entity nonActiveVamp = EntityUtils.card("200001", Region.READY, nonActive.id());
+        nonActiveVamp.set(Attributes.BLOOD, "0");
+        game.registerEntity(nonActiveVamp);
+        assertThat(gameView.hasMandatoryGameActions()).isFalse();
+
+        // Active player having a 0-blood ready unlocked vampire triggers mandatory HUNT and blocks nextPhase()
+        Entity activeVamp = EntityUtils.card("200001", Region.READY, active.id());
+        activeVamp.set(Attributes.BLOOD, "0");
+        game.registerEntity(activeVamp);
+        assertThat(gameView.hasMandatoryGameActions()).isTrue();
+        assertThatThrownBy(gameView::nextPhase)
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("mandatory game actions remain");
+        assertThat(gameView.phase()).isEqualTo(Phase.MINION);
+
+        // Once the vampire gains blood, mandatory requirement clears and nextPhase() succeeds
+        activeVamp.set(Attributes.BLOOD, "1");
+        assertThat(gameView.hasMandatoryGameActions()).isFalse();
+        gameView.nextPhase();
+        assertThat(gameView.phase()).isEqualTo(Phase.INFLUENCE);
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.INFLUENCE_PHASE);
+        gameView.nextPhase();
+        assertThat(gameView.phase()).isEqualTo(Phase.DISCARD);
+        assertThat(gameView.currentWindow()).isEqualTo(GameWindow.DISCARD_PHASE);
+    }
 }

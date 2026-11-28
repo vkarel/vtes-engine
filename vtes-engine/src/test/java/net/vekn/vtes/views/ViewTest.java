@@ -556,6 +556,7 @@ class ViewTest {
                                 .build();
 
                 GameView gv = customGame.view();
+                gv.setActivePlayer(playerEntity1.id());
                 PlayerView pv = customGame.getView(playerEntity1.id(), PlayerView.class);
                 pv.set(Attributes.POOL, 10);
                 pv.set(Attributes.TRANSFERS, 4);
@@ -820,7 +821,8 @@ class ViewTest {
                                 .containsExactlyInAnyOrder(
                                                 StandardGameActions.DRAW_CARD,
                                                 StandardGameActions.DISCARD_CARD,
-                                                StandardGameActions.EDGE_UNLOCK_POOL);
+                                                StandardGameActions.EDGE_UNLOCK_POOL,
+                                                StandardGameActions.END_PHASE);
 
                 stdGame.reconcile();
                 assertThat(alice.gameActions())
@@ -828,7 +830,8 @@ class ViewTest {
                                 .containsExactlyInAnyOrder(
                                                 StandardGameActions.DRAW_CARD,
                                                 StandardGameActions.DISCARD_CARD,
-                                                StandardGameActions.EDGE_UNLOCK_POOL);
+                                                StandardGameActions.EDGE_UNLOCK_POOL,
+                                                StandardGameActions.END_PHASE);
         }
 
         @Test

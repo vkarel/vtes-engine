@@ -56,6 +56,7 @@ public class GameActionDefinitionBuilder {
     private BiConsumer<Game, GameActionView> evaluator;
     private BiPredicate<Game, View> assignability;
     private BiPredicate<Game, View> usability;
+    private BiPredicate<Game, View> mandatoryPredicate;
 
     private GameActionDefinitionBuilder() {
     }
@@ -659,6 +660,52 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Marks this game action as unconditionally mandatory whenever it is usable.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder mandatory() {
+        return mandatory(true);
+    }
+
+    /**
+     * Configures whether this game action is unconditionally mandatory whenever it is usable.
+     *
+     * @param mandatory {@code true} if mandatory whenever usable
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder mandatory(boolean mandatory) {
+        this.mandatoryPredicate = mandatory ? (game, subject) -> true : (game, subject) -> false;
+        return this;
+    }
+
+    /**
+     * Configures or combines the condition under which this usable action is mandatory
+     * in the current game state.
+     *
+     * @param predicate predicate receiving the game and subject view, must not be null
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder mandatory(BiPredicate<Game, View> predicate) {
+        Objects.requireNonNull(predicate, "Mandatory predicate is null");
+        this.mandatoryPredicate = this.mandatoryPredicate == null
+                ? predicate
+                : this.mandatoryPredicate.and(predicate);
+        return this;
+    }
+
+    /**
+     * Configures or combines the subject-only condition under which this usable action is mandatory.
+     *
+     * @param predicate predicate testing the subject view, must not be null
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder mandatory(Predicate<View> predicate) {
+        Objects.requireNonNull(predicate, "Mandatory predicate is null");
+        return mandatory((game, subject) -> predicate.test(subject));
+    }
+
+    /**
      * Configures or combines the usability predicate based solely on the subject
      * view.
      *
@@ -855,6 +902,7 @@ public class GameActionDefinitionBuilder {
 
         final boolean effectiveLimitedBleed = resolvedEffectDef != null && resolvedEffectDef.isLimitedBleed();
         final BiPredicate<Game, View> actionAssignability = this.assignability;
+        final BiPredicate<Game, View> actionMandatory = this.mandatoryPredicate;
         final BiPredicate<Game, View> baselineUsability = buildBaselineUsability(
                 actionType, this.outOfTurn, actionCardId.orElse(null), effectiveLimitedBleed, resolvedCombatEffectDef);
         final BiPredicate<Game, View> actionUsability;
@@ -909,6 +957,11 @@ public class GameActionDefinitionBuilder {
                     return actionUsability.test(game, subject);
                 }
                 return true;
+            }
+
+            @Override
+            public boolean isMandatory(Game game, View subject) {
+                return actionMandatory != null && actionMandatory.test(game, subject);
             }
 
             @Override

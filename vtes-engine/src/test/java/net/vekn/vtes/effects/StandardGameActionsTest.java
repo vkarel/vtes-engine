@@ -1,5 +1,7 @@
 package net.vekn.vtes.effects;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -8,7 +10,10 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.decks.Deck;
@@ -526,6 +531,7 @@ class StandardGameActionsTest {
                 assertThat(fromDef.isUsable(game, subjectCard)).isFalse();
 
                 // Switch to INFLUENCE with 4 transfers, 10 pool, 2 blood -> usable is true
+                gameView.setActivePlayer(player.id());
                 gameView.setPhase(Phase.INFLUENCE);
                 player.set(Attributes.TRANSFERS, 4);
                 player.set(Attributes.POOL, 10);
@@ -828,6 +834,7 @@ class StandardGameActionsTest {
                 GameActionDefinition def = StandardGameActions.influenceOut();
 
                 // Blood 5 < capacity 6 -> assignable true, usable false
+                gameView.setActivePlayer(playerEntity.id());
                 gameView.setPhase(Phase.INFLUENCE);
                 assertThat(def.isAssignable(game, subjectCard)).isTrue();
                 assertThat(def.isUsable(game, subjectCard)).isFalse();
@@ -942,6 +949,7 @@ class StandardGameActionsTest {
                 assertThat(diablerieDef.isAssignable(game, equipmentView)).isFalse();
 
                 // Usability: vampire in UNCONTROLLED -> false even in MINION phase
+                gameView.setActivePlayer(playerEntity.id());
                 gameView.setPhase(Phase.MINION);
                 assertThat(bleedDef.isUsable(game, vampireView)).isFalse();
                 assertThat(huntDef.isUsable(game, vampireView)).isFalse();
@@ -1178,7 +1186,7 @@ class StandardGameActionsTest {
                                 .build();
                 game.input().receive(player.playerExternalId(), validTargetMsg);
                 game.handleEvent();
-                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.UNLOCK_PHASE);
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MASTER_PHASE);
                 assertThat(actionView.state()).isEqualTo(GameActionState.READY);
 
                 // Process GameActionFinalizeEvent -> evaluates Auspex, puts it into play
@@ -1588,6 +1596,7 @@ class StandardGameActionsTest {
                                 .attribute(Attributes.CONTROLLER, playerEntity.id())
                                 .attribute(Attributes.CARD_ID, "200001")
                                 .attribute(Attributes.REGION, Region.READY)
+                                .attribute(Attributes.BLOOD, 1)
                                 .build();
                 Entity auspexEntity = Entity.builder()
                                 .type(EntityType.CARD)
@@ -1747,6 +1756,7 @@ class StandardGameActionsTest {
                                 .attribute(Attributes.CONTROLLER, playerEntity.id())
                                 .attribute(Attributes.CARD_ID, "200001")
                                 .attribute(Attributes.REGION, Region.READY)
+                                .attribute(Attributes.BLOOD, 1)
                                 .build();
                 Entity auspexEntity = Entity.builder()
                                 .type(EntityType.CARD)
@@ -1889,6 +1899,7 @@ class StandardGameActionsTest {
                                 .attribute(Attributes.CONTROLLER, playerEntity.id())
                                 .attribute(Attributes.CARD_ID, "200001")
                                 .attribute(Attributes.REGION, Region.READY)
+                                .attribute(Attributes.BLOOD, 1)
                                 .build();
 
                 Game game = new Game.Builder()
@@ -2144,5 +2155,285 @@ class StandardGameActionsTest {
                                 .hasMessageContaining("does not control subject card in hand");
 
                 assertThat(gameView.currentGameAction()).isEmpty();
+        }
+
+        @Test
+        void shouldAdvanceFullTurnCycleViaEndPhaseAndEnforceMandatoryGating() {
+                UUID bobExt = UUID.randomUUID();
+                Entity bobEntity = EntityUtils.player("Bob", gameId, bobExt);
+                bobEntity.set(Attributes.MASTER_ACTIONS, "1");
+
+                Entity emptyVamp = Entity.builder()
+                                .type(EntityType.MINION)
+                                .attribute(Attributes.OWNER, playerEntity.id())
+                                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                                .attribute(Attributes.CARD_ID, "200001")
+                                .attribute(Attributes.REGION, Region.READY)
+                                .attribute(Attributes.BLOOD, 0)
+                                .build();
+                Entity richVamp = Entity.builder()
+                                .type(EntityType.MINION)
+                                .attribute(Attributes.OWNER, playerEntity.id())
+                                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                                .attribute(Attributes.CARD_ID, "200001")
+                                .attribute(Attributes.REGION, Region.READY)
+                                .attribute(Attributes.BLOOD, 2)
+                                .build();
+                Entity bobEmptyVamp = Entity.builder()
+                                .type(EntityType.MINION)
+                                .attribute(Attributes.OWNER, bobEntity.id())
+                                .attribute(Attributes.CONTROLLER, bobEntity.id())
+                                .attribute(Attributes.CARD_ID, "200001")
+                                .attribute(Attributes.REGION, Region.READY)
+                                .attribute(Attributes.BLOOD, 0)
+                                .build();
+
+                // Provide an UNLOCK-phase mandatory in-play tax action on an aura card owned by Alice
+                ActionEffectDefinition modEffectDef = ActionEffectDefinition.builder("990902").modifier().build();
+                GameActionDefinition taxGaDef = GameActionDefinitionBuilder.create("990901_tax")
+                                .name("Unlock Tax")
+                                .use()
+                                .mandatory()
+                                .assignable(CardRequirements.isPlayer())
+                                .usable(CardRequirements.allOf(
+                                                CardRequirements.inPhase(Phase.UNLOCK),
+                                                CardRequirements.isActivePlayer(),
+                                                (g, s) -> s.optionalInteger("taxPaid", 0) == 0))
+                                .evaluate((g, av) -> av.controller().set("taxPaid", 1))
+                                .build();
+                GameActionDefinition modGaDef = GameActionDefinitionBuilder.create("990902")
+                                .modifier(modEffectDef)
+                                .assignable(CardRequirements.isVampire())
+                                .build();
+                Card taxCardDef = CardBuilder.create("990901")
+                                .name("Test Unlock Tax")
+                                .type("Master")
+                                .providedGameAction("990901_tax")
+                                .build();
+                Card modifierDef = CardBuilder.create("990902")
+                                .name("Test Hunt Mod")
+                                .type("Action Modifier")
+                                .gameAction("990902")
+                                .build();
+                Cards baseCards = environment.cards();
+                Cards customCards = id -> {
+                        if (taxCardDef.id().equals(id)) {
+                                return taxCardDef;
+                        }
+                        if (modifierDef.id().equals(id)) {
+                                return modifierDef;
+                        }
+                        return baseCards.byId(id);
+                };
+                GameActionDefinitions baseGa = StandardGameActions.create(baseCards);
+                GameActionDefinitions customGa = id -> {
+                        if (taxGaDef.id().equals(id)) {
+                                return taxGaDef;
+                        }
+                        if (modGaDef.id().equals(id)) {
+                                return modGaDef;
+                        }
+                        return baseGa.byId(id);
+                };
+                ActionEffectDefinitions baseEffects = StandardGameActions.actionEffectDefinitions(baseCards);
+                ActionEffectDefinitions customEffects = id -> modEffectDef.id().equals(id)
+                                ? modEffectDef
+                                : baseEffects.byId(id);
+                Environment customEnv = Environment.builder()
+                                .cards(customCards)
+                                .views(Views.instance())
+                                .gameActionDefinitions(customGa)
+                                .actionDefinitions(StandardGameActions.actionDefinitions(baseCards))
+                                .actionEffectDefinitions(customEffects)
+                                .build();
+
+                Entity taxAura = Entity.builder()
+                                .type(EntityType.CARD)
+                                .attribute(Attributes.OWNER, playerEntity.id())
+                                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                                .attribute(Attributes.CARD_ID, "990901")
+                                .attribute(Attributes.REGION, Region.IN_PLAY)
+                                .attribute(Attributes.INDEX, 0)
+                                .attribute(Attributes.ATTACHED_TO, playerEntity.id())
+                                .build();
+                Entity modHandCard = Entity.builder()
+                                .type(EntityType.CARD)
+                                .attribute(Attributes.OWNER, playerEntity.id())
+                                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                                .attribute(Attributes.CARD_ID, "990902")
+                                .attribute(Attributes.REGION, Region.HAND)
+                                .attribute(Attributes.INDEX, 0)
+                                .build();
+
+                Game game = new Game.Builder()
+                                .environment(customEnv)
+                                .id(gameId)
+                                .entity(gameEntity)
+                                .entity(playerEntity)
+                                .entity(bobEntity)
+                                .entity(emptyVamp)
+                                .entity(richVamp)
+                                .entity(bobEmptyVamp)
+                                .entity(taxAura)
+                                .entity(modHandCard)
+                                .build();
+                game.reconcile();
+
+                GameView gameView = game.view();
+                PlayerView alice = game.getView(playerEntity.id(), PlayerView.class);
+                PlayerView bob = game.getView(bobEntity.id(), PlayerView.class);
+                alice.set(Attributes.PREY, bob.id());
+                alice.set(Attributes.PREDATOR, bob.id());
+                bob.set(Attributes.PREY, alice.id());
+                bob.set(Attributes.PREDATOR, alice.id());
+                alice.set(Attributes.POOL, 20);
+                alice.set(Attributes.MASTER_ACTIONS, 0);
+                gameView.setActivePlayer(alice.id());
+                gameView.setPhase(Phase.UNLOCK);
+                gameView.setEdgeHolder(alice.id());
+
+                // Non-active player cannot choose END_PHASE
+                assertThatThrownBy(() -> game.input().receive(bobExt, ChooseGameAction.builder()
+                                .gameId(gameId).playerId(bob.id()).actionId(StandardGameActions.END_PHASE).build()))
+                                .isInstanceOf(EngineInvalidArgumentException.class)
+                                .hasMessageContaining("is not usable");
+
+                // In UNLOCK phase: mandatory tax blocks END_PHASE and nextPhase(), but optional actions mix freely
+                assertThat(alice.hasMandatoryGameActions()).isTrue();
+                assertThatThrownBy(() -> game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id()).actionId(StandardGameActions.END_PHASE).build()))
+                                .isInstanceOf(EngineInvalidArgumentException.class)
+                                .hasMessageContaining("is not usable");
+                assertThatThrownBy(gameView::nextPhase)
+                                .isInstanceOf(EngineInvalidArgumentException.class)
+                                .hasMessageContaining("mandatory game actions remain");
+
+                // Optional EDGE_UNLOCK_POOL is allowed alongside UNLOCK mandatory action
+                game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id()).actionId(StandardGameActions.EDGE_UNLOCK_POOL)
+                                .build());
+                while (game.handleEvent()) {
+                        // drain
+                }
+                assertThat(alice.pool()).isEqualTo(21);
+
+                // Resolve mandatory unlock action -> END_PHASE becomes usable -> UNLOCK -> MASTER
+                game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id()).providerId(taxAura.id())
+                                .actionId("990901_tax").subjectId(alice.id()).build());
+                while (game.handleEvent()) {
+                        // drain
+                }
+                assertThat(alice.hasMandatoryGameActions()).isFalse();
+
+                game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id()).actionId(StandardGameActions.END_PHASE).build());
+                while (game.handleEvent()) {
+                        // drain
+                }
+                assertThat(gameView.phase()).isEqualTo(Phase.MASTER);
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MASTER_PHASE);
+
+                // MASTER -> MINION (refills Alice's masterActions to 1)
+                game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id()).actionId(StandardGameActions.END_PHASE).build());
+                while (game.handleEvent()) {
+                        // drain
+                }
+                assertThat(gameView.phase()).isEqualTo(Phase.MINION);
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
+                assertThat(alice.masterActions()).isEqualTo(1);
+
+                // MINION phase with 0-blood ready vampire: END_PHASE and optional BLEED are blocked
+                assertThat(alice.hasMandatoryGameActions()).isTrue();
+                assertThatThrownBy(() -> game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id()).actionId(StandardGameActions.END_PHASE).build()))
+                                .isInstanceOf(EngineInvalidArgumentException.class)
+                                .hasMessageContaining("is not usable");
+                assertThatThrownBy(() -> game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id()).actionId(StandardGameActions.BLEED)
+                                .subjectId(richVamp.id()).build()))
+                                .isInstanceOf(EngineInvalidArgumentException.class)
+                                .hasMessageContaining("mandatory game actions remain");
+
+                // Declare mandatory HUNT on 0-blood vampire -> succeeds; open action/cancel window blocks END_PHASE
+                game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id()).actionId(StandardGameActions.HUNT)
+                                .subjectId(emptyVamp.id()).build());
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+                assertThatThrownBy(() -> game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id()).actionId(StandardGameActions.END_PHASE).build()))
+                                .isInstanceOf(EngineInvalidArgumentException.class)
+                                .hasMessageContaining("is not usable");
+
+                gameView.passCancelPriority();
+                while (game.handleEvent()) {
+                        // finalize -> ActionView SELECT_BLOCKERS
+                }
+                assertThat(gameView.currentAction()).isPresent();
+
+                // Nested action modifier IS allowed while ongoing action is active, while END_PHASE stays blocked
+                assertThatThrownBy(() -> game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id()).actionId(StandardGameActions.END_PHASE).build()))
+                                .isInstanceOf(EngineInvalidArgumentException.class)
+                                .hasMessageContaining("is not usable");
+                game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id()).actionId("990902")
+                                .providerId(modHandCard.id()).subjectId(emptyVamp.id()).build());
+                gameView.passCancelPriority();
+                while (game.handleEvent()) {
+                        // attach modifier
+                }
+
+                // Resolve HUNT: Alice passes, Bob declines block, both pass BLOCKS_DECLINED
+                game.input().receive(alice.playerExternalId(), net.vekn.vtes.messages.PassActionImpulse.builder()
+                                .gameId(gameId).playerId(alice.id()).build());
+                while (game.handleEvent()) {
+                        // drain
+                }
+                game.input().receive(bobExt, net.vekn.vtes.messages.DeclineBlocks.builder()
+                                .gameId(gameId).playerId(bob.id()).build());
+                while (game.handleEvent()) {
+                        // drain
+                }
+                game.input().receive(alice.playerExternalId(), net.vekn.vtes.messages.PassActionImpulse.builder()
+                                .gameId(gameId).playerId(alice.id()).build());
+                while (game.handleEvent()) {
+                        // drain
+                }
+                game.input().receive(bobExt, net.vekn.vtes.messages.PassActionImpulse.builder()
+                                .gameId(gameId).playerId(bob.id()).build());
+                while (game.handleEvent()) {
+                        // drain
+                }
+                assertThat(emptyVamp.get(Attributes.BLOOD)).isEqualTo("1");
+                assertThat(alice.hasMandatoryGameActions()).isFalse();
+
+                // Even though Bob has a 0-blood vampire, Alice (active) can now end MINION -> INFLUENCE -> DISCARD -> Bob UNLOCK
+                game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id()).actionId(StandardGameActions.END_PHASE).build());
+                while (game.handleEvent()) {
+                        // drain
+                }
+                assertThat(gameView.phase()).isEqualTo(Phase.INFLUENCE);
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.INFLUENCE_PHASE);
+                assertThat(alice.transfers()).isEqualTo(Constants.INFLUENCE_TRANSFERS);
+
+                game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id()).actionId(StandardGameActions.END_PHASE).build());
+                while (game.handleEvent()) {
+                        // drain
+                }
+                assertThat(gameView.phase()).isEqualTo(Phase.DISCARD);
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.DISCARD_PHASE);
+
+                game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id()).actionId(StandardGameActions.END_PHASE).build());
+                while (game.handleEvent()) {
+                        // drain SwitchPhaseEvent + EndOfTurnEvent
+                }
+                assertThat(gameView.activePlayerId()).isEqualTo(bob.id());
+                assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.UNLOCK_PHASE);
         }
 }

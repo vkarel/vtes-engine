@@ -11,12 +11,16 @@ import java.util.stream.IntStream;
 import com.google.common.base.Predicate;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
+import net.vekn.vtes.model.GameActionMap;
 
 /**
  * Player-level view managing player state including pool, hand, library, crypt, ash heap,
@@ -235,7 +239,102 @@ public class PlayerView extends View {
         return List.of(
                 StandardGameActions.DRAW_CARD,
                 StandardGameActions.DISCARD_CARD,
-                StandardGameActions.EDGE_UNLOCK_POOL);
+                StandardGameActions.EDGE_UNLOCK_POOL,
+                StandardGameActions.END_PHASE);
+    }
+
+    /**
+     * Returns all non-contested in-play permanents (minions, locations, equipment, etc.)
+     * and uncontrolled crypt cards currently controlled by this player.
+     *
+     * @return unmodifiable list of controlled permanent and uncontrolled card views
+     */
+    public List<View> controlledPermanents() {
+        UUID selfId = id();
+        return game().views()
+                .filter(v -> Optional.of(selfId).equals(v.optionalId(Attributes.CONTROLLER)))
+                .filter(v -> !v.isContested())
+                .filter(v -> {
+                    EntityType type = v.getEntity().type();
+                    if (type != EntityType.CARD && type != EntityType.MINION && type != EntityType.PERMANENT) {
+                        return false;
+                    }
+                    Region reg = v.optionalEnum(Attributes.REGION, Region.class, null);
+                    return reg == Region.READY
+                            || reg == Region.TORPOR
+                            || reg == Region.IN_PLAY
+                            || reg == Region.UNCONTROLLED;
+                })
+                .toList();
+    }
+
+    /**
+     * Returns {@code true} if this non-ousted player currently has at least one usable
+     * mandatory game action across their player-level actions, controlled permanents/minions,
+     * or hand cards.
+     *
+     * @return {@code true} if any mandatory game action is currently usable
+     */
+    public boolean hasMandatoryGameActions() {
+        if (isOusted() || game().gameActionDefinitions() == null) {
+            return false;
+        }
+        Game g = game();
+        for (GameActionMap.GameActionEntry entry : gameActionEntries()) {
+            GameActionDefinition def = entry.definition();
+            if (def.drawRole() != DrawActionRole.NONE) {
+                continue;
+            }
+            View provider = resolveProvider(entry.providerId(), this);
+            if (def.isMandatory(g, provider, this) && def.isUsable(g, this)) {
+                return true;
+            }
+        }
+        List<View> permanents = controlledPermanents();
+        for (View perm : permanents) {
+            for (GameActionMap.GameActionEntry entry : perm.gameActionEntries()) {
+                GameActionDefinition def = entry.definition();
+                if (def.drawRole() != DrawActionRole.NONE) {
+                    continue;
+                }
+                View provider = resolveProvider(entry.providerId(), perm);
+                if (def.isMandatory(g, provider, perm) && def.isUsable(g, perm)) {
+                    return true;
+                }
+            }
+        }
+        for (CardView handCard : fetchHand()) {
+            Optional<Card> cardOpt = handCard.optionalCard();
+            if (cardOpt.isEmpty()) {
+                continue;
+            }
+            for (GameActionDefinition def : cardOpt.get().gameActions(g).toList()) {
+                if (def.isAssignable(g, this)) {
+                    if (def.isMandatory(g, handCard, this) && def.isUsable(g, this)) {
+                        return true;
+                    }
+                } else {
+                    for (View perm : permanents) {
+                        if (def.isAssignable(g, perm)
+                                && def.isMandatory(g, handCard, perm)
+                                && def.isUsable(g, perm)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private View resolveProvider(UUID providerId, View fallback) {
+        if (providerId == null || providerId.equals(fallback.id())) {
+            return fallback;
+        }
+        return game().views()
+                .filter(v -> providerId.equals(v.id()))
+                .findFirst()
+                .orElse(fallback);
     }
 
     @Override

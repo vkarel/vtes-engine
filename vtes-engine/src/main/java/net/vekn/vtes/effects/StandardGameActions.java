@@ -28,6 +28,7 @@ import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
@@ -129,8 +130,15 @@ public final class StandardGameActions {
      */
     public static final String EDGE_UNLOCK_POOL = "standard_edge_unlock_pool";
 
+    /**
+     * Standard game action identifier for ending the active player's current turn phase
+     * once no mandatory game actions remain unresolved.
+     */
+    public static final String END_PHASE = "standard_end_phase";
+
     private static final BiPredicate<Game, View> READY_MINION_ACTION = allOf(
             inPhase(Phase.MINION),
+            isActivePlayer(),
             isReadyAndUnlocked());
 
     private StandardGameActions() {
@@ -267,6 +275,7 @@ public final class StandardGameActions {
                 .assignable(isCrypt())
                 .usable(allOf(
                         inPhase(Phase.INFLUENCE),
+                        isActivePlayer(),
                         inRegion(Region.UNCONTROLLED),
                         canPayPool(1),
                         hasTransfers(1)))
@@ -307,6 +316,7 @@ public final class StandardGameActions {
                 .assignable(isCrypt())
                 .usable(allOf(
                         inPhase(Phase.INFLUENCE),
+                        isActivePlayer(),
                         inRegion(Region.UNCONTROLLED),
                         canPayBlood(1),
                         hasTransfers(2)))
@@ -337,6 +347,7 @@ public final class StandardGameActions {
                 .assignable(isCrypt())
                 .usable(allOf(
                         inPhase(Phase.INFLUENCE),
+                        isActivePlayer(),
                         inRegion(Region.UNCONTROLLED),
                         (game, subject) -> {
                             int capacity = subject.optionalInteger(Attributes.CAPACITY, 0);
@@ -555,6 +566,26 @@ public final class StandardGameActions {
     }
 
     /**
+     * Creates the definition for the standard end-phase action enabling the active
+     * Methuselah to advance out of the current phase when no blocking windows or
+     * mandatory game actions remain unresolved.
+     *
+     * @return the {@link GameActionDefinition} for ending the current phase
+     */
+    public static GameActionDefinition endPhase() {
+        return GameActionDefinitionBuilder.create(END_PHASE)
+                .name("End Phase")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        isActivePlayer(),
+                        (game, subject) -> game != null && game.view().canEndCurrentPhase()))
+                .evaluate((game, actionView) -> game.queue().push(Events.switchPhase()))
+                .build();
+    }
+
+    /**
      * Creates the definition for the standard bleed action performed by any ready
      * minion (vampire, imbued, or ally), automatically targeting the acting Methuselah's prey.
      *
@@ -581,6 +612,7 @@ public final class StandardGameActions {
                 .action(huntActionDefinition())
                 .assignable(isVampire())
                 .usable(READY_MINION_ACTION)
+                .mandatory((game, subject) -> subject != null && subject.optionalInteger(Attributes.BLOOD, 0) <= 0)
                 .build();
     }
 
@@ -1478,7 +1510,8 @@ public final class StandardGameActions {
                 hunt(),
                 rescue(),
                 diablerie(),
-                edgeUnlockPool()));
+                edgeUnlockPool(),
+                endPhase()));
         definitions.addAll(cards.gameActionDefinitions());
         return new GameActionDefinitionsRepository(definitions);
     }
