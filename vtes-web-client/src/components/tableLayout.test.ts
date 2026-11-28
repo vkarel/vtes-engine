@@ -3,11 +3,48 @@ import { describe, expect, it } from 'vitest';
 import type { ClientEntity, ClientPlayer } from '../types/protocol';
 import {
   computeCardRowPositions,
+  computeSplitRowPositions,
   groupTableByPlayer,
   isEntityLocked,
   readEntityAttr,
   readPlayerName,
 } from './tableLayout';
+
+function makeCirclePlayers(
+  names: string[],
+  oustedIndices: number[] = [],
+): { order: string[]; players: Record<string, ClientPlayer> } {
+  const order = names.map((_, idx) => `p${idx + 1}`);
+  const oustedSet = new Set(oustedIndices);
+  const activeIndices = names.map((_, idx) => idx).filter((idx) => !oustedSet.has(idx));
+  const players: Record<string, ClientPlayer> = {};
+
+  names.forEach((name, idx) => {
+    const id = order[idx];
+    const activePos = activeIndices.indexOf(idx);
+    const preyId =
+      activePos >= 0 ? order[activeIndices[(activePos + 1) % activeIndices.length]] : undefined;
+    const predatorId =
+      activePos >= 0
+        ? order[activeIndices[(activePos - 1 + activeIndices.length) % activeIndices.length]]
+        : undefined;
+    players[id] = {
+      id,
+      attributes: {
+        name,
+        pool: '30',
+        ousted: oustedSet.has(idx) ? 'true' : 'false',
+        ...(preyId ? { prey: preyId } : {}),
+        ...(predatorId ? { predator: predatorId } : {}),
+      },
+      cryptCount: 12,
+      libraryCount: 60,
+      handCount: 7,
+    };
+  });
+
+  return { order, players };
+}
 
 describe('tableLayout projection helpers', () => {
   it('reads evaluated attributes over plain attributes and detects locked state', () => {
@@ -29,17 +66,29 @@ describe('tableLayout projection helpers', () => {
     expect(readEntityAttr(entity, 'missing')).toBeNull();
   });
 
-  it('groups READY/TORPOR/IN_PLAY/CONTESTED/INCAPACITATED, UNCONTROLLED, ASH_HEAP, AS_IS_PLAYED, and viewer HAND', () => {
+  it('separates locations, ready minions, torpor/incapacitated, uncontrolled, and attachments', () => {
     const players: Record<string, ClientPlayer> = {
-      p1: { id: 'p1', attributes: { name: 'Alice' }, cryptCount: 10, libraryCount: 55, handCount: 7 },
+      p1: {
+        id: 'p1',
+        attributes: { name: 'Alice', prey: 'p2', predator: 'p2' },
+        cryptCount: 10,
+        libraryCount: 55,
+        handCount: 7,
+      },
       p2: {
         id: 'p2',
-        attributes: { playerName: 'Bob' },
+        attributes: { playerName: 'Bob', prey: 'p1', predator: 'p1' },
         cryptCount: 11,
         libraryCount: 59,
         handCount: 7,
       },
-      p3: { id: 'p3-uuid-fallback', attributes: {}, cryptCount: 12, libraryCount: 60, handCount: 7 },
+      'p3-uuid-fallback': {
+        id: 'p3-uuid-fallback',
+        attributes: {},
+        cryptCount: 12,
+        libraryCount: 60,
+        handCount: 7,
+      },
     };
 
     const entities: Record<string, ClientEntity> = {
@@ -59,20 +108,36 @@ describe('tableLayout projection helpers', () => {
         cardId: '201557',
         attributes: { index: '0' },
       },
-      perm1: {
-        id: 'perm1',
+      equip1: {
+        id: 'equip1',
         type: 'CARD',
         region: 'IN_PLAY',
         controllerId: 'p1',
         cardId: '100001',
+        attributes: { index: '0', attachedTo: 'minion1' },
+      },
+      location1: {
+        id: 'location1',
+        type: 'CARD',
+        region: 'IN_PLAY',
+        controllerId: 'p1',
+        cardId: '100956',
         attributes: { index: '1' },
       },
-      contested1: {
-        id: 'contested1',
+      contestedMinion: {
+        id: 'contestedMinion',
         type: 'MINION',
         region: 'CONTESTED',
         controllerId: 'p1',
         cardId: '200016',
+        attributes: { index: '2' },
+      },
+      contestedLocation: {
+        id: 'contestedLocation',
+        type: 'CARD',
+        region: 'CONTESTED',
+        controllerId: 'p1',
+        cardId: '100147',
         attributes: { index: '2' },
       },
       torpor1: {
@@ -82,6 +147,14 @@ describe('tableLayout projection helpers', () => {
         controllerId: 'p2',
         cardId: '201529',
         attributes: { index: '0' },
+      },
+      crossAttachOnTorpor: {
+        id: 'crossAttachOnTorpor',
+        type: 'CARD',
+        region: 'IN_PLAY',
+        controllerId: 'p1',
+        cardId: '100707',
+        attributes: { index: '0', attachedTo: 'torpor1' },
       },
       incap1: {
         id: 'incap1',
@@ -117,25 +190,87 @@ describe('tableLayout projection helpers', () => {
 
     expect(readPlayerName(players.p1)).toBe('Alice');
     expect(readPlayerName(players.p2)).toBe('Bob');
-    expect(readPlayerName(players['p3'])).toBe('p3-uuid-');
+    expect(readPlayerName(players['p3-uuid-fallback'])).toBe('p3-uuid-');
 
     const projection = groupTableByPlayer(['p1', 'p2'], players, entities, 'p1');
     expect(projection.viewerHand.map((e) => e.id)).toEqual(['hand1']);
     expect(projection.asIsPlayed.map((e) => e.id)).toEqual(['played1']);
-    expect(projection.seats[0].inPlay.map((e) => e.id)).toEqual([
-      'minion1',
-      'perm1',
-      'contested1',
-    ]);
-    expect(projection.seats[0].uncontrolled.map((e) => e.id)).toEqual(['uncontrolled1']);
-    expect(projection.seats[0].ashHeap).toEqual([]);
-    expect(projection.seats[0].ashHeapCount).toBe(0);
-    expect(projection.seats[1].inPlay.map((e) => e.id)).toEqual(['torpor1', 'incap1']);
-    expect(projection.seats[1].ashHeap.map((e) => e.id)).toEqual(['ash1']);
-    expect(projection.seats[1].ashHeapCount).toBe(1);
+
+    const aliceSeat = projection.seats[0];
+    expect(aliceSeat.locations.map((e) => e.id)).toEqual(['location1', 'contestedLocation']);
+    expect(aliceSeat.readyMinions.map((e) => e.id)).toEqual(['minion1', 'contestedMinion']);
+    expect(aliceSeat.torporMinions).toEqual([]);
+    expect(aliceSeat.uncontrolled.map((e) => e.id)).toEqual(['uncontrolled1']);
+    expect(aliceSeat.attachmentsByHostId.minion1.map((e) => e.id)).toEqual(['equip1']);
+
+    const bobSeat = projection.seats[1];
+    expect(bobSeat.locations).toEqual([]);
+    expect(bobSeat.readyMinions).toEqual([]);
+    expect(bobSeat.torporMinions.map((e) => e.id)).toEqual(['torpor1', 'incap1']);
+    expect(bobSeat.attachmentsByHostId.torpor1.map((e) => e.id)).toEqual(['crossAttachOnTorpor']);
+    expect(bobSeat.ashHeap.map((e) => e.id)).toEqual(['ash1']);
+    expect(bobSeat.ashHeapCount).toBe(1);
   });
 
-  it('computes full spacing when cards fit and compresses overlaps when row width is cramped', () => {
+  it('arranges 5-player table into Grand Prey | Grand Predator, Prey | Predator, and Mine rows', () => {
+    const { order, players } = makeCirclePlayers(['Alice', 'Bob', 'Charlie', 'Dave', 'Eve']);
+    // Viewer = Charlie (p3): prey=Dave(p4), grandPrey=Eve(p5), grandPred=Alice(p1), pred=Bob(p2)
+    const projection = groupTableByPlayer(order, players, {}, 'p3');
+
+    expect(projection.seatRows.ousted).toEqual([]);
+    expect(projection.seatRows.topRow.map((s) => [s.player.id, s.role])).toEqual([
+      ['p5', 'GRAND_PREY'],
+      ['p1', 'GRAND_PREDATOR'],
+    ]);
+    expect(projection.seatRows.middleRow.map((s) => [s.player.id, s.role])).toEqual([
+      ['p4', 'PREY'],
+      ['p2', 'PREDATOR'],
+    ]);
+    expect(projection.seatRows.mine?.player.id).toBe('p3');
+    expect(projection.seatRows.mine?.role).toBe('MINE');
+  });
+
+  it('arranges 4p, 3p, 2p, ousted re-seating, and spectator tables cleanly', () => {
+    // 4 players: top = cross-table, middle = prey | predator
+    const four = makeCirclePlayers(['Alice', 'Bob', 'Charlie', 'Dave']);
+    const p4 = groupTableByPlayer(four.order, four.players, {}, 'p1');
+    expect(p4.seatRows.topRow.map((s) => [s.player.id, s.role])).toEqual([['p3', 'CROSS_TABLE']]);
+    expect(p4.seatRows.middleRow.map((s) => [s.player.id, s.role])).toEqual([
+      ['p2', 'PREY'],
+      ['p4', 'PREDATOR'],
+    ]);
+    expect(p4.seatRows.mine?.player.id).toBe('p1');
+
+    // 5 players with Bob (p2) ousted -> 4 active players re-seated around p1
+    const fiveWithOust = makeCirclePlayers(['Alice', 'Bob', 'Charlie', 'Dave', 'Eve'], [1]);
+    const pOusted = groupTableByPlayer(fiveWithOust.order, fiveWithOust.players, {}, 'p1');
+    expect(pOusted.seatRows.ousted.map((s) => [s.player.id, s.role])).toEqual([['p2', 'OUSTED']]);
+    expect(pOusted.seatRows.topRow.map((s) => [s.player.id, s.role])).toEqual([['p4', 'CROSS_TABLE']]);
+    expect(pOusted.seatRows.middleRow.map((s) => [s.player.id, s.role])).toEqual([
+      ['p3', 'PREY'],
+      ['p5', 'PREDATOR'],
+    ]);
+
+    // 3 players & spectator mode (null viewer anchors to first active player with SPECTATED role)
+    const three = makeCirclePlayers(['Alice', 'Bob', 'Charlie']);
+    const pSpec = groupTableByPlayer(three.order, three.players, {}, null);
+    expect(pSpec.seatRows.topRow).toEqual([]);
+    expect(pSpec.seatRows.middleRow.map((s) => [s.player.id, s.role])).toEqual([
+      ['p2', 'PREY'],
+      ['p3', 'PREDATOR'],
+    ]);
+    expect(pSpec.seatRows.mine?.player.id).toBe('p1');
+    expect(pSpec.seatRows.mine?.role).toBe('SPECTATED');
+
+    // 2 players: middle = single opponent
+    const two = makeCirclePlayers(['Alice', 'Bob']);
+    const p2 = groupTableByPlayer(two.order, two.players, {}, 'p1');
+    expect(p2.seatRows.topRow).toEqual([]);
+    expect(p2.seatRows.middleRow.map((s) => [s.player.id, s.role])).toEqual([['p2', 'OPPONENT']]);
+    expect(p2.seatRows.mine?.player.id).toBe('p1');
+  });
+
+  it('computes full spacing and cramped overlap for single and split rows', () => {
     expect(computeCardRowPositions(0, 92, 10, 500)).toEqual([]);
     expect(computeCardRowPositions(1, 92, 10, 500)).toEqual([0]);
     expect(computeCardRowPositions(3, 92, 10, 400)).toEqual([0, 102, 204]);
@@ -143,8 +278,24 @@ describe('tableLayout projection helpers', () => {
     const cramped = computeCardRowPositions(6, 92, 10, 342);
     expect(cramped).toHaveLength(6);
     expect(cramped[0]).toBe(0);
-    // (342 - 92) / 5 = 50px step, final right edge = 250 + 92 = 342
     expect(cramped).toEqual([0, 50, 100, 150, 200, 250]);
     expect(cramped[cramped.length - 1] + 92).toBeLessThanOrEqual(342);
+
+    // Split row: left grows left-to-right, right anchors right edge to availableWidth
+    expect(computeSplitRowPositions(0, 0, 80, 8, 500, 18)).toEqual({ left: [], right: [] });
+    const rightOnly = computeSplitRowPositions(0, 2, 80, 8, 500, 18);
+    expect(rightOnly.left).toEqual([]);
+    expect(rightOnly.right).toEqual([332, 420]);
+
+    const spaciousSplit = computeSplitRowPositions(2, 2, 80, 8, 500, 18);
+    expect(spaciousSplit.left).toEqual([0, 88]);
+    expect(spaciousSplit.right).toEqual([332, 420]);
+
+    const crampedSplit = computeSplitRowPositions(3, 3, 80, 8, 360, 18);
+    expect(crampedSplit.left).toHaveLength(3);
+    expect(crampedSplit.right).toHaveLength(3);
+    expect(crampedSplit.left[0]).toBe(0);
+    expect(crampedSplit.right[2] + 80).toBeLessThanOrEqual(360);
+    expect(crampedSplit.right[0] - (crampedSplit.left[2] + 80)).toBeGreaterThanOrEqual(18);
   });
 });

@@ -8,17 +8,51 @@ import { extractPromptCandidateIds } from './argumentPromptUtils';
 import { getCachedCardTexture, loadCardTexture } from './cardTextureCache';
 import {
   computeCardRowPositions,
+  computeSplitRowPositions,
   groupTableByPlayer,
   isEntityLocked,
   readEntityAttr,
   readPlayerName,
+  type PlayerSeatGroup,
+  type SeatRole,
 } from './tableLayout';
 
-const CARD_W = 92;
-const CARD_H = 128;
-const CARD_GAP = 10;
-const SEAT_PAD = 12;
-const ZONE_DIVIDER_GAP = 14;
+interface SeatScale {
+  cardW: number;
+  cardH: number;
+  gap: number;
+  emptyRowH: number;
+  attachPeek: number;
+  pad: number;
+}
+
+const MINE_SCALE: SeatScale = {
+  cardW: 84,
+  cardH: 116,
+  gap: 8,
+  emptyRowH: 22,
+  attachPeek: 16,
+  pad: 10,
+};
+
+const OPP_SCALE: SeatScale = {
+  cardW: 58,
+  cardH: 80,
+  gap: 6,
+  emptyRowH: 18,
+  attachPeek: 12,
+  pad: 8,
+};
+
+const HAND_CARD_W = 84;
+const HAND_CARD_H = 116;
+const HAND_GAP = 8;
+const OUTER_PAD = 10;
+const TIER_GAP = 10;
+const COL_GAP = 10;
+const HEADER_H = 26;
+const ZONE_LABEL_H = 14;
+const ZONE_ROW_PAD = 5;
 
 const STATE_BADGE_REGIONS = new Set<string>([
   'TORPOR',
@@ -28,6 +62,73 @@ const STATE_BADGE_REGIONS = new Set<string>([
   'AS_IS_PLAYED',
 ]);
 
+interface RoleBadgeStyle {
+  label: string;
+  bgColor: number;
+  borderColor: number;
+  textColor: string;
+}
+
+function roleBadgeStyle(role: SeatRole): RoleBadgeStyle {
+  switch (role) {
+    case 'MINE':
+      return { label: 'YOU', bgColor: 0x453414, borderColor: 0xd4a84f, textColor: '#ffd982' };
+    case 'PREY':
+      return { label: 'PREY', bgColor: 0x4b1d28, borderColor: 0xc73e52, textColor: '#ff9aa8' };
+    case 'PREDATOR':
+      return { label: 'PREDATOR', bgColor: 0x2e2140, borderColor: 0x8964c4, textColor: '#d7c2f8' };
+    case 'GRAND_PREY':
+      return { label: 'GRAND PREY', bgColor: 0x2d1b26, borderColor: 0x9b485b, textColor: '#efb2bf' };
+    case 'GRAND_PREDATOR':
+      return { label: 'GRAND PREDATOR', bgColor: 0x231d33, borderColor: 0x6c5499, textColor: '#c7b8e6' };
+    case 'CROSS_TABLE':
+      return { label: 'CROSS-TABLE', bgColor: 0x1e2b36, borderColor: 0x527a99, textColor: '#b8d7f0' };
+    case 'OPPONENT':
+      return { label: 'OPPONENT', bgColor: 0x3b1f2b, borderColor: 0xa6495c, textColor: '#f2b6c2' };
+    case 'SPECTATED':
+      return { label: 'ANCHOR', bgColor: 0x272036, borderColor: 0x7c689e, textColor: '#dcd2ea' };
+    case 'OUSTED':
+      return { label: 'OUSTED', bgColor: 0x291a1e, borderColor: 0x6e444d, textColor: '#b58d95' };
+  }
+}
+
+interface SeatRowMetrics {
+  locationsH: number;
+  readyMaxAttach: number;
+  readyH: number;
+  torporMaxAttach: number;
+  splitH: number;
+  totalH: number;
+}
+
+function maxAttachmentsOn(minions: ClientEntity[], attachmentsByHostId: Record<string, ClientEntity[]>): number {
+  let max = 0;
+  for (const m of minions) {
+    const count = attachmentsByHostId[m.id]?.length ?? 0;
+    if (count > max) {
+      max = count;
+    }
+  }
+  return max;
+}
+
+function measureSeat(seat: PlayerSeatGroup, scale: SeatScale): SeatRowMetrics {
+  const locationsH =
+    seat.locations.length > 0 ? ZONE_LABEL_H + scale.cardH + ZONE_ROW_PAD : scale.emptyRowH;
+  const readyMaxAttach = maxAttachmentsOn(seat.readyMinions, seat.attachmentsByHostId);
+  const readyH =
+    seat.readyMinions.length > 0
+      ? ZONE_LABEL_H + readyMaxAttach * scale.attachPeek + scale.cardH + ZONE_ROW_PAD
+      : scale.emptyRowH;
+  const torporMaxAttach = maxAttachmentsOn(seat.torporMinions, seat.attachmentsByHostId);
+  const hasSplitCards = seat.torporMinions.length > 0 || seat.uncontrolled.length > 0;
+  const splitH = hasSplitCards
+    ? ZONE_LABEL_H + torporMaxAttach * scale.attachPeek + scale.cardH + ZONE_ROW_PAD
+    : scale.emptyRowH;
+  const totalH = HEADER_H + locationsH + readyH + splitH + 6;
+  return { locationsH, readyMaxAttach, readyH, torporMaxAttach, splitH, totalH };
+}
+
 function drawBadgePill(
   parent: Container,
   label: string,
@@ -36,23 +137,25 @@ function drawBadgePill(
   bgColor: number,
   textColor: string,
   borderColor: number,
+  maxWidth: number,
+  fontSize = 8,
 ): number {
   const pillText = new Text({
     text: label,
     style: {
       fill: textColor,
-      fontSize: 8.5,
+      fontSize,
       fontWeight: 'bold',
       fontFamily: 'monospace',
     },
   });
-  const pillW = Math.min(CARD_W - 8, Math.ceil(pillText.width) + 8);
-  const pillH = 14;
+  const pillW = Math.min(maxWidth, Math.ceil(pillText.width) + 8);
+  const pillH = Math.ceil(fontSize) + 5;
 
   const pillBg = new Graphics();
   pillBg
     .roundRect(x, y, pillW, pillH, 3)
-    .fill({ color: bgColor, alpha: 0.9 })
+    .fill({ color: bgColor, alpha: 0.92 })
     .stroke({ width: 1, color: borderColor });
   parent.addChild(pillBg);
 
@@ -64,10 +167,15 @@ function drawBadgePill(
 
 export function PixiTableCanvas() {
   const dispatch = useAppDispatch();
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const appRef = useRef<Application | null>(null);
   const [textureRevision, setTextureRevision] = useState(0);
   const [appReady, setAppReady] = useState(false);
+  const [viewportSize, setViewportSize] = useState<{ width: number; height: number }>({
+    width: 960,
+    height: 640,
+  });
   const [hoveredEntityId, setHoveredEntityId] = useState<string | null>(null);
 
   const game = useAppSelector((state) => state.game.game);
@@ -95,6 +203,31 @@ export function PixiTableCanvas() {
     hoveredEntity?.cardId ? (cardsById[hoveredEntity.cardId] ?? null) : null;
   const hoveredBlood = hoveredEntity ? readEntityAttr(hoveredEntity, 'blood') : null;
 
+  // Track wrapper viewport dimensions so tall 5-player tables can resize canvas cleanly
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) {
+      return;
+    }
+    const updateSize = () => {
+      setViewportSize({
+        width: Math.max(wrapper.clientWidth, 640),
+        height: Math.max(wrapper.clientHeight, 480),
+      });
+    };
+    updateSize();
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      updateSize();
+    });
+    observer.observe(wrapper);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
   // StrictMode-safe PixiJS v8 lifecycle initialization & cleanup
   useEffect(() => {
     const host = containerRef.current;
@@ -108,10 +241,12 @@ export function PixiTableCanvas() {
 
     void app
       .init({
-        resizeTo: host,
+        width: Math.max(host.clientWidth, 640),
+        height: Math.max(host.clientHeight, 480),
         background: '#110e16',
         antialias: true,
         autoDensity: true,
+        resolution: globalThis.devicePixelRatio || 1,
       })
       .then(() => {
         initialized = true;
@@ -134,7 +269,7 @@ export function PixiTableCanvas() {
     };
   }, []);
 
-  // Re-render PixiJS scene whenever game state, selection, candidates, or KRCG textures update
+  // Re-render PixiJS scene whenever game state, selection, candidates, viewport, or textures update
   useEffect(() => {
     const app = appRef.current;
     if (!app || !appReady) {
@@ -165,6 +300,8 @@ export function PixiTableCanvas() {
       entity: ClientEntity,
       x: number,
       y: number,
+      cardW: number,
+      cardH: number,
       krcgCard: KrcgCard | undefined,
     ): void => {
       const tile = new Container();
@@ -187,6 +324,7 @@ export function PixiTableCanvas() {
       const isCandidate = candidateIds.has(entity.id);
       const inTorpor = entity.region === 'TORPOR';
       const faceDown = !entity.cardId;
+      const compact = cardW < 70;
 
       if (locked) {
         tile.alpha = 0.72;
@@ -194,7 +332,7 @@ export function PixiTableCanvas() {
       }
 
       const bg = new Graphics();
-      bg.roundRect(0, 0, CARD_W, CARD_H, 6)
+      bg.roundRect(0, 0, cardW, cardH, compact ? 4 : 6)
         .fill(faceDown ? 0x261d2e : inTorpor ? 0x351822 : 0x211a2c)
         .stroke({
           width: selected || isCandidate ? 2.5 : 1.5,
@@ -212,35 +350,36 @@ export function PixiTableCanvas() {
       if (faceDown) {
         const cardBack = new Graphics();
         cardBack
-          .roundRect(8, 8, CARD_W - 16, CARD_H - 16, 4)
+          .roundRect(5, 5, cardW - 10, cardH - 10, 3)
           .fill(0x2d1726)
-          .stroke({ width: 1.5, color: 0x7c3e58 });
+          .stroke({ width: 1, color: 0x7c3e58 });
         tile.addChild(cardBack);
 
         const backLabel = new Text({
           text: 'CRYPT',
           style: {
             fill: '#d9b8c8',
-            fontSize: 11,
+            fontSize: compact ? 8 : 10,
             fontWeight: 'bold',
             fontFamily: 'system-ui, sans-serif',
-            letterSpacing: 1.5,
+            letterSpacing: 1,
           },
         });
         backLabel.anchor.set(0.5);
-        backLabel.x = CARD_W / 2;
-        backLabel.y = CARD_H / 2;
+        backLabel.x = cardW / 2;
+        backLabel.y = cardH / 2;
         tile.addChild(backLabel);
       } else if (texture) {
+        const inset = compact ? 2 : 3;
         const mask = new Graphics();
-        mask.roundRect(3, 3, CARD_W - 6, CARD_H - 6, 4).fill(0xffffff);
+        mask.roundRect(inset, inset, cardW - inset * 2, cardH - inset * 2, 3).fill(0xffffff);
         tile.addChild(mask);
 
         const sprite = new Sprite(texture);
-        sprite.x = 3;
-        sprite.y = 3;
-        sprite.width = CARD_W - 6;
-        sprite.height = CARD_H - 6;
+        sprite.x = inset;
+        sprite.y = inset;
+        sprite.width = cardW - inset * 2;
+        sprite.height = cardH - inset * 2;
         sprite.mask = mask;
         tile.addChild(sprite);
       } else {
@@ -249,40 +388,40 @@ export function PixiTableCanvas() {
           text: label,
           style: {
             fill: '#e6ddf0',
-            fontSize: 11,
+            fontSize: compact ? 9 : 11,
             fontFamily: 'system-ui, sans-serif',
             wordWrap: true,
-            wordWrapWidth: CARD_W - 12,
+            wordWrapWidth: cardW - 10,
           },
         });
-        cardTitle.x = 6;
-        cardTitle.y = 8;
+        cardTitle.x = 5;
+        cardTitle.y = 6;
         tile.addChild(cardTitle);
 
         const regionBadge = new Text({
           text: entity.region,
           style: {
             fill: inTorpor ? '#ff7c8c' : '#9c8db2',
-            fontSize: 9,
+            fontSize: compact ? 7.5 : 8.5,
             fontFamily: 'monospace',
           },
         });
-        regionBadge.x = 6;
-        regionBadge.y = CARD_H - 18;
+        regionBadge.x = 5;
+        regionBadge.y = cardH - 14;
         tile.addChild(regionBadge);
       }
 
-      // Overlay state pills on top of card artwork
-      let nextBadgeY = CARD_H - 18;
+      const pillFont = compact ? 7 : 8;
+      let nextBadgeY = cardH - (compact ? 14 : 16);
       if (locked) {
-        drawBadgePill(tile, 'LOCKED', 4, nextBadgeY, 0x16101d, '#ffd982', 0xd4a84f);
-        nextBadgeY -= 16;
+        drawBadgePill(tile, 'LOCKED', 3, nextBadgeY, 0x16101d, '#ffd982', 0xd4a84f, cardW - 6, pillFont);
+        nextBadgeY -= compact ? 13 : 15;
       }
       if (STATE_BADGE_REGIONS.has(entity.region) && (texture || faceDown)) {
         const stateBg = inTorpor ? 0x5c1824 : 0x191322;
         const stateBorder = inTorpor ? 0xd9485f : 0x6f5a8c;
         const stateText = inTorpor ? '#ffd5dc' : '#dcd2ea';
-        drawBadgePill(tile, entity.region, 4, nextBadgeY, stateBg, stateText, stateBorder);
+        drawBadgePill(tile, entity.region, 3, nextBadgeY, stateBg, stateText, stateBorder, cardW - 6, pillFont);
       }
 
       // Top-right counter badge (blood/capacity or life)
@@ -297,6 +436,10 @@ export function PixiTableCanvas() {
         entity.region === 'UNCONTROLLED' &&
         Boolean(viewerPlayerId && entity.controllerId === viewerPlayerId);
 
+      const radius = compact ? 8 : 10;
+      const centerX = cardW - radius - 3;
+      const centerY = radius + 3;
+
       if (
         isOwnUncontrolled &&
         !Number.isNaN(bloodVal) &&
@@ -306,55 +449,304 @@ export function PixiTableCanvas() {
         const label = `${bloodVal}/${capacityVal}`;
         const pillText = new Text({
           text: label,
-          style: { fill: '#ffffff', fontSize: 10, fontWeight: 'bold', fontFamily: 'sans-serif' },
+          style: { fill: '#ffffff', fontSize: compact ? 8.5 : 10, fontWeight: 'bold', fontFamily: 'sans-serif' },
         });
-        const pillW = Math.max(28, Math.ceil(pillText.width) + 10);
+        const pillW = Math.max(compact ? 22 : 28, Math.ceil(pillText.width) + 8);
+        const pillH = compact ? 15 : 18;
         const pillBg = new Graphics();
         pillBg
-          .roundRect(CARD_W - pillW - 4, 4, pillW, 18, 9)
+          .roundRect(cardW - pillW - 3, 3, pillW, pillH, pillH / 2)
           .fill(0xb83244)
           .stroke({ width: 1, color: 0xf4e8d1 });
         tile.addChild(pillBg);
         pillText.anchor.set(0.5);
-        pillText.x = CARD_W - pillW / 2 - 4;
-        pillText.y = 13;
+        pillText.x = cardW - pillW / 2 - 3;
+        pillText.y = 3 + pillH / 2;
         tile.addChild(pillText);
       } else if (!Number.isNaN(bloodVal) && bloodVal > 0) {
         const badge = new Graphics();
-        badge.circle(CARD_W - 13, 13, 10).fill(0xb83244).stroke({ width: 1, color: 0xf4e8d1 });
+        badge.circle(centerX, centerY, radius).fill(0xb83244).stroke({ width: 1, color: 0xf4e8d1 });
         tile.addChild(badge);
 
         const bloodText = new Text({
           text: String(bloodVal),
-          style: { fill: '#ffffff', fontSize: 11, fontWeight: 'bold', fontFamily: 'sans-serif' },
+          style: { fill: '#ffffff', fontSize: compact ? 9 : 11, fontWeight: 'bold', fontFamily: 'sans-serif' },
         });
         bloodText.anchor.set(0.5);
-        bloodText.x = CARD_W - 13;
-        bloodText.y = 13;
+        bloodText.x = centerX;
+        bloodText.y = centerY;
         tile.addChild(bloodText);
       } else if (!Number.isNaN(lifeVal) && lifeVal > 0) {
         const badge = new Graphics();
-        badge.circle(CARD_W - 13, 13, 10).fill(0x1c7c7d).stroke({ width: 1, color: 0xd9f7f7 });
+        badge.circle(centerX, centerY, radius).fill(0x1c7c7d).stroke({ width: 1, color: 0xd9f7f7 });
         tile.addChild(badge);
 
         const lifeText = new Text({
           text: String(lifeVal),
-          style: { fill: '#ffffff', fontSize: 11, fontWeight: 'bold', fontFamily: 'sans-serif' },
+          style: { fill: '#ffffff', fontSize: compact ? 9 : 11, fontWeight: 'bold', fontFamily: 'sans-serif' },
         });
         lifeText.anchor.set(0.5);
-        lifeText.x = CARD_W - 13;
-        lifeText.y = 13;
+        lifeText.x = centerX;
+        lifeText.y = centerY;
         tile.addChild(lifeText);
       }
 
       parent.addChild(tile);
     };
 
+    const drawMinionWithAttachments = (
+      parent: Container,
+      minion: ClientEntity,
+      attachments: ClientEntity[],
+      x: number,
+      hostY: number,
+      scale: SeatScale,
+    ): void => {
+      for (let i = 0; i < attachments.length; i += 1) {
+        const attachment = attachments[i];
+        const attY = hostY - (attachments.length - i) * scale.attachPeek;
+        const attCard = attachment.cardId ? cardsById[attachment.cardId] : undefined;
+        drawCardTile(parent, attachment, x, attY, scale.cardW, scale.cardH, attCard);
+      }
+      const hostCard = minion.cardId ? cardsById[minion.cardId] : undefined;
+      drawCardTile(parent, minion, x, hostY, scale.cardW, scale.cardH, hostCard);
+    };
+
+    const drawSeatPanel = (
+      seat: PlayerSeatGroup,
+      metrics: SeatRowMetrics,
+      scale: SeatScale,
+      x: number,
+      y: number,
+      seatW: number,
+      panelH: number,
+    ): void => {
+      const isActive = game?.activePlayerId === seat.player.id;
+      const hasImpulse = game?.impulsePlayerId === seat.player.id;
+      const isCandidatePlayer = candidateIds.has(seat.player.id);
+      const isSelectedPlayer = selectedEntityId === seat.player.id;
+      const hasEdge = game?.attributes.edgeHolder === seat.player.id;
+
+      const seatContainer = new Container();
+      seatContainer.x = x;
+      seatContainer.y = y;
+
+      const seatBox = new Graphics();
+      seatBox
+        .roundRect(0, 0, seatW, panelH, 8)
+        .fill(seat.role === 'MINE' ? 0x1c1526 : 0x171120)
+        .stroke({
+          width: isSelectedPlayer || isCandidatePlayer || isActive || hasImpulse ? 2 : 1,
+          color: isSelectedPlayer
+            ? 0xd4a84f
+            : isCandidatePlayer
+              ? 0x38d9a9
+              : hasImpulse
+                ? 0xc73e52
+                : isActive
+                  ? 0xd4a84f
+                  : seat.role === 'PREY'
+                    ? 0x6b2f3f
+                    : seat.role === 'MINE'
+                      ? 0x4f3e69
+                      : 0x312640,
+        });
+      if (isCandidatePlayer) {
+        seatBox.eventMode = 'static';
+        seatBox.cursor = 'pointer';
+        seatBox.on('pointertap', () => {
+          dispatch(selectEntity(seat.player.id));
+        });
+      }
+      seatContainer.addChild(seatBox);
+
+      // Header bar
+      const roleStyle = roleBadgeStyle(seat.role);
+      const pillW = drawBadgePill(
+        seatContainer,
+        roleStyle.label,
+        scale.pad,
+        5,
+        roleStyle.bgColor,
+        roleStyle.textColor,
+        roleStyle.borderColor,
+        120,
+        9,
+      );
+
+      const pool = seat.player.attributes.pool ?? '0';
+      const transfers = seat.player.attributes.transfers;
+      const vp = seat.player.attributes.victoryPoints;
+      const statusBadges = [
+        hasEdge ? '[EDGE]' : '',
+        isActive ? '[ACTIVE]' : '',
+        hasImpulse ? '[IMPULSE]' : '',
+        isCandidatePlayer ? '[TARGET]' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+
+      const statsParts = [
+        readPlayerName(seat.player),
+        `Pool ${pool}`,
+        ...(transfers && transfers !== '0' ? [`Tr ${transfers}`] : []),
+        ...(vp && vp !== '0' ? [`VP ${vp}`] : []),
+        `H:${seat.player.handCount} L:${seat.player.libraryCount} C:${seat.player.cryptCount} A:${seat.ashHeapCount}`,
+        ...(statusBadges ? [statusBadges] : []),
+      ];
+
+      const compactHeader = seatW < 520;
+      const header = new Text({
+        text: statsParts.join(' · '),
+        style: {
+          fill: isCandidatePlayer
+            ? '#6ee7c2'
+            : hasImpulse
+              ? '#ff9aa8'
+              : isActive
+                ? '#f0c878'
+                : '#dfd6ea',
+          fontSize: compactHeader ? 10.5 : 12,
+          fontWeight: isCandidatePlayer || isActive || hasImpulse ? 'bold' : 'normal',
+          fontFamily: 'system-ui, sans-serif',
+        },
+      });
+      header.x = scale.pad + pillW + 8;
+      header.y = compactHeader ? 6 : 5;
+      seatContainer.addChild(header);
+
+      // Header divider
+      const headerLine = new Graphics();
+      headerLine.moveTo(4, HEADER_H).lineTo(seatW - 4, HEADER_H).stroke({ width: 1, color: 0x2c223b });
+      seatContainer.addChild(headerLine);
+
+      const innerW = Math.max(scale.cardW, seatW - scale.pad * 2);
+      const row1Y = HEADER_H;
+      const row2Y = row1Y + metrics.locationsH;
+      const row3Y = row2Y + metrics.readyH;
+
+      // Zone dividers
+      const div12 = new Graphics();
+      div12
+        .moveTo(scale.pad, row2Y)
+        .lineTo(seatW - scale.pad, row2Y)
+        .stroke({ width: 1, color: 0x261d33 });
+      seatContainer.addChild(div12);
+
+      const div23 = new Graphics();
+      div23
+        .moveTo(scale.pad, row3Y)
+        .lineTo(seatW - scale.pad, row3Y)
+        .stroke({ width: 1, color: 0x261d33 });
+      seatContainer.addChild(div23);
+
+      // Row 1: Locations & non-minion permanents
+      const locLabel = new Text({
+        text: seat.locations.length > 0 ? `LOCATIONS (${seat.locations.length})` : 'LOCATIONS',
+        style: {
+          fill: seat.locations.length > 0 ? '#9c8db2' : '#584b6b',
+          fontSize: 9,
+          fontWeight: 'bold',
+          fontFamily: 'monospace',
+        },
+      });
+      locLabel.x = scale.pad;
+      locLabel.y = row1Y + 3;
+      seatContainer.addChild(locLabel);
+
+      if (seat.locations.length > 0) {
+        const locPositions = computeCardRowPositions(seat.locations.length, scale.cardW, scale.gap, innerW);
+        seat.locations.forEach((entity, idx) => {
+          const cardX = scale.pad + (locPositions[idx] ?? 0);
+          const krcg = entity.cardId ? cardsById[entity.cardId] : undefined;
+          drawCardTile(seatContainer, entity, cardX, row1Y + ZONE_LABEL_H, scale.cardW, scale.cardH, krcg);
+        });
+      }
+
+      // Row 2: Ready minions + attachments
+      const readyLabel = new Text({
+        text: seat.readyMinions.length > 0 ? `READY (${seat.readyMinions.length})` : 'READY MINIONS',
+        style: {
+          fill: seat.readyMinions.length > 0 ? '#9c8db2' : '#584b6b',
+          fontSize: 9,
+          fontWeight: 'bold',
+          fontFamily: 'monospace',
+        },
+      });
+      readyLabel.x = scale.pad;
+      readyLabel.y = row2Y + 3;
+      seatContainer.addChild(readyLabel);
+
+      if (seat.readyMinions.length > 0) {
+        const readyPositions = computeCardRowPositions(seat.readyMinions.length, scale.cardW, scale.gap, innerW);
+        const readyHostY = row2Y + ZONE_LABEL_H + metrics.readyMaxAttach * scale.attachPeek;
+        seat.readyMinions.forEach((minion, idx) => {
+          const cardX = scale.pad + (readyPositions[idx] ?? 0);
+          const attached = seat.attachmentsByHostId[minion.id] ?? [];
+          drawMinionWithAttachments(seatContainer, minion, attached, cardX, readyHostY, scale);
+        });
+      }
+
+      // Row 3: Torpor / Incapacitated (left) ... Uncontrolled (right)
+      const torporLabel = new Text({
+        text: seat.torporMinions.length > 0 ? `TORPOR (${seat.torporMinions.length})` : 'TORPOR',
+        style: {
+          fill: seat.torporMinions.length > 0 ? '#d98a95' : '#584b6b',
+          fontSize: 9,
+          fontWeight: 'bold',
+          fontFamily: 'monospace',
+        },
+      });
+      torporLabel.x = scale.pad;
+      torporLabel.y = row3Y + 3;
+      seatContainer.addChild(torporLabel);
+
+      const unctrlLabel = new Text({
+        text: seat.uncontrolled.length > 0 ? `UNCONTROLLED (${seat.uncontrolled.length})` : 'UNCONTROLLED',
+        style: {
+          fill: seat.uncontrolled.length > 0 ? '#9c8db2' : '#584b6b',
+          fontSize: 9,
+          fontWeight: 'bold',
+          fontFamily: 'monospace',
+        },
+      });
+      unctrlLabel.x = Math.max(scale.pad + 70, seatW - scale.pad - Math.ceil(unctrlLabel.width));
+      unctrlLabel.y = row3Y + 3;
+      seatContainer.addChild(unctrlLabel);
+
+      if (seat.torporMinions.length > 0 || seat.uncontrolled.length > 0) {
+        const splitPos = computeSplitRowPositions(
+          seat.torporMinions.length,
+          seat.uncontrolled.length,
+          scale.cardW,
+          scale.gap,
+          innerW,
+          18,
+        );
+        const row3HostY = row3Y + ZONE_LABEL_H + metrics.torporMaxAttach * scale.attachPeek;
+
+        seat.torporMinions.forEach((minion, idx) => {
+          const cardX = scale.pad + (splitPos.left[idx] ?? 0);
+          const attached = seat.attachmentsByHostId[minion.id] ?? [];
+          drawMinionWithAttachments(seatContainer, minion, attached, cardX, row3HostY, scale);
+        });
+
+        seat.uncontrolled.forEach((card, idx) => {
+          const cardX = scale.pad + (splitPos.right[idx] ?? 0);
+          const krcg = card.cardId ? cardsById[card.cardId] : undefined;
+          drawCardTile(seatContainer, card, cardX, row3HostY, scale.cardW, scale.cardH, krcg);
+        });
+      }
+
+      app.stage.addChild(seatContainer);
+    };
+
     app.stage.removeChildren();
-    const width = Math.max(app.renderer.width, 640);
-    const height = Math.max(app.renderer.height, 480);
+    const width = Math.max(viewportSize.width - 8, 620);
+    const viewportHeight = Math.max(viewportSize.height, 480);
 
     if (!game || tableProjection.seats.length === 0) {
+      app.renderer.resize(width, viewportHeight);
       const promptText = new Text({
         text:
           connectionStatus === 'connected'
@@ -368,118 +760,114 @@ export function PixiTableCanvas() {
       });
       promptText.anchor.set(0.5);
       promptText.x = width / 2;
-      promptText.y = height / 2;
+      promptText.y = viewportHeight / 2;
       app.stage.addChild(promptText);
       return () => {
         cancelled = true;
       };
     }
 
-    const handDockH = CARD_H + 42;
-    const seatsAreaH = Math.max(220, height - handDockH - 16);
-    const seatCount = tableProjection.seats.length;
-    const rowHeight = Math.max(176, Math.floor((seatsAreaH - 12 * (seatCount + 1)) / seatCount));
+    const { topRow, middleRow, mine, ousted } = tableProjection.seatRows;
+    const oustedStripH = ousted.length > 0 ? 28 : 0;
 
-    tableProjection.seats.forEach((seat, idx) => {
-      const seatY = 12 + idx * (rowHeight + 10);
-      const seatW = width - 24;
-      const isActive = game.activePlayerId === seat.player.id;
-      const hasImpulse = game.impulsePlayerId === seat.player.id;
-      const isCandidatePlayer = candidateIds.has(seat.player.id);
-      const isSelectedPlayer = selectedEntityId === seat.player.id;
+    const topMetrics = topRow.map((s) => measureSeat(s, OPP_SCALE));
+    const topTierH = topMetrics.length > 0 ? Math.max(...topMetrics.map((m) => m.totalH)) : 0;
 
-      const seatContainer = new Container();
-      seatContainer.x = 12;
-      seatContainer.y = seatY;
+    const middleMetrics = middleRow.map((s) => measureSeat(s, OPP_SCALE));
+    const middleTierH = middleMetrics.length > 0 ? Math.max(...middleMetrics.map((m) => m.totalH)) : 0;
 
-      const seatBox = new Graphics();
-      seatBox.roundRect(0, 0, seatW, rowHeight, 8).fill(0x191322).stroke({
-        width: isSelectedPlayer || isCandidatePlayer || isActive || hasImpulse ? 2 : 1,
-        color: isSelectedPlayer
-          ? 0xd4a84f
-          : isCandidatePlayer
-            ? 0x38d9a9
-            : hasImpulse
-              ? 0xc73e52
-              : isActive
-                ? 0xd4a84f
-                : 0x352a45,
-      });
-      if (isCandidatePlayer) {
-        seatBox.eventMode = 'static';
-        seatBox.cursor = 'pointer';
-        seatBox.on('pointertap', () => {
-          dispatch(selectEntity(seat.player.id));
-        });
-      }
-      seatContainer.addChild(seatBox);
+    const mineMetrics = mine ? measureSeat(mine, MINE_SCALE) : null;
+    const mineTierH = mineMetrics ? mineMetrics.totalH : 0;
 
-      const pool = seat.player.attributes.pool ?? '0';
-      const statusBadges = [
-        isActive ? '[ACTIVE]' : '',
-        hasImpulse ? '[IMPULSE]' : '',
-        isCandidatePlayer ? '[TARGET]' : '',
-        seat.player.attributes.ousted === 'true' ? '[OUSTED]' : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
+    const handDockH = HAND_CARD_H + 38;
 
-      const header = new Text({
-        text: `${readPlayerName(seat.player)}  |  Pool: ${pool}  |  Hand: ${seat.player.handCount}  Lib: ${seat.player.libraryCount}  Crypt: ${seat.player.cryptCount}  Ash: ${seat.ashHeapCount}  ${statusBadges}`,
+    let totalContentH = OUTER_PAD;
+    if (oustedStripH > 0) {
+      totalContentH += oustedStripH + TIER_GAP;
+    }
+    if (topTierH > 0) {
+      totalContentH += topTierH + TIER_GAP;
+    }
+    if (middleTierH > 0) {
+      totalContentH += middleTierH + TIER_GAP;
+    }
+    if (mineTierH > 0) {
+      totalContentH += mineTierH + TIER_GAP;
+    }
+    totalContentH += handDockH + OUTER_PAD;
+
+    const canvasHeight = Math.max(viewportHeight, totalContentH);
+    app.renderer.resize(width, canvasHeight);
+
+    const innerTableW = width - OUTER_PAD * 2;
+    let cursorY = OUTER_PAD;
+
+    // 1. Ousted players compact strip (if any)
+    if (ousted.length > 0) {
+      const oustedBar = new Graphics();
+      oustedBar
+        .roundRect(OUTER_PAD, cursorY, innerTableW, oustedStripH, 6)
+        .fill(0x1a1219)
+        .stroke({ width: 1, color: 0x452a35 });
+      app.stage.addChild(oustedBar);
+
+      const names = ousted
+        .map((o) => `${readPlayerName(o.player)} (VP ${o.player.attributes.victoryPoints ?? '0'})`)
+        .join('  ·  ');
+      const oustedText = new Text({
+        text: `OUSTED: ${names}`,
         style: {
-          fill: isCandidatePlayer
-            ? '#6ee7c2'
-            : hasImpulse
-              ? '#ff9aa8'
-              : isActive
-                ? '#f0c878'
-                : '#dfd6ea',
-          fontSize: 13,
-          fontWeight: isCandidatePlayer || isActive || hasImpulse ? 'bold' : 'normal',
+          fill: '#b58d95',
+          fontSize: 11,
           fontFamily: 'system-ui, sans-serif',
         },
       });
-      header.x = SEAT_PAD;
-      header.y = 8;
-      seatContainer.addChild(header);
+      oustedText.x = OUTER_PAD + 10;
+      oustedText.y = cursorY + 7;
+      app.stage.addChild(oustedText);
+      cursorY += oustedStripH + TIER_GAP;
+    }
 
-      const hasDivider = seat.inPlay.length > 0 && seat.uncontrolled.length > 0;
-      const cards = [...seat.inPlay, ...seat.uncontrolled];
-      const availableRowW = Math.max(CARD_W, seatW - SEAT_PAD * 2 - (hasDivider ? ZONE_DIVIDER_GAP : 0));
-      const cardPositions = computeCardRowPositions(cards.length, CARD_W, CARD_GAP, availableRowW);
-
-      if (hasDivider) {
-        const lastInPlayRight = SEAT_PAD + cardPositions[seat.inPlay.length - 1] + CARD_W;
-        const firstUncontrolledLeft = SEAT_PAD + cardPositions[seat.inPlay.length] + ZONE_DIVIDER_GAP;
-        if (firstUncontrolledLeft > lastInPlayRight) {
-          const dividerX = Math.floor((lastInPlayRight + firstUncontrolledLeft) / 2);
-          const divider = new Graphics();
-          divider
-            .moveTo(dividerX, 34)
-            .lineTo(dividerX, 34 + CARD_H)
-            .stroke({ width: 1, color: 0x4b3d61 });
-          seatContainer.addChild(divider);
-        }
-      }
-
-      cards.forEach((entity, cardIdx) => {
-        const extraOffset = hasDivider && cardIdx >= seat.inPlay.length ? ZONE_DIVIDER_GAP : 0;
-        const cardX = SEAT_PAD + (cardPositions[cardIdx] ?? 0) + extraOffset;
-        const krcg = entity.cardId ? cardsById[entity.cardId] : undefined;
-        drawCardTile(seatContainer, entity, cardX, 34, krcg);
+    // 2. Top row: Grand Prey | Grand Predator (or Cross-Table for 4p)
+    if (topRow.length > 0) {
+      const colW =
+        topRow.length === 1
+          ? innerTableW
+          : Math.floor((innerTableW - COL_GAP * (topRow.length - 1)) / topRow.length);
+      topRow.forEach((seat, idx) => {
+        const colX = OUTER_PAD + idx * (colW + COL_GAP);
+        drawSeatPanel(seat, topMetrics[idx], OPP_SCALE, colX, cursorY, colW, topTierH);
       });
+      cursorY += topTierH + TIER_GAP;
+    }
 
-      app.stage.addChild(seatContainer);
-    });
+    // 3. Middle row: Prey | Predator (or single Opponent for 2p)
+    if (middleRow.length > 0) {
+      const colW =
+        middleRow.length === 1
+          ? innerTableW
+          : Math.floor((innerTableW - COL_GAP * (middleRow.length - 1)) / middleRow.length);
+      middleRow.forEach((seat, idx) => {
+        const colX = OUTER_PAD + idx * (colW + COL_GAP);
+        drawSeatPanel(seat, middleMetrics[idx], OPP_SCALE, colX, cursorY, colW, middleTierH);
+      });
+      cursorY += middleTierH + TIER_GAP;
+    }
 
-    // Bottom Viewer Hand Dock
-    const dockY = height - handDockH - 8;
+    // 4. Mine (full width at bottom above hand dock)
+    if (mine && mineMetrics) {
+      drawSeatPanel(mine, mineMetrics, MINE_SCALE, OUTER_PAD, cursorY, innerTableW, mineTierH);
+      cursorY += mineTierH + TIER_GAP;
+    }
+
+    // 5. My Hand Dock (anchored to bottom if viewport is taller, otherwise right below Mine)
+    const dockY = Math.max(cursorY, canvasHeight - handDockH - OUTER_PAD);
     const dockContainer = new Container();
-    dockContainer.x = 12;
+    dockContainer.x = OUTER_PAD;
     dockContainer.y = dockY;
 
     const dockBox = new Graphics();
-    dockBox.roundRect(0, 0, width - 24, handDockH, 8).fill(0x16101e).stroke({
+    dockBox.roundRect(0, 0, innerTableW, handDockH, 8).fill(0x16101e).stroke({
       width: 1,
       color: 0x3f3254,
     });
@@ -487,29 +875,30 @@ export function PixiTableCanvas() {
 
     const handLabel = new Text({
       text: viewerPlayerId
-        ? `Your Hand (${tableProjection.viewerHand.length} visible cards)`
+        ? `My Hand (${tableProjection.viewerHand.length} visible cards)`
         : 'Spectator View (private hands hidden)',
       style: {
         fill: '#b5a8c9',
         fontSize: 12,
+        fontWeight: 'bold',
         fontFamily: 'system-ui, sans-serif',
       },
     });
-    handLabel.x = SEAT_PAD;
-    handLabel.y = 8;
+    handLabel.x = MINE_SCALE.pad;
+    handLabel.y = 7;
     dockContainer.addChild(handLabel);
 
-    const availableHandW = Math.max(CARD_W, width - 24 - SEAT_PAD * 2);
+    const availableHandW = Math.max(HAND_CARD_W, innerTableW - MINE_SCALE.pad * 2);
     const handPositions = computeCardRowPositions(
       tableProjection.viewerHand.length,
-      CARD_W,
-      CARD_GAP,
+      HAND_CARD_W,
+      HAND_GAP,
       availableHandW,
     );
     tableProjection.viewerHand.forEach((entity, cardIdx) => {
-      const cardX = SEAT_PAD + (handPositions[cardIdx] ?? 0);
+      const cardX = MINE_SCALE.pad + (handPositions[cardIdx] ?? 0);
       const krcg = entity.cardId ? cardsById[entity.cardId] : undefined;
-      drawCardTile(dockContainer, entity, cardX, 30, krcg);
+      drawCardTile(dockContainer, entity, cardX, 28, HAND_CARD_W, HAND_CARD_H, krcg);
     });
 
     app.stage.addChild(dockContainer);
@@ -528,10 +917,12 @@ export function PixiTableCanvas() {
     tableProjection,
     textureRevision,
     viewerPlayerId,
+    viewportSize,
   ]);
 
   return (
     <div
+      ref={wrapperRef}
       className="pixi-table-wrapper"
       onMouseLeave={() => setHoveredEntityId(null)}
     >
