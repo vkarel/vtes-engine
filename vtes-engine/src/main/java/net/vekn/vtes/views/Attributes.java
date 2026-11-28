@@ -77,6 +77,8 @@ public interface Attributes {
     String EDGE_HOLDER = "edgeHolder";
     /** Attribute key indicating whether The Edge unlock-phase +1 pool bonus was already used this unlock phase. */
     String EDGE_UNLOCK_USED = "edgeUnlockUsed";
+    /** Attribute key for the number of transfers to grant on the next influence phase (ramps from 1 to 4). */
+    String NEXT_INFLUENCE_TRANSFERS = "nextInfluenceTransfers";
 
     // GameAction attributes
     /** Attribute key for the parent game action UUID in a nested action stack. */

@@ -150,6 +150,7 @@ class GameEventHandlerTest {
         assertThat(player1.library()).hasSize(2);
         assertThat(player2.hand()).hasSize(Constants.HAND_SIZE);
         assertThat(player2.library()).hasSize(2);
+        assertThat(game.view().nextInfluenceTransfers()).isEqualTo(Constants.INITIAL_INFLUENCE_TRANSFERS);
         assertThat(game.view().currentGameAction()).isEmpty();
         assertThat(game.queue().isEmpty()).isTrue();
     }
@@ -434,6 +435,7 @@ class GameEventHandlerTest {
         bob.set(Attributes.MASTER_ACTIONS, 1);
         gameView.setActivePlayer(alice.id());
         gameView.setPhase(Phase.MASTER);
+        game.handleAllEvents();
         gameView.setWindow(GameWindow.MASTER_PHASE);
 
         MinionView vampView = game.getView(vampire.id(), MinionView.class);
@@ -531,6 +533,7 @@ class GameEventHandlerTest {
         alice.set(Attributes.MASTER_ACTIONS, 1);
         gameView.setActivePlayer(alice.id());
         gameView.setPhase(Phase.MASTER);
+        game.handleAllEvents();
         gameView.setWindow(GameWindow.MASTER_PHASE);
 
         CardView auspexCard = game.getView(auspexEntity.id(), CardView.class);
@@ -740,6 +743,7 @@ class GameEventHandlerTest {
 
         gameView.setActivePlayer(player1.id());
         gameView.setPhase(Phase.MINION);
+        game.handleAllEvents();
         gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
 
         GameEventHandler handler = new GameEventHandler(game);
@@ -803,11 +807,12 @@ class GameEventHandlerTest {
         assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
 
         game.queue().push(Events.switchPhase(Phase.INFLUENCE));
-        game.handleEvent();
+        game.handleAllEvents();
 
         assertThat(gameView.phase()).isEqualTo(Phase.INFLUENCE);
         PlayerView player1 = game.getView(p1.id(), PlayerView.class);
-        assertThat(player1.transfers()).isEqualTo(Constants.INFLUENCE_TRANSFERS);
+        assertThat(player1.transfers()).isEqualTo(Constants.INITIAL_INFLUENCE_TRANSFERS);
+        assertThat(gameView.nextInfluenceTransfers()).isEqualTo(2);
     }
 
     @Test
@@ -865,7 +870,7 @@ class GameEventHandlerTest {
         gameView.nextPhase();
         assertThat(gameView.phase()).isEqualTo(Phase.DISCARD);
 
-        game.handleEvent();
+        game.handleAllEvents();
         assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
         assertThat(gameView.activePlayerId()).isEqualTo(player2.id());
     }

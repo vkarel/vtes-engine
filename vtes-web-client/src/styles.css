@@ -130,11 +130,107 @@ button:disabled {
   min-height: 0;
 }
 
+.pixi-table-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .pixi-table-host {
   width: 100%;
   height: 100%;
   min-height: 0;
   overflow: hidden;
+}
+
+.as-is-played-strip {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(20, 15, 28, 0.92);
+  border: 1px solid #d4a84f;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.as-is-played-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #f0c878;
+}
+
+.as-is-played-card {
+  padding: 2px;
+  background: #211a2c;
+  border: 1px solid #514366;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.as-is-played-card.is-selected {
+  border-color: #d4a84f;
+  box-shadow: 0 0 0 1px #d4a84f;
+}
+
+.as-is-played-card img {
+  width: 48px;
+  height: 67px;
+  object-fit: cover;
+  border-radius: 3px;
+  display: block;
+}
+
+.as-is-played-card span {
+  padding: 4px 6px;
+  color: #e8e1f0;
+  font-size: 11px;
+}
+
+.card-hover-preview {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 10;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 254px;
+  padding: 7px;
+  background: rgba(20, 15, 28, 0.94);
+  border: 1px solid #5a4773;
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+}
+
+.card-hover-preview img {
+  width: 240px;
+  height: auto;
+  border-radius: 5px;
+  display: block;
+}
+
+.card-hover-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f0e6f8;
+}
+
+.card-hover-caption {
+  font-size: 11px;
+  color: #bfb2d1;
 }
 
 .action-panel {
@@ -186,11 +282,34 @@ button:disabled {
   font-size: 15px;
 }
 
+.card-meta-line {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #d8c8ec;
+}
+
+.entity-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.entity-stat-pill {
+  background: #271f36;
+  border: 1px solid #453759;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 11px;
+  color: #e8e1f0;
+}
+
 .card-text {
   margin: 6px 0 0 0;
   font-size: 12px;
   line-height: 1.4;
   color: #d6cbe3;
+  white-space: pre-line;
 }
 
 .muted {

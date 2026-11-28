@@ -16,6 +16,8 @@ import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.ReferendumDefinitions;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.messages.GameOutput;
+import net.vekn.vtes.triggers.StandardTriggers;
+import net.vekn.vtes.triggers.TriggerDefinitions;
 import net.vekn.vtes.utils.TextFormatter;
 import net.vekn.vtes.views.Views;
 
@@ -31,6 +33,7 @@ public final class Environment {
     private final ActionEffectDefinitions actionEffectDefinitions;
     private final ReferendumDefinitions referendumDefinitions;
     private final CombatEffectDefinitions combatEffectDefinitions;
+    private final TriggerDefinitions triggerDefinitions;
     private final GameOutput output;
     private final ObjectMapper objectMapper;
     private final DeckValidator deckValidator;
@@ -45,6 +48,7 @@ public final class Environment {
             ActionEffectDefinitions actionEffectDefinitions,
             ReferendumDefinitions referendumDefinitions,
             CombatEffectDefinitions combatEffectDefinitions,
+            TriggerDefinitions triggerDefinitions,
             GameOutput output,
             ObjectMapper objectMapper,
             DeckValidator deckValidator,
@@ -58,6 +62,7 @@ public final class Environment {
         this.referendumDefinitions = Objects.requireNonNull(referendumDefinitions, "ReferendumDefinitions is null");
         this.combatEffectDefinitions = Objects.requireNonNull(
                 combatEffectDefinitions, "CombatEffectDefinitions is null");
+        this.triggerDefinitions = Objects.requireNonNull(triggerDefinitions, "TriggerDefinitions is null");
         this.output = Objects.requireNonNull(output, "Output is null");
         this.objectMapper = Objects.requireNonNull(objectMapper, "ObjectMapper is null");
         this.deckValidator = Objects.requireNonNull(deckValidator, "DeckValidator is null");
@@ -138,6 +143,15 @@ public final class Environment {
     }
 
     /**
+     * Returns the repository of trigger definitions.
+     *
+     * @return the trigger definitions repository
+     */
+    public TriggerDefinitions triggerDefinitions() {
+        return triggerDefinitions;
+    }
+
+    /**
      * Returns the message output channel for outbound game communication.
      *
      * @return the game output channel
@@ -195,6 +209,7 @@ public final class Environment {
         private ActionEffectDefinitions actionEffectDefinitions;
         private ReferendumDefinitions referendumDefinitions;
         private CombatEffectDefinitions combatEffectDefinitions;
+        private TriggerDefinitions triggerDefinitions;
         private GameOutput output = (playerExternalId, message) -> {
         };
         private ObjectMapper objectMapper = new ObjectMapper();
@@ -296,6 +311,19 @@ public final class Environment {
         }
 
         /**
+         * Sets the trigger definitions repository.
+         *
+         * @param triggerDefinitions the trigger definitions repository, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code triggerDefinitions} is null
+         */
+        public Builder triggerDefinitions(TriggerDefinitions triggerDefinitions) {
+            this.triggerDefinitions = Objects.requireNonNull(
+                    triggerDefinitions, "TriggerDefinitions is null");
+            return this;
+        }
+
+        /**
          * Sets the outbound game message channel.
          *
          * @param output the outbound message handler, must not be null
@@ -377,6 +405,9 @@ public final class Environment {
             CombatEffectDefinitions resolvedCombatEffectDefs = combatEffectDefinitions != null
                     ? combatEffectDefinitions
                     : StandardGameActions.combatEffectDefinitions(cardsRepository);
+            TriggerDefinitions resolvedTriggerDefs = triggerDefinitions != null
+                    ? triggerDefinitions
+                    : StandardTriggers.create(cardsRepository);
             return new Environment(
                     cardsRepository,
                     views,
@@ -385,6 +416,7 @@ public final class Environment {
                     resolvedEffectDefs,
                     resolvedReferendumDefs,
                     resolvedCombatEffectDefs,
+                    resolvedTriggerDefs,
                     output,
                     objectMapper,
                     deckValidator,

@@ -10,6 +10,7 @@ import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.VoteSide;
 import net.vekn.vtes.messages.ArgumentValue;
+import net.vekn.vtes.triggers.TriggerContext;
 
 /**
  * Static factory class for creating standard {@link GameEvent} instances.
@@ -363,5 +364,26 @@ public class Events {
      */
     public static ResumeActionAfterCombatEvent resumeActionAfterCombat(UUID combatId, UUID actionId) {
         return new ResumeActionAfterCombatEvent(combatId, actionId);
+    }
+
+    /**
+     * Creates a new trigger evaluation event for the specified trigger firing context.
+     *
+     * @param context trigger firing context, must not be null
+     * @return a new {@link TriggerEvent}
+     */
+    public static TriggerEvent trigger(TriggerContext context) {
+        return new TriggerEvent(context);
+    }
+
+    /**
+     * Creates a new event requesting execution of the specified registered trigger instance.
+     *
+     * @param triggerId UUID of the registered trigger instance, must not be null
+     * @param context   the firing point context that matched the trigger, must not be null
+     * @return a new {@link ExecuteTriggerEvent}
+     */
+    public static ExecuteTriggerEvent executeTrigger(UUID triggerId, TriggerContext context) {
+        return new ExecuteTriggerEvent(triggerId, context);
     }
 }

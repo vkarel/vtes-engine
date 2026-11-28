@@ -14,13 +14,14 @@ import net.vekn.vtes.effects.WeaponDefinition;
 import net.vekn.vtes.model.AttributeEffectProvider;
 import net.vekn.vtes.model.AttributeProvider;
 import net.vekn.vtes.model.GameActionProvider;
+import net.vekn.vtes.model.TriggerProvider;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.View;
 
 /**
  * Represents a card in VTES with attributes, action capabilities, and ongoing effects.
  */
-public interface Card extends AttributeProvider, GameActionProvider, AttributeEffectProvider {
+public interface Card extends AttributeProvider, GameActionProvider, AttributeEffectProvider, TriggerProvider {
     /** Card ID attribute key. */
     String ID = "id";
     /** Card name attribute key. */

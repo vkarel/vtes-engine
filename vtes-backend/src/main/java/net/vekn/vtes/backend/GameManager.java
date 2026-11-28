@@ -544,9 +544,7 @@ public class GameManager {
                 outboundBuffer.set(pending);
                 try {
                     game.input().receive(envelope.playerExternalId(), message);
-                    while (game.handleEvent()) {
-                        // drain all queued follow-up events
-                    }
+                    game.handleAllEvents();
                     game.sendGameState(ClientSerializationMode.DIRTY, managed.spectators);
                     GameStore.StoredGameSnapshot saved = gameStore.save(
                             envelope.gameId(),
@@ -817,9 +815,7 @@ public class GameManager {
         game.reconcile();
         if (initialize) {
             game.queue().push(Events.gameInit());
-            while (game.handleEvent()) {
-                // drain initial crypt & hand draw events
-            }
+            game.handleAllEvents();
             game.reconcile();
         }
         game.clearDirty();

@@ -17,6 +17,7 @@ import net.vekn.vtes.effects.WeaponDefinition;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.enums.TitleUniqueness;
+import net.vekn.vtes.triggers.TriggerDefinition;
 
 /**
  * Immutable implementation of {@link Card} backed by attribute and effect maps.
@@ -33,6 +34,8 @@ class CardImpl implements Card {
     private final WeaponDefinition weaponDefinition;
     private final List<AttributeEffect> attributeEffects;
     private final List<CrossTableBlockPredicate> crossTableBlockPredicates;
+    private final List<String> triggerIds;
+    private final List<TriggerDefinition> definedTriggers;
 
     CardImpl(Map<String, String> attributes, List<String> gameActionIds) {
         this(attributes, gameActionIds, List.of(), List.of(), List.of(), List.of(), List.of());
@@ -113,6 +116,26 @@ class CardImpl implements Card {
             List<ReferendumDefinition> definedReferendumDefinitions,
             List<CombatEffectDefinition> definedCombatEffectDefinitions,
             WeaponDefinition weaponDefinition) {
+        this(attributes, gameActionIds, providedGameActionIds, attributeEffects,
+                definedGameActions, definedActionDefinitions, definedActionEffectDefinitions,
+                crossTableBlockPredicates, definedReferendumDefinitions,
+                definedCombatEffectDefinitions, weaponDefinition, List.of(), List.of());
+    }
+
+    CardImpl(
+            Map<String, String> attributes,
+            List<String> gameActionIds,
+            List<String> providedGameActionIds,
+            List<AttributeEffect> attributeEffects,
+            List<GameActionDefinition> definedGameActions,
+            List<ActionDefinition> definedActionDefinitions,
+            List<ActionEffectDefinition> definedActionEffectDefinitions,
+            List<CrossTableBlockPredicate> crossTableBlockPredicates,
+            List<ReferendumDefinition> definedReferendumDefinitions,
+            List<CombatEffectDefinition> definedCombatEffectDefinitions,
+            WeaponDefinition weaponDefinition,
+            List<String> triggerIds,
+            List<TriggerDefinition> definedTriggers) {
         this.attributes = Map.copyOf(attributes);
         this.gameActionIds = gameActionIds != null ? List.copyOf(gameActionIds) : List.of();
         this.providedGameActionIds = providedGameActionIds != null ? List.copyOf(providedGameActionIds) : List.of();
@@ -134,6 +157,18 @@ class CardImpl implements Card {
                 ? List.copyOf(definedCombatEffectDefinitions)
                 : List.of();
         this.weaponDefinition = weaponDefinition;
+        this.triggerIds = triggerIds != null ? List.copyOf(triggerIds) : List.of();
+        this.definedTriggers = definedTriggers != null ? List.copyOf(definedTriggers) : List.of();
+    }
+
+    @Override
+    public List<String> triggerIds() {
+        return triggerIds;
+    }
+
+    @Override
+    public List<TriggerDefinition> definedTriggers() {
+        return definedTriggers;
     }
 
     @Override

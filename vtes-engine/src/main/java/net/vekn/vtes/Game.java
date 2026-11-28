@@ -37,6 +37,7 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.events.GameEventQueue;
+import net.vekn.vtes.exceptions.EngineException;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.EngineSerializationException;
@@ -49,6 +50,7 @@ import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.model.GameProvider;
 import net.vekn.vtes.model.IdProvider;
 import net.vekn.vtes.model.LoggerProvider;
+import net.vekn.vtes.triggers.TriggerDefinitions;
 import net.vekn.vtes.utils.TextFormatter;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
@@ -62,6 +64,9 @@ import net.vekn.vtes.views.View;
  * rule evaluation.
  */
 public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerProvider {
+    /** Default safety bound on consecutive events drained by {@link #handleAllEvents()}. */
+    public static final int DEFAULT_MAX_EVENTS = 10_000;
+
     private static final Logger LOG = Logger.getLogger(Game.class.getName());
 
     private static final TypeReference<List<Entity>> ENTITY_LIST_TYPE = new TypeReference<>() {
@@ -94,6 +99,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         this.input = new GameMessageHandler(this);
         populateViews(this.entities);
         initializeProvidedGameActions();
+        initializeTriggers();
     }
 
     private void populateViews(Map<UUID, Entity> entities) {
@@ -110,6 +116,15 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         }
     }
 
+    private void initializeTriggers() {
+        if (!hasView(id)) {
+            return;
+        }
+        views.values().stream()
+                .sorted(Comparator.comparing(View::id))
+                .forEach(View::registerTriggers);
+    }
+
     /**
      * Polls and processes the next event from the game event queue.
      *
@@ -122,6 +137,41 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         }
         handleEvent(queue().poll());
         return true;
+    }
+
+    /**
+     * Drains the game event queue until empty, enforcing {@link #DEFAULT_MAX_EVENTS} as an
+     * infinite-loop safeguard.
+     *
+     * @return the number of queued events processed
+     * @throws EngineException if more than {@link #DEFAULT_MAX_EVENTS} events remain queued
+     */
+    public int handleAllEvents() {
+        return handleAllEvents(DEFAULT_MAX_EVENTS);
+    }
+
+    /**
+     * Drains the game event queue until empty or {@code maxEvents} events have been processed.
+     *
+     * @param maxEvents maximum positive event count allowed in one drain cycle
+     * @return the number of queued events processed
+     * @throws EngineInvalidArgumentException if {@code maxEvents} is not positive
+     * @throws EngineException                if events remain queued after processing {@code maxEvents}
+     */
+    public int handleAllEvents(int maxEvents) {
+        TraceContext.of(this, "handleAllEvents")
+                .argument("maxEvents", maxEvents)
+                .require(() -> maxEvents > 0, "maxEvents must be positive");
+        int processed = 0;
+        while (processed < maxEvents && handleEvent()) {
+            processed++;
+        }
+        if (queue().hasEvents()) {
+            throw new EngineException(
+                    "Exceeded maximum event processing limit (" + maxEvents + ") while draining game event queue") {
+            };
+        }
+        return processed;
     }
 
     /**
@@ -194,6 +244,25 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      */
     public GameActionDefinitions gameActionDefinitions() {
         return environment.gameActionDefinitions();
+    }
+
+    /**
+     * Returns the trigger definitions repository for this game.
+     *
+     * @return the trigger definitions repository
+     */
+    public TriggerDefinitions triggerDefinitions() {
+        return environment.triggerDefinitions();
+    }
+
+    /**
+     * Returns {@code true} if a {@link View} is registered for {@code entityId}.
+     *
+     * @param entityId the entity UUID to check, may be null
+     * @return {@code true} if present; {@code false} otherwise
+     */
+    public boolean hasView(UUID entityId) {
+        return entityId != null && views.containsKey(entityId);
     }
 
     /**
@@ -500,6 +569,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         if (view.isInPlay() && !view.isContested()) {
             view.syncProvidedGameActions();
         }
+        view.registerTriggers();
         markDirty(entity.id());
         view.attachedToId()
                 .filter(entities::containsKey)
@@ -567,6 +637,11 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
             removed.revokeProvidedGameActions();
         } else {
             createdEntities.remove(entityId);
+        }
+        if (hasView(id) && !id.equals(entityId)) {
+            GameView gameView = view();
+            gameView.removeTriggersBySource(entityId);
+            gameView.removeTriggersBySubject(entityId);
         }
         entities.remove(entityId);
         views.remove(entityId);

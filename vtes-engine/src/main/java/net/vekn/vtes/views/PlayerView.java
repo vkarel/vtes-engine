@@ -21,9 +21,13 @@ import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.GameActionMap;
+import net.vekn.vtes.triggers.StandardTriggers;
+import net.vekn.vtes.triggers.Trigger;
+import net.vekn.vtes.triggers.TriggerDefinitions;
 
 /**
- * Player-level view managing player state including pool, hand, library, crypt, ash heap,
+ * Player-level view managing player state including pool, hand, library, crypt,
+ * ash heap,
  * victory points, predator/prey relationships, and card drawing.
  */
 public class PlayerView extends View {
@@ -36,7 +40,7 @@ public class PlayerView extends View {
     /**
      * Constructs a new player view for the specified game and entity ID.
      *
-     * @param game the game instance
+     * @param game     the game instance
      * @param entityId the UUID of the player entity
      */
     public PlayerView(Game game, UUID entityId) {
@@ -103,7 +107,8 @@ public class PlayerView extends View {
     }
 
     /**
-     * Computes the official cancel reaction priority order starting from this player:
+     * Computes the official cancel reaction priority order starting from this
+     * player:
      * Prey -&gt; Predator -&gt; Grandprey -&gt; Grandpredator.
      *
      * @return unmodifiable list of players in cancel priority order
@@ -172,7 +177,8 @@ public class PlayerView extends View {
     }
 
     /**
-     * Returns the number of transfers available to this player during the influence phase.
+     * Returns the number of transfers available to this player during the influence
+     * phase.
      *
      * @return transfers count
      */
@@ -181,7 +187,8 @@ public class PlayerView extends View {
     }
 
     /**
-     * Returns the player's effective maximum hand size, including active attribute effects.
+     * Returns the player's effective maximum hand size, including active attribute
+     * effects.
      *
      * @return effective hand size
      */
@@ -208,7 +215,8 @@ public class PlayerView extends View {
     }
 
     /**
-     * Returns the sorted list of cards currently in this player's ash heap (discard pile).
+     * Returns the sorted list of cards currently in this player's ash heap (discard
+     * pile).
      *
      * @return list of ash heap card views
      */
@@ -226,7 +234,8 @@ public class PlayerView extends View {
     }
 
     /**
-     * Returns the sorted list of cards currently in this player's uncontrolled region.
+     * Returns the sorted list of cards currently in this player's uncontrolled
+     * region.
      *
      * @return list of uncontrolled card views
      */
@@ -244,7 +253,8 @@ public class PlayerView extends View {
     }
 
     /**
-     * Returns all non-contested in-play permanents (minions, locations, equipment, etc.)
+     * Returns all non-contested in-play permanents (minions, locations, equipment,
+     * etc.)
      * and uncontrolled crypt cards currently controlled by this player.
      *
      * @return unmodifiable list of controlled permanent and uncontrolled card views
@@ -269,8 +279,10 @@ public class PlayerView extends View {
     }
 
     /**
-     * Returns {@code true} if this non-ousted player currently has at least one usable
-     * mandatory game action across their player-level actions, controlled permanents/minions,
+     * Returns {@code true} if this non-ousted player currently has at least one
+     * usable
+     * mandatory game action across their player-level actions, controlled
+     * permanents/minions,
      * or hand cards.
      *
      * @return {@code true} if any mandatory game action is currently usable
@@ -391,7 +403,8 @@ public class PlayerView extends View {
     }
 
     /**
-     * Queries and returns all cards currently residing in this player's uncontrolled region.
+     * Queries and returns all cards currently residing in this player's
+     * uncontrolled region.
      *
      * @return sorted list of uncontrolled cards
      */
@@ -403,7 +416,8 @@ public class PlayerView extends View {
     }
 
     /**
-     * Randomly shuffles the specified list of cards, updating their index attributes.
+     * Randomly shuffles the specified list of cards, updating their index
+     * attributes.
      *
      * @param cards the cards to shuffle
      */
@@ -417,7 +431,8 @@ public class PlayerView extends View {
     }
 
     /**
-     * Creates a predicate matching cards controlled by this player in the given region.
+     * Creates a predicate matching cards controlled by this player in the given
+     * region.
      *
      * @param region the target region
      * @return predicate testing matching cards
@@ -437,9 +452,11 @@ public class PlayerView extends View {
     }
 
     /**
-     * Draws the top card from the library into the player's hand and reconciles cached view references.
+     * Draws the top card from the library into the player's hand and reconciles
+     * cached view references.
      *
-     * @return an {@link Optional} containing the drawn card view, or empty if the library was empty
+     * @return an {@link Optional} containing the drawn card view, or empty if the
+     *         library was empty
      */
     public Optional<CardView> drawCard() {
         List<CardView> currentLibrary = library();
@@ -455,14 +472,18 @@ public class PlayerView extends View {
     }
 
     /**
-     * Discards a card identified by UUID from this player's hand into their ash heap,
+     * Discards a card identified by UUID from this player's hand into their ash
+     * heap,
      * re-indexing remaining hand cards and reconciling cached view references.
      *
      * @param cardId the UUID of the card in hand to discard, must not be null
      * @return the discarded card view
-     * @throws EngineInvalidArgumentException if {@code cardId} is null, is not a card entity,
-     *                                        is not controlled by this player, or is not in hand
-     * @throws EngineNoSuchElementException   if no card entity exists for {@code cardId}
+     * @throws EngineInvalidArgumentException if {@code cardId} is null, is not a
+     *                                        card entity,
+     *                                        is not controlled by this player, or
+     *                                        is not in hand
+     * @throws EngineNoSuchElementException   if no card entity exists for
+     *                                        {@code cardId}
      */
     public CardView discardCard(UUID cardId) {
         TraceContext.of(this, "discardCard")
@@ -473,12 +494,15 @@ public class PlayerView extends View {
 
     /**
      * Discards the specified card from this player's hand into their ash heap,
-     * re-indexing remaining hand cards contiguously and reconciling cached view references.
+     * re-indexing remaining hand cards contiguously and reconciling cached view
+     * references.
      *
      * @param card the card view in hand to discard, must not be null
      * @return the discarded card view
-     * @throws EngineInvalidArgumentException if {@code card} is null, is not controlled by
-     *                                        this player, or is not currently in {@link Region#HAND}
+     * @throws EngineInvalidArgumentException if {@code card} is null, is not
+     *                                        controlled by
+     *                                        this player, or is not currently in
+     *                                        {@link Region#HAND}
      */
     public CardView discardCard(CardView card) {
         TraceContext context = TraceContext.of(this, "discardCard")
@@ -501,9 +525,11 @@ public class PlayerView extends View {
     }
 
     /**
-     * Draws the top card from the crypt into the player's uncontrolled region and reconciles cached view references.
+     * Draws the top card from the crypt into the player's uncontrolled region and
+     * reconciles cached view references.
      *
-     * @return an {@link Optional} containing the drawn crypt card view, or empty if the crypt was empty
+     * @return an {@link Optional} containing the drawn crypt card view, or empty if
+     *         the crypt was empty
      */
     public Optional<CardView> drawCryptCard() {
         List<CardView> currentCrypt = crypt();
@@ -519,17 +545,20 @@ public class PlayerView extends View {
     }
 
     /**
-     * Draws the top card from the crypt into the player's uncontrolled region and reconciles cached view references.
+     * Draws the top card from the crypt into the player's uncontrolled region and
+     * reconciles cached view references.
      * Alias for {@link #drawCryptCard()}.
      *
-     * @return an {@link Optional} containing the drawn crypt card view, or empty if the crypt was empty
+     * @return an {@link Optional} containing the drawn crypt card view, or empty if
+     *         the crypt was empty
      */
     public Optional<CardView> drawCrypt() {
         return drawCryptCard();
     }
 
     /**
-     * Draws the specified number of cards from the crypt into the uncontrolled region.
+     * Draws the specified number of cards from the crypt into the uncontrolled
+     * region.
      *
      * @param count the number of cards to draw
      * @return the list of cards successfully drawn
@@ -540,6 +569,27 @@ public class PlayerView extends View {
             drawCryptCard().ifPresent(drawn::add);
         }
         return Collections.unmodifiableList(drawn);
+    }
+
+    @Override
+    public void registerTriggers() {
+        if (game() == null || !game().hasView(game().id())) {
+            return;
+        }
+        GameView gameView = game().view();
+        gameView.removeTriggersBySource(id());
+        TriggerDefinitions triggerDefs = game().triggerDefinitions();
+        if (isOusted() || triggerDefs == null) {
+            return;
+        }
+        for (String defId : List.of(
+                StandardTriggers.UNLOCK_PHASE_BEGIN_UNLOCK,
+                StandardTriggers.UNLOCK_PHASE_BEGIN_RESET_EDGE,
+                StandardTriggers.MASTER_PHASE_END_REFILL,
+                StandardTriggers.INFLUENCE_PHASE_BEGIN_TRANSFERS)) {
+            triggerDefs.findById(defId)
+                    .ifPresent(def -> gameView.registerTrigger(Trigger.create(id(), id(), id(), def)));
+        }
     }
 
     @Override

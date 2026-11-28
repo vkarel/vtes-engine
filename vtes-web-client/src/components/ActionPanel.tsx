@@ -1,28 +1,136 @@
+import { useEffect, useState } from 'react';
+
 import { useAppDispatch, useAppSelector } from '../store';
 import { selectCardById } from '../store/cardsSlice';
 import { clearError } from '../store/gameSlice';
 import { sendGameMessage } from '../store/wsMiddleware';
-import type { ClientChooseAction } from '../types/protocol';
+import type { ClientChooseAction, ClientEntity, KrcgCard } from '../types/protocol';
 import { ArgumentPromptForm } from './ArgumentPromptForm';
+import { isEntityLocked, readEntityAttr } from './tableLayout';
 
-function formatPlayerActionLabel(choice: ClientChooseAction, phase: string | undefined): string {
+const STANDARD_ACTION_LABELS: Record<string, string> = {
+  standard_bleed: 'Bleed',
+  standard_hunt: 'Hunt',
+  standard_influence_to: 'Influence (+Blood)',
+  standard_influence_from: 'Influence (-Blood)',
+  standard_influence_out: 'Influence Out',
+  standard_draw_card: 'Draw Card',
+  standard_discard_card: 'Discard Card',
+  standard_unlock_edge: 'Unlock (The Edge)',
+  standard_leave_torpor: 'Leave Torpor',
+  standard_rescue_from_torpor: 'Rescue from Torpor',
+};
+
+function formatEndPhaseLabel(phase: string | undefined): string {
+  switch (phase) {
+    case 'UNLOCK':
+      return 'End Unlock Phase';
+    case 'MASTER':
+      return 'End Master Phase';
+    case 'MINION':
+      return 'End Minion Phase';
+    case 'INFLUENCE':
+      return 'End Influence Phase';
+    case 'DISCARD':
+      return 'End Turn';
+    default:
+      return 'End Phase';
+  }
+}
+
+/**
+ * Formats player and entity game action buttons using human-readable standard names and resolved
+ * KRCG card names instead of raw definition or numeric card IDs.
+ */
+export function formatActionChoiceLabel(
+  choice: ClientChooseAction,
+  phase: string | undefined,
+  entitiesById: Record<string, ClientEntity>,
+  cardsById: Record<string, KrcgCard>,
+): string {
   if (choice.actionId === 'standard_end_phase') {
-    switch (phase) {
-      case 'UNLOCK':
-        return 'End Unlock Phase';
-      case 'MASTER':
-        return 'End Master Phase';
-      case 'MINION':
-        return 'End Minion Phase';
-      case 'INFLUENCE':
-        return 'End Influence Phase';
-      case 'DISCARD':
-        return 'End Turn';
-      default:
-        return 'End Phase';
+    return formatEndPhaseLabel(phase);
+  }
+  const standardLabel = STANDARD_ACTION_LABELS[choice.actionId];
+  if (standardLabel) {
+    return standardLabel;
+  }
+  const directCard = cardsById[choice.actionId];
+  if (directCard) {
+    return directCard.name;
+  }
+  const colonIdx = choice.actionId.indexOf(':');
+  if (colonIdx > 0) {
+    const prefixCard = cardsById[choice.actionId.slice(0, colonIdx)];
+    if (prefixCard) {
+      return `${prefixCard.name} (${choice.actionId.slice(colonIdx + 1)})`;
     }
   }
+  const providerEntity = choice.providerId ? entitiesById[choice.providerId] : undefined;
+  const providerCard = providerEntity?.cardId ? cardsById[providerEntity.cardId] : undefined;
+  if (providerCard) {
+    return `${providerCard.name} (${choice.actionId})`;
+  }
   return choice.actionId;
+}
+
+function buildKrcgMetaLine(krcgCard: KrcgCard): string {
+  const parts: string[] = [];
+  if (krcgCard.types.length > 0) {
+    parts.push(krcgCard.types.join(' / '));
+  }
+  if (krcgCard.clans && krcgCard.clans.length > 0) {
+    parts.push(krcgCard.clans.join(' / '));
+  }
+  if (krcgCard.capacity !== undefined) {
+    parts.push(`Cap ${krcgCard.capacity}`);
+  }
+  if (krcgCard.group) {
+    parts.push(krcgCard.group);
+  }
+  if (krcgCard.disciplines && krcgCard.disciplines.length > 0) {
+    parts.push(krcgCard.disciplines.join(' '));
+  }
+  if (krcgCard.cost) {
+    parts.push(`Cost ${krcgCard.cost}`);
+  }
+  return parts.join(' · ');
+}
+
+function buildEntityStats(entity: ClientEntity): string[] {
+  const stats: string[] = [];
+  const blood = readEntityAttr(entity, 'blood');
+  if (blood !== null) {
+    stats.push(`Blood ${blood}`);
+  }
+  const capacity = readEntityAttr(entity, 'capacity');
+  if (capacity !== null) {
+    stats.push(`Cap ${capacity}`);
+  }
+  const life = readEntityAttr(entity, 'life');
+  if (life !== null) {
+    stats.push(`Life ${life}`);
+  }
+  const bleed = readEntityAttr(entity, 'bleedAmount');
+  if (bleed !== null) {
+    stats.push(`Bleed ${bleed}`);
+  }
+  const stealth = readEntityAttr(entity, 'stealth');
+  if (stealth !== null && stealth !== '0') {
+    stats.push(`Stealth ${stealth}`);
+  }
+  const intercept = readEntityAttr(entity, 'intercept');
+  if (intercept !== null && intercept !== '0') {
+    stats.push(`Intercept ${intercept}`);
+  }
+  const strength = readEntityAttr(entity, 'strength');
+  if (strength !== null && strength !== '1') {
+    stats.push(`Strength ${strength}`);
+  }
+  if (isEntityLocked(entity)) {
+    stats.push('Locked');
+  }
+  return stats;
 }
 
 export function ActionPanel() {
@@ -35,14 +143,21 @@ export function ActionPanel() {
   const prompts = useAppSelector((state) => state.game.prompts);
   const lastError = useAppSelector((state) => state.game.lastError);
   const eventLog = useAppSelector((state) => state.game.eventLog);
+  const cardsById = useAppSelector((state) => state.cards.cardsById);
 
   const selectedEntity = selectedEntityId ? entitiesById[selectedEntityId] ?? null : null;
   const krcgCard = useAppSelector((state) =>
     selectCardById(state, selectedEntity?.cardId),
   );
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFailedImageUrl(null);
+  }, [krcgCard?.url]);
 
   const viewer = viewerPlayerId ? playersById[viewerPlayerId] ?? null : null;
   const gameId = game?.id ?? null;
+  const phase = game?.attributes?.phase;
 
   const dispatchChooseAction = (choice: ClientChooseAction) => {
     if (!gameId || !viewerPlayerId) {
@@ -59,6 +174,9 @@ export function ActionPanel() {
       }),
     );
   };
+
+  const krcgMetaLine = krcgCard ? buildKrcgMetaLine(krcgCard) : '';
+  const entityStats = selectedEntity ? buildEntityStats(selectedEntity) : [];
 
   return (
     <aside className="action-panel">
@@ -81,30 +199,48 @@ export function ActionPanel() {
         <h3>Card / Entity Inspector</h3>
         {selectedEntity ? (
           <div className="inspector">
-            {krcgCard?.url && (
+            {krcgCard?.url && failedImageUrl !== krcgCard.url && (
               <img
                 src={krcgCard.url}
                 alt={krcgCard.name}
                 className="card-preview"
+                onError={() => setFailedImageUrl(krcgCard.url)}
               />
             )}
             <div className="inspector-meta">
-              <div className="card-name">{krcgCard?.name ?? selectedEntity.type}</div>
+              <div className="card-name">
+                {krcgCard?.name ??
+                  (selectedEntity.cardId
+                    ? `Card ${selectedEntity.cardId}`
+                    : selectedEntity.region === 'UNCONTROLLED'
+                      ? 'Uncontrolled Crypt Card'
+                      : selectedEntity.type)}
+              </div>
+              {krcgMetaLine && <div className="card-meta-line">{krcgMetaLine}</div>}
               <div className="muted">
                 Region: {selectedEntity.region}
                 {selectedEntity.cardId ? ` | ID ${selectedEntity.cardId}` : ''}
               </div>
+              {entityStats.length > 0 && (
+                <div className="entity-stats">
+                  {entityStats.map((stat) => (
+                    <span key={stat} className="entity-stat-pill">
+                      {stat}
+                    </span>
+                  ))}
+                </div>
+              )}
               {krcgCard?.cardText && <p className="card-text">{krcgCard.cardText}</p>}
             </div>
             {selectedEntity.usableGameActions && selectedEntity.usableGameActions.length > 0 && (
               <div className="button-list">
                 {selectedEntity.usableGameActions.map((choice, idx) => (
                   <button
-                    key={`${choice.actionId}-${idx}`}
+                    key={`${choice.actionId}-${choice.providerId ?? ''}-${idx}`}
                     type="button"
                     onClick={() => dispatchChooseAction(choice)}
                   >
-                    {choice.actionId}
+                    {formatActionChoiceLabel(choice, phase, entitiesById, cardsById)}
                   </button>
                 ))}
               </div>
@@ -121,11 +257,11 @@ export function ActionPanel() {
           <div className="button-list">
             {viewer.possibleGameActions.map((choice, idx) => (
               <button
-                key={`${choice.actionId}-${idx}`}
+                key={`${choice.actionId}-${choice.providerId ?? ''}-${idx}`}
                 type="button"
                 onClick={() => dispatchChooseAction(choice)}
               >
-                {formatPlayerActionLabel(choice, game?.attributes?.phase)}
+                {formatActionChoiceLabel(choice, phase, entitiesById, cardsById)}
               </button>
             ))}
           </div>
@@ -207,24 +343,29 @@ export function ActionPanel() {
                   Declare Blocked
                 </button>
               )}
-              {prompts.actionPrompt.eligibleBlockerIds.map((minionId) => (
-                <button
-                  key={minionId}
-                  type="button"
-                  onClick={() =>
-                    dispatch(
-                      sendGameMessage({
-                        type: 'DECLARE_BLOCK',
-                        gameId,
-                        playerId: viewerPlayerId,
-                        minionId,
-                      }),
-                    )
-                  }
-                >
-                  Block ({minionId.slice(0, 8)})
-                </button>
-              ))}
+              {prompts.actionPrompt.eligibleBlockerIds.map((minionId) => {
+                const blockerEntity = entitiesById[minionId];
+                const blockerCard = blockerEntity?.cardId ? cardsById[blockerEntity.cardId] : null;
+                const blockerLabel = blockerCard?.name ?? minionId.slice(0, 8);
+                return (
+                  <button
+                    key={minionId}
+                    type="button"
+                    onClick={() =>
+                      dispatch(
+                        sendGameMessage({
+                          type: 'DECLARE_BLOCK',
+                          gameId,
+                          playerId: viewerPlayerId,
+                          minionId,
+                        }),
+                      )
+                    }
+                  >
+                    Block ({blockerLabel})
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

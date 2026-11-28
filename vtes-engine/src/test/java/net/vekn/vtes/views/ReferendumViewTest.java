@@ -182,6 +182,7 @@ class ReferendumViewTest {
         game.reconcile();
         game.view().setActivePlayer(aliceE.id());
         game.view().setPhase(Phase.MINION);
+        game.handleAllEvents();
         game.view().setWindow(GameWindow.MINION_PHASE_ACTION);
 
         PlayerView alice = game.getView(aliceE.id(), PlayerView.class);
@@ -477,6 +478,7 @@ class ReferendumViewTest {
 
         t.game().view().setEdgeHolder(t.alice().id());
         t.game().view().setPhase(Phase.UNLOCK);
+        drainEvents(t.game());
         assertThat(t.alice().usableGameActions())
                 .anyMatch(def -> StandardGameActions.EDGE_UNLOCK_POOL.equals(def.id()));
         t.game().view().newGameAction(ChooseGameAction.builder()

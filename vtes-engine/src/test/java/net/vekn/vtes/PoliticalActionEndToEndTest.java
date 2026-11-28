@@ -193,6 +193,7 @@ class PoliticalActionEndToEndTest {
         game.reconcile();
         game.view().setActivePlayer(aliceE.id());
         game.view().setPhase(Phase.MINION);
+        game.handleAllEvents();
         game.view().setWindow(GameWindow.MINION_PHASE_ACTION);
 
         return new Table(
@@ -671,6 +672,7 @@ class PoliticalActionEndToEndTest {
             drainEvents(reloaded);
         }
         reloaded.view().setPhase(Phase.MINION);
+        drainEvents(reloaded);
         reloaded.view().setWindow(GameWindow.MINION_PHASE_ACTION);
         rUntitled.set(Attributes.LOCKED, false);
         reloaded.input().receive(t.aliceExt(), ChooseGameAction.builder()
@@ -695,6 +697,7 @@ class PoliticalActionEndToEndTest {
         assertThat(reloaded.view().edgeHolderId()).contains(rAlice.id());
 
         reloaded.view().setPhase(Phase.UNLOCK);
+        drainEvents(reloaded);
         reloaded.input().receive(t.aliceExt(), ChooseGameAction.builder()
                 .gameId(reloaded.id()).playerId(rAlice.id())
                 .actionId(StandardGameActions.EDGE_UNLOCK_POOL).build());

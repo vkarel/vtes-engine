@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
 
 import { useAppDispatch, useAppSelector } from '../store';
-import { loadKrcgCards } from '../store/cardsSlice';
+import { loadKrcgCards, selectCardsError } from '../store/cardsSlice';
 import { setViewMode } from '../store/lobbySlice';
 import { connectWs, disconnectWs, subscribeGame } from '../store/wsMiddleware';
+import { readPlayerName } from './tableLayout';
 
 const DEFAULT_WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8080/ws';
 const DEFAULT_KRCG_URL = import.meta.env.VITE_KRCG_DATA_URL;
@@ -16,6 +17,7 @@ export function ConnectionBar() {
   const lastSequence = useAppSelector((state) => state.game.lastSequence);
   const cardsStatus = useAppSelector((state) => state.cards.status);
   const cardsCount = useAppSelector((state) => state.cards.count);
+  const cardsError = useAppSelector(selectCardsError);
   const viewMode = useAppSelector((state) => state.lobby.viewMode);
   const activeLobby = useAppSelector((state) => state.lobby.activeLobby);
   const lobbyPlayerId = useAppSelector((state) => state.lobby.playerExternalId);
@@ -45,11 +47,16 @@ export function ConnectionBar() {
   };
 
   const activeName = game?.activePlayerId
-    ? (playersById[game.activePlayerId]?.attributes.playerName ?? game.activePlayerId.slice(0, 8))
+    ? playersById[game.activePlayerId]
+      ? readPlayerName(playersById[game.activePlayerId])
+      : game.activePlayerId.slice(0, 8)
     : '-';
   const impulseName = game?.impulsePlayerId
-    ? (playersById[game.impulsePlayerId]?.attributes.playerName ?? game.impulsePlayerId.slice(0, 8))
+    ? playersById[game.impulsePlayerId]
+      ? readPlayerName(playersById[game.impulsePlayerId])
+      : game.impulsePlayerId.slice(0, 8)
     : '-';
+  const round = game?.attributes.ROUND ?? game?.attributes.round ?? '-';
 
   return (
     <header className="connection-bar">
@@ -138,7 +145,7 @@ export function ConnectionBar() {
       <div className="status-strip">
         <span className={`pill pill-${connectionStatus}`}>{connectionStatus.toUpperCase()}</span>
         <span className="meta">
-          Round {game?.attributes.round ?? '-'} | Phase {game?.attributes.phase ?? '-'}
+          Round {round} | Phase {game?.attributes.phase ?? '-'}
         </span>
         <span className="meta">Active: {activeName}</span>
         <span className="meta">Impulse: {impulseName}</span>
@@ -147,6 +154,7 @@ export function ConnectionBar() {
           <button
             type="button"
             className="secondary-btn"
+            title={cardsError ?? undefined}
             onClick={() => dispatch(loadKrcgCards(DEFAULT_KRCG_URL))}
           >
             Retry KRCG

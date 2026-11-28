@@ -7,6 +7,7 @@ import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.ReferendumDefinition;
+import net.vekn.vtes.triggers.TriggerDefinition;
 
 /**
  * Registry interface for retrieving card definitions by ID.
@@ -68,6 +69,16 @@ public interface Cards {
      * @return list of card-defined combat effect definitions
      */
     default List<CombatEffectDefinition> combatEffectDefinitions() {
+        return List.of();
+    }
+
+    /**
+     * Returns all {@link TriggerDefinition} instances declared directly by
+     * cards stored in this repository.
+     *
+     * @return list of card-defined trigger definitions
+     */
+    default List<TriggerDefinition> triggerDefinitions() {
         return List.of();
     }
 }

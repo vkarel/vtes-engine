@@ -83,7 +83,7 @@ class GameWindowTest {
 
         UUID initialActive = gameView.activePlayerId();
         gameView.nextPhase(); // From discard phase -> pushes EndOfTurnEvent
-        game.handleEvent();
+        game.handleAllEvents();
 
         assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
         assertThat(gameView.activePlayerId()).isNotEqualTo(initialActive);

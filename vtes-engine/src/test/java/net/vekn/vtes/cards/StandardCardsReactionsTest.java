@@ -80,6 +80,7 @@ class StandardCardsReactionsTest {
         game.reconcile();
         game.view().setActivePlayer(aliceE.id());
         game.view().setPhase(Phase.MINION);
+        game.handleAllEvents();
         game.view().setWindow(GameWindow.MINION_PHASE_ACTION);
 
         return new Table(

@@ -15,6 +15,12 @@ public interface Constants {
     int HAND_SIZE = 7;
 
     /**
+     * Initial number of transfers granted by the opening turn's influence phase trigger before
+     * ramping up to {@link #INFLUENCE_TRANSFERS}.
+     */
+    int INITIAL_INFLUENCE_TRANSFERS = 1;
+
+    /**
      * Standard number of transfers gained by the active player at the beginning of the influence phase.
      */
     int INFLUENCE_TRANSFERS = 4;

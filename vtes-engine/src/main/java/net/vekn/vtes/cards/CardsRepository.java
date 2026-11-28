@@ -9,6 +9,7 @@ import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.ReferendumDefinition;
+import net.vekn.vtes.triggers.TriggerDefinition;
 
 /**
  * In-memory repository implementing {@link Cards} backed by a map.
@@ -65,6 +66,13 @@ public class CardsRepository implements Cards {
     public List<CombatEffectDefinition> combatEffectDefinitions() {
         return cards.values().stream()
                 .flatMap(card -> card.definedCombatEffectDefinitions().stream())
+                .toList();
+    }
+
+    @Override
+    public List<TriggerDefinition> triggerDefinitions() {
+        return cards.values().stream()
+                .flatMap(card -> card.definedTriggers().stream())
                 .toList();
     }
 }

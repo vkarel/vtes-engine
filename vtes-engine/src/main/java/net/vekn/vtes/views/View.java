@@ -27,6 +27,8 @@ import net.vekn.vtes.model.GameActionMap;
 import net.vekn.vtes.model.GameProvider;
 import net.vekn.vtes.model.IdProvider;
 import net.vekn.vtes.model.LoggerProvider;
+import net.vekn.vtes.triggers.Trigger;
+import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.utils.Conversions;
 
 /**
@@ -430,6 +432,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         }
         view.assignProvidedGameActions();
         refreshGameActions();
+        view.registerTriggers();
         markDirty();
         context.fine("Attached view " + view.id());
         context.leave();
@@ -453,6 +456,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         removeGameActionsFrom(view.id());
         view.revokeProvidedGameActions();
         refreshGameActions();
+        view.registerTriggers();
         markDirty();
         context.fine("Detached view " + view.id());
         context.leave();
@@ -931,6 +935,63 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         }
     }
 
+    /**
+     * Synchronizes transient triggers originating from this view with {@link GameView}.
+     * Clears any stale triggers previously registered by this view and registers all declared
+     * card triggers whose {@link Attributes#EFFECT_LEVEL} and {@link TriggerSubjectScope}
+     * resolve cleanly while this entity is in an uncontested in-play region.
+     */
+    public void registerTriggers() {
+        if (game == null || !game.hasView(game.id())) {
+            return;
+        }
+        GameView gameView = game.view();
+        gameView.removeTriggersBySource(entityId);
+        if (!isInPlay() || isContested()) {
+            return;
+        }
+        optionalCard().ifPresent(card -> {
+            String currentEffectLevel = get(Attributes.EFFECT_LEVEL);
+            UUID controllerId = optionalId(Attributes.CONTROLLER).orElse(null);
+            card.triggers(game).forEach(def -> {
+                if (def.effectLevel().isPresent()
+                        && !def.effectLevel().get().equalsIgnoreCase(currentEffectLevel)) {
+                    return;
+                }
+                resolveTriggerSubjectId(def.subjectScope())
+                        .ifPresent(subjectId -> gameView.registerTrigger(
+                                Trigger.create(entityId, subjectId, controllerId, def)));
+            });
+        });
+    }
+
+    private Optional<UUID> resolveTriggerSubjectId(TriggerSubjectScope scope) {
+        return switch (scope) {
+            case SELF -> Optional.of(entityId);
+            case CONTROLLER -> Optional.of(optionalId(Attributes.CONTROLLER).orElse(entityId));
+            case ATTACHED_HOST -> resolveValidTriggerHost().map(View::id);
+            case ATTACHED_HOST_CONTROLLER -> resolveValidTriggerHost()
+                    .flatMap(host -> host.optionalId(Attributes.CONTROLLER));
+        };
+    }
+
+    private Optional<View> resolveValidTriggerHost() {
+        return attachedToId()
+                .filter(game::hasView)
+                .map(game::getView)
+                .filter(host -> host.isInPlay() && !host.isContested());
+    }
+
+    private void refreshAttachedTriggers() {
+        if (game == null || !hasGameViews()) {
+            return;
+        }
+        game.views()
+                .filter(view -> Optional.of(entityId).equals(view.optionalId(Attributes.ATTACHED_TO)))
+                .toList()
+                .forEach(View::registerTriggers);
+    }
+
     private void onAttributeChanged(String attribute, String value) {
         if (Attributes.INDEX.equals(attribute)) {
             return;
@@ -940,6 +1001,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 || Attributes.CONTESTED.equals(attribute)
                 || Attributes.EFFECT_LEVEL.equals(attribute)) {
             refreshAffectedGameActions();
+            registerTriggers();
+            refreshAttachedTriggers();
             markHostDirty();
         } else if (Attributes.ATTACHED_TO.equals(attribute)) {
             if (value != null) {
@@ -947,6 +1010,15 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             } else {
                 revokeProvidedGameActions();
             }
+            registerTriggers();
+        } else if (Attributes.CONTROLLER.equals(attribute)) {
+            if (isInPlay() && !isContested()) {
+                refreshGameActions();
+            }
+            registerTriggers();
+            refreshAttachedTriggers();
+        } else if (Attributes.OUSTED.equals(attribute)) {
+            registerTriggers();
         } else if (isInPlay() && !isContested()) {
             refreshGameActions();
         }
@@ -1176,6 +1248,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .filter(view -> Optional.of(entityId).equals(view.optionalId(Attributes.ATTACHED_TO)))
                 .forEach(attachedViews::add);
         refreshGameActions();
+        registerTriggers();
         context.leave();
     }
 }

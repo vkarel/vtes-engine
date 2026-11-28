@@ -94,6 +94,7 @@ class StandardCardsMastersAndPermanentsTest {
         game.reconcile();
         game.view().setActivePlayer(aliceE.id());
         game.view().setPhase(Phase.MASTER);
+        game.handleAllEvents();
         game.view().setWindow(GameWindow.MASTER_PHASE);
 
         return new Table(
@@ -387,6 +388,7 @@ class StandardCardsMastersAndPermanentsTest {
 
         // 2. Direct Intervention CANNOT cancel built-in standard_bleed
         t.game().view().setPhase(Phase.MINION);
+        drainQueue(t.game());
         t.game().view().setWindow(GameWindow.MINION_PHASE_ACTION);
         t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
@@ -563,6 +565,7 @@ class StandardCardsMastersAndPermanentsTest {
     void shouldResolveEquipmentCardsWithCostsDuplicatesStealthAndContests() {
         Table t = createTable();
         t.game().view().setPhase(Phase.MINION);
+        drainQueue(t.game());
         t.game().view().setWindow(GameWindow.MINION_PHASE_ACTION);
 
         View alcoan = addVampireInRegion(t.game(), t.alice(), "200042", Region.READY, 7); // Harbinger
@@ -690,6 +693,7 @@ class StandardCardsMastersAndPermanentsTest {
     void shouldResolveAllSevenRetainersWithLifeCostEffectLevelClanAndContest() {
         Table t = createTable();
         t.game().view().setPhase(Phase.MINION);
+        drainQueue(t.game());
         t.game().view().setWindow(GameWindow.MINION_PHASE_ACTION);
 
         View adrino = addVampireInRegion(t.game(), t.alice(), "201664", Region.READY, 8); // Tzimisce ANI

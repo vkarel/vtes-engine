@@ -2,10 +2,15 @@ package net.vekn.vtes.views;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import net.vekn.vtes.Constants;
@@ -23,6 +28,10 @@ import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.model.TriggerMap;
+import net.vekn.vtes.triggers.Trigger;
+import net.vekn.vtes.triggers.TriggerContext;
+import net.vekn.vtes.triggers.TriggerDefinition;
 
 /**
  * Root game-level view representing the overall match state, current turn
@@ -32,6 +41,7 @@ import net.vekn.vtes.model.Entity;
  */
 public class GameView extends View {
     private List<PlayerView> players;
+    private final TriggerMap triggers = TriggerMap.create();
 
     /**
      * Constructs a new game view for the specified game and game entity ID.
@@ -191,7 +201,10 @@ public class GameView extends View {
     }
 
     /**
-     * Sets the current turn phase and synchronizes the active {@link GameWindow} to that phase's base window.
+     * Sets the current turn phase, synchronizes the active {@link GameWindow} to that phase's base
+     * window, and queues asynchronous {@link net.vekn.vtes.triggers.TriggerType#PHASE_END} and
+     * {@link net.vekn.vtes.triggers.TriggerType#PHASE_BEGIN} trigger evaluations when an active
+     * Methuselah is assigned.
      *
      * @param phase the new phase, must not be null
      * @throws EngineInvalidArgumentException if {@code phase} is null
@@ -201,21 +214,14 @@ public class GameView extends View {
                 .argument("phase", phase)
                 .requireNonNull(phase, "Phase is null");
         Phase previous = phase();
+        Optional<UUID> activeId = optionalId(Attributes.ACTIVE_PLAYER);
+        if (previous != phase && activeId.isPresent()) {
+            fireTriggers(TriggerContext.phaseEnd(previous, activeId.get()));
+        }
         set(Attributes.PHASE, phase);
         set(Attributes.GAME_WINDOW, baseWindowForPhase(phase));
-        // AGENT: move phase-transition refills to player triggers in the future
-        if (phase == Phase.UNLOCK && optionalBoolean(Attributes.EDGE_UNLOCK_USED, false)) {
-            set(Attributes.EDGE_UNLOCK_USED, false);
-        }
-        if (previous == Phase.MASTER && phase != Phase.MASTER) {
-            optionalId(Attributes.ACTIVE_PLAYER)
-                    .map(id -> game().getView(id, PlayerView.class))
-                    .ifPresent(p -> p.set(Attributes.MASTER_ACTIONS, Constants.MASTER_PHASE_ACTIONS));
-        }
-        if (phase == Phase.INFLUENCE) {
-            optionalId(Attributes.ACTIVE_PLAYER)
-                    .map(id -> game().getView(id, PlayerView.class))
-                    .ifPresent(p -> p.set(Attributes.TRANSFERS, Constants.INFLUENCE_TRANSFERS));
+        if (activeId.isPresent()) {
+            fireTriggers(TriggerContext.phaseBegin(phase, activeId.get()));
         }
     }
 
@@ -308,13 +314,19 @@ public class GameView extends View {
     }
 
     /**
-     * Advances the turn to the active player's prey and resets the phase to
-     * {@link Phase#UNLOCK}.
+     * Advances the turn to the active player's prey, resets the phase to {@link Phase#UNLOCK},
+     * and queues {@code PHASE_END} for the outgoing player before {@code PHASE_BEGIN} for the
+     * incoming player.
      */
     public void nextTurn() {
-        PlayerView active = activePlayer();
-        set(Attributes.ACTIVE_PLAYER, active.preyId());
-        setPhase(Phase.UNLOCK);
+        PlayerView outgoing = activePlayer();
+        Phase outgoingPhase = phase();
+        fireTriggers(TriggerContext.phaseEnd(outgoingPhase, outgoing.id()));
+        UUID incomingId = outgoing.preyId();
+        set(Attributes.ACTIVE_PLAYER, incomingId);
+        set(Attributes.PHASE, Phase.UNLOCK);
+        set(Attributes.GAME_WINDOW, baseWindowForPhase(Phase.UNLOCK));
+        fireTriggers(TriggerContext.phaseBegin(Phase.UNLOCK, incomingId));
     }
 
     /**
@@ -658,6 +670,34 @@ public class GameView extends View {
     }
 
     /**
+     * Returns the number of influence transfers to be granted when the next {@link Phase#INFLUENCE}
+     * begins, clamped between {@link Constants#INITIAL_INFLUENCE_TRANSFERS} and
+     * {@link Constants#INFLUENCE_TRANSFERS}.
+     *
+     * @return next influence phase transfer grant ({@code 1} through {@code 4})
+     */
+    public int nextInfluenceTransfers() {
+        int value = optionalInteger(Attributes.NEXT_INFLUENCE_TRANSFERS, Constants.INITIAL_INFLUENCE_TRANSFERS);
+        return Math.clamp(value, Constants.INITIAL_INFLUENCE_TRANSFERS, Constants.INFLUENCE_TRANSFERS);
+    }
+
+    /**
+     * Returns the current influence transfer grant for the entering {@link Phase#INFLUENCE} and
+     * advances the persisted counter toward {@link Constants#INFLUENCE_TRANSFERS} so transfers ramp
+     * {@code 1 -> 2 -> 3 -> 4} across opening turns and remain {@code 4} thereafter.
+     *
+     * @return number of influence transfers granted on this influence phase entry
+     */
+    public int consumeNextInfluenceTransfers() {
+        int granted = nextInfluenceTransfers();
+        int next = Math.min(granted + 1, Constants.INFLUENCE_TRANSFERS);
+        if (optionalInteger(Attributes.NEXT_INFLUENCE_TRANSFERS).map(v -> v != next).orElse(true)) {
+            set(Attributes.NEXT_INFLUENCE_TRANSFERS, next);
+        }
+        return granted;
+    }
+
+    /**
      * Initiates the terms-gathering {@link GameActionView} for a referendum, setting
      * {@link GameWindow#REFERENDUM_TERMS} and immediately creating the referendum if no
      * terms arguments are declared.
@@ -873,9 +913,191 @@ public class GameView extends View {
     }
 
     @Override
+    public void registerTriggers() {
+        // GameView manages registered triggers and does not register source triggers itself.
+    }
+
+    /**
+     * Returns an unmodifiable list of all currently registered transient {@link Trigger} instances
+     * in registration order.
+     *
+     * @return list of registered triggers
+     */
+    public List<Trigger> triggers() {
+        return triggers.values();
+    }
+
+    /**
+     * Looks up a registered trigger by its unique deterministic identifier.
+     *
+     * @param triggerId the trigger UUID
+     * @return an {@link Optional} containing the trigger if registered
+     */
+    public Optional<Trigger> trigger(UUID triggerId) {
+        return triggers.byId(triggerId);
+    }
+
+    /**
+     * Returns all registered triggers originating from {@code sourceId}.
+     *
+     * @param sourceId the originating entity UUID
+     * @return unmodifiable list of matching triggers
+     */
+    public List<Trigger> triggersBySource(UUID sourceId) {
+        return triggers.bySource(sourceId);
+    }
+
+    /**
+     * Returns all registered triggers targeting or monitoring {@code subjectId}.
+     *
+     * @param subjectId the subject entity UUID
+     * @return unmodifiable list of matching triggers
+     */
+    public List<Trigger> triggersBySubject(UUID subjectId) {
+        return triggers.bySubject(subjectId);
+    }
+
+    /**
+     * Matches all active triggers applicable to {@code context} whose live condition evaluates to
+     * {@code true}, ordered by VTES simultaneous trigger precedence (active Methuselah first,
+     * then clockwise around prey links, preserving registration order per controller).
+     *
+     * @param context the firing point context, must not be null
+     * @return unmodifiable list of matching triggers in execution order
+     */
+    public List<Trigger> matchingTriggers(TriggerContext context) {
+        Objects.requireNonNull(context, "TriggerContext is null");
+        Map<UUID, Integer> playerRanks = buildPlayerTurnOrderRanks();
+        record RankedTrigger(Trigger trigger, int rank, int order) {
+        }
+        List<RankedTrigger> matched = new ArrayList<>();
+        int index = 0;
+        for (Trigger trigger : triggers.values()) {
+            TriggerDefinition def = trigger.definition();
+            if (def.type() != context.type()) {
+                index++;
+                continue;
+            }
+            if (def.phase().map(p -> p != context.phase()).orElse(false)) {
+                index++;
+                continue;
+            }
+            if (def.matchSubject() && !Objects.equals(trigger.subjectId(), context.subjectId())) {
+                index++;
+                continue;
+            }
+            if (!def.condition().test(game(), trigger)) {
+                index++;
+                continue;
+            }
+            int rank = trigger.controllerId() != null
+                    ? playerRanks.getOrDefault(trigger.controllerId(), Integer.MAX_VALUE)
+                    : Integer.MAX_VALUE;
+            matched.add(new RankedTrigger(trigger, rank, index));
+            index++;
+        }
+        matched.sort(Comparator.comparingInt(RankedTrigger::rank).thenComparingInt(RankedTrigger::order));
+        return matched.stream().map(RankedTrigger::trigger).toList();
+    }
+
+    private Map<UUID, Integer> buildPlayerTurnOrderRanks() {
+        Map<UUID, Integer> ranks = new HashMap<>();
+        Set<UUID> visited = new HashSet<>();
+        UUID cursor = optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
+        int rank = 0;
+        while (cursor != null && visited.add(cursor) && game().hasView(cursor)) {
+            View candidate = game().getView(cursor);
+            if (candidate instanceof PlayerView playerView) {
+                if (!playerView.isOusted()) {
+                    ranks.put(cursor, rank++);
+                }
+                cursor = playerView.optionalId(Attributes.PREY).orElse(null);
+            } else {
+                break;
+            }
+        }
+        List<PlayerView> remaining = players != null ? players : fetchPlayers();
+        for (PlayerView player : remaining) {
+            if (!player.isOusted() && !ranks.containsKey(player.id())) {
+                ranks.put(player.id(), rank++);
+            }
+        }
+        return ranks;
+    }
+
+    /**
+     * Registers a transient {@link Trigger} instance on this game view.
+     *
+     * @param trigger the trigger instance to register, must not be null
+     * @return the registered trigger
+     */
+    public Trigger registerTrigger(Trigger trigger) {
+        return triggers.add(trigger);
+    }
+
+    /**
+     * Resolves {@code definitionId} from the game's trigger repository and registers a deterministic
+     * {@link Trigger} instance for {@code (sourceId, subjectId, controllerId)}.
+     *
+     * @param definitionId trigger definition ID, must not be null
+     * @param sourceId     originating entity UUID, must not be null
+     * @param subjectId    subject entity UUID, must not be null
+     * @param controllerId controlling Methuselah UUID, may be null
+     * @return the registered trigger
+     */
+    public Trigger registerTrigger(String definitionId, UUID sourceId, UUID subjectId, UUID controllerId) {
+        TriggerDefinition def = game().triggerDefinitions().byId(definitionId);
+        return triggers.add(Trigger.create(sourceId, subjectId, controllerId, def));
+    }
+
+    /**
+     * Removes a trigger by its unique deterministic identifier.
+     *
+     * @param triggerId the trigger UUID
+     * @return {@code true} if removed; {@code false} otherwise
+     */
+    public boolean removeTrigger(UUID triggerId) {
+        return triggers.remove(triggerId);
+    }
+
+    /**
+     * Removes all triggers registered with {@code sourceId}.
+     *
+     * @param sourceId the source entity UUID
+     */
+    public void removeTriggersBySource(UUID sourceId) {
+        triggers.removeBySource(sourceId);
+    }
+
+    /**
+     * Removes all triggers registered with {@code subjectId}.
+     *
+     * @param subjectId the subject entity UUID
+     */
+    public void removeTriggersBySubject(UUID subjectId) {
+        triggers.removeBySubject(subjectId);
+    }
+
+    /**
+     * Enqueues a {@link net.vekn.vtes.events.TriggerEvent} for asynchronous evaluation of all
+     * triggers matching {@code context}.
+     *
+     * @param context the trigger firing point context, must not be null
+     */
+    public void fireTriggers(TriggerContext context) {
+        Objects.requireNonNull(context, "TriggerContext is null");
+        game().queue().push(Events.trigger(context));
+    }
+
+    @Override
     public void reconcile() {
         super.reconcile();
         this.players = new ArrayList<>(fetchPlayers());
+        triggers.clear();
+        game().views()
+                .filter(v -> !v.id().equals(id()))
+                .sorted(Comparator.comparing(View::id))
+                .forEach(View::registerTriggers);
     }
 
     /**
@@ -969,6 +1191,8 @@ public class GameView extends View {
         }
 
         player.reconcile();
+        removeTriggersBySource(oustedPlayerId);
+        removeTriggersBySubject(oustedPlayerId);
         if (this.players != null) {
             this.players.removeIf(p -> p.id().equals(oustedPlayerId));
         }

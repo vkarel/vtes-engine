@@ -4,12 +4,14 @@ export interface PlayerSeatGroup {
   player: ClientPlayer;
   inPlay: ClientEntity[];
   uncontrolled: ClientEntity[];
+  ashHeap: ClientEntity[];
   ashHeapCount: number;
 }
 
 export interface TableProjection {
   seats: PlayerSeatGroup[];
   viewerHand: ClientEntity[];
+  asIsPlayed: ClientEntity[];
 }
 
 /**
@@ -25,12 +27,37 @@ export function readEntityAttr(entity: ClientEntity, key: string): string | null
 }
 
 export function readPlayerName(player: ClientPlayer): string {
-  const raw = player.attributes.playerName;
+  const raw = player.attributes.name ?? player.attributes.playerName;
   return raw && raw.trim().length > 0 ? raw : player.id.slice(0, 8);
 }
 
 export function isEntityLocked(entity: ClientEntity): boolean {
   return readEntityAttr(entity, 'locked') === 'true';
+}
+
+/**
+ * Computes horizontal X offsets for {@code count} cards inside {@code availableWidth}.
+ * Uses full {@code cardWidth + gap} spacing when cards fit, or overlaps evenly when cramped so
+ * every card remains visible and clickable.
+ */
+export function computeCardRowPositions(
+  count: number,
+  cardWidth: number,
+  gap: number,
+  availableWidth: number,
+): number[] {
+  if (count <= 0) {
+    return [];
+  }
+  if (count === 1) {
+    return [0];
+  }
+  const fullWidth = count * cardWidth + (count - 1) * gap;
+  if (fullWidth <= availableWidth || availableWidth <= cardWidth) {
+    return Array.from({ length: count }, (_, idx) => idx * (cardWidth + gap));
+  }
+  const step = Math.max(20, Math.floor((availableWidth - cardWidth) / (count - 1)));
+  return Array.from({ length: count }, (_, idx) => idx * step);
 }
 
 function compareByIndex(a: ClientEntity, b: ClientEntity): number {
@@ -39,11 +66,15 @@ function compareByIndex(a: ClientEntity, b: ClientEntity): number {
   if (Number.isNaN(idxA) || Number.isNaN(idxB)) {
     return a.id.localeCompare(b.id);
   }
-  return idxA - idxB;
+  if (idxA !== idxB) {
+    return idxA - idxB;
+  }
+  return a.id.localeCompare(b.id);
 }
 
 /**
- * Groups normalized Redux entity maps into per-player tabletop zones plus the viewer's face-up hand.
+ * Groups normalized Redux entity maps into per-player tabletop zones plus the viewer's face-up
+ * hand and shared {@code AS_IS_PLAYED} cards.
  */
 export function groupTableByPlayer(
   playerOrder: string[],
@@ -64,6 +95,7 @@ export function groupTableByPlayer(
       player,
       inPlay: [],
       uncontrolled: [],
+      ashHeap: [],
       ashHeapCount: 0,
     };
     seatsById[playerId] = group;
@@ -71,8 +103,14 @@ export function groupTableByPlayer(
   }
 
   const viewerHand: ClientEntity[] = [];
+  const asIsPlayed: ClientEntity[] = [];
 
   for (const entity of Object.values(entitiesById)) {
+    if (entity.region === 'AS_IS_PLAYED') {
+      asIsPlayed.push(entity);
+      continue;
+    }
+
     if (entity.region === 'HAND' && viewerPlayerId && entity.controllerId === viewerPlayerId) {
       viewerHand.push(entity);
       continue;
@@ -87,11 +125,18 @@ export function groupTableByPlayer(
       continue;
     }
 
-    if (entity.region === 'READY' || entity.region === 'TORPOR') {
+    if (
+      entity.region === 'READY' ||
+      entity.region === 'TORPOR' ||
+      entity.region === 'INCAPACITATED' ||
+      entity.region === 'IN_PLAY' ||
+      entity.region === 'CONTESTED'
+    ) {
       group.inPlay.push(entity);
     } else if (entity.region === 'UNCONTROLLED') {
       group.uncontrolled.push(entity);
     } else if (entity.region === 'ASH_HEAP') {
+      group.ashHeap.push(entity);
       group.ashHeapCount += 1;
     }
   }
@@ -99,8 +144,10 @@ export function groupTableByPlayer(
   for (const group of seats) {
     group.inPlay.sort(compareByIndex);
     group.uncontrolled.sort(compareByIndex);
+    group.ashHeap.sort(compareByIndex);
   }
   viewerHand.sort(compareByIndex);
+  asIsPlayed.sort(compareByIndex);
 
-  return { seats, viewerHand };
+  return { seats, viewerHand, asIsPlayed };
 }

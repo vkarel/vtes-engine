@@ -323,48 +323,55 @@ class StandardGameActionsTest {
                 assertThat(defs.byId(StandardGameActions.INFLUENCE_OUT)).isNotNull();
         }
 
-        @Test
-        void shouldGrant4TransfersWhenEnteringInfluencePhase() {
-                Game game = new Game.Builder()
-                                .environment(environment)
-                                .id(gameId)
-                                .entity(gameEntity)
-                                .entity(playerEntity)
-                                .build();
+                @Test
+                void shouldRampInfluenceTransfersFrom1To4WhenEnteringInfluencePhase() {
+                        Game game = new Game.Builder()
+                                        .environment(environment)
+                                        .id(gameId)
+                                        .entity(gameEntity)
+                                        .entity(playerEntity)
+                                        .build();
 
-                GameView gameView = game.view();
-                gameView.setActivePlayer(playerEntity.id());
-                PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
-                assertThat(player.transfers()).isZero();
+                        GameView gameView = game.view();
+                        gameView.setActivePlayer(playerEntity.id());
+                        PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
+                        assertThat(player.transfers()).isZero();
+                        assertThat(gameView.nextInfluenceTransfers()).isEqualTo(Constants.INITIAL_INFLUENCE_TRANSFERS);
 
-                gameView.setPhase(Phase.INFLUENCE);
-                assertThat(player.transfers()).isEqualTo(Constants.INFLUENCE_TRANSFERS);
-                assertThat(player.transfers()).isEqualTo(4);
-        }
+                        for (int expected : List.of(1, 2, 3, 4, 4)) {
+                                gameView.setPhase(Phase.INFLUENCE);
+                                game.handleAllEvents();
+                                assertThat(player.transfers()).isEqualTo(expected);
+                                gameView.setPhase(Phase.DISCARD);
+                                game.handleAllEvents();
+                        }
+                }
 
-        @Test
-        void shouldExecuteInfluenceToWithSubjectAndAmount() {
-                Entity uncontrolledCard = Entity.builder()
-                                .type(EntityType.CARD)
-                                .attribute(Attributes.OWNER, playerEntity.id())
-                                .attribute(Attributes.CONTROLLER, playerEntity.id())
-                                .attribute(Attributes.CARD_ID, "200016")
-                                .attribute(Attributes.REGION, Region.UNCONTROLLED)
-                                .attribute(Attributes.INDEX, 0)
-                                .attribute(Attributes.BLOOD, 0)
-                                .build();
+                @Test
+                void shouldExecuteInfluenceToWithSubjectAndAmount() {
+                        Entity uncontrolledCard = Entity.builder()
+                                        .type(EntityType.CARD)
+                                        .attribute(Attributes.OWNER, playerEntity.id())
+                                        .attribute(Attributes.CONTROLLER, playerEntity.id())
+                                        .attribute(Attributes.CARD_ID, "200016")
+                                        .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                                        .attribute(Attributes.INDEX, 0)
+                                        .attribute(Attributes.BLOOD, 0)
+                                        .build();
 
-                Game game = new Game.Builder()
-                                .environment(environment)
-                                .id(gameId)
-                                .entity(gameEntity)
-                                .entity(playerEntity)
-                                .entity(uncontrolledCard)
-                                .build();
+                        Game game = new Game.Builder()
+                                        .environment(environment)
+                                        .id(gameId)
+                                        .entity(gameEntity)
+                                        .entity(playerEntity)
+                                        .entity(uncontrolledCard)
+                                        .build();
 
-                GameView gameView = game.view();
-                gameView.setActivePlayer(playerEntity.id());
-                gameView.setPhase(Phase.INFLUENCE);
+                        GameView gameView = game.view();
+                        gameView.setActivePlayer(playerEntity.id());
+                        gameView.set(Attributes.NEXT_INFLUENCE_TRANSFERS, Constants.INFLUENCE_TRANSFERS);
+                        gameView.setPhase(Phase.INFLUENCE);
+                        game.handleAllEvents();
 
                 PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
                 CardView subjectCard = game.getView(uncontrolledCard.id(), CardView.class);
@@ -434,7 +441,9 @@ class StandardGameActionsTest {
 
                 GameView gameView = game.view();
                 gameView.setActivePlayer(playerEntity.id());
+                gameView.set(Attributes.NEXT_INFLUENCE_TRANSFERS, Constants.INFLUENCE_TRANSFERS);
                 gameView.setPhase(Phase.INFLUENCE);
+                game.handleAllEvents();
 
                 PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
                 CardView subjectCard = game.getView(uncontrolledCard.id(), CardView.class);
@@ -576,6 +585,7 @@ class StandardGameActionsTest {
                 GameView gameView = game.view();
                 gameView.setActivePlayer(playerEntity.id());
                 gameView.setPhase(Phase.INFLUENCE);
+                game.handleAllEvents();
                 PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
                 player.set(Attributes.POOL, 10);
 
@@ -637,6 +647,7 @@ class StandardGameActionsTest {
                 GameView gameView = game.view();
                 gameView.setActivePlayer(playerEntity.id());
                 gameView.setPhase(Phase.INFLUENCE);
+                game.handleAllEvents();
                 PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
                 player.set(Attributes.POOL, 10);
                 player.set(Attributes.TRANSFERS, 4);
@@ -689,6 +700,7 @@ class StandardGameActionsTest {
                 GameView gameView = game.view();
                 gameView.setActivePlayer(playerEntity.id());
                 gameView.setPhase(Phase.INFLUENCE);
+                game.handleAllEvents();
                 PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
                 player.set(Attributes.POOL, 1);
                 player.set(Attributes.TRANSFERS, 1);
@@ -768,6 +780,7 @@ class StandardGameActionsTest {
                 GameView gameView = game.view();
                 gameView.setActivePlayer(playerEntity.id());
                 gameView.setPhase(Phase.INFLUENCE);
+                game.handleAllEvents();
 
                 PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
                 CardView subjectCard = game.getView(uncontrolledCard.id(), CardView.class);
@@ -1008,6 +1021,7 @@ class StandardGameActionsTest {
                 GameView gameView = game.view();
                 gameView.setActivePlayer(playerEntity.id());
                 gameView.setPhase(Phase.INFLUENCE);
+                game.handleAllEvents();
                 PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
 
                 ChooseGameAction chooseMsg = ChooseGameAction.builder()
@@ -1111,6 +1125,7 @@ class StandardGameActionsTest {
                 gameView.randomOrder();
                 gameView.setActivePlayer(playerEntity.id());
                 gameView.setPhase(Phase.MASTER);
+                game.handleAllEvents();
                 PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
                 player.set(Attributes.MASTER_ACTIONS, 1);
                 CardView auspexCard = game.getView(auspexEntity.id(), CardView.class);
@@ -1211,6 +1226,7 @@ class StandardGameActionsTest {
                 // action
                 gameView.nextPhase();
                 gameView.setPhase(Phase.MASTER);
+                game.handleAllEvents();
                 assertThat(player.masterActions()).isEqualTo(1);
 
                 // Second Auspex copy upgrades INFERIOR -> SUPERIOR and capacity 5 -> 6
@@ -1299,6 +1315,7 @@ class StandardGameActionsTest {
                 gameView.randomOrder();
                 gameView.setActivePlayer(playerEntity.id());
                 gameView.setPhase(Phase.MASTER);
+                game.handleAllEvents();
                 PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
                 player.set(Attributes.MASTER_ACTIONS, 1);
                 MinionView vampire = game.getView(vampireEntity.id(), MinionView.class);
@@ -1326,6 +1343,7 @@ class StandardGameActionsTest {
                 // unchanged (4)
                 gameView.nextPhase();
                 gameView.setPhase(Phase.MASTER);
+                game.handleAllEvents();
                 GameActionView action2 = gameView.newGameAction(ChooseGameAction.builder()
                                 .gameId(gameId)
                                 .playerId(player.id())
@@ -1344,6 +1362,7 @@ class StandardGameActionsTest {
                 // Play Striga (101884) -> grants Striga INFERIOR, capacity still unchanged (4)
                 gameView.nextPhase();
                 gameView.setPhase(Phase.MASTER);
+                game.handleAllEvents();
                 GameActionView action3 = gameView.newGameAction(ChooseGameAction.builder()
                                 .gameId(gameId)
                                 .playerId(player.id())
@@ -1388,6 +1407,7 @@ class StandardGameActionsTest {
                 gameView.randomOrder();
                 gameView.setActivePlayer(playerEntity.id());
                 gameView.setPhase(Phase.MASTER);
+                game.handleAllEvents();
                 PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
                 player.set(Attributes.MASTER_ACTIONS, 1);
                 GameActionDefinition auspexDef = environment.gameActionDefinitions().byId("100114");
@@ -1451,6 +1471,7 @@ class StandardGameActionsTest {
                 gameView.randomOrder();
                 gameView.setActivePlayer(playerEntity.id());
                 gameView.setPhase(Phase.MASTER);
+                game.handleAllEvents();
 
                 PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
                 player.set(Attributes.MASTER_ACTIONS, 1);
@@ -1485,6 +1506,7 @@ class StandardGameActionsTest {
                 // 3. Attach second Auspex master card -> SUPERIOR Auspex and capacity 6
                 gameView.nextPhase();
                 gameView.setPhase(Phase.MASTER);
+                game.handleAllEvents();
                 invokeDisciplineMaster(game, gameView, player, auspexDef, auspex2, vampire);
 
                 assertThat(auspex2.region()).isEqualTo(Region.IN_PLAY);
@@ -2044,12 +2066,14 @@ class StandardGameActionsTest {
 
                 // Ending p1's MASTER phase resets p1's master actions to 1
                 gameView.nextPhase();
+                game.handleAllEvents();
                 assertThat(gameView.phase()).isEqualTo(Phase.MINION);
                 assertThat(p1.masterActions()).isEqualTo(1);
 
                 // Next turn/round for p1: p1 plays auspex2 and p2 cancels out-of-turn with
                 // Sudden Reversal (spending p2's master action)
                 gameView.setPhase(Phase.MASTER);
+                game.handleAllEvents();
                 GameActionView action2 = gameView.newGameAction(ChooseGameAction.builder()
                                 .gameId(gameId)
                                 .playerId(p1.id())
@@ -2072,12 +2096,14 @@ class StandardGameActionsTest {
                 game.handleEvent();
                 assertThat(gameView.currentGameAction()).isEmpty();
                 gameView.nextPhase();
+                game.handleAllEvents();
                 assertThat(p1.masterActions()).isEqualTo(1);
 
                 // On p2's subsequent MASTER phase, p2 has 0 master actions so cannot play a
                 // Master card
                 gameView.setActivePlayer(p2.id());
                 gameView.setPhase(Phase.MASTER);
+                game.handleAllEvents();
                 assertThat(p2.masterActions()).isZero();
                 assertThat(auspexDef.isUsable(game, p2)).isFalse();
                 ChooseGameAction bobMasterMsg = ChooseGameAction.builder()
@@ -2093,6 +2119,7 @@ class StandardGameActionsTest {
 
                 // Ending p2's MASTER phase refills p2's master actions to 1
                 gameView.nextPhase();
+                game.handleAllEvents();
                 assertThat(p2.masterActions()).isEqualTo(1);
         }
 
@@ -2417,7 +2444,8 @@ class StandardGameActionsTest {
                 }
                 assertThat(gameView.phase()).isEqualTo(Phase.INFLUENCE);
                 assertThat(gameView.currentWindow()).isEqualTo(GameWindow.INFLUENCE_PHASE);
-                assertThat(alice.transfers()).isEqualTo(Constants.INFLUENCE_TRANSFERS);
+                assertThat(alice.transfers()).isEqualTo(Constants.INITIAL_INFLUENCE_TRANSFERS);
+                assertThat(gameView.nextInfluenceTransfers()).isEqualTo(2);
 
                 game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
                                 .gameId(gameId).playerId(alice.id()).actionId(StandardGameActions.END_PHASE).build());

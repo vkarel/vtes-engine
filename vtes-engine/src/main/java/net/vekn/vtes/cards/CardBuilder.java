@@ -25,6 +25,8 @@ import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.triggers.TriggerDefinition;
+import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.views.View;
 
 /**
@@ -43,6 +45,9 @@ public final class CardBuilder {
     private final List<PendingAction> pendingGameActions = new ArrayList<>();
     private final List<AttributeEffect> attributeEffects = new ArrayList<>();
     private final List<CrossTableBlockPredicate> crossTableBlockPredicates = new ArrayList<>();
+    private final List<String> triggerIds = new ArrayList<>();
+    private final List<TriggerDefinition> definedTriggers = new ArrayList<>();
+    private final List<TriggerDefinitionBuilder> pendingTriggers = new ArrayList<>();
 
     private record PendingAction(GameActionDefinitionBuilder builder, boolean provided) {
     }
@@ -1407,6 +1412,47 @@ public final class CardBuilder {
     }
 
     /**
+     * Associates a registered trigger definition ID with this card.
+     *
+     * @param triggerId the trigger definition ID, must not be null or blank
+     * @return this builder
+     */
+    public CardBuilder trigger(String triggerId) {
+        Objects.requireNonNull(triggerId, "Trigger ID is null");
+        if (triggerId.isBlank()) {
+            throw new IllegalArgumentException("Trigger ID must not be blank");
+        }
+        addUnique(triggerIds, triggerId);
+        return this;
+    }
+
+    /**
+     * Associates an inline {@link TriggerDefinition} directly with this card and registers its ID.
+     *
+     * @param triggerDefinition the trigger definition, must not be null
+     * @return this builder
+     */
+    public CardBuilder trigger(TriggerDefinition triggerDefinition) {
+        Objects.requireNonNull(triggerDefinition, "TriggerDefinition is null");
+        definedTriggers.add(triggerDefinition);
+        addUnique(triggerIds, triggerDefinition.id());
+        return this;
+    }
+
+    /**
+     * Queues a fluent {@link TriggerDefinitionBuilder} to be completed when this card is built,
+     * deriving default name and unique ID from this card when omitted.
+     *
+     * @param triggerBuilder the trigger definition builder, must not be null
+     * @return this builder
+     */
+    public CardBuilder trigger(TriggerDefinitionBuilder triggerBuilder) {
+        Objects.requireNonNull(triggerBuilder, "TriggerDefinitionBuilder is null");
+        pendingTriggers.add(triggerBuilder);
+        return this;
+    }
+
+    /**
      * Builds and returns an immutable {@link Card} instance, automatically attaching
      * standard crypt and vampire game actions based on card classification.
      *
@@ -1463,6 +1509,33 @@ public final class CardBuilder {
                 addUnique(resolvedGameActions, def.id());
             }
         }
+        List<String> resolvedTriggerIds = new ArrayList<>(triggerIds);
+        List<TriggerDefinition> resolvedDefinedTriggers = new ArrayList<>(definedTriggers);
+        Set<String> usedTriggerIds = new HashSet<>();
+        for (TriggerDefinition existing : resolvedDefinedTriggers) {
+            usedTriggerIds.add(existing.id());
+        }
+        for (TriggerDefinitionBuilder triggerBuilder : pendingTriggers) {
+            if (triggerBuilder.name() == null && cardName != null) {
+                triggerBuilder.name(cardName);
+            }
+            if (triggerBuilder.id() == null) {
+                Objects.requireNonNull(cardId, "Card ID must be set when adding an unnamed TriggerDefinitionBuilder");
+                String candidateId = cardId + ":trigger";
+                if (usedTriggerIds.contains(candidateId)) {
+                    int suffix = 2;
+                    while (usedTriggerIds.contains(cardId + ":trigger_" + suffix)) {
+                        suffix++;
+                    }
+                    candidateId = cardId + ":trigger_" + suffix;
+                }
+                triggerBuilder.id(candidateId);
+            }
+            TriggerDefinition built = triggerBuilder.build();
+            usedTriggerIds.add(built.id());
+            resolvedDefinedTriggers.add(built);
+            addUnique(resolvedTriggerIds, built.id());
+        }
         String type = attributes.get(Card.TYPE);
         boolean isVampire = "Vampire".equals(type);
         boolean isCrypt = isVampire || "Imbued".equals(type) || attributes.get(Card.GROUP) != null;
@@ -1488,7 +1561,9 @@ public final class CardBuilder {
                 crossTableBlockPredicates,
                 resolvedReferendumDefs,
                 resolvedCombatEffectDefs,
-                weaponDefinition);
+                weaponDefinition,
+                resolvedTriggerIds,
+                resolvedDefinedTriggers);
     }
 
     private static void addUnique(List<String> list, String value) {

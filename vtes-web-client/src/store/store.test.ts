@@ -51,49 +51,91 @@ class FakeWebSocket implements WebSocketLike {
 }
 
 describe('cardsSlice (KRCG database)', () => {
-  it('normalizes KRCG cards by string cardId and resolves image URLs', async () => {
+  it('normalizes KRCG v5 and legacy v4 cards, resolves prints fallback, and defaults blank URLs', async () => {
     const normalized = normalizeKrcgCatalog([
       {
         id: 201557,
-        name: 'Aching Beauty',
-        url: 'https://static.krcg.org/card/achingbeauty.jpg',
+        printed_name: 'Madison',
+        suffix: 'G6',
+        kind: 'Crypt',
+        url: 'https://static.krcg.org/card/madisong6.jpg',
         types: ['Vampire'],
-        clans: ['Toreador'],
-        capacity: 7,
-        disciplines: ['AUS', 'CEL', 'PRE'],
+        clan: 'Ventrue',
+        capacity: 6,
+        group: 'G6',
+        disciplines: ['DOM', 'FOR', 'PRE'],
+        text: 'Camarilla.',
       },
       {
         id: 100845,
-        name: 'Govern the Unaligned',
+        printed_name: 'Govern the Unaligned',
+        suffix: '',
+        kind: 'Library',
         url: 'https://static.krcg.org/card/governtheunaligned.jpg',
         types: ['Action'],
+        discipline_requirement: 'dom',
+        text: '[dom] Bleed with +2 bleed.',
+      },
+      {
+        id: 100001,
+        printed_name: '.44 Magnum',
+        prints: [{ url: 'https://static.krcg.org/card/set/jyhad/44magnum.jpg' }],
+        types: ['Equipment'],
+        cost: '2 pool',
+      },
+      {
+        id: 100018,
+        name: 'Aching Beauty',
+        url: 'https://static.krcg.org/card/achingbeauty.jpg',
+        types: ['Master'],
+        clans: ['Toreador'],
+        card_text: 'Put this card on a Toreador.',
       },
     ]);
 
-    expect(normalized['201557']?.name).toBe('Aching Beauty');
+    expect(normalized['201557']?.name).toBe('Madison (G6)');
+    expect(normalized['201557']?.printedName).toBe('Madison');
+    expect(normalized['201557']?.suffix).toBe('G6');
+    expect(normalized['201557']?.kind).toBe('Crypt');
+    expect(normalized['201557']?.clans).toEqual(['Ventrue']);
+    expect(normalized['201557']?.disciplines).toEqual(['DOM', 'FOR', 'PRE']);
+    expect(normalized['201557']?.cardText).toBe('Camarilla.');
+
+    expect(normalized['100845']?.name).toBe('Govern the Unaligned');
     expect(normalized['100845']?.url).toBe('https://static.krcg.org/card/governtheunaligned.jpg');
+    expect(normalized['100845']?.disciplines).toEqual(['dom']);
+
+    expect(normalized['100001']?.url).toBe(
+      'https://static.krcg.org/card/set/jyhad/44magnum.jpg',
+    );
+    expect(normalized['100001']?.cost).toBe('2 pool');
+
+    expect(normalized['100018']?.name).toBe('Aching Beauty');
+    expect(normalized['100018']?.clans).toEqual(['Toreador']);
+    expect(normalized['100018']?.cardText).toBe('Put this card on a Toreador.');
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: async () => [
         {
           id: 201557,
-          name: 'Aching Beauty',
-          url: 'https://static.krcg.org/card/achingbeauty.jpg',
+          printed_name: 'Madison',
+          suffix: 'G6',
+          url: 'https://static.krcg.org/card/madisong6.jpg',
           types: ['Vampire'],
         },
       ],
     } as Response);
 
     const store = createAppStore();
-    await store.dispatch(loadKrcgCards(undefined));
+    await store.dispatch(loadKrcgCards(''));
 
     expect(fetchSpy).toHaveBeenCalledWith(DEFAULT_KRCG_DATA_URL);
     expect(store.getState().cards.status).toBe('loaded');
     expect(store.getState().cards.count).toBe(1);
-    expect(selectCardById(store.getState(), '201557')?.name).toBe('Aching Beauty');
+    expect(selectCardById(store.getState(), '201557')?.name).toBe('Madison (G6)');
     expect(selectCardImageUrl(store.getState(), '201557')).toBe(
-      'https://static.krcg.org/card/achingbeauty.jpg',
+      'https://static.krcg.org/card/madisong6.jpg',
     );
   });
 

@@ -27,6 +27,7 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.messages.ChooseGameAction;
+import net.vekn.vtes.triggers.Trigger;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
@@ -548,17 +549,16 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles initializing a game by shuffling libraries and crypts, setting
-     * starting pool,
-     * initial hand size, victory points, master actions, drawing initial
-     * uncontrolled crypt cards,
-     * and queuing initial draws.
+     * Handles initializing a game by resetting opening influence transfers, shuffling libraries
+     * and crypts, setting starting pool, initial hand size, victory points, master actions,
+     * drawing initial uncontrolled crypt cards, and queuing initial draws.
      *
      * @param game  the game instance
      * @param event the game initialization event
      */
     public void handleGameInit(Game game, GameInitEvent event) {
         game.reconcile();
+        game.view().set(Attributes.NEXT_INFLUENCE_TRANSFERS, Constants.INITIAL_INFLUENCE_TRANSFERS);
         game.view().players().forEach(p -> {
             p.shuffle(p.library());
             p.shuffle(p.crypt());
@@ -597,6 +597,52 @@ public class GameEventHandler {
      */
     public void handleEndOfTurn(Game game, EndOfTurnEvent event) {
         game.view().nextTurn();
+    }
+
+    /**
+     * Handles a trigger firing point by matching all currently active triggers in VTES turn
+     * order and pushing {@link ExecuteTriggerEvent}s onto the front of the event queue so they
+     * resolve completely before any subsequent events.
+     *
+     * @param game  the game instance, must not be null
+     * @param event the trigger event, must not be null
+     * @throws NullPointerException if {@code game} or {@code event} is null
+     */
+    public void handleTrigger(Game game, TriggerEvent event) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(event, "Event is null");
+        TraceContext context = TraceContext.of(game, "handleTrigger")
+                .argument("event", event)
+                .enter();
+        List<Trigger> matched = game.view().matchingTriggers(event.context());
+        for (int i = matched.size() - 1; i >= 0; i--) {
+            game.queue().pushFirst(Events.executeTrigger(matched.get(i).id(), event.context()));
+        }
+        context.leave();
+    }
+
+    /**
+     * Handles execution of a single matched trigger instance after re-validating that the trigger
+     * is still registered and that its live condition still evaluates to {@code true}.
+     *
+     * @param game  the game instance, must not be null
+     * @param event the execute-trigger event, must not be null
+     * @throws NullPointerException if {@code game} or {@code event} is null
+     */
+    public void handleExecuteTrigger(Game game, ExecuteTriggerEvent event) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(event, "Event is null");
+        TraceContext context = TraceContext.of(game, "handleExecuteTrigger")
+                .argument("event", event)
+                .enter();
+        Optional<Trigger> opt = game.view().trigger(event.triggerId());
+        if (opt.isPresent()) {
+            Trigger trigger = opt.get();
+            if (trigger.definition().condition().test(game, trigger)) {
+                trigger.definition().effect().execute(game, trigger, event.context());
+            }
+        }
+        context.leave();
     }
 
     /**

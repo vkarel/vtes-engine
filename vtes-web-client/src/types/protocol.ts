@@ -24,7 +24,13 @@ export type Region =
   | 'UNCONTROLLED'
   | 'READY'
   | 'TORPOR'
-  | 'REMOVED_FROM_GAME';
+  | 'INCAPACITATED'
+  | 'IN_PLAY'
+  | 'CONTESTED'
+  | 'AS_IS_PLAYED'
+  | 'REMOVED'
+  | 'REMOVED_FROM_GAME'
+  | 'GAME';
 
 export interface ClientValue {
   value: string;
@@ -283,24 +289,42 @@ export type ClientWsFrame =
   | PingFrame
   | OutboundGameplayCommand;
 
+export interface RawKrcgCardPrint {
+  url?: string;
+}
+
 /**
- * Raw card shape returned by {@code https://static.krcg.org/data/vtes.json}.
+ * Raw card shape returned by {@code https://static.krcg.org/data/vtes.json} (KRCG v5 and legacy v4).
  */
 export interface RawKrcgCard {
   id: number | string;
-  name: string;
+  printed_name?: string;
+  name?: string;
+  suffix?: string;
+  kind?: string;
   url?: string;
+  prints?: RawKrcgCardPrint[];
   types?: string[];
+  clan?: string;
   clans?: string[];
+  clan_requirement?: string | string[];
   capacity?: number;
+  text?: string;
   card_text?: string;
   disciplines?: string[];
+  discipline_requirement?: string | string[];
   group?: string;
+  title?: string | null;
+  advanced?: boolean;
+  cost?: string | number | null;
 }
 
 export interface KrcgCard {
   id: string;
   name: string;
+  printedName?: string;
+  suffix?: string;
+  kind?: string;
   url: string;
   types: string[];
   clans?: string[];
@@ -308,6 +332,9 @@ export interface KrcgCard {
   cardText?: string;
   disciplines?: string[];
   group?: string;
+  title?: string;
+  advanced?: boolean;
+  cost?: string;
 }
 
 export type LobbyStatus = 'OPEN' | 'STARTED';

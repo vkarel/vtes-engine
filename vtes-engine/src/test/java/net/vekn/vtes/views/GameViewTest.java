@@ -260,7 +260,7 @@ class GameViewTest {
         // Ending DISCARD phase ends the player's turn: pushes EndOfTurnEvent which
         // advances to next turn
         gameView.nextPhase();
-        game.handleEvent();
+        game.handleAllEvents();
         assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
         assertThat(gameView.activePlayer()).isSameAs(secondActive);
 
@@ -284,8 +284,9 @@ class GameViewTest {
         assertThat(player1.masterActions()).isEqualTo(0);
         assertThat(player2.masterActions()).isEqualTo(0);
 
-        // Ending active player's MASTER phase resets active player's master actions to 1
+        // Ending active player's MASTER phase resets active player's master actions to 1 via trigger
         gameView.nextPhase();
+        game.handleAllEvents();
         assertThat(gameView.phase()).isEqualTo(Phase.MINION);
         assertThat(player1.masterActions()).isEqualTo(1);
         assertThat(player2.masterActions()).isEqualTo(0);
@@ -293,12 +294,14 @@ class GameViewTest {
         // Transitioning between non-MASTER phases leaves master actions untouched
         player1.set(Attributes.MASTER_ACTIONS, 2);
         gameView.nextPhase();
+        game.handleAllEvents();
         assertThat(gameView.phase()).isEqualTo(Phase.INFLUENCE);
         assertThat(player1.masterActions()).isEqualTo(2);
 
         // Ending MASTER phase when player has > 1 unused master actions resets to 1 (does not accumulate)
         gameView.setPhase(Phase.MASTER);
         gameView.nextPhase();
+        game.handleAllEvents();
         assertThat(gameView.phase()).isEqualTo(Phase.MINION);
         assertThat(player1.masterActions()).isEqualTo(1);
     }
@@ -598,5 +601,28 @@ class GameViewTest {
         gameView.nextPhase();
         assertThat(gameView.phase()).isEqualTo(Phase.DISCARD);
         assertThat(gameView.currentWindow()).isEqualTo(GameWindow.DISCARD_PHASE);
+    }
+
+    @Test
+    void shouldTrackClampAndConsumeNextInfluenceTransfers() {
+        assertThat(gameView.nextInfluenceTransfers()).isEqualTo(1);
+
+        assertThat(gameView.consumeNextInfluenceTransfers()).isEqualTo(1);
+        assertThat(gameView.nextInfluenceTransfers()).isEqualTo(2);
+
+        assertThat(gameView.consumeNextInfluenceTransfers()).isEqualTo(2);
+        assertThat(gameView.nextInfluenceTransfers()).isEqualTo(3);
+
+        assertThat(gameView.consumeNextInfluenceTransfers()).isEqualTo(3);
+        assertThat(gameView.nextInfluenceTransfers()).isEqualTo(4);
+
+        assertThat(gameView.consumeNextInfluenceTransfers()).isEqualTo(4);
+        assertThat(gameView.nextInfluenceTransfers()).isEqualTo(4);
+
+        gameView.set(Attributes.NEXT_INFLUENCE_TRANSFERS, 0);
+        assertThat(gameView.nextInfluenceTransfers()).isEqualTo(1);
+
+        gameView.set(Attributes.NEXT_INFLUENCE_TRANSFERS, 9);
+        assertThat(gameView.nextInfluenceTransfers()).isEqualTo(4);
     }
 }
