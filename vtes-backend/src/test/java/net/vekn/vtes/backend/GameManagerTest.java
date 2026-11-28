@@ -194,4 +194,68 @@ class GameManagerTest {
         // StaleLeaseException
         assertThat(cluster.delivered).hasSize(1);
     }
+
+    @Test
+    void shouldAcceptWebClientCorrelationIdAndReportOffendingFieldOnInvalidPayload() {
+        InMemoryGameStore store = new InMemoryGameStore();
+        StubClusterClient cluster = new StubClusterClient();
+        GameManager manager = new GameManager(
+                store,
+                cluster,
+                "backend-1",
+                "http://backend-1:8082",
+                30_000L,
+                Clock.fixed(Instant.ofEpochMilli(1_700_000_000_000L), ZoneOffset.UTC));
+
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+        cluster.registerPlayerRoute(aliceExt, "fe-1", "http://fe-1:8080", 1L);
+
+        CreateGameResponse created = manager.createGame(new CreateGameRequest(
+                null,
+                List.of(
+                        new CreateGameRequest.PlayerSeat(
+                                aliceExt,
+                                "Alice",
+                                List.of("201557"),
+                                java.util.Collections.nCopies(9, "100845")),
+                        new CreateGameRequest.PlayerSeat(bobExt, "Bob", List.of("201529"), List.of("100845")))));
+        UUID gameId = created.gameId();
+
+        manager.subscribe(new SubscribeGameRequest(aliceExt, gameId, 1L, false));
+        GameStateMessage aliceAll = assertStateMessage(cluster.delivered.getFirst().payloadJson());
+        UUID alicePlayerEntityId = aliceAll.playerId();
+        cluster.delivered.clear();
+
+        String webClientPayload = String.format(
+                "{\"type\":\"CHOOSE_GAME_ACTION\",\"gameId\":\"%s\",\"playerId\":\"%s\","
+                        + "\"actionId\":\"%s\",\"subjectId\":null,\"providerId\":null,"
+                        + "\"correlationId\":\"0123456789abcdef0123456789abcdef\"}",
+                gameId,
+                alicePlayerEntityId,
+                StandardGameActions.DRAW_CARD);
+        manager.handleInboundMessage(new InboundMessageEnvelope(aliceExt, gameId, 1L, webClientPayload));
+
+        assertThat(cluster.delivered).hasSize(1);
+
+        String invalidPayload = String.format(
+                "{\"type\":\"CHOOSE_GAME_ACTION\",\"gameId\":\"%s\",\"playerId\":\"%s\","
+                        + "\"actionId\":\"%s\",\"bogusField\":123}",
+                gameId,
+                alicePlayerEntityId,
+                StandardGameActions.DRAW_CARD);
+        assertThatThrownBy(() -> manager.handleInboundMessage(
+                new InboundMessageEnvelope(aliceExt, gameId, 1L, invalidPayload)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Invalid InboundGameMessage payload")
+                .hasMessageContaining("bogusField");
+    }
+
+    private static GameStateMessage assertStateMessage(String json) {
+        try {
+            return (GameStateMessage) MAPPER.readValue(json, GameMessage.class);
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
 }

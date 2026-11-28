@@ -822,7 +822,8 @@ class ViewTest {
                                                 StandardGameActions.DRAW_CARD,
                                                 StandardGameActions.DISCARD_CARD,
                                                 StandardGameActions.EDGE_UNLOCK_POOL,
-                                                StandardGameActions.END_PHASE);
+                                                StandardGameActions.END_PHASE,
+                                                StandardGameActions.PASS_CANCEL_PRIORITY);
 
                 stdGame.reconcile();
                 assertThat(alice.gameActions())
@@ -831,7 +832,8 @@ class ViewTest {
                                                 StandardGameActions.DRAW_CARD,
                                                 StandardGameActions.DISCARD_CARD,
                                                 StandardGameActions.EDGE_UNLOCK_POOL,
-                                                StandardGameActions.END_PHASE);
+                                                StandardGameActions.END_PHASE,
+                                                StandardGameActions.PASS_CANCEL_PRIORITY);
         }
 
         @Test

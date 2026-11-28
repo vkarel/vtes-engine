@@ -694,6 +694,125 @@ class ClientStateSerializerTest {
                 .contains(StandardGameActions.BLEED, "100845");
     }
 
+    @Test
+    void shouldProjectPassCancelPriorityOnlyToPriorityHolderDuringCancelWindow() {
+        var cards = StandardCards.create();
+        GameActionDefinitions defs = StandardGameActions.create(cards);
+        Environment env = Environment.builder()
+                .cards(cards)
+                .views(Views.instance())
+                .gameActionDefinitions(defs)
+                .build();
+
+        UUID gameId = UUID.randomUUID();
+        Entity gameE = EntityUtils.createTestGame(gameId);
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+        UUID charlieExt = UUID.randomUUID();
+        Entity aliceE = EntityUtils.player("Alice", gameId, aliceExt);
+        Entity bobE = EntityUtils.player("Bob", gameId, bobExt);
+        Entity charlieE = EntityUtils.player("Charlie", gameId, charlieExt);
+        aliceE.set(Attributes.POOL, "20");
+        bobE.set(Attributes.POOL, "20");
+        charlieE.set(Attributes.POOL, "20");
+        aliceE.set(Attributes.MASTER_ACTIONS, "1");
+        aliceE.set(Attributes.PREY, bobE.id().toString());
+        bobE.set(Attributes.PREDATOR, aliceE.id().toString());
+        bobE.set(Attributes.PREY, charlieE.id().toString());
+        charlieE.set(Attributes.PREDATOR, bobE.id().toString());
+        charlieE.set(Attributes.PREY, aliceE.id().toString());
+        aliceE.set(Attributes.PREDATOR, charlieE.id().toString());
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameE)
+                .entity(aliceE)
+                .entity(bobE)
+                .entity(charlieE)
+                .build();
+        game.reconcile();
+        PlayerView alice = game.getView(aliceE.id(), PlayerView.class);
+        PlayerView bob = game.getView(bobE.id(), PlayerView.class);
+        PlayerView charlie = game.getView(charlieE.id(), PlayerView.class);
+        View ascendance = addCard(game, alice, "100104", Region.HAND, 0);
+
+        game.view().setActivePlayer(alice.id());
+        game.view().setPhase(Phase.MASTER);
+        game.handleAllEvents();
+        game.clearDirty();
+
+        // Alice plays Ascendance -> CANCEL_WINDOW opens with priority on Bob
+        game.input().receive(aliceExt, ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(alice.id())
+                .actionId("100104")
+                .subjectId(ascendance.id())
+                .providerId(ascendance.id())
+                .build());
+        game.handleAllEvents();
+
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+        ClientPlayer aliceOpen = playerById(serializer.project(game, alice.id()).players(), alice.id());
+        ClientPlayer bobOpen = playerById(serializer.project(game, bob.id()).players(), bob.id());
+        ClientPlayer charlieOpen = playerById(serializer.project(game, charlie.id()).players(), charlie.id());
+
+        assertThat(bobOpen.possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .contains(StandardGameActions.PASS_CANCEL_PRIORITY);
+        assertThat(aliceOpen.possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .doesNotContain(StandardGameActions.PASS_CANCEL_PRIORITY);
+        assertThat(charlieOpen.possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .doesNotContain(StandardGameActions.PASS_CANCEL_PRIORITY);
+
+        // Bob chooses PASS_CANCEL_PRIORITY -> DIRTY update shows action on Charlie and cleared from Bob
+        game.clearDirty();
+        ClientChooseAction bobPass = bobOpen.possibleGameActions().stream()
+                .filter(a -> StandardGameActions.PASS_CANCEL_PRIORITY.equals(a.actionId()))
+                .findFirst()
+                .orElseThrow();
+        game.input().receive(bobExt, ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(bob.id())
+                .actionId(bobPass.actionId())
+                .subjectId(bobPass.subjectId())
+                .providerId(bobPass.providerId())
+                .build());
+        game.handleAllEvents();
+
+        ClientPlayer bobAfterPass = playerById(
+                serializer.project(game, bob.id(), ClientSerializationMode.DIRTY).players(),
+                bob.id());
+        ClientPlayer charlieAfterPass = playerById(
+                serializer.project(game, charlie.id(), ClientSerializationMode.DIRTY).players(),
+                charlie.id());
+        assertThat(bobAfterPass.possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .doesNotContain(StandardGameActions.PASS_CANCEL_PRIORITY);
+        assertThat(charlieAfterPass.possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .contains(StandardGameActions.PASS_CANCEL_PRIORITY);
+
+        // Charlie passes -> cancel window closes, Ascendance resolves (+1 pool), no player has PASS_CANCEL_PRIORITY
+        game.clearDirty();
+        game.input().receive(charlieExt, ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(charlie.id())
+                .actionId(StandardGameActions.PASS_CANCEL_PRIORITY)
+                .build());
+        game.handleAllEvents();
+
+        ClientPlayer charlieClosed = playerById(
+                serializer.project(game, charlie.id(), ClientSerializationMode.DIRTY).players(),
+                charlie.id());
+        assertThat(charlieClosed.possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .doesNotContain(StandardGameActions.PASS_CANCEL_PRIORITY);
+        assertThat(alice.pool()).isEqualTo(21);
+    }
+
     private static Map<UUID, ClientEntity> mapById(List<ClientEntity> entities) {
         return entities.stream().collect(java.util.stream.Collectors.toMap(ClientEntity::id, e -> e));
     }

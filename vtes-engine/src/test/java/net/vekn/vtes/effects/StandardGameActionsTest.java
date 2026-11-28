@@ -2464,4 +2464,254 @@ class StandardGameActionsTest {
                 assertThat(gameView.phase()).isEqualTo(Phase.UNLOCK);
                 assertThat(gameView.currentWindow()).isEqualTo(GameWindow.UNLOCK_PHASE);
         }
+
+        @Test
+        void shouldPassCancelPriorityViaGameActionAcrossPlayersAndNestedCancelWindows() {
+                UUID bobExt = UUID.randomUUID();
+                UUID charlieExt = UUID.randomUUID();
+                Entity bobE = EntityUtils.player("Bob", gameId, bobExt);
+                Entity charlieE = EntityUtils.player("Charlie", gameId, charlieExt);
+                Entity ascendance1 = Entity.builder()
+                                .type(EntityType.CARD)
+                                .attribute(Attributes.OWNER, playerEntity.id())
+                                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                                .attribute(Attributes.CARD_ID, "100104")
+                                .attribute(Attributes.REGION, Region.HAND)
+                                .attribute(Attributes.INDEX, 0)
+                                .build();
+                Entity ascendance2 = Entity.builder()
+                                .type(EntityType.CARD)
+                                .attribute(Attributes.OWNER, playerEntity.id())
+                                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                                .attribute(Attributes.CARD_ID, "100104")
+                                .attribute(Attributes.REGION, Region.HAND)
+                                .attribute(Attributes.INDEX, 1)
+                                .build();
+                Entity suddenReversal = Entity.builder()
+                                .type(EntityType.CARD)
+                                .attribute(Attributes.OWNER, bobE.id())
+                                .attribute(Attributes.CONTROLLER, bobE.id())
+                                .attribute(Attributes.CARD_ID, "101896")
+                                .attribute(Attributes.REGION, Region.HAND)
+                                .attribute(Attributes.INDEX, 0)
+                                .build();
+
+                Game game = new Game.Builder()
+                                .environment(environment)
+                                .id(gameId)
+                                .entity(gameEntity)
+                                .entity(playerEntity)
+                                .entity(bobE)
+                                .entity(charlieE)
+                                .entity(ascendance1)
+                                .entity(ascendance2)
+                                .entity(suddenReversal)
+                                .build();
+                game.reconcile();
+
+                GameView gameView = game.view();
+                PlayerView alice = game.getView(playerEntity.id(), PlayerView.class);
+                PlayerView bob = game.getView(bobE.id(), PlayerView.class);
+                PlayerView charlie = game.getView(charlieE.id(), PlayerView.class);
+                // Clockwise circle: Alice -> Bob -> Charlie -> Alice
+                alice.set(Attributes.PREY, bob.id());
+                bob.set(Attributes.PREDATOR, alice.id());
+                bob.set(Attributes.PREY, charlie.id());
+                charlie.set(Attributes.PREDATOR, bob.id());
+                charlie.set(Attributes.PREY, alice.id());
+                alice.set(Attributes.PREDATOR, charlie.id());
+
+                alice.set(Attributes.POOL, 20);
+                alice.set(Attributes.MASTER_ACTIONS, 2);
+                bob.set(Attributes.POOL, 20);
+                bob.set(Attributes.MASTER_ACTIONS, 1);
+                charlie.set(Attributes.POOL, 20);
+                gameView.setActivePlayer(alice.id());
+                gameView.setPhase(Phase.MASTER);
+                game.handleAllEvents();
+
+                GameActionDefinition passDef = environment.gameActionDefinitions()
+                                .byId(StandardGameActions.PASS_CANCEL_PRIORITY);
+                assertThat(passDef.isAssignable(game, alice)).isTrue();
+                assertThat(passDef.isUsable(game, alice)).isFalse();
+                assertThat(passDef.isUsable(game, bob)).isFalse();
+                assertThat(passDef.isUsable(game, charlie)).isFalse();
+
+                // Alice plays Ascendance #1 -> CANCEL_WINDOW opens with priority on Bob (prey)
+                game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId)
+                                .playerId(alice.id())
+                                .actionId("100104")
+                                .subjectId(ascendance1.id())
+                                .providerId(ascendance1.id())
+                                .build());
+                game.handleAllEvents();
+
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+                assertThat(gameView.priorityPlayerId()).contains(bob.id());
+                assertThat(passDef.isUsable(game, bob)).isTrue();
+                assertThat(passDef.isUsable(game, alice)).isFalse();
+                assertThat(passDef.isUsable(game, charlie)).isFalse();
+                assertThatThrownBy(() -> game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id())
+                                .actionId(StandardGameActions.PASS_CANCEL_PRIORITY).build()))
+                                .isInstanceOf(EngineInvalidArgumentException.class)
+                                .hasMessageContaining("is not usable");
+
+                // Bob passes cancel priority -> advances to Charlie
+                game.input().receive(bobExt, ChooseGameAction.builder()
+                                .gameId(gameId).playerId(bob.id())
+                                .actionId(StandardGameActions.PASS_CANCEL_PRIORITY).build());
+                game.handleAllEvents();
+
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+                assertThat(gameView.priorityPlayerId()).contains(charlie.id());
+                assertThat(passDef.isUsable(game, charlie)).isTrue();
+                assertThat(passDef.isUsable(game, bob)).isFalse();
+
+                // Charlie passes cancel priority -> window closes, Ascendance resolves (+1 pool)
+                game.input().receive(charlieExt, ChooseGameAction.builder()
+                                .gameId(gameId).playerId(charlie.id())
+                                .actionId(StandardGameActions.PASS_CANCEL_PRIORITY).build());
+                game.handleAllEvents();
+
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MASTER_PHASE);
+                assertThat(gameView.priorityPlayerId()).isEmpty();
+                assertThat(alice.pool()).isEqualTo(21);
+                assertThat(passDef.isUsable(game, bob)).isFalse();
+                assertThat(passDef.isUsable(game, charlie)).isFalse();
+
+                // Alice plays Ascendance #2 -> Bob plays Sudden Reversal -> Charlie & Alice pass -> Ascendance #2 cancelled
+                game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId)
+                                .playerId(alice.id())
+                                .actionId("100104")
+                                .subjectId(ascendance2.id())
+                                .providerId(ascendance2.id())
+                                .build());
+                game.handleAllEvents();
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+                assertThat(gameView.priorityPlayerId()).contains(bob.id());
+
+                game.input().receive(bobExt, ChooseGameAction.builder()
+                                .gameId(gameId)
+                                .playerId(bob.id())
+                                .actionId("101896")
+                                .subjectId(suddenReversal.id())
+                                .providerId(suddenReversal.id())
+                                .build());
+                game.handleAllEvents();
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+                assertThat(gameView.priorityPlayerId()).contains(charlie.id());
+
+                game.input().receive(charlieExt, ChooseGameAction.builder()
+                                .gameId(gameId).playerId(charlie.id())
+                                .actionId(StandardGameActions.PASS_CANCEL_PRIORITY).build());
+                game.handleAllEvents();
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+                assertThat(gameView.priorityPlayerId()).contains(alice.id());
+
+                game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id())
+                                .actionId(StandardGameActions.PASS_CANCEL_PRIORITY).build());
+                game.handleAllEvents();
+
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MASTER_PHASE);
+                assertThat(gameView.priorityPlayerId()).isEmpty();
+                assertThat(alice.pool()).isEqualTo(21);
+                assertThat(game.getView(ascendance2.id(), CardView.class).region()).isEqualTo(Region.ASH_HEAP);
+                assertThat(game.getView(suddenReversal.id(), CardView.class).region()).isEqualTo(Region.ASH_HEAP);
+        }
+
+        @Test
+        void shouldHidePassCancelPriorityWhileNestedCancelActionGathersArguments() {
+                GameActionDefinition cancelWithArg = GameActionDefinitionBuilder.create("custom_cancel_with_arg")
+                                .name("Custom Cancel With Arg")
+                                .masterOutOfTurn()
+                                .assignable(CardRequirements.isPlayer())
+                                .usable(CardRequirements.allOf(
+                                                CardRequirements.inWindow(GameWindow.CANCEL_WINDOW),
+                                                CardRequirements.hasPriority()))
+                                .argument(NumberRangeArgument.builder(Attributes.AMOUNT).min(1).max(3).build())
+                                .evaluate((g, actionView) -> actionView.cancelParent())
+                                .build();
+                Cards baseCards = StandardCards.create();
+                GameActionDefinitions baseDefs = StandardGameActions.create(baseCards);
+                GameActionDefinitions customDefs = id -> cancelWithArg.id().equals(id)
+                                ? cancelWithArg
+                                : baseDefs.byId(id);
+                Environment customEnv = Environment.builder()
+                                .cards(baseCards)
+                                .views(Views.instance())
+                                .gameActionDefinitions(customDefs)
+                                .build();
+
+                UUID bobExt = UUID.randomUUID();
+                Entity bobE = EntityUtils.player("Bob", gameId, bobExt);
+                Entity ascendance = Entity.builder()
+                                .type(EntityType.CARD)
+                                .attribute(Attributes.OWNER, playerEntity.id())
+                                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                                .attribute(Attributes.CARD_ID, "100104")
+                                .attribute(Attributes.REGION, Region.HAND)
+                                .attribute(Attributes.INDEX, 0)
+                                .build();
+                Game game = new Game.Builder()
+                                .environment(customEnv)
+                                .id(gameId)
+                                .entity(gameEntity)
+                                .entity(playerEntity)
+                                .entity(bobE)
+                                .entity(ascendance)
+                                .build();
+                game.reconcile();
+
+                GameView gameView = game.view();
+                PlayerView alice = game.getView(playerEntity.id(), PlayerView.class);
+                PlayerView bob = game.getView(bobE.id(), PlayerView.class);
+                alice.set(Attributes.PREY, bob.id());
+                alice.set(Attributes.PREDATOR, bob.id());
+                bob.set(Attributes.PREY, alice.id());
+                bob.set(Attributes.PREDATOR, alice.id());
+                alice.set(Attributes.POOL, 20);
+                alice.set(Attributes.MASTER_ACTIONS, 1);
+                bob.set(Attributes.MASTER_ACTIONS, 1);
+                gameView.setActivePlayer(alice.id());
+                gameView.setPhase(Phase.MASTER);
+                game.handleAllEvents();
+
+                // Alice plays Ascendance -> CANCEL_WINDOW opens with priority on Bob
+                game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id())
+                                .actionId("100104").subjectId(ascendance.id()).providerId(ascendance.id()).build());
+                game.handleAllEvents();
+
+                GameActionDefinition passDef = customEnv.gameActionDefinitions()
+                                .byId(StandardGameActions.PASS_CANCEL_PRIORITY);
+                assertThat(passDef.isUsable(game, bob)).isTrue();
+
+                // Bob starts custom cancel action that gathers an argument -> PASS_CANCEL_PRIORITY disabled
+                GameActionView nestedCancel = gameView.newGameAction(ChooseGameAction.builder()
+                                .gameId(gameId).playerId(bob.id()).actionId("custom_cancel_with_arg").build());
+                assertThat(nestedCancel.currentArgumentName()).contains(Attributes.AMOUNT);
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+                assertThat(passDef.isUsable(game, bob)).isFalse();
+
+                // Supply the argument -> nested cancel opens its own cancel window on Alice -> usable for Alice
+                game.input().receive(bobExt, ProvideGameActionArgument.builder()
+                                .gameId(gameId).playerId(bob.id())
+                                .gameActionId(nestedCancel.id()).argumentName(Attributes.AMOUNT).value("2").build());
+                game.handleAllEvents();
+
+                assertThat(gameView.priorityPlayerId()).contains(alice.id());
+                assertThat(passDef.isUsable(game, alice)).isTrue();
+
+                game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId).playerId(alice.id())
+                                .actionId(StandardGameActions.PASS_CANCEL_PRIORITY).build());
+                game.handleAllEvents();
+
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MASTER_PHASE);
+                assertThat(alice.pool()).isEqualTo(20);
+        }
 }

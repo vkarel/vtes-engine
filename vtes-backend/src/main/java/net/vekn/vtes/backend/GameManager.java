@@ -846,7 +846,8 @@ public class GameManager {
         try {
             return environment().objectMapper().readValue(payloadJson, InboundGameMessage.class);
         } catch (JsonProcessingException e) {
-            throw new IllegalArgumentException("Invalid InboundGameMessage payload", e);
+            throw new IllegalArgumentException(
+                    "Invalid InboundGameMessage payload: " + e.getOriginalMessage(), e);
         }
     }
 

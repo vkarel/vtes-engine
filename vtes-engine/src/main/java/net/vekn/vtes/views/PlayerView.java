@@ -249,7 +249,8 @@ public class PlayerView extends View {
                 StandardGameActions.DRAW_CARD,
                 StandardGameActions.DISCARD_CARD,
                 StandardGameActions.EDGE_UNLOCK_POOL,
-                StandardGameActions.END_PHASE);
+                StandardGameActions.END_PHASE,
+                StandardGameActions.PASS_CANCEL_PRIORITY);
     }
 
     /**

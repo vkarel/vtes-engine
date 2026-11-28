@@ -19,6 +19,7 @@ const STANDARD_ACTION_LABELS: Record<string, string> = {
   standard_unlock_edge: 'Unlock (The Edge)',
   standard_leave_torpor: 'Leave Torpor',
   standard_rescue_from_torpor: 'Rescue from Torpor',
+  standard_pass_cancel_priority: 'Pass Cancel Priority',
 };
 
 function formatEndPhaseLabel(phase: string | undefined): string {
@@ -169,8 +170,8 @@ export function ActionPanel() {
         gameId,
         playerId: viewerPlayerId,
         actionId: choice.actionId,
-        subjectId: choice.subjectId ?? null,
-        providerId: choice.providerId ?? null,
+        ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
+        ...(choice.providerId ? { providerId: choice.providerId } : {}),
       }),
     );
   };

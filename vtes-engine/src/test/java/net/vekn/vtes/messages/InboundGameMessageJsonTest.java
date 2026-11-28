@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.PressDirection;
@@ -13,6 +15,7 @@ import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.VoteSide;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class InboundGameMessageJsonTest {
 
@@ -230,6 +233,21 @@ class InboundGameMessageJsonTest {
                 msg -> assertThat(msg.playerId()).isEqualTo(playerId));
     }
 
+    @Test
+    void unknownGameplayPropertiesStillFailDeserialization() throws Exception {
+        UUID gameId = UUID.randomUUID();
+        UUID playerId = UUID.randomUUID();
+        String withUnknownField = String.format(
+                "{\"type\":\"PASS_ACTION_IMPULSE\",\"gameId\":\"%s\",\"playerId\":\"%s\","
+                        + "\"correlationId\":\"0123456789abcdef0123456789abcdef\",\"unexpectedField\":\"boom\"}",
+                gameId,
+                playerId);
+
+        assertThatThrownBy(() -> OBJECT_MAPPER.readValue(withUnknownField, InboundGameMessage.class))
+                .isInstanceOf(UnrecognizedPropertyException.class)
+                .hasMessageContaining("unexpectedField");
+    }
+
     private <T extends InboundGameMessage> void assertPolymorphicRoundTrip(
             T original,
             String expectedType,
@@ -249,5 +267,13 @@ class InboundGameMessageJsonTest {
         assertThat(typed.gameId()).isEqualTo(original.gameId());
         assertThat(typed.playerId()).isEqualTo(original.playerId());
         assertions.accept(typed);
+
+        ObjectNode withCorrelation = ((ObjectNode) tree.deepCopy())
+                .put("correlationId", "0123456789abcdef0123456789abcdef");
+        String withCorrelationJson = OBJECT_MAPPER.writeValueAsString(withCorrelation);
+        GameMessage correlatedGameMessage = OBJECT_MAPPER.readValue(withCorrelationJson, GameMessage.class);
+        assertThat(correlatedGameMessage).isInstanceOf(expectedClass);
+        InboundGameMessage correlatedInbound = OBJECT_MAPPER.readValue(withCorrelationJson, InboundGameMessage.class);
+        assertThat(correlatedInbound).isInstanceOf(expectedClass);
     }
 }

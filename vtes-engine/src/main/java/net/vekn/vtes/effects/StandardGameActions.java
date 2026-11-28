@@ -51,6 +51,7 @@ import static net.vekn.vtes.cards.CardRequirements.currentActionByOtherPlayer;
 import static net.vekn.vtes.cards.CardRequirements.currentActionType;
 import static net.vekn.vtes.cards.CardRequirements.hasCardsInLibrary;
 import static net.vekn.vtes.cards.CardRequirements.hasClan;
+import static net.vekn.vtes.cards.CardRequirements.hasPriority;
 import static net.vekn.vtes.cards.CardRequirements.hasSuperiorDiscipline;
 import static net.vekn.vtes.cards.CardRequirements.inPhase;
 import static net.vekn.vtes.cards.CardRequirements.inRegion;
@@ -135,6 +136,13 @@ public final class StandardGameActions {
      * once no mandatory game actions remain unresolved.
      */
     public static final String END_PHASE = "standard_end_phase";
+
+    /**
+     * Standard game action identifier for passing cancel-window priority to the next
+     * Methuselah in cancel order (or closing the cancel window if all eligible players
+     * have passed).
+     */
+    public static final String PASS_CANCEL_PRIORITY = "standard_pass_cancel_priority";
 
     private static final BiPredicate<Game, View> READY_MINION_ACTION = allOf(
             inPhase(Phase.MINION),
@@ -582,6 +590,31 @@ public final class StandardGameActions {
                         isActivePlayer(),
                         (game, subject) -> game != null && game.view().canEndCurrentPhase()))
                 .evaluate((game, actionView) -> game.queue().push(Events.switchPhase()))
+                .build();
+    }
+
+    /**
+     * Creates the definition for the standard pass-cancel-priority action enabling the
+     * Methuselah who holds priority during {@link GameWindow#CANCEL_WINDOW} to pass
+     * priority to the next Methuselah in cancel order (or close the cancel window when all
+     * eligible players have passed).
+     *
+     * @return the {@link GameActionDefinition} for passing cancel priority
+     */
+    public static GameActionDefinition passCancelPriority() {
+        return GameActionDefinitionBuilder.create(PASS_CANCEL_PRIORITY)
+                .name("Pass Cancel Priority")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inWindow(GameWindow.CANCEL_WINDOW),
+                        hasPriority(),
+                        (game, subject) -> game != null && game.view().currentGameAction()
+                                .filter(ga -> ga.currentArgumentName().isEmpty())
+                                .isPresent()))
+                .evaluate((game, actionView) -> game.queue()
+                        .pushFirst(Events.passCancelPriority(actionView.controllerId())))
                 .build();
     }
 
@@ -1511,7 +1544,8 @@ public final class StandardGameActions {
                 rescue(),
                 diablerie(),
                 edgeUnlockPool(),
-                endPhase()));
+                endPhase(),
+                passCancelPriority()));
         definitions.addAll(cards.gameActionDefinitions());
         return new GameActionDefinitionsRepository(definitions);
     }
