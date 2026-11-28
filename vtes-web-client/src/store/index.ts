@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 
 import cardsReducer from './cardsSlice';
 import gameReducer from './gameSlice';
+import lobbyReducer from './lobbySlice';
 import { createWsMiddleware, type WebSocketFactory } from './wsMiddleware';
 
 export function createAppStore(wsFactory?: WebSocketFactory) {
@@ -10,6 +11,7 @@ export function createAppStore(wsFactory?: WebSocketFactory) {
     reducer: {
       cards: cardsReducer,
       game: gameReducer,
+      lobby: lobbyReducer,
     },
     middleware: (getDefaultMiddleware) =>
       getDefaultMiddleware().concat(createWsMiddleware(wsFactory)),

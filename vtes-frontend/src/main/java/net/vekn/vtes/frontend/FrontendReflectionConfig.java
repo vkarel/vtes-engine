@@ -4,6 +4,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 import net.vekn.vtes.protocol.ClaimGameRequest;
 import net.vekn.vtes.protocol.ErrorResponse;
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
+import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.GameRoute;
 import net.vekn.vtes.protocol.InboundMessageEnvelope;
 import net.vekn.vtes.protocol.OutboundMessageEnvelope;
@@ -26,6 +27,13 @@ import net.vekn.vtes.protocol.SubscribeGameRequest;
         InboundMessageEnvelope.class,
         OutboundMessageEnvelope.class,
         SubscribeGameRequest.class,
+        GameLobby.LobbyStatus.class,
+        GameLobby.CreateLobbyRequest.class,
+        GameLobby.JoinLobbyRequest.class,
+        GameLobby.SelectDeckRequest.class,
+        GameLobby.StartLobbyRequest.class,
+        GameLobby.SeatState.class,
+        GameLobby.LobbyState.class,
         ErrorResponse.class
 })
 public final class FrontendReflectionConfig {

@@ -25,6 +25,7 @@ import io.opentelemetry.context.Context;
 import net.vekn.vtes.protocol.ClaimGameRequest;
 import net.vekn.vtes.protocol.ErrorResponse;
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
+import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.GameRoute;
 import net.vekn.vtes.protocol.InboundMessageEnvelope;
 import net.vekn.vtes.protocol.PlayerRegistrationRequest;
@@ -210,6 +211,85 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
         String url = trimTrailingSlash(backendBaseUrl)
                 + "/api/v1/backend/games/" + envelope.gameId() + "/messages";
         return postToBackend(url, envelope);
+    }
+
+    @Override
+    public ProxyHttpResponse createLobby(String backendBaseUrl, GameLobby.CreateLobbyRequest request) {
+        Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
+        Objects.requireNonNull(request, "request is null");
+        String url = trimTrailingSlash(backendBaseUrl) + "/api/v1/backend/lobbies";
+        return proxyToBackend("POST", url, request, request.gameId());
+    }
+
+    @Override
+    public ProxyHttpResponse getLobby(String backendBaseUrl, UUID gameId) {
+        Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
+        Objects.requireNonNull(gameId, "gameId is null");
+        String url = trimTrailingSlash(backendBaseUrl) + "/api/v1/backend/lobbies/" + gameId;
+        return proxyToBackend("GET", url, null, gameId);
+    }
+
+    @Override
+    public ProxyHttpResponse joinLobby(String backendBaseUrl, UUID gameId, GameLobby.JoinLobbyRequest request) {
+        Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
+        Objects.requireNonNull(gameId, "gameId is null");
+        Objects.requireNonNull(request, "request is null");
+        String url = trimTrailingSlash(backendBaseUrl) + "/api/v1/backend/lobbies/" + gameId + "/join";
+        return proxyToBackend("POST", url, request, gameId);
+    }
+
+    @Override
+    public ProxyHttpResponse selectLobbyDeck(String backendBaseUrl, UUID gameId, GameLobby.SelectDeckRequest request) {
+        Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
+        Objects.requireNonNull(gameId, "gameId is null");
+        Objects.requireNonNull(request, "request is null");
+        String url = trimTrailingSlash(backendBaseUrl) + "/api/v1/backend/lobbies/" + gameId + "/deck";
+        return proxyToBackend("PUT", url, request, gameId);
+    }
+
+    @Override
+    public ProxyHttpResponse startLobby(String backendBaseUrl, UUID gameId, GameLobby.StartLobbyRequest request) {
+        Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
+        Objects.requireNonNull(gameId, "gameId is null");
+        Objects.requireNonNull(request, "request is null");
+        String url = trimTrailingSlash(backendBaseUrl) + "/api/v1/backend/lobbies/" + gameId + "/start";
+        return proxyToBackend("POST", url, request, gameId);
+    }
+
+    private ProxyHttpResponse proxyToBackend(String method, String url, Object body, UUID gameId) {
+        try {
+            HttpRequest.BodyPublisher publisher = body == null
+                    ? HttpRequest.BodyPublishers.noBody()
+                    : HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body));
+            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Accept", "application/json")
+                    .method(method, publisher);
+            if (body != null) {
+                builder.header("Content-Type", "application/json");
+            }
+            HttpResponse<String> response = httpClient.send(buildRequest(builder), HttpResponse.BodyHandlers.ofString());
+            int status = response.statusCode();
+            String responseBody = response.body();
+            if (responseBody == null || responseBody.isBlank()) {
+                responseBody = status >= 200 && status < 300
+                        ? "{}"
+                        : serializeError("HTTP_" + status, "Backend returned HTTP " + status, gameId);
+            }
+            return new ProxyHttpResponse(status, responseBody);
+        } catch (IOException | InterruptedException e) {
+            restoreInterrupt(e);
+            String msg = nonBlankOrFallback(e.getMessage(), "Backend unreachable");
+            return new ProxyHttpResponse(503, serializeError("BACKEND_UNREACHABLE", msg, gameId));
+        }
+    }
+
+    private String serializeError(String code, String message, UUID gameId) {
+        try {
+            return objectMapper.writeValueAsString(new ErrorResponse(code, message, gameId));
+        } catch (IOException e) {
+            return "{\"code\":\"BACKEND_UNREACHABLE\",\"message\":\"Backend request failed\"}";
+        }
     }
 
     private BackendCallResult postToBackend(String url, Object body) {

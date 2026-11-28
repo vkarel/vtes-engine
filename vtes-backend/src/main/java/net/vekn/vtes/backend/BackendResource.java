@@ -8,6 +8,7 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -21,13 +22,15 @@ import net.vekn.vtes.exceptions.EngineException;
 import net.vekn.vtes.protocol.CreateGameRequest;
 import net.vekn.vtes.protocol.CreateGameResponse;
 import net.vekn.vtes.protocol.ErrorResponse;
+import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.InboundMessageEnvelope;
 import net.vekn.vtes.protocol.SubscribeGameRequest;
 import net.vekn.vtes.protocol.TraceHeaders;
 
 /**
- * REST API resource for {@code vtes-backend}, exposing health checks, game creation, client
- * subscription syncing, and inbound gameplay command execution.
+ * REST API resource for {@code vtes-backend}, exposing health checks, pre-game multi-player
+ * lobby management, game creation, client subscription syncing, and inbound gameplay command
+ * execution.
  */
 @Path("/api/v1/backend")
 @Produces(MediaType.APPLICATION_JSON)
@@ -35,15 +38,18 @@ import net.vekn.vtes.protocol.TraceHeaders;
 public class BackendResource {
 
     private final GameManager gameManager;
+    private final GameLobbyManager lobbyManager;
 
     /**
      * Constructs the backend REST resource.
      *
-     * @param gameManager coordinator managing live games, leases, and snapshots, must not be null
+     * @param gameManager  coordinator managing live games, leases, and snapshots, must not be null
+     * @param lobbyManager coordinator managing pre-game setup lobbies, must not be null
      */
     @Inject
-    public BackendResource(GameManager gameManager) {
+    public BackendResource(GameManager gameManager, GameLobbyManager lobbyManager) {
         this.gameManager = Objects.requireNonNull(gameManager, "gameManager is null");
+        this.lobbyManager = Objects.requireNonNull(lobbyManager, "lobbyManager is null");
     }
 
     /**
@@ -58,6 +64,169 @@ public class BackendResource {
                 "status", "UP",
                 "instanceId", gameManager.instanceId(),
                 "activeGames", gameManager.activeGameCount());
+    }
+
+    /**
+     * Opens a new pre-game multi-player lobby, claims its initial registry lease, seats the host,
+     * and validates any host {@code vdb.im} deck link.
+     *
+     * @param request lobby creation payload
+     * @return {@code 201 Created} with {@link GameLobby.LobbyState}, or structured error response
+     */
+    @POST
+    @Path("/lobbies")
+    public Response createLobby(GameLobby.CreateLobbyRequest request) {
+        if (request == null) {
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_LOBBY_REQUEST",
+                    "Request body must not be null",
+                    null);
+        }
+        if (request.gameId() != null) {
+            MDC.put(TraceHeaders.MDC_GAME_ID, request.gameId().toString());
+        }
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.hostExternalId().toString());
+        try {
+            GameLobby.LobbyState state = lobbyManager.createLobby(request);
+            MDC.put(TraceHeaders.MDC_GAME_ID, state.gameId().toString());
+            return Response.status(Response.Status.CREATED).entity(state).build();
+        } catch (GameLobbyManager.LobbyConflictException e) {
+            return errorResponse(Response.Status.CONFLICT, "LOBBY_CONFLICT", e, request.gameId());
+        } catch (VdbDeckResolver.VdbUnavailableException e) {
+            return errorResponse(Response.Status.BAD_GATEWAY, "VDB_UNAVAILABLE", e, request.gameId());
+        } catch (IllegalArgumentException | EngineException e) {
+            return errorResponse(Response.Status.BAD_REQUEST, "INVALID_LOBBY_REQUEST", e, request.gameId());
+        } catch (IllegalStateException e) {
+            return errorResponse(Response.Status.SERVICE_UNAVAILABLE, "NO_HEALTHY_BACKEND", e, request.gameId());
+        }
+    }
+
+    /**
+     * Returns the current state snapshot of an existing lobby.
+     *
+     * @param gameId target lobby UUID
+     * @return {@code 200 OK} with {@link GameLobby.LobbyState}, or {@code 404 LOBBY_NOT_FOUND}
+     */
+    @GET
+    @Path("/lobbies/{gameId}")
+    public Response getLobby(@PathParam("gameId") UUID gameId) {
+        if (gameId == null) {
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_LOBBY_REQUEST",
+                    "gameId path param is required",
+                    null);
+        }
+        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
+        try {
+            return Response.ok(lobbyManager.getLobby(gameId)).build();
+        } catch (GameLobbyManager.LobbyNotFoundException e) {
+            return errorResponse(Response.Status.NOT_FOUND, "LOBBY_NOT_FOUND", e, gameId);
+        }
+    }
+
+    /**
+     * Joins a player into an open pre-game lobby and optionally validates their initial
+     * {@code vdb.im} deck link.
+     *
+     * @param gameId  target lobby UUID
+     * @param request join request payload
+     * @return {@code 200 OK} with updated {@link GameLobby.LobbyState}, or structured error response
+     */
+    @POST
+    @Path("/lobbies/{gameId}/join")
+    public Response joinLobby(
+            @PathParam("gameId") UUID gameId,
+            GameLobby.JoinLobbyRequest request) {
+        if (gameId == null || request == null) {
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_LOBBY_REQUEST",
+                    "gameId path param and request body are required",
+                    gameId);
+        }
+        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.playerExternalId().toString());
+        try {
+            return Response.ok(lobbyManager.joinLobby(gameId, request)).build();
+        } catch (GameLobbyManager.LobbyNotFoundException e) {
+            return errorResponse(Response.Status.NOT_FOUND, "LOBBY_NOT_FOUND", e, gameId);
+        } catch (GameLobbyManager.LobbyConflictException e) {
+            return errorResponse(Response.Status.CONFLICT, "LOBBY_CONFLICT", e, gameId);
+        } catch (VdbDeckResolver.VdbUnavailableException e) {
+            return errorResponse(Response.Status.BAD_GATEWAY, "VDB_UNAVAILABLE", e, gameId);
+        } catch (IllegalArgumentException | EngineException e) {
+            return errorResponse(Response.Status.BAD_REQUEST, "INVALID_LOBBY_REQUEST", e, gameId);
+        }
+    }
+
+    /**
+     * Submits and validates a {@code vdb.im} deck link for a seated player in an open lobby.
+     *
+     * @param gameId  target lobby UUID
+     * @param request deck selection payload
+     * @return {@code 200 OK} with updated {@link GameLobby.LobbyState}, or structured error response
+     */
+    @PUT
+    @Path("/lobbies/{gameId}/deck")
+    public Response selectDeck(
+            @PathParam("gameId") UUID gameId,
+            GameLobby.SelectDeckRequest request) {
+        if (gameId == null || request == null) {
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_LOBBY_REQUEST",
+                    "gameId path param and request body are required",
+                    gameId);
+        }
+        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.playerExternalId().toString());
+        try {
+            return Response.ok(lobbyManager.selectDeck(gameId, request)).build();
+        } catch (GameLobbyManager.LobbyNotFoundException e) {
+            return errorResponse(Response.Status.NOT_FOUND, "LOBBY_NOT_FOUND", e, gameId);
+        } catch (GameLobbyManager.LobbyConflictException e) {
+            return errorResponse(Response.Status.CONFLICT, "LOBBY_CONFLICT", e, gameId);
+        } catch (VdbDeckResolver.VdbUnavailableException e) {
+            return errorResponse(Response.Status.BAD_GATEWAY, "VDB_UNAVAILABLE", e, gameId);
+        } catch (IllegalArgumentException | EngineException e) {
+            return errorResponse(Response.Status.BAD_REQUEST, "INVALID_LOBBY_REQUEST", e, gameId);
+        }
+    }
+
+    /**
+     * Initializes the VTES match once all seated players in the lobby have chosen valid decks.
+     *
+     * @param gameId  target lobby UUID
+     * @param request host start request payload
+     * @return {@code 200 OK} with {@link GameLobby.LobbyState} ({@code status = STARTED}), or error response
+     */
+    @POST
+    @Path("/lobbies/{gameId}/start")
+    public Response startLobby(
+            @PathParam("gameId") UUID gameId,
+            GameLobby.StartLobbyRequest request) {
+        if (gameId == null || request == null) {
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_LOBBY_REQUEST",
+                    "gameId path param and request body are required",
+                    gameId);
+        }
+        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.hostExternalId().toString());
+        try {
+            return Response.ok(lobbyManager.startLobby(gameId, request)).build();
+        } catch (GameLobbyManager.LobbyNotFoundException e) {
+            return errorResponse(Response.Status.NOT_FOUND, "LOBBY_NOT_FOUND", e, gameId);
+        } catch (GameLobbyManager.LobbyForbiddenException e) {
+            return errorResponse(Response.Status.FORBIDDEN, "LOBBY_FORBIDDEN", e, gameId);
+        } catch (GameLobbyManager.LobbyConflictException e) {
+            return errorResponse(Response.Status.CONFLICT, "LOBBY_CONFLICT", e, gameId);
+        } catch (IllegalArgumentException | EngineException e) {
+            return errorResponse(Response.Status.BAD_REQUEST, "INVALID_LOBBY_REQUEST", e, gameId);
+        }
     }
 
     /**
@@ -84,6 +253,8 @@ public class BackendResource {
             CreateGameResponse response = gameManager.createGame(request);
             MDC.put(TraceHeaders.MDC_GAME_ID, response.gameId().toString());
             return Response.status(Response.Status.CREATED).entity(response).build();
+        } catch (VdbDeckResolver.VdbUnavailableException e) {
+            return errorResponse(Response.Status.BAD_GATEWAY, "VDB_UNAVAILABLE", e, request.gameId());
         } catch (IllegalArgumentException | EngineException e) {
             return errorResponse(Response.Status.BAD_REQUEST, "INVALID_GAME_REQUEST", e, request.gameId());
         } catch (GameStore.StaleLeaseException e) {

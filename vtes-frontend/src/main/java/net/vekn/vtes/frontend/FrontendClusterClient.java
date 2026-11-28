@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
+import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.GameRoute;
 import net.vekn.vtes.protocol.InboundMessageEnvelope;
 import net.vekn.vtes.protocol.PlayerRegistrationRequest;
@@ -14,7 +15,8 @@ import net.vekn.vtes.protocol.SubscribeGameRequest;
 /**
  * HTTP cluster communication boundary used by {@code vtes-frontend} to coordinate player/game
  * routing with {@code vtes-registry}, supersede stale sockets on peer {@code vtes-frontend}
- * instances, and forward subscriptions and gameplay commands to {@code vtes-backend}.
+ * instances, proxy pre-game lobby operations, and forward subscriptions and gameplay commands to
+ * {@code vtes-backend}.
  */
 public interface FrontendClusterClient {
 
@@ -106,6 +108,22 @@ public interface FrontendClusterClient {
     }
 
     /**
+     * Raw HTTP status and JSON body returned by a proxied {@code vtes-backend} REST call.
+     *
+     * @param statusCode HTTP status code returned by the backend (or {@code 503} on transport error)
+     * @param bodyJson   serialized JSON response body, must not be null
+     */
+    record ProxyHttpResponse(int statusCode, String bodyJson) {
+
+        /**
+         * Validates non-null response JSON payload.
+         */
+        public ProxyHttpResponse {
+            Objects.requireNonNull(bodyJson, "bodyJson is null");
+        }
+    }
+
+    /**
      * Registers or refreshes this frontend instance heartbeat with {@code vtes-registry}.
      *
      * @param registration frontend heartbeat payload, must not be null
@@ -188,4 +206,52 @@ public interface FrontendClusterClient {
      * @return normalized backend call outcome
      */
     BackendCallResult sendInboundMessage(String backendBaseUrl, InboundMessageEnvelope envelope);
+
+    /**
+     * Proxies a pre-game lobby creation request to the claimed {@code vtes-backend} instance.
+     *
+     * @param backendBaseUrl reachable HTTP base URL of the target backend, must not be null
+     * @param request        lobby creation payload, must not be null
+     * @return raw HTTP status and JSON body returned by the backend
+     */
+    ProxyHttpResponse createLobby(String backendBaseUrl, GameLobby.CreateLobbyRequest request);
+
+    /**
+     * Proxies a pre-game lobby state lookup to the owning {@code vtes-backend} instance.
+     *
+     * @param backendBaseUrl reachable HTTP base URL of the target backend, must not be null
+     * @param gameId         target lobby UUID, must not be null
+     * @return raw HTTP status and JSON body returned by the backend
+     */
+    ProxyHttpResponse getLobby(String backendBaseUrl, UUID gameId);
+
+    /**
+     * Proxies a player join request for an open lobby to the owning {@code vtes-backend} instance.
+     *
+     * @param backendBaseUrl reachable HTTP base URL of the target backend, must not be null
+     * @param gameId         target lobby UUID, must not be null
+     * @param request        join request payload, must not be null
+     * @return raw HTTP status and JSON body returned by the backend
+     */
+    ProxyHttpResponse joinLobby(String backendBaseUrl, UUID gameId, GameLobby.JoinLobbyRequest request);
+
+    /**
+     * Proxies a {@code vdb.im} deck selection request to the owning {@code vtes-backend} instance.
+     *
+     * @param backendBaseUrl reachable HTTP base URL of the target backend, must not be null
+     * @param gameId         target lobby UUID, must not be null
+     * @param request        deck selection payload, must not be null
+     * @return raw HTTP status and JSON body returned by the backend
+     */
+    ProxyHttpResponse selectLobbyDeck(String backendBaseUrl, UUID gameId, GameLobby.SelectDeckRequest request);
+
+    /**
+     * Proxies a host lobby start command to the owning {@code vtes-backend} instance.
+     *
+     * @param backendBaseUrl reachable HTTP base URL of the target backend, must not be null
+     * @param gameId         target lobby UUID, must not be null
+     * @param request        host start payload, must not be null
+     * @return raw HTTP status and JSON body returned by the backend
+     */
+    ProxyHttpResponse startLobby(String backendBaseUrl, UUID gameId, GameLobby.StartLobbyRequest request);
 }

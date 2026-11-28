@@ -1,0 +1,194 @@
+import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
+
+import type {
+  ApiErrorResponse,
+  CreateLobbyPayload,
+  JoinLobbyPayload,
+  LobbyState,
+  SelectLobbyDeckPayload,
+  StartLobbyPayload,
+} from '../types/protocol';
+import { newCorrelationId } from './wsMiddleware';
+
+export const DEFAULT_API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
+
+export interface LobbyUiState {
+  activeLobby: LobbyState | null;
+  playerExternalId: string;
+  playerName: string;
+  viewMode: 'lobby' | 'table';
+  busy: boolean;
+  error: string | null;
+}
+
+const initialState: LobbyUiState = {
+  activeLobby: null,
+  playerExternalId: '',
+  playerName: '',
+  viewMode: 'lobby',
+  busy: false,
+  error: null,
+};
+
+function apiUrl(path: string, apiBaseUrl?: string): string {
+  const base = (apiBaseUrl ?? DEFAULT_API_BASE_URL).replace(/\/+$/, '');
+  return `${base}${path}`;
+}
+
+async function lobbyApiRequest<T>(
+  url: string,
+  options: { method: string; body?: unknown },
+): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'X-Correlation-Id': newCorrelationId(),
+  };
+  if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const response = await fetch(url, {
+    method: options.method,
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+
+  if (!response.ok) {
+    let detail = `HTTP ${response.status}`;
+    try {
+      const err = (await response.json()) as Partial<ApiErrorResponse>;
+      if (err.code && err.message) {
+        detail = `${err.code}: ${err.message}`;
+      } else if (err.message) {
+        detail = err.message;
+      }
+    } catch {
+      // ignore unparseable error payloads
+    }
+    throw new Error(detail);
+  }
+
+  return (await response.json()) as T;
+}
+
+export const createLobby = createAsyncThunk<
+  LobbyState,
+  CreateLobbyPayload & { apiBaseUrl?: string }
+>('lobby/create', async ({ apiBaseUrl, ...payload }) => {
+  const body: CreateLobbyPayload = {
+    hostExternalId: payload.hostExternalId,
+    hostName: payload.hostName,
+    maxPlayers: payload.maxPlayers,
+    ...(payload.gameId?.trim() ? { gameId: payload.gameId.trim() } : {}),
+    ...(payload.hostDeckUrl?.trim() ? { hostDeckUrl: payload.hostDeckUrl.trim() } : {}),
+  };
+  return lobbyApiRequest<LobbyState>(apiUrl('/api/v1/frontend/lobbies', apiBaseUrl), {
+    method: 'POST',
+    body,
+  });
+});
+
+export const refreshLobby = createAsyncThunk<
+  LobbyState,
+  { gameId: string; apiBaseUrl?: string }
+>('lobby/refresh', async ({ gameId, apiBaseUrl }) => {
+  return lobbyApiRequest<LobbyState>(
+    apiUrl(`/api/v1/frontend/lobbies/${encodeURIComponent(gameId)}`, apiBaseUrl),
+    { method: 'GET' },
+  );
+});
+
+export const joinLobby = createAsyncThunk<
+  LobbyState,
+  JoinLobbyPayload & { apiBaseUrl?: string }
+>('lobby/join', async ({ gameId, apiBaseUrl, ...payload }) => {
+  const body = {
+    playerExternalId: payload.playerExternalId,
+    name: payload.name,
+    ...(payload.deckUrl?.trim() ? { deckUrl: payload.deckUrl.trim() } : {}),
+  };
+  return lobbyApiRequest<LobbyState>(
+    apiUrl(`/api/v1/frontend/lobbies/${encodeURIComponent(gameId)}/join`, apiBaseUrl),
+    { method: 'POST', body },
+  );
+});
+
+export const selectLobbyDeck = createAsyncThunk<
+  LobbyState,
+  SelectLobbyDeckPayload & { apiBaseUrl?: string }
+>('lobby/selectDeck', async ({ gameId, apiBaseUrl, ...payload }) => {
+  return lobbyApiRequest<LobbyState>(
+    apiUrl(`/api/v1/frontend/lobbies/${encodeURIComponent(gameId)}/deck`, apiBaseUrl),
+    { method: 'PUT', body: payload },
+  );
+});
+
+export const startLobby = createAsyncThunk<
+  LobbyState,
+  StartLobbyPayload & { apiBaseUrl?: string }
+>('lobby/start', async ({ gameId, apiBaseUrl, hostExternalId }) => {
+  return lobbyApiRequest<LobbyState>(
+    apiUrl(`/api/v1/frontend/lobbies/${encodeURIComponent(gameId)}/start`, apiBaseUrl),
+    { method: 'POST', body: { hostExternalId } },
+  );
+});
+
+const lobbySlice = createSlice({
+  name: 'lobby',
+  initialState,
+  reducers: {
+    setLobbyIdentity: (
+      state,
+      action: PayloadAction<{ playerExternalId?: string; playerName?: string }>,
+    ) => {
+      if (action.payload.playerExternalId !== undefined) {
+        state.playerExternalId = action.payload.playerExternalId;
+      }
+      if (action.payload.playerName !== undefined) {
+        state.playerName = action.payload.playerName;
+      }
+    },
+    setViewMode: (state, action: PayloadAction<'lobby' | 'table'>) => {
+      state.viewMode = action.payload;
+    },
+    leaveLobby: (state) => {
+      state.activeLobby = null;
+      state.error = null;
+      state.busy = false;
+    },
+    clearLobbyError: (state) => {
+      state.error = null;
+    },
+  },
+  extraReducers: (builder) => {
+    const mutatingThunks = [createLobby, joinLobby, selectLobbyDeck, startLobby] as const;
+    for (const thunk of mutatingThunks) {
+      builder
+        .addCase(thunk.pending, (state) => {
+          state.busy = true;
+          state.error = null;
+        })
+        .addCase(thunk.fulfilled, (state, action) => {
+          state.busy = false;
+          state.activeLobby = action.payload;
+          state.error = null;
+        })
+        .addCase(thunk.rejected, (state, action) => {
+          state.busy = false;
+          state.error = action.error.message ?? 'Lobby request failed';
+        });
+    }
+
+    builder
+      .addCase(refreshLobby.fulfilled, (state, action) => {
+        state.activeLobby = action.payload;
+        state.error = null;
+      })
+      .addCase(refreshLobby.rejected, (state, action) => {
+        state.error = action.error.message ?? 'Failed to refresh lobby';
+      });
+  },
+});
+
+export const { setLobbyIdentity, setViewMode, leaveLobby, clearLobbyError } = lobbySlice.actions;
+export default lobbySlice.reducer;

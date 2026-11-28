@@ -51,7 +51,7 @@ export const unsubscribeGame = createAction<{
 
 export const sendGameMessage = createAction<OutboundGameplayCommand>('ws/sendGameMessage');
 
-function newCorrelationId(): string {
+export function newCorrelationId(): string {
   const randomUuid = globalThis.crypto?.randomUUID?.();
   if (randomUuid) {
     return randomUuid.replaceAll('-', '');
@@ -59,10 +59,19 @@ function newCorrelationId(): string {
   return `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`.slice(0, 32).padEnd(32, '0');
 }
 
-function buildWsUrl(baseUrl: string, playerExternalId: string): string {
+export function resolveWsBaseUrl(baseUrl: string): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, '');
-  const separator = trimmed.includes('?') ? '&' : '?';
-  return `${trimmed}${separator}playerId=${encodeURIComponent(playerExternalId)}`;
+  if (trimmed.startsWith('/') && globalThis.location?.host) {
+    const scheme = globalThis.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${scheme}//${globalThis.location.host}${trimmed}`;
+  }
+  return trimmed;
+}
+
+function buildWsUrl(baseUrl: string, playerExternalId: string): string {
+  const resolved = resolveWsBaseUrl(baseUrl);
+  const separator = resolved.includes('?') ? '&' : '?';
+  return `${resolved}${separator}playerId=${encodeURIComponent(playerExternalId)}`;
 }
 
 const defaultWebSocketFactory: WebSocketFactory = (url) => {

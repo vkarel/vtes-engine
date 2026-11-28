@@ -247,3 +247,61 @@ export interface KrcgCard {
   disciplines?: string[];
   group?: string;
 }
+
+export type LobbyStatus = 'OPEN' | 'STARTED';
+
+export interface LobbySeatState {
+  playerExternalId: string;
+  name: string;
+  host: boolean;
+  deckUrl?: string | null;
+  deckName?: string | null;
+  deckAuthor?: string | null;
+  cryptCount: number;
+  libraryCount: number;
+  ready: boolean;
+}
+
+export interface LobbyState {
+  gameId: string;
+  status: LobbyStatus;
+  hostExternalId: string;
+  maxPlayers: number;
+  backendInstanceId: string;
+  backendBaseUrl: string;
+  leaseEpoch: number;
+  seats: LobbySeatState[];
+  canStart: boolean;
+}
+
+export interface CreateLobbyPayload {
+  gameId?: string;
+  hostExternalId: string;
+  hostName: string;
+  hostDeckUrl?: string;
+  maxPlayers?: number;
+}
+
+export interface JoinLobbyPayload {
+  gameId: string;
+  playerExternalId: string;
+  name: string;
+  deckUrl?: string;
+}
+
+export interface SelectLobbyDeckPayload {
+  gameId: string;
+  playerExternalId: string;
+  deckUrl: string;
+}
+
+export interface StartLobbyPayload {
+  gameId: string;
+  hostExternalId: string;
+}
+
+export interface ApiErrorResponse {
+  code: string;
+  message: string;
+  gameId?: string | null;
+}

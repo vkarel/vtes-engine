@@ -54,6 +54,7 @@ import net.vekn.vtes.protocol.CreateGameRequest;
 import net.vekn.vtes.protocol.CreateGameResponse;
 import net.vekn.vtes.protocol.ErrorResponse;
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
+import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.GameRoute;
 import net.vekn.vtes.protocol.InboundMessageEnvelope;
 import net.vekn.vtes.protocol.LeaseRenewalRequest;
@@ -82,6 +83,13 @@ import net.vekn.vtes.protocol.SubscribeGameRequest;
         CreateGameRequest.class,
         CreateGameRequest.PlayerSeat.class,
         CreateGameResponse.class,
+        GameLobby.LobbyStatus.class,
+        GameLobby.CreateLobbyRequest.class,
+        GameLobby.JoinLobbyRequest.class,
+        GameLobby.SelectDeckRequest.class,
+        GameLobby.StartLobbyRequest.class,
+        GameLobby.SeatState.class,
+        GameLobby.LobbyState.class,
         ErrorResponse.class,
         GameStore.StoredGameSnapshot.class,
         Entity.class,

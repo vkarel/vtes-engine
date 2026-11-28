@@ -35,11 +35,13 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.client.ClientSerializationMode;
+import net.vekn.vtes.decks.Deck;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.events.Events;
 import net.vekn.vtes.messages.InboundGameMessage;
 import net.vekn.vtes.messages.OutboundGameMessage;
 import net.vekn.vtes.model.Entity;
@@ -67,6 +69,24 @@ import net.vekn.vtes.views.Views;
 public class GameManager {
     private static final Logger LOG = LoggerFactory.getLogger(GameManager.class);
 
+    /**
+     * Pre-validated player deck specification supplied by {@link GameLobbyManager}.
+     *
+     * @param playerExternalId external player UUID
+     * @param name             player display name
+     * @param deck             validated engine deck
+     */
+    record SeatedDeck(UUID playerExternalId, String name, Deck deck) {
+    }
+
+    private record PreparedSeat(
+            UUID playerExternalId,
+            String name,
+            Deck resolvedDeck,
+            List<String> rawCryptCardIds,
+            List<String> rawLibraryCardIds) {
+    }
+
     private static final class ManagedGame {
         private final Game game;
         private long leaseEpoch;
@@ -85,6 +105,7 @@ public class GameManager {
 
     private final GameStore gameStore;
     private final BackendClusterClient clusterClient;
+    private final VdbDeckResolver deckResolver;
     private final MeterRegistry meterRegistry;
     private volatile Environment environment;
     private final Clock clock;
@@ -112,10 +133,11 @@ public class GameManager {
 
     /**
      * Constructs the CDI-managed game manager wired to Quarkus configuration, Micrometer metrics,
-     * and Vert.x timers.
+     * VDB deck resolution, and Vert.x timers.
      *
      * @param gameStore           snapshot store, must not be null
      * @param clusterClient       registry and frontend client, must not be null
+     * @param deckResolver        resolver for {@code vdb.im} deck URLs, must not be null
      * @param meterRegistry       Micrometer meter registry, must not be null
      * @param vertx               Vert.x instance for periodic heartbeats
      * @param instanceId          unique backend instance ID
@@ -128,6 +150,7 @@ public class GameManager {
     public GameManager(
             GameStore gameStore,
             BackendClusterClient clusterClient,
+            VdbDeckResolver deckResolver,
             MeterRegistry meterRegistry,
             Vertx vertx,
             @ConfigProperty(name = "vtes.backend.instance-id", defaultValue = "backend-1") String instanceId,
@@ -139,6 +162,7 @@ public class GameManager {
         this(
                 gameStore,
                 clusterClient,
+                deckResolver,
                 meterRegistry,
                 Clock.systemUTC(),
                 vertx,
@@ -169,6 +193,37 @@ public class GameManager {
         this(
                 gameStore,
                 clusterClient,
+                new VdbDeckResolver(),
+                instanceId,
+                publicUrl,
+                leaseTtlMs,
+                clock);
+    }
+
+    /**
+     * Constructs a standalone {@link GameManager} with a custom {@link VdbDeckResolver} for unit
+     * testing without external network access.
+     *
+     * @param gameStore     snapshot store, must not be null
+     * @param clusterClient registry and frontend client, must not be null
+     * @param deckResolver  VDB deck resolver, must not be null
+     * @param instanceId    backend instance ID, must not be null
+     * @param publicUrl     backend base URL, must not be null
+     * @param leaseTtlMs    default lease TTL in milliseconds
+     * @param clock         clock source used for player route cache expiration, must not be null
+     */
+    public GameManager(
+            GameStore gameStore,
+            BackendClusterClient clusterClient,
+            VdbDeckResolver deckResolver,
+            String instanceId,
+            String publicUrl,
+            long leaseTtlMs,
+            Clock clock) {
+        this(
+                gameStore,
+                clusterClient,
+                deckResolver,
                 new SimpleMeterRegistry(),
                 clock,
                 null,
@@ -182,6 +237,7 @@ public class GameManager {
     private GameManager(
             GameStore gameStore,
             BackendClusterClient clusterClient,
+            VdbDeckResolver deckResolver,
             MeterRegistry meterRegistry,
             Clock clock,
             Vertx vertx,
@@ -192,6 +248,7 @@ public class GameManager {
             boolean heartbeatEnabled) {
         this.gameStore = Objects.requireNonNull(gameStore, "gameStore is null");
         this.clusterClient = Objects.requireNonNull(clusterClient, "clusterClient is null");
+        this.deckResolver = Objects.requireNonNull(deckResolver, "deckResolver is null");
         this.meterRegistry = Objects.requireNonNull(meterRegistry, "meterRegistry is null");
         this.clock = Objects.requireNonNull(clock, "clock is null");
         this.vertx = vertx;
@@ -219,7 +276,7 @@ public class GameManager {
         this.messageDurationTimer = this.meterRegistry.timer("vtes.backend.message.duration");
     }
 
-    private Environment environment() {
+    Environment environment() {
         Environment current = environment;
         if (current == null) {
             current = initEnvironment();
@@ -295,11 +352,15 @@ public class GameManager {
      *
      * @param request game creation specification including player seats and decks, must not be null
      * @return creation response containing assigned {@code gameId}, owning backend, and {@code leaseEpoch}
-     * @throws IllegalArgumentException if a referenced card ID does not exist
+     * @throws IllegalArgumentException if a referenced card ID or VDB deck link is invalid
+     * @throws VdbDeckResolver.VdbUnavailableException if fetching a VDB deck fails due to upstream error
      * @throws IllegalStateException    if no healthy backend lease could be claimed
      */
     public CreateGameResponse createGame(CreateGameRequest request) {
         Objects.requireNonNull(request, "request is null");
+        Environment env = environment();
+        List<PreparedSeat> preparedSeats = prepareSeats(request.players(), env);
+
         UUID gameId = request.gameId() != null ? request.gameId() : UUID.randomUUID();
         String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
         MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
@@ -309,23 +370,86 @@ public class GameManager {
             GameRoute route = clusterClient.claimGame(gameId, instanceId, leaseTtlMs)
                     .orElseThrow(() -> new IllegalStateException("Failed to claim registry lease for game " + gameId));
 
-            Game game = buildNewGame(gameId, request.players());
-            GameStore.StoredGameSnapshot saved = gameStore.create(gameId, route.leaseEpoch(), game.toJson());
-            if (instanceId.equals(route.backendInstanceId())) {
-                games.put(gameId, new ManagedGame(game, route.leaseEpoch(), saved.version()));
-            }
-            gamesCreatedCounter.increment();
-            LOG.info("Created game game={} ownerBackend={} leaseEpoch={} players={}",
-                    gameId, route.backendInstanceId(), route.leaseEpoch(), request.players().size());
-            return new CreateGameResponse(
+            Game game = buildNewGame(gameId, preparedSeats, request.initialize());
+            return persistAndCacheGame(
                     gameId,
+                    route.leaseEpoch(),
                     route.backendInstanceId(),
                     route.backendBaseUrl(),
-                    route.leaseEpoch());
+                    preparedSeats.size(),
+                    game);
         } finally {
             lock.unlock();
             restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
         }
+    }
+
+    CreateGameResponse createGameFromLobby(
+            UUID gameId,
+            long leaseEpoch,
+            String ownerBackendId,
+            String ownerBackendUrl,
+            List<SeatedDeck> seats) {
+        Objects.requireNonNull(gameId, "gameId is null");
+        Objects.requireNonNull(ownerBackendId, "ownerBackendId is null");
+        Objects.requireNonNull(ownerBackendUrl, "ownerBackendUrl is null");
+        Objects.requireNonNull(seats, "seats is null");
+        List<PreparedSeat> preparedSeats = seats.stream()
+                .map(s -> new PreparedSeat(s.playerExternalId(), s.name(), s.deck(), List.of(), List.of()))
+                .toList();
+
+        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
+        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
+        ReentrantLock lock = lockFor(gameId);
+        lock.lock();
+        try {
+            Game game = buildNewGame(gameId, preparedSeats, true);
+            return persistAndCacheGame(gameId, leaseEpoch, ownerBackendId, ownerBackendUrl, preparedSeats.size(), game);
+        } finally {
+            lock.unlock();
+            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
+        }
+    }
+
+    private CreateGameResponse persistAndCacheGame(
+            UUID gameId,
+            long leaseEpoch,
+            String ownerBackendId,
+            String ownerBackendUrl,
+            int playerCount,
+            Game game) {
+        GameStore.StoredGameSnapshot saved = gameStore.create(gameId, leaseEpoch, game.toJson());
+        if (instanceId.equals(ownerBackendId)) {
+            games.put(gameId, new ManagedGame(game, leaseEpoch, saved.version()));
+        }
+        gamesCreatedCounter.increment();
+        LOG.info("Created game game={} ownerBackend={} leaseEpoch={} players={}",
+                gameId, ownerBackendId, leaseEpoch, playerCount);
+        return new CreateGameResponse(gameId, ownerBackendId, ownerBackendUrl, leaseEpoch);
+    }
+
+    private List<PreparedSeat> prepareSeats(List<CreateGameRequest.PlayerSeat> seats, Environment env) {
+        List<PreparedSeat> prepared = new ArrayList<>(seats.size());
+        for (CreateGameRequest.PlayerSeat seat : seats) {
+            if (seat.hasDeckUrl()) {
+                VdbDeckResolver.ResolvedDeck resolved = deckResolver.resolveAndValidate(
+                        seat.deckUrl(), env.cards(), env.deckValidator());
+                prepared.add(new PreparedSeat(
+                        seat.playerExternalId(),
+                        seat.name(),
+                        resolved.deck(),
+                        List.of(),
+                        List.of()));
+            } else {
+                prepared.add(new PreparedSeat(
+                        seat.playerExternalId(),
+                        seat.name(),
+                        null,
+                        seat.cryptCardIds(),
+                        seat.libraryCardIds()));
+            }
+        }
+        return prepared;
     }
 
     /**
@@ -635,7 +759,7 @@ public class GameManager {
         }
     }
 
-    private Game buildNewGame(UUID gameId, List<CreateGameRequest.PlayerSeat> seats) {
+    private Game buildNewGame(UUID gameId, List<PreparedSeat> seats, boolean initialize) {
         Environment env = environment();
         Game.Builder builder = new Game.Builder()
                 .environment(env)
@@ -659,7 +783,7 @@ public class GameManager {
 
         int count = seats.size();
         for (int i = 0; i < count; i++) {
-            CreateGameRequest.PlayerSeat seat = seats.get(i);
+            PreparedSeat seat = seats.get(i);
             UUID playerEntityId = seatEntityIds.get(i);
             UUID predatorId = seatEntityIds.get((i + 1) % count);
             UUID preyId = seatEntityIds.get((i - 1 + count) % count);
@@ -681,12 +805,23 @@ public class GameManager {
                     .attribute(Attributes.PREY, preyId)
                     .build());
 
-            addDeckCards(builder, env, playerEntityId, seat.cryptCardIds(), Region.CRYPT);
-            addDeckCards(builder, env, playerEntityId, seat.libraryCardIds(), Region.LIBRARY);
+            if (seat.resolvedDeck() != null) {
+                builder.playerDeck(playerEntityId, seat.resolvedDeck());
+            } else {
+                addDeckCards(builder, env, playerEntityId, seat.rawCryptCardIds(), Region.CRYPT);
+                addDeckCards(builder, env, playerEntityId, seat.rawLibraryCardIds(), Region.LIBRARY);
+            }
         }
 
         Game game = builder.build();
         game.reconcile();
+        if (initialize) {
+            game.queue().push(Events.gameInit());
+            while (game.handleEvent()) {
+                // drain initial crypt & hand draw events
+            }
+            game.reconcile();
+        }
         game.clearDirty();
         return game;
     }

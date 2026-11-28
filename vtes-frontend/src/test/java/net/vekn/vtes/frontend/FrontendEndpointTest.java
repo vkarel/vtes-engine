@@ -14,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -31,6 +33,7 @@ import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
+import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.GameRoute;
 import net.vekn.vtes.protocol.InboundMessageEnvelope;
 import net.vekn.vtes.protocol.OutboundMessageEnvelope;
@@ -56,20 +59,36 @@ class FrontendEndpointTest {
     @ApplicationScoped
     public static class StubFrontendClusterClient implements FrontendClusterClient {
 
+        private static final ObjectMapper STUB_MAPPER = new ObjectMapper();
+
         private final Map<UUID, PlayerRoute> players = new ConcurrentHashMap<>();
         private final Map<UUID, GameRoute> games = new ConcurrentHashMap<>();
         private final List<CapturedCall> subscribed = new CopyOnWriteArrayList<>();
         private final List<CapturedCall> messages = new CopyOnWriteArrayList<>();
+        private final List<CapturedCall> lobbyCalls = new CopyOnWriteArrayList<>();
+        private final AtomicBoolean failClaim = new AtomicBoolean(false);
+        private volatile GameLobby.LobbyState stubLobbyState;
 
         public void reset() {
             players.clear();
             games.clear();
             subscribed.clear();
             messages.clear();
+            lobbyCalls.clear();
+            failClaim.set(false);
+            stubLobbyState = null;
         }
 
         public void putGameRoute(GameRoute route) {
             games.put(route.gameId(), route);
+        }
+
+        public void setFailClaim(boolean fail) {
+            failClaim.set(fail);
+        }
+
+        public void setStubLobbyState(GameLobby.LobbyState state) {
+            this.stubLobbyState = state;
         }
 
         public List<CapturedCall> subscribed() {
@@ -78,6 +97,10 @@ class FrontendEndpointTest {
 
         public List<CapturedCall> messages() {
             return messages;
+        }
+
+        public List<CapturedCall> lobbyCalls() {
+            return lobbyCalls;
         }
 
         @Override
@@ -114,7 +137,12 @@ class FrontendEndpointTest {
 
         @Override
         public Optional<GameRoute> claimGame(UUID gameId) {
-            return Optional.ofNullable(games.get(gameId));
+            if (failClaim.get()) {
+                return Optional.empty();
+            }
+            GameRoute route = games.computeIfAbsent(gameId, id -> new GameRoute(
+                    id, "backend-1", "http://backend-1:8082", 1L, 2_000_000_000_000L));
+            return Optional.of(route);
         }
 
         @Override
@@ -141,6 +169,45 @@ class FrontendEndpointTest {
                     Span.current().getSpanContext().isValid(),
                     envelope));
             return BackendCallResult.ok();
+        }
+
+        @Override
+        public ProxyHttpResponse createLobby(String backendBaseUrl, GameLobby.CreateLobbyRequest request) {
+            return recordLobbyProxy(201, backendBaseUrl + "|create|" + request.gameId(), request);
+        }
+
+        @Override
+        public ProxyHttpResponse getLobby(String backendBaseUrl, UUID gameId) {
+            return recordLobbyProxy(200, backendBaseUrl + "|get|" + gameId, gameId);
+        }
+
+        @Override
+        public ProxyHttpResponse joinLobby(String backendBaseUrl, UUID gameId, GameLobby.JoinLobbyRequest request) {
+            return recordLobbyProxy(200, backendBaseUrl + "|join|" + gameId, request);
+        }
+
+        @Override
+        public ProxyHttpResponse selectLobbyDeck(
+                String backendBaseUrl, UUID gameId, GameLobby.SelectDeckRequest request) {
+            return recordLobbyProxy(200, backendBaseUrl + "|deck|" + gameId, request);
+        }
+
+        @Override
+        public ProxyHttpResponse startLobby(String backendBaseUrl, UUID gameId, GameLobby.StartLobbyRequest request) {
+            return recordLobbyProxy(200, backendBaseUrl + "|start|" + gameId, request);
+        }
+
+        private ProxyHttpResponse recordLobbyProxy(int status, String summary, Object payload) {
+            lobbyCalls.add(new CapturedCall(
+                    MDC.get(TraceHeaders.MDC_CORRELATION_ID),
+                    Span.current().getSpanContext().isValid(),
+                    Map.of("summary", summary, "payload", payload)));
+            try {
+                String json = stubLobbyState != null ? STUB_MAPPER.writeValueAsString(stubLobbyState) : "{}";
+                return new ProxyHttpResponse(status, json);
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException(e);
+            }
         }
     }
 
@@ -277,6 +344,106 @@ class FrontendEndpointTest {
                 .statusCode(204);
 
         assertThat(closedCode.get(5, TimeUnit.SECONDS)).isEqualTo(1000);
+    }
+
+    @Test
+    void shouldProxyLobbyLifecycleEndpointsAndPropagateCorrelationId() {
+        UUID gameId = UUID.randomUUID();
+        UUID hostId = UUID.randomUUID();
+        UUID guestId = UUID.randomUUID();
+
+        clusterClient.setStubLobbyState(new GameLobby.LobbyState(
+                gameId,
+                GameLobby.LobbyStatus.OPEN,
+                hostId,
+                5,
+                "backend-1",
+                "http://backend-1:8082",
+                1L,
+                List.of(new GameLobby.SeatState(
+                        hostId,
+                        "Alice",
+                        true,
+                        "https://vdb.im/decks/11906",
+                        "Flipmode",
+                        "Milos",
+                        12,
+                        60,
+                        true)),
+                false));
+
+        given()
+                .contentType(ContentType.JSON)
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-create")
+                .body(new GameLobby.CreateLobbyRequest(gameId, hostId, "Alice", "https://vdb.im/decks/11906", 5))
+                .when().post("/api/v1/frontend/lobbies")
+                .then()
+                .statusCode(201)
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-create")
+                .body("gameId", is(gameId.toString()))
+                .body("status", is("OPEN"));
+
+        given()
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-get")
+                .when().get("/api/v1/frontend/lobbies/{gameId}", gameId)
+                .then()
+                .statusCode(200)
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-get")
+                .body("gameId", is(gameId.toString()));
+
+        given()
+                .contentType(ContentType.JSON)
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-join")
+                .body(new GameLobby.JoinLobbyRequest(guestId, "Bob", null))
+                .when().post("/api/v1/frontend/lobbies/{gameId}/join", gameId)
+                .then()
+                .statusCode(200)
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-join");
+
+        given()
+                .contentType(ContentType.JSON)
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-deck")
+                .body(new GameLobby.SelectDeckRequest(guestId, "https://vdb.im/decks/V5:Ventrue"))
+                .when().put("/api/v1/frontend/lobbies/{gameId}/deck", gameId)
+                .then()
+                .statusCode(200)
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-deck");
+
+        given()
+                .contentType(ContentType.JSON)
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-start")
+                .body(new GameLobby.StartLobbyRequest(hostId))
+                .when().post("/api/v1/frontend/lobbies/{gameId}/start", gameId)
+                .then()
+                .statusCode(200)
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-start");
+
+        assertThat(clusterClient.lobbyCalls())
+                .extracting(CapturedCall::correlationId)
+                .containsExactly(
+                        "corr-lobby-create",
+                        "corr-lobby-get",
+                        "corr-lobby-join",
+                        "corr-lobby-deck",
+                        "corr-lobby-start");
+        assertThat(clusterClient.lobbyCalls())
+                .allSatisfy(call -> assertThat(call.validSpan()).isTrue());
+
+        UUID missingGameId = UUID.randomUUID();
+        given()
+                .when().get("/api/v1/frontend/lobbies/{gameId}", missingGameId)
+                .then()
+                .statusCode(404)
+                .body("code", is("LOBBY_NOT_FOUND"));
+
+        clusterClient.setFailClaim(true);
+        given()
+                .contentType(ContentType.JSON)
+                .body(new GameLobby.CreateLobbyRequest(null, hostId, "Alice", null, 4))
+                .when().post("/api/v1/frontend/lobbies")
+                .then()
+                .statusCode(503)
+                .body("code", is("NO_HEALTHY_BACKEND"));
     }
 
     private static void waitUntil(java.util.function.BooleanSupplier condition) throws InterruptedException {

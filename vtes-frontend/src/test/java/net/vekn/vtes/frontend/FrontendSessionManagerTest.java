@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
+import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.GameRoute;
 import net.vekn.vtes.protocol.InboundMessageEnvelope;
 import net.vekn.vtes.protocol.OutboundMessageEnvelope;
@@ -128,6 +129,32 @@ class FrontendSessionManagerTest {
         public BackendCallResult sendInboundMessage(String backendBaseUrl, InboundMessageEnvelope envelope) {
             forwarded.add(envelope);
             return messageResultsByUrl.getOrDefault(backendBaseUrl, BackendCallResult.ok());
+        }
+
+        @Override
+        public ProxyHttpResponse createLobby(String backendBaseUrl, GameLobby.CreateLobbyRequest request) {
+            return new ProxyHttpResponse(201, "{}");
+        }
+
+        @Override
+        public ProxyHttpResponse getLobby(String backendBaseUrl, UUID gameId) {
+            return new ProxyHttpResponse(200, "{}");
+        }
+
+        @Override
+        public ProxyHttpResponse joinLobby(String backendBaseUrl, UUID gameId, GameLobby.JoinLobbyRequest request) {
+            return new ProxyHttpResponse(200, "{}");
+        }
+
+        @Override
+        public ProxyHttpResponse selectLobbyDeck(
+                String backendBaseUrl, UUID gameId, GameLobby.SelectDeckRequest request) {
+            return new ProxyHttpResponse(200, "{}");
+        }
+
+        @Override
+        public ProxyHttpResponse startLobby(String backendBaseUrl, UUID gameId, GameLobby.StartLobbyRequest request) {
+            return new ProxyHttpResponse(200, "{}");
         }
     }
 

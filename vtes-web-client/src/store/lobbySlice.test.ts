@@ -1,0 +1,185 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createAppStore } from './index';
+import { createLobby, joinLobby, refreshLobby, selectLobbyDeck, startLobby } from './lobbySlice';
+import { resolveWsBaseUrl } from './wsMiddleware';
+import type { LobbyState } from '../types/protocol';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+  } as Response;
+}
+
+describe('lobbySlice & ws URL resolution', () => {
+  it('coordinates create, join, VDB deck selection, refresh, and start with X-Correlation-Id', async () => {
+    const gameId = '00000000-0000-0000-0000-000000000055';
+    const hostId = '00000000-0000-0000-0000-000000000011';
+    const guestId = '00000000-0000-0000-0000-000000000022';
+
+    const openState: LobbyState = {
+      gameId,
+      status: 'OPEN',
+      hostExternalId: hostId,
+      maxPlayers: 5,
+      backendInstanceId: 'backend-1',
+      backendBaseUrl: 'http://backend-1:8082',
+      leaseEpoch: 1,
+      seats: [
+        {
+          playerExternalId: hostId,
+          name: 'Alice',
+          host: true,
+          cryptCount: 0,
+          libraryCount: 0,
+          ready: false,
+        },
+      ],
+      canStart: false,
+    };
+
+    const joinedState: LobbyState = {
+      ...openState,
+      seats: [
+        ...openState.seats,
+        {
+          playerExternalId: guestId,
+          name: 'Bob',
+          host: false,
+          deckUrl: 'https://vdb.im/decks/V5:Ventrue',
+          deckName: 'Ventrue V5 Precon',
+          deckAuthor: 'VTES Team',
+          cryptCount: 12,
+          libraryCount: 60,
+          ready: true,
+        },
+      ],
+      canStart: false,
+    };
+
+    const readyState: LobbyState = {
+      ...joinedState,
+      seats: [
+        {
+          playerExternalId: hostId,
+          name: 'Alice',
+          host: true,
+          deckUrl: 'https://vdb.im/decks/11906',
+          deckName: 'Flipmode is the greatest!',
+          deckAuthor: 'Milos Krstic',
+          cryptCount: 12,
+          libraryCount: 60,
+          ready: true,
+        },
+        joinedState.seats[1],
+      ],
+      canStart: true,
+    };
+
+    const startedState: LobbyState = {
+      ...readyState,
+      status: 'STARTED',
+      canStart: false,
+    };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse(openState, 201))
+      .mockResolvedValueOnce(jsonResponse(joinedState))
+      .mockResolvedValueOnce(jsonResponse(readyState))
+      .mockResolvedValueOnce(jsonResponse(readyState))
+      .mockResolvedValueOnce(jsonResponse(startedState));
+
+    const store = createAppStore();
+
+    await store.dispatch(
+      createLobby({
+        apiBaseUrl: 'http://localhost:8080',
+        hostExternalId: hostId,
+        hostName: 'Alice',
+        maxPlayers: 5,
+      }),
+    );
+    expect(store.getState().lobby.activeLobby?.gameId).toBe(gameId);
+    expect(store.getState().lobby.activeLobby?.canStart).toBe(false);
+
+    await store.dispatch(
+      joinLobby({
+        apiBaseUrl: 'http://localhost:8080',
+        gameId,
+        playerExternalId: guestId,
+        name: 'Bob',
+        deckUrl: 'https://vdb.im/decks/V5:Ventrue',
+      }),
+    );
+    expect(store.getState().lobby.activeLobby?.seats).toHaveLength(2);
+
+    await store.dispatch(
+      selectLobbyDeck({
+        apiBaseUrl: 'http://localhost:8080',
+        gameId,
+        playerExternalId: hostId,
+        deckUrl: 'https://vdb.im/decks/11906',
+      }),
+    );
+    expect(store.getState().lobby.activeLobby?.canStart).toBe(true);
+
+    await store.dispatch(refreshLobby({ apiBaseUrl: 'http://localhost:8080', gameId }));
+    await store.dispatch(
+      startLobby({ apiBaseUrl: 'http://localhost:8080', gameId, hostExternalId: hostId }),
+    );
+    expect(store.getState().lobby.activeLobby?.status).toBe('STARTED');
+
+    expect(fetchSpy).toHaveBeenCalledTimes(5);
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe('http://localhost:8080/api/v1/frontend/lobbies');
+    expect(fetchSpy.mock.calls[2]?.[0]).toBe(
+      `http://localhost:8080/api/v1/frontend/lobbies/${gameId}/deck`,
+    );
+    const headers = fetchSpy.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(headers['X-Correlation-Id']).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it('surfaces structured backend VDB deck validation errors in lobby state', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      jsonResponse(
+        {
+          code: 'INVALID_LOBBY_REQUEST',
+          message: 'Deck must contain at least 12 crypt cards (found 8)',
+        },
+        400,
+      ),
+    );
+
+    const store = createAppStore();
+    await store.dispatch(
+      selectLobbyDeck({
+        apiBaseUrl: 'http://localhost:8080',
+        gameId: '00000000-0000-0000-0000-000000000055',
+        playerExternalId: '00000000-0000-0000-0000-000000000011',
+        deckUrl: 'https://vdb.im/decks/shortcrypt',
+      }),
+    );
+
+    expect(store.getState().lobby.busy).toBe(false);
+    expect(store.getState().lobby.error).toContain('INVALID_LOBBY_REQUEST');
+    expect(store.getState().lobby.error).toContain('12 crypt cards');
+  });
+
+  it('preserves absolute ws URLs and expands relative /ws paths against browser location', () => {
+    expect(resolveWsBaseUrl('ws://localhost:8080/ws/')).toBe('ws://localhost:8080/ws');
+    expect(resolveWsBaseUrl('wss://example.com/ws')).toBe('wss://example.com/ws');
+
+    vi.stubGlobal('location', { protocol: 'http:', host: 'localhost:5173' });
+    expect(resolveWsBaseUrl('/ws')).toBe('ws://localhost:5173/ws');
+
+    vi.stubGlobal('location', { protocol: 'https:', host: 'play.example.org' });
+    expect(resolveWsBaseUrl('/ws')).toBe('wss://play.example.org/ws');
+  });
+});

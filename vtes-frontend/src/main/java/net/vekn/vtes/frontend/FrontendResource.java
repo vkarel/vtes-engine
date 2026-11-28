@@ -2,6 +2,7 @@ package net.vekn.vtes.frontend;
 
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 import jakarta.inject.Inject;
@@ -9,6 +10,7 @@ import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -19,12 +21,14 @@ import jakarta.ws.rs.core.Response;
 import org.slf4j.MDC;
 
 import net.vekn.vtes.protocol.ErrorResponse;
+import net.vekn.vtes.protocol.GameLobby;
+import net.vekn.vtes.protocol.GameRoute;
 import net.vekn.vtes.protocol.OutboundMessageEnvelope;
 import net.vekn.vtes.protocol.TraceHeaders;
 
 /**
  * REST API resource for {@code vtes-frontend}, exposing health checks, backend-to-client push
- * delivery, and cross-frontend superseded session termination.
+ * delivery, cross-frontend superseded session termination, and routed pre-game lobby endpoints.
  */
 @Path("/api/v1/frontend")
 @Produces(MediaType.APPLICATION_JSON)
@@ -32,15 +36,18 @@ import net.vekn.vtes.protocol.TraceHeaders;
 public class FrontendResource {
 
     private final FrontendSessionManager sessionManager;
+    private final FrontendClusterClient clusterClient;
 
     /**
      * Constructs the frontend REST resource.
      *
      * @param sessionManager active WebSocket session manager, must not be null
+     * @param clusterClient  registry and backend HTTP cluster client, must not be null
      */
     @Inject
-    public FrontendResource(FrontendSessionManager sessionManager) {
+    public FrontendResource(FrontendSessionManager sessionManager, FrontendClusterClient clusterClient) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager is null");
+        this.clusterClient = Objects.requireNonNull(clusterClient, "clusterClient is null");
     }
 
     /**
@@ -58,6 +65,169 @@ public class FrontendResource {
     }
 
     /**
+     * Opens a new pre-game lobby by claiming a backend host via {@code vtes-registry} and
+     * forwarding creation to that backend.
+     *
+     * @param request lobby creation payload
+     * @return backend response containing {@link GameLobby.LobbyState} or structured error JSON
+     */
+    @POST
+    @Path("/lobbies")
+    public Response createLobby(GameLobby.CreateLobbyRequest request) {
+        if (request == null) {
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_LOBBY_REQUEST",
+                    "Request body must not be null",
+                    null);
+        }
+        UUID gameId = request.gameId() != null ? request.gameId() : UUID.randomUUID();
+        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.hostExternalId().toString());
+        Optional<GameRoute> route = clusterClient.claimGame(gameId);
+        if (route.isEmpty()) {
+            return errorResponse(
+                    Response.Status.SERVICE_UNAVAILABLE,
+                    "NO_HEALTHY_BACKEND",
+                    "No healthy backend available for lobby " + gameId,
+                    gameId);
+        }
+        GameLobby.CreateLobbyRequest normalized = request.gameId() != null
+                ? request
+                : new GameLobby.CreateLobbyRequest(
+                        gameId,
+                        request.hostExternalId(),
+                        request.hostName(),
+                        request.hostDeckUrl(),
+                        request.maxPlayers());
+        return proxyResponse(clusterClient.createLobby(route.get().backendBaseUrl(), normalized));
+    }
+
+    /**
+     * Retrieves the current state snapshot of a pre-game lobby from its owning backend.
+     *
+     * @param gameId target lobby UUID
+     * @return backend response containing {@link GameLobby.LobbyState} or {@code 404 LOBBY_NOT_FOUND}
+     */
+    @GET
+    @Path("/lobbies/{gameId}")
+    public Response getLobby(@PathParam("gameId") UUID gameId) {
+        if (gameId == null) {
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_LOBBY_REQUEST",
+                    "gameId path param is required",
+                    null);
+        }
+        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
+        Optional<GameRoute> route = clusterClient.findGame(gameId);
+        if (route.isEmpty()) {
+            return errorResponse(
+                    Response.Status.NOT_FOUND,
+                    "LOBBY_NOT_FOUND",
+                    "Lobby " + gameId + " was not found",
+                    gameId);
+        }
+        return proxyResponse(clusterClient.getLobby(route.get().backendBaseUrl(), gameId));
+    }
+
+    /**
+     * Joins a player into an open pre-game lobby on its owning backend.
+     *
+     * @param gameId  target lobby UUID
+     * @param request join request payload
+     * @return backend response containing updated {@link GameLobby.LobbyState} or structured error JSON
+     */
+    @POST
+    @Path("/lobbies/{gameId}/join")
+    public Response joinLobby(
+            @PathParam("gameId") UUID gameId,
+            GameLobby.JoinLobbyRequest request) {
+        if (gameId == null || request == null) {
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_LOBBY_REQUEST",
+                    "gameId path param and request body are required",
+                    gameId);
+        }
+        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.playerExternalId().toString());
+        Optional<GameRoute> route = clusterClient.findGame(gameId);
+        if (route.isEmpty()) {
+            return errorResponse(
+                    Response.Status.NOT_FOUND,
+                    "LOBBY_NOT_FOUND",
+                    "Lobby " + gameId + " was not found",
+                    gameId);
+        }
+        return proxyResponse(clusterClient.joinLobby(route.get().backendBaseUrl(), gameId, request));
+    }
+
+    /**
+     * Submits and validates a {@code vdb.im} deck link for a seated player in an open lobby.
+     *
+     * @param gameId  target lobby UUID
+     * @param request deck selection payload
+     * @return backend response containing updated {@link GameLobby.LobbyState} or structured error JSON
+     */
+    @PUT
+    @Path("/lobbies/{gameId}/deck")
+    public Response selectDeck(
+            @PathParam("gameId") UUID gameId,
+            GameLobby.SelectDeckRequest request) {
+        if (gameId == null || request == null) {
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_LOBBY_REQUEST",
+                    "gameId path param and request body are required",
+                    gameId);
+        }
+        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.playerExternalId().toString());
+        Optional<GameRoute> route = clusterClient.findGame(gameId);
+        if (route.isEmpty()) {
+            return errorResponse(
+                    Response.Status.NOT_FOUND,
+                    "LOBBY_NOT_FOUND",
+                    "Lobby " + gameId + " was not found",
+                    gameId);
+        }
+        return proxyResponse(clusterClient.selectLobbyDeck(route.get().backendBaseUrl(), gameId, request));
+    }
+
+    /**
+     * Starts an open pre-game lobby on its owning backend once all seated players have valid decks.
+     *
+     * @param gameId  target lobby UUID
+     * @param request host start request payload
+     * @return backend response containing started {@link GameLobby.LobbyState} or structured error JSON
+     */
+    @POST
+    @Path("/lobbies/{gameId}/start")
+    public Response startLobby(
+            @PathParam("gameId") UUID gameId,
+            GameLobby.StartLobbyRequest request) {
+        if (gameId == null || request == null) {
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_LOBBY_REQUEST",
+                    "gameId path param and request body are required",
+                    gameId);
+        }
+        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.hostExternalId().toString());
+        Optional<GameRoute> route = clusterClient.findGame(gameId);
+        if (route.isEmpty()) {
+            return errorResponse(
+                    Response.Status.NOT_FOUND,
+                    "LOBBY_NOT_FOUND",
+                    "Lobby " + gameId + " was not found",
+                    gameId);
+        }
+        return proxyResponse(clusterClient.startLobby(route.get().backendBaseUrl(), gameId, request));
+    }
+
+    /**
      * Pushes a serialized {@code OutboundGameMessage} payload onto the active local WebSocket for
      * the recipient player or spectator.
      *
@@ -68,20 +238,21 @@ public class FrontendResource {
     @Path("/deliver")
     public Response deliver(OutboundMessageEnvelope envelope) {
         if (envelope == null) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(new ErrorResponse("INVALID_ENVELOPE", "Envelope must not be null", null))
-                    .build();
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_ENVELOPE",
+                    "Envelope must not be null",
+                    null);
         }
         MDC.put(TraceHeaders.MDC_GAME_ID, envelope.gameId().toString());
         MDC.put(TraceHeaders.MDC_PLAYER_ID, envelope.recipientExternalId().toString());
         boolean delivered = sessionManager.deliver(envelope);
         if (!delivered) {
-            return Response.status(Response.Status.NOT_FOUND)
-                    .entity(new ErrorResponse(
-                            "PLAYER_OFFLINE",
-                            "No open WebSocket session for player " + envelope.recipientExternalId(),
-                            envelope.gameId()))
-                    .build();
+            return errorResponse(
+                    Response.Status.NOT_FOUND,
+                    "PLAYER_OFFLINE",
+                    "No open WebSocket session for player " + envelope.recipientExternalId(),
+                    envelope.gameId());
         }
         return Response.noContent().build();
     }
@@ -100,14 +271,26 @@ public class FrontendResource {
             @PathParam("playerExternalId") UUID playerExternalId,
             @QueryParam("supersededByEpoch") Long supersededByEpoch) {
         if (playerExternalId == null || supersededByEpoch == null || supersededByEpoch <= 0L) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(new ErrorResponse(
-                            "INVALID_EPOCH",
-                            "playerExternalId path param and positive supersededByEpoch query param are required",
-                            null))
-                    .build();
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_EPOCH",
+                    "playerExternalId path param and positive supersededByEpoch query param are required",
+                    null);
         }
         sessionManager.supersedeLocalSession(playerExternalId, supersededByEpoch);
         return Response.noContent().build();
+    }
+
+    private static Response proxyResponse(FrontendClusterClient.ProxyHttpResponse response) {
+        return Response.status(response.statusCode())
+                .type(MediaType.APPLICATION_JSON)
+                .entity(response.bodyJson())
+                .build();
+    }
+
+    private static Response errorResponse(Response.Status status, String code, String message, UUID gameId) {
+        return Response.status(status)
+                .entity(new ErrorResponse(code, message, gameId))
+                .build();
     }
 }

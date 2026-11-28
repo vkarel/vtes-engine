@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 
 import { useAppDispatch, useAppSelector } from '../store';
 import { loadKrcgCards } from '../store/cardsSlice';
+import { setViewMode } from '../store/lobbySlice';
 import { connectWs, disconnectWs, subscribeGame } from '../store/wsMiddleware';
 
 const DEFAULT_WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8080/ws';
@@ -15,22 +16,29 @@ export function ConnectionBar() {
   const lastSequence = useAppSelector((state) => state.game.lastSequence);
   const cardsStatus = useAppSelector((state) => state.cards.status);
   const cardsCount = useAppSelector((state) => state.cards.count);
+  const viewMode = useAppSelector((state) => state.lobby.viewMode);
+  const activeLobby = useAppSelector((state) => state.lobby.activeLobby);
+  const lobbyPlayerId = useAppSelector((state) => state.lobby.playerExternalId);
 
   const [wsUrl, setWsUrl] = useState(DEFAULT_WS_URL);
   const [playerExternalId, setPlayerExternalId] = useState('');
   const [gameId, setGameId] = useState('');
   const [asSpectator, setAsSpectator] = useState(false);
 
+  const effectivePlayerId = playerExternalId.trim() || lobbyPlayerId.trim();
+  const effectiveGameId = gameId.trim() || activeLobby?.gameId || '';
+
   const handleConnect = (event: FormEvent) => {
     event.preventDefault();
-    if (!wsUrl.trim() || !playerExternalId.trim()) {
+    if (!wsUrl.trim() || !effectivePlayerId) {
       return;
     }
+    dispatch(setViewMode('table'));
     dispatch(
       connectWs({
         wsUrl: wsUrl.trim(),
-        playerExternalId: playerExternalId.trim(),
-        gameId: gameId.trim() || undefined,
+        playerExternalId: effectivePlayerId,
+        gameId: effectiveGameId || undefined,
         asSpectator,
       }),
     );
@@ -47,6 +55,23 @@ export function ConnectionBar() {
     <header className="connection-bar">
       <div className="brand">VTES Table</div>
 
+      <div className="nav-toggle">
+        <button
+          type="button"
+          className={viewMode === 'lobby' ? '' : 'secondary-btn'}
+          onClick={() => dispatch(setViewMode('lobby'))}
+        >
+          Lobby
+        </button>
+        <button
+          type="button"
+          className={viewMode === 'table' ? '' : 'secondary-btn'}
+          onClick={() => dispatch(setViewMode('table'))}
+        >
+          Table
+        </button>
+      </div>
+
       <form className="connection-form" onSubmit={handleConnect}>
         <input
           type="text"
@@ -57,7 +82,7 @@ export function ConnectionBar() {
         />
         <input
           type="text"
-          value={playerExternalId}
+          value={playerExternalId || lobbyPlayerId}
           onChange={(e) => setPlayerExternalId(e.target.value)}
           placeholder="Player External UUID"
           aria-label="Player External UUID"
@@ -72,7 +97,7 @@ export function ConnectionBar() {
         </button>
         <input
           type="text"
-          value={gameId}
+          value={gameId || activeLobby?.gameId || ''}
           onChange={(e) => setGameId(e.target.value)}
           placeholder="Game UUID"
           aria-label="Game UUID"
@@ -92,9 +117,9 @@ export function ConnectionBar() {
             <button
               type="button"
               className="secondary-btn"
-              disabled={!gameId.trim()}
+              disabled={!effectiveGameId}
               onClick={() =>
-                dispatch(subscribeGame({ gameId: gameId.trim(), asSpectator }))
+                dispatch(subscribeGame({ gameId: effectiveGameId, asSpectator }))
               }
             >
               Resync

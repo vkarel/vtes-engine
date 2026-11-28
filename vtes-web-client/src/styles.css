@@ -44,7 +44,8 @@ body {
   gap: 8px;
 }
 
-input[type='text'] {
+input[type='text'],
+select {
   background: #120d19;
   color: #e8e1f0;
   border: 1px solid #453759;
@@ -238,4 +239,125 @@ button:disabled {
   color: #b7a9c9;
   max-height: 220px;
   overflow-y: auto;
+}
+
+.nav-toggle {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.lobby-shell {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1080px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.lobby-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.lobby-card {
+  background: #1b1623;
+  border: 1px solid #352a45;
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lobby-card h3 {
+  margin: 0;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #d4a84f;
+}
+
+.lobby-header,
+.lobby-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #bfb2d1;
+}
+
+.field-grow {
+  flex: 1;
+  min-width: 220px;
+}
+
+.deck-form {
+  padding-top: 4px;
+  border-top: 1px solid #2d233b;
+}
+
+.seat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.seat-row {
+  background: #140f1c;
+  border: 1px solid #352a45;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.seat-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.seat-meta {
+  font-size: 12px;
+  color: #cabcd9;
+}
+
+.seat-meta a {
+  color: #d4a84f;
+  margin-left: 6px;
+}
+
+.pill-ready {
+  background: #1d4d35;
+  color: #9bf0c0;
+}
+
+.pill-waiting {
+  background: #5b4316;
+  color: #ffd982;
+}
+
+.pill-host {
+  background: #2f2546;
+  color: #d9c6ff;
 }
