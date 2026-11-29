@@ -188,6 +188,8 @@ export function PixiTableCanvas() {
   const argumentPrompt = useAppSelector((state) => state.game.prompts?.argumentPrompt);
   const connectionStatus = useAppSelector((state) => state.game.connectionStatus);
   const cardsById = useAppSelector((state) => state.cards.cardsById);
+  const lockedAngleDeg = useAppSelector((state) => state.settings.lockedAngleDeg);
+  const cardScale = useAppSelector((state) => state.settings.cardScale);
 
   const candidateIds = useMemo(
     () => extractPromptCandidateIds(argumentPrompt),
@@ -329,7 +331,12 @@ export function PixiTableCanvas() {
 
       if (locked) {
         tile.alpha = 0.72;
-        tile.rotation = 0.08;
+        if (lockedAngleDeg !== 0) {
+          tile.pivot.set(cardW / 2, cardH / 2);
+          tile.x = x + cardW / 2;
+          tile.y = y + cardH / 2;
+          tile.rotation = (lockedAngleDeg * Math.PI) / 180;
+        }
       }
 
       const bg = new Graphics();
@@ -769,19 +776,39 @@ export function PixiTableCanvas() {
       };
     }
 
+    const mineScale: SeatScale = {
+      cardW: Math.round(MINE_SCALE.cardW * cardScale),
+      cardH: Math.round(MINE_SCALE.cardH * cardScale),
+      gap: Math.max(4, Math.round(MINE_SCALE.gap * cardScale)),
+      emptyRowH: Math.round(MINE_SCALE.emptyRowH * cardScale),
+      attachPeek: Math.max(10, Math.round(MINE_SCALE.attachPeek * cardScale)),
+      pad: MINE_SCALE.pad,
+    };
+    const oppScale: SeatScale = {
+      cardW: Math.round(OPP_SCALE.cardW * cardScale),
+      cardH: Math.round(OPP_SCALE.cardH * cardScale),
+      gap: Math.max(4, Math.round(OPP_SCALE.gap * cardScale)),
+      emptyRowH: Math.round(OPP_SCALE.emptyRowH * cardScale),
+      attachPeek: Math.max(10, Math.round(OPP_SCALE.attachPeek * cardScale)),
+      pad: OPP_SCALE.pad,
+    };
+    const handCardW = Math.round(HAND_CARD_W * cardScale);
+    const handCardH = Math.round(HAND_CARD_H * cardScale);
+    const handGap = Math.max(4, Math.round(HAND_GAP * cardScale));
+
     const { topRow, middleRow, mine, ousted } = tableProjection.seatRows;
     const oustedStripH = ousted.length > 0 ? 28 : 0;
 
-    const topMetrics = topRow.map((s) => measureSeat(s, OPP_SCALE));
+    const topMetrics = topRow.map((s) => measureSeat(s, oppScale));
     const topTierH = topMetrics.length > 0 ? Math.max(...topMetrics.map((m) => m.totalH)) : 0;
 
-    const middleMetrics = middleRow.map((s) => measureSeat(s, OPP_SCALE));
+    const middleMetrics = middleRow.map((s) => measureSeat(s, oppScale));
     const middleTierH = middleMetrics.length > 0 ? Math.max(...middleMetrics.map((m) => m.totalH)) : 0;
 
-    const mineMetrics = mine ? measureSeat(mine, MINE_SCALE) : null;
+    const mineMetrics = mine ? measureSeat(mine, mineScale) : null;
     const mineTierH = mineMetrics ? mineMetrics.totalH : 0;
 
-    const handDockH = HAND_CARD_H + 42;
+    const handDockH = handCardH + 42;
 
     let totalContentH = OUTER_PAD;
     if (oustedStripH > 0) {
@@ -838,7 +865,7 @@ export function PixiTableCanvas() {
           : Math.floor((innerTableW - COL_GAP * (topRow.length - 1)) / topRow.length);
       topRow.forEach((seat, idx) => {
         const colX = OUTER_PAD + idx * (colW + COL_GAP);
-        drawSeatPanel(seat, topMetrics[idx], OPP_SCALE, colX, cursorY, colW, topTierH);
+        drawSeatPanel(seat, topMetrics[idx], oppScale, colX, cursorY, colW, topTierH);
       });
       cursorY += topTierH + TIER_GAP;
     }
@@ -851,14 +878,14 @@ export function PixiTableCanvas() {
           : Math.floor((innerTableW - COL_GAP * (middleRow.length - 1)) / middleRow.length);
       middleRow.forEach((seat, idx) => {
         const colX = OUTER_PAD + idx * (colW + COL_GAP);
-        drawSeatPanel(seat, middleMetrics[idx], OPP_SCALE, colX, cursorY, colW, middleTierH);
+        drawSeatPanel(seat, middleMetrics[idx], oppScale, colX, cursorY, colW, middleTierH);
       });
       cursorY += middleTierH + TIER_GAP;
     }
 
     // 4. Mine (full width at bottom above hand dock)
     if (mine && mineMetrics) {
-      drawSeatPanel(mine, mineMetrics, MINE_SCALE, OUTER_PAD, cursorY, innerTableW, mineTierH);
+      drawSeatPanel(mine, mineMetrics, mineScale, OUTER_PAD, cursorY, innerTableW, mineTierH);
       cursorY += mineTierH + TIER_GAP;
     }
 
@@ -886,21 +913,21 @@ export function PixiTableCanvas() {
         fontFamily: 'system-ui, sans-serif',
       },
     });
-    handLabel.x = MINE_SCALE.pad;
+    handLabel.x = mineScale.pad;
     handLabel.y = 7;
     dockContainer.addChild(handLabel);
 
-    const availableHandW = Math.max(HAND_CARD_W, innerTableW - MINE_SCALE.pad * 2);
+    const availableHandW = Math.max(handCardW, innerTableW - mineScale.pad * 2);
     const handPositions = computeCardRowPositions(
       tableProjection.viewerHand.length,
-      HAND_CARD_W,
-      HAND_GAP,
+      handCardW,
+      handGap,
       availableHandW,
     );
     tableProjection.viewerHand.forEach((entity, cardIdx) => {
-      const cardX = MINE_SCALE.pad + (handPositions[cardIdx] ?? 0);
+      const cardX = mineScale.pad + (handPositions[cardIdx] ?? 0);
       const krcg = entity.cardId ? cardsById[entity.cardId] : undefined;
-      drawCardTile(dockContainer, entity, cardX, 32, HAND_CARD_W, HAND_CARD_H, krcg);
+      drawCardTile(dockContainer, entity, cardX, 32, handCardW, handCardH, krcg);
     });
 
     app.stage.addChild(dockContainer);
@@ -911,10 +938,12 @@ export function PixiTableCanvas() {
   }, [
     appReady,
     candidateIds,
+    cardScale,
     cardsById,
     connectionStatus,
     dispatch,
     game,
+    lockedAngleDeg,
     selectedEntityId,
     tableProjection,
     textureRevision,

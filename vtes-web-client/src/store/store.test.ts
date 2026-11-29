@@ -12,6 +12,15 @@ import {
 } from './cardsSlice';
 import { applyGameState, selectEntity } from './gameSlice';
 import { createAppStore } from './index';
+import {
+  DEFAULT_CARD_SCALE,
+  DEFAULT_LOCKED_ANGLE_DEG,
+  loadPersistedSettings,
+  resetSettings,
+  setCardScale,
+  setLockedAngleDeg,
+  SETTINGS_STORAGE_KEY,
+} from './settingsSlice';
 import { connectWs, sendGameMessage, type WebSocketLike } from './wsMiddleware';
 import type { GameStateMessage } from '../types/protocol';
 
@@ -428,5 +437,43 @@ describe('gameSlice & wsMiddleware', () => {
     expect(tree[0]?.children).toHaveLength(1);
     expect(tree[0]?.children[0]?.entry.id).toBe('log-2');
     expect(tree[0]?.children[0]?.entry.playerName).toBe('Bob');
+  });
+
+  it('manages user settings with defaults, clamping, reset, and localStorage persistence', () => {
+    const storageMap = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storageMap.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storageMap.set(key, value);
+      },
+      removeItem: (key: string) => {
+        storageMap.delete(key);
+      },
+    });
+
+    const store = createAppStore();
+    expect(store.getState().settings).toEqual({
+      lockedAngleDeg: DEFAULT_LOCKED_ANGLE_DEG,
+      cardScale: DEFAULT_CARD_SCALE,
+    });
+    expect(DEFAULT_LOCKED_ANGLE_DEG).toBe(45);
+
+    store.dispatch(setLockedAngleDeg(120));
+    store.dispatch(setCardScale(1.4));
+    expect(store.getState().settings).toEqual({
+      lockedAngleDeg: 90,
+      cardScale: 1.4,
+    });
+    expect(loadPersistedSettings()).toEqual({
+      lockedAngleDeg: 90,
+      cardScale: 1.4,
+    });
+    expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"lockedAngleDeg":90');
+
+    store.dispatch(resetSettings());
+    expect(store.getState().settings).toEqual({
+      lockedAngleDeg: 45,
+      cardScale: 1,
+    });
   });
 });

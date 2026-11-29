@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { useAppDispatch, useAppSelector } from '../store';
 import { loadKrcgCards, selectCardsError } from '../store/cardsSlice';
 import { setLobbyIdentity, setViewMode } from '../store/lobbySlice';
+import { resetSettings, setCardScale, setLockedAngleDeg } from '../store/settingsSlice';
 import { connectWs, disconnectWs, subscribeGame } from '../store/wsMiddleware';
 import { readPlayerName } from './tableLayout';
 
@@ -23,11 +24,14 @@ export function ConnectionBar() {
   const lobbyPlayerId = useAppSelector((state) => state.lobby.playerExternalId);
   const scenarioGameId = useAppSelector((state) => state.lobby.scenarioGameId);
   const scenarioSeats = useAppSelector((state) => state.lobby.scenarioSeats);
+  const lockedAngleDeg = useAppSelector((state) => state.settings.lockedAngleDeg);
+  const cardScale = useAppSelector((state) => state.settings.cardScale);
 
   const [wsUrl, setWsUrl] = useState(DEFAULT_WS_URL);
   const [playerExternalId, setPlayerExternalId] = useState('');
   const [gameId, setGameId] = useState('');
   const [asSpectator, setAsSpectator] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
   const effectivePlayerId = playerExternalId.trim() || lobbyPlayerId.trim();
   const effectiveGameId = gameId.trim() || activeLobby?.gameId || scenarioGameId || '';
@@ -62,7 +66,10 @@ export function ConnectionBar() {
 
   return (
     <header className="connection-bar">
-      <div className="brand">VTES Table</div>
+      <div className="brand">
+        <img src="/tri-snake.svg" alt="VtES Online.net logo" className="brand-logo" />
+        <span>VtES Online.net</span>
+      </div>
 
       <div className="nav-toggle">
         <button
@@ -173,7 +180,48 @@ export function ConnectionBar() {
             KRCG: {cardsStatus === 'loaded' ? `${cardsCount} cards` : cardsStatus}
           </span>
         )}
+        <button
+          type="button"
+          className={showSettings ? '' : 'secondary-btn'}
+          onClick={() => setShowSettings((prev) => !prev)}
+        >
+          Settings
+        </button>
       </div>
+
+      {showSettings && (
+        <div className="settings-strip" aria-label="User configuration">
+          <label className="settings-control">
+            <span>Locked Angle: {lockedAngleDeg}°</span>
+            <input
+              type="range"
+              min={0}
+              max={90}
+              step={5}
+              value={lockedAngleDeg}
+              onChange={(e) => dispatch(setLockedAngleDeg(Number(e.target.value)))}
+            />
+          </label>
+          <label className="settings-control">
+            <span>Card Size: {Math.round(cardScale * 100)}%</span>
+            <input
+              type="range"
+              min={60}
+              max={180}
+              step={10}
+              value={Math.round(cardScale * 100)}
+              onChange={(e) => dispatch(setCardScale(Number(e.target.value) / 100))}
+            />
+          </label>
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={() => dispatch(resetSettings())}
+          >
+            Reset
+          </button>
+        </div>
+      )}
 
       {scenarioGameId && scenarioSeats.length > 0 && (
         <div className="scenario-switcher">
