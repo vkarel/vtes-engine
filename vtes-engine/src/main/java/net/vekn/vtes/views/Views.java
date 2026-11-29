@@ -30,7 +30,8 @@ public final class Views {
             Map.entry(EntityType.COMBAT_EFFECT, CombatEffectView::new),
             Map.entry(EntityType.CARD, CardView::new),
             Map.entry(EntityType.PERMANENT, PermanentView::new),
-            Map.entry(EntityType.GAME_ACTION, GameActionView::new));
+            Map.entry(EntityType.GAME_ACTION, GameActionView::new),
+            Map.entry(EntityType.ACTION_LOG, ActionLogView::new));
 
     /**
      * Resolves the entity by its identifier in the game and returns its corresponding view.

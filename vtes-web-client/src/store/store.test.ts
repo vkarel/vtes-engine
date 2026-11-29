@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { buildActionLogTree } from '../components/ActionLogTree';
 import {
   CRYPT_CARD_BACK_URL,
   DEFAULT_KRCG_DATA_URL,
@@ -339,5 +340,93 @@ describe('gameSlice & wsMiddleware', () => {
       gameId,
     });
     expect(store.getState().game.lastError?.code).toBe('INVALID_MESSAGE');
+  });
+
+  it('upserts actionLog entries across ALL and DIRTY updates and builds nested trees', () => {
+    const store = createAppStore();
+    const gameId = '00000000-0000-0000-0000-000000000001';
+    const aliceId = '00000000-0000-0000-0000-000000000010';
+    const bobId = '00000000-0000-0000-0000-000000000020';
+
+    store.dispatch(
+      applyGameState({
+        type: 'GAME_STATE',
+        gameId,
+        playerId: aliceId,
+        sequence: 0,
+        state: {
+          mode: 'ALL',
+          actionLog: [
+            {
+              id: 'log-1',
+              parentId: null,
+              sequence: 1,
+              round: 1,
+              phase: 'MASTER',
+              actionType: 'MASTER',
+              gameActionId: '100845',
+              label: 'Golconda: Inner Peace',
+              cardId: '100845',
+              playerId: aliceId,
+              playerName: 'Alice',
+              cancelled: false,
+            },
+          ],
+        },
+      }),
+    );
+
+    store.dispatch(
+      applyGameState({
+        type: 'GAME_STATE',
+        gameId,
+        playerId: aliceId,
+        sequence: 1,
+        state: {
+          mode: 'DIRTY',
+          actionLog: [
+            {
+              id: 'log-1',
+              parentId: null,
+              sequence: 1,
+              round: 1,
+              phase: 'MASTER',
+              actionType: 'MASTER',
+              gameActionId: '100845',
+              label: 'Golconda: Inner Peace',
+              cardId: '100845',
+              playerId: aliceId,
+              playerName: 'Alice',
+              cancelled: true,
+            },
+            {
+              id: 'log-2',
+              parentId: 'log-1',
+              sequence: 2,
+              round: 1,
+              phase: 'MASTER',
+              actionType: 'MASTER',
+              gameActionId: '101894',
+              label: 'Sudden Reversal',
+              cardId: '101894',
+              playerId: bobId,
+              playerName: 'Bob',
+              cancelled: false,
+            },
+          ],
+        },
+      }),
+    );
+
+    const entries = store.getState().game.actionLog;
+    expect(entries).toHaveLength(2);
+    expect(entries[0]?.cancelled).toBe(true);
+
+    const tree = buildActionLogTree(entries);
+    expect(tree).toHaveLength(1);
+    expect(tree[0]?.entry.id).toBe('log-1');
+    expect(tree[0]?.children).toHaveLength(1);
+    expect(tree[0]?.children[0]?.entry.id).toBe('log-2');
+    expect(tree[0]?.children[0]?.entry.playerName).toBe('Bob');
   });
 });

@@ -1,8 +1,11 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 import type {
+  ClientAction,
+  ClientActionLogEntry,
   ClientEntity,
   ClientGame,
+  ClientGameAction,
   ClientPlayer,
   ClientPrompts,
   ErrorFrame,
@@ -25,11 +28,12 @@ export interface GameUiState {
   playerOrder: string[];
   playersById: Record<string, ClientPlayer>;
   entitiesById: Record<string, ClientEntity>;
-  gameAction: Record<string, unknown> | null;
-  action: Record<string, unknown> | null;
+  gameAction: ClientGameAction | null;
+  action: ClientAction | null;
   referendum: Record<string, unknown> | null;
   combat: Record<string, unknown> | null;
   prompts: ClientPrompts | null;
+  actionLog: ClientActionLogEntry[];
   selectedEntityId: string | null;
   lastError: ErrorFrame | null;
   eventLog: string[];
@@ -54,6 +58,7 @@ const initialState: GameUiState = {
   referendum: null,
   combat: null,
   prompts: null,
+  actionLog: [],
   selectedEntityId: null,
   lastError: null,
   eventLog: [],
@@ -148,6 +153,7 @@ const gameSlice = createSlice({
         state.referendum = update.referendum ?? null;
         state.combat = update.combat ?? null;
         state.prompts = update.prompts ?? null;
+        state.actionLog = [...(update.actionLog ?? [])].sort((a, b) => a.sequence - b.sequence);
 
         appendLog(state, `Applied FULL snapshot seq=${msg.sequence} (${Object.keys(entitiesById).length} entities)`);
         return;
@@ -208,6 +214,16 @@ const gameSlice = createSlice({
       }
       if (update.prompts !== undefined) {
         state.prompts = update.prompts;
+      }
+      if (update.actionLog && update.actionLog.length > 0) {
+        const byId = new Map<string, ClientActionLogEntry>();
+        for (const existing of state.actionLog) {
+          byId.set(existing.id, existing);
+        }
+        for (const incoming of update.actionLog) {
+          byId.set(incoming.id, incoming);
+        }
+        state.actionLog = Array.from(byId.values()).sort((a, b) => a.sequence - b.sequence);
       }
 
       appendLog(

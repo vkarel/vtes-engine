@@ -361,6 +361,128 @@ button:disabled {
   overflow-y: auto;
 }
 
+.current-action-card {
+  background: #140f1c;
+  border: 1px solid #3f3254;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.current-action-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.current-action-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.current-action-args ul {
+  margin: 3px 0 0 0;
+  padding-left: 16px;
+}
+
+.action-log-tree,
+.action-log-children {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.action-log-tree {
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.action-log-children {
+  margin-left: 14px;
+  padding-left: 8px;
+  border-left: 1px solid #3f3254;
+  margin-top: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.action-log-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  line-height: 1.35;
+}
+
+.action-log-cancelled {
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+
+.action-log-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #2f2540;
+  color: #d8c8ec;
+}
+
+.badge-master {
+  background: #4f351f;
+  color: #f4c87a;
+}
+
+.badge-action {
+  background: #1f3b4d;
+  color: #8fd3ff;
+}
+
+.badge-modifier {
+  background: #27442d;
+  color: #9be0a5;
+}
+
+.badge-reaction {
+  background: #3d2852;
+  color: #d6a8ff;
+}
+
+.badge-event {
+  background: #52232c;
+  color: #ff9aa8;
+}
+
+.action-log-phase {
+  font-size: 10px;
+  color: #9e90b3;
+}
+
+.action-log-actor {
+  font-weight: 600;
+  color: #e8e1f0;
+}
+
+.action-log-label {
+  color: #f0c878;
+}
+
+.action-log-detail,
+.action-log-cancelled-tag {
+  font-size: 11px;
+  color: #bfb2d1;
+}
+
 .nav-toggle {
   display: inline-flex;
   gap: 6px;

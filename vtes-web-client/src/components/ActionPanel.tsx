@@ -4,7 +4,15 @@ import { useAppDispatch, useAppSelector } from '../store';
 import { resolveEntityCardImageUrl, selectCardById } from '../store/cardsSlice';
 import { clearError } from '../store/gameSlice';
 import { sendGameMessage } from '../store/wsMiddleware';
-import type { ClientChooseAction, ClientEntity, KrcgCard } from '../types/protocol';
+import type {
+  ClientAction,
+  ClientChooseAction,
+  ClientEntity,
+  ClientGameAction,
+  ClientPlayer,
+  KrcgCard,
+} from '../types/protocol';
+import { ActionLogTree } from './ActionLogTree';
 import { ArgumentPromptForm } from './ArgumentPromptForm';
 import { isEntityLocked, readEntityAttr } from './tableLayout';
 
@@ -14,12 +22,97 @@ const STANDARD_ACTION_LABELS: Record<string, string> = {
   standard_influence_to: 'Influence (+Blood)',
   standard_influence_from: 'Influence (-Blood)',
   standard_influence_out: 'Influence Out',
+  standard_influence_draw_crypt: 'Draw Crypt Card',
   standard_discard_card: 'Discard Card',
   standard_unlock_edge: 'Unlock (The Edge)',
   standard_leave_torpor: 'Leave Torpor',
   standard_rescue_from_torpor: 'Rescue from Torpor',
   standard_pass_cancel_priority: 'Pass Cancel Priority',
 };
+
+function resolvePlayerName(
+  playerId: string | null | undefined,
+  playersById: Record<string, ClientPlayer>,
+): string | null {
+  if (!playerId) {
+    return null;
+  }
+  const player = playersById[playerId];
+  return player?.attributes?.name ?? playerId.slice(0, 8);
+}
+
+function resolveEntityName(
+  entityId: string | null | undefined,
+  entitiesById: Record<string, ClientEntity>,
+  cardsById: Record<string, KrcgCard>,
+): string | null {
+  if (!entityId) {
+    return null;
+  }
+  const entity = entitiesById[entityId];
+  if (!entity) {
+    return null;
+  }
+  if (entity.cardId && cardsById[entity.cardId]) {
+    return cardsById[entity.cardId].name;
+  }
+  return entity.cardId ?? entity.type;
+}
+
+function resolveReferenceLabel(
+  rawValue: string,
+  playersById: Record<string, ClientPlayer>,
+  entitiesById: Record<string, ClientEntity>,
+  cardsById: Record<string, KrcgCard>,
+): string {
+  const playerName = playersById[rawValue]?.attributes?.name;
+  if (playerName) {
+    return playerName;
+  }
+  const entityName = resolveEntityName(rawValue, entitiesById, cardsById);
+  if (entityName) {
+    return entityName;
+  }
+  return rawValue;
+}
+
+function formatActionTitle(
+  action: ClientAction,
+  cardsById: Record<string, KrcgCard>,
+): string {
+  if (action.cardId && cardsById[action.cardId]) {
+    return cardsById[action.cardId].name;
+  }
+  const defId = action.actionDefinitionId;
+  if (STANDARD_ACTION_LABELS[defId]) {
+    return STANDARD_ACTION_LABELS[defId];
+  }
+  const colonIdx = defId.indexOf(':');
+  if (colonIdx > 0 && cardsById[defId.slice(0, colonIdx)]) {
+    return `${cardsById[defId.slice(0, colonIdx)].name} (${defId.slice(colonIdx + 1)})`;
+  }
+  if (cardsById[defId]) {
+    return cardsById[defId].name;
+  }
+  return defId;
+}
+
+function formatGameActionTitle(
+  gameAction: ClientGameAction,
+  entitiesById: Record<string, ClientEntity>,
+  cardsById: Record<string, KrcgCard>,
+): string {
+  return formatActionChoiceLabel(
+    {
+      actionId: gameAction.gameActionId,
+      subjectId: gameAction.subjectId,
+      providerId: gameAction.providerId,
+    },
+    undefined,
+    entitiesById,
+    cardsById,
+  );
+}
 
 function formatEndPhaseLabel(phase: string | undefined): string {
   switch (phase) {
@@ -140,6 +233,9 @@ export function ActionPanel() {
   const playersById = useAppSelector((state) => state.game.playersById);
   const entitiesById = useAppSelector((state) => state.game.entitiesById);
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
+  const currentAction = useAppSelector((state) => state.game.action);
+  const currentGameAction = useAppSelector((state) => state.game.gameAction);
+  const actionLog = useAppSelector((state) => state.game.actionLog);
   const prompts = useAppSelector((state) => state.game.prompts);
   const lastError = useAppSelector((state) => state.game.lastError);
   const eventLog = useAppSelector((state) => state.game.eventLog);
@@ -178,6 +274,38 @@ export function ActionPanel() {
 
   const krcgMetaLine = krcgCard ? buildKrcgMetaLine(krcgCard) : '';
   const entityStats = selectedEntity ? buildEntityStats(selectedEntity) : [];
+
+  const actingPlayerName = currentAction
+    ? resolvePlayerName(currentAction.actingPlayerId, playersById)
+    : null;
+  const actingMinionName = currentAction
+    ? resolveEntityName(currentAction.actingMinionId, entitiesById, cardsById)
+    : null;
+  const targetPlayerName = currentAction
+    ? resolvePlayerName(currentAction.targetPlayerId, playersById)
+    : null;
+  const targetMinionName = currentAction
+    ? resolveEntityName(currentAction.targetMinionId, entitiesById, cardsById)
+    : null;
+  const targetCardName = currentAction
+    ? resolveEntityName(currentAction.targetCardId, entitiesById, cardsById)
+    : null;
+  const blockerEntity = currentAction?.blockingMinionId
+    ? entitiesById[currentAction.blockingMinionId]
+    : undefined;
+  const blockingMinionName = currentAction
+    ? resolveEntityName(currentAction.blockingMinionId, entitiesById, cardsById)
+    : null;
+  const blockingPlayerName = currentAction
+    ? resolvePlayerName(
+        blockerEntity?.controllerId ?? currentAction.currentBlockingPlayerId,
+        playersById,
+      )
+    : null;
+  const actionArgs = currentAction?.arguments ? Object.entries(currentAction.arguments) : [];
+  const gameActionArgs = currentGameAction?.arguments
+    ? Object.entries(currentGameAction.arguments)
+    : [];
 
   return (
     <aside className="action-panel">
@@ -415,6 +543,97 @@ export function ActionPanel() {
             </button>
           </div>
         )}
+      </section>
+
+      {currentAction && (
+        <section className="panel-section">
+          <h3>Current Action</h3>
+          <div className="current-action-card">
+            <div className="current-action-header">
+              <strong>{formatActionTitle(currentAction, cardsById)}</strong>
+              <span className="entity-stat-pill">{currentAction.state}</span>
+            </div>
+            <div className="current-action-grid">
+              <div>
+                <span className="muted">Actor:</span>{' '}
+                {actingPlayerName}
+                {actingMinionName ? ` — ${actingMinionName}` : ''}
+              </div>
+              {currentAction.actionKind === 'BLEED' && (
+                <div>
+                  <span className="muted">Bleed:</span> {currentAction.bleedAmount}
+                  {targetPlayerName ? ` → ${targetPlayerName}` : ''}
+                </div>
+              )}
+              {currentAction.actionKind !== 'BLEED' &&
+                (targetPlayerName || targetMinionName || targetCardName) && (
+                  <div>
+                    <span className="muted">Target:</span>{' '}
+                    {[targetPlayerName, targetMinionName, targetCardName]
+                      .filter(Boolean)
+                      .join(' / ')}
+                  </div>
+                )}
+              <div>
+                <span className="muted">Stealth:</span> {currentAction.stealth}
+              </div>
+              <div>
+                <span className="muted">Blocking:</span>{' '}
+                {blockingMinionName
+                  ? `${blockingMinionName}${blockingPlayerName ? ` (${blockingPlayerName})` : ''} · Intercept ${currentAction.intercept}`
+                  : blockingPlayerName
+                    ? `Awaiting ${blockingPlayerName} · Intercept ${currentAction.intercept}`
+                    : `None · Intercept ${currentAction.intercept}`}
+              </div>
+              {currentAction.effectLevel && (
+                <div>
+                  <span className="muted">Level:</span> {currentAction.effectLevel}
+                </div>
+              )}
+              {actionArgs.length > 0 && (
+                <div className="current-action-args">
+                  <span className="muted">Arguments:</span>
+                  <ul>
+                    {actionArgs.map(([key, val]) => (
+                      <li key={key}>
+                        <code>{key}</code>:{' '}
+                        {resolveReferenceLabel(val, playersById, entitiesById, cardsById)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {!currentAction && currentGameAction && gameActionArgs.length > 0 && (
+        <section className="panel-section">
+          <h3>Pending Game Action</h3>
+          <div className="current-action-card">
+            <div className="current-action-header">
+              <strong>{formatGameActionTitle(currentGameAction, entitiesById, cardsById)}</strong>
+              <span className="entity-stat-pill">{currentGameAction.state}</span>
+            </div>
+            <div className="current-action-args">
+              <span className="muted">Arguments:</span>
+              <ul>
+                {gameActionArgs.map(([key, val]) => (
+                  <li key={key}>
+                    <code>{key}</code>:{' '}
+                    {resolveReferenceLabel(val, playersById, entitiesById, cardsById)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="panel-section">
+        <h3>Game Action Log</h3>
+        <ActionLogTree entries={actionLog} />
       </section>
 
       <section className="panel-section log-section">

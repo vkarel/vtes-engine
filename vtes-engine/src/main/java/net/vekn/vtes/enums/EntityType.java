@@ -68,5 +68,10 @@ public enum EntityType {
     /**
      * Execution trace context entity used for formatted diagnostics.
      */
-    CONTEXT
+    CONTEXT,
+
+    /**
+     * Persisted hierarchical game action log entry for client tree-view rendering.
+     */
+    ACTION_LOG
 }

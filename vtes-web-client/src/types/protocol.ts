@@ -182,17 +182,106 @@ export interface ClientPrompts {
   combatPrompt?: ClientCombatPrompt | null;
 }
 
+export type GameActionType =
+  | 'MASTER'
+  | 'ACTION'
+  | 'MODIFIER'
+  | 'REACTION'
+  | 'COMBAT'
+  | 'REFERENDUM'
+  | 'EVENT'
+  | 'USE';
+
+export interface ClientGameAction {
+  id: string;
+  gameActionId: string;
+  actionType: GameActionType;
+  state: string;
+  controllerId: string;
+  subjectId?: string | null;
+  providerId?: string | null;
+  parentId?: string | null;
+  currentArgumentName?: string | null;
+  remainingArgumentNames?: string[] | null;
+  arguments?: Record<string, string> | null;
+}
+
+export interface ClientActionEffect {
+  id: string;
+  actionEffectDefinitionId: string;
+  effectKind: GameActionType;
+  cardId?: string | null;
+  sourceCardId?: string | null;
+  subjectId?: string | null;
+  effectPlayerId?: string | null;
+  effectLevel?: string | null;
+  blockAttempt: number;
+  index: number;
+  limitedBleed: boolean;
+  arguments?: Record<string, string> | null;
+}
+
+export interface ClientAction {
+  id: string;
+  actionDefinitionId: string;
+  actionKind: string;
+  state: string;
+  outcome?: string | null;
+  actingMinionId: string;
+  actingPlayerId: string;
+  cardId?: string | null;
+  sourceCardId?: string | null;
+  effectLevel?: string | null;
+  directed: boolean;
+  targetPlayerId?: string | null;
+  targetMinionId?: string | null;
+  targetCardId?: string | null;
+  blockingMinionId?: string | null;
+  currentBlockingPlayerId?: string | null;
+  blockAttempt: number;
+  blockingOrder: string[];
+  declinedBlockPlayerIds: string[];
+  attemptedBlockerIds: string[];
+  impulsePlayerId?: string | null;
+  consecutivePasses: number;
+  stealth: number;
+  intercept: number;
+  bleedAmount: number;
+  huntAmount: number;
+  arguments?: Record<string, string> | null;
+  effects: ClientActionEffect[];
+}
+
+export interface ClientActionLogEntry {
+  id: string;
+  parentId?: string | null;
+  sequence: number;
+  round: number;
+  phase: string;
+  actionType: GameActionType;
+  gameActionId: string;
+  label: string;
+  cardId?: string | null;
+  playerId: string;
+  playerName: string;
+  minionId?: string | null;
+  minionName?: string | null;
+  detail?: string | null;
+  cancelled: boolean;
+}
+
 export interface ClientGameUpdate {
   mode: ClientSerializationMode;
   game?: ClientGame | null;
   players?: ClientPlayer[] | null;
   entities?: ClientEntity[] | null;
   removedEntityIds?: string[] | null;
-  gameAction?: Record<string, unknown> | null;
-  action?: Record<string, unknown> | null;
+  gameAction?: ClientGameAction | null;
+  action?: ClientAction | null;
   referendum?: Record<string, unknown> | null;
   combat?: Record<string, unknown> | null;
   prompts?: ClientPrompts | null;
+  actionLog?: ClientActionLogEntry[] | null;
 }
 
 export interface GameStateMessage {

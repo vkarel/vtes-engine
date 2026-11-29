@@ -35,6 +35,7 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.EngineSerializationException;
 import net.vekn.vtes.model.GameActionMap;
 import net.vekn.vtes.views.ActionEffectView;
+import net.vekn.vtes.views.ActionLogView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -248,7 +249,8 @@ public final class ClientStateSerializer {
                     clientAction,
                     clientReferendum,
                     clientCombat,
-                    prompts);
+                    prompts,
+                    projectAllActionLogs(viewsById));
         }
 
         return projectDirty(
@@ -437,7 +439,8 @@ public final class ClientStateSerializer {
                 clientAction,
                 clientReferendum,
                 clientCombat,
-                prompts);
+                prompts,
+                projectDirtyActionLogs(game, viewsById));
     }
 
     private static boolean isViewOrAttachedDirty(Game game, Map<UUID, View> viewsById, UUID viewId) {
@@ -729,6 +732,46 @@ public final class ClientStateSerializer {
                 plainAttrs,
                 evaluatedAttrs,
                 usableActions);
+    }
+
+    private static List<ClientActionLogEntry> projectAllActionLogs(Map<UUID, View> viewsById) {
+        List<ClientActionLogEntry> entries = viewsById.values().stream()
+                .filter(ActionLogView.class::isInstance)
+                .map(ActionLogView.class::cast)
+                .sorted(Comparator.comparingInt(ActionLogView::sequence))
+                .map(ClientStateSerializer::projectActionLog)
+                .toList();
+        return entries.isEmpty() ? null : entries;
+    }
+
+    private static List<ClientActionLogEntry> projectDirtyActionLogs(Game game, Map<UUID, View> viewsById) {
+        List<ClientActionLogEntry> entries = game.dirtyEntities().stream()
+                .map(viewsById::get)
+                .filter(ActionLogView.class::isInstance)
+                .map(ActionLogView.class::cast)
+                .sorted(Comparator.comparingInt(ActionLogView::sequence))
+                .map(ClientStateSerializer::projectActionLog)
+                .toList();
+        return entries.isEmpty() ? null : entries;
+    }
+
+    private static ClientActionLogEntry projectActionLog(ActionLogView log) {
+        return new ClientActionLogEntry(
+                log.id(),
+                log.parentId().orElse(null),
+                log.sequence(),
+                log.round(),
+                log.phase(),
+                log.actionType(),
+                log.gameActionId(),
+                log.label(),
+                log.optionalCardId().orElse(null),
+                log.playerId(),
+                log.playerName(),
+                log.minionId().orElse(null),
+                log.minionName().orElse(null),
+                log.detail().orElse(null),
+                log.isCancelled());
     }
 
     private static ClientGameAction projectGameAction(GameActionView ga) {
@@ -1315,7 +1358,8 @@ public final class ClientStateSerializer {
                 || type == EntityType.REFERENDUM
                 || type == EntityType.COMBAT
                 || type == EntityType.COMBAT_EFFECT
-                || type == EntityType.CONTEXT;
+                || type == EntityType.CONTEXT
+                || type == EntityType.ACTION_LOG;
     }
 
     private static boolean isActionRelatedType(EntityType type) {

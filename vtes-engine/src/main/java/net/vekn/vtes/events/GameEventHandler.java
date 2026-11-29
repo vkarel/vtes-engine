@@ -371,6 +371,17 @@ public class GameEventHandler {
             actionView.provider().ifPresent(card -> movePlayedCardToAshHeap(game, card));
             actionView.subject().ifPresent(card -> movePlayedCardToAshHeap(game, card));
         }
+        actionView.optionalId(Attributes.ACTION_LOG_ID)
+                .flatMap(logId -> game.views()
+                        .filter(v -> logId.equals(v.id()))
+                        .findFirst())
+                .ifPresent(logView -> {
+                    if (actionView.state() == GameActionState.CANCELLED) {
+                        logView.set(Attributes.CANCELLED, true);
+                    }
+                    actionView.optionalString(Attributes.EFFECT_LEVEL)
+                            .ifPresent(level -> logView.set(Attributes.LOG_DETAIL, level));
+                });
         boolean stackEmpty = game.removeGameAction(actionView);
         if (stackEmpty) {
             enqueueDrawsAfterStackDrain(game, controllerId, controllerView);

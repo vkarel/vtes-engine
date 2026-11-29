@@ -297,4 +297,22 @@ public interface Attributes {
     String COMBAT_DURATION = "combatDuration";
     /** Attribute key for remaining activations on a limited-use combat effect ({@code -1} when unlimited). */
     String USES_REMAINING = "usesRemaining";
+
+    // Action log attributes
+    /** Attribute key for the monotonic action log sequence counter on the root game entity. */
+    String ACTION_LOG_SEQUENCE = "actionLogSequence";
+    /** Attribute key for the {@code ACTION_LOG} entity UUID of the currently ongoing minion action. */
+    String CURRENT_ACTION_LOG_ID = "currentActionLogId";
+    /** Attribute key linking a {@code GAME_ACTION} entity to its corresponding {@code ACTION_LOG} entry UUID. */
+    String ACTION_LOG_ID = "actionLogId";
+    /** Attribute key for the {@link net.vekn.vtes.enums.GameActionType} of an {@code ACTION_LOG} entry. */
+    String ACTION_TYPE = "actionType";
+    /** Attribute key for the acting or subject minion display name on an {@code ACTION_LOG} entry. */
+    String MINION_NAME = "minionName";
+    /** Attribute key for the human-readable card or action label on an {@code ACTION_LOG} entry. */
+    String LOG_LABEL = "logLabel";
+    /** Attribute key for optional secondary detail (such as {@code inferior}/{@code superior}) on an {@code ACTION_LOG} entry. */
+    String LOG_DETAIL = "logDetail";
+    /** Attribute key indicating whether the logged game action was cancelled in a cancel window. */
+    String CANCELLED = "cancelled";
 }

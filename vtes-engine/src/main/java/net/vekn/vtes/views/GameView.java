@@ -15,7 +15,11 @@ import java.util.UUID;
 
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
@@ -465,7 +469,93 @@ public class GameView extends View {
 
         GameActionView actionView = game().getView(actionEntityId, GameActionView.class);
         actionView.initGameAction();
+        recordActionLog(actionView);
         return actionView;
+    }
+
+    private void recordActionLog(GameActionView actionView) {
+        GameActionDefinition def = actionView.definition();
+        String defId = def.id();
+        if (def.drawRole() != DrawActionRole.NONE
+                || StandardGameActions.PASS_CANCEL_PRIORITY.equals(defId)
+                || StandardGameActions.END_PHASE.equals(defId)) {
+            return;
+        }
+
+        UUID parentLogId = actionView.optionalId(Attributes.PARENT)
+                .flatMap(parentId -> game().views()
+                        .filter(v -> parentId.equals(v.id()))
+                        .findFirst())
+                .flatMap(parent -> parent.optionalId(Attributes.ACTION_LOG_ID))
+                .orElse(null);
+
+        if (parentLogId == null
+                && (def.type() == GameActionType.MODIFIER || def.type() == GameActionType.REACTION)) {
+            parentLogId = optionalId(Attributes.CURRENT_ACTION_LOG_ID).orElse(null);
+        }
+
+        UUID playerId = actionView.controllerId();
+        String playerName = player(playerId).optionalString(Attributes.PLAYER_NAME).orElse("Player");
+
+        View subjectView = actionView.subject().orElse(null);
+        View providerView = actionView.provider().orElse(null);
+
+        UUID minionId = null;
+        String minionName = null;
+        if (subjectView != null
+                && (subjectView instanceof MinionView || CardRequirements.isMinion().test(game(), subjectView))) {
+            minionId = subjectView.id();
+            minionName = subjectView.optionalCard().map(Card::name).orElse(null);
+        }
+
+        String cardId = null;
+        String cardName = null;
+        if (providerView != null && providerView.optionalCard().isPresent()) {
+            Card card = providerView.optionalCard().get();
+            cardId = card.id();
+            cardName = card.name();
+        } else if (subjectView != null && subjectView.optionalCard().isPresent() && minionId == null) {
+            Card card = subjectView.optionalCard().get();
+            cardId = card.id();
+            cardName = card.name();
+        }
+        String label = cardName != null ? cardName : def.name();
+
+        int seq = optionalInteger(Attributes.ACTION_LOG_SEQUENCE, 0) + 1;
+        set(Attributes.ACTION_LOG_SEQUENCE, seq);
+
+        UUID logId = UUID.randomUUID();
+        Entity.Builder logBuilder = Entity.builder()
+                .id(logId)
+                .type(EntityType.ACTION_LOG)
+                .attribute(Attributes.OWNER, id())
+                .attribute(Attributes.CONTROLLER, playerId)
+                .attribute(Attributes.INDEX, seq)
+                .attribute(Attributes.ROUND, optionalInteger(Attributes.ROUND, 1))
+                .attribute(Attributes.PHASE, phase())
+                .attribute(Attributes.ACTION_TYPE, def.type())
+                .attribute(Attributes.GAME_ACTION_ID, defId)
+                .attribute(Attributes.LOG_LABEL, label)
+                .attribute(Attributes.PLAYER_NAME, playerName);
+
+        if (parentLogId != null) {
+            logBuilder.attribute(Attributes.PARENT, parentLogId);
+        }
+        if (cardId != null) {
+            logBuilder.attribute(Attributes.CARD_ID, cardId);
+        }
+        if (minionId != null) {
+            logBuilder.attribute(Attributes.ACTING_MINION, minionId);
+        }
+        if (minionName != null) {
+            logBuilder.attribute(Attributes.MINION_NAME, minionName);
+        }
+
+        game().registerEntity(logBuilder.build());
+        actionView.set(Attributes.ACTION_LOG_ID, logId);
+        if (def.type() == GameActionType.ACTION) {
+            set(Attributes.CURRENT_ACTION_LOG_ID, logId);
+        }
     }
 
     /**
@@ -519,6 +609,10 @@ public class GameView extends View {
     public void clearCurrentAction() {
         optionalId(Attributes.CURRENT_ACTION).ifPresent(actionId -> {
             getEntity().set(Attributes.CURRENT_ACTION, null);
+            markDirty();
+        });
+        optionalId(Attributes.CURRENT_ACTION_LOG_ID).ifPresent(logId -> {
+            getEntity().set(Attributes.CURRENT_ACTION_LOG_ID, null);
             markDirty();
         });
     }
