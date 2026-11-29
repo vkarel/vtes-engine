@@ -180,7 +180,8 @@ public class InMemoryRegistryStore implements RegistryStore {
                     request.frontendInstanceId(),
                     request.frontendBaseUrl(),
                     request.connectionEpoch(),
-                    expiresAt);
+                    expiresAt,
+                    request.deliveryKey());
         });
         return new PlayerRegistrationResponse(authoritative, supersededRef.get());
     }

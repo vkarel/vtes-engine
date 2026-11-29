@@ -14,6 +14,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param frontendBaseUrl    reachable internal HTTP base URL of the frontend instance, must not be null or blank
  * @param connectionEpoch    monotonic connection generation counter ({@code >= 1})
  * @param expiresAtEpochMs   expiration epoch timestamp in UTC milliseconds ({@code >= 0})
+ * @param deliveryKey        per-session secret key authorizing internal delivery/session calls, must not be null or blank
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PlayerRoute(
@@ -21,10 +22,11 @@ public record PlayerRoute(
         String frontendInstanceId,
         String frontendBaseUrl,
         long connectionEpoch,
-        long expiresAtEpochMs) {
+        long expiresAtEpochMs,
+        String deliveryKey) {
 
     /**
-     * Validates route identity, epoch, and expiration timestamp.
+     * Validates route identity, epoch, expiration timestamp, and delivery key.
      */
     public PlayerRoute {
         Objects.requireNonNull(playerExternalId, "playerExternalId is null");
@@ -41,6 +43,10 @@ public record PlayerRoute(
         }
         if (expiresAtEpochMs < 0L) {
             throw new IllegalArgumentException("expiresAtEpochMs must be >= 0, got: " + expiresAtEpochMs);
+        }
+        Objects.requireNonNull(deliveryKey, "deliveryKey is null");
+        if (deliveryKey.isBlank()) {
+            throw new IllegalArgumentException("deliveryKey is blank");
         }
     }
 }

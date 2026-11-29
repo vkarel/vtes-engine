@@ -9,6 +9,7 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
@@ -229,14 +230,18 @@ public class FrontendResource {
 
     /**
      * Pushes a serialized {@code OutboundGameMessage} payload onto the active local WebSocket for
-     * the recipient player or spectator.
+     * the recipient player or spectator, authorized by the per-session {@value TraceHeaders#X_DELIVERY_KEY}.
      *
-     * @param envelope outbound delivery envelope from {@code vtes-backend}
-     * @return {@code 204 No Content} if delivered, {@code 404 Not Found} if offline, or {@code 400 Bad Request}
+     * @param deliveryKey per-session delivery key header
+     * @param envelope    outbound delivery envelope from {@code vtes-backend}
+     * @return {@code 204 No Content} if delivered, {@code 401 Unauthorized} if key is missing/invalid,
+     *         {@code 404 Not Found} if offline, or {@code 400 Bad Request}
      */
     @POST
     @Path("/deliver")
-    public Response deliver(OutboundMessageEnvelope envelope) {
+    public Response deliver(
+            @HeaderParam(TraceHeaders.X_DELIVERY_KEY) String deliveryKey,
+            OutboundMessageEnvelope envelope) {
         if (envelope == null) {
             return errorResponse(
                     Response.Status.BAD_REQUEST,
@@ -246,30 +251,38 @@ public class FrontendResource {
         }
         MDC.put(TraceHeaders.MDC_GAME_ID, envelope.gameId().toString());
         MDC.put(TraceHeaders.MDC_PLAYER_ID, envelope.recipientExternalId().toString());
-        boolean delivered = sessionManager.deliver(envelope);
-        if (!delivered) {
-            return errorResponse(
+        return switch (sessionManager.deliver(envelope, deliveryKey)) {
+            case UNAUTHORIZED -> errorResponse(
+                    Response.Status.UNAUTHORIZED,
+                    "UNAUTHORIZED",
+                    "Invalid or missing delivery key",
+                    envelope.gameId());
+            case OFFLINE -> errorResponse(
                     Response.Status.NOT_FOUND,
                     "PLAYER_OFFLINE",
                     "No open WebSocket session for player " + envelope.recipientExternalId(),
                     envelope.gameId());
-        }
-        return Response.noContent().build();
+            case DELIVERED -> Response.noContent().build();
+        };
     }
 
     /**
      * Closes an older local WebSocket session when {@code playerExternalId} has reconnected on
-     * another frontend instance with a newer {@code supersededByEpoch}.
+     * another frontend instance with a newer {@code supersededByEpoch}, authorized by the old
+     * session's {@value TraceHeaders#X_DELIVERY_KEY}.
      *
      * @param playerExternalId  external player UUID
      * @param supersededByEpoch newer connection epoch superseding any older local socket
-     * @return {@code 204 No Content} or {@code 400 Bad Request} when parameters are invalid
+     * @param deliveryKey       per-session delivery key header of the superseded session
+     * @return {@code 204 No Content}, {@code 401 Unauthorized} if key is missing/invalid,
+     *         or {@code 400 Bad Request} when parameters are invalid
      */
     @DELETE
     @Path("/sessions/{playerExternalId}")
     public Response supersedeSession(
             @PathParam("playerExternalId") UUID playerExternalId,
-            @QueryParam("supersededByEpoch") Long supersededByEpoch) {
+            @QueryParam("supersededByEpoch") Long supersededByEpoch,
+            @HeaderParam(TraceHeaders.X_DELIVERY_KEY) String deliveryKey) {
         if (playerExternalId == null || supersededByEpoch == null || supersededByEpoch <= 0L) {
             return errorResponse(
                     Response.Status.BAD_REQUEST,
@@ -277,7 +290,15 @@ public class FrontendResource {
                     "playerExternalId path param and positive supersededByEpoch query param are required",
                     null);
         }
-        sessionManager.supersedeLocalSession(playerExternalId, supersededByEpoch);
+        FrontendSessionManager.SupersedeResult result =
+                sessionManager.supersedeLocalSession(playerExternalId, supersededByEpoch, deliveryKey);
+        if (result == FrontendSessionManager.SupersedeResult.UNAUTHORIZED) {
+            return errorResponse(
+                    Response.Status.UNAUTHORIZED,
+                    "UNAUTHORIZED",
+                    "Invalid or missing delivery key",
+                    null);
+        }
         return Response.noContent().build();
     }
 

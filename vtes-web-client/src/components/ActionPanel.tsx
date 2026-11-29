@@ -14,7 +14,6 @@ const STANDARD_ACTION_LABELS: Record<string, string> = {
   standard_influence_to: 'Influence (+Blood)',
   standard_influence_from: 'Influence (-Blood)',
   standard_influence_out: 'Influence Out',
-  standard_draw_card: 'Draw Card',
   standard_discard_card: 'Discard Card',
   standard_unlock_edge: 'Unlock (The Edge)',
   standard_leave_torpor: 'Leave Torpor',

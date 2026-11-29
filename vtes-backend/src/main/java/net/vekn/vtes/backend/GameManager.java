@@ -675,14 +675,14 @@ public class GameManager {
                 return;
             }
             PlayerRoute route = routeOpt.get();
-            if (clusterClient.deliverToFrontend(route.frontendBaseUrl(), envelope)) {
+            if (clusterClient.deliverToFrontend(route.frontendBaseUrl(), route.deliveryKey(), envelope)) {
                 outboundDeliveredCounter.increment();
                 LOG.debug("Delivered outbound message game={} recipient={} frontend={} seq={}",
                         message.gameId(), recipientExternalId, route.frontendInstanceId(), message.sequence());
                 return;
             }
 
-            // Evict stale cached route and retry once if registry reports a newer frontend
+            // Evict stale cached route and retry once if registry reports an updated route or delivery key
             playerRouteCache.remove(recipientExternalId, route);
             Optional<PlayerRoute> refreshedOpt = clusterClient.findPlayer(recipientExternalId);
             if (refreshedOpt.isEmpty()) {
@@ -693,8 +693,11 @@ public class GameManager {
             }
             PlayerRoute refreshed = refreshedOpt.get();
             playerRouteCache.put(recipientExternalId, refreshed);
-            if (!refreshed.frontendBaseUrl().equals(route.frontendBaseUrl())
-                    && clusterClient.deliverToFrontend(refreshed.frontendBaseUrl(), envelope)) {
+            boolean routeChanged = !refreshed.frontendBaseUrl().equals(route.frontendBaseUrl())
+                    || refreshed.connectionEpoch() != route.connectionEpoch()
+                    || !refreshed.deliveryKey().equals(route.deliveryKey());
+            if (routeChanged
+                    && clusterClient.deliverToFrontend(refreshed.frontendBaseUrl(), refreshed.deliveryKey(), envelope)) {
                 outboundRetriedCounter.increment();
                 LOG.info("Retried outbound delivery to updated frontend game={} recipient={} frontend={} seq={}",
                         message.gameId(), recipientExternalId, refreshed.frontendInstanceId(), message.sequence());

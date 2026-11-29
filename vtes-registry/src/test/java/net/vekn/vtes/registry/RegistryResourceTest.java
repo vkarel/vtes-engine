@@ -75,28 +75,32 @@ class RegistryResourceTest {
         // Register player on frontend-1 then supersede on frontend-2
         PlayerRegistrationResponse firstReg = given()
                 .contentType(ContentType.JSON)
-                .body(new PlayerRegistrationRequest(playerId, "frontend-1", "http://fe1:8080", 1L, 60_000L))
+                .body(new PlayerRegistrationRequest(playerId, "frontend-1", "http://fe1:8080", 1L, 60_000L, "key-1"))
                 .put("/api/v1/registry/players/{playerExternalId}", playerId)
                 .then().statusCode(200)
                 .extract().as(PlayerRegistrationResponse.class);
         assertThat(firstReg.currentRoute().frontendInstanceId()).isEqualTo("frontend-1");
+        assertThat(firstReg.currentRoute().deliveryKey()).isEqualTo("key-1");
         assertThat(firstReg.previousRoute()).isNull();
 
         PlayerRegistrationResponse secondReg = given()
                 .contentType(ContentType.JSON)
-                .body(new PlayerRegistrationRequest(playerId, "frontend-2", "http://fe2:8080", 2L, 60_000L))
+                .body(new PlayerRegistrationRequest(playerId, "frontend-2", "http://fe2:8080", 2L, 60_000L, "key-2"))
                 .put("/api/v1/registry/players/{playerExternalId}", playerId)
                 .then().statusCode(200)
                 .extract().as(PlayerRegistrationResponse.class);
         assertThat(secondReg.currentRoute().frontendInstanceId()).isEqualTo("frontend-2");
+        assertThat(secondReg.currentRoute().deliveryKey()).isEqualTo("key-2");
         assertThat(secondReg.previousRoute()).isNotNull();
         assertThat(secondReg.previousRoute().frontendInstanceId()).isEqualTo("frontend-1");
+        assertThat(secondReg.previousRoute().deliveryKey()).isEqualTo("key-1");
 
         PlayerRoute lookedUpPlayer = given()
                 .get("/api/v1/registry/players/{playerExternalId}", playerId)
                 .then().statusCode(200)
                 .extract().as(PlayerRoute.class);
         assertThat(lookedUpPlayer.frontendInstanceId()).isEqualTo("frontend-2");
+        assertThat(lookedUpPlayer.deliveryKey()).isEqualTo("key-2");
 
         // Stale disconnect on epoch 1 returns 409; epoch 2 deletes cleanly
         given().queryParam("connectionEpoch", 1L)

@@ -120,22 +120,26 @@ class InMemoryRegistryStoreTest {
         store.registerFrontend(new FrontendInstanceRegistration("fe-2", "http://fe2:8080", 10_000L));
 
         PlayerRegistrationResponse first = store.registerPlayer(
-                new PlayerRegistrationRequest(playerId, "fe-1", "http://fe1:8080", 1L, 5_000L));
+                new PlayerRegistrationRequest(playerId, "fe-1", "http://fe1:8080", 1L, 5_000L, "key-1"));
         assertThat(first.currentRoute().frontendInstanceId()).isEqualTo("fe-1");
+        assertThat(first.currentRoute().deliveryKey()).isEqualTo("key-1");
         assertThat(first.previousRoute()).isNull();
 
         // Reconnect on fe-2 at epoch 2 returns superseded fe-1 route
         PlayerRegistrationResponse second = store.registerPlayer(
-                new PlayerRegistrationRequest(playerId, "fe-2", "http://fe2:8080", 2L, 5_000L));
+                new PlayerRegistrationRequest(playerId, "fe-2", "http://fe2:8080", 2L, 5_000L, "key-2"));
         assertThat(second.currentRoute().frontendInstanceId()).isEqualTo("fe-2");
+        assertThat(second.currentRoute().deliveryKey()).isEqualTo("key-2");
         assertThat(second.previousRoute()).isNotNull();
         assertThat(second.previousRoute().frontendInstanceId()).isEqualTo("fe-1");
+        assertThat(second.previousRoute().deliveryKey()).isEqualTo("key-1");
 
         // Stale epoch registration from fe-1 (epoch 1) is ignored cleanly
         PlayerRegistrationResponse stale = store.registerPlayer(
-                new PlayerRegistrationRequest(playerId, "fe-1", "http://fe1:8080", 1L, 5_000L));
+                new PlayerRegistrationRequest(playerId, "fe-1", "http://fe1:8080", 1L, 5_000L, "key-stale"));
         assertThat(stale.currentRoute().frontendInstanceId()).isEqualTo("fe-2");
         assertThat(stale.currentRoute().connectionEpoch()).isEqualTo(2L);
+        assertThat(stale.currentRoute().deliveryKey()).isEqualTo("key-2");
         assertThat(stale.previousRoute()).isNull();
 
         // Conditional delete with old epoch 1 fails with CONFLICT; epoch 2 succeeds
@@ -145,7 +149,7 @@ class InMemoryRegistryStoreTest {
         assertThat(store.unregisterPlayer(playerId, 2L)).isEqualTo(RegistryStore.DeletionResult.NOT_FOUND);
 
         // TTL expiry + evictExpired cleans expired routes
-        store.registerPlayer(new PlayerRegistrationRequest(playerId, "fe-1", "http://fe1:8080", 3L, 1_000L));
+        store.registerPlayer(new PlayerRegistrationRequest(playerId, "fe-1", "http://fe1:8080", 3L, 1_000L, "key-3"));
         clock.advanceMillis(1_500L);
         store.evictExpired();
         Optional<PlayerRoute> afterTtl = store.findPlayer(playerId);

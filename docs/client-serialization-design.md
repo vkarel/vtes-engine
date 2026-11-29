@@ -212,6 +212,7 @@ public record ClientPlayer(
 - `cryptCount`, `libraryCount`, and `handCount` are always present for both `[to self]` and `[to others]` (and spectators).
 - `evaluatedAttributes` holds player attributes requiring modifier audit trails—`handSize` initially, extensible in `ClientSerializationProfile`.
 - `possibleGameActions` is populated **only** for the viewing player (`[to self]`) and is `null` (omitted from JSON) for `[to others]` and spectators.
+- Draw-role actions (`DrawActionRole.STANDARD` / `REPLACEMENT`, e.g. `standard_draw_card`) are engine-internal and are never projected into `possibleGameActions` or `usableGameActions`.
 
 ```java
 package net.vekn.vtes.client;
@@ -350,11 +351,6 @@ public record ClientGameUpdate(
       "libraryCount": 58,
       "handCount": 1,
       "possibleGameActions": [
-        {
-          "actionId": "standard_draw_card",
-          "subjectId": "22222222-2222-2222-2222-222222222222",
-          "providerId": "22222222-2222-2222-2222-222222222222"
-        },
         {
           "actionId": "standard_discard_card",
           "subjectId": "22222222-2222-2222-2222-222222222222",

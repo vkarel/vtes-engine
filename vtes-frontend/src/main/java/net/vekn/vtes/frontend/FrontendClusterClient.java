@@ -177,8 +177,13 @@ public interface FrontendClusterClient {
      * @param frontendBaseUrl   reachable HTTP base URL of the peer frontend, must not be null
      * @param playerExternalId  external player UUID, must not be null
      * @param supersededByEpoch newer connection epoch superseding the remote socket
+     * @param deliveryKey       per-session secret key authorizing termination of the old socket, must not be null
      */
-    void supersedeRemoteSession(String frontendBaseUrl, UUID playerExternalId, long supersededByEpoch);
+    void supersedeRemoteSession(
+            String frontendBaseUrl,
+            UUID playerExternalId,
+            long supersededByEpoch,
+            String deliveryKey);
 
     /**
      * Sends a client game subscription request to the owning {@code vtes-backend} instance.

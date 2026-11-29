@@ -14,6 +14,12 @@ public final class TraceHeaders {
     public static final String X_CORRELATION_ID = "X-Correlation-Id";
 
     /**
+     * HTTP header carrying the per-session random key authorizing internal backend/frontend push
+     * and session-superseding calls to {@code vtes-frontend}.
+     */
+    public static final String X_DELIVERY_KEY = "X-Delivery-Key";
+
+    /**
      * W3C Trace Context primary propagation header.
      */
     public static final String TRACEPARENT = "traceparent";

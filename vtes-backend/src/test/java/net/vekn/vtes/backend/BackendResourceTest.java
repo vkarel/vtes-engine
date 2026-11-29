@@ -69,7 +69,7 @@ class BackendResourceTest {
 
         public void registerPlayer(UUID externalId, String frontendId, String baseUrl, long epoch) {
             players.put(externalId, new PlayerRoute(
-                    externalId, frontendId, baseUrl, epoch, 2_000_000_000_000L));
+                    externalId, frontendId, baseUrl, epoch, 2_000_000_000_000L, "key-" + epoch));
         }
 
         public void setFailClaim(boolean fail) {
@@ -124,7 +124,7 @@ class BackendResourceTest {
         }
 
         @Override
-        public boolean deliverToFrontend(String frontendBaseUrl, OutboundMessageEnvelope envelope) {
+        public boolean deliverToFrontend(String frontendBaseUrl, String deliveryKey, OutboundMessageEnvelope envelope) {
             capturedCorrelations.add(MDC.get(TraceHeaders.MDC_CORRELATION_ID));
             capturedValidSpans.add(Span.current().getSpanContext().isValid());
             delivered.add(envelope);
@@ -234,7 +234,7 @@ class BackendResourceTest {
         String drawCardJson = objectMapper.writeValueAsString(ChooseGameAction.builder()
                 .gameId(gameId)
                 .playerId(aliceEntityId)
-                .actionId(StandardGameActions.DRAW_CARD)
+                .actionId(StandardGameActions.END_PHASE)
                 .build());
         given()
                 .contentType(ContentType.JSON)
@@ -266,7 +266,7 @@ class BackendResourceTest {
         String missingGameMsgJson = objectMapper.writeValueAsString(ChooseGameAction.builder()
                 .gameId(missingGameId)
                 .playerId(aliceEntityId)
-                .actionId(StandardGameActions.DRAW_CARD)
+                .actionId(StandardGameActions.END_PHASE)
                 .build());
         given()
                 .contentType(ContentType.JSON)

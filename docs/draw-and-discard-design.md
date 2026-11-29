@@ -105,6 +105,8 @@ Add `pushFirst(GameEvent event)` (`queue.addFirst(event)`) to [GameEventQueue.ja
   - Requiring `hasCardsInLibrary()` ensures `handleDrawToHandSize` stops cleanly when a player's library is empty without looping endlessly.
   - Omitting a `belowHandSize()` guard from `DRAW_CARD` itself allows future effects that explicitly say *"draw an additional card"* (such as *Infernal Pursuit* `100980`) or *"draw 4 more cards"* (such as *Visit from the Capuchin* `102126`) as well as direct card-draw tests to invoke `DRAW_CARD` even if hand size has already been met, while `handleDrawToHandSize` enforces the `hand().size() < handSize()` ceiling for automatic refills.
 
+- **Engine-internal (hidden) action**: Draw-role actions (`DrawActionRole.STANDARD` / `REPLACEMENT`) stay assigned to the `PlayerView` so `handleDrawToHandSize` can find and start them, but they are never offered to clients: [ClientStateSerializer.java](../vtes-engine/src/main/java/net/vekn/vtes/client/ClientStateSerializer.java) filters them out of `possibleGameActions` / `usableGameActions`, and [GameMessageHandler.java](../vtes-engine/src/main/java/net/vekn/vtes/messages/GameMessageHandler.java) rejects a client `ChooseGameAction` for them with `EngineInvalidArgumentException`. They run only automatically when a player's hand is below hand size.
+
 ### 3.2 `DISCARD_CARD` (`StandardGameActions.DISCARD_CARD = "standard_discard_card"`)
 
 - **Configuration**:

@@ -25,6 +25,7 @@ import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
+import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
@@ -1298,6 +1299,10 @@ public final class ClientStateSerializer {
     }
 
     private static boolean isActionAllowedNow(GameActionDefinition def, boolean hasOngoingAction) {
+        // Draw-role actions are engine-internal (executed by DrawToHandSizeEvent) and never offered to clients
+        if (def.drawRole() != DrawActionRole.NONE) {
+            return false;
+        }
         return !(def.type() == GameActionType.ACTION && hasOngoingAction);
     }
 

@@ -83,6 +83,10 @@ class FrontendEndpointTest {
             games.put(route.gameId(), route);
         }
 
+        public Optional<PlayerRoute> findPlayerRoute(UUID playerExternalId) {
+            return Optional.ofNullable(players.get(playerExternalId));
+        }
+
         public void setFailClaim(boolean fail) {
             failClaim.set(fail);
         }
@@ -119,7 +123,8 @@ class FrontendEndpointTest {
                     request.frontendInstanceId(),
                     request.frontendBaseUrl(),
                     request.connectionEpoch(),
-                    2_000_000_000_000L);
+                    2_000_000_000_000L,
+                    request.deliveryKey());
             players.put(request.playerExternalId(), current);
             return new PlayerRegistrationResponse(current, previous);
         }
@@ -146,7 +151,11 @@ class FrontendEndpointTest {
         }
 
         @Override
-        public void supersedeRemoteSession(String frontendBaseUrl, UUID playerExternalId, long supersededByEpoch) {
+        public void supersedeRemoteSession(
+                String frontendBaseUrl,
+                UUID playerExternalId,
+                long supersededByEpoch,
+                String deliveryKey) {
         }
 
         @Override
@@ -313,10 +322,29 @@ class FrontendEndpointTest {
         assertThat(msgCall.validSpan()).isTrue();
         assertThat(((InboundMessageEnvelope) msgCall.payload()).payloadJson()).isEqualTo(moveJson);
 
-        // 4. Backend push via REST /deliver pushes payload to open WebSocket & echoes correlation header
+        // 4. Backend push via REST /deliver rejects missing/wrong X-Delivery-Key, and succeeds with valid key
+        String deliveryKey = clusterClient.findPlayerRoute(aliceId).orElseThrow().deliveryKey();
         String statePayload = "{\"type\":\"GAME_STATE\",\"gameId\":\"" + gameId + "\",\"sequence\":1}";
         given()
                 .contentType(ContentType.JSON)
+                .body(new OutboundMessageEnvelope(aliceId, gameId, 1L, statePayload))
+                .when().post("/api/v1/frontend/deliver")
+                .then()
+                .statusCode(401)
+                .body("code", is("UNAUTHORIZED"));
+        given()
+                .contentType(ContentType.JSON)
+                .header(TraceHeaders.X_DELIVERY_KEY, "wrong-key")
+                .body(new OutboundMessageEnvelope(aliceId, gameId, 1L, statePayload))
+                .when().post("/api/v1/frontend/deliver")
+                .then()
+                .statusCode(401)
+                .body("code", is("UNAUTHORIZED"));
+        assertThat(incoming.poll(100, TimeUnit.MILLISECONDS)).isNull();
+
+        given()
+                .contentType(ContentType.JSON)
+                .header(TraceHeaders.X_DELIVERY_KEY, deliveryKey)
                 .header(TraceHeaders.X_CORRELATION_ID, "corr-push-999")
                 .body(new OutboundMessageEnvelope(aliceId, gameId, 1L, statePayload))
                 .when().post("/api/v1/frontend/deliver")
@@ -327,17 +355,41 @@ class FrontendEndpointTest {
         String deliveredFrame = incoming.poll(5, TimeUnit.SECONDS);
         assertThat(deliveredFrame).isEqualTo(statePayload);
 
-        // 5. Deliver to offline player -> 404 PLAYER_OFFLINE
+        // 5. Deliver to offline player -> 401 when unauthenticated, 404 PLAYER_OFFLINE with a key
         given()
                 .contentType(ContentType.JSON)
+                .body(new OutboundMessageEnvelope(UUID.randomUUID(), gameId, 1L, statePayload))
+                .when().post("/api/v1/frontend/deliver")
+                .then()
+                .statusCode(401)
+                .body("code", is("UNAUTHORIZED"));
+        given()
+                .contentType(ContentType.JSON)
+                .header(TraceHeaders.X_DELIVERY_KEY, deliveryKey)
                 .body(new OutboundMessageEnvelope(UUID.randomUUID(), gameId, 1L, statePayload))
                 .when().post("/api/v1/frontend/deliver")
                 .then()
                 .statusCode(404)
                 .body("code", is("PLAYER_OFFLINE"));
 
-        // 6. Supersede session closes live WebSocket cleanly with status 1000
+        // 6. Supersede session rejects missing/wrong X-Delivery-Key, closes live WebSocket with valid key
         given()
+                .queryParam("supersededByEpoch", Long.MAX_VALUE)
+                .when().delete("/api/v1/frontend/sessions/{playerExternalId}", aliceId)
+                .then()
+                .statusCode(401)
+                .body("code", is("UNAUTHORIZED"));
+        given()
+                .header(TraceHeaders.X_DELIVERY_KEY, "wrong-key")
+                .queryParam("supersededByEpoch", Long.MAX_VALUE)
+                .when().delete("/api/v1/frontend/sessions/{playerExternalId}", aliceId)
+                .then()
+                .statusCode(401)
+                .body("code", is("UNAUTHORIZED"));
+        assertThat(closedCode.isDone()).isFalse();
+
+        given()
+                .header(TraceHeaders.X_DELIVERY_KEY, deliveryKey)
                 .queryParam("supersededByEpoch", Long.MAX_VALUE)
                 .when().delete("/api/v1/frontend/sessions/{playerExternalId}", aliceId)
                 .then()

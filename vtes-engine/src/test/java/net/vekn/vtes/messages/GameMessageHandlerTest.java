@@ -347,4 +347,39 @@ class GameMessageHandlerTest {
                 .hasMessageContaining("is not usable");
         assertThat(game.view().currentGameAction()).isEmpty();
     }
+
+    @Test
+    void shouldRejectClientChosenDrawAction() {
+        Entity gameEntity = EntityUtils.createTestGame();
+        UUID playerExternalId = UUID.randomUUID();
+        Entity playerEntity = EntityUtils.player("Alice", gameEntity.id(), playerExternalId);
+        Entity libraryCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, "100845")
+                .attribute(Attributes.REGION, Region.LIBRARY)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        Game game = new Game.Builder()
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
+                .id(gameEntity.id())
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(libraryCard)
+                .build();
+        game.view().setActivePlayer(playerEntity.id());
+        game.view().setPhase(Phase.MINION);
+
+        ChooseGameAction drawAction = ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(playerEntity.id())
+                .actionId(StandardGameActions.DRAW_CARD)
+                .build();
+        assertThatThrownBy(() -> game.input().receive(playerExternalId, drawAction))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("cannot be chosen");
+        assertThat(game.view().currentGameAction()).isEmpty();
+        assertThat(game.getView(playerEntity.id(), net.vekn.vtes.views.PlayerView.class).hand()).isEmpty();
+    }
 }

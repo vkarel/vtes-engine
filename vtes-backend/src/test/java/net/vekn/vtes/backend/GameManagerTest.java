@@ -39,12 +39,18 @@ class GameManagerTest {
     private static final class StubClusterClient implements BackendClusterClient {
         private final Map<UUID, PlayerRoute> players = new ConcurrentHashMap<>();
         private final List<OutboundMessageEnvelope> delivered = new CopyOnWriteArrayList<>();
+        private final List<String> deliveredKeys = new CopyOnWriteArrayList<>();
         private final AtomicLong nextLeaseEpoch = new AtomicLong(1L);
         private final Map<UUID, String> failingFrontendOnce = new ConcurrentHashMap<>();
 
         private void registerPlayerRoute(UUID externalId, String frontendId, String baseUrl, long epoch) {
+            registerPlayerRoute(externalId, frontendId, baseUrl, epoch, "key-" + epoch);
+        }
+
+        private void registerPlayerRoute(
+                UUID externalId, String frontendId, String baseUrl, long epoch, String deliveryKey) {
             players.put(externalId, new PlayerRoute(
-                    externalId, frontendId, baseUrl, epoch, 2_000_000_000_000L));
+                    externalId, frontendId, baseUrl, epoch, 2_000_000_000_000L, deliveryKey));
         }
 
         @Override
@@ -80,11 +86,16 @@ class GameManagerTest {
         }
 
         @Override
-        public boolean deliverToFrontend(String frontendBaseUrl, OutboundMessageEnvelope envelope) {
+        public boolean deliverToFrontend(String frontendBaseUrl, String deliveryKey, OutboundMessageEnvelope envelope) {
             if (failingFrontendOnce.remove(envelope.recipientExternalId(), frontendBaseUrl)) {
                 return false;
             }
+            PlayerRoute current = players.get(envelope.recipientExternalId());
+            if (current != null && !current.deliveryKey().equals(deliveryKey)) {
+                return false;
+            }
             delivered.add(envelope);
+            deliveredKeys.add(deliveryKey);
             return true;
         }
     }
@@ -151,7 +162,7 @@ class GameManagerTest {
         String drawCardJson = MAPPER.writeValueAsString(ChooseGameAction.builder()
                 .gameId(gameId)
                 .playerId(alicePlayerEntityId)
-                .actionId(StandardGameActions.DRAW_CARD)
+                .actionId(StandardGameActions.END_PHASE)
                 .build());
         manager.handleInboundMessage(new InboundMessageEnvelope(aliceExt, gameId, 1L, drawCardJson));
 
@@ -161,12 +172,7 @@ class GameManagerTest {
                 cluster.delivered.get(0).payloadJson(), GameMessage.class);
         assertThat(aliceDelta.state().mode()).isEqualTo(ClientSerializationMode.DIRTY);
         assertThat(aliceDelta.sequence()).isEqualTo(1L);
-        assertThat(aliceDelta.state().players())
-                .anySatisfy(p -> {
-                    assertThat(p.id()).isEqualTo(alicePlayerEntityId);
-                    assertThat(p.handCount()).isEqualTo(7);
-                    assertThat(p.libraryCount()).isEqualTo(2);
-                });
+        assertThat(aliceDelta.state().game().attributes()).containsEntry("phase", "MASTER");
 
         cluster.delivered.clear();
 
@@ -233,17 +239,26 @@ class GameManagerTest {
                         + "\"correlationId\":\"0123456789abcdef0123456789abcdef\"}",
                 gameId,
                 alicePlayerEntityId,
-                StandardGameActions.DRAW_CARD);
+                StandardGameActions.END_PHASE);
         manager.handleInboundMessage(new InboundMessageEnvelope(aliceExt, gameId, 1L, webClientPayload));
 
         assertThat(cluster.delivered).hasSize(1);
+
+        // Same-frontend reconnect with new epoch + deliveryKey causes cached key rejection,
+        // route refresh from registry, and successful retry using the new deliveryKey.
+        cluster.delivered.clear();
+        cluster.deliveredKeys.clear();
+        cluster.registerPlayerRoute(aliceExt, "fe-1", "http://fe-1:8080", 2L, "key-reconnected");
+        manager.subscribe(new SubscribeGameRequest(aliceExt, gameId, 1L, false));
+        assertThat(cluster.delivered).hasSize(1);
+        assertThat(cluster.deliveredKeys).containsExactly("key-reconnected");
 
         String invalidPayload = String.format(
                 "{\"type\":\"CHOOSE_GAME_ACTION\",\"gameId\":\"%s\",\"playerId\":\"%s\","
                         + "\"actionId\":\"%s\",\"bogusField\":123}",
                 gameId,
                 alicePlayerEntityId,
-                StandardGameActions.DRAW_CARD);
+                StandardGameActions.END_PHASE);
         assertThatThrownBy(() -> manager.handleInboundMessage(
                 new InboundMessageEnvelope(aliceExt, gameId, 1L, invalidPayload)))
                 .isInstanceOf(IllegalArgumentException.class)

@@ -164,8 +164,9 @@ public class HttpBackendClusterClient implements BackendClusterClient {
     }
 
     @Override
-    public boolean deliverToFrontend(String frontendBaseUrl, OutboundMessageEnvelope envelope) {
+    public boolean deliverToFrontend(String frontendBaseUrl, String deliveryKey, OutboundMessageEnvelope envelope) {
         Objects.requireNonNull(frontendBaseUrl, "frontendBaseUrl is null");
+        Objects.requireNonNull(deliveryKey, "deliveryKey is null");
         Objects.requireNonNull(envelope, "envelope is null");
         String url = trimTrailingSlash(frontendBaseUrl) + "/api/v1/frontend/deliver";
         try {
@@ -173,13 +174,11 @@ public class HttpBackendClusterClient implements BackendClusterClient {
             HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(3))
                     .header("Content-Type", "application/json")
+                    .header(TraceHeaders.X_DELIVERY_KEY, deliveryKey)
                     .POST(HttpRequest.BodyPublishers.ofString(json)));
             HttpResponse<Void> response = httpClient.send(req, HttpResponse.BodyHandlers.discarding());
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
                 return true;
-            }
-            if (response.statusCode() == 404 || response.statusCode() == 410) {
-                return false;
             }
             return false;
         } catch (IOException | InterruptedException e) {

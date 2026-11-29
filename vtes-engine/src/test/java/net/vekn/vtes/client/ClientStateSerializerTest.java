@@ -217,8 +217,7 @@ class ClientStateSerializerTest {
         assertThat(aliceSelf.possibleGameActions())
                 .isNotNull()
                 .extracting(ClientChooseAction::actionId)
-                .contains(StandardGameActions.DRAW_CARD)
-                .doesNotContain(StandardGameActions.DISCARD_CARD);
+                .doesNotContain(StandardGameActions.DRAW_CARD, StandardGameActions.DISCARD_CARD);
 
         assertThat(bobOther.id()).isEqualTo(t.bob().id());
         assertThat(bobOther.cryptCount()).isEqualTo(1);

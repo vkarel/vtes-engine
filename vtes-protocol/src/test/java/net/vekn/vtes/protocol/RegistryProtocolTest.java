@@ -27,12 +27,12 @@ class RegistryProtocolTest {
 
         UUID playerId = UUID.randomUUID();
         PlayerRegistrationRequest playerReq = new PlayerRegistrationRequest(
-                playerId, "frontend-1", "http://vtes-frontend:8080", 2L, 60_000L);
+                playerId, "frontend-1", "http://vtes-frontend:8080", 2L, 60_000L, "key-2");
         assertThat(MAPPER.readValue(MAPPER.writeValueAsString(playerReq), PlayerRegistrationRequest.class))
                 .isEqualTo(playerReq);
 
         PlayerRoute currentRoute = new PlayerRoute(
-                playerId, "frontend-1", "http://vtes-frontend:8080", 2L, 1_700_000_060_000L);
+                playerId, "frontend-1", "http://vtes-frontend:8080", 2L, 1_700_000_060_000L, "key-2");
         assertThat(MAPPER.readValue(MAPPER.writeValueAsString(currentRoute), PlayerRoute.class))
                 .isEqualTo(currentRoute);
 
@@ -42,7 +42,7 @@ class RegistryProtocolTest {
         assertThat(MAPPER.treeToValue(withoutPrevNode, PlayerRegistrationResponse.class)).isEqualTo(withoutPrev);
 
         PlayerRoute prevRoute = new PlayerRoute(
-                playerId, "frontend-0", "http://vtes-frontend-0:8080", 1L, 1_700_000_030_000L);
+                playerId, "frontend-0", "http://vtes-frontend-0:8080", 1L, 1_700_000_030_000L, "key-1");
         PlayerRegistrationResponse withPrev = new PlayerRegistrationResponse(currentRoute, prevRoute);
         assertThat(MAPPER.readValue(MAPPER.writeValueAsString(withPrev), PlayerRegistrationResponse.class))
                 .isEqualTo(withPrev);
@@ -85,18 +85,26 @@ class RegistryProtocolTest {
         assertThatThrownBy(() -> new FrontendInstanceRegistration("f1", "http://f", -5L))
                 .isInstanceOf(IllegalArgumentException.class);
 
-        assertThatThrownBy(() -> new PlayerRegistrationRequest(null, "f1", "http://f", 1L, 1000L))
+        assertThatThrownBy(() -> new PlayerRegistrationRequest(null, "f1", "http://f", 1L, 1000L, "k1"))
                 .isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new PlayerRegistrationRequest(id, " ", "http://f", 1L, 1000L))
+        assertThatThrownBy(() -> new PlayerRegistrationRequest(id, " ", "http://f", 1L, 1000L, "k1"))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new PlayerRegistrationRequest(id, "f1", "http://f", 0L, 1000L))
+        assertThatThrownBy(() -> new PlayerRegistrationRequest(id, "f1", "http://f", 0L, 1000L, "k1"))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new PlayerRegistrationRequest(id, "f1", "http://f", 1L, 0L))
+        assertThatThrownBy(() -> new PlayerRegistrationRequest(id, "f1", "http://f", 1L, 0L, "k1"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new PlayerRegistrationRequest(id, "f1", "http://f", 1L, 1000L, null))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new PlayerRegistrationRequest(id, "f1", "http://f", 1L, 1000L, "  "))
                 .isInstanceOf(IllegalArgumentException.class);
 
-        assertThatThrownBy(() -> new PlayerRoute(id, "f1", "http://f", 0L, 0L))
+        assertThatThrownBy(() -> new PlayerRoute(id, "f1", "http://f", 0L, 0L, "k1"))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new PlayerRoute(id, "f1", "http://f", 1L, -1L))
+        assertThatThrownBy(() -> new PlayerRoute(id, "f1", "http://f", 1L, -1L, "k1"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new PlayerRoute(id, "f1", "http://f", 1L, 0L, null))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new PlayerRoute(id, "f1", "http://f", 1L, 0L, " "))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new PlayerRegistrationResponse(null, null))
                 .isInstanceOf(NullPointerException.class);

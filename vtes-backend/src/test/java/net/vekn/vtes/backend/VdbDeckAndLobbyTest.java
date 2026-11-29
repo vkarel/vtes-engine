@@ -76,7 +76,7 @@ class VdbDeckAndLobbyTest {
 
         private void registerPlayerRoute(UUID externalId) {
             players.put(externalId, new PlayerRoute(
-                    externalId, "fe-1", "http://fe-1:8080", 1L, 2_000_000_000_000L));
+                    externalId, "fe-1", "http://fe-1:8080", 1L, 2_000_000_000_000L, "key-1"));
         }
 
         @Override
@@ -112,7 +112,7 @@ class VdbDeckAndLobbyTest {
         }
 
         @Override
-        public boolean deliverToFrontend(String frontendBaseUrl, OutboundMessageEnvelope envelope) {
+        public boolean deliverToFrontend(String frontendBaseUrl, String deliveryKey, OutboundMessageEnvelope envelope) {
             delivered.add(envelope);
             return true;
         }

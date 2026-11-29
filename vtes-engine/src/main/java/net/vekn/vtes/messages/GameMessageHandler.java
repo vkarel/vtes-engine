@@ -8,6 +8,7 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.ReferendumState;
@@ -105,7 +106,8 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
      *
      * @param message the action selection message, must not be null
      * @throws EngineInvalidArgumentException if {@code message} is null, the action is not assignable/usable,
-     *                                        or a hand-card subject is not controlled by {@code message.playerId()}
+     *                                        a hand-card subject is not controlled by {@code message.playerId()},
+     *                                        or the action is an engine-internal draw action
      * @throws EngineNoSuchElementException   if {@code actionId} is missing or unknown, or if the player or
      *                                        subject entity does not exist
      */
@@ -114,6 +116,16 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
                 .argument("message", message)
                 .requireNonNull(message, "Message is null")
                 .enter();
+        if (message.actionId() != null && game.gameActionDefinitions() != null) {
+            game.gameActionDefinitions().findById(message.actionId())
+                    .filter(def -> def.drawRole() != DrawActionRole.NONE)
+                    .ifPresent(def -> {
+                        throw context.argument("actionId", message.actionId())
+                                .invalidArgument("Draw action '${actionId}' is executed automatically "
+                                        + "and cannot be chosen")
+                                .build();
+                    });
+        }
         GameActionView actionView = game.view().newGameAction(message);
         context.fine("Created game action " + actionView.id());
         context.leave();

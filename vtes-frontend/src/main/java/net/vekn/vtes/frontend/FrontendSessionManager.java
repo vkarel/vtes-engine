@@ -1,6 +1,10 @@
 package net.vekn.vtes.frontend;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.time.Clock;
+import java.util.Base64;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -57,6 +61,32 @@ import net.vekn.vtes.protocol.WsFrameTypes;
 public class FrontendSessionManager {
     private static final Logger LOG = LoggerFactory.getLogger(FrontendSessionManager.class);
     private static final int WS_CLOSE_NORMAL = 1000;
+    private static final int DELIVERY_KEY_BYTES = 32;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
+    /**
+     * Outcome of an authorized push delivery attempt to a local WebSocket session.
+     */
+    public enum DeliveryResult {
+        /** Outbound frame was written to an open local WebSocket session. */
+        DELIVERED,
+        /** Target player has no open local WebSocket session. */
+        OFFLINE,
+        /** Missing or mismatched per-session {@code X-Delivery-Key}. */
+        UNAUTHORIZED
+    }
+
+    /**
+     * Outcome of an authorized remote session-superseding call.
+     */
+    public enum SupersedeResult {
+        /** Older local WebSocket session was removed and closed. */
+        SUPERSEDED,
+        /** No older local session matched (absent or already at or above {@code supersededByEpoch}). */
+        NO_OP,
+        /** Missing or mismatched per-session {@code X-Delivery-Key}. */
+        UNAUTHORIZED
+    }
 
     /**
      * Minimal transport abstraction over a client WebSocket connection, isolating session and
@@ -90,6 +120,7 @@ public class FrontendSessionManager {
     private record PlayerSession(
             UUID playerExternalId,
             long connectionEpoch,
+            String deliveryKey,
             ClientSocket socket,
             Set<UUID> subscribedGames) {
     }
@@ -271,10 +302,11 @@ public class FrontendSessionManager {
         Objects.requireNonNull(socket, "socket is null");
 
         long epoch = nextEpoch();
+        String deliveryKey = newDeliveryKey();
         MDC.put(TraceHeaders.MDC_PLAYER_ID, playerExternalId.toString());
         try {
             PlayerRegistrationResponse response = clusterClient.registerPlayer(new PlayerRegistrationRequest(
-                    playerExternalId, instanceId, publicUrl, epoch, playerTtlMs));
+                    playerExternalId, instanceId, publicUrl, epoch, playerTtlMs, deliveryKey));
 
             if (response.currentRoute().connectionEpoch() > epoch) {
                 LOG.info("Rejecting superseded connect attempt player={} epoch={} authoritativeEpoch={}",
@@ -284,7 +316,7 @@ public class FrontendSessionManager {
             }
 
             PlayerSession newSession = new PlayerSession(
-                    playerExternalId, epoch, socket, ConcurrentHashMap.newKeySet());
+                    playerExternalId, epoch, deliveryKey, socket, ConcurrentHashMap.newKeySet());
             AtomicReference<PlayerSession> replaced = new AtomicReference<>();
             sessions.compute(playerExternalId, (ignored, existing) -> {
                 if (existing != null && existing.connectionEpoch() >= epoch) {
@@ -306,7 +338,11 @@ public class FrontendSessionManager {
                 LOG.info("Superseding remote WebSocket player={} previousFrontend={} oldEpoch={} newEpoch={}",
                         playerExternalId, previousRemote.frontendInstanceId(), previousRemote.connectionEpoch(), epoch);
                 try {
-                    clusterClient.supersedeRemoteSession(previousRemote.frontendBaseUrl(), playerExternalId, epoch);
+                    clusterClient.supersedeRemoteSession(
+                            previousRemote.frontendBaseUrl(),
+                            playerExternalId,
+                            epoch,
+                            previousRemote.deliveryKey());
                 } catch (RuntimeException e) {
                     LOG.debug("Ignoring stale-session close failure on {} for {}",
                             previousRemote.frontendBaseUrl(), playerExternalId, e);
@@ -321,14 +357,51 @@ public class FrontendSessionManager {
     }
 
     /**
-     * Closes a locally held WebSocket session if its {@code connectionEpoch} is strictly older
-     * than {@code supersededByEpoch}.
+     * Closes a locally held WebSocket session if {@code deliveryKey} matches the session's key and
+     * its {@code connectionEpoch} is strictly older than {@code supersededByEpoch}.
      *
      * @param playerExternalId  external player UUID, must not be null
      * @param supersededByEpoch newer connection epoch superseding the session
-     * @return {@code true} if an older local session was removed and closed
+     * @param deliveryKey       per-session delivery key authorizing session termination
+     * @return {@link SupersedeResult} indicating whether the session was closed, untouched, or unauthorized
      */
-    public boolean supersedeLocalSession(UUID playerExternalId, long supersededByEpoch) {
+    public SupersedeResult supersedeLocalSession(
+            UUID playerExternalId,
+            long supersededByEpoch,
+            String deliveryKey) {
+        Objects.requireNonNull(playerExternalId, "playerExternalId is null");
+        if (deliveryKey == null || deliveryKey.isBlank()) {
+            return SupersedeResult.UNAUTHORIZED;
+        }
+        AtomicReference<PlayerSession> removed = new AtomicReference<>();
+        AtomicReference<SupersedeResult> resultRef = new AtomicReference<>(SupersedeResult.NO_OP);
+        sessions.compute(playerExternalId, (ignored, existing) -> {
+            if (existing == null) {
+                resultRef.set(SupersedeResult.NO_OP);
+                return null;
+            }
+            if (!keysEqual(existing.deliveryKey(), deliveryKey)) {
+                resultRef.set(SupersedeResult.UNAUTHORIZED);
+                return existing;
+            }
+            if (existing.connectionEpoch() < supersededByEpoch) {
+                removed.set(existing);
+                resultRef.set(SupersedeResult.SUPERSEDED);
+                return null;
+            }
+            resultRef.set(SupersedeResult.NO_OP);
+            return existing;
+        });
+        PlayerSession oldSession = removed.get();
+        if (oldSession != null) {
+            LOG.info("Superseded local WebSocket player={} oldEpoch={} supersededByEpoch={}",
+                    playerExternalId, oldSession.connectionEpoch(), supersededByEpoch);
+            safeClose(oldSession.socket(), WS_CLOSE_NORMAL, "Superseded by newer connection");
+        }
+        return resultRef.get();
+    }
+
+    boolean supersedeLocalSessionInternal(UUID playerExternalId, long supersededByEpoch) {
         Objects.requireNonNull(playerExternalId, "playerExternalId is null");
         AtomicReference<PlayerSession> removed = new AtomicReference<>();
         sessions.compute(playerExternalId, (ignored, existing) -> {
@@ -395,13 +468,20 @@ public class FrontendSessionManager {
 
     /**
      * Pushes a serialized {@code OutboundGameMessage} payload directly to the local WebSocket held
-     * for {@code envelope.recipientExternalId()}, returning {@code false} if no open socket exists.
+     * for {@code envelope.recipientExternalId()}, authorizing the call against the session's
+     * per-session {@code deliveryKey}.
      *
-     * @param envelope outbound envelope emitted by {@code vtes-backend}, must not be null
-     * @return {@code true} if written to an open local socket, {@code false} otherwise
+     * @param envelope    outbound envelope emitted by {@code vtes-backend}, must not be null
+     * @param deliveryKey per-session delivery key provided by the caller
+     * @return {@link DeliveryResult} indicating delivered, offline, or unauthorized
      */
-    public boolean deliver(OutboundMessageEnvelope envelope) {
+    public DeliveryResult deliver(OutboundMessageEnvelope envelope, String deliveryKey) {
         Objects.requireNonNull(envelope, "envelope is null");
+        if (deliveryKey == null || deliveryKey.isBlank()) {
+            LOG.debug("Rejecting outbound delivery with missing key game={} recipient={}",
+                    envelope.gameId(), envelope.recipientExternalId());
+            return DeliveryResult.UNAUTHORIZED;
+        }
         String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
         String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
         MDC.put(TraceHeaders.MDC_GAME_ID, envelope.gameId().toString());
@@ -412,13 +492,18 @@ public class FrontendSessionManager {
                 framesOutOfflineCounter.increment();
                 LOG.debug("Dropping outbound delivery: player offline game={} recipient={} seq={}",
                         envelope.gameId(), envelope.recipientExternalId(), envelope.sequence());
-                return false;
+                return DeliveryResult.OFFLINE;
+            }
+            if (!keysEqual(session.deliveryKey(), deliveryKey)) {
+                LOG.debug("Rejecting outbound delivery with invalid key game={} recipient={}",
+                        envelope.gameId(), envelope.recipientExternalId());
+                return DeliveryResult.UNAUTHORIZED;
             }
             session.socket().sendText(envelope.payloadJson());
             framesOutDeliveredCounter.increment();
             LOG.debug("Delivered outbound frame game={} recipient={} seq={}",
                     envelope.gameId(), envelope.recipientExternalId(), envelope.sequence());
-            return true;
+            return DeliveryResult.DELIVERED;
         } finally {
             restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
             restoreMdc(TraceHeaders.MDC_PLAYER_ID, prevPlayer);
@@ -787,14 +872,30 @@ public class FrontendSessionManager {
                                 instanceId,
                                 publicUrl,
                                 session.connectionEpoch(),
-                                playerTtlMs));
+                                playerTtlMs,
+                                session.deliveryKey()));
                 if (refreshed.currentRoute().connectionEpoch() > session.connectionEpoch()) {
-                    supersedeLocalSession(session.playerExternalId(), refreshed.currentRoute().connectionEpoch());
+                    supersedeLocalSessionInternal(session.playerExternalId(), refreshed.currentRoute().connectionEpoch());
                 }
             } catch (RuntimeException e) {
                 LOG.debug("Player heartbeat refresh failed for {}", session.playerExternalId(), e);
             }
         }
+    }
+
+    private static String newDeliveryKey() {
+        byte[] bytes = new byte[DELIVERY_KEY_BYTES];
+        SECURE_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private static boolean keysEqual(String expected, String provided) {
+        if (expected == null || provided == null || provided.isBlank()) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.UTF_8),
+                provided.getBytes(StandardCharsets.UTF_8));
     }
 
     private static void safeClose(ClientSocket socket, int code, String reason) {

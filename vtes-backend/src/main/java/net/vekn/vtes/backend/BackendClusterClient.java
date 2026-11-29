@@ -69,8 +69,9 @@ public interface BackendClusterClient {
      * Delivers an outbound game state envelope to the target {@code vtes-frontend} HTTP endpoint.
      *
      * @param frontendBaseUrl reachable internal base URL of the target frontend instance
+     * @param deliveryKey     per-session secret key authorizing delivery, must not be null
      * @param envelope        serialized outbound message envelope, must not be null
-     * @return {@code true} if delivered ({@code 2xx}); {@code false} if the player socket is absent ({@code 404}) or unreachable
+     * @return {@code true} if delivered ({@code 2xx}); {@code false} if unauthorized, offline ({@code 404}), or unreachable
      */
-    boolean deliverToFrontend(String frontendBaseUrl, OutboundMessageEnvelope envelope);
+    boolean deliverToFrontend(String frontendBaseUrl, String deliveryKey, OutboundMessageEnvelope envelope);
 }

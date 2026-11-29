@@ -161,13 +161,19 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
     }
 
     @Override
-    public void supersedeRemoteSession(String frontendBaseUrl, UUID playerExternalId, long supersededByEpoch) {
+    public void supersedeRemoteSession(
+            String frontendBaseUrl,
+            UUID playerExternalId,
+            long supersededByEpoch,
+            String deliveryKey) {
         Objects.requireNonNull(frontendBaseUrl, "frontendBaseUrl is null");
         Objects.requireNonNull(playerExternalId, "playerExternalId is null");
+        Objects.requireNonNull(deliveryKey, "deliveryKey is null");
         String url = trimTrailingSlash(frontendBaseUrl) + "/api/v1/frontend/sessions/" + playerExternalId
                 + "?supersededByEpoch=" + supersededByEpoch;
         HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(2))
+                .header(TraceHeaders.X_DELIVERY_KEY, deliveryKey)
                 .DELETE());
         try {
             httpClient.send(req, HttpResponse.BodyHandlers.discarding());

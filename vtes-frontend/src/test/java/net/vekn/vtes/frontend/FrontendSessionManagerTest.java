@@ -88,7 +88,8 @@ class FrontendSessionManagerTest {
                     request.frontendInstanceId(),
                     request.frontendBaseUrl(),
                     request.connectionEpoch(),
-                    2_000_000_000_000L);
+                    2_000_000_000_000L,
+                    request.deliveryKey());
             playerRoutes.put(request.playerExternalId(), current);
             return new PlayerRegistrationResponse(current, previous);
         }
@@ -110,8 +111,12 @@ class FrontendSessionManagerTest {
         }
 
         @Override
-        public void supersedeRemoteSession(String frontendBaseUrl, UUID playerExternalId, long supersededByEpoch) {
-            remoteSupersedes.add(frontendBaseUrl + "|" + playerExternalId + "|" + supersededByEpoch);
+        public void supersedeRemoteSession(
+                String frontendBaseUrl,
+                UUID playerExternalId,
+                long supersededByEpoch,
+                String deliveryKey) {
+            remoteSupersedes.add(frontendBaseUrl + "|" + playerExternalId + "|" + supersededByEpoch + "|" + deliveryKey);
         }
 
         @Override
@@ -170,19 +175,24 @@ class FrontendSessionManagerTest {
 
         // Previous remote route on frontend-0 gets superseded on Alice's first local connect
         cluster.playerRoutes.put(aliceExt, new PlayerRoute(
-                aliceExt, "frontend-0", "http://fe-0:8080", 10L, 2_000_000_000_000L));
+                aliceExt, "frontend-0", "http://fe-0:8080", 10L, 2_000_000_000_000L, "remote-key-10"));
 
         FakeClientSocket socket1 = new FakeClientSocket();
         long epoch1 = manager.onConnect(aliceExt, socket1);
-        assertThat(cluster.remoteSupersedes).containsExactly("http://fe-0:8080|" + aliceExt + "|" + epoch1);
+        assertThat(cluster.remoteSupersedes)
+                .containsExactly("http://fe-0:8080|" + aliceExt + "|" + epoch1 + "|remote-key-10");
         assertThat(manager.activeSessionCount()).isEqualTo(1);
+        String key1 = cluster.playerRoutes.get(aliceExt).deliveryKey();
+        assertThat(key1).isNotBlank();
 
-        // Local reconnect supersedes socket1 and ignores delayed socket1 disconnect cleanup
+        // Local reconnect supersedes socket1, rotates deliveryKey, and ignores delayed socket1 disconnect cleanup
         FakeClientSocket socket2 = new FakeClientSocket();
         long epoch2 = manager.onConnect(aliceExt, socket2);
         assertThat(epoch2).isGreaterThan(epoch1);
         assertThat(socket1.isOpen()).isFalse();
         assertThat(socket1.closeCode).isEqualTo(1000);
+        String key2 = cluster.playerRoutes.get(aliceExt).deliveryKey();
+        assertThat(key2).isNotBlank().isNotEqualTo(key1);
 
         manager.onDisconnect(aliceExt, epoch1);
         assertThat(manager.activeSessionCount()).isEqualTo(1);
@@ -199,12 +209,20 @@ class FrontendSessionManagerTest {
         manager.onClientText(aliceExt, epoch1, "{\"type\":\"PING\",\"timestamp\":999}");
         assertThat(socket2.sentFrames).hasSize(frameCountBefore);
 
-        // Outbound deliver works for Alice and returns false for offline player
+        // Outbound deliver enforces deliveryKey, delivers for Alice, and returns OFFLINE for offline player
         assertThat(manager.deliver(new OutboundMessageEnvelope(
-                aliceExt, gameId, 1L, "{\"type\":\"GAME_STATE\"}"))).isTrue();
+                aliceExt, gameId, 1L, "{\"type\":\"GAME_STATE\"}"), null))
+                .isEqualTo(FrontendSessionManager.DeliveryResult.UNAUTHORIZED);
+        assertThat(manager.deliver(new OutboundMessageEnvelope(
+                aliceExt, gameId, 1L, "{\"type\":\"GAME_STATE\"}"), key1))
+                .isEqualTo(FrontendSessionManager.DeliveryResult.UNAUTHORIZED);
+        assertThat(manager.deliver(new OutboundMessageEnvelope(
+                aliceExt, gameId, 1L, "{\"type\":\"GAME_STATE\"}"), key2))
+                .isEqualTo(FrontendSessionManager.DeliveryResult.DELIVERED);
         assertThat(socket2.sentFrames.getLast()).isEqualTo("{\"type\":\"GAME_STATE\"}");
         assertThat(manager.deliver(new OutboundMessageEnvelope(
-                offlineExt, gameId, 1L, "{\"type\":\"GAME_STATE\"}"))).isFalse();
+                offlineExt, gameId, 1L, "{\"type\":\"GAME_STATE\"}"), key2))
+                .isEqualTo(FrontendSessionManager.DeliveryResult.OFFLINE);
 
         // Subscribe to game routed to backend-1
         cluster.gameRoutes.put(gameId, new GameRoute(
@@ -243,9 +261,16 @@ class FrontendSessionManagerTest {
         assertThat(jsonErr.get("type").asText()).isEqualTo(WsFrameTypes.ERROR);
         assertThat(jsonErr.get("code").asText()).isEqualTo("INVALID_JSON");
 
-        // Remote supersede ignores stale epoch and closes on newer epoch
-        assertThat(manager.supersedeLocalSession(aliceExt, epoch2)).isFalse();
-        assertThat(manager.supersedeLocalSession(aliceExt, epoch2 + 1L)).isTrue();
+        // Remote supersede rejects wrong/missing key, ignores stale epoch, and closes on newer epoch with valid key
+        assertThat(manager.supersedeLocalSession(aliceExt, epoch2 + 1L, null))
+                .isEqualTo(FrontendSessionManager.SupersedeResult.UNAUTHORIZED);
+        assertThat(manager.supersedeLocalSession(aliceExt, epoch2 + 1L, key1))
+                .isEqualTo(FrontendSessionManager.SupersedeResult.UNAUTHORIZED);
+        assertThat(socket2.isOpen()).isTrue();
+        assertThat(manager.supersedeLocalSession(aliceExt, epoch2, key2))
+                .isEqualTo(FrontendSessionManager.SupersedeResult.NO_OP);
+        assertThat(manager.supersedeLocalSession(aliceExt, epoch2 + 1L, key2))
+                .isEqualTo(FrontendSessionManager.SupersedeResult.SUPERSEDED);
         assertThat(socket2.isOpen()).isFalse();
         assertThat(manager.activeSessionCount()).isZero();
     }
