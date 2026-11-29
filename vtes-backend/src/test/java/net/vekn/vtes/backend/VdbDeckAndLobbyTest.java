@@ -324,9 +324,9 @@ class VdbDeckAndLobbyTest {
                                   "name": "2P Duel",
                                   "author": "VTES Team",
                                   "cards": {
-                                    "200016": 4,
-                                    "200022": 4,
-                                    "100845": 40
+                                    "201591": 4,
+                                    "201596": 4,
+                                    "101850": 40
                                   }
                                 }
                                 """;
@@ -375,8 +375,8 @@ class VdbDeckAndLobbyTest {
                 assertThat(teachingLobby.seats().getFirst().cryptCount()).isEqualTo(7);
                 assertThat(teachingLobby.seats().getFirst().libraryCount()).isEqualTo(40);
 
-                // 2. Two-Player rejects 7-crypt teaching deck, accepts 8-crypt / 40-library,
-                // caps at 2 seats
+                // 2. Two-Player rejects disallowed cards (including 7-crypt teaching deck and standard G1 deck),
+                // accepts 8-crypt / 40-library allowed cards, caps at 2 seats
                 assertThatThrownBy(() -> lobbyManager.createLobby(new GameLobby.CreateLobbyRequest(
                                 null,
                                 aliceExt,
@@ -385,7 +385,17 @@ class VdbDeckAndLobbyTest {
                                 GameLobby.GameMode.TWO_PLAYER,
                                 null)))
                                 .isInstanceOf(IllegalArgumentException.class)
-                                .hasMessageContaining("8 crypt");
+                                .hasMessageContaining("not allowed in this format");
+
+                assertThatThrownBy(() -> lobbyManager.createLobby(new GameLobby.CreateLobbyRequest(
+                                null,
+                                aliceExt,
+                                "Alice",
+                                "https://vdb.im/decks/11906",
+                                GameLobby.GameMode.TWO_PLAYER,
+                                null)))
+                                .isInstanceOf(IllegalArgumentException.class)
+                                .hasMessageContaining("not allowed in this format");
 
                 GameLobby.LobbyState twoPlayerLobby = lobbyManager.createLobby(new GameLobby.CreateLobbyRequest(
                                 null,

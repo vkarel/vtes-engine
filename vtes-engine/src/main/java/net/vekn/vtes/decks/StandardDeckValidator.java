@@ -1,5 +1,11 @@
 package net.vekn.vtes.decks;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -14,9 +20,10 @@ import net.vekn.vtes.utils.Conversions;
  * Configurable {@link DeckValidator} enforcing VTES deck construction rules:
  * <ul>
  *   <li>Minimum crypt size (12 standard, 7 teaching, 8 two-player).</li>
- *   <li>Library size bounds (60–90 standard, 40–90 teaching and two-player).</li>
+ *   <li>Library size bounds (60–90 standard, 40–90 teaching, 40–60 two-player).</li>
  *   <li>Vampire grouping compatibility (vampires may only span at most two consecutive groups, or ANY).</li>
  *   <li>No globally banned cards or format-specific banned cards.</li>
+ *   <li>Optional format-specific card allowlist (used by the official two-player format).</li>
  *   <li>All card IDs must exist in the card repository and have positive quantities.</li>
  * </ul>
  */
@@ -40,10 +47,18 @@ public class StandardDeckValidator implements DeckValidator {
     /** Minimum library size for two-player VTES decks. */
     public static final int TWO_PLAYER_MIN_LIBRARY = 40;
     /** Maximum library size for two-player VTES decks. */
-    public static final int TWO_PLAYER_MAX_LIBRARY = 90;
+    public static final int TWO_PLAYER_MAX_LIBRARY = 60;
+
+    /** Classpath resource listing the 311 official VEKN two-player allowed card IDs. */
+    public static final String TWO_PLAYER_ALLOWED_CARDS_RESOURCE =
+            "/net/vekn/vtes/decks/two-player-allowed-cards.txt";
 
     /** Card IDs banned specifically in the two-player format. */
     public static final Set<String> TWO_PLAYER_BANNED_CARDS = Set.of();
+
+    /** Official VEKN two-player format allowed card IDs (empty allowlist means all non-banned cards allowed). */
+    public static final Set<String> TWO_PLAYER_ALLOWED_CARDS =
+            loadAllowedCardIds(TWO_PLAYER_ALLOWED_CARDS_RESOURCE);
 
     private static final String ANY_GROUP = "ANY";
 
@@ -51,16 +66,17 @@ public class StandardDeckValidator implements DeckValidator {
     private final int minLibrarySize;
     private final int maxLibrarySize;
     private final Set<String> formatBannedCardIds;
+    private final Set<String> allowedCardIds;
 
     /**
      * Constructs a standard deck validator with official tournament rules (12+ crypt, 60–90 library).
      */
     public StandardDeckValidator() {
-        this(STANDARD_MIN_CRYPT, STANDARD_MIN_LIBRARY, STANDARD_MAX_LIBRARY, Set.of());
+        this(STANDARD_MIN_CRYPT, STANDARD_MIN_LIBRARY, STANDARD_MAX_LIBRARY, Set.of(), Set.of());
     }
 
     /**
-     * Constructs a parameterized VTES deck validator.
+     * Constructs a parameterized VTES deck validator with no card allowlist restriction.
      *
      * @param minCryptSize        minimum number of crypt cards ({@code >= 0})
      * @param minLibrarySize      minimum number of library cards ({@code >= 0})
@@ -72,6 +88,24 @@ public class StandardDeckValidator implements DeckValidator {
             int minLibrarySize,
             int maxLibrarySize,
             Set<String> formatBannedCardIds) {
+        this(minCryptSize, minLibrarySize, maxLibrarySize, formatBannedCardIds, Set.of());
+    }
+
+    /**
+     * Constructs a parameterized VTES deck validator with optional format banlist and allowlist.
+     *
+     * @param minCryptSize        minimum number of crypt cards ({@code >= 0})
+     * @param minLibrarySize      minimum number of library cards ({@code >= 0})
+     * @param maxLibrarySize      maximum number of library cards ({@code >= minLibrarySize})
+     * @param formatBannedCardIds additional format-specific banned card IDs, must not be null
+     * @param allowedCardIds      optional format-specific allowed card IDs (empty disables allowlist check)
+     */
+    public StandardDeckValidator(
+            int minCryptSize,
+            int minLibrarySize,
+            int maxLibrarySize,
+            Set<String> formatBannedCardIds,
+            Set<String> allowedCardIds) {
         if (minCryptSize < 0) {
             throw new IllegalArgumentException("minCryptSize must be >= 0");
         }
@@ -82,10 +116,12 @@ public class StandardDeckValidator implements DeckValidator {
             throw new IllegalArgumentException("maxLibrarySize must be >= minLibrarySize");
         }
         Objects.requireNonNull(formatBannedCardIds, "formatBannedCardIds is null");
+        Objects.requireNonNull(allowedCardIds, "allowedCardIds is null");
         this.minCryptSize = minCryptSize;
         this.minLibrarySize = minLibrarySize;
         this.maxLibrarySize = maxLibrarySize;
         this.formatBannedCardIds = Set.copyOf(formatBannedCardIds);
+        this.allowedCardIds = Set.copyOf(allowedCardIds);
     }
 
     /**
@@ -107,11 +143,13 @@ public class StandardDeckValidator implements DeckValidator {
                 TEACHING_MIN_CRYPT,
                 TEACHING_MIN_LIBRARY,
                 TEACHING_MAX_LIBRARY,
+                Set.of(),
                 Set.of());
     }
 
     /**
-     * Returns a validator for two-player VTES decks (8+ crypt, 40–90 library, plus 2-player banlist).
+     * Returns a validator for two-player VTES decks (8+ crypt, 40–60 library, restricted to
+     * {@link #TWO_PLAYER_ALLOWED_CARDS}).
      *
      * @return two-player deck validator
      */
@@ -120,7 +158,8 @@ public class StandardDeckValidator implements DeckValidator {
                 TWO_PLAYER_MIN_CRYPT,
                 TWO_PLAYER_MIN_LIBRARY,
                 TWO_PLAYER_MAX_LIBRARY,
-                TWO_PLAYER_BANNED_CARDS);
+                TWO_PLAYER_BANNED_CARDS,
+                TWO_PLAYER_ALLOWED_CARDS);
     }
 
     @Override
@@ -158,6 +197,9 @@ public class StandardDeckValidator implements DeckValidator {
             if (card.isBanned() || formatBannedCardIds.contains(cardId)) {
                 return Optional.of("Deck contains banned card: " + card.name() + " (" + cardId + ")");
             }
+            if (!allowedCardIds.isEmpty() && !allowedCardIds.contains(cardId)) {
+                return Optional.of("Card is not allowed in this format: " + card.name() + " (" + cardId + ")");
+            }
 
             if (card.isCrypt()) {
                 cryptCount += count;
@@ -194,5 +236,30 @@ public class StandardDeckValidator implements DeckValidator {
         }
 
         return Optional.empty();
+    }
+
+    private static Set<String> loadAllowedCardIds(String resourcePath) {
+        try (InputStream stream = StandardDeckValidator.class.getResourceAsStream(resourcePath)) {
+            if (stream == null) {
+                throw new IllegalStateException("Missing deck validator resource: " + resourcePath);
+            }
+            Set<String> ids = new LinkedHashSet<>();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    int commentIdx = line.indexOf('#');
+                    String cleaned = (commentIdx >= 0 ? line.substring(0, commentIdx) : line).trim();
+                    if (!cleaned.isEmpty()) {
+                        ids.add(cleaned);
+                    }
+                }
+            }
+            if (ids.isEmpty()) {
+                throw new IllegalStateException("Deck validator resource is empty: " + resourcePath);
+            }
+            return Set.copyOf(ids);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to load deck validator resource: " + resourcePath, e);
+        }
     }
 }

@@ -1350,8 +1350,8 @@ class GameEventHandlerTest {
         Entity p2 = EntityUtils.player("Bob", gameId);
 
         Deck deck = Deck.builder()
-                .card("200016", 8)
-                .card("100001", 40)
+                .card("201591", 8)
+                .card("101850", 40)
                 .build();
 
         Environment env = Environment.builder()

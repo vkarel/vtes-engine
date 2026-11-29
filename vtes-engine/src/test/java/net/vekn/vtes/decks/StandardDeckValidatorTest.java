@@ -10,6 +10,7 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.CardsRepository;
+import net.vekn.vtes.cards.StandardCards;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -179,19 +180,61 @@ class StandardDeckValidatorTest {
 
     @Test
     void shouldValidateTwoPlayerDecksAndFormatBanlist() {
+        Cards standardCards = StandardCards.create();
         StandardDeckValidator twoPlayer = StandardDeckValidator.twoPlayer();
 
-        Deck validTwoPlayer = Deck.builder().card("vamp_g1", 8).card("lib_1", 40).build();
-        assertThat(twoPlayer.validate(validTwoPlayer, cards)).isTrue();
+        assertThat(StandardDeckValidator.TWO_PLAYER_ALLOWED_CARDS).hasSize(311);
+        assertThat(StandardDeckValidator.TWO_PLAYER_ALLOWED_CARDS)
+                .allSatisfy(id -> assertThat(standardCards.byId(id)).isNotNull());
 
-        Deck tooFewCrypt = Deck.builder().card("vamp_g1", 7).card("lib_1", 40).build();
-        assertThat(twoPlayer.validate(tooFewCrypt, cards)).isFalse();
+        Deck validTwoPlayer = Deck.builder()
+                .card("201591", 4)
+                .card("201596", 4)
+                .card("101850", 40)
+                .build();
+        assertThat(twoPlayer.validate(validTwoPlayer, standardCards)).isTrue();
 
-        Deck tooFewLibrary = Deck.builder().card("vamp_g1", 8).card("lib_1", 39).build();
-        assertThat(twoPlayer.validate(tooFewLibrary, cards)).isFalse();
+        Deck tooFewCrypt = Deck.builder()
+                .card("201591", 7)
+                .card("101850", 40)
+                .build();
+        assertThat(twoPlayer.validate(tooFewCrypt, standardCards)).isFalse();
+
+        Deck tooFewLibrary = Deck.builder()
+                .card("201591", 8)
+                .card("101850", 39)
+                .build();
+        assertThat(twoPlayer.validate(tooFewLibrary, standardCards)).isFalse();
+
+        Deck maxLibrary = Deck.builder()
+                .card("201591", 8)
+                .card("101850", 60)
+                .build();
+        assertThat(twoPlayer.validate(maxLibrary, standardCards)).isTrue();
+
+        Deck tooManyLibrary = Deck.builder()
+                .card("201591", 8)
+                .card("101850", 61)
+                .build();
+        assertThat(twoPlayer.validateWithReason(tooManyLibrary, standardCards))
+                .isPresent()
+                .get()
+                .asString()
+                .contains("at most 60 library");
+
+        Deck disallowedCard = Deck.builder()
+                .card("200016", 8)
+                .card("101850", 40)
+                .build();
+        assertThat(twoPlayer.validateWithReason(disallowedCard, standardCards))
+                .isPresent()
+                .get()
+                .asString()
+                .contains("not allowed in this format");
 
         StandardDeckValidator withFormatBan = new StandardDeckValidator(8, 40, 90, Set.of("lib_1"));
-        assertThat(withFormatBan.validateWithReason(validTwoPlayer, cards))
+        Deck bannedTestDeck = Deck.builder().card("vamp_g1", 8).card("lib_1", 40).build();
+        assertThat(withFormatBan.validateWithReason(bannedTestDeck, cards))
                 .isPresent()
                 .get()
                 .asString()

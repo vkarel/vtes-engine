@@ -27,7 +27,7 @@ function formatDeckValidator(validator: DeckValidatorType): string {
     case 'TEACHING':
       return 'Teaching (7+ crypt, 40–90 lib)';
     case 'TWO_PLAYER':
-      return '2-Player (8+ crypt, 40–90 lib)';
+      return '2-Player (8+ crypt, 40–60 lib)';
     case 'STANDARD':
     default:
       return 'Standard (12+ crypt, 60–90 lib)';
@@ -242,7 +242,7 @@ export function LobbyPanel() {
               </div>
             ) : (
               <div className="muted">
-                2-Player validator: 8+ crypt, 40–90 library, 3→4 opening transfers.
+                2-Player validator: 8+ crypt, 40–60 library, 3→4 opening transfers.
               </div>
             )}
             <div className="field-group">

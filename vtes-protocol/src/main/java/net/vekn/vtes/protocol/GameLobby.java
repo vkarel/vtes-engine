@@ -47,7 +47,7 @@ public final class GameLobby {
         STANDARD,
         /** Teaching / New Blood preconstructed rules (7+ crypt, 40–90 library). */
         TEACHING,
-        /** Two-player format rules (8+ crypt, 40–90 library, plus 2-player banlist). */
+        /** Two-player format rules (8+ crypt, 40–60 library, plus 2-player allowlist). */
         TWO_PLAYER
     }
 
