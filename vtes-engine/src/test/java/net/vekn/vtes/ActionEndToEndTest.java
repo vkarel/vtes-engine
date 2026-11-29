@@ -710,6 +710,9 @@ class ActionEndToEndTest {
         f.game().input().receive(f.aliceExtId(), DeclareBlocked.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
         drainQueue(f.game());
+        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drainQueue(f.game());
         finishCombatNoDamage(f.game());
 
         assertThat(f.bob().pool()).isEqualTo(10); // bleed was blocked -> no pool burned
@@ -1048,6 +1051,9 @@ class ActionEndToEndTest {
 
         f.game().input().receive(f.aliceExtId(), DeclareBlocked.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
+        drainQueue(f.game());
+        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).build());
         drainQueue(f.game());
         finishCombatNoDamage(f.game());
 

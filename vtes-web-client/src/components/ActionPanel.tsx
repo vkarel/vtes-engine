@@ -34,6 +34,8 @@ const STANDARD_ACTION_LABELS: Record<string, string> = {
   standard_leave_torpor: 'Leave Torpor',
   standard_rescue_from_torpor: 'Rescue from Torpor',
   standard_pass_cancel_priority: 'Pass Cancel Priority',
+  standard_cast_votes: 'Cast Votes',
+  standard_cast_ballot: 'Cast Ballot',
 };
 
 function resolvePlayerName(
@@ -241,6 +243,7 @@ export function ActionPanel() {
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
   const currentAction = useAppSelector((state) => state.game.action);
   const currentGameAction = useAppSelector((state) => state.game.gameAction);
+  const referendum = useAppSelector((state) => state.game.referendum);
   const combat = useAppSelector((state) => state.game.combat);
   const actionLog = useAppSelector((state) => state.game.actionLog);
   const prompts = useAppSelector((state) => state.game.prompts);
@@ -512,25 +515,153 @@ export function ActionPanel() {
           </div>
         )}
 
-        {prompts?.referendumPrompt?.canPassImpulse && gameId && viewerPlayerId && (
-          <div className="prompt-card">
-            <div className="prompt-title">Referendum ({prompts.referendumPrompt.state})</div>
-            <button
-              type="button"
-              onClick={() =>
-                dispatch(
-                  sendGameMessage({
-                    type: 'PASS_REFERENDUM_IMPULSE',
-                    gameId,
-                    playerId: viewerPlayerId,
-                  }),
-                )
-              }
-            >
-              Pass Referendum Impulse
-            </button>
-          </div>
-        )}
+        {prompts?.referendumPrompt && gameId && viewerPlayerId && (() => {
+          const refPrompt = prompts.referendumPrompt;
+          const votesFor =
+            typeof referendum?.effectiveVotesFor === 'number'
+              ? referendum.effectiveVotesFor
+              : null;
+          const votesAgainst =
+            typeof referendum?.effectiveVotesAgainst === 'number'
+              ? referendum.effectiveVotesAgainst
+              : null;
+          return (
+            <div className="prompt-card">
+              <div className="prompt-title">
+                Referendum ({refPrompt.state})
+                {votesFor !== null && votesAgainst !== null && (
+                  <span className="entity-stat-pill">
+                    {' '}
+                    For: {votesFor} · Against: {votesAgainst}
+                  </span>
+                )}
+              </div>
+
+              {refPrompt.state === 'POLLING' && (
+                <div className="button-list">
+                  {refPrompt.availableMinionVotes.flatMap((entry) => {
+                    const minionName =
+                      resolveEntityName(entry.minionId, entitiesById, cardsById) ?? 'Minion';
+                    return (
+                      ['FOR', 'AGAINST'] as const
+                    ).map((side) => (
+                      <button
+                        key={`vote-${entry.minionId}-${side}`}
+                        type="button"
+                        onClick={() =>
+                          dispatch(
+                            sendGameMessage({
+                              type: 'CAST_VOTES',
+                              gameId,
+                              playerId: viewerPlayerId,
+                              sourceId: entry.minionId,
+                              side,
+                              amount: entry.availableVotes,
+                              burnEdge: false,
+                            }),
+                          )
+                        }
+                      >
+                        Vote {side === 'FOR' ? 'For' : 'Against'} ({minionName},{' '}
+                        {entry.availableVotes})
+                      </button>
+                    ));
+                  })}
+
+                  {refPrompt.availablePlayerVotes > 0 &&
+                    (['FOR', 'AGAINST'] as const).map((side) => (
+                      <button
+                        key={`player-vote-${side}`}
+                        type="button"
+                        onClick={() =>
+                          dispatch(
+                            sendGameMessage({
+                              type: 'CAST_VOTES',
+                              gameId,
+                              playerId: viewerPlayerId,
+                              sourceId: viewerPlayerId,
+                              side,
+                              amount: refPrompt.availablePlayerVotes,
+                              burnEdge: false,
+                            }),
+                          )
+                        }
+                      >
+                        Vote {side === 'FOR' ? 'For' : 'Against'} (Player,{' '}
+                        {refPrompt.availablePlayerVotes})
+                      </button>
+                    ))}
+
+                  {refPrompt.canBurnEdge &&
+                    (['FOR', 'AGAINST'] as const).map((side) => (
+                      <button
+                        key={`edge-vote-${side}`}
+                        type="button"
+                        onClick={() =>
+                          dispatch(
+                            sendGameMessage({
+                              type: 'CAST_VOTES',
+                              gameId,
+                              playerId: viewerPlayerId,
+                              sourceId: viewerPlayerId,
+                              side,
+                              amount: 1,
+                              burnEdge: true,
+                            }),
+                          )
+                        }
+                      >
+                        Burn Edge: Vote {side === 'FOR' ? 'For' : 'Against'}
+                      </button>
+                    ))}
+
+                  {refPrompt.availableBallotMinionIds.flatMap((minionId) => {
+                    const minionName =
+                      resolveEntityName(minionId, entitiesById, cardsById) ?? 'Priscus';
+                    return (['FOR', 'AGAINST'] as const).map((side) => (
+                      <button
+                        key={`ballot-${minionId}-${side}`}
+                        type="button"
+                        onClick={() =>
+                          dispatch(
+                            sendGameMessage({
+                              type: 'CAST_BALLOT',
+                              gameId,
+                              playerId: viewerPlayerId,
+                              minionId,
+                              side,
+                            }),
+                          )
+                        }
+                      >
+                        Priscus Ballot {side === 'FOR' ? 'For' : 'Against'} ({minionName})
+                      </button>
+                    ));
+                  })}
+                </div>
+              )}
+
+              {refPrompt.canPassImpulse && (
+                <div className="button-list">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      dispatch(
+                        sendGameMessage({
+                          type: 'PASS_REFERENDUM_IMPULSE',
+                          gameId,
+                          playerId: viewerPlayerId,
+                        }),
+                      )
+                    }
+                  >
+                    Pass Referendum Impulse
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {prompts?.combatPrompt && gameId && viewerPlayerId && (() => {
           const combatPrompt = prompts.combatPrompt;

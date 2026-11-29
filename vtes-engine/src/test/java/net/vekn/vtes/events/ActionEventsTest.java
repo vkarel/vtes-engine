@@ -381,6 +381,7 @@ class ActionEventsTest {
         f.game().queue().push(Events.declareBlock(f.bob().id(), f.bobBlocker().id()));
         f.game().queue().push(Events.passActionImpulse(f.bob().id()));
         f.game().queue().push(Events.declareBlocked(f.alice().id()));
+        f.game().queue().push(Events.passActionImpulse(f.bob().id()));
 
         while (f.game().handleEvent()) {
             // drain queue

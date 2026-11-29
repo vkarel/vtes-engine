@@ -528,6 +528,9 @@ class StandardCardsCombatIntegrationTest {
                     .gameId(f.game().id()).playerId(f.alice().id()).build());
         }
         drainEvents(f.game());
+        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drainEvents(f.game());
         assertThat(huntAction.state()).isEqualTo(ActionState.IN_COMBAT);
         assertThat(huntAction.outcome()).contains(ActionOutcome.BLOCKED);
         CombatView combat = f.game().view().currentCombat().orElseThrow();
@@ -848,6 +851,9 @@ class StandardCardsCombatIntegrationTest {
         drainEvents(f.game());
         f.game().input().receive(f.aliceExtId(), DeclareBlocked.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
+        drainEvents(f.game());
+        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).build());
         drainEvents(f.game());
 
         ActionView bleedAction = f.game().view().currentAction().orElseThrow();

@@ -1651,6 +1651,8 @@ public final class CardBuilder {
             addUnique(resolvedGameActions, StandardGameActions.HUNT);
             addUnique(resolvedGameActions, StandardGameActions.RESCUE);
             addUnique(resolvedGameActions, StandardGameActions.DIABLERIE);
+            addUnique(resolvedGameActions, StandardGameActions.CAST_VOTES);
+            addUnique(resolvedGameActions, StandardGameActions.CAST_BALLOT);
         }
         boolean implemented = implementedOverride != null
                 ? implementedOverride

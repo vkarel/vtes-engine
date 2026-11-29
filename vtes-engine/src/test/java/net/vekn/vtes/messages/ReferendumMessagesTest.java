@@ -482,7 +482,7 @@ class ReferendumMessagesTest {
                         .gameId(f.game().id()).playerId(f.charles().id())
                         .side(VoteSide.AGAINST).burnEdge().build());
         drainEvents(f.game());
-        assertThat(ref.effectiveVotesFor()).isEqualTo(5);
+        assertThat(ref.effectiveVotesFor()).isEqualTo(6);
         assertThat(ref.effectiveVotesAgainst()).isEqualTo(4);
 
         // Charles, Alice, Bob pass -> RESOLVING -> PASSED by 1 -> Alice gains 1 pool -> POST_REFERENDUM
@@ -494,7 +494,7 @@ class ReferendumMessagesTest {
             drainEvents(f.game());
         }
         assertThat(ref.outcome()).contains(ReferendumOutcome.PASSED);
-        assertThat(ref.passedBy()).isEqualTo(1);
+        assertThat(ref.passedBy()).isEqualTo(2);
         assertThat(f.alice().pool()).isEqualTo(21);
         assertThat(ref.state()).isEqualTo(ReferendumState.POST_REFERENDUM);
 
@@ -509,5 +509,76 @@ class ReferendumMessagesTest {
         assertThat(f.game().view().currentReferendum()).isEmpty();
         assertThat(f.game().view().currentAction()).isEmpty();
         assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
+    }
+
+    @Test
+    void shouldGrantInherentPoliticalStealthAndSupportCastVotesAndBallotGameActions() {
+        Fixture f = createFixture();
+
+        f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .actionId(TEST_POL_ID).subjectId(f.alicePrince().id()).providerId(f.polCard().id()).build());
+        drainEvents(f.game());
+        while (f.game().view().currentWindow() == GameWindow.CANCEL_WINDOW) {
+            f.game().view().passCancelPriority();
+            drainEvents(f.game());
+        }
+
+        ActionView politicalAction = f.game().view().currentAction().orElseThrow();
+        assertThat(politicalAction.stealth()).isEqualTo(1);
+
+        // Pass through action declaration & block windows -> enters PRE_POLLING -> POLLING
+        for (int i = 0; i < 20 && f.game().view().currentReferendum().isEmpty(); i++) {
+            UUID holder = politicalAction.impulsePlayerId().orElseThrow();
+            f.game().input().receive(externalIdFor(f, holder),
+                    PassActionImpulse.builder().gameId(f.game().id()).playerId(holder).build());
+            drainEvents(f.game());
+        }
+        ReferendumView ref = f.game().view().currentReferendum().orElseThrow();
+        for (int i = 0; i < 3; i++) {
+            UUID holder = ref.impulsePlayerId().orElseThrow();
+            f.game().input().receive(externalIdFor(f, holder),
+                    PassReferendumImpulse.builder().gameId(f.game().id()).playerId(holder).build());
+            drainEvents(f.game());
+        }
+        assertThat(ref.state()).isEqualTo(ReferendumState.POLLING);
+        assertThat(ref.impulsePlayerId()).contains(f.alice().id());
+
+        // Alice casts 2 minion votes FOR via standard_cast_votes game action
+        f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .actionId(StandardGameActions.CAST_VOTES).subjectId(f.alicePrince().id()).build());
+        drainEvents(f.game());
+        UUID castVotesGaId = f.game().view().currentGameAction().orElseThrow().id();
+        f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .gameActionId(castVotesGaId).argumentName(Attributes.VOTE_SIDE).value("FOR").build());
+        drainEvents(f.game());
+        f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .gameActionId(castVotesGaId).argumentName(Attributes.AMOUNT).value("2").build());
+        drainEvents(f.game());
+
+        assertThat(ref.castVotesFor()).isEqualTo(2);
+        assertThat(ref.effectiveVotesFor()).isEqualTo(3);
+
+        // Alice passes to Bob, who casts a Priscus ballot AGAINST via standard_cast_ballot game action
+        f.game().input().receive(f.aliceExtId(),
+                PassReferendumImpulse.builder().gameId(f.game().id()).playerId(f.alice().id()).build());
+        drainEvents(f.game());
+        assertThat(ref.impulsePlayerId()).contains(f.bob().id());
+
+        f.game().input().receive(f.bobExtId(), ChooseGameAction.builder()
+                .gameId(f.game().id()).playerId(f.bob().id())
+                .actionId(StandardGameActions.CAST_BALLOT).subjectId(f.bobPriscus().id()).build());
+        drainEvents(f.game());
+        UUID castBallotGaId = f.game().view().currentGameAction().orElseThrow().id();
+        f.game().input().receive(f.bobExtId(), ProvideGameActionArgument.builder()
+                .gameId(f.game().id()).playerId(f.bob().id())
+                .gameActionId(castBallotGaId).argumentName(Attributes.VOTE_SIDE).value("AGAINST").build());
+        drainEvents(f.game());
+
+        assertThat(ref.ballotsAgainst()).isEqualTo(1);
+        assertThat(ref.priscusVotesAgainst()).isEqualTo(3);
     }
 }

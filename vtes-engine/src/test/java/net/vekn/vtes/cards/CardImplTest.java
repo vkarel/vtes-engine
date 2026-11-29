@@ -177,7 +177,9 @@ class CardImplTest {
                 StandardGameActions.BLEED,
                 StandardGameActions.HUNT,
                 StandardGameActions.RESCUE,
-                StandardGameActions.DIABLERIE);
+                StandardGameActions.DIABLERIE,
+                StandardGameActions.CAST_VOTES,
+                StandardGameActions.CAST_BALLOT);
         assertThat(vampire.providedGameActionIds()).isEmpty();
 
         Card imbued = CardBuilder.create("200102")

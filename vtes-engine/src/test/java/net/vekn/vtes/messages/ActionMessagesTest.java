@@ -552,7 +552,11 @@ class ActionMessagesTest {
 
         f2.game().input().receive(f2.aliceExtId(),
                 DeclareBlocked.builder().gameId(f2.game().id()).playerId(f2.alice().id()).build());
-        assertThat(f2.game().handleEvent()).isTrue(); // handles DeclareBlockedEvent -> pushes ResolveActionEvent
+        assertThat(f2.game().handleEvent()).isTrue(); // handles DeclareBlockedEvent -> passes impulse to Bob one last time
+        assertThat(a2.impulsePlayerId()).contains(f2.bob().id());
+        f2.game().input().receive(f2.bobExtId(),
+                PassActionImpulse.builder().gameId(f2.game().id()).playerId(f2.bob().id()).build());
+        assertThat(f2.game().handleEvent()).isTrue(); // handles PassActionImpulseEvent -> pushes ResolveActionEvent
         assertThat(f2.game().handleEvent()).isTrue(); // handles ResolveActionEvent -> enters combat
         assertThat(a2.state()).isEqualTo(ActionState.IN_COMBAT);
         assertThat(f2.game().view().currentCombat()).isPresent();

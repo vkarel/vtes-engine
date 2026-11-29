@@ -446,10 +446,13 @@ class ActionMultiPlayerBlockingTest {
 
         assertThat(bleed.intercept()).isEqualTo(2);
 
-        // Bob passes -> Alice declares blocked!
+        // Bob passes -> Alice declares blocked! -> Bob passes final impulse
         passImpulseUntilHolder(t, t.alice().id());
         t.game().input().receive(t.aliceExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
+        drainQueue(t.game());
+        t.game().input().receive(t.bobExtId(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
         drainQueue(t.game());
         finishCombatNoDamage(t.game());
         assertThat(t.game().view().currentAction()).isEmpty();
@@ -546,6 +549,9 @@ class ActionMultiPlayerBlockingTest {
         t.game().input().receive(t.aliceExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        t.game().input().receive(t.daveExtId(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.dave().id()).build());
+        drainQueue(t.game());
         finishCombatNoDamage(t.game());
 
         // Verify [ani] Falcon's Eye (100694) pays 1 blood for +1 intercept when blocking undirected HUNT (base stealth=1)
@@ -577,6 +583,9 @@ class ActionMultiPlayerBlockingTest {
         passImpulseUntilHolder(t, t.alice().id());
         t.game().input().receive(t.aliceExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
+        drainQueue(t.game());
+        t.game().input().receive(t.daveExtId(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.dave().id()).build());
         drainQueue(t.game());
         finishCombatNoDamage(t.game());
 
@@ -626,6 +635,9 @@ class ActionMultiPlayerBlockingTest {
         passImpulseUntilHolder(t, t.bob().id());
         t.game().input().receive(t.bobExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.bob().id()).build());
+        drainQueue(t.game());
+        t.game().input().receive(t.charlesExtId(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.charles().id()).build());
         drainQueue(t.game());
         finishCombatNoDamage(t.game());
         assertThat(charlesForcedLocked.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4); // blocked -> 0 blood burned!
@@ -705,6 +717,9 @@ class ActionMultiPlayerBlockingTest {
         t.game().input().receive(t.aliceExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        t.game().input().receive(t.charlesExtId(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.charles().id()).build());
+        drainQueue(t.game());
         finishCombatNoDamage(t.game());
 
         // Anneke locked + woken via On the Qui Vive can STILL passively block Vampire,
@@ -756,6 +771,9 @@ class ActionMultiPlayerBlockingTest {
         t.game().input().receive(t.aliceExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        t.game().input().receive(t.bobExtId(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
+        drainQueue(t.game());
         finishCombatNoDamage(t.game());
 
         // 3. Organized Resistance (102230):
@@ -784,6 +802,9 @@ class ActionMultiPlayerBlockingTest {
         t.game().input().receive(t.aliceExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        t.game().input().receive(t.bobExtId(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
+        drainQueue(t.game());
         finishCombatNoDamage(t.game());
 
         //    Mode 1: on a new bleed where Coach Tyrone blocks, locked Baron plays Mode 1 to give Coach Tyrone +1 intercept
@@ -809,6 +830,9 @@ class ActionMultiPlayerBlockingTest {
         passImpulseUntilHolder(t, t.alice().id());
         t.game().input().receive(t.aliceExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
+        drainQueue(t.game());
+        t.game().input().receive(t.bobExtId(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
         drainQueue(t.game());
         finishCombatNoDamage(t.game());
 

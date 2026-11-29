@@ -815,18 +815,19 @@ public class ActionView extends View {
     }
 
     /**
-     * Computes the live total stealth of this action (combining action stealth
-     * modifiers and
-     * ongoing stealth on the acting minion), floored at {@code 0}.
+     * Computes the live total stealth of this action (combining inherent {@code +1} stealth for
+     * political action cards, action stealth modifiers, and ongoing stealth on the acting minion),
+     * floored at {@code 0}.
      *
      * @return effective action stealth
      */
     public int stealth() {
+        int inherentStealth = (actionKind() == ActionKind.POLITICAL && optionalCardId().isPresent()) ? 1 : 0;
         int actionStealth = integerValue(Attributes.STEALTH, 0).value();
         int minionStealth = actingMinion()
                 .map(minion -> minion.integerValue(Attributes.STEALTH, 0).value())
                 .orElse(0);
-        return Math.max(0, actionStealth + minionStealth);
+        return Math.max(0, inherentStealth + actionStealth + minionStealth);
     }
 
     /**
@@ -1171,8 +1172,11 @@ public class ActionView extends View {
 
     /**
      * Declares the action blocked by the currently declared blocking minion,
-     * allowed only when a
-     * blocking minion is declared and {@code intercept() >= stealth()}.
+     * allowed only when a blocking minion is declared and {@code intercept() >= stealth()}.
+     * Hands impulse to the blocking player one last time (with {@code consecutivePasses = order.size() - 1})
+     * so they may play final reactions before resolving as {@link ActionOutcome#BLOCKED}, or
+     * resolves immediately when only one player is in the impulse ring or the blocking player is
+     * the acting player.
      *
      * @param playerId the acting player UUID, must not be null
      * @throws EngineInvalidArgumentException if not in
@@ -1198,7 +1202,17 @@ public class ActionView extends View {
         context.require(() -> intercept() >= stealth(),
                 "Cannot declare blocked when stealth exceeds intercept");
 
-        enterResolving(ActionOutcome.BLOCKED);
+        UUID blockingPlayerId = blockingMinion()
+                .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
+                .orElse(actingPlayerId());
+        List<UUID> order = impulseOrder();
+        if (order.size() <= 1 || blockingPlayerId.equals(actingPlayerId())) {
+            enterResolving(ActionOutcome.BLOCKED);
+        } else {
+            set(Attributes.CONSECUTIVE_PASSES, order.size() - 1);
+            set(Attributes.IMPULSE_PLAYER, blockingPlayerId);
+            syncGameWindow();
+        }
         context.leave();
     }
 

@@ -21,6 +21,7 @@ import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.DisciplineLevel;
+import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
@@ -29,6 +30,7 @@ import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.VoteSide;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
@@ -157,6 +159,18 @@ public final class StandardGameActions {
      * have passed).
      */
     public static final String PASS_CANCEL_PRIORITY = "standard_pass_cancel_priority";
+
+    /**
+     * Standard game action identifier for casting votes during an active referendum's
+     * {@link ReferendumState#POLLING} step (from a player, a controlled minion, or burning The Edge).
+     */
+    public static final String CAST_VOTES = "standard_cast_votes";
+
+    /**
+     * Standard game action identifier for casting a Priscus sub-referendum ballot during an
+     * active referendum's {@link ReferendumState#POLLING} step.
+     */
+    public static final String CAST_BALLOT = "standard_cast_ballot";
 
     private static final BiPredicate<Game, View> READY_MINION_ACTION = allOf(
             inPhase(Phase.MINION),
@@ -694,6 +708,146 @@ public final class StandardGameActions {
                                 .isPresent()))
                 .evaluate((game, actionView) -> game.queue()
                         .pushFirst(Events.passCancelPriority(actionView.controllerId())))
+                .build();
+    }
+
+    private static OptionChoiceArgument voteSideArgument() {
+        return OptionChoiceArgument.builder(Attributes.VOTE_SIDE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                .options(List.of(
+                        new ArgumentPromptSpec.OptionItem(VoteSide.FOR.name(), "For"),
+                        new ArgumentPromptSpec.OptionItem(VoteSide.AGAINST.name(), "Against")))
+                .build();
+    }
+
+    private static int maxAvailableVotesForSubject(Game game, ReferendumView referendum, View subject) {
+        if (game == null || referendum == null || subject == null) {
+            return 0;
+        }
+        if (subject instanceof PlayerView player) {
+            int playerVotes = referendum.availableVotesForPlayer(player);
+            if (playerVotes > 0) {
+                return playerVotes;
+            }
+            return referendum.canBurnEdgeForVote(player.id()) ? 1 : 0;
+        }
+        return referendum.availableVotesForMinion(subject);
+    }
+
+    /**
+     * Creates the definition for the standard cast-votes action allowing the Methuselah holding
+     * referendum impulse during {@link ReferendumState#POLLING} to cast available votes from a
+     * player, a controlled minion, or by burning The Edge.
+     *
+     * @return the {@link GameActionDefinition} for casting votes
+     */
+    public static GameActionDefinition castVotes() {
+        return GameActionDefinitionBuilder.create(CAST_VOTES)
+                .name("Cast Votes")
+                .type(GameActionType.REFERENDUM)
+                .drawRole(DrawActionRole.NONE)
+                .assignable((game, subject) -> subject instanceof PlayerView
+                        || (subject != null && isMinion().test(game, subject)))
+                .usable((game, subject) -> {
+                    if (game == null || subject == null) {
+                        return false;
+                    }
+                    if (game.view().currentWindow() == GameWindow.CANCEL_WINDOW
+                            || game.view().currentGameAction().isPresent()) {
+                        return false;
+                    }
+                    Optional<ReferendumView> refOpt = game.view().currentReferendum();
+                    if (refOpt.isEmpty()) {
+                        return false;
+                    }
+                    ReferendumView referendum = refOpt.get();
+                    if (referendum.state() != ReferendumState.POLLING) {
+                        return false;
+                    }
+                    UUID controllerId = subject instanceof PlayerView
+                            ? subject.id()
+                            : subject.optionalId(Attributes.CONTROLLER).orElse(null);
+                    if (controllerId == null || !Optional.of(controllerId).equals(referendum.impulsePlayerId())) {
+                        return false;
+                    }
+                    return maxAvailableVotesForSubject(game, referendum, subject) > 0;
+                })
+                .argument(voteSideArgument())
+                .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                        .min(1)
+                        .max(actionView -> {
+                            ReferendumView ref = actionView.game().view().currentReferendum().orElse(null);
+                            View subject = actionView.subject().orElse(null);
+                            return Math.max(1, maxAvailableVotesForSubject(actionView.game(), ref, subject));
+                        })
+                        .unit("votes")
+                        .build())
+                .evaluate((game, actionView) -> {
+                    ReferendumView referendum = game.view().currentReferendum().orElseThrow(
+                            () -> new EngineNoSuchElementException("No active referendum for Cast Votes"));
+                    View subject = actionView.subject().orElseThrow(
+                            () -> new EngineNoSuchElementException("Missing subject for Cast Votes"));
+                    VoteSide side = VoteSide.valueOf(actionView.mandatoryString(Attributes.VOTE_SIDE)
+                            .trim().toUpperCase(java.util.Locale.ROOT));
+                    int amount = Integer.parseInt(actionView.mandatoryString(Attributes.AMOUNT).trim());
+                    boolean burnEdge = subject instanceof PlayerView player
+                            && referendum.availableVotesForPlayer(player) == 0
+                            && referendum.canBurnEdgeForVote(player.id());
+                    game.queue().push(Events.castVotes(
+                            actionView.controllerId(),
+                            subject.id(),
+                            side,
+                            amount,
+                            burnEdge));
+                })
+                .build();
+    }
+
+    /**
+     * Creates the definition for the standard cast-ballot action allowing the Methuselah holding
+     * referendum impulse during {@link ReferendumState#POLLING} to cast a Priscus sub-referendum
+     * ballot with an eligible controlled Priscus vampire.
+     *
+     * @return the {@link GameActionDefinition} for casting a Priscus ballot
+     */
+    public static GameActionDefinition castBallot() {
+        return GameActionDefinitionBuilder.create(CAST_BALLOT)
+                .name("Cast Ballot")
+                .type(GameActionType.REFERENDUM)
+                .drawRole(DrawActionRole.NONE)
+                .assignable(isVampire())
+                .usable((game, subject) -> {
+                    if (game == null || subject == null) {
+                        return false;
+                    }
+                    if (game.view().currentWindow() == GameWindow.CANCEL_WINDOW
+                            || game.view().currentGameAction().isPresent()) {
+                        return false;
+                    }
+                    Optional<ReferendumView> refOpt = game.view().currentReferendum();
+                    if (refOpt.isEmpty()) {
+                        return false;
+                    }
+                    ReferendumView referendum = refOpt.get();
+                    if (referendum.state() != ReferendumState.POLLING) {
+                        return false;
+                    }
+                    UUID controllerId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+                    if (controllerId == null || !Optional.of(controllerId).equals(referendum.impulsePlayerId())) {
+                        return false;
+                    }
+                    return referendum.availableBallotsForMinion(subject) > 0;
+                })
+                .argument(voteSideArgument())
+                .evaluate((game, actionView) -> {
+                    View subject = actionView.subject().orElseThrow(
+                            () -> new EngineNoSuchElementException("Missing subject for Cast Ballot"));
+                    VoteSide side = VoteSide.valueOf(actionView.mandatoryString(Attributes.VOTE_SIDE)
+                            .trim().toUpperCase(java.util.Locale.ROOT));
+                    game.queue().push(Events.castBallot(
+                            actionView.controllerId(),
+                            subject.id(),
+                            side));
+                })
                 .build();
     }
 
@@ -2252,7 +2406,9 @@ public final class StandardGameActions {
                 diablerie(),
                 edgeUnlockPool(),
                 endPhase(),
-                passCancelPriority()));
+                passCancelPriority(),
+                castVotes(),
+                castBallot()));
         definitions.addAll(cards.gameActionDefinitions());
         return new GameActionDefinitionsRepository(definitions);
     }

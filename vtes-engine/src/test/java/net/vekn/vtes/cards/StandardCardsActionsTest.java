@@ -331,6 +331,11 @@ class StandardCardsActionsTest {
                                 .playerId(t.alice().id())
                                 .build());
                 drainQueue(t.game());
+                t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
+                                .gameId(t.game().id())
+                                .playerId(t.bob().id())
+                                .build());
+                drainQueue(t.game());
                 finishCombatNoDamage(t.game());
         }
 
@@ -733,6 +738,9 @@ class StandardCardsActionsTest {
                 drainQueue(t.game());
                 t.game().input().receive(t.aliceExt(), DeclareBlocked.builder()
                                 .gameId(t.game().id()).playerId(t.alice().id()).build());
+                drainQueue(t.game());
+                t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
+                                .gameId(t.game().id()).playerId(t.bob().id()).build());
                 drainQueue(t.game());
                 finishCombatNoDamage(t.game());
                 assertThat(madison.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(5);

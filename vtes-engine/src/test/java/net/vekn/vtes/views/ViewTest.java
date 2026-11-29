@@ -575,7 +575,9 @@ class ViewTest {
                                                 StandardGameActions.BLEED,
                                                 StandardGameActions.HUNT,
                                                 StandardGameActions.RESCUE,
-                                                StandardGameActions.DIABLERIE);
+                                                StandardGameActions.DIABLERIE,
+                                                StandardGameActions.CAST_VOTES,
+                                                StandardGameActions.CAST_BALLOT);
 
                 assertThat(imbuedView.gameActions())
                                 .extracting(GameActionDefinition::id)
@@ -619,7 +621,7 @@ class ViewTest {
                 // Locking prevents usability while assigned actions remain
                 vampView.set(Attributes.LOCKED, true);
                 assertThat(vampView.usableGameActions()).isEmpty();
-                assertThat(vampView.gameActions()).hasSize(7);
+                assertThat(vampView.gameActions()).hasSize(9);
         }
 
         @Test
@@ -824,7 +826,8 @@ class ViewTest {
                                                 StandardGameActions.INFLUENCE_DRAW_CRYPT,
                                                 StandardGameActions.EDGE_UNLOCK_POOL,
                                                 StandardGameActions.END_PHASE,
-                                                StandardGameActions.PASS_CANCEL_PRIORITY);
+                                                StandardGameActions.PASS_CANCEL_PRIORITY,
+                                                StandardGameActions.CAST_VOTES);
 
                 stdGame.reconcile();
                 assertThat(alice.gameActions())
@@ -835,7 +838,8 @@ class ViewTest {
                                                 StandardGameActions.INFLUENCE_DRAW_CRYPT,
                                                 StandardGameActions.EDGE_UNLOCK_POOL,
                                                 StandardGameActions.END_PHASE,
-                                                StandardGameActions.PASS_CANCEL_PRIORITY);
+                                                StandardGameActions.PASS_CANCEL_PRIORITY,
+                                                StandardGameActions.CAST_VOTES);
         }
 
         @Test

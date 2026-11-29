@@ -685,13 +685,15 @@ public class ReferendumView extends View {
     }
 
     /**
-     * Returns total effective votes in favor, combining standard cast votes and any winning
-     * Priscus 3-vote block.
+     * Returns total effective votes in favor, combining the {@code +1} inherent vote from a
+     * calling political action (when {@link #actionId()} is present), standard cast votes, and any
+     * winning Priscus 3-vote block.
      *
      * @return effective votes in favor
      */
     public int effectiveVotesFor() {
-        return castVotesFor() + priscusVotesFor();
+        int politicalActionVote = actionId().isPresent() ? 1 : 0;
+        return politicalActionVote + castVotesFor() + priscusVotesFor();
     }
 
     /**

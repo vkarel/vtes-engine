@@ -388,7 +388,7 @@ class PoliticalActionEndToEndTest {
         // Bob voted only FOR so Bribes gives Bob +1 pool -> 20 - 2 + 1 = 19; Charles voted AGAINST -> 18.
         passEntireReferendumPhase(t);
         assertThat(ref.outcome()).contains(ReferendumOutcome.PASSED);
-        assertThat(ref.passedBy()).isEqualTo(5);
+        assertThat(ref.passedBy()).isEqualTo(6);
         assertThat(t.bob().pool()).isEqualTo(19);
         assertThat(t.charles().pool()).isEqualTo(18);
         assertThat(ref.state()).isEqualTo(ReferendumState.POST_REFERENDUM);
@@ -408,7 +408,7 @@ class PoliticalActionEndToEndTest {
         passCancelWindow(t.game());
 
         assertThat(t.alice().pool()).isEqualTo(23); // 21 + 2
-        assertThat(alicePrince.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(5); // 2 + 3
+        assertThat(alicePrince.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(6); // 2 + 4 (capped at 6)
 
         passEntireReferendumPhase(t);
         assertThat(t.game().view().currentReferendum()).isEmpty();
@@ -611,10 +611,19 @@ class PoliticalActionEndToEndTest {
         passAllBlocks(t);
         drainEvents(t.game());
 
-        // Pass with 0 FOR vs 0 AGAINST -> FAILED referendum
+        // Pass PRE_POLLING, then Bob casts 2 AGAINST votes (1 FOR vs 2 AGAINST -> FAILED referendum)
         passEntireReferendumPhase(t); // PRE_POLLING
+        t.bob().set(Attributes.VOTES, 2);
+        ReferendumView ref1 = t.game().view().currentReferendum().orElseThrow();
+        t.game().input().receive(t.aliceExt(),
+                PassReferendumImpulse.builder().gameId(t.game().id()).playerId(t.alice().id()).build());
+        drainEvents(t.game());
+        t.game().input().receive(t.bobExt(), CastVotes.builder()
+                .gameId(t.game().id()).playerId(t.bob().id())
+                .sourceId(t.bob().id()).side(VoteSide.AGAINST).amount(2).build());
+        drainEvents(t.game());
         passEntireReferendumPhase(t); // POLLING -> FAILED
-        assertThat(t.game().view().currentReferendum().orElseThrow().outcome()).contains(ReferendumOutcome.FAILED);
+        assertThat(ref1.outcome()).contains(ReferendumOutcome.FAILED);
         passEntireReferendumPhase(t); // POST_REFERENDUM -> Action resolves SUCCESSFUL
         assertThat(outcomeLog).containsExactly("ON_SUCCESS");
         assertThat(alicePrince.optionalBoolean(Attributes.LOCKED, false)).isFalse();

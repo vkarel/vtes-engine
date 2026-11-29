@@ -404,6 +404,9 @@ class ActionViewTest {
         // After declareBlock with stealth=1 and intercept 0 -> impulse was Charles; let Charles pass to Alice
         action.passImpulse(f.charles().id());
         action.declareBlocked(f.alice().id());
+        assertThat(action.state()).isEqualTo(ActionState.BLOCK_ATTEMPT);
+        assertThat(action.impulsePlayerId()).contains(f.charles().id());
+        action.passImpulse(f.charles().id());
         assertThat(action.state()).isEqualTo(ActionState.RESOLVING);
         assertThat(action.outcome()).contains(ActionOutcome.BLOCKED);
         assertThat(action.impulsePlayerId()).isEmpty();

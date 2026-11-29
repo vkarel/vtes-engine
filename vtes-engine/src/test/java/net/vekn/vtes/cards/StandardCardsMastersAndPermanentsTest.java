@@ -644,6 +644,9 @@ class StandardCardsMastersAndPermanentsTest {
         t.game().input().receive(t.aliceExt(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());
+        t.game().input().receive(t.charlesExt(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.charles().id()).build());
+        drainQueue(t.game());
         finishCombatNoDamage(t.game());
         assertThat(t.alice().pool()).isEqualTo(19);
         assertThat(t.game().getView(razorBlocked.id()).region()).isEqualTo(Region.ASH_HEAP);

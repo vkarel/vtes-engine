@@ -437,7 +437,7 @@ class ClientContextAndPromptsProjectionTest {
         assertThat(spectator.referendum().castBallots())
                 .containsExactly(new ClientCastBallot(priscus.id(), t.bob().id(), VoteSide.AGAINST));
         assertThat(spectator.referendum().priscusVotesAgainst()).isEqualTo(3);
-        assertThat(spectator.referendum().effectiveVotesFor()).isEqualTo(2);
+        assertThat(spectator.referendum().effectiveVotesFor()).isEqualTo(3);
         assertThat(spectator.referendum().effectiveVotesAgainst()).isEqualTo(3);
     }
 

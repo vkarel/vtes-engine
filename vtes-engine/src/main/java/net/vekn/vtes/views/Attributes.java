@@ -207,6 +207,8 @@ public interface Attributes {
     String ABSTAINING_MINIONS = "abstainingMinions";
     /** Attribute key storing serialized allocation pairs ({@code "<uuid>=<amount>,..."}) for referendum terms or modifiers. */
     String ALLOCATIONS = "allocations";
+    /** Attribute key storing the chosen {@code FOR}/{@code AGAINST} side for referendum vote/ballot actions. */
+    String VOTE_SIDE = "voteSide";
 
     // Minion attributes
     /** Attribute key for the minion's current blood counters. */

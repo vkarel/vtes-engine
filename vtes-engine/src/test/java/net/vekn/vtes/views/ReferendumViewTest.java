@@ -358,7 +358,7 @@ class ReferendumViewTest {
         ref.castVotes(t.bob().id(), null, VoteSide.FOR, 1, true);
         assertThat(ref.isEdgeBurned()).isTrue();
         assertThat(t.game().view().edgeHolderId()).isEmpty();
-        assertThat(ref.effectiveVotesFor()).isEqualTo(2 + 1 + 1 + 3);
+        assertThat(ref.effectiveVotesFor()).isEqualTo(1 + 2 + 1 + 1 + 3);
         assertThat(ref.effectiveVotesAgainst()).isEqualTo(1);
         assertThat(ref.playersWhoVotedForOnly()).containsExactly(t.bob().id());
         ref.passImpulse(t.bob().id());
@@ -367,7 +367,7 @@ class ReferendumViewTest {
         ref.castBallot(t.charles().id(), t.charlesPriscus().id(), VoteSide.AGAINST);
         assertThat(ref.priscusVotesFor()).isZero();
         assertThat(ref.priscusVotesAgainst()).isZero();
-        assertThat(ref.effectiveVotesFor()).isEqualTo(4);
+        assertThat(ref.effectiveVotesFor()).isEqualTo(5);
         assertThat(ref.effectiveVotesAgainst()).isEqualTo(1);
 
         // Cancel Charles's Priscus ballot via abstention (Scalpel Tongue): Bob wins Priscus block back!
@@ -384,9 +384,9 @@ class ReferendumViewTest {
         assertThat(ref.state()).isEqualTo(ReferendumState.RESOLVING);
         drainEvents(t.game());
 
-        // Referendum PASSED by 7 - 1 = 6; Bob burned 3 pool; POST_REFERENDUM opens
+        // Referendum PASSED by 8 - 1 = 7; Bob burned 3 pool; POST_REFERENDUM opens
         assertThat(ref.outcome()).contains(ReferendumOutcome.PASSED);
-        assertThat(ref.passedBy()).isEqualTo(6);
+        assertThat(ref.passedBy()).isEqualTo(7);
         assertThat(t.bob().pool()).isEqualTo(17);
         assertThat(ref.state()).isEqualTo(ReferendumState.POST_REFERENDUM);
         assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.REFERENDUM_POST);
@@ -472,7 +472,7 @@ class ReferendumViewTest {
         current.passImpulse(t.alice().id());
         current.passImpulse(t.bob().id());
         drainEvents(t.game());
-        assertThat(current.outcome()).contains(ReferendumOutcome.FAILED);
+        assertThat(current.outcome()).contains(ReferendumOutcome.PASSED);
         current.passImpulse(t.alice().id());
         current.passImpulse(t.bob().id());
         drainEvents(t.game());
@@ -490,7 +490,7 @@ class ReferendumViewTest {
                 .build());
         drainEvents(t.game());
 
-        assertThat(t.alice().pool()).isEqualTo(21);
+        assertThat(t.alice().pool()).isEqualTo(23);
         assertThat(t.game().view().edgeHolderId()).contains(t.alice().id());
         assertThat(t.game().view().isEdgeUnlockUsed()).isTrue();
         assertThat(t.alice().usableGameActions())
