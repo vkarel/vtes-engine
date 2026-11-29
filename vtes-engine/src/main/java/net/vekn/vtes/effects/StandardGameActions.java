@@ -109,6 +109,12 @@ public final class StandardGameActions {
     public static final String INFLUENCE_OUT = "standard_influence_out";
 
     /**
+     * Standard game action identifier for drawing one card from the crypt into the
+     * uncontrolled region during the influence phase at a cost of 4 transfers and 1 pool.
+     */
+    public static final String INFLUENCE_DRAW_CRYPT = "standard_influence_draw_crypt";
+
+    /**
      * Standard game action identifier for bleeding a Methuselah with a ready crypt
      * minion.
      */
@@ -160,9 +166,14 @@ public final class StandardGameActions {
     }
 
     private static BiPredicate<Game, View> hasTransfers(int minTransfers) {
-        return (game, subject) -> subject != null
-                && subject.optionalId(Attributes.CONTROLLER).isPresent()
-                && subject.controller().as(PlayerView.class).transfers() >= minTransfers;
+        return (game, subject) -> {
+            if (subject instanceof PlayerView player) {
+                return player.transfers() >= minTransfers;
+            }
+            return subject != null
+                    && subject.optionalId(Attributes.CONTROLLER).isPresent()
+                    && subject.controller().as(PlayerView.class).transfers() >= minTransfers;
+        };
     }
 
     private static BiPredicate<Game, View> hasDiscardActions(int minActions) {
@@ -398,6 +409,34 @@ public final class StandardGameActions {
                                     "Insufficient blood for influenceOut: blood=${blood}, capacity=${capacity}");
                     card.moveTo(Region.READY);
                     player.reconcile();
+                })
+                .build();
+    }
+
+    /**
+     * Creates the definition for the standard influence-phase crypt draw action, allowing the
+     * active player to spend 4 transfers and 1 pool to draw one card from their crypt into their
+     * uncontrolled region.
+     *
+     * @return the {@link GameActionDefinition} for drawing a crypt card during influence phase
+     */
+    public static GameActionDefinition influenceDrawCrypt() {
+        return GameActionDefinitionBuilder.create(INFLUENCE_DRAW_CRYPT)
+                .name("Draw Crypt Card")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.INFLUENCE),
+                        isActivePlayer(),
+                        canPayPool(1),
+                        hasTransfers(4),
+                        (game, subject) -> subject instanceof PlayerView player && !player.crypt().isEmpty()))
+                .evaluate((game, actionView) -> {
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    player.set(Attributes.TRANSFERS, player.transfers() - 4);
+                    payPool(game, player, 1);
+                    player.drawCryptCard();
                 })
                 .build();
     }
@@ -2191,6 +2230,7 @@ public final class StandardGameActions {
                 influenceTo(),
                 influenceFrom(),
                 influenceOut(),
+                influenceDrawCrypt(),
                 bleed(),
                 hunt(),
                 rescue(),

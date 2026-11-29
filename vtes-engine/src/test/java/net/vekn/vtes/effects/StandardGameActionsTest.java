@@ -2757,4 +2757,81 @@ class StandardGameActionsTest {
                 assertThat(gameView.currentWindow()).isEqualTo(GameWindow.MASTER_PHASE);
                 assertThat(alice.pool()).isEqualTo(20);
         }
+
+        @Test
+        void shouldDrawCryptCardDuringInfluencePhaseForFourTransfersAndOnePool() {
+                Entity aliceEntity = EntityUtils.player("Alice", gameId);
+                Entity bobEntity = EntityUtils.player("Bob", gameId);
+                Entity cryptCard1 = EntityUtils.card("200016", Region.CRYPT, aliceEntity.id());
+                cryptCard1.set(Attributes.INDEX, "0");
+                Entity cryptCard2 = EntityUtils.card("200001", Region.CRYPT, aliceEntity.id());
+                cryptCard2.set(Attributes.INDEX, "1");
+
+                Game game = new Game.Builder()
+                                .environment(environment)
+                                .id(gameId)
+                                .entity(gameEntity)
+                                .entity(aliceEntity)
+                                .entity(bobEntity)
+                                .entity(cryptCard1)
+                                .entity(cryptCard2)
+                                .build();
+                game.reconcile();
+
+                GameView gameView = game.view();
+                PlayerView alice = game.getView(aliceEntity.id(), PlayerView.class);
+                PlayerView bob = game.getView(bobEntity.id(), PlayerView.class);
+                alice.set(Attributes.POOL, 10);
+                alice.set(Attributes.TRANSFERS, 4);
+                bob.set(Attributes.POOL, 10);
+                bob.set(Attributes.TRANSFERS, 4);
+
+                GameActionDefinition def = environment.gameActionDefinitions()
+                                .byId(StandardGameActions.INFLUENCE_DRAW_CRYPT);
+                assertThat(def).isNotNull();
+                assertThat(alice.gameActions())
+                                .extracting(GameActionDefinition::id)
+                                .contains(StandardGameActions.INFLUENCE_DRAW_CRYPT);
+
+                // Not usable outside INFLUENCE phase
+                gameView.setActivePlayer(alice.id());
+                gameView.setPhase(Phase.UNLOCK);
+                assertThat(def.isUsable(game, alice)).isFalse();
+
+                // Usable in INFLUENCE phase for active player with >= 4 transfers, >= 1 pool, non-empty crypt
+                gameView.setPhase(Phase.INFLUENCE);
+                game.handleAllEvents();
+                alice.set(Attributes.TRANSFERS, 4);
+                assertThat(def.isUsable(game, alice)).isTrue();
+                assertThat(def.isUsable(game, bob)).isFalse();
+
+                // Not usable with < 4 transfers or 0 pool
+                alice.set(Attributes.TRANSFERS, 3);
+                assertThat(def.isUsable(game, alice)).isFalse();
+                alice.set(Attributes.TRANSFERS, 4);
+                alice.set(Attributes.POOL, 0);
+                assertThat(def.isUsable(game, alice)).isFalse();
+                alice.set(Attributes.POOL, 10);
+
+                // Execute action -> spends 4 transfers & 1 pool, draws top crypt card to uncontrolled
+                game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                                .gameId(gameId)
+                                .playerId(alice.id())
+                                .actionId(StandardGameActions.INFLUENCE_DRAW_CRYPT)
+                                .build());
+                game.handleAllEvents();
+
+                assertThat(alice.transfers()).isZero();
+                assertThat(alice.pool()).isEqualTo(9);
+                assertThat(alice.crypt()).hasSize(1);
+                assertThat(alice.uncontrolled()).hasSize(1);
+                assertThat(alice.uncontrolled().getFirst().id()).isEqualTo(cryptCard1.id());
+                assertThat(def.isUsable(game, alice)).isFalse();
+
+                // Empty crypt also disables usability even when transfers & pool are sufficient
+                alice.set(Attributes.TRANSFERS, 4);
+                alice.drawCryptCard();
+                assertThat(alice.crypt()).isEmpty();
+                assertThat(def.isUsable(game, alice)).isFalse();
+        }
 }

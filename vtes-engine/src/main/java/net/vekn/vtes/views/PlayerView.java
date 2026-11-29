@@ -258,6 +258,7 @@ public class PlayerView extends View {
         return List.of(
                 StandardGameActions.DRAW_CARD,
                 StandardGameActions.DISCARD_CARD,
+                StandardGameActions.INFLUENCE_DRAW_CRYPT,
                 StandardGameActions.EDGE_UNLOCK_POOL,
                 StandardGameActions.END_PHASE,
                 StandardGameActions.PASS_CANCEL_PRIORITY);
