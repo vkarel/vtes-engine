@@ -298,7 +298,16 @@ describe('lobbySlice & ws URL resolution', () => {
             playerExternalId: 'ext-bob',
             name: 'Bob',
             attributes: { pool: '25', transfers: '4' },
-            cards: [{ cardId: '200016', region: 'READY', attributes: { blood: '3' } }],
+            cards: [
+              { cardId: '200016', region: 'READY', attributes: { blood: '3' }, clientId: 'vamp-1' },
+              {
+                cardId: '100001',
+                region: 'IN_PLAY',
+                attributes: { effectLevel: 'superior' },
+                clientId: 'equip-1',
+                attachedToClientId: 'vamp-1',
+              },
+            ],
           },
         ],
       }),

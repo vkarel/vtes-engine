@@ -362,6 +362,94 @@ class GameManagerTest {
         assertThat(delta.state().game().attributes().get("phase")).isEqualTo("INFLUENCE");
     }
 
+    @Test
+    void shouldAttachScenarioPermanentToHostAndRejectInvalidTarget() throws Exception {
+        StubClusterClient cluster = new StubClusterClient();
+        InMemoryGameStore store = new InMemoryGameStore();
+        GameManager manager = new GameManager(
+                store,
+                cluster,
+                "backend-1",
+                "http://backend-1:8082",
+                30_000L,
+                Clock.fixed(Instant.ofEpochMilli(1_700_000_000_000L), ZoneOffset.UTC));
+
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+        cluster.registerPlayerRoute(aliceExt, "fe-1", "http://fe-1:8080", 1L);
+
+        CreateScenarioRequest validRequest = new CreateScenarioRequest(
+                null,
+                "MINION",
+                0,
+                1,
+                Map.of(),
+                List.of(
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                aliceExt,
+                                "Alice",
+                                Map.of(),
+                                List.of(
+                                        new CreateScenarioRequest.ScenarioCard(
+                                                "200016",
+                                                "READY",
+                                                Map.of(),
+                                                "vamp-1",
+                                                null),
+                                        new CreateScenarioRequest.ScenarioCard(
+                                                "100001",
+                                                "IN_PLAY",
+                                                Map.of("effectLevel", "superior"),
+                                                "equip-1",
+                                                "vamp-1"))),
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                bobExt,
+                                "Bob",
+                                Map.of(),
+                                List.of())));
+
+        CreateGameResponse created = manager.createScenario(validRequest);
+        manager.subscribe(new SubscribeGameRequest(aliceExt, created.gameId(), 1L, false));
+        GameStateMessage snapshot = assertStateMessage(cluster.delivered.getFirst().payloadJson());
+
+        var vamp = snapshot.state().entities().stream()
+                .filter(e -> "200016".equals(e.cardId()))
+                .findFirst()
+                .orElseThrow();
+        var equip = snapshot.state().entities().stream()
+                .filter(e -> "100001".equals(e.cardId()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(equip.evaluatedAttributes().get("attachedTo").value()).isEqualTo(vamp.id().toString());
+
+        CreateScenarioRequest invalidRequest = new CreateScenarioRequest(
+                null,
+                "MINION",
+                0,
+                1,
+                Map.of(),
+                List.of(
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                aliceExt,
+                                "Alice",
+                                Map.of(),
+                                List.of(new CreateScenarioRequest.ScenarioCard(
+                                        "100001",
+                                        "IN_PLAY",
+                                        Map.of(),
+                                        "equip-1",
+                                        "missing-host"))),
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                bobExt,
+                                "Bob",
+                                Map.of(),
+                                List.of())));
+
+        assertThatThrownBy(() -> manager.createScenario(invalidRequest))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Unknown attachedToClientId");
+    }
+
     private static GameStateMessage assertStateMessage(String json) {
         try {
             return (GameStateMessage) MAPPER.readValue(json, GameMessage.class);

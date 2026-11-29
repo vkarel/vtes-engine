@@ -505,6 +505,8 @@ export interface ScenarioCardPayload {
   cardId: string;
   region: string;
   attributes?: Record<string, string>;
+  clientId?: string;
+  attachedToClientId?: string;
 }
 
 export interface ScenarioPlayerPayload {

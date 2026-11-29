@@ -3,6 +3,8 @@ package net.vekn.vtes.backend;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -916,6 +918,21 @@ public class GameManager {
         builder.entity(gameEntity.build());
 
         int count = players.size();
+        Map<CreateScenarioRequest.ScenarioCard, UUID> cardUuids = new IdentityHashMap<>();
+        Map<String, UUID> byClientId = new HashMap<>();
+        for (CreateScenarioRequest.ScenarioPlayer player : players) {
+            for (CreateScenarioRequest.ScenarioCard card : player.cards()) {
+                UUID cardEntityId = UUID.randomUUID();
+                cardUuids.put(card, cardEntityId);
+                if (card.clientId() != null) {
+                    if (byClientId.put(card.clientId(), cardEntityId) != null) {
+                        throw new IllegalArgumentException("Duplicate scenario card clientId: " + card.clientId());
+                    }
+                }
+            }
+        }
+
+        List<UUID[]> pendingAttachments = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             CreateScenarioRequest.ScenarioPlayer player = players.get(i);
             UUID playerEntityId = seatEntityIds.get(i);
@@ -945,13 +962,28 @@ public class GameManager {
                 Region region = Region.valueOf(card.region());
                 int index = regionCounts.merge(region, 1, Integer::sum) - 1;
                 Card cardDef = env.cards().byId(card.cardId());
+                UUID cardEntityId = cardUuids.get(card);
                 Entity.Builder cardEntity = Entity.builder()
+                        .id(cardEntityId)
                         .type(EntityType.CARD)
                         .attribute(Attributes.OWNER, playerEntityId)
                         .attribute(Attributes.CONTROLLER, playerEntityId)
                         .attribute(Attributes.CARD_ID, cardDef.id())
                         .attribute(Attributes.REGION, region)
                         .attribute(Attributes.INDEX, index);
+                if (card.attachedToClientId() != null) {
+                    UUID hostUuid = byClientId.get(card.attachedToClientId());
+                    if (hostUuid == null) {
+                        throw new IllegalArgumentException(
+                                "Unknown attachedToClientId: " + card.attachedToClientId());
+                    }
+                    if (hostUuid.equals(cardEntityId)) {
+                        throw new IllegalArgumentException(
+                                "Card cannot be attached to itself: " + card.attachedToClientId());
+                    }
+                    cardEntity.attribute(Attributes.ATTACHED_TO, hostUuid);
+                    pendingAttachments.add(new UUID[] { cardEntityId, hostUuid });
+                }
                 if (region == Region.READY
                         && cardDef.isVampire()
                         && !card.attributes().containsKey(Attributes.BLOOD)) {
@@ -967,6 +999,12 @@ public class GameManager {
 
         Game game = builder.build();
         game.reconcile();
+        for (UUID[] pair : pendingAttachments) {
+            game.getView(pair[1]).attachView(game.getView(pair[0]));
+        }
+        if (!pendingAttachments.isEmpty()) {
+            game.reconcile();
+        }
         game.clearDirty();
         return game;
     }

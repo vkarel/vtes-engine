@@ -73,14 +73,31 @@ public record CreateScenarioRequest(
     /**
      * Card or minion entity placement within a scenario player's state.
      *
-     * @param cardId     KRCG card identifier
-     * @param region     target {@code Region} enum name (e.g. {@code READY}, {@code HAND})
-     * @param attributes optional arbitrary attribute overrides on the {@code CARD} entity
+     * @param cardId             KRCG card identifier
+     * @param region             target {@code Region} enum name (e.g. {@code READY}, {@code HAND})
+     * @param attributes         optional arbitrary attribute overrides on the {@code CARD} entity
+     * @param clientId           optional client-local identifier used to reference this card as an
+     *                           attachment target
+     * @param attachedToClientId optional {@code clientId} of another card/permanent this card is
+     *                           attached to
      */
     public record ScenarioCard(
             String cardId,
             String region,
-            Map<String, String> attributes) {
+            Map<String, String> attributes,
+            String clientId,
+            String attachedToClientId) {
+
+        /**
+         * Creates an unattached {@link ScenarioCard} without a {@code clientId}.
+         *
+         * @param cardId     KRCG card identifier
+         * @param region     target {@code Region} enum name
+         * @param attributes optional arbitrary attribute overrides
+         */
+        public ScenarioCard(String cardId, String region, Map<String, String> attributes) {
+            this(cardId, region, attributes, null, null);
+        }
 
         /**
          * Validates and normalizes scenario card placement fields.
@@ -95,6 +112,10 @@ public record CreateScenarioRequest(
             cardId = cardId.trim();
             region = region.trim().toUpperCase(Locale.ROOT);
             attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
+            clientId = (clientId == null || clientId.isBlank()) ? null : clientId.trim();
+            attachedToClientId = (attachedToClientId == null || attachedToClientId.isBlank())
+                    ? null
+                    : attachedToClientId.trim();
         }
     }
 }

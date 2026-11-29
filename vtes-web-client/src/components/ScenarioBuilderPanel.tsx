@@ -3,6 +3,11 @@ import { useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../store';
 import { clearLobbyError, createScenario } from '../store/lobbySlice';
 import { connectWs } from '../store/wsMiddleware';
+import {
+  type AttributeScope,
+  attributesForScope,
+  findAttributeMetadata,
+} from './scenarioAttributes';
 
 const DEFAULT_WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8080/ws';
 
@@ -18,16 +23,20 @@ const REGIONS = [
   'IN_PLAY',
 ] as const;
 
+const CUSTOM_ATTR_KEY = '__custom__';
+
 interface AttributeEntry {
   uid: string;
   key: string;
   value: string;
+  isCustom?: boolean;
 }
 
 interface DraftCard {
   uid: string;
   cardId: string;
   region: string;
+  attachedToUid: string;
   attributes: AttributeEntry[];
 }
 
@@ -40,6 +49,7 @@ interface DraftPlayer {
   cardSearch: string;
   selectedCardId: string;
   selectedRegion: string;
+  selectedAttachedToUid: string;
 }
 
 function newUid(): string {
@@ -62,6 +72,16 @@ function createDefaultPlayer(index: number): DraftPlayer {
     cardSearch: '',
     selectedCardId: '',
     selectedRegion: 'READY',
+    selectedAttachedToUid: '',
+  };
+}
+
+function createDefaultAttribute(scope: AttributeScope): AttributeEntry {
+  const first = attributesForScope(scope)[0];
+  return {
+    uid: newUid(),
+    key: first?.key ?? '',
+    value: first?.defaultValue ?? '',
   };
 }
 
@@ -76,6 +96,105 @@ function toAttributeMap(entries: AttributeEntry[]): Record<string, string> {
   return result;
 }
 
+function AttributeRowEditor({
+  scope,
+  entry,
+  onChange,
+  onRemove,
+}: {
+  scope: AttributeScope;
+  entry: AttributeEntry;
+  onChange: (next: AttributeEntry) => void;
+  onRemove: () => void;
+}) {
+  const knownAttrs = attributesForScope(scope);
+  const meta = !entry.isCustom ? findAttributeMetadata(scope, entry.key) : undefined;
+  const isCustom = entry.isCustom || (entry.key !== '' && meta === undefined);
+  const selectValue = isCustom ? CUSTOM_ATTR_KEY : entry.key;
+
+  return (
+    <div className="scenario-attr-item">
+      <div className="scenario-attr-row">
+        <select
+          aria-label={`Attribute key (${scope})`}
+          value={selectValue}
+          onChange={(e) => {
+            const nextKey = e.target.value;
+            if (nextKey === CUSTOM_ATTR_KEY) {
+              onChange({ ...entry, key: '', isCustom: true });
+              return;
+            }
+            const nextMeta = findAttributeMetadata(scope, nextKey);
+            onChange({
+              ...entry,
+              key: nextKey,
+              value: nextMeta ? nextMeta.defaultValue : entry.value,
+              isCustom: false,
+            });
+          }}
+        >
+          {knownAttrs.map((attr) => (
+            <option key={attr.key} value={attr.key}>
+              {attr.label} ({attr.key})
+            </option>
+          ))}
+          <option value={CUSTOM_ATTR_KEY}>Custom attribute...</option>
+        </select>
+
+        {meta && (meta.valueType === 'enum' || meta.valueType === 'boolean') && meta.options ? (
+          <select
+            aria-label={`Value for ${meta.key}`}
+            value={meta.options.includes(entry.value) ? entry.value : meta.defaultValue}
+            onChange={(e) => onChange({ ...entry, value: e.target.value })}
+          >
+            {meta.options.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+          </select>
+        ) : meta && meta.valueType === 'number' ? (
+          <input
+            aria-label={`Value for ${meta.key}`}
+            type="number"
+            min={meta.min}
+            max={meta.max}
+            value={entry.value}
+            onChange={(e) => onChange({ ...entry, value: e.target.value })}
+          />
+        ) : (
+          <input
+            aria-label={`Value for ${entry.key || 'custom attribute'}`}
+            type="text"
+            placeholder="value"
+            value={entry.value}
+            onChange={(e) => onChange({ ...entry, value: e.target.value })}
+          />
+        )}
+
+        <button type="button" className="danger-btn" onClick={onRemove} title="Remove attribute">
+          ×
+        </button>
+      </div>
+
+      {isCustom && (
+        <input
+          type="text"
+          placeholder="Custom attribute key (e.g. huntingGroundUsed)"
+          value={entry.key}
+          onChange={(e) => onChange({ ...entry, key: e.target.value, isCustom: true })}
+        />
+      )}
+
+      {meta && (
+        <div className="scenario-attr-help">
+          <span className="badge">{meta.valueType}</span> {meta.description}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ScenarioBuilderPanel() {
   const dispatch = useAppDispatch();
   const busy = useAppSelector((state) => state.lobby.busy);
@@ -86,6 +205,7 @@ export function ScenarioBuilderPanel() {
   const [round, setRound] = useState<number>(1);
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
   const [gameAttributes, setGameAttributes] = useState<AttributeEntry[]>([]);
+  const [showAttrGuide, setShowAttrGuide] = useState<boolean>(false);
   const [players, setPlayers] = useState<DraftPlayer[]>(() => [
     createDefaultPlayer(0),
     createDefaultPlayer(1),
@@ -96,6 +216,20 @@ export function ScenarioBuilderPanel() {
       Object.values(cardsById).sort((a, b) => a.name.localeCompare(b.name)),
     [cardsById],
   );
+
+  const allPlacedTargets = useMemo(() => {
+    const targets: Array<{ uid: string; label: string }> = [];
+    for (const p of players) {
+      for (const c of p.cards) {
+        const cardName = cardsById[c.cardId]?.name ?? `Card ${c.cardId}`;
+        targets.push({
+          uid: c.uid,
+          label: `${p.name || 'Player'} — ${cardName} [${c.region}]`,
+        });
+      }
+    }
+    return targets;
+  }, [players, cardsById]);
 
   const updatePlayer = (uid: string, updater: (p: DraftPlayer) => DraftPlayer) => {
     setPlayers((prev) => prev.map((p) => (p.uid === uid ? updater(p) : p)));
@@ -110,7 +244,18 @@ export function ScenarioBuilderPanel() {
       if (prev.length <= 2) {
         return prev;
       }
-      const next = prev.filter((_, idx) => idx !== index);
+      const removedUids = new Set(prev[index].cards.map((c) => c.uid));
+      const next = prev
+        .filter((_, idx) => idx !== index)
+        .map((p) => ({
+          ...p,
+          selectedAttachedToUid: removedUids.has(p.selectedAttachedToUid)
+            ? ''
+            : p.selectedAttachedToUid,
+          cards: p.cards.map((c) =>
+            removedUids.has(c.attachedToUid) ? { ...c, attachedToUid: '' } : c,
+          ),
+        }));
       if (activePlayerIndex >= next.length) {
         setActivePlayerIndex(Math.max(0, next.length - 1));
       }
@@ -134,6 +279,8 @@ export function ScenarioBuilderPanel() {
             cardId: c.cardId.trim(),
             region: c.region,
             attributes: toAttributeMap(c.attributes),
+            clientId: c.uid,
+            attachedToClientId: c.attachedToUid || undefined,
           })),
         })),
       }),
@@ -167,11 +314,18 @@ export function ScenarioBuilderPanel() {
           <div>
             <h2>Scenario Builder</h2>
             <p className="hint">
-              Configure players, minions/cards, custom attributes, starting phase, and active player.
-              All players start with 4 transfers by default.
+              Configure players, minions/cards, attached permanents, custom attributes, starting
+              phase, and active player. All players start with 4 transfers by default.
             </p>
           </div>
           <div className="action-buttons">
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => setShowAttrGuide((v) => !v)}
+            >
+              {showAttrGuide ? 'Hide Attribute Help' : 'Attribute Help'}
+            </button>
             <button type="button" className="secondary-btn" onClick={addPlayer}>
               + Add Player
             </button>
@@ -180,6 +334,21 @@ export function ScenarioBuilderPanel() {
             </button>
           </div>
         </div>
+
+        {showAttrGuide && (
+          <div className="scenario-help-drawer">
+            <strong>Permanent &amp; Minion Attributes Reference</strong>
+            <div className="scenario-help-grid">
+              {attributesForScope('card').map((attr) => (
+                <div key={attr.key} className="scenario-help-item">
+                  <code>{attr.key}</code> <span className="badge">{attr.valueType}</span>
+                  {attr.options && <span className="hint"> [{attr.options.join(' | ')}]</span>}
+                  <div className="hint">{attr.description}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="scenario-setup-grid">
           <div className="form-row">
@@ -231,44 +400,24 @@ export function ScenarioBuilderPanel() {
               type="button"
               className="secondary-btn"
               onClick={() =>
-                setGameAttributes((prev) => [...prev, { uid: newUid(), key: '', value: '' }])
+                setGameAttributes((prev) => [...prev, createDefaultAttribute('game')])
               }
             >
               + Game Attribute
             </button>
           </div>
           {gameAttributes.map((attr) => (
-            <div key={attr.uid} className="scenario-attr-row">
-              <input
-                type="text"
-                placeholder="Attribute key"
-                value={attr.key}
-                onChange={(e) =>
-                  setGameAttributes((prev) =>
-                    prev.map((a) => (a.uid === attr.uid ? { ...a, key: e.target.value } : a)),
-                  )
-                }
-              />
-              <input
-                type="text"
-                placeholder="Value"
-                value={attr.value}
-                onChange={(e) =>
-                  setGameAttributes((prev) =>
-                    prev.map((a) => (a.uid === attr.uid ? { ...a, value: e.target.value } : a)),
-                  )
-                }
-              />
-              <button
-                type="button"
-                className="danger-btn"
-                onClick={() =>
-                  setGameAttributes((prev) => prev.filter((a) => a.uid !== attr.uid))
-                }
-              >
-                ×
-              </button>
-            </div>
+            <AttributeRowEditor
+              key={attr.uid}
+              scope="game"
+              entry={attr}
+              onChange={(next) =>
+                setGameAttributes((prev) => prev.map((a) => (a.uid === attr.uid ? next : a)))
+              }
+              onRemove={() =>
+                setGameAttributes((prev) => prev.filter((a) => a.uid !== attr.uid))
+              }
+            />
           ))}
         </div>
       </section>
@@ -328,7 +477,7 @@ export function ScenarioBuilderPanel() {
                     onClick={() =>
                       updatePlayer(player.uid, (p) => ({
                         ...p,
-                        attributes: [...p.attributes, { uid: newUid(), key: '', value: '' }],
+                        attributes: [...p.attributes, createDefaultAttribute('player')],
                       }))
                     }
                   >
@@ -336,51 +485,28 @@ export function ScenarioBuilderPanel() {
                   </button>
                 </div>
                 {player.attributes.map((attr) => (
-                  <div key={attr.uid} className="scenario-attr-row">
-                    <input
-                      type="text"
-                      placeholder="key (e.g. pool, transfers)"
-                      value={attr.key}
-                      onChange={(e) =>
-                        updatePlayer(player.uid, (p) => ({
-                          ...p,
-                          attributes: p.attributes.map((a) =>
-                            a.uid === attr.uid ? { ...a, key: e.target.value } : a,
-                          ),
-                        }))
-                      }
-                    />
-                    <input
-                      type="text"
-                      placeholder="value"
-                      value={attr.value}
-                      onChange={(e) =>
-                        updatePlayer(player.uid, (p) => ({
-                          ...p,
-                          attributes: p.attributes.map((a) =>
-                            a.uid === attr.uid ? { ...a, value: e.target.value } : a,
-                          ),
-                        }))
-                      }
-                    />
-                    <button
-                      type="button"
-                      className="danger-btn"
-                      onClick={() =>
-                        updatePlayer(player.uid, (p) => ({
-                          ...p,
-                          attributes: p.attributes.filter((a) => a.uid !== attr.uid),
-                        }))
-                      }
-                    >
-                      ×
-                    </button>
-                  </div>
+                  <AttributeRowEditor
+                    key={attr.uid}
+                    scope="player"
+                    entry={attr}
+                    onChange={(next) =>
+                      updatePlayer(player.uid, (p) => ({
+                        ...p,
+                        attributes: p.attributes.map((a) => (a.uid === attr.uid ? next : a)),
+                      }))
+                    }
+                    onRemove={() =>
+                      updatePlayer(player.uid, (p) => ({
+                        ...p,
+                        attributes: p.attributes.filter((a) => a.uid !== attr.uid),
+                      }))
+                    }
+                  />
                 ))}
               </div>
 
               <div className="scenario-add-card-box">
-                <span className="hint">Add Minion / Card</span>
+                <span className="hint">Add Minion / Card / Attached Permanent</span>
                 <div className="scenario-add-card-controls">
                   <input
                     type="text"
@@ -427,6 +553,25 @@ export function ScenarioBuilderPanel() {
                       </option>
                     ))}
                   </select>
+                  <select
+                    aria-label={`Attach to permanent for ${player.name}`}
+                    value={player.selectedAttachedToUid}
+                    onChange={(e) => {
+                      const nextHost = e.target.value;
+                      updatePlayer(player.uid, (p) => ({
+                        ...p,
+                        selectedAttachedToUid: nextHost,
+                        selectedRegion: nextHost ? 'IN_PLAY' : p.selectedRegion,
+                      }));
+                    }}
+                  >
+                    <option value="">Unattached (standalone permanent/card)</option>
+                    {allPlacedTargets.map((target) => (
+                      <option key={target.uid} value={target.uid}>
+                        Attach to: {target.label}
+                      </option>
+                    ))}
+                  </select>
                   <button
                     type="button"
                     disabled={!effectiveCardId}
@@ -439,9 +584,11 @@ export function ScenarioBuilderPanel() {
                             uid: newUid(),
                             cardId: effectiveCardId,
                             region: p.selectedRegion,
+                            attachedToUid: p.selectedAttachedToUid,
                             attributes: [],
                           },
                         ],
+                        selectedAttachedToUid: '',
                       }))
                     }
                   >
@@ -456,6 +603,7 @@ export function ScenarioBuilderPanel() {
                 ) : (
                   player.cards.map((card) => {
                     const cardMeta = cardsById[card.cardId];
+                    const attachTargets = allPlacedTargets.filter((t) => t.uid !== card.uid);
                     return (
                       <div key={card.uid} className="scenario-card-item">
                         <div className="scenario-card-item-header">
@@ -492,7 +640,7 @@ export function ScenarioBuilderPanel() {
                                           ...c,
                                           attributes: [
                                             ...c.attributes,
-                                            { uid: newUid(), key: '', value: '' },
+                                            createDefaultAttribute('card'),
                                           ],
                                         }
                                       : c,
@@ -506,78 +654,95 @@ export function ScenarioBuilderPanel() {
                               type="button"
                               className="danger-btn"
                               onClick={() =>
-                                updatePlayer(player.uid, (p) => ({
-                                  ...p,
-                                  cards: p.cards.filter((c) => c.uid !== card.uid),
-                                }))
+                                setPlayers((prev) =>
+                                  prev.map((p) => ({
+                                    ...p,
+                                    cards: p.cards
+                                      .filter((c) => c.uid !== card.uid)
+                                      .map((c) =>
+                                        c.attachedToUid === card.uid
+                                          ? { ...c, attachedToUid: '' }
+                                          : c,
+                                      ),
+                                  })),
+                                )
                               }
                             >
                               ×
                             </button>
                           </div>
                         </div>
+
+                        <div className="scenario-attach-row">
+                          <span className="hint">Attached To:</span>
+                          <select
+                            aria-label={`Attached to for ${cardMeta?.name ?? card.cardId}`}
+                            value={card.attachedToUid}
+                            onChange={(e) => {
+                              const nextHost = e.target.value;
+                              updatePlayer(player.uid, (p) => ({
+                                ...p,
+                                cards: p.cards.map((c) =>
+                                  c.uid === card.uid
+                                    ? {
+                                        ...c,
+                                        attachedToUid: nextHost,
+                                        region:
+                                          nextHost &&
+                                          (c.region === 'HAND' ||
+                                            c.region === 'LIBRARY' ||
+                                            c.region === 'CRYPT')
+                                            ? 'IN_PLAY'
+                                            : c.region,
+                                      }
+                                    : c,
+                                ),
+                              }));
+                            }}
+                          >
+                            <option value="">Unattached</option>
+                            {attachTargets.map((target) => (
+                              <option key={target.uid} value={target.uid}>
+                                {target.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
                         {card.attributes.map((attr) => (
-                          <div key={attr.uid} className="scenario-attr-row">
-                            <input
-                              type="text"
-                              placeholder="attr (e.g. blood, locked)"
-                              value={attr.key}
-                              onChange={(e) =>
-                                updatePlayer(player.uid, (p) => ({
-                                  ...p,
-                                  cards: p.cards.map((c) =>
-                                    c.uid === card.uid
-                                      ? {
-                                          ...c,
-                                          attributes: c.attributes.map((a) =>
-                                            a.uid === attr.uid ? { ...a, key: e.target.value } : a,
-                                          ),
-                                        }
-                                      : c,
-                                  ),
-                                }))
-                              }
-                            />
-                            <input
-                              type="text"
-                              placeholder="value"
-                              value={attr.value}
-                              onChange={(e) =>
-                                updatePlayer(player.uid, (p) => ({
-                                  ...p,
-                                  cards: p.cards.map((c) =>
-                                    c.uid === card.uid
-                                      ? {
-                                          ...c,
-                                          attributes: c.attributes.map((a) =>
-                                            a.uid === attr.uid ? { ...a, value: e.target.value } : a,
-                                          ),
-                                        }
-                                      : c,
-                                  ),
-                                }))
-                              }
-                            />
-                            <button
-                              type="button"
-                              className="danger-btn"
-                              onClick={() =>
-                                updatePlayer(player.uid, (p) => ({
-                                  ...p,
-                                  cards: p.cards.map((c) =>
-                                    c.uid === card.uid
-                                      ? {
-                                          ...c,
-                                          attributes: c.attributes.filter((a) => a.uid !== attr.uid),
-                                        }
-                                      : c,
-                                  ),
-                                }))
-                              }
-                            >
-                              ×
-                            </button>
-                          </div>
+                          <AttributeRowEditor
+                            key={attr.uid}
+                            scope="card"
+                            entry={attr}
+                            onChange={(next) =>
+                              updatePlayer(player.uid, (p) => ({
+                                ...p,
+                                cards: p.cards.map((c) =>
+                                  c.uid === card.uid
+                                    ? {
+                                        ...c,
+                                        attributes: c.attributes.map((a) =>
+                                          a.uid === attr.uid ? next : a,
+                                        ),
+                                      }
+                                    : c,
+                                ),
+                              }))
+                            }
+                            onRemove={() =>
+                              updatePlayer(player.uid, (p) => ({
+                                ...p,
+                                cards: p.cards.map((c) =>
+                                  c.uid === card.uid
+                                    ? {
+                                        ...c,
+                                        attributes: c.attributes.filter((a) => a.uid !== attr.uid),
+                                      }
+                                    : c,
+                                ),
+                              }))
+                            }
+                          />
                         ))}
                       </div>
                     );

@@ -770,3 +770,48 @@ button:disabled {
   padding-top: 4px;
   border-top: 1px solid #2b2238;
 }
+
+.scenario-attr-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scenario-attr-help {
+  font-size: 11px;
+  color: #b7abc9;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scenario-attach-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: center;
+}
+
+.scenario-help-drawer {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #17121f;
+  border: 1px solid #352a45;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scenario-help-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.scenario-help-item {
+  font-size: 12px;
+  padding: 6px 8px;
+  background: #20192b;
+  border-radius: 4px;
+}
