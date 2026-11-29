@@ -45,7 +45,7 @@ public final class GameLobby {
     public enum DeckValidatorType {
         /** Standard tournament rules (12+ crypt, 60–90 library). */
         STANDARD,
-        /** Teaching / New Blood preconstructed rules (7+ crypt, 40–90 library). */
+        /** Teaching / New Blood preconstructed rules (6+ crypt, 40–90 library). */
         TEACHING,
         /** Two-player format rules (8+ crypt, 40–60 library, plus 2-player allowlist). */
         TWO_PLAYER
@@ -283,6 +283,53 @@ public final class GameLobby {
             }
             Objects.requireNonNull(seats, "seats is null");
             seats = List.copyOf(seats);
+        }
+    }
+
+    /**
+     * Summary of a bundled official preconstructed deck eligible for a specific
+     * {@link DeckValidatorType}.
+     *
+     * @param id           preconstructed deck identifier (for example {@code 2P:BH} or {@code V5:PV})
+     * @param setCode      expansion or product set code (for example {@code 2P} or {@code NB})
+     * @param setName      human-readable expansion or product set name
+     * @param name         preconstructed deck display title
+     * @param vdbUrl       canonical {@code vdb.im} deck URL
+     * @param cryptCount   total crypt card count
+     * @param libraryCount total library card count
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record PreconstructedDeckSummary(
+            String id,
+            String setCode,
+            String setName,
+            String name,
+            String vdbUrl,
+            int cryptCount,
+            int libraryCount) {
+
+        /**
+         * Validates non-blank metadata fields and non-negative card counts.
+         */
+        public PreconstructedDeckSummary {
+            requireNonBlank(id, "id");
+            requireNonBlank(setCode, "setCode");
+            requireNonBlank(setName, "setName");
+            requireNonBlank(name, "name");
+            requireNonBlank(vdbUrl, "vdbUrl");
+            if (cryptCount < 0) {
+                throw new IllegalArgumentException("cryptCount must be >= 0");
+            }
+            if (libraryCount < 0) {
+                throw new IllegalArgumentException("libraryCount must be >= 0");
+            }
+        }
+
+        private static void requireNonBlank(String value, String fieldName) {
+            Objects.requireNonNull(value, fieldName + " is null");
+            if (value.isBlank()) {
+                throw new IllegalArgumentException(fieldName + " must not be blank");
+            }
         }
     }
 }

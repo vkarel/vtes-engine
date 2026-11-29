@@ -162,19 +162,19 @@ class StandardDeckValidatorTest {
     }
 
     @Test
-    void shouldValidateTeachingDecksWithSevenCryptAndFortyToNinetyLibrary() {
+    void shouldValidateTeachingDecksWithSixCryptAndFortyToNinetyLibrary() {
         StandardDeckValidator teaching = StandardDeckValidator.teaching();
 
-        Deck validNewBlood = Deck.builder().card("vamp_g1", 7).card("lib_1", 40).build();
+        Deck validNewBlood = Deck.builder().card("vamp_g1", 6).card("lib_1", 40).build();
         assertThat(teaching.validate(validNewBlood, cards)).isTrue();
 
-        Deck tooFewCrypt = Deck.builder().card("vamp_g1", 6).card("lib_1", 40).build();
+        Deck tooFewCrypt = Deck.builder().card("vamp_g1", 5).card("lib_1", 40).build();
         assertThat(teaching.validate(tooFewCrypt, cards)).isFalse();
 
-        Deck tooFewLibrary = Deck.builder().card("vamp_g1", 7).card("lib_1", 39).build();
+        Deck tooFewLibrary = Deck.builder().card("vamp_g1", 6).card("lib_1", 39).build();
         assertThat(teaching.validate(tooFewLibrary, cards)).isFalse();
 
-        Deck tooManyLibrary = Deck.builder().card("vamp_g1", 7).card("lib_1", 91).build();
+        Deck tooManyLibrary = Deck.builder().card("vamp_g1", 6).card("lib_1", 91).build();
         assertThat(teaching.validate(tooManyLibrary, cards)).isFalse();
     }
 

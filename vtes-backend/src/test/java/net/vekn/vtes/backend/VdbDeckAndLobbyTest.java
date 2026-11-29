@@ -434,4 +434,57 @@ class VdbDeckAndLobbyTest {
                 assertThat(loadedTwoPlayer.view().gameMode()).isEqualTo(net.vekn.vtes.enums.GameMode.TWO_PLAYER);
                 assertThat(loadedTwoPlayer.view().nextInfluenceTransfers()).isEqualTo(3);
         }
+
+        @Test
+        void shouldListAndResolveBundledPreconstructedDecksByValidatorFormat() {
+                PreconstructedDeckCatalog catalog = new PreconstructedDeckCatalog();
+                assertThat(catalog.listForValidator(GameLobby.DeckValidatorType.STANDARD, CARDS)).hasSize(62);
+                assertThat(catalog.listForValidator(GameLobby.DeckValidatorType.TEACHING, CARDS)).hasSize(99);
+                List<GameLobby.PreconstructedDeckSummary> twoPlayerPrecons = catalog.listForValidator(
+                                GameLobby.DeckValidatorType.TWO_PLAYER, CARDS);
+                assertThat(twoPlayerPrecons).hasSize(14);
+                assertThat(twoPlayerPrecons).allSatisfy(p -> assertThat(p.setCode()).isEqualTo("2P"));
+
+                InMemoryGameStore store = new InMemoryGameStore();
+                StubClusterClient cluster = new StubClusterClient();
+                VdbDeckResolver failingFetcherResolver = new VdbDeckResolver(
+                                MAPPER,
+                                uri -> {
+                                        throw new AssertionError("Bundled precon should resolve offline: " + uri);
+                                },
+                                new SimpleMeterRegistry());
+                GameManager gameManager = new GameManager(
+                                store,
+                                cluster,
+                                failingFetcherResolver,
+                                "backend-1",
+                                "http://backend-1:8082",
+                                30_000L,
+                                Clock.fixed(Instant.ofEpochMilli(1_700_000_000_000L), ZoneOffset.UTC));
+                GameLobbyManager lobbyManager = new GameLobbyManager(
+                                gameManager, cluster, failingFetcherResolver, "backend-1", 30_000L);
+
+                assertThat(lobbyManager.listPreconstructedDecks(GameLobby.DeckValidatorType.TWO_PLAYER)).hasSize(14);
+
+                UUID aliceExt = UUID.randomUUID();
+                GameLobby.LobbyState twoPlayerLobby = lobbyManager.createLobby(new GameLobby.CreateLobbyRequest(
+                                null,
+                                aliceExt,
+                                "Alice",
+                                "https://vdb.im/decks/2P:BH",
+                                GameLobby.GameMode.TWO_PLAYER,
+                                null));
+                assertThat(twoPlayerLobby.seats().getFirst().ready()).isTrue();
+                assertThat(twoPlayerLobby.seats().getFirst().deckName()).isEqualTo("Banu Haqim");
+
+                assertThatThrownBy(() -> lobbyManager.createLobby(new GameLobby.CreateLobbyRequest(
+                                null,
+                                aliceExt,
+                                "Alice",
+                                "https://vdb.im/decks/V5:PV",
+                                GameLobby.GameMode.TWO_PLAYER,
+                                null)))
+                                .isInstanceOf(IllegalArgumentException.class)
+                                .hasMessageContaining("not allowed in this format");
+        }
 }

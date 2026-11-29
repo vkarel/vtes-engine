@@ -230,6 +230,16 @@ public interface FrontendClusterClient {
     List<GameLobby.LobbyState> listOpenLobbies(String backendBaseUrl);
 
     /**
+     * Retrieves all bundled preconstructed decks legal under the specified validator type from a
+     * {@code vtes-backend} instance.
+     *
+     * @param backendBaseUrl reachable HTTP base URL of the target backend, must not be null
+     * @param validator      target deck validator type, must not be null
+     * @return raw HTTP status and JSON body returned by the backend
+     */
+    ProxyHttpResponse listPreconstructedDecks(String backendBaseUrl, GameLobby.DeckValidatorType validator);
+
+    /**
      * Proxies a pre-game lobby creation request to the claimed {@code vtes-backend} instance.
      *
      * @param backendBaseUrl reachable HTTP base URL of the target backend, must not be null

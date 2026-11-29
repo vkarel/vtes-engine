@@ -180,6 +180,7 @@ public class GameLobbyManager {
     private final GameManager gameManager;
     private final BackendClusterClient clusterClient;
     private final VdbDeckResolver deckResolver;
+    private final PreconstructedDeckCatalog preconCatalog;
     private final String instanceId;
     private final long leaseTtlMs;
     private final ConcurrentHashMap<UUID, ManagedLobby> lobbies = new ConcurrentHashMap<>();
@@ -193,6 +194,7 @@ public class GameLobbyManager {
      * @param gameManager   live game manager owning engine initialization, must not be null
      * @param clusterClient registry cluster client, must not be null
      * @param deckResolver  VDB deck resolver, must not be null
+     * @param preconCatalog bundled preconstructed deck catalog, must not be null
      * @param meterRegistry Micrometer registry, must not be null
      * @param instanceId    backend instance ID
      * @param leaseTtlMs    default registry lease TTL in milliseconds
@@ -202,12 +204,14 @@ public class GameLobbyManager {
             GameManager gameManager,
             BackendClusterClient clusterClient,
             VdbDeckResolver deckResolver,
+            PreconstructedDeckCatalog preconCatalog,
             MeterRegistry meterRegistry,
             @ConfigProperty(name = "vtes.backend.instance-id", defaultValue = "backend-1") String instanceId,
             @ConfigProperty(name = "vtes.backend.lease-ttl-ms", defaultValue = "30000") long leaseTtlMs) {
         this.gameManager = Objects.requireNonNull(gameManager, "gameManager is null");
         this.clusterClient = Objects.requireNonNull(clusterClient, "clusterClient is null");
         this.deckResolver = Objects.requireNonNull(deckResolver, "deckResolver is null");
+        this.preconCatalog = Objects.requireNonNull(preconCatalog, "preconCatalog is null");
         Objects.requireNonNull(meterRegistry, "meterRegistry is null");
         this.instanceId = Objects.requireNonNull(instanceId, "instanceId is null");
         this.leaseTtlMs = leaseTtlMs;
@@ -239,7 +243,14 @@ public class GameLobbyManager {
             VdbDeckResolver deckResolver,
             String instanceId,
             long leaseTtlMs) {
-        this(gameManager, clusterClient, deckResolver, new SimpleMeterRegistry(), instanceId, leaseTtlMs);
+        this(
+                gameManager,
+                clusterClient,
+                deckResolver,
+                new PreconstructedDeckCatalog(),
+                new SimpleMeterRegistry(),
+                instanceId,
+                leaseTtlMs);
     }
 
     /**
@@ -507,9 +518,22 @@ public class GameLobbyManager {
         lobbyLocks.clear();
     }
 
+    /**
+     * Lists all bundled preconstructed decks legal under the specified {@link DeckValidatorType}.
+     *
+     * @param validatorType target deck validator type, must not be null
+     * @return immutable list of eligible preconstructed deck summaries
+     */
+    public List<GameLobby.PreconstructedDeckSummary> listPreconstructedDecks(DeckValidatorType validatorType) {
+        Objects.requireNonNull(validatorType, "validatorType is null");
+        return preconCatalog.listForValidator(validatorType, gameManager.environment().cards());
+    }
+
     private VdbDeckResolver.ResolvedDeck resolveDeck(String deckUrl, DeckValidatorType validatorType) {
         Environment env = gameManager.environment();
-        return deckResolver.resolveAndValidate(deckUrl, env.cards(), resolveValidator(validatorType));
+        DeckValidator validator = resolveValidator(validatorType);
+        return preconCatalog.resolveByUrl(deckUrl, env.cards(), validator)
+                .orElseGet(() -> deckResolver.resolveAndValidate(deckUrl, env.cards(), validator));
     }
 
     private static DeckValidator resolveValidator(DeckValidatorType validatorType) {

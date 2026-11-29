@@ -262,6 +262,17 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
     }
 
     @Override
+    public ProxyHttpResponse listPreconstructedDecks(
+            String backendBaseUrl,
+            GameLobby.DeckValidatorType validator) {
+        Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
+        Objects.requireNonNull(validator, "validator is null");
+        String url = trimTrailingSlash(backendBaseUrl)
+                + "/api/v1/backend/precons?validator=" + encode(validator.name());
+        return proxyToBackend("GET", url, null, null);
+    }
+
+    @Override
     public ProxyHttpResponse createLobby(String backendBaseUrl, GameLobby.CreateLobbyRequest request) {
         Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
         Objects.requireNonNull(request, "request is null");

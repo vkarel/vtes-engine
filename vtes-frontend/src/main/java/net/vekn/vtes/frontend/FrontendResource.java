@@ -3,6 +3,7 @@ package net.vekn.vtes.frontend;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -67,6 +68,41 @@ public class FrontendResource {
                 "status", "UP",
                 "instanceId", sessionManager.instanceId(),
                 "activeSessions", sessionManager.activeSessionCount());
+    }
+
+    /**
+     * Lists bundled official preconstructed decks eligible for the requested
+     * {@link GameLobby.DeckValidatorType} (defaults to {@link GameLobby.DeckValidatorType#STANDARD}).
+     *
+     * @param validatorParam optional deck validator enum name
+     * @return backend response containing {@link GameLobby.PreconstructedDeckSummary} list or error JSON
+     */
+    @GET
+    @Path("/precons")
+    public Response listPreconstructedDecks(@QueryParam("validator") String validatorParam) {
+        GameLobby.DeckValidatorType validatorType;
+        if (validatorParam == null || validatorParam.isBlank()) {
+            validatorType = GameLobby.DeckValidatorType.STANDARD;
+        } else {
+            try {
+                validatorType = GameLobby.DeckValidatorType.valueOf(validatorParam.trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                return errorResponse(
+                        Response.Status.BAD_REQUEST,
+                        "INVALID_VALIDATOR",
+                        "Unsupported deck validator: " + validatorParam,
+                        null);
+            }
+        }
+        List<BackendInstanceRegistration> backends = clusterClient.listBackends();
+        if (backends.isEmpty()) {
+            return errorResponse(
+                    Response.Status.SERVICE_UNAVAILABLE,
+                    "NO_HEALTHY_BACKEND",
+                    "No healthy backend available to list preconstructed decks",
+                    null);
+        }
+        return proxyResponse(clusterClient.listPreconstructedDecks(backends.getFirst().baseUrl(), validatorType));
     }
 
     /**

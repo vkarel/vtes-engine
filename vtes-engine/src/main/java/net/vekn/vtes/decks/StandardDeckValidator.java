@@ -19,7 +19,7 @@ import net.vekn.vtes.utils.Conversions;
 /**
  * Configurable {@link DeckValidator} enforcing VTES deck construction rules:
  * <ul>
- *   <li>Minimum crypt size (12 standard, 7 teaching, 8 two-player).</li>
+ *   <li>Minimum crypt size (12 standard, 6 teaching, 8 two-player).</li>
  *   <li>Library size bounds (60–90 standard, 40–90 teaching, 40–60 two-player).</li>
  *   <li>Vampire grouping compatibility (vampires may only span at most two consecutive groups, or ANY).</li>
  *   <li>No globally banned cards or format-specific banned cards.</li>
@@ -36,7 +36,7 @@ public class StandardDeckValidator implements DeckValidator {
     public static final int STANDARD_MAX_LIBRARY = 90;
 
     /** Minimum crypt size for teaching / New Blood VTES decks. */
-    public static final int TEACHING_MIN_CRYPT = 7;
+    public static final int TEACHING_MIN_CRYPT = 6;
     /** Minimum library size for teaching / New Blood VTES decks. */
     public static final int TEACHING_MIN_LIBRARY = 40;
     /** Maximum library size for teaching / New Blood VTES decks. */
@@ -134,7 +134,7 @@ public class StandardDeckValidator implements DeckValidator {
     }
 
     /**
-     * Returns a validator for teaching / New Blood preconstructed VTES decks (7+ crypt, 40–90 library).
+     * Returns a validator for teaching / New Blood preconstructed VTES decks (6+ crypt, 40–90 library).
      *
      * @return teaching deck validator
      */

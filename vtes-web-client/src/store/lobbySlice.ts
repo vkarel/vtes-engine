@@ -3,8 +3,10 @@ import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/tool
 import type {
   ApiErrorResponse,
   CreateLobbyPayload,
+  DeckValidatorType,
   JoinLobbyPayload,
   LobbyState,
+  PreconstructedDeckSummary,
   SelectLobbyDeckPayload,
   StartLobbyPayload,
 } from '../types/protocol';
@@ -16,6 +18,8 @@ export interface LobbyUiState {
   activeLobby: LobbyState | null;
   openLobbies: LobbyState[];
   loadingLobbies: boolean;
+  preconsByValidator: Partial<Record<DeckValidatorType, PreconstructedDeckSummary[]>>;
+  loadingPrecons: boolean;
   playerExternalId: string;
   playerName: string;
   viewMode: 'lobby' | 'table';
@@ -27,6 +31,8 @@ const initialState: LobbyUiState = {
   activeLobby: null,
   openLobbies: [],
   loadingLobbies: false,
+  preconsByValidator: {},
+  loadingPrecons: false,
   playerExternalId: '',
   playerName: '',
   viewMode: 'lobby',
@@ -74,6 +80,17 @@ async function lobbyApiRequest<T>(
 
   return (await response.json()) as T;
 }
+
+export const fetchPreconstructedDecks = createAsyncThunk<
+  { validator: DeckValidatorType; precons: PreconstructedDeckSummary[] },
+  { validator: DeckValidatorType; apiBaseUrl?: string }
+>('lobby/fetchPrecons', async ({ validator, apiBaseUrl }) => {
+  const precons = await lobbyApiRequest<PreconstructedDeckSummary[]>(
+    apiUrl(`/api/v1/frontend/precons?validator=${encodeURIComponent(validator)}`, apiBaseUrl),
+    { method: 'GET' },
+  );
+  return { validator, precons };
+});
 
 export const fetchOpenLobbies = createAsyncThunk<
   LobbyState[],
@@ -210,6 +227,16 @@ const lobbySlice = createSlice({
       })
       .addCase(fetchOpenLobbies.rejected, (state) => {
         state.loadingLobbies = false;
+      })
+      .addCase(fetchPreconstructedDecks.pending, (state) => {
+        state.loadingPrecons = true;
+      })
+      .addCase(fetchPreconstructedDecks.fulfilled, (state, action) => {
+        state.loadingPrecons = false;
+        state.preconsByValidator[action.payload.validator] = action.payload.precons;
+      })
+      .addCase(fetchPreconstructedDecks.rejected, (state) => {
+        state.loadingPrecons = false;
       });
   },
 });

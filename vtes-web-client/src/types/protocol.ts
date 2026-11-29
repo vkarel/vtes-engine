@@ -396,6 +396,16 @@ export interface StartLobbyPayload {
   hostExternalId: string;
 }
 
+export interface PreconstructedDeckSummary {
+  id: string;
+  setCode: string;
+  setName: string;
+  name: string;
+  vdbUrl: string;
+  cryptCount: number;
+  libraryCount: number;
+}
+
 export interface ApiErrorResponse {
   code: string;
   message: string;

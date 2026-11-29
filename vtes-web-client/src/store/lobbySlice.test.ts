@@ -4,13 +4,14 @@ import { createAppStore } from './index';
 import {
   createLobby,
   fetchOpenLobbies,
+  fetchPreconstructedDecks,
   joinLobby,
   refreshLobby,
   selectLobbyDeck,
   startLobby,
 } from './lobbySlice';
 import { resolveWsBaseUrl } from './wsMiddleware';
-import type { LobbyState } from '../types/protocol';
+import type { LobbyState, PreconstructedDeckSummary } from '../types/protocol';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -219,6 +220,39 @@ describe('lobbySlice & ws URL resolution', () => {
     );
     expect(store.getState().lobby.loadingLobbies).toBe(false);
     expect(store.getState().lobby.openLobbies).toEqual([waitingLobby]);
+  });
+
+  it('fetches preconstructed decks filtered by validator format', async () => {
+    const precons: PreconstructedDeckSummary[] = [
+      {
+        id: '2P:BH',
+        setCode: '2P',
+        setName: 'Two Players',
+        name: 'Banu Haqim',
+        vdbUrl: 'https://vdb.im/decks/2P:BH',
+        cryptCount: 12,
+        libraryCount: 42,
+      },
+    ];
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse(precons));
+
+    const store = createAppStore();
+    await store.dispatch(
+      fetchPreconstructedDecks({
+        apiBaseUrl: 'http://localhost:8080',
+        validator: 'TWO_PLAYER',
+      }),
+    );
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://localhost:8080/api/v1/frontend/precons?validator=TWO_PLAYER',
+      expect.objectContaining({ method: 'GET' }),
+    );
+    expect(store.getState().lobby.loadingPrecons).toBe(false);
+    expect(store.getState().lobby.preconsByValidator.TWO_PLAYER).toEqual(precons);
   });
 
   it('preserves absolute ws URLs and expands relative /ws paths against browser location', () => {

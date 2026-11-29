@@ -1,5 +1,6 @@
 package net.vekn.vtes.backend;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -64,6 +65,33 @@ public class BackendResource {
                 "status", "UP",
                 "instanceId", gameManager.instanceId(),
                 "activeGames", gameManager.activeGameCount());
+    }
+
+    /**
+     * Lists all bundled official preconstructed decks eligible for the requested
+     * {@link GameLobby.DeckValidatorType} (defaults to {@link GameLobby.DeckValidatorType#STANDARD}).
+     *
+     * @param validatorParam optional deck validator enum name
+     * @return {@code 200 OK} with list of {@link GameLobby.PreconstructedDeckSummary}, or {@code 400 Bad Request}
+     */
+    @GET
+    @Path("/precons")
+    public Response listPreconstructedDecks(@QueryParam("validator") String validatorParam) {
+        GameLobby.DeckValidatorType validatorType;
+        if (validatorParam == null || validatorParam.isBlank()) {
+            validatorType = GameLobby.DeckValidatorType.STANDARD;
+        } else {
+            try {
+                validatorType = GameLobby.DeckValidatorType.valueOf(validatorParam.trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                return errorResponse(
+                        Response.Status.BAD_REQUEST,
+                        "INVALID_VALIDATOR",
+                        "Unsupported deck validator: " + validatorParam,
+                        null);
+            }
+        }
+        return Response.ok(lobbyManager.listPreconstructedDecks(validatorType)).build();
     }
 
     /**

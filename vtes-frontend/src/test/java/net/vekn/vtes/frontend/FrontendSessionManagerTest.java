@@ -148,6 +148,13 @@ class FrontendSessionManagerTest {
         }
 
         @Override
+        public ProxyHttpResponse listPreconstructedDecks(
+                String backendBaseUrl,
+                GameLobby.DeckValidatorType validator) {
+            return new ProxyHttpResponse(200, "[]");
+        }
+
+        @Override
         public ProxyHttpResponse createLobby(String backendBaseUrl, GameLobby.CreateLobbyRequest request) {
             return new ProxyHttpResponse(201, "{}");
         }

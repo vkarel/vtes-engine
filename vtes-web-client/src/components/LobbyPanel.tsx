@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
 import { useAppDispatch, useAppSelector } from '../store';
 import {
   clearLobbyError,
   createLobby,
   fetchOpenLobbies,
+  fetchPreconstructedDecks,
   joinLobby,
   leaveLobby,
   refreshLobby,
@@ -14,7 +15,7 @@ import {
   startLobby,
 } from '../store/lobbySlice';
 import { connectWs } from '../store/wsMiddleware';
-import type { DeckValidatorType, GameMode } from '../types/protocol';
+import type { DeckValidatorType, GameMode, PreconstructedDeckSummary } from '../types/protocol';
 
 const DEFAULT_WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8080/ws';
 
@@ -25,7 +26,7 @@ function formatGameMode(mode: GameMode): string {
 function formatDeckValidator(validator: DeckValidatorType): string {
   switch (validator) {
     case 'TEACHING':
-      return 'Teaching (7+ crypt, 40–90 lib)';
+      return 'Teaching (6+ crypt, 40–90 lib)';
     case 'TWO_PLAYER':
       return '2-Player (8+ crypt, 40–60 lib)';
     case 'STANDARD':
@@ -34,10 +35,37 @@ function formatDeckValidator(validator: DeckValidatorType): string {
   }
 }
 
+function groupPreconsBySet(
+  precons: PreconstructedDeckSummary[] | undefined,
+): Array<[string, PreconstructedDeckSummary[]]> {
+  if (!precons || precons.length === 0) {
+    return [];
+  }
+  const grouped = new Map<string, PreconstructedDeckSummary[]>();
+  for (const precon of precons) {
+    const list = grouped.get(precon.setName);
+    if (list) {
+      list.push(precon);
+    } else {
+      grouped.set(precon.setName, [precon]);
+    }
+  }
+  return Array.from(grouped.entries());
+}
+
 export function LobbyPanel() {
   const dispatch = useAppDispatch();
-  const { activeLobby, openLobbies, loadingLobbies, playerExternalId, playerName, busy, error } =
-    useAppSelector((state) => state.lobby);
+  const {
+    activeLobby,
+    openLobbies,
+    loadingLobbies,
+    preconsByValidator,
+    loadingPrecons,
+    playerExternalId,
+    playerName,
+    busy,
+    error,
+  } = useAppSelector((state) => state.lobby);
 
   const [gameMode, setGameMode] = useState<GameMode>('NORMAL');
   const [deckValidator, setDeckValidator] = useState<'STANDARD' | 'TEACHING'>('STANDARD');
@@ -47,6 +75,31 @@ export function LobbyPanel() {
   const [selectedDeckUrl, setSelectedDeckUrl] = useState('');
   const [copied, setCopied] = useState(false);
   const autoJoinedGameRef = useRef<string | null>(null);
+
+  const createValidator: DeckValidatorType =
+    gameMode === 'TWO_PLAYER' ? 'TWO_PLAYER' : deckValidator;
+  const activeValidator: DeckValidatorType | null = activeLobby ? activeLobby.deckValidator : null;
+
+  const createPreconGroups = useMemo(
+    () => groupPreconsBySet(preconsByValidator[createValidator]),
+    [preconsByValidator, createValidator],
+  );
+  const activePreconGroups = useMemo(
+    () => groupPreconsBySet(activeValidator ? preconsByValidator[activeValidator] : undefined),
+    [preconsByValidator, activeValidator],
+  );
+
+  useEffect(() => {
+    if (!preconsByValidator[createValidator]) {
+      void dispatch(fetchPreconstructedDecks({ validator: createValidator }));
+    }
+  }, [createValidator, preconsByValidator, dispatch]);
+
+  useEffect(() => {
+    if (activeValidator && !preconsByValidator[activeValidator]) {
+      void dispatch(fetchPreconstructedDecks({ validator: activeValidator }));
+    }
+  }, [activeValidator, preconsByValidator, dispatch]);
 
   useEffect(() => {
     if (!playerExternalId) {
@@ -237,7 +290,7 @@ export function LobbyPanel() {
                   onChange={(e) => setDeckValidator(e.target.value as 'STANDARD' | 'TEACHING')}
                 >
                   <option value="STANDARD">Standard (12+ crypt, 60–90 library)</option>
-                  <option value="TEACHING">Teaching / New Blood (7+ crypt, 40–90 library)</option>
+                  <option value="TEACHING">Teaching / New Blood (6+ crypt, 40–90 library)</option>
                 </select>
               </div>
             ) : (
@@ -245,6 +298,38 @@ export function LobbyPanel() {
                 2-Player validator: 8+ crypt, 40–60 library, 3→4 opening transfers.
               </div>
             )}
+            <div className="field-group">
+              <label htmlFor="create-precon-select">Preconstructed Deck (optional)</label>
+              <select
+                id="create-precon-select"
+                value={
+                  preconsByValidator[createValidator]?.some((p) => p.vdbUrl === createDeckUrl)
+                    ? createDeckUrl
+                    : ''
+                }
+                disabled={loadingPrecons && createPreconGroups.length === 0}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setCreateDeckUrl(e.target.value);
+                  }
+                }}
+              >
+                <option value="">
+                  {loadingPrecons && createPreconGroups.length === 0
+                    ? 'Loading preconstructed decks...'
+                    : '— Select a preconstructed deck or paste URL below —'}
+                </option>
+                {createPreconGroups.map(([setName, precons]) => (
+                  <optgroup key={setName} label={setName}>
+                    {precons.map((p) => (
+                      <option key={p.id} value={p.vdbUrl}>
+                        {p.name} ({p.cryptCount}C / {p.libraryCount}L)
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
             <div className="field-group">
               <label htmlFor="create-deck-url">Initial VDB Deck URL (optional)</label>
               <input
@@ -390,6 +475,39 @@ export function LobbyPanel() {
 
           {activeLobby.status === 'OPEN' && mySeat && (
             <form className="deck-form" onSubmit={handleSelectDeck}>
+              <div className="field-group">
+                <label htmlFor="lobby-precon-select">Preconstructed Deck</label>
+                <select
+                  id="lobby-precon-select"
+                  value={
+                    activeValidator &&
+                    preconsByValidator[activeValidator]?.some((p) => p.vdbUrl === selectedDeckUrl)
+                      ? selectedDeckUrl
+                      : ''
+                  }
+                  disabled={loadingPrecons && activePreconGroups.length === 0}
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      setSelectedDeckUrl(e.target.value);
+                    }
+                  }}
+                >
+                  <option value="">
+                    {loadingPrecons && activePreconGroups.length === 0
+                      ? 'Loading preconstructed decks...'
+                      : '— Select a preconstructed deck or paste URL below —'}
+                  </option>
+                  {activePreconGroups.map(([setName, precons]) => (
+                    <optgroup key={setName} label={setName}>
+                      {precons.map((p) => (
+                        <option key={p.id} value={p.vdbUrl}>
+                          {p.name} ({p.cryptCount}C / {p.libraryCount}L)
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
               <div className="field-row">
                 <div className="field-group field-grow">
                   <label htmlFor="lobby-vdb-url">Your VDB Deck URL</label>

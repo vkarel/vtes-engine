@@ -202,6 +202,17 @@ class FrontendEndpointTest {
         }
 
         @Override
+        public ProxyHttpResponse listPreconstructedDecks(
+                String backendBaseUrl,
+                GameLobby.DeckValidatorType validator) {
+            return new ProxyHttpResponse(
+                    200,
+                    "[{\"id\":\"2P:BH\",\"setCode\":\"2P\",\"setName\":\"Two Players\","
+                            + "\"name\":\"Banu Haqim\",\"vdbUrl\":\"https://vdb.im/decks/2P:BH\","
+                            + "\"cryptCount\":12,\"libraryCount\":42}]");
+        }
+
+        @Override
         public ProxyHttpResponse createLobby(String backendBaseUrl, GameLobby.CreateLobbyRequest request) {
             return recordLobbyProxy(201, backendBaseUrl + "|create|" + request.gameId(), request);
         }
@@ -457,6 +468,20 @@ class FrontendEndpointTest {
                 .body("[0].gameId", is(gameId.toString()))
                 .body("[0].gameMode", is("NORMAL"))
                 .body("[0].deckValidator", is("STANDARD"));
+
+        given()
+                .when().get("/api/v1/frontend/precons?validator=TWO_PLAYER")
+                .then()
+                .statusCode(200)
+                .body("size()", is(1))
+                .body("[0].id", is("2P:BH"))
+                .body("[0].vdbUrl", is("https://vdb.im/decks/2P:BH"));
+
+        given()
+                .when().get("/api/v1/frontend/precons?validator=UNKNOWN")
+                .then()
+                .statusCode(400)
+                .body("code", is("INVALID_VALIDATOR"));
 
         given()
                 .contentType(ContentType.JSON)
