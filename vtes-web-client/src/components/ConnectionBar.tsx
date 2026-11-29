@@ -1,20 +1,52 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { useAppDispatch, useAppSelector } from '../store';
 import { loadKrcgCards, selectCardsError } from '../store/cardsSlice';
 import { setLobbyIdentity, setViewMode } from '../store/lobbySlice';
 import { resetSettings, setCardScale, setLockedAngleDeg } from '../store/settingsSlice';
 import { connectWs, disconnectWs, subscribeGame } from '../store/wsMiddleware';
+import type { ClientPlayer, ScenarioSeatIdentity } from '../types/protocol';
 import { readPlayerName } from './tableLayout';
 
 const DEFAULT_WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8080/ws';
 const DEFAULT_KRCG_URL = import.meta.env.VITE_KRCG_DATA_URL;
+
+export function resolveScenarioSeatForPlayer(
+  targetPlayerId: string | null | undefined,
+  playersById: Record<string, ClientPlayer>,
+  playerOrder: string[],
+  scenarioSeats: ScenarioSeatIdentity[],
+): ScenarioSeatIdentity | undefined {
+  if (!targetPlayerId || scenarioSeats.length === 0) {
+    return undefined;
+  }
+  const player = playersById[targetPlayerId];
+  if (player) {
+    const extId = player.attributes.playerExternalId?.trim();
+    if (extId) {
+      const byExt = scenarioSeats.find((s) => s.playerExternalId === extId);
+      if (byExt) {
+        return byExt;
+      }
+    }
+    const name = readPlayerName(player);
+    if (name) {
+      const byName = scenarioSeats.find((s) => s.name === name);
+      if (byName) {
+        return byName;
+      }
+    }
+  }
+  const idx = playerOrder.indexOf(targetPlayerId);
+  return idx >= 0 && idx < scenarioSeats.length ? scenarioSeats[idx] : undefined;
+}
 
 export function ConnectionBar() {
   const dispatch = useAppDispatch();
   const connectionStatus = useAppSelector((state) => state.game.connectionStatus);
   const game = useAppSelector((state) => state.game.game);
   const playersById = useAppSelector((state) => state.game.playersById);
+  const playerOrder = useAppSelector((state) => state.game.playerOrder);
   const lastSequence = useAppSelector((state) => state.game.lastSequence);
   const cardsStatus = useAppSelector((state) => state.cards.status);
   const cardsCount = useAppSelector((state) => state.cards.count);
@@ -32,9 +64,62 @@ export function ConnectionBar() {
   const [gameId, setGameId] = useState('');
   const [asSpectator, setAsSpectator] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [autoFollowImpulse, setAutoFollowImpulse] = useState(true);
+  const lastAutoSwitchKeyRef = useRef<string | null>(null);
 
   const effectivePlayerId = playerExternalId.trim() || lobbyPlayerId.trim();
   const effectiveGameId = gameId.trim() || activeLobby?.gameId || scenarioGameId || '';
+
+  const impulseTargetId = game?.impulsePlayerId || game?.activePlayerId || null;
+  const impulseSeat =
+    scenarioGameId && game?.id === scenarioGameId
+      ? resolveScenarioSeatForPlayer(impulseTargetId, playersById, playerOrder, scenarioSeats)
+      : undefined;
+
+  useEffect(() => {
+    if (
+      !autoFollowImpulse ||
+      !scenarioGameId ||
+      scenarioSeats.length === 0 ||
+      connectionStatus !== 'connected' ||
+      game?.id !== scenarioGameId ||
+      !impulseTargetId ||
+      !impulseSeat
+    ) {
+      return;
+    }
+    if (impulseSeat.playerExternalId === effectivePlayerId) {
+      lastAutoSwitchKeyRef.current = null;
+      return;
+    }
+    const switchKey = `${scenarioGameId}:${impulseTargetId}:${impulseSeat.playerExternalId}`;
+    if (lastAutoSwitchKeyRef.current === switchKey) {
+      return;
+    }
+    lastAutoSwitchKeyRef.current = switchKey;
+    setPlayerExternalId('');
+    setGameId('');
+    dispatch(setLobbyIdentity({ playerExternalId: impulseSeat.playerExternalId }));
+    dispatch(
+      connectWs({
+        wsUrl: wsUrl.trim() || DEFAULT_WS_URL,
+        playerExternalId: impulseSeat.playerExternalId,
+        gameId: scenarioGameId,
+        asSpectator: false,
+      }),
+    );
+  }, [
+    autoFollowImpulse,
+    connectionStatus,
+    dispatch,
+    effectivePlayerId,
+    game?.id,
+    impulseSeat,
+    impulseTargetId,
+    scenarioGameId,
+    scenarioSeats.length,
+    wsUrl,
+  ]);
 
   const handleConnect = (event: FormEvent) => {
     event.preventDefault();
@@ -228,12 +313,16 @@ export function ConnectionBar() {
           <span className="meta">Control Player:</span>
           {scenarioSeats.map((seat) => {
             const isControlled = effectivePlayerId === seat.playerExternalId;
+            const hasImpulse = impulseSeat?.playerExternalId === seat.playerExternalId;
             return (
               <button
                 key={seat.playerExternalId}
                 type="button"
                 className={isControlled ? '' : 'secondary-btn'}
                 onClick={() => {
+                  if (autoFollowImpulse && !hasImpulse) {
+                    setAutoFollowImpulse(false);
+                  }
                   setPlayerExternalId('');
                   setGameId('');
                   dispatch(setLobbyIdentity({ playerExternalId: seat.playerExternalId }));
@@ -248,11 +337,20 @@ export function ConnectionBar() {
                   );
                 }}
               >
+                {hasImpulse ? '⚡ ' : ''}
                 {seat.name}
                 {isControlled ? ' ✓' : ''}
               </button>
             );
           })}
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={autoFollowImpulse}
+              onChange={(e) => setAutoFollowImpulse(e.target.checked)}
+            />
+            Auto-follow impulse
+          </label>
         </div>
       )}
     </header>

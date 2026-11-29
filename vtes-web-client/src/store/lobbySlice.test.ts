@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { resolveScenarioSeatForPlayer } from '../components/ConnectionBar';
 import { createAppStore } from './index';
 import {
   createLobby,
@@ -325,5 +326,36 @@ describe('lobbySlice & ws URL resolution', () => {
     ]);
     expect(lobbyState.playerExternalId).toBe('ext-bob');
     expect(lobbyState.viewMode).toBe('table');
+  });
+
+  it('resolves the scenario seat matching the player holding impulse', () => {
+    const seats = [
+      { name: 'Alice', playerExternalId: 'ext-alice' },
+      { name: 'Bob', playerExternalId: 'ext-bob' },
+    ];
+    const playersById = {
+      'p-1': {
+        id: 'p-1',
+        attributes: { name: 'Alice', playerExternalId: 'ext-alice' },
+        cryptCount: 0,
+        libraryCount: 0,
+        handCount: 0,
+      },
+      'p-2': {
+        id: 'p-2',
+        attributes: { name: 'Bob' },
+        cryptCount: 0,
+        libraryCount: 0,
+        handCount: 0,
+      },
+    };
+    expect(resolveScenarioSeatForPlayer('p-1', playersById, ['p-1', 'p-2'], seats)).toEqual(
+      seats[0],
+    );
+    expect(resolveScenarioSeatForPlayer('p-2', playersById, ['p-1', 'p-2'], seats)).toEqual(
+      seats[1],
+    );
+    expect(resolveScenarioSeatForPlayer('p-2', {}, ['p-1', 'p-2'], seats)).toEqual(seats[1]);
+    expect(resolveScenarioSeatForPlayer(null, playersById, ['p-1', 'p-2'], seats)).toBeUndefined();
   });
 });
