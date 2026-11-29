@@ -62,7 +62,7 @@ public class FrontendSessionManager {
     private static final Logger LOG = LoggerFactory.getLogger(FrontendSessionManager.class);
     private static final int WS_CLOSE_NORMAL = 1000;
     private static final int DELIVERY_KEY_BYTES = 32;
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private volatile SecureRandom secureRandom;
 
     /**
      * Outcome of an authorized push delivery attempt to a local WebSocket session.
@@ -883,10 +883,24 @@ public class FrontendSessionManager {
         }
     }
 
-    private static String newDeliveryKey() {
+    private String newDeliveryKey() {
         byte[] bytes = new byte[DELIVERY_KEY_BYTES];
-        SECURE_RANDOM.nextBytes(bytes);
+        secureRandom().nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private SecureRandom secureRandom() {
+        SecureRandom instance = secureRandom;
+        if (instance == null) {
+            synchronized (this) {
+                instance = secureRandom;
+                if (instance == null) {
+                    instance = new SecureRandom();
+                    secureRandom = instance;
+                }
+            }
+        }
+        return instance;
     }
 
     private static boolean keysEqual(String expected, String provided) {
