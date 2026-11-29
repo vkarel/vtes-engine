@@ -540,6 +540,8 @@ export interface RawKrcgCard {
   id: number | string;
   printed_name?: string;
   name?: string;
+  _name?: string;
+  name_variants?: string[];
   suffix?: string;
   kind?: string;
   url?: string;
@@ -557,6 +559,7 @@ export interface RawKrcgCard {
   title?: string | null;
   advanced?: boolean;
   cost?: string | number | null;
+  implemented?: boolean;
 }
 
 export interface KrcgCard {
@@ -575,6 +578,8 @@ export interface KrcgCard {
   title?: string;
   advanced?: boolean;
   cost?: string;
+  searchAliases?: string[];
+  implemented?: boolean;
 }
 
 export type LobbyStatus = 'OPEN' | 'STARTED';

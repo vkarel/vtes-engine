@@ -107,6 +107,26 @@ public class FrontendResource {
     }
 
     /**
+     * Lists lightweight card metadata for all cards registered in the engine catalog from a
+     * healthy {@code vtes-backend} instance.
+     *
+     * @return backend response containing card summary array or error JSON
+     */
+    @GET
+    @Path("/cards")
+    public Response listCards() {
+        List<BackendInstanceRegistration> backends = clusterClient.listBackends();
+        if (backends.isEmpty()) {
+            return errorResponse(
+                    Response.Status.SERVICE_UNAVAILABLE,
+                    "NO_HEALTHY_BACKEND",
+                    "No healthy backend available to list cards",
+                    null);
+        }
+        return proxyResponse(clusterClient.listCards(backends.getFirst().baseUrl()));
+    }
+
+    /**
      * Creates a custom playable scenario game on a healthy {@code vtes-backend} instance.
      *
      * @param request scenario creation payload

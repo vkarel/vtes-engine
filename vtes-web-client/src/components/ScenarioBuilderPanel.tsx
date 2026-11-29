@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 
 import { useAppDispatch, useAppSelector } from '../store';
+import { loadKrcgCards } from '../store/cardsSlice';
 import { clearLobbyError, createScenario } from '../store/lobbySlice';
 import { connectWs } from '../store/wsMiddleware';
+import { searchCards } from './cardSearch';
 import {
   type AttributeScope,
   attributesForScope,
@@ -10,6 +12,7 @@ import {
 } from './scenarioAttributes';
 
 const DEFAULT_WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8080/ws';
+const KRCG_URL = import.meta.env.VITE_KRCG_DATA_URL;
 
 const PHASES = ['UNLOCK', 'MASTER', 'MINION', 'INFLUENCE', 'DISCARD'] as const;
 const REGIONS = [
@@ -200,12 +203,15 @@ export function ScenarioBuilderPanel() {
   const busy = useAppSelector((state) => state.lobby.busy);
   const error = useAppSelector((state) => state.lobby.error);
   const cardsById = useAppSelector((state) => state.cards.cardsById);
+  const cardsStatus = useAppSelector((state) => state.cards.status);
+  const cardsError = useAppSelector((state) => state.cards.error);
 
   const [phase, setPhase] = useState<string>('MINION');
   const [round, setRound] = useState<number>(1);
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
   const [gameAttributes, setGameAttributes] = useState<AttributeEntry[]>([]);
   const [showAttrGuide, setShowAttrGuide] = useState<boolean>(false);
+  const [showImplementedOnly, setShowImplementedOnly] = useState<boolean>(false);
   const [players, setPlayers] = useState<DraftPlayer[]>(() => [
     createDefaultPlayer(0),
     createDefaultPlayer(1),
@@ -213,8 +219,10 @@ export function ScenarioBuilderPanel() {
 
   const allCards = useMemo(
     () =>
-      Object.values(cardsById).sort((a, b) => a.name.localeCompare(b.name)),
-    [cardsById],
+      Object.values(cardsById)
+        .filter((c) => !showImplementedOnly || c.implemented !== false)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [cardsById, showImplementedOnly],
   );
 
   const allPlacedTargets = useMemo(() => {
@@ -309,6 +317,26 @@ export function ScenarioBuilderPanel() {
         </div>
       )}
 
+      {cardsStatus === 'loading' && (
+        <div className="panel-card hint">Loading KRCG card catalog for name search...</div>
+      )}
+
+      {cardsStatus === 'failed' && (
+        <div className="lobby-error" role="alert">
+          <span>
+            KRCG card catalog failed to load ({cardsError ?? 'network error'}). Search by name is
+            unavailable until loaded; numeric card IDs still work.
+          </span>
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={() => void dispatch(loadKrcgCards(KRCG_URL))}
+          >
+            Retry KRCG
+          </button>
+        </div>
+      )}
+
       <section className="panel-card">
         <div className="scenario-header">
           <div>
@@ -319,6 +347,14 @@ export function ScenarioBuilderPanel() {
             </p>
           </div>
           <div className="action-buttons">
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={showImplementedOnly}
+                onChange={(e) => setShowImplementedOnly(e.target.checked)}
+              />
+              Implemented cards only
+            </label>
             <button
               type="button"
               className="secondary-btn"
@@ -424,19 +460,35 @@ export function ScenarioBuilderPanel() {
 
       <div className="scenario-players-grid">
         {players.map((player, playerIdx) => {
-          const query = player.cardSearch.trim().toLowerCase();
-          const matchingCards = query
-            ? allCards
-                .filter(
-                  (c) =>
-                    c.name.toLowerCase().includes(query) ||
-                    c.id.toLowerCase().includes(query),
-                )
-                .slice(0, 40)
-            : allCards.slice(0, 40);
-
+          const trimmedSearch = player.cardSearch.trim();
+          const { matches: matchingCards, totalMatches } = searchCards(
+            allCards,
+            player.cardSearch,
+            50,
+          );
+          const numericFallbackId = /^\d+$/.test(trimmedSearch) ? trimmedSearch : '';
           const effectiveCardId =
-            player.selectedCardId || matchingCards[0]?.id || player.cardSearch.trim();
+            player.selectedCardId || matchingCards[0]?.id || numericFallbackId;
+
+          const addSelectedCard = () => {
+            if (!effectiveCardId) {
+              return;
+            }
+            updatePlayer(player.uid, (p) => ({
+              ...p,
+              cards: [
+                ...p.cards,
+                {
+                  uid: newUid(),
+                  cardId: effectiveCardId,
+                  region: p.selectedRegion,
+                  attachedToUid: p.selectedAttachedToUid,
+                  attributes: [],
+                },
+              ],
+              selectedAttachedToUid: '',
+            }));
+          };
 
           return (
             <section key={player.uid} className="panel-card scenario-player-card">
@@ -520,7 +572,24 @@ export function ScenarioBuilderPanel() {
                         selectedCardId: '',
                       }))
                     }
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && effectiveCardId) {
+                        e.preventDefault();
+                        addSelectedCard();
+                      }
+                    }}
                   />
+                  {trimmedSearch && (
+                    <span className="hint">
+                      {totalMatches === 0
+                        ? numericFallbackId
+                          ? `Using numeric card ID ${numericFallbackId}`
+                          : 'No matching cards found'
+                        : totalMatches > matchingCards.length
+                          ? `Showing top ${matchingCards.length} of ${totalMatches} matches`
+                          : `${totalMatches} match${totalMatches === 1 ? '' : 'es'}`}
+                    </span>
+                  )}
                   <select
                     aria-label={`Select card for ${player.name}`}
                     value={effectiveCardId}
@@ -529,13 +598,14 @@ export function ScenarioBuilderPanel() {
                     }
                   >
                     {matchingCards.length === 0 ? (
-                      <option value={player.cardSearch.trim()}>
-                        {player.cardSearch.trim() || 'Type card ID'}
+                      <option value={numericFallbackId}>
+                        {numericFallbackId ? `Card ID ${numericFallbackId}` : 'No matching cards'}
                       </option>
                     ) : (
                       matchingCards.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name} [{c.id}] ({c.types.join('/')})
+                          {c.implemented === false ? ' [Unfinished]' : ''}
                         </option>
                       ))
                     )}
@@ -575,22 +645,7 @@ export function ScenarioBuilderPanel() {
                   <button
                     type="button"
                     disabled={!effectiveCardId}
-                    onClick={() =>
-                      updatePlayer(player.uid, (p) => ({
-                        ...p,
-                        cards: [
-                          ...p.cards,
-                          {
-                            uid: newUid(),
-                            cardId: effectiveCardId,
-                            region: p.selectedRegion,
-                            attachedToUid: p.selectedAttachedToUid,
-                            attributes: [],
-                          },
-                        ],
-                        selectedAttachedToUid: '',
-                      }))
-                    }
+                    onClick={addSelectedCard}
                   >
                     + Add Card
                   </button>
@@ -609,6 +664,11 @@ export function ScenarioBuilderPanel() {
                         <div className="scenario-card-item-header">
                           <strong>
                             {cardMeta ? cardMeta.name : `Card ${card.cardId}`} [{card.cardId}]
+                            {cardMeta?.implemented === false && (
+                              <span className="badge" title="This card is a metadata stub and not yet implemented in the engine">
+                                Unfinished card
+                              </span>
+                            )}
                           </strong>
                           <div className="action-buttons">
                             <select

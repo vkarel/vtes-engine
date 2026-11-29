@@ -1,5 +1,6 @@
 package net.vekn.vtes.cards;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -32,6 +33,11 @@ public class CardsRepository implements Cards {
             return cards.get(id);
         }
         throw new NoSuchElementException(String.format("Card '" + id + "' not defined"));
+    }
+
+    @Override
+    public Collection<Card> all() {
+        return cards.values();
     }
 
     @Override

@@ -2,9 +2,12 @@ package net.vekn.vtes.backend;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -116,6 +119,7 @@ public class GameManager {
     private final VdbDeckResolver deckResolver;
     private final MeterRegistry meterRegistry;
     private volatile Environment environment;
+    private volatile List<Map<String, Object>> cachedCardSummaries;
     private final Clock clock;
     private final Vertx vertx;
     private final String instanceId;
@@ -680,6 +684,54 @@ public class GameManager {
      */
     public String instanceId() {
         return instanceId;
+    }
+
+    /**
+     * Returns lightweight metadata summaries for all cards registered in the engine catalog,
+     * formatted compatibly with {@code RawKrcgCard} as an offline/fallback catalog for the web client.
+     *
+     * @return unmodifiable list of card summary maps sorted by name then ID
+     */
+    public List<Map<String, Object>> listCards() {
+        List<Map<String, Object>> cached = cachedCardSummaries;
+        if (cached != null) {
+            return cached;
+        }
+        List<Map<String, Object>> summaries = environment().cards().all().stream()
+                .sorted(Comparator.comparing(Card::name, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Card::id))
+                .map(card -> {
+                    Map<String, Object> entry = new LinkedHashMap<>();
+                    entry.put("id", card.id());
+                    entry.put("name", card.name());
+                    String type = card.get(Card.TYPE);
+                    entry.put("types", type != null && !type.isBlank() ? List.of(type.split("/")) : List.of());
+                    String clan = card.get(Card.CLAN);
+                    if (clan != null && !clan.isBlank()) {
+                        entry.put("clan", clan);
+                    }
+                    String capacity = card.get(Card.CAPACITY);
+                    if (capacity != null && !capacity.isBlank()) {
+                        try {
+                            entry.put("capacity", Integer.parseInt(capacity));
+                        } catch (NumberFormatException ignored) {
+                            // Omit non-numeric capacity
+                        }
+                    }
+                    String group = card.get(Card.GROUP);
+                    if (group != null && !group.isBlank()) {
+                        entry.put("group", group);
+                    }
+                    String title = card.get(Card.TITLE);
+                    if (title != null && !title.isBlank()) {
+                        entry.put("title", title);
+                    }
+                    entry.put("implemented", card.isImplemented());
+                    return Collections.unmodifiableMap(entry);
+                })
+                .toList();
+        cachedCardSummaries = summaries;
+        return summaries;
     }
 
     /**

@@ -5,7 +5,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -67,6 +70,7 @@ public class StandardDeckValidator implements DeckValidator {
     private final int maxLibrarySize;
     private final Set<String> formatBannedCardIds;
     private final Set<String> allowedCardIds;
+    private final boolean requireImplementedCards;
 
     /**
      * Constructs a standard deck validator with official tournament rules (12+ crypt, 60–90 library).
@@ -106,6 +110,27 @@ public class StandardDeckValidator implements DeckValidator {
             int maxLibrarySize,
             Set<String> formatBannedCardIds,
             Set<String> allowedCardIds) {
+        this(minCryptSize, minLibrarySize, maxLibrarySize, formatBannedCardIds, allowedCardIds, false);
+    }
+
+    /**
+     * Constructs a parameterized VTES deck validator with optional format banlist, allowlist,
+     * and implemented-card enforcement.
+     *
+     * @param minCryptSize            minimum number of crypt cards ({@code >= 0})
+     * @param minLibrarySize          minimum number of library cards ({@code >= 0})
+     * @param maxLibrarySize          maximum number of library cards ({@code >= minLibrarySize})
+     * @param formatBannedCardIds     additional format-specific banned card IDs, must not be null
+     * @param allowedCardIds          optional format-specific allowed card IDs (empty disables allowlist check)
+     * @param requireImplementedCards {@code true} to reject cards whose {@link Card#isImplemented()} is {@code false}
+     */
+    public StandardDeckValidator(
+            int minCryptSize,
+            int minLibrarySize,
+            int maxLibrarySize,
+            Set<String> formatBannedCardIds,
+            Set<String> allowedCardIds,
+            boolean requireImplementedCards) {
         if (minCryptSize < 0) {
             throw new IllegalArgumentException("minCryptSize must be >= 0");
         }
@@ -122,6 +147,68 @@ public class StandardDeckValidator implements DeckValidator {
         this.maxLibrarySize = maxLibrarySize;
         this.formatBannedCardIds = Set.copyOf(formatBannedCardIds);
         this.allowedCardIds = Set.copyOf(allowedCardIds);
+        this.requireImplementedCards = requireImplementedCards;
+    }
+
+    /**
+     * Returns whether this validator rejects cards that do not yet have a meaningful engine
+     * implementation ({@link Card#isImplemented()}).
+     *
+     * @return {@code true} if unimplemented cards are rejected
+     */
+    public boolean requiresImplementedCards() {
+        return requireImplementedCards;
+    }
+
+    /**
+     * Returns a copy of this validator configured to require or allow unimplemented cards.
+     *
+     * @param requireImplemented {@code true} to reject unimplemented cards
+     * @return a configured validator instance
+     */
+    public StandardDeckValidator withRequireImplementedCards(boolean requireImplemented) {
+        if (this.requireImplementedCards == requireImplemented) {
+            return this;
+        }
+        return new StandardDeckValidator(
+                minCryptSize,
+                minLibrarySize,
+                maxLibrarySize,
+                formatBannedCardIds,
+                allowedCardIds,
+                requireImplemented);
+    }
+
+    /**
+     * Returns all distinct cards in {@code deck} that exist in {@code cards} but do not yet have
+     * a meaningful rules-engine implementation ({@link Card#isImplemented()} is {@code false}),
+     * sorted by card name then ID.
+     *
+     * @param deck  the deck to inspect, may be {@code null}
+     * @param cards the card definitions repository, may be {@code null}
+     * @return unmodifiable list of unimplemented cards in the deck
+     */
+    public List<Card> findUnimplementedCards(Deck deck, Cards cards) {
+        if (deck == null || cards == null) {
+            return List.of();
+        }
+        List<Card> unimplemented = new ArrayList<>();
+        for (String cardId : deck.cards().keySet()) {
+            if (cardId == null) {
+                continue;
+            }
+            try {
+                Card card = cards.byId(cardId);
+                if (card != null && !card.isImplemented()) {
+                    unimplemented.add(card);
+                }
+            } catch (NoSuchElementException ignored) {
+                // Unknown cards are reported by validateWithReason
+            }
+        }
+        unimplemented.sort(Comparator.comparing(Card::name, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(Card::id));
+        return List.copyOf(unimplemented);
     }
 
     /**
@@ -199,6 +286,9 @@ public class StandardDeckValidator implements DeckValidator {
             }
             if (!allowedCardIds.isEmpty() && !allowedCardIds.contains(cardId)) {
                 return Optional.of("Card is not allowed in this format: " + card.name() + " (" + cardId + ")");
+            }
+            if (requireImplementedCards && !card.isImplemented()) {
+                return Optional.of("Deck contains unimplemented card: " + card.name() + " (" + cardId + ")");
             }
 
             if (card.isCrypt()) {

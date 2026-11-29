@@ -16,7 +16,15 @@ export function createAppStore(wsFactory?: WebSocketFactory) {
       settings: settingsReducer,
     },
     middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware().concat(createWsMiddleware(wsFactory)),
+      getDefaultMiddleware({
+        immutableCheck: {
+          ignoredPaths: ['cards.cardsById'],
+        },
+        serializableCheck: {
+          ignoredPaths: ['cards.cardsById'],
+          ignoredActions: ['cards/loadKrcgCards/fulfilled'],
+        },
+      }).concat(createWsMiddleware(wsFactory)),
   });
 }
 

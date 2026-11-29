@@ -3,6 +3,8 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import type { ClientEntity, KrcgCard, RawKrcgCard } from '../types/protocol';
 
 export const DEFAULT_KRCG_DATA_URL = 'https://static.krcg.org/data/vtes.json';
+export const DEFAULT_BACKEND_CARDS_URL = '/api/v1/frontend/cards';
+export const KRCG_FETCH_TIMEOUT_MS = 10_000;
 export const CRYPT_CARD_BACK_URL = 'https://static.krcg.org/card/cardbackcrypt.jpg';
 
 export interface CardsState {
@@ -57,8 +59,8 @@ export function normalizeKrcgCatalog(rawCards: RawKrcgCard[]): Record<string, Kr
     const baseName =
       (typeof entry.printed_name === 'string' ? entry.printed_name.trim() : '') ||
       (typeof entry.name === 'string' ? entry.name.trim() : '');
-    const url = resolveCardUrl(entry);
-    if (!baseName || !url) {
+    const url = resolveCardUrl(entry) ?? '';
+    if (!baseName) {
       continue;
     }
 
@@ -89,6 +91,25 @@ export function normalizeKrcgCatalog(rawCards: RawKrcgCard[]): Record<string, Kr
           ? String(entry.cost)
           : undefined;
 
+    const aliasSet = new Set<string>();
+    const pushAlias = (raw: unknown) => {
+      if (typeof raw === 'string') {
+        const trimmed = raw.trim();
+        if (trimmed && trimmed !== displayName) {
+          aliasSet.add(trimmed);
+        }
+      }
+    };
+    pushAlias(entry._name);
+    pushAlias(entry.name);
+    pushAlias(entry.printed_name);
+    if (Array.isArray(entry.name_variants)) {
+      for (const variant of entry.name_variants) {
+        pushAlias(variant);
+      }
+    }
+    const searchAliases = aliasSet.size > 0 ? Array.from(aliasSet) : undefined;
+
     const id = String(entry.id);
     byId[id] = {
       id,
@@ -106,16 +127,26 @@ export function normalizeKrcgCatalog(rawCards: RawKrcgCard[]): Record<string, Kr
       title,
       advanced: typeof entry.advanced === 'boolean' ? entry.advanced : undefined,
       cost,
+      ...(searchAliases ? { searchAliases } : {}),
+      ...(typeof entry.implemented === 'boolean' ? { implemented: entry.implemented } : {}),
     };
   }
   return byId;
 }
 
-export const loadKrcgCards = createAsyncThunk<Record<string, KrcgCard>, string | undefined>(
-  'cards/loadKrcgCards',
-  async (url) => {
-    const targetUrl = url && url.trim().length > 0 ? url.trim() : DEFAULT_KRCG_DATA_URL;
-    const response = await fetch(targetUrl);
+async function fetchJsonWithTimeout(url: string, timeoutMs: number): Promise<unknown> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer =
+    controller !== null
+      ? globalThis.setTimeout(() => {
+          controller.abort();
+        }, timeoutMs)
+      : null;
+  try {
+    const response = await fetch(
+      url,
+      controller ? { signal: controller.signal } : undefined,
+    );
     if (!response.ok) {
       throw new Error(`Failed to fetch KRCG catalog: HTTP ${response.status}`);
     }
@@ -123,7 +154,48 @@ export const loadKrcgCards = createAsyncThunk<Record<string, KrcgCard>, string |
     if (!Array.isArray(payload)) {
       throw new Error('Unexpected KRCG catalog payload: expected JSON array');
     }
-    return normalizeKrcgCatalog(payload as RawKrcgCard[]);
+    return payload;
+  } finally {
+    if (timer !== null) {
+      globalThis.clearTimeout(timer);
+    }
+  }
+}
+
+export const loadKrcgCards = createAsyncThunk<Record<string, KrcgCard>, string | undefined>(
+  'cards/loadKrcgCards',
+  async (url) => {
+    const targetUrl = url && url.trim().length > 0 ? url.trim() : DEFAULT_KRCG_DATA_URL;
+    try {
+      const payload = await fetchJsonWithTimeout(targetUrl, KRCG_FETCH_TIMEOUT_MS);
+      const catalog = normalizeKrcgCatalog(payload as RawKrcgCard[]);
+      if (targetUrl !== DEFAULT_BACKEND_CARDS_URL) {
+        try {
+          const backendPayload = await fetchJsonWithTimeout(DEFAULT_BACKEND_CARDS_URL, 5_000);
+          for (const raw of backendPayload as RawKrcgCard[]) {
+            if (raw.id !== undefined && raw.id !== null && typeof raw.implemented === 'boolean') {
+              const existing = catalog[String(raw.id)];
+              if (existing) {
+                existing.implemented = raw.implemented;
+              }
+            }
+          }
+        } catch {
+          // Non-fatal: keep KRCG catalog without implemented metadata when backend is unavailable
+        }
+      }
+      return catalog;
+    } catch (primaryError) {
+      if (targetUrl !== DEFAULT_BACKEND_CARDS_URL) {
+        try {
+          const fallbackPayload = await fetchJsonWithTimeout(DEFAULT_BACKEND_CARDS_URL, 5_000);
+          return normalizeKrcgCatalog(fallbackPayload as RawKrcgCard[]);
+        } catch {
+          // Fall through and report primary error if backend fallback also fails
+        }
+      }
+      throw primaryError;
+    }
   },
 );
 
@@ -181,7 +253,7 @@ export function resolveEntityCardImageUrl(
   if (entity.region === 'UNCONTROLLED' && !entity.cardId) {
     return CRYPT_CARD_BACK_URL;
   }
-  return krcgCard?.url ?? null;
+  return krcgCard?.url ? krcgCard.url : null;
 }
 
 export const selectCardsStatus = (state: { cards: CardsState }): CardsState['status'] =>

@@ -142,7 +142,10 @@ describe('cardsSlice (KRCG database)', () => {
     const store = createAppStore();
     await store.dispatch(loadKrcgCards(''));
 
-    expect(fetchSpy).toHaveBeenCalledWith(DEFAULT_KRCG_DATA_URL);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      DEFAULT_KRCG_DATA_URL,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     expect(store.getState().cards.status).toBe('loaded');
     expect(store.getState().cards.count).toBe(1);
     expect(selectCardById(store.getState(), '201557')?.name).toBe('Madison (G6)');
@@ -162,6 +165,73 @@ describe('cardsSlice (KRCG database)', () => {
 
     expect(store.getState().cards.status).toBe('failed');
     expect(store.getState().cards.error).toContain('HTTP 503');
+  });
+
+  it('falls back to backend /api/v1/frontend/cards without image URLs when KRCG fails', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 504,
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => [
+          {
+            id: '100845',
+            name: 'Govern the Unaligned',
+            types: ['Action'],
+          },
+        ],
+      } as Response);
+
+    const store = createAppStore();
+    await store.dispatch(loadKrcgCards('https://example.test/vtes.json'));
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(store.getState().cards.status).toBe('loaded');
+    expect(selectCardById(store.getState(), '100845')?.name).toBe('Govern the Unaligned');
+    expect(
+      resolveEntityCardImageUrl(
+        { region: 'READY', cardId: '100845' },
+        selectCardById(store.getState(), '100845'),
+      ),
+    ).toBeNull();
+  });
+
+  it('merges implemented flags from backend /api/v1/frontend/cards onto KRCG cards', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => [
+          {
+            id: '100845',
+            name: 'Govern the Unaligned',
+            url: 'https://static.krcg.org/card/governtheunaligned.jpg',
+            types: ['Action'],
+          },
+          {
+            id: '100256',
+            name: 'Brother in Arms',
+            url: 'https://static.krcg.org/card/brotherinarms.jpg',
+            types: ['Action'],
+          },
+        ],
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => [
+          { id: '100845', name: 'Govern the Unaligned', implemented: true },
+          { id: '100256', name: 'Brother in Arms', implemented: false },
+        ],
+      } as Response);
+
+    const store = createAppStore();
+    await store.dispatch(loadKrcgCards(''));
+
+    expect(store.getState().cards.status).toBe('loaded');
+    expect(selectCardById(store.getState(), '100845')?.implemented).toBe(true);
+    expect(selectCardById(store.getState(), '100256')?.implemented).toBe(false);
   });
 
   it('uses KRCG crypt card back only for face-down uncontrolled crypt cards', () => {

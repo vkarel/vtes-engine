@@ -1,5 +1,6 @@
 package net.vekn.vtes.cards;
 
+import java.util.Collection;
 import java.util.List;
 
 import net.vekn.vtes.effects.ActionDefinition;
@@ -21,6 +22,15 @@ public interface Cards {
      * @return the card definition
      */
     Card byId(String id);
+
+    /**
+     * Returns all card definitions registered in this repository.
+     *
+     * @return collection of all registered cards
+     */
+    default Collection<Card> all() {
+        return List.of();
+    }
 
     /**
      * Returns all {@link GameActionDefinition} instances declared directly by

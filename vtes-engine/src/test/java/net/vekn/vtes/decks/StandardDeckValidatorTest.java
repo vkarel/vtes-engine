@@ -240,5 +240,41 @@ class StandardDeckValidatorTest {
                 .asString()
                 .contains("banned card");
     }
+
+    @Test
+    void shouldDetectImplementedCardsAndRejectUnimplementedWhenConfigured() {
+        Cards standardCards = StandardCards.create();
+        assertThat(standardCards.byId("200016").isImplemented()).isTrue(); // Adrianne (vampire)
+        assertThat(standardCards.byId("100266").isImplemented()).isTrue(); // Bum's Rush
+        assertThat(standardCards.byId("100845").isImplemented()).isTrue(); // Govern the Unaligned
+        assertThat(standardCards.byId("100114").isImplemented()).isTrue(); // Auspex
+        assertThat(standardCards.byId("100256").isImplemented()).isFalse(); // Brother in Arms (stub)
+        assertThat(standardCards.byId("100265").isImplemented()).isFalse(); // Bujo (stub)
+
+        Deck deckWithStub = Deck.builder()
+                .card("200016", 12)
+                .card("100845", 50)
+                .card("100256", 10)
+                .build();
+
+        StandardDeckValidator strictValidator = StandardDeckValidator.standard().withRequireImplementedCards(true);
+        assertThat(strictValidator.requiresImplementedCards()).isTrue();
+        assertThat(strictValidator.findUnimplementedCards(deckWithStub, standardCards))
+                .extracting(Card::id)
+                .containsExactly("100256");
+        assertThat(strictValidator.validateWithReason(deckWithStub, standardCards))
+                .isPresent()
+                .get()
+                .asString()
+                .contains("unimplemented card")
+                .contains("Brother in Arms");
+
+        Deck implementedDeck = Deck.builder()
+                .card("200016", 12)
+                .card("100845", 60)
+                .build();
+        assertThat(strictValidator.findUnimplementedCards(implementedDeck, standardCards)).isEmpty();
+        assertThat(strictValidator.validateWithReason(implementedDeck, standardCards)).isEmpty();
+    }
 }
 

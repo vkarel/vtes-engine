@@ -48,6 +48,7 @@ public final class CardBuilder {
     private final List<String> triggerIds = new ArrayList<>();
     private final List<TriggerDefinition> definedTriggers = new ArrayList<>();
     private final List<TriggerDefinitionBuilder> pendingTriggers = new ArrayList<>();
+    private Boolean implementedOverride;
 
     private record PendingAction(GameActionDefinitionBuilder builder, boolean provided) {
     }
@@ -1543,6 +1544,17 @@ public final class CardBuilder {
     }
 
     /**
+     * Explicitly overrides whether this card is considered implemented in the rules engine.
+     *
+     * @param implemented {@code true} if meaningfully implemented, {@code false} if unfinished
+     * @return this builder
+     */
+    public CardBuilder implemented(boolean implemented) {
+        this.implementedOverride = implemented;
+        return this;
+    }
+
+    /**
      * Builds and returns an immutable {@link Card} instance, automatically attaching
      * standard crypt and vampire game actions based on card classification.
      *
@@ -1640,6 +1652,23 @@ public final class CardBuilder {
             addUnique(resolvedGameActions, StandardGameActions.RESCUE);
             addUnique(resolvedGameActions, StandardGameActions.DIABLERIE);
         }
+        boolean implemented = implementedOverride != null
+                ? implementedOverride
+                : isCrypt
+                        || !definedGameActions.isEmpty()
+                        || !definedActionDefinitions.isEmpty()
+                        || !definedActionEffectDefinitions.isEmpty()
+                        || !definedReferendumDefinitions.isEmpty()
+                        || !definedCombatEffectDefinitions.isEmpty()
+                        || weaponDefinition != null
+                        || !attributeEffects.isEmpty()
+                        || !crossTableBlockPredicates.isEmpty()
+                        || !definedTriggers.isEmpty()
+                        || !pendingTriggers.isEmpty()
+                        || !triggerIds.isEmpty()
+                        || !providedGameActionIds.isEmpty()
+                        || pendingGameActions.stream().anyMatch(p -> p.builder().hasMeaningfulBehavior());
+        attributes.put(Card.IMPLEMENTED, Boolean.toString(implemented));
         return new CardImpl(
                 attributes,
                 resolvedGameActions,

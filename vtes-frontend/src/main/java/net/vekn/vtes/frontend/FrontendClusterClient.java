@@ -241,6 +241,17 @@ public interface FrontendClusterClient {
     ProxyHttpResponse listPreconstructedDecks(String backendBaseUrl, GameLobby.DeckValidatorType validator);
 
     /**
+     * Retrieves lightweight card metadata for all cards registered in the engine catalog from a
+     * {@code vtes-backend} instance.
+     *
+     * @param backendBaseUrl reachable HTTP base URL of the target backend, must not be null
+     * @return raw HTTP status and JSON body returned by the backend
+     */
+    default ProxyHttpResponse listCards(String backendBaseUrl) {
+        return new ProxyHttpResponse(503, "{\"code\":\"UNAVAILABLE\",\"message\":\"Card catalog not supported\"}");
+    }
+
+    /**
      * Proxies a custom scenario creation request to a healthy {@code vtes-backend} instance.
      *
      * @param backendBaseUrl reachable HTTP base URL of the target backend, must not be null

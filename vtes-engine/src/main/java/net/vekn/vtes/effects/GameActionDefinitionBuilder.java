@@ -117,6 +117,24 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Returns {@code true} if this game action definition configures an evaluator or a domain
+     * effect/action/referendum/combat sub-definition rather than being a bare usability stub.
+     *
+     * @return {@code true} when meaningful runtime behavior is configured
+     */
+    public boolean hasMeaningfulBehavior() {
+        return evaluator != null
+                || actionDefinition != null
+                || actionDefinitionBuilder != null
+                || actionEffectDefinition != null
+                || actionEffectDefinitionBuilder != null
+                || referendumDefinition != null
+                || referendumDefinitionBuilder != null
+                || combatEffectDefinition != null
+                || combatEffectDefinitionBuilder != null;
+    }
+
+    /**
      * Returns the configured static card identifier, or {@code null} if unset.
      *
      * @return the static card identifier or {@code null}

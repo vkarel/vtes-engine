@@ -78,6 +78,8 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     String HUNTING_GROUND = "huntingGround";
     /** Cannot-act trait attribute key (prevents the ally from taking actions). */
     String CANNOT_ACT = "cannotAct";
+    /** Card implementation completeness flag attribute key. */
+    String IMPLEMENTED = "implemented";
     /** Path of Enlightenment attribute key. */
     String PATH = "path";
 
@@ -148,6 +150,16 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     default boolean cannotAct() {
         return Boolean.parseBoolean(get(CANNOT_ACT));
+    }
+
+    /**
+     * Checks whether this card has a meaningful rules-engine implementation (rather than being
+     * a metadata-only stub).
+     *
+     * @return {@code true} if implemented, {@code false} otherwise
+     */
+    default boolean isImplemented() {
+        return Boolean.parseBoolean(get(IMPLEMENTED));
     }
 
     /**

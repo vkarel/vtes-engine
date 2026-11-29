@@ -1,0 +1,626 @@
+import { useEffect, useState } from 'react';
+
+import { useAppDispatch, useAppSelector } from '../store';
+import { resolveEntityCardImageUrl } from '../store/cardsSlice';
+import { selectEntity } from '../store/gameSlice';
+import type {
+  ClientActionEffect,
+  ClientCombatEffect,
+  ClientDamagePacket,
+  ClientDeclaredStrike,
+  ClientEntity,
+  ClientGameAction,
+  ClientPlayer,
+  KrcgCard,
+} from '../types/protocol';
+import { formatStrikeOptionLabel } from './combatPromptUtils';
+
+export interface ContextOverlayProps {
+  asIsPlayed: ClientEntity[];
+  onHoverEntity: (entityId: string | null) => void;
+}
+
+function resolvePlayerName(
+  playerId: string | null | undefined,
+  playersById: Record<string, ClientPlayer>,
+): string | null {
+  if (!playerId) {
+    return null;
+  }
+  const player = playersById[playerId];
+  return player?.attributes?.name ?? playerId.slice(0, 8);
+}
+
+function resolveEntityCard(
+  entityId: string | null | undefined,
+  entitiesById: Record<string, ClientEntity>,
+  cardsById: Record<string, KrcgCard>,
+): { entity: ClientEntity | null; card: KrcgCard | null; label: string | null } {
+  if (!entityId) {
+    return { entity: null, card: null, label: null };
+  }
+  const entity = entitiesById[entityId] ?? null;
+  const card = entity?.cardId ? (cardsById[entity.cardId] ?? null) : null;
+  const label = card?.name ?? entity?.cardId ?? entity?.type ?? null;
+  return { entity, card, label };
+}
+
+function formatDeclaredStrike(
+  strike: ClientDeclaredStrike | null | undefined,
+  strength: number,
+  entitiesById: Record<string, ClientEntity>,
+  cardsById: Record<string, KrcgCard>,
+): string | null {
+  if (!strike) {
+    return null;
+  }
+  return formatStrikeOptionLabel(
+    {
+      kind: strike.kind,
+      strikeDefinitionId: strike.strikeDefinitionId,
+      weaponCardId: strike.weaponCardId,
+      sourceCardId: strike.sourceCardId,
+      firstStrike: strike.firstStrike,
+      allowedRanges: [],
+    },
+    strength,
+    (id) => resolveEntityCard(id, entitiesById, cardsById).label,
+  );
+}
+
+function resolveEffectLabel(
+  effect: ClientActionEffect | ClientCombatEffect,
+  entitiesById: Record<string, ClientEntity>,
+  cardsById: Record<string, KrcgCard>,
+): { card: KrcgCard | null; entity: ClientEntity | null; label: string } {
+  const sourceEntity = effect.sourceCardId ? (entitiesById[effect.sourceCardId] ?? null) : null;
+  const cardId = effect.cardId ?? sourceEntity?.cardId ?? null;
+  const card = cardId ? (cardsById[cardId] ?? null) : null;
+  const fallbackId =
+    'actionEffectDefinitionId' in effect ? effect.actionEffectDefinitionId : effect.definitionId;
+  const label = card?.name ?? cardId ?? fallbackId;
+  return { card, entity: sourceEntity, label };
+}
+
+function resolveStackItemCard(
+  ga: ClientGameAction,
+  entitiesById: Record<string, ClientEntity>,
+  cardsById: Record<string, KrcgCard>,
+): { entity: ClientEntity | null; card: KrcgCard | null; title: string } {
+  const provider = resolveEntityCard(ga.providerId, entitiesById, cardsById);
+  if (provider.card || provider.entity?.type === 'CARD') {
+    return {
+      entity: provider.entity,
+      card: provider.card,
+      title: provider.label ?? ga.gameActionId,
+    };
+  }
+  const subject = resolveEntityCard(ga.subjectId, entitiesById, cardsById);
+  if (subject.card || subject.entity) {
+    return {
+      entity: subject.entity,
+      card: subject.card,
+      title: `${subject.label ?? ga.gameActionId} (${ga.gameActionId})`,
+    };
+  }
+  const directCard = cardsById[ga.gameActionId] ?? null;
+  return {
+    entity: null,
+    card: directCard,
+    title: directCard?.name ?? ga.gameActionId,
+  };
+}
+
+function renderCardThumb(
+  entity: ClientEntity | null,
+  card: KrcgCard | null,
+  alt: string,
+  selectedEntityId: string | null,
+  onSelect: (id: string) => void,
+  onHover: (id: string | null) => void,
+) {
+  const url = resolveEntityCardImageUrl(entity, card) ?? card?.url ?? null;
+  const entityId = entity?.id ?? null;
+  const selected = entityId !== null && selectedEntityId === entityId;
+
+  if (!url) {
+    return null;
+  }
+
+  return (
+    <button
+      type="button"
+      className={`overlay-card-thumb${selected ? ' is-selected' : ''}`}
+      onClick={() => {
+        if (entityId) {
+          onSelect(entityId);
+        }
+      }}
+      onMouseEnter={() => {
+        if (entityId) {
+          onHover(entityId);
+        }
+      }}
+      onMouseLeave={() => {
+        if (entityId) {
+          onHover(null);
+        }
+      }}
+      title={alt}
+    >
+      <img src={url} alt={alt} />
+    </button>
+  );
+}
+
+export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProps) {
+  const dispatch = useAppDispatch();
+  const game = useAppSelector((state) => state.game.game);
+  const playersById = useAppSelector((state) => state.game.playersById);
+  const entitiesById = useAppSelector((state) => state.game.entitiesById);
+  const gameAction = useAppSelector((state) => state.game.gameAction);
+  const gameActionStack = useAppSelector((state) => state.game.gameActionStack);
+  const action = useAppSelector((state) => state.game.action);
+  const combat = useAppSelector((state) => state.game.combat);
+  const cardsById = useAppSelector((state) => state.cards.cardsById);
+  const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
+
+  const [collapsed, setCollapsed] = useState(false);
+
+  const activeContextKey = `${gameAction?.id ?? ''}|${action?.id ?? ''}|${combat?.id ?? ''}`;
+  useEffect(() => {
+    setCollapsed(false);
+  }, [activeContextKey]);
+
+  const effectiveStack: ClientGameAction[] =
+    gameActionStack.length > 0 ? gameActionStack : gameAction ? [gameAction] : [];
+
+  const showStackSection =
+    effectiveStack.length > 0 || (asIsPlayed.length > 0 && !action && !combat);
+  const showActionSection = action !== null && !combat;
+  const showCombatSection = combat !== null;
+
+  if (!showStackSection && !showActionSection && !showCombatSection) {
+    return null;
+  }
+
+  const impulsePlayerId =
+    game?.impulsePlayerId ?? combat?.impulsePlayerId ?? action?.impulsePlayerId ?? null;
+  const impulsePlayerName = resolvePlayerName(impulsePlayerId, playersById);
+
+  const handleSelectEntity = (id: string) => {
+    dispatch(selectEntity(id));
+  };
+
+  // Top-to-bottom resolution order (newest / cancel card on top, root card below)
+  const topToBottomStack = [...effectiveStack].reverse();
+
+  return (
+    <div className="context-overlay" aria-label="Active game context">
+      {showStackSection && (
+        <div className="context-overlay-section">
+          <div className="context-overlay-header">
+            <div className="context-overlay-title-group">
+              <strong>
+                {topToBottomStack.length > 1
+                  ? `Cancel / Evaluation Stack (${topToBottomStack.length})`
+                  : effectiveStack.length === 1
+                    ? 'Card / Action Being Played'
+                    : 'Cards in Play Resolution'}
+              </strong>
+              {gameAction && <span className="entity-stat-pill">{gameAction.state}</span>}
+              {impulsePlayerName && (
+                <span className="overlay-impulse-pill">Impulse: {impulsePlayerName}</span>
+              )}
+            </div>
+            <button
+              type="button"
+              className="context-overlay-toggle"
+              onClick={() => setCollapsed((prev) => !prev)}
+            >
+              {collapsed ? 'Expand' : 'Minimize'}
+            </button>
+          </div>
+
+          {!collapsed && (
+            <div className="overlay-stack">
+              {topToBottomStack.length > 0
+                ? topToBottomStack.map((ga, idx) => {
+                    const resolved = resolveStackItemCard(ga, entitiesById, cardsById);
+                    const controllerName = resolvePlayerName(ga.controllerId, playersById);
+                    const isTop = idx === 0;
+                    return (
+                      <div key={ga.id} className="overlay-stack-entry">
+                        <div className={`overlay-stack-item${isTop ? ' is-top' : ''}`}>
+                          {renderCardThumb(
+                            resolved.entity,
+                            resolved.card,
+                            resolved.title,
+                            selectedEntityId,
+                            handleSelectEntity,
+                            onHoverEntity,
+                          )}
+                          <div className="overlay-card-info">
+                            <div className="overlay-card-title-row">
+                              <strong>{resolved.title}</strong>
+                              <span className="entity-stat-pill">{ga.actionType}</span>
+                              <span className="entity-stat-pill">{ga.state}</span>
+                            </div>
+                            <div className="overlay-card-meta">
+                              Played by {controllerName ?? ga.controllerId}
+                              {resolved.card?.types && resolved.card.types.length > 0
+                                ? ` · ${resolved.card.types.join(' / ')}`
+                                : ''}
+                            </div>
+                            {topToBottomStack.length === 1 && resolved.card?.cardText && (
+                              <div className="overlay-card-text">{resolved.card.cardText}</div>
+                            )}
+                          </div>
+                        </div>
+                        {idx < topToBottomStack.length - 1 && (
+                          <div className="overlay-stack-connector">
+                            ↓ evaluates before / cancels
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                : asIsPlayed.map((entity) => {
+                    const card = entity.cardId ? (cardsById[entity.cardId] ?? null) : null;
+                    const controllerName = resolvePlayerName(entity.controllerId, playersById);
+                    const title = card?.name ?? entity.cardId ?? entity.type;
+                    return (
+                      <div key={entity.id} className="overlay-stack-item is-top">
+                        {renderCardThumb(
+                          entity,
+                          card,
+                          title,
+                          selectedEntityId,
+                          handleSelectEntity,
+                          onHoverEntity,
+                        )}
+                        <div className="overlay-card-info">
+                          <div className="overlay-card-title-row">
+                            <strong>{title}</strong>
+                            <span className="entity-stat-pill">AS_IS_PLAYED</span>
+                          </div>
+                          {controllerName && (
+                            <div className="overlay-card-meta">Controller: {controllerName}</div>
+                          )}
+                          {card?.cardText && (
+                            <div className="overlay-card-text">{card.cardText}</div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {showActionSection && action && (() => {
+        const actingPlayerName = resolvePlayerName(action.actingPlayerId, playersById);
+        const actingMinion = resolveEntityCard(action.actingMinionId, entitiesById, cardsById);
+        const actionCardEntity = resolveEntityCard(
+          action.sourceCardId ?? null,
+          entitiesById,
+          cardsById,
+        );
+        const actionCardStatic = action.cardId ? (cardsById[action.cardId] ?? null) : null;
+        const actionTitle =
+          actionCardEntity.label ?? actionCardStatic?.name ?? action.actionKind;
+
+        const blockingMinion = resolveEntityCard(action.blockingMinionId, entitiesById, cardsById);
+        const blockingPlayerName = resolvePlayerName(
+          blockingMinion.entity?.controllerId ?? action.currentBlockingPlayerId,
+          playersById,
+        );
+        const targetPlayerName = resolvePlayerName(action.targetPlayerId, playersById);
+
+        const modifiers = action.effects.filter((e) => e.effectKind === 'MODIFIER');
+        const reactions = action.effects.filter((e) => e.effectKind === 'REACTION');
+
+        return (
+          <div className="context-overlay-section">
+            <div className="context-overlay-header">
+              <div className="context-overlay-title-group">
+                <strong>Action: {actionTitle}</strong>
+                <span className="entity-stat-pill">{action.state}</span>
+                <span className="entity-stat-pill">
+                  Stealth {action.stealth} vs Intercept {action.intercept}
+                </span>
+                {action.actionKind === 'BLEED' && (
+                  <span className="entity-stat-pill">
+                    Bleed {action.bleedAmount}
+                    {targetPlayerName ? ` → ${targetPlayerName}` : ''}
+                  </span>
+                )}
+                {impulsePlayerName && (
+                  <span className="overlay-impulse-pill">Impulse: {impulsePlayerName}</span>
+                )}
+              </div>
+              {!showStackSection && (
+                <button
+                  type="button"
+                  className="context-overlay-toggle"
+                  onClick={() => setCollapsed((prev) => !prev)}
+                >
+                  {collapsed ? 'Expand' : 'Minimize'}
+                </button>
+              )}
+            </div>
+
+            {!collapsed && (
+              <div className="overlay-split">
+                <div className="overlay-side">
+                  <div className="overlay-side-title">
+                    Acting — {actingPlayerName ?? 'Unknown'}
+                  </div>
+                  <div className="overlay-card-row">
+                    {renderCardThumb(
+                      actingMinion.entity,
+                      actingMinion.card,
+                      actingMinion.label ?? 'Acting Minion',
+                      selectedEntityId,
+                      handleSelectEntity,
+                      onHoverEntity,
+                    )}
+                    {(actionCardEntity.card || actionCardStatic) &&
+                      renderCardThumb(
+                        actionCardEntity.entity,
+                        actionCardEntity.card ?? actionCardStatic,
+                        actionTitle,
+                        selectedEntityId,
+                        handleSelectEntity,
+                        onHoverEntity,
+                      )}
+                    <div className="overlay-card-info">
+                      <div>
+                        <strong>{actingMinion.label ?? 'Acting Minion'}</strong>
+                      </div>
+                      {(actionCardEntity.label || actionCardStatic) && (
+                        <div className="overlay-card-meta">
+                          Card: {actionCardEntity.label ?? actionCardStatic?.name}
+                          {action.effectLevel ? ` (${action.effectLevel})` : ''}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="overlay-chip-list">
+                    {modifiers.length > 0 ? (
+                      modifiers.map((mod) => {
+                        const info = resolveEffectLabel(mod, entitiesById, cardsById);
+                        return (
+                          <span key={mod.id} className="overlay-chip">
+                            {info.label}
+                            {mod.effectLevel ? ` (${mod.effectLevel})` : ''}
+                          </span>
+                        );
+                      })
+                    ) : (
+                      <span className="muted">No modifiers played</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="overlay-side">
+                  <div className="overlay-side-title">
+                    Blocking{blockingPlayerName ? ` — ${blockingPlayerName}` : ''}
+                  </div>
+                  {blockingMinion.entity ? (
+                    <div className="overlay-card-row">
+                      {renderCardThumb(
+                        blockingMinion.entity,
+                        blockingMinion.card,
+                        blockingMinion.label ?? 'Blocking Minion',
+                        selectedEntityId,
+                        handleSelectEntity,
+                        onHoverEntity,
+                      )}
+                      <div className="overlay-card-info">
+                        <div>
+                          <strong>{blockingMinion.label ?? 'Blocking Minion'}</strong>
+                        </div>
+                        <div className="overlay-card-meta">Attempt #{action.blockAttempt}</div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="muted">No blocker declared yet</div>
+                  )}
+                  <div className="overlay-chip-list">
+                    {reactions.length > 0 ? (
+                      reactions.map((react) => {
+                        const info = resolveEffectLabel(react, entitiesById, cardsById);
+                        return (
+                          <span key={react.id} className="overlay-chip">
+                            {info.label}
+                            {react.effectLevel ? ` (${react.effectLevel})` : ''}
+                          </span>
+                        );
+                      })
+                    ) : (
+                      <span className="muted">No reactions played</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {showCombatSection && combat && (() => {
+        const actingPlayerName = resolvePlayerName(combat.actingPlayerId, playersById);
+        const defendingPlayerName = resolvePlayerName(combat.defendingPlayerId, playersById);
+        const actingMinion = resolveEntityCard(combat.actingMinionId, entitiesById, cardsById);
+        const defendingMinion = resolveEntityCard(
+          combat.defendingMinionId,
+          entitiesById,
+          cardsById,
+        );
+
+        const actingStrike = formatDeclaredStrike(
+          combat.actingDeclaredStrike,
+          combat.actingStrength,
+          entitiesById,
+          cardsById,
+        );
+        const defendingStrike = formatDeclaredStrike(
+          combat.defendingDeclaredStrike,
+          combat.defendingStrength,
+          entitiesById,
+          cardsById,
+        );
+
+        const effects = combat.effects ?? [];
+        const actingEffects = effects.filter(
+          (e) => !e.subjectId || e.subjectId === combat.actingMinionId,
+        );
+        const defendingEffects = effects.filter(
+          (e) => !e.subjectId || e.subjectId === combat.defendingMinionId,
+        );
+
+        const packets: ClientDamagePacket[] = combat.pendingDamagePackets ?? [];
+        const actingPackets = packets.filter((p) => p.targetMinionId === combat.actingMinionId);
+        const defendingPackets = packets.filter(
+          (p) => p.targetMinionId === combat.defendingMinionId,
+        );
+
+        return (
+          <div className="context-overlay-section">
+            <div className="context-overlay-header">
+              <div className="context-overlay-title-group">
+                <strong>Combat — Round {combat.round}</strong>
+                <span className="entity-stat-pill">{combat.step}</span>
+                <span className="entity-stat-pill">{combat.range}</span>
+                {impulsePlayerName && (
+                  <span className="overlay-impulse-pill">Impulse: {impulsePlayerName}</span>
+                )}
+              </div>
+              {!showStackSection && (
+                <button
+                  type="button"
+                  className="context-overlay-toggle"
+                  onClick={() => setCollapsed((prev) => !prev)}
+                >
+                  {collapsed ? 'Expand' : 'Minimize'}
+                </button>
+              )}
+            </div>
+
+            {!collapsed && (
+              <div className="overlay-split">
+                <div className="overlay-side">
+                  <div className="overlay-side-title">
+                    Acting — {actingPlayerName ?? 'Unknown'}
+                  </div>
+                  <div className="overlay-card-row">
+                    {renderCardThumb(
+                      actingMinion.entity,
+                      actingMinion.card,
+                      actingMinion.label ?? 'Acting Combatant',
+                      selectedEntityId,
+                      handleSelectEntity,
+                      onHoverEntity,
+                    )}
+                    <div className="overlay-card-info">
+                      <div>
+                        <strong>{actingMinion.label ?? 'Acting Combatant'}</strong>
+                      </div>
+                      <div className="overlay-card-meta">
+                        Strength {combat.actingStrength}
+                        {combat.actingAdditionalStrikes > 0
+                          ? ` · +${combat.actingAdditionalStrikes} strike(s)`
+                          : ''}
+                      </div>
+                      {actingStrike && (
+                        <div className="overlay-strike-badge">Strike: {actingStrike}</div>
+                      )}
+                    </div>
+                  </div>
+                  {actingEffects.length > 0 && (
+                    <div className="overlay-chip-list">
+                      {actingEffects.map((eff) => {
+                        const info = resolveEffectLabel(eff, entitiesById, cardsById);
+                        return (
+                          <span key={eff.id} className="overlay-chip">
+                            {info.label}
+                            {eff.effectLevel ? ` (${eff.effectLevel})` : ''}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {actingPackets.length > 0 && (
+                    <div className="overlay-chip-list">
+                      {actingPackets.map((pkt) => (
+                        <span key={pkt.packetId} className="overlay-chip is-damage">
+                          Incoming #{pkt.packetId}: {pkt.remaining}/{pkt.initialAmount}{' '}
+                          {pkt.damageType}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="overlay-side">
+                  <div className="overlay-side-title">
+                    Defending — {defendingPlayerName ?? 'Unknown'}
+                  </div>
+                  <div className="overlay-card-row">
+                    {renderCardThumb(
+                      defendingMinion.entity,
+                      defendingMinion.card,
+                      defendingMinion.label ?? 'Defending Combatant',
+                      selectedEntityId,
+                      handleSelectEntity,
+                      onHoverEntity,
+                    )}
+                    <div className="overlay-card-info">
+                      <div>
+                        <strong>{defendingMinion.label ?? 'Defending Combatant'}</strong>
+                      </div>
+                      <div className="overlay-card-meta">
+                        Strength {combat.defendingStrength}
+                        {combat.defendingAdditionalStrikes > 0
+                          ? ` · +${combat.defendingAdditionalStrikes} strike(s)`
+                          : ''}
+                      </div>
+                      {defendingStrike && (
+                        <div className="overlay-strike-badge">Strike: {defendingStrike}</div>
+                      )}
+                    </div>
+                  </div>
+                  {defendingEffects.length > 0 && (
+                    <div className="overlay-chip-list">
+                      {defendingEffects.map((eff) => {
+                        const info = resolveEffectLabel(eff, entitiesById, cardsById);
+                        return (
+                          <span key={eff.id} className="overlay-chip">
+                            {info.label}
+                            {eff.effectLevel ? ` (${eff.effectLevel})` : ''}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {defendingPackets.length > 0 && (
+                    <div className="overlay-chip-list">
+                      {defendingPackets.map((pkt) => (
+                        <span key={pkt.packetId} className="overlay-chip is-damage">
+                          Incoming #{pkt.packetId}: {pkt.remaining}/{pkt.initialAmount}{' '}
+                          {pkt.damageType}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+    </div>
+  );
+}

@@ -97,6 +97,18 @@ public class BackendResource {
     }
 
     /**
+     * Lists lightweight card metadata for all cards registered in the engine catalog as a local
+     * fallback when external KRCG data is slow or unavailable.
+     *
+     * @return {@code 200 OK} with list of card summary objects
+     */
+    @GET
+    @Path("/cards")
+    public Response listCards() {
+        return Response.ok(gameManager.listCards()).build();
+    }
+
+    /**
      * Creates a custom playable scenario game with explicit phase, active player, player
      * attributes, and card/minion placements.
      *
