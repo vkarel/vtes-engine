@@ -13,10 +13,12 @@ import {
 import { applyGameState, selectEntity } from './gameSlice';
 import { createAppStore } from './index';
 import {
+  DEFAULT_AUTO_PASS_ONLY_OPTION,
   DEFAULT_CARD_SCALE,
   DEFAULT_LOCKED_ANGLE_DEG,
   loadPersistedSettings,
   resetSettings,
+  setAutoPassOnlyOption,
   setCardScale,
   setLockedAngleDeg,
   SETTINGS_STORAGE_KEY,
@@ -525,25 +527,32 @@ describe('gameSlice & wsMiddleware', () => {
     expect(store.getState().settings).toEqual({
       lockedAngleDeg: DEFAULT_LOCKED_ANGLE_DEG,
       cardScale: DEFAULT_CARD_SCALE,
+      autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
     });
     expect(DEFAULT_LOCKED_ANGLE_DEG).toBe(45);
+    expect(DEFAULT_AUTO_PASS_ONLY_OPTION).toBe(false);
 
     store.dispatch(setLockedAngleDeg(120));
     store.dispatch(setCardScale(1.4));
+    store.dispatch(setAutoPassOnlyOption(true));
     expect(store.getState().settings).toEqual({
       lockedAngleDeg: 90,
       cardScale: 1.4,
+      autoPassOnlyOption: true,
     });
     expect(loadPersistedSettings()).toEqual({
       lockedAngleDeg: 90,
       cardScale: 1.4,
+      autoPassOnlyOption: true,
     });
     expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"lockedAngleDeg":90');
+    expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"autoPassOnlyOption":true');
 
     store.dispatch(resetSettings());
     expect(store.getState().settings).toEqual({
       lockedAngleDeg: 45,
       cardScale: 1,
+      autoPassOnlyOption: false,
     });
   });
 

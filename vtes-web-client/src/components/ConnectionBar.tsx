@@ -3,7 +3,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAppDispatch, useAppSelector } from '../store';
 import { loadKrcgCards, selectCardsError } from '../store/cardsSlice';
 import { setLobbyIdentity, setViewMode } from '../store/lobbySlice';
-import { resetSettings, setCardScale, setLockedAngleDeg } from '../store/settingsSlice';
+import {
+  resetSettings,
+  setAutoPassOnlyOption,
+  setCardScale,
+  setLockedAngleDeg,
+} from '../store/settingsSlice';
 import { connectWs, disconnectWs, subscribeGame } from '../store/wsMiddleware';
 import type { ClientPlayer, ScenarioSeatIdentity } from '../types/protocol';
 import { readPlayerName } from './tableLayout';
@@ -58,6 +63,7 @@ export function ConnectionBar() {
   const scenarioSeats = useAppSelector((state) => state.lobby.scenarioSeats);
   const lockedAngleDeg = useAppSelector((state) => state.settings.lockedAngleDeg);
   const cardScale = useAppSelector((state) => state.settings.cardScale);
+  const autoPassOnlyOption = useAppSelector((state) => state.settings.autoPassOnlyOption);
 
   const [wsUrl, setWsUrl] = useState(DEFAULT_WS_URL);
   const [playerExternalId, setPlayerExternalId] = useState('');
@@ -297,6 +303,14 @@ export function ConnectionBar() {
               value={Math.round(cardScale * 100)}
               onChange={(e) => dispatch(setCardScale(Number(e.target.value) / 100))}
             />
+          </label>
+          <label className="settings-control">
+            <input
+              type="checkbox"
+              checked={autoPassOnlyOption}
+              onChange={(e) => dispatch(setAutoPassOnlyOption(e.target.checked))}
+            />
+            <span>Auto-pass when only Pass is possible</span>
           </label>
           <button
             type="button"

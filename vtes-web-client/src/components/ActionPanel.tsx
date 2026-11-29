@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useAppDispatch, useAppSelector } from '../store';
 import { resolveEntityCardImageUrl, selectCardById } from '../store/cardsSlice';
@@ -14,6 +14,7 @@ import type {
 } from '../types/protocol';
 import { ActionLogTree } from './ActionLogTree';
 import { ArgumentPromptForm } from './ArgumentPromptForm';
+import { resolveAutoPassCommand } from './autoPassUtils';
 import {
   buildChooseStrikeCommand,
   computePreventionAmount,
@@ -236,8 +237,11 @@ function buildEntityStats(entity: ClientEntity): string[] {
 
 export function ActionPanel() {
   const dispatch = useAppDispatch();
+  const connectionStatus = useAppSelector((state) => state.game.connectionStatus);
   const game = useAppSelector((state) => state.game.game);
   const viewerPlayerId = useAppSelector((state) => state.game.viewerPlayerId);
+  const isSpectator = useAppSelector((state) => state.game.isSpectator);
+  const lastSequence = useAppSelector((state) => state.game.lastSequence);
   const playersById = useAppSelector((state) => state.game.playersById);
   const entitiesById = useAppSelector((state) => state.game.entitiesById);
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
@@ -250,6 +254,9 @@ export function ActionPanel() {
   const lastError = useAppSelector((state) => state.game.lastError);
   const eventLog = useAppSelector((state) => state.game.eventLog);
   const cardsById = useAppSelector((state) => state.cards.cardsById);
+  const autoPassOnlyOption = useAppSelector((state) => state.settings.autoPassOnlyOption);
+
+  const lastAutoPassKeyRef = useRef<string | null>(null);
 
   const selectedEntity = selectedEntityId ? entitiesById[selectedEntityId] ?? null : null;
   const krcgCard = useAppSelector((state) =>
@@ -265,6 +272,51 @@ export function ActionPanel() {
   const viewer = viewerPlayerId ? playersById[viewerPlayerId] ?? null : null;
   const gameId = game?.id ?? null;
   const phase = game?.attributes?.phase;
+
+  useEffect(() => {
+    if (
+      !autoPassOnlyOption ||
+      connectionStatus !== 'connected' ||
+      lastError ||
+      lastSequence === null
+    ) {
+      return;
+    }
+    const cmd = resolveAutoPassCommand({
+      gameId,
+      viewerPlayerId,
+      isSpectator,
+      viewer,
+      entitiesById,
+      prompts,
+    });
+    if (!cmd) {
+      return;
+    }
+    const dedupeKey = `${gameId}:${viewerPlayerId}:${lastSequence}:${cmd.type}`;
+    if (lastAutoPassKeyRef.current === dedupeKey) {
+      return;
+    }
+    const timer = globalThis.setTimeout(() => {
+      lastAutoPassKeyRef.current = dedupeKey;
+      dispatch(sendGameMessage(cmd));
+    }, 150);
+    return () => {
+      globalThis.clearTimeout(timer);
+    };
+  }, [
+    autoPassOnlyOption,
+    connectionStatus,
+    dispatch,
+    entitiesById,
+    gameId,
+    isSpectator,
+    lastError,
+    lastSequence,
+    prompts,
+    viewer,
+    viewerPlayerId,
+  ]);
 
   const dispatchChooseAction = (choice: ClientChooseAction) => {
     if (!gameId || !viewerPlayerId) {

@@ -3,6 +3,7 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 export const SETTINGS_STORAGE_KEY = 'vtes.web.settings';
 export const DEFAULT_LOCKED_ANGLE_DEG = 45;
 export const DEFAULT_CARD_SCALE = 1;
+export const DEFAULT_AUTO_PASS_ONLY_OPTION = false;
 export const MIN_LOCKED_ANGLE_DEG = 0;
 export const MAX_LOCKED_ANGLE_DEG = 90;
 export const MIN_CARD_SCALE = 0.6;
@@ -11,6 +12,7 @@ export const MAX_CARD_SCALE = 1.8;
 export interface UserSettingsState {
   lockedAngleDeg: number;
   cardScale: number;
+  autoPassOnlyOption: boolean;
 }
 
 function clampLockedAngle(value: number): number {
@@ -35,6 +37,7 @@ export function loadPersistedSettings(): UserSettingsState {
       return {
         lockedAngleDeg: DEFAULT_LOCKED_ANGLE_DEG,
         cardScale: DEFAULT_CARD_SCALE,
+        autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
       };
     }
     const parsed = JSON.parse(raw) as Partial<UserSettingsState>;
@@ -47,11 +50,16 @@ export function loadPersistedSettings(): UserSettingsState {
         typeof parsed.cardScale === 'number'
           ? clampCardScale(parsed.cardScale)
           : DEFAULT_CARD_SCALE,
+      autoPassOnlyOption:
+        typeof parsed.autoPassOnlyOption === 'boolean'
+          ? parsed.autoPassOnlyOption
+          : DEFAULT_AUTO_PASS_ONLY_OPTION,
     };
   } catch {
     return {
       lockedAngleDeg: DEFAULT_LOCKED_ANGLE_DEG,
       cardScale: DEFAULT_CARD_SCALE,
+      autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
     };
   }
 }
@@ -78,13 +86,19 @@ const settingsSlice = createSlice({
       state.cardScale = clampCardScale(action.payload);
       persistSettings(state);
     },
+    setAutoPassOnlyOption: (state, action: PayloadAction<boolean>) => {
+      state.autoPassOnlyOption = Boolean(action.payload);
+      persistSettings(state);
+    },
     resetSettings: (state) => {
       state.lockedAngleDeg = DEFAULT_LOCKED_ANGLE_DEG;
       state.cardScale = DEFAULT_CARD_SCALE;
+      state.autoPassOnlyOption = DEFAULT_AUTO_PASS_ONLY_OPTION;
       persistSettings(state);
     },
   },
 });
 
-export const { setLockedAngleDeg, setCardScale, resetSettings } = settingsSlice.actions;
+export const { setLockedAngleDeg, setCardScale, setAutoPassOnlyOption, resetSettings } =
+  settingsSlice.actions;
 export default settingsSlice.reducer;
