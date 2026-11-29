@@ -30,6 +30,7 @@ export interface GameUiState {
   playersById: Record<string, ClientPlayer>;
   entitiesById: Record<string, ClientEntity>;
   gameAction: ClientGameAction | null;
+  gameActionStack: ClientGameAction[];
   action: ClientAction | null;
   referendum: Record<string, unknown> | null;
   combat: ClientCombat | null;
@@ -55,6 +56,7 @@ const initialState: GameUiState = {
   playersById: {},
   entitiesById: {},
   gameAction: null,
+  gameActionStack: [],
   action: null,
   referendum: null,
   combat: null,
@@ -150,6 +152,8 @@ const gameSlice = createSlice({
         }
 
         state.gameAction = update.gameAction ?? null;
+        state.gameActionStack =
+          update.gameActionStack ?? (update.gameAction ? [update.gameAction] : []);
         state.action = update.action ?? null;
         state.referendum = update.referendum ?? null;
         state.combat = update.combat ?? null;
@@ -201,20 +205,35 @@ const gameSlice = createSlice({
         }
       }
 
-      if (update.gameAction !== undefined) {
-        state.gameAction = update.gameAction;
-      }
-      if (update.action !== undefined) {
-        state.action = update.action;
-      }
-      if (update.referendum !== undefined) {
-        state.referendum = update.referendum;
-      }
-      if (update.combat !== undefined) {
-        state.combat = update.combat;
-      }
-      if (update.prompts !== undefined) {
-        state.prompts = update.prompts;
+      if (update.contextUpdated) {
+        state.gameAction = update.gameAction ?? null;
+        state.gameActionStack =
+          update.gameActionStack ?? (update.gameAction ? [update.gameAction] : []);
+        state.action = update.action ?? null;
+        state.referendum = update.referendum ?? null;
+        state.combat = update.combat ?? null;
+        state.prompts = update.prompts ?? null;
+      } else {
+        if (update.gameAction !== undefined) {
+          state.gameAction = update.gameAction;
+        }
+        if (update.gameActionStack !== undefined) {
+          state.gameActionStack = update.gameActionStack ?? [];
+        } else if (update.gameAction !== undefined) {
+          state.gameActionStack = update.gameAction ? [update.gameAction] : [];
+        }
+        if (update.action !== undefined) {
+          state.action = update.action;
+        }
+        if (update.referendum !== undefined) {
+          state.referendum = update.referendum;
+        }
+        if (update.combat !== undefined) {
+          state.combat = update.combat;
+        }
+        if (update.prompts !== undefined) {
+          state.prompts = update.prompts;
+        }
       }
       if (update.actionLog && update.actionLog.length > 0) {
         const byId = new Map<string, ClientActionLogEntry>();

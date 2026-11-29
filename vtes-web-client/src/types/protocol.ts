@@ -218,6 +218,20 @@ export interface ClientDamagePacket {
   remaining: number;
 }
 
+export interface ClientCombatEffect {
+  id: string;
+  definitionId: string;
+  duration: string;
+  index: number;
+  usesRemaining: number;
+  subjectId?: string | null;
+  sourceCardId?: string | null;
+  cardId?: string | null;
+  effectLevel?: string | null;
+  targetMinionId?: string | null;
+  amount?: number | null;
+}
+
 export interface ClientCombat {
   id: string;
   parentActionId?: string | null;
@@ -246,7 +260,7 @@ export interface ClientCombat {
   defendingDeclaredStrike?: ClientDeclaredStrike | null;
   pendingDamagePackets?: ClientDamagePacket[];
   pendingRegionChanges?: Array<Record<string, unknown>>;
-  effects?: Array<Record<string, unknown>>;
+  effects?: ClientCombatEffect[];
 }
 
 export interface ClientCombatPrompt {
@@ -369,6 +383,8 @@ export interface ClientGameUpdate {
   combat?: ClientCombat | null;
   prompts?: ClientPrompts | null;
   actionLog?: ClientActionLogEntry[] | null;
+  gameActionStack?: ClientGameAction[] | null;
+  contextUpdated?: boolean | null;
 }
 
 export interface GameStateMessage {

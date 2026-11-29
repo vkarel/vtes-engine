@@ -1,6 +1,7 @@
 package net.vekn.vtes.client;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -228,6 +229,7 @@ public final class ClientStateSerializer {
                     game, tableCandidates, viewerPlayerId, viewerCanAct, viewerHandCards, hasOngoingAction,
                     minionMandatoryOnly);
             ClientGameAction clientGameAction = currentGameAction.map(ClientStateSerializer::projectGameAction).orElse(null);
+            List<ClientGameAction> gameActionStack = projectGameActionStack(currentGameAction);
             ClientAction clientAction = currentAction.map(ClientStateSerializer::projectAction).orElse(null);
             ClientReferendum clientReferendum = currentReferendum.map(ClientStateSerializer::projectReferendum).orElse(null);
             ClientCombat clientCombat = currentCombat.map(ClientStateSerializer::projectCombat).orElse(null);
@@ -250,7 +252,9 @@ public final class ClientStateSerializer {
                     clientReferendum,
                     clientCombat,
                     prompts,
-                    projectAllActionLogs(viewsById));
+                    projectAllActionLogs(viewsById),
+                    gameActionStack,
+                    Boolean.TRUE);
         }
 
         return projectDirty(
@@ -400,24 +404,26 @@ public final class ClientStateSerializer {
                         || isViewOrAttachedDirty(game, viewsById, c.defendingMinionId()))
                 .orElse(false);
 
-        ClientGameAction clientGameAction = gameActionDirty
-                ? currentGameAction.map(ClientStateSerializer::projectGameAction).orElse(null)
-                : null;
-        ClientAction clientAction = actionDirty
-                ? currentAction.map(ClientStateSerializer::projectAction).orElse(null)
-                : null;
-        ClientReferendum clientReferendum = referendumDirty
-                ? currentReferendum.map(ClientStateSerializer::projectReferendum).orElse(null)
-                : null;
-        ClientCombat clientCombat = combatDirty
-                ? currentCombat.map(ClientStateSerializer::projectCombat).orElse(null)
-                : null;
-
         boolean anyContextDirty = actionContextChanged
                 || gameActionDirty
                 || actionDirty
                 || referendumDirty
                 || combatDirty;
+        ClientGameAction clientGameAction = anyContextDirty
+                ? currentGameAction.map(ClientStateSerializer::projectGameAction).orElse(null)
+                : null;
+        List<ClientGameAction> gameActionStack = anyContextDirty
+                ? projectGameActionStack(currentGameAction)
+                : null;
+        ClientAction clientAction = anyContextDirty
+                ? currentAction.map(ClientStateSerializer::projectAction).orElse(null)
+                : null;
+        ClientReferendum clientReferendum = anyContextDirty
+                ? currentReferendum.map(ClientStateSerializer::projectReferendum).orElse(null)
+                : null;
+        ClientCombat clientCombat = anyContextDirty
+                ? currentCombat.map(ClientStateSerializer::projectCombat).orElse(null)
+                : null;
         ClientPrompts prompts = (viewerCanAct && anyContextDirty)
                 ? projectPrompts(
                         game,
@@ -440,7 +446,9 @@ public final class ClientStateSerializer {
                 clientReferendum,
                 clientCombat,
                 prompts,
-                projectDirtyActionLogs(game, viewsById));
+                projectDirtyActionLogs(game, viewsById),
+                gameActionStack,
+                anyContextDirty ? Boolean.TRUE : null);
     }
 
     private static boolean isViewOrAttachedDirty(Game game, Map<UUID, View> viewsById, UUID viewId) {
@@ -772,6 +780,21 @@ public final class ClientStateSerializer {
                 log.minionName().orElse(null),
                 log.detail().orElse(null),
                 log.isCancelled());
+    }
+
+    private static List<ClientGameAction> projectGameActionStack(Optional<GameActionView> topOpt) {
+        if (topOpt.isEmpty()) {
+            return null;
+        }
+        List<ClientGameAction> stack = new ArrayList<>();
+        Set<UUID> visited = new HashSet<>();
+        GameActionView current = topOpt.get();
+        while (current != null && visited.add(current.id())) {
+            stack.add(projectGameAction(current));
+            current = current.parent();
+        }
+        Collections.reverse(stack);
+        return stack;
     }
 
     private static ClientGameAction projectGameAction(GameActionView ga) {

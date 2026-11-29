@@ -339,8 +339,9 @@ public class GameEventHandler {
      * evaluates its definition (which initiates ongoing {@link ActionView}s,
      * attaches {@link ActionEffectView}s, or executes the instant card/ability
      * effect directly) before marking it {@link GameActionState#RESOLVED}, and
-     * immediately moves any played {@link GameActionType#MODIFIER} or
-     * {@link GameActionType#REACTION} card still in {@link Region#AS_IS_PLAYED} to
+     * immediately moves any played {@link GameActionType#MODIFIER},
+     * {@link GameActionType#REACTION}, {@link GameActionType#MASTER}, or
+     * {@link GameActionType#COMBAT} card still in {@link Region#AS_IS_PLAYED} to
      * {@link Region#ASH_HEAP}. If the
      * action is {@link GameActionState#CANCELLED}, moves any played provider or
      * subject card still in {@link Region#AS_IS_PLAYED} to {@link Region#ASH_HEAP}.
@@ -363,7 +364,10 @@ public class GameEventHandler {
         if (wasReady) {
             actionView.definition().evaluate(game, actionView);
             actionView.setState(GameActionState.RESOLVED);
-            if (actionType == GameActionType.MODIFIER || actionType == GameActionType.REACTION) {
+            if (actionType == GameActionType.MODIFIER
+                    || actionType == GameActionType.REACTION
+                    || actionType == GameActionType.MASTER
+                    || actionType == GameActionType.COMBAT) {
                 actionView.provider().ifPresent(card -> movePlayedCardToAshHeap(game, card));
                 actionView.subject().ifPresent(card -> movePlayedCardToAshHeap(game, card));
             }

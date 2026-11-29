@@ -476,4 +476,94 @@ describe('gameSlice & wsMiddleware', () => {
       cardScale: 1,
     });
   });
+
+  it('tracks gameActionStack and clears stale contexts when DIRTY update sets contextUpdated', () => {
+    const store = createAppStore();
+    const gameId = '00000000-0000-0000-0000-000000000001';
+    const aliceId = '00000000-0000-0000-0000-000000000010';
+    const bobId = '00000000-0000-0000-0000-000000000020';
+
+    store.dispatch(
+      applyGameState({
+        type: 'GAME_STATE',
+        gameId,
+        playerId: aliceId,
+        sequence: 0,
+        state: {
+          mode: 'ALL',
+          game: {
+            id: gameId,
+            activePlayerId: aliceId,
+            impulsePlayerId: bobId,
+            attributes: { round: '1', phase: 'MASTER' },
+          },
+          players: [],
+          entities: [],
+          gameAction: {
+            id: 'ga-cancel',
+            gameActionId: '101896',
+            actionType: 'MASTER',
+            state: 'CANCEL_WINDOW',
+            controllerId: bobId,
+            parentId: 'ga-root',
+          },
+          gameActionStack: [
+            {
+              id: 'ga-root',
+              gameActionId: '100114',
+              actionType: 'MASTER',
+              state: 'CANCEL_WINDOW',
+              controllerId: aliceId,
+            },
+            {
+              id: 'ga-cancel',
+              gameActionId: '101896',
+              actionType: 'MASTER',
+              state: 'CANCEL_WINDOW',
+              controllerId: bobId,
+              parentId: 'ga-root',
+            },
+          ],
+          prompts: {
+            actionPrompt: {
+              actionId: 'ga-cancel',
+              state: 'CANCEL_WINDOW',
+              canPassImpulse: true,
+              canDeclineBlocks: false,
+              canCeaseBlock: false,
+              canDeclareBlocked: false,
+              eligibleBlockerIds: [],
+            },
+          },
+        },
+      }),
+    );
+
+    expect(store.getState().game.gameActionStack).toHaveLength(2);
+    expect(store.getState().game.gameActionStack.map((g) => g.id)).toEqual([
+      'ga-root',
+      'ga-cancel',
+    ]);
+    expect(store.getState().game.prompts?.actionPrompt?.actionId).toBe('ga-cancel');
+
+    // DIRTY update with contextUpdated: true and omitted gameAction/prompts clears stale state
+    store.dispatch(
+      applyGameState({
+        type: 'GAME_STATE',
+        gameId,
+        playerId: aliceId,
+        sequence: 1,
+        state: {
+          mode: 'DIRTY',
+          contextUpdated: true,
+        },
+      }),
+    );
+
+    expect(store.getState().game.gameAction).toBeNull();
+    expect(store.getState().game.gameActionStack).toEqual([]);
+    expect(store.getState().game.action).toBeNull();
+    expect(store.getState().game.combat).toBeNull();
+    expect(store.getState().game.prompts).toBeNull();
+  });
 });

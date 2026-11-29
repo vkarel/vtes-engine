@@ -681,4 +681,71 @@ class ClientContextAndPromptsProjectionTest {
         ClientGameUpdate pressAfter = serializer.project(t.game(), t.bob(), ClientSerializationMode.ALL);
         assertThat(pressAfter.combat().pressContinues()).isTrue();
     }
+
+    @Test
+    void shouldProjectCancelMasterStackAndClearResolvedMasterCard() {
+        Table t = createTable();
+        View vampire = addMinion(t.game(), t.alice(), "201557", 5);
+        View auspexCard = addHandCard(t.game(), t.alice(), "100114", 0);
+        View suddenCard = addHandCard(t.game(), t.bob(), "101896", 0);
+
+        t.game().view().setActivePlayer(t.alice().id());
+        t.game().view().setPhase(Phase.MASTER);
+        t.game().view().setWindow(GameWindow.MASTER_PHASE);
+        t.alice().set(Attributes.MASTER_ACTIONS, 1);
+        t.bob().set(Attributes.MASTER_ACTIONS, 1);
+        t.game().clearDirty();
+
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+
+        // Alice plays Auspex Master card and selects target vampire -> opens CANCEL_WINDOW for Bob
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId("100114")
+                .subjectId(auspexCard.id())
+                .build());
+        drain(t.game());
+        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .gameActionId(t.game().view().currentGameAction().orElseThrow().id())
+                .argumentName(Attributes.TARGET_MINION)
+                .value(vampire.id().toString())
+                .build());
+        drain(t.game());
+
+        assertThat(auspexCard.region()).isEqualTo(Region.AS_IS_PLAYED);
+        assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+        t.game().clearDirty();
+
+        // Bob plays Sudden Reversal on top of Auspex -> gameActionStack has [Auspex, Sudden Reversal]
+        t.game().input().receive(t.bobExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.bob().id())
+                .actionId("101896")
+                .subjectId(suddenCard.id())
+                .build());
+        drain(t.game());
+
+        ClientGameUpdate stackUpdate = serializer.project(t.game(), t.alice(), ClientSerializationMode.DIRTY);
+        assertThat(stackUpdate.contextUpdated()).isTrue();
+        assertThat(stackUpdate.gameAction()).isNotNull();
+        assertThat(stackUpdate.gameAction().gameActionId()).isEqualTo("101896");
+        assertThat(stackUpdate.gameActionStack())
+                .extracting(ClientGameAction::gameActionId)
+                .containsExactly("100114", "101896");
+        assertThat(suddenCard.region()).isEqualTo(Region.AS_IS_PLAYED);
+        t.game().clearDirty();
+
+        // Pass cancel priority so Sudden Reversal cancels Auspex and both cards move to ASH_HEAP
+        passAllCancelPriority(t.game());
+
+        ClientGameUpdate resolvedUpdate = serializer.project(t.game(), t.alice(), ClientSerializationMode.DIRTY);
+        assertThat(resolvedUpdate.contextUpdated()).isTrue();
+        assertThat(resolvedUpdate.gameAction()).isNull();
+        assertThat(resolvedUpdate.gameActionStack()).isNull();
+        assertThat(auspexCard.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(suddenCard.region()).isEqualTo(Region.ASH_HEAP);
+    }
 }

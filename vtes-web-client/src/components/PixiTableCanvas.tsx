@@ -7,6 +7,7 @@ import { selectEntity } from '../store/gameSlice';
 import type { ClientEntity, KrcgCard } from '../types/protocol';
 import { extractPromptCandidateIds } from './argumentPromptUtils';
 import { getCachedCardTexture, loadCardTexture } from './cardTextureCache';
+import { ContextOverlay } from './ContextOverlay';
 import {
   computeCardRowPositions,
   computeSplitRowPositions,
@@ -178,6 +179,7 @@ export function PixiTableCanvas() {
     height: 640,
   });
   const [hoveredEntityId, setHoveredEntityId] = useState<string | null>(null);
+  const hoveredRegionRef = useRef<{ id: string; region: string } | null>(null);
 
   const game = useAppSelector((state) => state.game.game);
   const playerOrder = useAppSelector((state) => state.game.playerOrder);
@@ -205,6 +207,29 @@ export function PixiTableCanvas() {
   const hoveredCard =
     hoveredEntity?.cardId ? (cardsById[hoveredEntity.cardId] ?? null) : null;
   const hoveredBlood = hoveredEntity ? readEntityAttr(hoveredEntity, 'blood') : null;
+
+  useEffect(() => {
+    if (!hoveredEntityId) {
+      hoveredRegionRef.current = null;
+      return;
+    }
+    const entity = entitiesById[hoveredEntityId];
+    if (!entity) {
+      hoveredRegionRef.current = null;
+      setHoveredEntityId(null);
+      return;
+    }
+    if (
+      hoveredRegionRef.current &&
+      hoveredRegionRef.current.id === hoveredEntityId &&
+      hoveredRegionRef.current.region !== entity.region
+    ) {
+      hoveredRegionRef.current = null;
+      setHoveredEntityId(null);
+      return;
+    }
+    hoveredRegionRef.current = { id: hoveredEntityId, region: entity.region };
+  }, [hoveredEntityId, entitiesById]);
 
   // Track wrapper viewport dimensions so tall 5-player tables can resize canvas cleanly
   useEffect(() => {
@@ -959,33 +984,10 @@ export function PixiTableCanvas() {
     >
       <div ref={containerRef} className="pixi-table-host" />
 
-      {tableProjection.asIsPlayed.length > 0 && (
-        <div className="as-is-played-strip" aria-label="Cards currently being played">
-          <span className="as-is-played-label">Playing</span>
-          {tableProjection.asIsPlayed.map((entity) => {
-            const card = entity.cardId ? cardsById[entity.cardId] : undefined;
-            const selected = selectedEntityId === entity.id;
-            return (
-              <button
-                key={entity.id}
-                type="button"
-                className={`as-is-played-card${selected ? ' is-selected' : ''}`}
-                onClick={() => dispatch(selectEntity(entity.id))}
-                onMouseEnter={() => setHoveredEntityId(entity.id)}
-                onMouseLeave={() =>
-                  setHoveredEntityId((prev) => (prev === entity.id ? null : prev))
-                }
-              >
-                {card?.url ? (
-                  <img src={card.url} alt={card.name} />
-                ) : (
-                  <span>{card?.name ?? entity.cardId ?? entity.type}</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <ContextOverlay
+        asIsPlayed={tableProjection.asIsPlayed}
+        onHoverEntity={setHoveredEntityId}
+      />
 
       {hoveredEntity && hoveredCard?.url && (
         <div className="card-hover-preview" role="tooltip">

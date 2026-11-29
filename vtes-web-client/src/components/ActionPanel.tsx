@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { useAppDispatch, useAppSelector } from '../store';
 import { resolveEntityCardImageUrl, selectCardById } from '../store/cardsSlice';
-import { clearError } from '../store/gameSlice';
+import { clearError, selectEntity } from '../store/gameSlice';
 import { sendGameMessage } from '../store/wsMiddleware';
 import type {
   ClientAction,
@@ -267,6 +267,7 @@ export function ActionPanel() {
     if (!gameId || !viewerPlayerId) {
       return;
     }
+    dispatch(selectEntity(null));
     dispatch(
       sendGameMessage({
         type: 'CHOOSE_GAME_ACTION',
