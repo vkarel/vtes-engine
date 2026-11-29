@@ -812,16 +812,13 @@ public final class CardRequirements {
 
     /**
      * Requires an active ongoing minion action still at its announcement step
-     * ({@link ActionState#SELECT_BLOCKERS}, no blocking minion declared, and zero block attempts
-     * initiated so far).
+     * ({@link ActionState#AS_THE_ACTION_IS_ANNOUNCED}).
      *
      * @return action-announced requirement predicate
      */
     public static BiPredicate<Game, View> asActionIsAnnounced() {
         return (game, subject) -> game != null && game.view().currentAction()
-                .map(action -> action.state() == ActionState.SELECT_BLOCKERS
-                        && action.blockingMinionId().isEmpty()
-                        && action.blockAttempt() == 0)
+                .map(action -> action.state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED)
                 .orElse(false);
     }
 

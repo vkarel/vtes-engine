@@ -191,13 +191,13 @@ public class ActionView extends View {
 
         if (!order.isEmpty()) {
             actionView.set(Attributes.CURRENT_BLOCKING_PLAYER, order.getFirst());
-            actionView.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+            actionView.set(Attributes.ACTION_STEP, ActionState.AS_THE_ACTION_IS_ANNOUNCED);
             actionView.set(Attributes.IMPULSE_PLAYER, actingPlayerId);
             actionView.set(Attributes.CONSECUTIVE_PASSES, 0);
             actionView.syncGameWindow();
         } else if (actionView.hasRemainingCrossTableBlockers()) {
             actionView.set(Attributes.CURRENT_BLOCKING_PLAYER, (UUID) null);
-            actionView.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+            actionView.set(Attributes.ACTION_STEP, ActionState.AS_THE_ACTION_IS_ANNOUNCED);
             actionView.set(Attributes.IMPULSE_PLAYER, actingPlayerId);
             actionView.set(Attributes.CONSECUTIVE_PASSES, 0);
             actionView.syncGameWindow();
@@ -1223,7 +1223,9 @@ public class ActionView extends View {
                 .enter();
         requireNoOpenGameActionOrCancelWindow(context);
         ActionState current = state();
-        context.require(() -> current == ActionState.SELECT_BLOCKERS
+        context.require(() -> current == ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                || current == ActionState.MODIFY_ACTION
+                || current == ActionState.SELECT_BLOCKERS
                 || current == ActionState.BLOCK_ATTEMPT
                 || current == ActionState.BLOCKS_DECLINED,
                 "Cannot pass action impulse in state ${this.actionStep}");
@@ -1231,6 +1233,21 @@ public class ActionView extends View {
                 "Player does not hold action impulse");
 
         List<UUID> order = impulseOrder();
+        if (current == ActionState.AS_THE_ACTION_IS_ANNOUNCED || current == ActionState.MODIFY_ACTION) {
+            set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+            if (order.size() <= 1) {
+                currentBlockingPlayerId().ifPresent(this::addDeclinedBlockPlayer);
+                advanceAfterBlockDecline();
+            } else {
+                int idx = order.indexOf(playerId);
+                UUID next = order.get(idx < 0 ? 0 : (idx + 1) % order.size());
+                set(Attributes.CONSECUTIVE_PASSES, 1);
+                set(Attributes.IMPULSE_PLAYER, next);
+                syncGameWindow();
+            }
+            context.leave();
+            return;
+        }
         if (current == ActionState.SELECT_BLOCKERS
                 && isCrossTableBlockWindowOpen()
                 && !playerId.equals(actingPlayerId())
@@ -1299,7 +1316,14 @@ public class ActionView extends View {
                     .or(effectView::subject)
                     .ifPresent(minion -> declareBlockFromReaction(minion, effectView));
         }
-        if (state() == ActionState.SELECT_BLOCKERS
+        if (state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                && effectView.effectKind() == GameActionType.MODIFIER
+                && !def.isAsActionIsAnnounced()) {
+            set(Attributes.ACTION_STEP, ActionState.MODIFY_ACTION);
+        }
+        if (state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                || state() == ActionState.MODIFY_ACTION
+                || state() == ActionState.SELECT_BLOCKERS
                 || state() == ActionState.BLOCK_ATTEMPT
                 || state() == ActionState.BLOCKS_DECLINED) {
             enforceBlockRestrictions();
@@ -1318,6 +1342,8 @@ public class ActionView extends View {
     public void fail() {
         ActionState current = state();
         if (current == ActionState.DECLARED
+                || current == ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                || current == ActionState.MODIFY_ACTION
                 || current == ActionState.SELECT_BLOCKERS
                 || current == ActionState.BLOCK_ATTEMPT
                 || current == ActionState.BLOCKS_DECLINED) {
@@ -1338,6 +1364,8 @@ public class ActionView extends View {
         Objects.requireNonNull(oustedPlayerId, "OustedPlayerId is null");
         ActionState current = state();
         if (current != ActionState.DECLARED
+                && current != ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                && current != ActionState.MODIFY_ACTION
                 && current != ActionState.SELECT_BLOCKERS
                 && current != ActionState.BLOCK_ATTEMPT
                 && current != ActionState.BLOCKS_DECLINED) {
@@ -1393,6 +1421,8 @@ public class ActionView extends View {
     public void validateActiveParticipants() {
         ActionState current = state();
         if (current != ActionState.DECLARED
+                && current != ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                && current != ActionState.MODIFY_ACTION
                 && current != ActionState.SELECT_BLOCKERS
                 && current != ActionState.BLOCK_ATTEMPT
                 && current != ActionState.BLOCKS_DECLINED) {
@@ -1545,7 +1575,9 @@ public class ActionView extends View {
             return;
         }
         ActionState current = state();
-        if (current != ActionState.SELECT_BLOCKERS
+        if (current != ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                && current != ActionState.MODIFY_ACTION
+                && current != ActionState.SELECT_BLOCKERS
                 && current != ActionState.BLOCK_ATTEMPT
                 && current != ActionState.BLOCKS_DECLINED) {
             return;

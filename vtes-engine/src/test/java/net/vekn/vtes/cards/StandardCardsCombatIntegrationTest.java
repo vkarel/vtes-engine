@@ -267,7 +267,7 @@ class StandardCardsCombatIntegrationTest {
         passAllCancelPriority(f.game());
 
         ActionView rushAction = f.game().view().currentAction().orElseThrow();
-        assertThat(rushAction.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
+        assertThat(rushAction.state()).isEqualTo(ActionState.AS_THE_ACTION_IS_ANNOUNCED);
 
         // Bob declines blocks -> unblocked resolution triggers resolveEnterCombatAction -> opens combat
         f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()

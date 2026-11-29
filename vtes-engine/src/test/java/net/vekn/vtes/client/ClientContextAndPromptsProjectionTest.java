@@ -219,7 +219,7 @@ class ClientContextAndPromptsProjectionTest {
         assertThat(cancelWindow.game().activePlayerId()).isEqualTo(t.alice().id());
         assertThat(cancelWindow.game().impulsePlayerId()).isEqualTo(t.bob().id());
 
-        // Resolve cancel window into ongoing ClientAction (SELECT_BLOCKERS)
+        // Resolve cancel window into ongoing ClientAction (AS_THE_ACTION_IS_ANNOUNCED)
         passAllCancelPriority(t.game());
         t.game().clearDirty();
 
@@ -228,7 +228,7 @@ class ClientContextAndPromptsProjectionTest {
         assertThat(aliceSelect.game().impulsePlayerId()).isEqualTo(t.alice().id());
         assertThat(aliceSelect.action()).isNotNull();
         assertThat(aliceSelect.action().actionKind()).isEqualTo(ActionKind.BLEED);
-        assertThat(aliceSelect.action().state()).isEqualTo(ActionState.SELECT_BLOCKERS);
+        assertThat(aliceSelect.action().state()).isEqualTo(ActionState.AS_THE_ACTION_IS_ANNOUNCED);
         assertThat(aliceSelect.action().actingMinionId()).isEqualTo(actor.id());
         assertThat(aliceSelect.action().targetPlayerId()).isEqualTo(t.bob().id());
         assertThat(aliceSelect.action().bleedAmount()).isEqualTo(3);

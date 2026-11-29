@@ -189,7 +189,7 @@ class ActionViewTest {
         assertThat(bleed.argument(Attributes.TARGET_PLAYER)).contains(f.bob().id().toString());
         assertThat(bleed.actionKind()).isEqualTo(ActionKind.BLEED);
         assertThat(bleed.isDirected()).isTrue();
-        assertThat(bleed.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
+        assertThat(bleed.state()).isEqualTo(ActionState.AS_THE_ACTION_IS_ANNOUNCED);
         assertThat(bleed.outcome()).isEmpty();
         assertThat(bleed.blockingOrder()).containsExactly(f.bob().id());
         assertThat(bleed.currentBlockingPlayerId()).contains(f.bob().id());
@@ -746,5 +746,82 @@ class ActionViewTest {
         assertThat(bleed.blockAttempt()).isEqualTo(2);
         assertThat(bleed.intercept()).isZero();
         assertThat(bleed.impulsePlayerId()).contains(f.bob().id());
+    }
+
+    @Test
+    void shouldTransitionFromAsActionIsAnnouncedThroughModifyActionToSelectBlockers() {
+        GameActionDefinitionBuilder announceMod = GameActionDefinitionBuilder.create("announce_mod_test")
+                .name("Seduction Test")
+                .modifier(ActionEffectDefinition.modifier().asActionIsAnnounced())
+                .usable(CardRequirements.asActionIsAnnounced());
+        GameActionDefinitionBuilder normalMod = GameActionDefinitionBuilder.create("normal_mod_test")
+                .name("Normal Modifier Test")
+                .modifier(ActionEffectDefinition.modifier())
+                .usable((g, s) -> true);
+        GameActionDefinitionBuilder reactionDef = GameActionDefinitionBuilder.create("react_test")
+                .name("Reaction Test")
+                .reaction(ActionEffectDefinition.reaction())
+                .usable((g, s) -> true);
+
+        Fixture f = createTableFixture(List.of(announceMod, normalMod, reactionDef));
+        Entity gaE = Entity.builder()
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, f.alice().id())
+                .attribute(Attributes.CONTROLLER, f.alice().id())
+                .attribute(Attributes.SUBJECT, f.actor().id())
+                .attribute(Attributes.GAME_ACTION_ID, "test_bleed")
+                .attribute(Attributes.TARGET_PLAYER, f.bob().id())
+                .build();
+        f.game().registerEntity(gaE);
+        GameActionView readyGa = f.game().getView(gaE.id(), GameActionView.class);
+        readyGa.reconcile();
+        ActionView bleed = ActionView.createFrom(f.game(), readyGa, f.game().actionDefinitions().byId("test_bleed"));
+
+        // Starts in AS_THE_ACTION_IS_ANNOUNCED with impulse on acting player (Alice)
+        assertThat(bleed.state()).isEqualTo(ActionState.AS_THE_ACTION_IS_ANNOUNCED);
+        assertThat(bleed.impulsePlayerId()).contains(f.alice().id());
+        assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.ACTION_DECLARATION);
+        assertThat(f.env().gameActionDefinitions().byId("announce_mod_test").isUsable(f.game(), f.actor())).isTrue();
+        assertThat(f.env().gameActionDefinitions().byId("normal_mod_test").isUsable(f.game(), f.actor())).isTrue();
+        assertThat(f.env().gameActionDefinitions().byId("react_test").isUsable(f.game(), f.bobBlocker1())).isFalse();
+        assertThatThrownBy(() -> bleed.declareBlock(f.bob().id(), f.bobBlocker1().id()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
+
+        // Playing an as-the-action-is-announced modifier keeps state in AS_THE_ACTION_IS_ANNOUNCED
+        ActionEffectView announceEffect = ActionEffectView.builder(f.game())
+                .actionId(bleed.id())
+                .actionEffectDefinitionId("announce_mod_test")
+                .effectKind(GameActionType.MODIFIER)
+                .subjectId(f.actor().id())
+                .effectPlayerId(f.alice().id())
+                .index(bleed.nextEffectSequence())
+                .build();
+        bleed.onEffectAttached(announceEffect);
+        assertThat(bleed.state()).isEqualTo(ActionState.AS_THE_ACTION_IS_ANNOUNCED);
+        assertThat(bleed.impulsePlayerId()).contains(f.alice().id());
+        assertThat(f.env().gameActionDefinitions().byId("announce_mod_test").isUsable(f.game(), f.actor())).isTrue();
+
+        // Playing a normal modifier shifts state to MODIFY_ACTION -> announcement-only modifiers are no longer usable
+        ActionEffectView normalEffect = ActionEffectView.builder(f.game())
+                .actionId(bleed.id())
+                .actionEffectDefinitionId("normal_mod_test")
+                .effectKind(GameActionType.MODIFIER)
+                .subjectId(f.actor().id())
+                .effectPlayerId(f.alice().id())
+                .index(bleed.nextEffectSequence())
+                .build();
+        bleed.onEffectAttached(normalEffect);
+        assertThat(bleed.state()).isEqualTo(ActionState.MODIFY_ACTION);
+        assertThat(bleed.impulsePlayerId()).contains(f.alice().id());
+        assertThat(f.env().gameActionDefinitions().byId("announce_mod_test").isUsable(f.game(), f.actor())).isFalse();
+        assertThat(f.env().gameActionDefinitions().byId("normal_mod_test").isUsable(f.game(), f.actor())).isTrue();
+        assertThat(f.env().gameActionDefinitions().byId("react_test").isUsable(f.game(), f.bobBlocker1())).isFalse();
+
+        // Passing impulse from MODIFY_ACTION enters SELECT_BLOCKERS with impulse on blocking player (Bob)
+        bleed.passImpulse(f.alice().id());
+        assertThat(bleed.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
+        assertThat(bleed.impulsePlayerId()).contains(f.bob().id());
+        assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.REACTION_WINDOW);
+        assertThat(f.env().gameActionDefinitions().byId("react_test").isUsable(f.game(), f.bobBlocker1())).isTrue();
     }
 }

@@ -4,6 +4,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.client.ClientAction;
 import net.vekn.vtes.client.ClientActionEffect;
+import net.vekn.vtes.client.ClientActionLogEntry;
 import net.vekn.vtes.client.ClientActionPrompt;
 import net.vekn.vtes.client.ClientArgumentPrompt;
 import net.vekn.vtes.client.ClientCastBallot;
@@ -86,6 +87,9 @@ import net.vekn.vtes.protocol.SubscribeGameRequest;
         CreateGameRequest.PlayerSeat.class,
         CreateGameResponse.class,
         GameLobby.LobbyStatus.class,
+        GameLobby.GameMode.class,
+        GameLobby.DeckValidatorType.class,
+        GameLobby.PreconstructedDeckSummary.class,
         GameLobby.CreateLobbyRequest.class,
         GameLobby.JoinLobbyRequest.class,
         GameLobby.SelectDeckRequest.class,
@@ -127,6 +131,7 @@ import net.vekn.vtes.protocol.SubscribeGameRequest;
         ClientGameAction.class,
         ClientAction.class,
         ClientActionEffect.class,
+        ClientActionLogEntry.class,
         ClientReferendum.class,
         ClientCastVote.class,
         ClientCastBallot.class,

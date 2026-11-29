@@ -62,6 +62,8 @@ class ActionEffectViewTest {
     void shouldExposeActionEnumsAndViewsRegistryMapping() {
         assertThat(ActionState.values()).containsExactly(
                 ActionState.DECLARED,
+                ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                ActionState.MODIFY_ACTION,
                 ActionState.SELECT_BLOCKERS,
                 ActionState.BLOCK_ATTEMPT,
                 ActionState.BLOCKS_DECLINED,

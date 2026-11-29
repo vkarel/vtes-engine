@@ -228,7 +228,9 @@ class ReferendumMessagesTest {
         drainEvents(f.game());
 
         ActionView action = f.game().view().currentAction().orElseThrow();
-        while (action.state() == ActionState.SELECT_BLOCKERS) {
+        while (action.state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                || action.state() == ActionState.MODIFY_ACTION
+                || action.state() == ActionState.SELECT_BLOCKERS) {
             UUID holder = action.impulsePlayerId().orElseThrow();
             if (action.currentBlockingPlayerId().map(holder::equals).orElse(false)) {
                 action.declineBlocks(holder);

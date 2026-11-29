@@ -296,7 +296,9 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
                 .enter();
         ActionView action = requireActiveAction(context);
         requireNoOpenGameActionOrCancelWindow(context);
-        context.require(() -> action.state() == ActionState.SELECT_BLOCKERS
+        context.require(() -> action.state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                || action.state() == ActionState.MODIFY_ACTION
+                || action.state() == ActionState.SELECT_BLOCKERS
                 || action.state() == ActionState.BLOCK_ATTEMPT
                 || action.state() == ActionState.BLOCKS_DECLINED,
                 "Cannot pass action impulse in state " + action.state());

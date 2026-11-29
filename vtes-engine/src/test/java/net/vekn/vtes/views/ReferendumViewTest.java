@@ -256,7 +256,9 @@ class ReferendumViewTest {
         assertThat(action.isDirected()).isFalse();
         assertThat(action.blockingOrder()).containsExactly(t.bob().id(), t.charles().id());
 
-        while (action.state() == ActionState.SELECT_BLOCKERS) {
+        while (action.state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                || action.state() == ActionState.MODIFY_ACTION
+                || action.state() == ActionState.SELECT_BLOCKERS) {
             UUID holder = action.impulsePlayerId().orElseThrow();
             if (action.currentBlockingPlayerId().map(holder::equals).orElse(false)) {
                 action.declineBlocks(holder);

@@ -1088,6 +1088,8 @@ public class GameActionDefinitionBuilder {
                 BiPredicate<Game, View> base = CardRequirements.allOf(
                         CardRequirements.hasActiveAction(),
                         CardRequirements.inActionState(
+                                ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                ActionState.MODIFY_ACTION,
                                 ActionState.SELECT_BLOCKERS,
                                 ActionState.BLOCK_ATTEMPT,
                                 ActionState.BLOCKS_DECLINED,

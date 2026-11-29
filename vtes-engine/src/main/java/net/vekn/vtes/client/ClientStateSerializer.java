@@ -1027,7 +1027,9 @@ public final class ClientStateSerializer {
             List<View> tableCandidates,
             ActionView action) {
         ActionState state = action.state();
-        if (state != ActionState.SELECT_BLOCKERS
+        if (state != ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                && state != ActionState.MODIFY_ACTION
+                && state != ActionState.SELECT_BLOCKERS
                 && state != ActionState.BLOCK_ATTEMPT
                 && state != ActionState.BLOCKS_DECLINED) {
             return null;

@@ -5,9 +5,22 @@ package net.vekn.vtes.enums;
  */
 public enum ActionState {
     /**
-     * Action has just been created and initialized prior to opening blocker selection.
+     * Action has just been created and initialized prior to opening announcement-window modifiers.
      */
     DECLARED,
+
+    /**
+     * Action has just been announced; acting player holds impulse and may play announcement-window
+     * modifiers (such as Seduction) or normal modifiers before blocker selection begins.
+     */
+    AS_THE_ACTION_IS_ANNOUNCED,
+
+    /**
+     * Acting player has played a normal action modifier and continues holding impulse for further
+     * normal modifiers (announcement-only modifiers are no longer playable) until passing impulse
+     * into blocker selection.
+     */
+    MODIFY_ACTION,
 
     /**
      * Acting player and current blocking player alternate impulse while blockers may be declared or declined.

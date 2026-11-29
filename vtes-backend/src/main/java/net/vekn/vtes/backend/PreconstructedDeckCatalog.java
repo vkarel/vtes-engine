@@ -17,6 +17,8 @@ import jakarta.inject.Inject;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import io.quarkus.runtime.annotations.RegisterForReflection;
+
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.decks.Deck;
@@ -47,6 +49,7 @@ public class PreconstructedDeckCatalog {
      * @param vdbUrl  canonical {@code vdb.im} URL
      * @param cards   card ID to quantity map
      */
+    @RegisterForReflection
     private record RawPreconEntry(
             String id,
             String setCode,

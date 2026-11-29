@@ -94,6 +94,17 @@ public interface ActionEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if this modifier is an "as the action is announced" modifier (such as
+     * Seduction) that keeps the action in {@link net.vekn.vtes.enums.ActionState#AS_THE_ACTION_IS_ANNOUNCED}
+     * rather than advancing it to {@link net.vekn.vtes.enums.ActionState#MODIFY_ACTION}.
+     *
+     * @return {@code true} for announcement-window modifiers
+     */
+    default boolean isAsActionIsAnnounced() {
+        return false;
+    }
+
+    /**
      * Returns {@code true} if this modifier is a {@code (limited)} bleed-increasing card
      * (at most one such modifier may be played during a single action).
      *
@@ -212,6 +223,7 @@ public interface ActionEffectDefinition {
         private boolean limitedBleed;
         private boolean wakesSubject;
         private boolean ignoresBlockingRestrictions;
+        private boolean asActionIsAnnounced;
         private ActionEffectConsumer onAttachEffect;
 
         private Builder() {
@@ -545,6 +557,18 @@ public interface ActionEffectDefinition {
         }
 
         /**
+         * Marks this modifier as an "as the action is announced" modifier (such as Seduction) so
+         * playing it keeps the active action in
+         * {@link net.vekn.vtes.enums.ActionState#AS_THE_ACTION_IS_ANNOUNCED}.
+         *
+         * @return this builder
+         */
+        public Builder asActionIsAnnounced() {
+            this.asActionIsAnnounced = true;
+            return this;
+        }
+
+        /**
          * Registers a combat carryover specification promoted into any matching combat resulting
          * from the host action.
          *
@@ -580,6 +604,7 @@ public interface ActionEffectDefinition {
             final boolean isLimitedBleedMod = this.limitedBleed;
             final boolean isWakingSubject = this.wakesSubject;
             final boolean ignoresRestrictions = this.ignoresBlockingRestrictions;
+            final boolean isAnnouncementModifier = this.asActionIsAnnounced;
             final ActionEffectConsumer attachConsumer = this.onAttachEffect;
 
             return new ActionEffectDefinition() {
@@ -636,6 +661,11 @@ public interface ActionEffectDefinition {
                 @Override
                 public boolean ignoresBlockingRestrictions() {
                     return ignoresRestrictions;
+                }
+
+                @Override
+                public boolean isAsActionIsAnnounced() {
+                    return isAnnouncementModifier;
                 }
 
                 @Override

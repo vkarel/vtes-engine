@@ -1,6 +1,7 @@
 package net.vekn.vtes.frontend;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
+import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.ClaimGameRequest;
 import net.vekn.vtes.protocol.ErrorResponse;
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
@@ -18,6 +19,7 @@ import net.vekn.vtes.protocol.SubscribeGameRequest;
  * image builds of {@code vtes-frontend}.
  */
 @RegisterForReflection(targets = {
+        BackendInstanceRegistration.class,
         FrontendInstanceRegistration.class,
         PlayerRegistrationRequest.class,
         PlayerRoute.class,
@@ -28,6 +30,9 @@ import net.vekn.vtes.protocol.SubscribeGameRequest;
         OutboundMessageEnvelope.class,
         SubscribeGameRequest.class,
         GameLobby.LobbyStatus.class,
+        GameLobby.GameMode.class,
+        GameLobby.DeckValidatorType.class,
+        GameLobby.PreconstructedDeckSummary.class,
         GameLobby.CreateLobbyRequest.class,
         GameLobby.JoinLobbyRequest.class,
         GameLobby.SelectDeckRequest.class,
