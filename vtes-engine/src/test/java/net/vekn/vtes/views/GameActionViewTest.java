@@ -18,6 +18,7 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameActionFinalizeEvent;
@@ -195,6 +196,9 @@ class GameActionViewTest {
                 player3 = game.getView(p3.id(), PlayerView.class);
                 minionP1 = game.getView(m1Id, MinionView.class);
                 minionP2 = game.getView(m2Id, MinionView.class);
+                gameView.set(Attributes.ACTIVE_PLAYER, player1.id());
+                gameView.set(Attributes.PHASE, Phase.MINION);
+                gameView.set(Attributes.GAME_WINDOW, GameWindow.MINION_PHASE_ACTION);
         }
 
         @Test
@@ -498,6 +502,9 @@ class GameActionViewTest {
                 player5.set(Attributes.PREDATOR, player4.id());
 
                 assertThat(player1.cancelOrder()).containsExactly(player2, player5, player3, player4);
+
+                gameView.setActivePlayer(player1.id());
+                gameView.setPhase(Phase.MINION);
 
                 ChooseGameAction chooseMsg = ChooseGameAction.builder()
                                 .gameId(game.id())

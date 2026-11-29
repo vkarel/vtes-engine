@@ -17,6 +17,7 @@ import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
@@ -104,6 +105,7 @@ class GameActionDefinitionTest {
                 player1.reconcile();
                 player2.reconcile();
                 gameView.setActivePlayer(player1.id());
+                gameView.setPhase(Phase.MINION);
         }
 
         @Test

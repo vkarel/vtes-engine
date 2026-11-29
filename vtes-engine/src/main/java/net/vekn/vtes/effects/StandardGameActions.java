@@ -38,6 +38,7 @@ import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.ActionEffectView;
+import net.vekn.vtes.views.ActionLogView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -601,6 +602,20 @@ public final class StandardGameActions {
             return 0;
         }
         payPool(game, target, amount);
+        game.view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)
+                .flatMap(logId -> game.views()
+                        .filter(v -> logId.equals(v.id()) && v instanceof ActionLogView)
+                        .map(ActionLogView.class::cast)
+                        .findFirst())
+                .ifPresent(logView -> {
+                    String bleedDetail = target.optionalString(Attributes.PLAYER_NAME).orElse("Target")
+                            + " lost " + amount + " pool";
+                    String existing = logView.detail().orElse(null);
+                    logView.set(Attributes.LOG_DETAIL,
+                            existing != null && !existing.isBlank()
+                                    ? existing + " · " + bleedDetail
+                                    : bleedDetail);
+                });
         action.actingPlayer()
                 .filter(actor -> !actor.isOusted())
                 .ifPresent(actor -> game.view().setEdgeHolder(actor.id()));

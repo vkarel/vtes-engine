@@ -824,4 +824,73 @@ class ActionViewTest {
         assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.REACTION_WINDOW);
         assertThat(f.env().gameActionDefinitions().byId("react_test").isUsable(f.game(), f.bobBlocker1())).isTrue();
     }
+
+    @Test
+    void shouldEnforceBaselineWindowControllerAndImpulseGuardsForActionModifierAndReaction() {
+        GameActionDefinitionBuilder actionDef = GameActionDefinitionBuilder.create("action_guard_test")
+                .name("Action Guard Test")
+                .action()
+                .usable(CardRequirements.isReadyAndUnlocked());
+        GameActionDefinitionBuilder modDef = GameActionDefinitionBuilder.create("mod_guard_test")
+                .name("Modifier Guard Test")
+                .modifier(ActionEffectDefinition.modifier())
+                .usable(CardRequirements.isReady());
+        GameActionDefinitionBuilder reactDef = GameActionDefinitionBuilder.create("react_guard_test")
+                .name("Reaction Guard Test")
+                .reaction(ActionEffectDefinition.reaction())
+                .usable(CardRequirements.isReady());
+
+        Fixture f = createTableFixture(List.of(actionDef, modDef, reactDef));
+        GameActionDefinition action = f.env().gameActionDefinitions().byId("action_guard_test");
+        GameActionDefinition mod = f.env().gameActionDefinitions().byId("mod_guard_test");
+        GameActionDefinition react = f.env().gameActionDefinitions().byId("react_guard_test");
+
+        // 1. ACTION card: usable only by active player in MINION / MINION_PHASE_ACTION, never in CANCEL_WINDOW
+        assertThat(action.isUsable(f.game(), f.actor())).isTrue();
+        assertThat(action.isUsable(f.game(), f.bobBlocker1())).isFalse();
+
+        f.game().view().setWindow(GameWindow.CANCEL_WINDOW);
+        assertThat(action.isUsable(f.game(), f.actor())).isFalse();
+        assertThat(action.isUsable(f.game(), f.bobBlocker1())).isFalse();
+
+        f.game().view().setWindow(GameWindow.MINION_PHASE_ACTION);
+
+        // 2. Start action -> enters AS_THE_ACTION_IS_ANNOUNCED with impulse on Alice
+        Entity gaE = Entity.builder()
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, f.alice().id())
+                .attribute(Attributes.CONTROLLER, f.alice().id())
+                .attribute(Attributes.SUBJECT, f.actor().id())
+                .attribute(Attributes.GAME_ACTION_ID, "test_bleed")
+                .attribute(Attributes.TARGET_PLAYER, f.bob().id())
+                .build();
+        f.game().registerEntity(gaE);
+        GameActionView readyGa = f.game().getView(gaE.id(), GameActionView.class);
+        readyGa.reconcile();
+        ActionView bleed = ActionView.createFrom(f.game(), readyGa, f.game().actionDefinitions().byId("test_bleed"));
+
+        // Action is no longer usable while an action is active
+        assertThat(action.isUsable(f.game(), f.actor())).isFalse();
+
+        // Modifier usable only for acting minion (same controller as acting minion + impulse)
+        assertThat(mod.isUsable(f.game(), f.actor())).isTrue();
+        assertThat(mod.isUsable(f.game(), f.bobBlocker1())).isFalse();
+        assertThat(react.isUsable(f.game(), f.bobBlocker1())).isFalse();
+
+        // Advance to SELECT_BLOCKERS with impulse on Bob
+        bleed.passImpulse(f.alice().id());
+        assertThat(bleed.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
+        assertThat(bleed.impulsePlayerId()).contains(f.bob().id());
+
+        // Reaction usable only by non-acting controller holding impulse
+        assertThat(react.isUsable(f.game(), f.bobBlocker1())).isTrue();
+        assertThat(react.isUsable(f.game(), f.actor())).isFalse();
+        assertThat(react.isUsable(f.game(), f.charlesBlocker())).isFalse();
+        assertThat(mod.isUsable(f.game(), f.actor())).isFalse();
+
+        // Neither modifier nor reaction is usable during CANCEL_WINDOW
+        f.game().view().setWindow(GameWindow.CANCEL_WINDOW);
+        assertThat(react.isUsable(f.game(), f.bobBlocker1())).isFalse();
+        assertThat(mod.isUsable(f.game(), f.actor())).isFalse();
+    }
 }

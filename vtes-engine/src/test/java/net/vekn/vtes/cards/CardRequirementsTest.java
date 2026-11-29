@@ -325,6 +325,9 @@ class CardRequirementsTest {
 
     @Test
     void shouldSupportPathAndGameActionDefinitionAssignableUsableChaining() {
+        game.view().setActivePlayer(player1.id());
+        game.view().setPhase(Phase.MINION);
+
         GameActionDefinition defaultDef = GameActionDefinitionBuilder.create("ga_default").name("Default").build();
         assertThat(defaultDef.isAssignable(game, caineVampire)).isTrue();
         assertThat(defaultDef.isUsable(game, caineVampire)).isTrue();

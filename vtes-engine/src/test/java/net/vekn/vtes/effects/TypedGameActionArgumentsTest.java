@@ -257,6 +257,8 @@ class TypedGameActionArgumentsTest {
                 .entity(kindredCard)
                 .build();
         game.reconcile();
+        game.view().setActivePlayer(alice.id());
+        game.view().setPhase(Phase.MINION);
 
         // Standard BLEED auto-targets prey without prompting for TARGET_PLAYER
         game.input().receive(aliceExt, ChooseGameAction.builder()
@@ -270,6 +272,7 @@ class TypedGameActionArgumentsTest {
         assertThat(bleedGa.argumentPromptSpec()).isEmpty();
         bleedGa.cancel();
         game.removeGameAction(bleedGa);
+        game.view().setPhase(Phase.MINION);
 
         // Player selection exception (Kindred Spirits 101055)
         game.input().receive(aliceExt, ChooseGameAction.builder()
@@ -286,6 +289,7 @@ class TypedGameActionArgumentsTest {
                 List.of(EntityType.PLAYER), null, List.of(bob.id()), 1, 1));
         kindredGa.cancel();
         game.removeGameAction(kindredGa);
+        game.view().setPhase(Phase.MINION);
 
         // Minion/permanent selection (RESCUE from TORPOR)
         game.input().receive(aliceExt, ChooseGameAction.builder()
@@ -370,6 +374,8 @@ class TypedGameActionArgumentsTest {
                 .entity(parityCard)
                 .build();
         game.reconcile();
+        game.view().setActivePlayer(alice.id());
+        game.view().setPhase(Phase.MINION);
 
         // Kine Resources Contested terms prompt
         GameActionView krcTerms = GameActionView.builder(game)

@@ -21,8 +21,11 @@ import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.messages.ArgumentValue;
 import net.vekn.vtes.messages.ChooseGameAction;
+import net.vekn.vtes.messages.DeclineBlocks;
 import net.vekn.vtes.messages.PassActionImpulse;
+import net.vekn.vtes.messages.ProvideGameActionArgument;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.Attributes;
@@ -322,5 +325,150 @@ class ActionLogTreeTest {
         assertThat(reactChild.playerName()).isEqualTo("Bob");
         assertThat(reactChild.minionName()).isEqualTo("Aabbt Kindred (G2)");
         assertThat(reactChild.actionType()).isEqualTo(GameActionType.REACTION);
+    }
+
+    @Test
+    void shouldNotRevealUncontrolledVampireNameWhenLoggingTransfers() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity aliceEntity = EntityUtils.player("Alice", gameId);
+        Entity bobEntity = EntityUtils.player("Bob", gameId);
+        aliceEntity.set(Attributes.POOL, "20");
+        aliceEntity.set(Attributes.TRANSFERS, "4");
+        Entity uncontrolledVamp = EntityUtils.card("200016", Region.UNCONTROLLED, aliceEntity.id());
+        uncontrolledVamp.set(Attributes.BLOOD, "0");
+
+        GameActionDefinitions baseDefs = StandardGameActions.create(StandardCards.create());
+        Environment env = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(
+                        baseDefs.byId(StandardGameActions.INFLUENCE_TO))))
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(aliceEntity)
+                .entity(bobEntity)
+                .entity(uncontrolledVamp)
+                .build();
+        game.reconcile();
+        GameView gameView = game.view();
+        gameView.setActivePlayer(aliceEntity.id());
+        gameView.setPhase(Phase.INFLUENCE);
+        game.handleAllEvents();
+
+        PlayerView alice = game.getView(aliceEntity.id(), PlayerView.class);
+        alice.set(Attributes.TRANSFERS, 4);
+        game.clearDirty();
+
+        game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(alice.id())
+                .actionId(StandardGameActions.INFLUENCE_TO)
+                .subjectId(uncontrolledVamp.id())
+                .build());
+        game.handleAllEvents();
+
+        GameActionView transferGa = gameView.currentGameAction().orElseThrow();
+        game.input().receive(alice.playerExternalId(), ProvideGameActionArgument.builder()
+                .gameId(gameId)
+                .playerId(alice.id())
+                .gameActionId(transferGa.id())
+                .argumentName(Attributes.AMOUNT)
+                .argumentValue(new ArgumentValue.NumberValue(2))
+                .build());
+        game.handleAllEvents();
+
+        ClientGameUpdate update = env.clientStateSerializer().project(game, bobEntity.id(), ClientSerializationMode.ALL);
+        assertThat(update.actionLog()).hasSize(1);
+        ClientActionLogEntry entry = update.actionLog().getFirst();
+        assertThat(entry.playerName()).isEqualTo("Alice");
+        assertThat(entry.label()).isEqualTo("Influence To");
+        assertThat(entry.minionName()).isNull();
+        assertThat(entry.minionId()).isNull();
+        assertThat(entry.cardId()).isNull();
+    }
+
+    @Test
+    void shouldRecordLostPoolAmountWhenBleedActionSucceeds() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity aliceEntity = EntityUtils.player("Alice", gameId);
+        Entity bobEntity = EntityUtils.player("Bob", gameId);
+        aliceEntity.set(Attributes.PREY, bobEntity.id().toString());
+        aliceEntity.set(Attributes.PREDATOR, bobEntity.id().toString());
+        bobEntity.set(Attributes.PREY, aliceEntity.id().toString());
+        bobEntity.set(Attributes.PREDATOR, aliceEntity.id().toString());
+        bobEntity.set(Attributes.POOL, "20");
+        Entity actingVamp = EntityUtils.card("200016", Region.READY, aliceEntity.id());
+        Entity blockerVamp = EntityUtils.card("200001", Region.READY, bobEntity.id());
+
+        GameActionDefinitions baseDefs = StandardGameActions.create(StandardCards.create());
+        Environment env = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .gameActionDefinitions(new GameActionDefinitionsRepository(List.of(
+                        baseDefs.byId(StandardGameActions.BLEED),
+                        StandardGameActions.passCancelPriority())))
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(aliceEntity)
+                .entity(bobEntity)
+                .entity(actingVamp)
+                .entity(blockerVamp)
+                .build();
+        game.reconcile();
+        GameView gameView = game.view();
+        gameView.setActivePlayer(aliceEntity.id());
+        gameView.setPhase(Phase.MINION);
+        game.handleAllEvents();
+
+        PlayerView alice = game.getView(aliceEntity.id(), PlayerView.class);
+        PlayerView bob = game.getView(bobEntity.id(), PlayerView.class);
+
+        game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(alice.id())
+                .actionId(StandardGameActions.BLEED)
+                .subjectId(actingVamp.id())
+                .build());
+        game.handleAllEvents();
+        for (int i = 0; i < 4 && gameView.currentWindow() == GameWindow.CANCEL_WINDOW; i++) {
+            UUID priorityPlayerId = gameView.priorityPlayerId().orElseThrow();
+            PlayerView priorityPlayer = game.getView(priorityPlayerId, PlayerView.class);
+            game.input().receive(priorityPlayer.playerExternalId(), ChooseGameAction.builder()
+                    .gameId(gameId)
+                    .playerId(priorityPlayer.id())
+                    .actionId(StandardGameActions.PASS_CANCEL_PRIORITY)
+                    .build());
+            game.handleAllEvents();
+        }
+
+        // Alice passes announcement window -> Bob declines blocks -> both pass BLOCKS_DECLINED -> resolves bleed
+        game.input().receive(alice.playerExternalId(), PassActionImpulse.builder()
+                .gameId(gameId).playerId(alice.id()).build());
+        game.handleAllEvents();
+        game.input().receive(bob.playerExternalId(), DeclineBlocks.builder()
+                .gameId(gameId).playerId(bob.id()).build());
+        game.handleAllEvents();
+        game.input().receive(alice.playerExternalId(), PassActionImpulse.builder()
+                .gameId(gameId).playerId(alice.id()).build());
+        game.handleAllEvents();
+        game.input().receive(bob.playerExternalId(), PassActionImpulse.builder()
+                .gameId(gameId).playerId(bob.id()).build());
+        game.handleAllEvents();
+
+        assertThat(bob.pool()).isEqualTo(18);
+        ClientGameUpdate update = env.clientStateSerializer().project(game, alice.id(), ClientSerializationMode.ALL);
+        assertThat(update.actionLog()).hasSize(1);
+        ClientActionLogEntry entry = update.actionLog().getFirst();
+        assertThat(entry.detail()).isEqualTo("Bob lost 2 pool");
     }
 }

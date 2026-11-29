@@ -1083,7 +1083,17 @@ public class GameActionDefinitionBuilder {
                     : CardRequirements.allOf(
                             CardRequirements.inPhase(Phase.MASTER),
                             CardRequirements.isActivePlayer(),
-                            CardRequirements.hasMasterAction());
+                            CardRequirements.hasMasterAction(),
+                            (game, subject) -> game != null
+                                    && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                                    && game.view().currentGameAction().isEmpty());
+            case ACTION -> CardRequirements.allOf(
+                    CardRequirements.inPhase(Phase.MINION),
+                    CardRequirements.inWindow(GameWindow.MINION_PHASE_ACTION),
+                    CardRequirements.isActivePlayer(),
+                    CardRequirements.not(CardRequirements.hasActiveAction()),
+                    CardRequirements.not(CardRequirements.hasActiveCombat()),
+                    (game, subject) -> game != null && game.view().currentGameAction().isEmpty());
             case MODIFIER -> {
                 BiPredicate<Game, View> base = CardRequirements.allOf(
                         CardRequirements.hasActiveAction(),
@@ -1095,6 +1105,7 @@ public class GameActionDefinitionBuilder {
                                 ActionState.BLOCKS_DECLINED,
                                 ActionState.REFERENDUM),
                         CardRequirements.hasImpulse(),
+                        CardRequirements.isActingPlayer(),
                         CardRequirements.isActingMinion());
                 if (cardId != null && !cardId.isBlank()) {
                     base = base.and(CardRequirements.notPlayedModifierInAction(cardId));

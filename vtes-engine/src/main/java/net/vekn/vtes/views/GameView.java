@@ -502,7 +502,10 @@ public class GameView extends View {
 
         UUID minionId = null;
         String minionName = null;
-        if (subjectView != null
+        boolean hiddenSubject = isHiddenCardRegion(subjectView);
+        boolean hiddenProvider = isHiddenCardRegion(providerView);
+        if (!hiddenSubject
+                && subjectView != null
                 && (subjectView instanceof MinionView || CardRequirements.isMinion().test(game(), subjectView))) {
             minionId = subjectView.id();
             minionName = subjectView.optionalCard().map(Card::name).orElse(null);
@@ -510,11 +513,11 @@ public class GameView extends View {
 
         String cardId = null;
         String cardName = null;
-        if (providerView != null && providerView.optionalCard().isPresent()) {
+        if (!hiddenProvider && providerView != null && providerView.optionalCard().isPresent()) {
             Card card = providerView.optionalCard().get();
             cardId = card.id();
             cardName = card.name();
-        } else if (subjectView != null && subjectView.optionalCard().isPresent() && minionId == null) {
+        } else if (!hiddenSubject && subjectView != null && subjectView.optionalCard().isPresent() && minionId == null) {
             Card card = subjectView.optionalCard().get();
             cardId = card.id();
             cardName = card.name();
@@ -556,6 +559,14 @@ public class GameView extends View {
         if (def.type() == GameActionType.ACTION) {
             set(Attributes.CURRENT_ACTION_LOG_ID, logId);
         }
+    }
+
+    private static boolean isHiddenCardRegion(View view) {
+        if (view == null) {
+            return false;
+        }
+        Region region = view.optionalEnum(Attributes.REGION, Region.class, null);
+        return region == Region.UNCONTROLLED || region == Region.CRYPT || region == Region.LIBRARY;
     }
 
     /**
