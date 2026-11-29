@@ -38,11 +38,6 @@ scrape_configs:
         labels:
           service: vtes-backend
           instance_id: backend-1
-      - targets:
-          - vtes-backend-2:8080
-        labels:
-          service: vtes-backend
-          instance_id: backend-2
 
   - job_name: vtes-frontend
     metrics_path: /q/metrics
@@ -52,8 +47,3 @@ scrape_configs:
         labels:
           service: vtes-frontend
           instance_id: frontend-1
-      - targets:
-          - vtes-frontend-2:8080
-        labels:
-          service: vtes-frontend
-          instance_id: frontend-2

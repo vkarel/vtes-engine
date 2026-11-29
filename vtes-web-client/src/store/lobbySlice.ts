@@ -2,11 +2,14 @@ import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/tool
 
 import type {
   ApiErrorResponse,
+  CreateGameResponse,
   CreateLobbyPayload,
+  CreateScenarioPayload,
   DeckValidatorType,
   JoinLobbyPayload,
   LobbyState,
   PreconstructedDeckSummary,
+  ScenarioSeatIdentity,
   SelectLobbyDeckPayload,
   StartLobbyPayload,
 } from '../types/protocol';
@@ -22,7 +25,9 @@ export interface LobbyUiState {
   loadingPrecons: boolean;
   playerExternalId: string;
   playerName: string;
-  viewMode: 'lobby' | 'table';
+  viewMode: 'lobby' | 'scenario' | 'table';
+  scenarioGameId: string | null;
+  scenarioSeats: ScenarioSeatIdentity[];
   busy: boolean;
   error: string | null;
 }
@@ -36,6 +41,8 @@ const initialState: LobbyUiState = {
   playerExternalId: '',
   playerName: '',
   viewMode: 'lobby',
+  scenarioGameId: null,
+  scenarioSeats: [],
   busy: false,
   error: null,
 };
@@ -164,6 +171,30 @@ export const startLobby = createAsyncThunk<
   );
 });
 
+export const createScenario = createAsyncThunk<
+  {
+    created: CreateGameResponse;
+    seats: ScenarioSeatIdentity[];
+    activePlayerExternalId: string;
+  },
+  CreateScenarioPayload & { apiBaseUrl?: string }
+>('lobby/createScenario', async ({ apiBaseUrl, ...payload }) => {
+  const created = await lobbyApiRequest<CreateGameResponse>(
+    apiUrl('/api/v1/frontend/scenarios', apiBaseUrl),
+    { method: 'POST', body: payload },
+  );
+  const seats = payload.players.map((p) => ({
+    name: p.name,
+    playerExternalId: p.playerExternalId,
+  }));
+  const activeSeat = seats[payload.activePlayerIndex] ?? seats[0];
+  return {
+    created,
+    seats,
+    activePlayerExternalId: activeSeat.playerExternalId,
+  };
+});
+
 const lobbySlice = createSlice({
   name: 'lobby',
   initialState,
@@ -179,13 +210,17 @@ const lobbySlice = createSlice({
         state.playerName = action.payload.playerName;
       }
     },
-    setViewMode: (state, action: PayloadAction<'lobby' | 'table'>) => {
+    setViewMode: (state, action: PayloadAction<'lobby' | 'scenario' | 'table'>) => {
       state.viewMode = action.payload;
     },
     leaveLobby: (state) => {
       state.activeLobby = null;
       state.error = null;
       state.busy = false;
+    },
+    clearScenarioSession: (state) => {
+      state.scenarioGameId = null;
+      state.scenarioSeats = [];
     },
     clearLobbyError: (state) => {
       state.error = null;
@@ -237,9 +272,32 @@ const lobbySlice = createSlice({
       })
       .addCase(fetchPreconstructedDecks.rejected, (state) => {
         state.loadingPrecons = false;
+      })
+      .addCase(createScenario.pending, (state) => {
+        state.busy = true;
+        state.error = null;
+      })
+      .addCase(createScenario.fulfilled, (state, action) => {
+        state.busy = false;
+        state.error = null;
+        state.activeLobby = null;
+        state.scenarioGameId = action.payload.created.gameId;
+        state.scenarioSeats = action.payload.seats;
+        state.playerExternalId = action.payload.activePlayerExternalId;
+        state.viewMode = 'table';
+      })
+      .addCase(createScenario.rejected, (state, action) => {
+        state.busy = false;
+        state.error = action.error.message ?? 'Scenario creation failed';
       });
   },
 });
 
-export const { setLobbyIdentity, setViewMode, leaveLobby, clearLobbyError } = lobbySlice.actions;
+export const {
+  setLobbyIdentity,
+  setViewMode,
+  leaveLobby,
+  clearScenarioSession,
+  clearLobbyError,
+} = lobbySlice.actions;
 export default lobbySlice.reducer;

@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import net.vekn.vtes.protocol.BackendInstanceRegistration;
+import net.vekn.vtes.protocol.CreateScenarioRequest;
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
 import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.GameRoute;
@@ -238,6 +239,15 @@ public interface FrontendClusterClient {
      * @return raw HTTP status and JSON body returned by the backend
      */
     ProxyHttpResponse listPreconstructedDecks(String backendBaseUrl, GameLobby.DeckValidatorType validator);
+
+    /**
+     * Proxies a custom scenario creation request to a healthy {@code vtes-backend} instance.
+     *
+     * @param backendBaseUrl reachable HTTP base URL of the target backend, must not be null
+     * @param request        scenario creation payload, must not be null
+     * @return raw HTTP status and JSON body returned by the backend
+     */
+    ProxyHttpResponse createScenario(String backendBaseUrl, CreateScenarioRequest request);
 
     /**
      * Proxies a pre-game lobby creation request to the claimed {@code vtes-backend} instance.

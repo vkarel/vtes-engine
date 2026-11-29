@@ -26,6 +26,7 @@ import jakarta.ws.rs.core.Response;
 import org.slf4j.MDC;
 
 import net.vekn.vtes.protocol.BackendInstanceRegistration;
+import net.vekn.vtes.protocol.CreateScenarioRequest;
 import net.vekn.vtes.protocol.ErrorResponse;
 import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.GameRoute;
@@ -103,6 +104,33 @@ public class FrontendResource {
                     null);
         }
         return proxyResponse(clusterClient.listPreconstructedDecks(backends.getFirst().baseUrl(), validatorType));
+    }
+
+    /**
+     * Creates a custom playable scenario game on a healthy {@code vtes-backend} instance.
+     *
+     * @param request scenario creation payload
+     * @return backend response containing {@code CreateGameResponse} or structured error JSON
+     */
+    @POST
+    @Path("/scenarios")
+    public Response createScenario(CreateScenarioRequest request) {
+        if (request == null) {
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_SCENARIO_REQUEST",
+                    "Request body must not be null",
+                    null);
+        }
+        List<BackendInstanceRegistration> backends = clusterClient.listBackends();
+        if (backends.isEmpty()) {
+            return errorResponse(
+                    Response.Status.SERVICE_UNAVAILABLE,
+                    "NO_HEALTHY_BACKEND",
+                    "No healthy backend available to create scenario",
+                    request.gameId());
+        }
+        return proxyResponse(clusterClient.createScenario(backends.getFirst().baseUrl(), request));
     }
 
     /**

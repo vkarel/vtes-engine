@@ -4,6 +4,7 @@ import { ActionPanel } from './components/ActionPanel';
 import { ConnectionBar } from './components/ConnectionBar';
 import { LobbyPanel } from './components/LobbyPanel';
 import { PixiTableCanvas } from './components/PixiTableCanvas';
+import { ScenarioBuilderPanel } from './components/ScenarioBuilderPanel';
 import { useAppDispatch, useAppSelector } from './store';
 import { loadKrcgCards } from './store/cardsSlice';
 
@@ -22,6 +23,8 @@ export function App() {
       <ConnectionBar />
       {viewMode === 'lobby' ? (
         <LobbyPanel />
+      ) : viewMode === 'scenario' ? (
+        <ScenarioBuilderPanel />
       ) : (
         <main className="workspace">
           <PixiTableCanvas />

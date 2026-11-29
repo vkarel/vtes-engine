@@ -33,6 +33,7 @@ import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 import net.vekn.vtes.protocol.BackendInstanceRegistration;
+import net.vekn.vtes.protocol.CreateScenarioRequest;
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
 import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.GameRoute;
@@ -210,6 +211,11 @@ class FrontendEndpointTest {
                     "[{\"id\":\"2P:BH\",\"setCode\":\"2P\",\"setName\":\"Two Players\","
                             + "\"name\":\"Banu Haqim\",\"vdbUrl\":\"https://vdb.im/decks/2P:BH\","
                             + "\"cryptCount\":12,\"libraryCount\":42}]");
+        }
+
+        @Override
+        public ProxyHttpResponse createScenario(String backendBaseUrl, CreateScenarioRequest request) {
+            return recordLobbyProxy(201, backendBaseUrl + "|scenario|" + request.gameId(), request);
         }
 
         @Override

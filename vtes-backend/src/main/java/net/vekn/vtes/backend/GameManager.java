@@ -2,7 +2,9 @@ package net.vekn.vtes.backend;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -32,6 +34,7 @@ import io.vertx.core.Vertx;
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.client.ClientSerializationMode;
@@ -50,6 +53,7 @@ import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.CreateGameRequest;
 import net.vekn.vtes.protocol.CreateGameResponse;
+import net.vekn.vtes.protocol.CreateScenarioRequest;
 import net.vekn.vtes.protocol.GameRoute;
 import net.vekn.vtes.protocol.InboundMessageEnvelope;
 import net.vekn.vtes.protocol.LeaseRenewalRequest;
@@ -384,6 +388,47 @@ public class GameManager {
                     route.backendInstanceId(),
                     route.backendBaseUrl(),
                     preparedSeats.size(),
+                    game);
+        } finally {
+            lock.unlock();
+            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
+        }
+    }
+
+    /**
+     * Creates and persists a custom scenario game with explicit phase, active player, player
+     * attributes (defaulting to 4 transfers each), and card/minion placements.
+     *
+     * @param request scenario creation request, must not be null
+     * @return created game metadata including owning backend and lease epoch
+     */
+    public CreateGameResponse createScenario(CreateScenarioRequest request) {
+        Objects.requireNonNull(request, "request is null");
+        Environment env = environment();
+        Phase phase = Phase.valueOf(request.phase());
+        for (CreateScenarioRequest.ScenarioPlayer player : request.players()) {
+            for (CreateScenarioRequest.ScenarioCard card : player.cards()) {
+                Region.valueOf(card.region());
+                env.cards().byId(card.cardId());
+            }
+        }
+
+        UUID gameId = request.gameId() != null ? request.gameId() : UUID.randomUUID();
+        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
+        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
+        ReentrantLock lock = lockFor(gameId);
+        lock.lock();
+        try {
+            GameRoute route = clusterClient.claimGame(gameId, instanceId, leaseTtlMs)
+                    .orElseThrow(() -> new IllegalStateException("Failed to claim registry lease for game " + gameId));
+
+            Game game = buildScenarioGame(gameId, env, phase, request);
+            return persistAndCacheGame(
+                    gameId,
+                    route.leaseEpoch(),
+                    route.backendInstanceId(),
+                    route.backendBaseUrl(),
+                    request.players().size(),
                     game);
         } finally {
             lock.unlock();
@@ -840,6 +885,113 @@ public class GameManager {
         }
         game.clearDirty();
         return game;
+    }
+
+    private static Game buildScenarioGame(
+            UUID gameId,
+            Environment env,
+            Phase phase,
+            CreateScenarioRequest request) {
+        Game.Builder builder = new Game.Builder()
+                .environment(env)
+                .id(gameId);
+
+        List<CreateScenarioRequest.ScenarioPlayer> players = request.players();
+        List<UUID> seatEntityIds = new ArrayList<>(players.size());
+        for (int i = 0; i < players.size(); i++) {
+            seatEntityIds.add(UUID.randomUUID());
+        }
+
+        Entity.Builder gameEntity = Entity.builder()
+                .id(gameId)
+                .type(EntityType.GAME)
+                .attribute(Attributes.OWNER, gameId)
+                .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.GAME_MODE, GameMode.NORMAL)
+                .attribute(Attributes.ROUND, request.round())
+                .attribute(Attributes.PHASE, phase)
+                .attribute(Attributes.GAME_WINDOW, windowForPhase(phase))
+                .attribute(Attributes.ACTIVE_PLAYER, seatEntityIds.get(request.activePlayerIndex()));
+        applyScenarioAttributes(gameEntity, request.gameAttributes());
+        builder.entity(gameEntity.build());
+
+        int count = players.size();
+        for (int i = 0; i < count; i++) {
+            CreateScenarioRequest.ScenarioPlayer player = players.get(i);
+            UUID playerEntityId = seatEntityIds.get(i);
+            UUID predatorId = seatEntityIds.get((i + 1) % count);
+            UUID preyId = seatEntityIds.get((i - 1 + count) % count);
+
+            Entity.Builder playerEntity = Entity.builder()
+                    .id(playerEntityId)
+                    .type(EntityType.PLAYER)
+                    .attribute(Attributes.OWNER, gameId)
+                    .attribute(Attributes.CONTROLLER, gameId)
+                    .attribute(Attributes.PLAYER_NAME, player.name())
+                    .attribute(Attributes.PLAYER_EXTERNAL_ID, player.playerExternalId())
+                    .attribute(Attributes.POOL, Constants.STARTING_POOL)
+                    .attribute(Attributes.HAND_SIZE, Constants.HAND_SIZE)
+                    .attribute(Attributes.TRANSFERS, Constants.INFLUENCE_TRANSFERS)
+                    .attribute(Attributes.MASTER_ACTIONS, Constants.MASTER_PHASE_ACTIONS)
+                    .attribute(Attributes.VICTORY_POINTS, 0)
+                    .attribute(Attributes.OUSTED, false)
+                    .attribute(Attributes.PREDATOR, predatorId)
+                    .attribute(Attributes.PREY, preyId);
+            applyScenarioAttributes(playerEntity, player.attributes());
+            builder.entity(playerEntity.build());
+
+            Map<Region, Integer> regionCounts = new EnumMap<>(Region.class);
+            for (CreateScenarioRequest.ScenarioCard card : player.cards()) {
+                Region region = Region.valueOf(card.region());
+                int index = regionCounts.merge(region, 1, Integer::sum) - 1;
+                Card cardDef = env.cards().byId(card.cardId());
+                Entity.Builder cardEntity = Entity.builder()
+                        .type(EntityType.CARD)
+                        .attribute(Attributes.OWNER, playerEntityId)
+                        .attribute(Attributes.CONTROLLER, playerEntityId)
+                        .attribute(Attributes.CARD_ID, cardDef.id())
+                        .attribute(Attributes.REGION, region)
+                        .attribute(Attributes.INDEX, index);
+                if (region == Region.READY
+                        && cardDef.isVampire()
+                        && !card.attributes().containsKey(Attributes.BLOOD)) {
+                    String capacity = cardDef.get(Card.CAPACITY);
+                    if (capacity != null && !capacity.isBlank()) {
+                        cardEntity.attribute(Attributes.BLOOD, capacity);
+                    }
+                }
+                applyScenarioAttributes(cardEntity, card.attributes());
+                builder.entity(cardEntity.build());
+            }
+        }
+
+        Game game = builder.build();
+        game.reconcile();
+        game.clearDirty();
+        return game;
+    }
+
+    private static void applyScenarioAttributes(Entity.Builder builder, Map<String, String> attributes) {
+        if (attributes == null || attributes.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<String, String> entry : attributes.entrySet()) {
+            String key = entry.getKey();
+            String value = entry.getValue();
+            if (key != null && !key.isBlank() && value != null) {
+                builder.attribute(key.trim(), value);
+            }
+        }
+    }
+
+    private static GameWindow windowForPhase(Phase phase) {
+        return switch (phase) {
+            case UNLOCK -> GameWindow.UNLOCK_PHASE;
+            case MASTER -> GameWindow.MASTER_PHASE;
+            case MINION -> GameWindow.MINION_PHASE_ACTION;
+            case INFLUENCE -> GameWindow.INFLUENCE_PHASE;
+            case DISCARD -> GameWindow.DISCARD_PHASE;
+        };
     }
 
     private static void addDeckCards(

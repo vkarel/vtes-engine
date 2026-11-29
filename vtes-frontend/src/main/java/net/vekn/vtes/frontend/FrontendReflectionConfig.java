@@ -3,6 +3,7 @@ package net.vekn.vtes.frontend;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.ClaimGameRequest;
+import net.vekn.vtes.protocol.CreateScenarioRequest;
 import net.vekn.vtes.protocol.ErrorResponse;
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
 import net.vekn.vtes.protocol.GameLobby;
@@ -25,6 +26,9 @@ import net.vekn.vtes.protocol.SubscribeGameRequest;
         PlayerRoute.class,
         PlayerRegistrationResponse.class,
         ClaimGameRequest.class,
+        CreateScenarioRequest.class,
+        CreateScenarioRequest.ScenarioPlayer.class,
+        CreateScenarioRequest.ScenarioCard.class,
         GameRoute.class,
         InboundMessageEnvelope.class,
         OutboundMessageEnvelope.class,

@@ -23,6 +23,7 @@ import net.vekn.vtes.messages.GameStateMessage;
 import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.CreateGameRequest;
 import net.vekn.vtes.protocol.CreateGameResponse;
+import net.vekn.vtes.protocol.CreateScenarioRequest;
 import net.vekn.vtes.protocol.GameRoute;
 import net.vekn.vtes.protocol.LeaseRenewalRequest;
 import net.vekn.vtes.protocol.InboundMessageEnvelope;
@@ -264,6 +265,101 @@ class GameManagerTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid InboundGameMessage payload")
                 .hasMessageContaining("bogusField");
+    }
+
+    @Test
+    void shouldCreateScenarioWithCustomPhaseActivePlayerTransfersAndCardAttributes() throws Exception {
+        StubClusterClient cluster = new StubClusterClient();
+        InMemoryGameStore store = new InMemoryGameStore();
+        GameManager manager = new GameManager(
+                store,
+                cluster,
+                "backend-1",
+                "http://backend-1:8082",
+                30_000L,
+                Clock.fixed(Instant.ofEpochMilli(1_700_000_000_000L), ZoneOffset.UTC));
+
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+        cluster.registerPlayerRoute(aliceExt, "fe-1", "http://fe-1:8080", 1L);
+        cluster.registerPlayerRoute(bobExt, "fe-1", "http://fe-1:8080", 2L);
+
+        CreateScenarioRequest request = new CreateScenarioRequest(
+                null,
+                "MINION",
+                1,
+                3,
+                Map.of(),
+                List.of(
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                aliceExt,
+                                "Alice",
+                                Map.of("pool", "22"),
+                                List.of(
+                                        new CreateScenarioRequest.ScenarioCard(
+                                                "200016",
+                                                "READY",
+                                                Map.of("blood", "3", "locked", "true")),
+                                        new CreateScenarioRequest.ScenarioCard(
+                                                "100845",
+                                                "HAND",
+                                                Map.of()))),
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                bobExt,
+                                "Bob",
+                                Map.of(),
+                                List.of(
+                                        new CreateScenarioRequest.ScenarioCard(
+                                                "200001",
+                                                "READY",
+                                                Map.of())))));
+
+        CreateGameResponse created = manager.createScenario(request);
+        UUID gameId = created.gameId();
+        assertThat(created.leaseEpoch()).isEqualTo(1L);
+
+        manager.subscribe(new SubscribeGameRequest(bobExt, gameId, 1L, false));
+        GameStateMessage snapshot = assertStateMessage(cluster.delivered.getFirst().payloadJson());
+        assertThat(snapshot.state().game().attributes().get("phase")).isEqualTo("MINION");
+        assertThat(snapshot.state().game().attributes().get("ROUND")).isEqualTo("3");
+
+        var alicePlayer = snapshot.state().players().stream()
+                .filter(p -> "Alice".equals(p.attributes().get("name")))
+                .findFirst()
+                .orElseThrow();
+        var bobPlayer = snapshot.state().players().stream()
+                .filter(p -> "Bob".equals(p.attributes().get("name")))
+                .findFirst()
+                .orElseThrow();
+        assertThat(snapshot.state().game().activePlayerId()).isEqualTo(bobPlayer.id());
+        assertThat(alicePlayer.attributes().get("pool")).isEqualTo("22");
+        assertThat(alicePlayer.attributes().get("transfers")).isEqualTo("4");
+        assertThat(bobPlayer.attributes().get("pool")).isEqualTo("30");
+        assertThat(bobPlayer.attributes().get("transfers")).isEqualTo("4");
+
+        var aliceVamp = snapshot.state().entities().stream()
+                .filter(e -> "200016".equals(e.cardId()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(aliceVamp.evaluatedAttributes().get("blood").value()).isEqualTo("3");
+        assertThat(aliceVamp.evaluatedAttributes().get("locked").value()).isEqualTo("true");
+
+        var bobVamp = snapshot.state().entities().stream()
+                .filter(e -> "200001".equals(e.cardId()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(bobVamp.evaluatedAttributes().get("blood").value()).isEqualTo("4");
+
+        // Normal gameplay works immediately: Bob (active player) ends MINION phase -> enters INFLUENCE
+        cluster.delivered.clear();
+        String endPhaseJson = MAPPER.writeValueAsString(ChooseGameAction.builder()
+                .gameId(gameId)
+                .playerId(bobPlayer.id())
+                .actionId(StandardGameActions.END_PHASE)
+                .build());
+        manager.handleInboundMessage(new InboundMessageEnvelope(bobExt, gameId, 1L, endPhaseJson));
+        GameStateMessage delta = assertStateMessage(cluster.delivered.getFirst().payloadJson());
+        assertThat(delta.state().game().attributes().get("phase")).isEqualTo("INFLUENCE");
     }
 
     private static GameStateMessage assertStateMessage(String json) {

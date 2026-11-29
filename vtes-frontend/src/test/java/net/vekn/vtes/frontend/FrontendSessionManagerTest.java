@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import net.vekn.vtes.protocol.BackendInstanceRegistration;
+import net.vekn.vtes.protocol.CreateScenarioRequest;
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
 import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.GameRoute;
@@ -152,6 +153,11 @@ class FrontendSessionManagerTest {
                 String backendBaseUrl,
                 GameLobby.DeckValidatorType validator) {
             return new ProxyHttpResponse(200, "[]");
+        }
+
+        @Override
+        public ProxyHttpResponse createScenario(String backendBaseUrl, CreateScenarioRequest request) {
+            return new ProxyHttpResponse(201, "{}");
         }
 
         @Override

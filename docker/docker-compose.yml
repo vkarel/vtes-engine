@@ -1,11 +1,11 @@
-# Full local multi-instance VTES microservices testing stack.
+# Full local VTES microservices testing stack.
 #
 # Topology:
-#   - 1x vtes-registry   (host port 8081 -> container 8080): player/game directory, least-loaded placement, epoch fencing
-#   - 2x vtes-backend    (host ports 8082, 8083 -> container 8080): exercises placement, split-brain fencing & lazy reconstitution
-#   - 2x vtes-frontend   (host ports 8080, 8084 -> container 8080): exercises cross-frontend routing & duplicate-socket superseding
+#   - 1x vtes-registry   (host port 8081 -> container 8080): player/game directory, lease management
+#   - 1x vtes-backend-1  (host port 8082 -> container 8080): game engine, lobby & snapshot store
+#   - 1x vtes-frontend-1 (host port 8080 -> container 8080): WebSocket gateway & HTTP API proxy
 #   - 1x vtes-web-client (host port 5173 -> container 80): React/Redux/PixiJS web UI + nginx /ws proxy to vtes-frontend-1
-#   - vtes-game-store    named volume shared across backend instances for snapshot reconstitution tests
+#   - vtes-game-store    named volume for persisted game snapshots
 #
 # Build & startup modes (run from repository root):
 #   - Native mode (default, uses pre-built target/*-runner):
@@ -19,7 +19,7 @@
 #       mvn package -DskipTests
 #       VTES_DOCKERFILE=src/main/docker/Dockerfile.jvm docker compose -f docker/docker-compose.yml up --build
 #   - Observability stack (Grafana on http://localhost:3000, Prometheus UI on http://localhost:9090/targets;
-#     docker/prometheus.yaml scrapes /q/metrics across all 5 service nodes):
+#     docker/prometheus.yaml scrapes /q/metrics across all 3 service nodes):
 #       VTES_OTEL_TRACES_EXPORTER=otlp docker compose -f docker/docker-compose.yml --profile observability up --build
 #
 # Module implementation readiness:
@@ -79,8 +79,6 @@ x-frontend-common: &frontend-common
       condition: service_healthy
     vtes-backend-1:
       condition: service_healthy
-    vtes-backend-2:
-      condition: service_healthy
   healthcheck:
     test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/v1/frontend/health"]
     interval: 5s
@@ -130,17 +128,6 @@ services:
       VTES_BACKEND_INSTANCE_ID: backend-1
       VTES_BACKEND_PUBLIC_URL: http://vtes-backend-1:8080
 
-  vtes-backend-2:
-    <<: *backend-common
-    container_name: vtes-backend-2
-    ports:
-      - "8083:8080"
-    environment:
-      <<: *backend-env
-      QUARKUS_OTEL_RESOURCE_ATTRIBUTES: service.instance.id=backend-2
-      VTES_BACKEND_INSTANCE_ID: backend-2
-      VTES_BACKEND_PUBLIC_URL: http://vtes-backend-2:8080
-
   vtes-frontend-1:
     <<: *frontend-common
     container_name: vtes-frontend-1
@@ -151,17 +138,6 @@ services:
       QUARKUS_OTEL_RESOURCE_ATTRIBUTES: service.instance.id=frontend-1
       VTES_FRONTEND_INSTANCE_ID: frontend-1
       VTES_FRONTEND_PUBLIC_URL: http://vtes-frontend-1:8080
-
-  vtes-frontend-2:
-    <<: *frontend-common
-    container_name: vtes-frontend-2
-    ports:
-      - "8084:8080"
-    environment:
-      <<: *frontend-env
-      QUARKUS_OTEL_RESOURCE_ATTRIBUTES: service.instance.id=frontend-2
-      VTES_FRONTEND_INSTANCE_ID: frontend-2
-      VTES_FRONTEND_PUBLIC_URL: http://vtes-frontend-2:8080
 
   vtes-web-client:
     build:
@@ -175,8 +151,6 @@ services:
       - "5173:80"
     depends_on:
       vtes-frontend-1:
-        condition: service_healthy
-      vtes-frontend-2:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:80/healthz"]

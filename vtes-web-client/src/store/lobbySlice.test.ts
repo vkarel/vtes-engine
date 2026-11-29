@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppStore } from './index';
 import {
   createLobby,
+  createScenario,
   fetchOpenLobbies,
   fetchPreconstructedDecks,
   joinLobby,
@@ -264,5 +265,56 @@ describe('lobbySlice & ws URL resolution', () => {
 
     vi.stubGlobal('location', { protocol: 'https:', host: 'play.example.org' });
     expect(resolveWsBaseUrl('/ws')).toBe('wss://play.example.org/ws');
+  });
+
+  it('creates a scenario, stores seats, and switches control to active player', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      jsonResponse(
+        {
+          gameId: 'scenario-game-1',
+          backendInstanceId: 'backend-1',
+          backendBaseUrl: 'http://localhost:8082',
+          leaseEpoch: 1,
+        },
+        201,
+      ),
+    );
+
+    const store = createAppStore();
+    await store.dispatch(
+      createScenario({
+        apiBaseUrl: 'http://localhost:8080',
+        phase: 'MINION',
+        activePlayerIndex: 1,
+        round: 2,
+        players: [
+          {
+            playerExternalId: 'ext-alice',
+            name: 'Alice',
+            attributes: { pool: '30', transfers: '4' },
+            cards: [],
+          },
+          {
+            playerExternalId: 'ext-bob',
+            name: 'Bob',
+            attributes: { pool: '25', transfers: '4' },
+            cards: [{ cardId: '200016', region: 'READY', attributes: { blood: '3' } }],
+          },
+        ],
+      }),
+    );
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://localhost:8080/api/v1/frontend/scenarios',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    const lobbyState = store.getState().lobby;
+    expect(lobbyState.scenarioGameId).toBe('scenario-game-1');
+    expect(lobbyState.scenarioSeats).toEqual([
+      { name: 'Alice', playerExternalId: 'ext-alice' },
+      { name: 'Bob', playerExternalId: 'ext-bob' },
+    ]);
+    expect(lobbyState.playerExternalId).toBe('ext-bob');
+    expect(lobbyState.viewMode).toBe('table');
   });
 });

@@ -500,3 +500,37 @@ export interface ApiErrorResponse {
   message: string;
   gameId?: string | null;
 }
+
+export interface ScenarioCardPayload {
+  cardId: string;
+  region: string;
+  attributes?: Record<string, string>;
+}
+
+export interface ScenarioPlayerPayload {
+  playerExternalId: string;
+  name: string;
+  attributes?: Record<string, string>;
+  cards: ScenarioCardPayload[];
+}
+
+export interface CreateScenarioPayload {
+  gameId?: string;
+  phase: string;
+  activePlayerIndex: number;
+  round: number;
+  gameAttributes?: Record<string, string>;
+  players: ScenarioPlayerPayload[];
+}
+
+export interface CreateGameResponse {
+  gameId: string;
+  backendInstanceId: string;
+  backendBaseUrl: string;
+  leaseEpoch: number;
+}
+
+export interface ScenarioSeatIdentity {
+  name: string;
+  playerExternalId: string;
+}

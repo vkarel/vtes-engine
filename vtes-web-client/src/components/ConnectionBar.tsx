@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 
 import { useAppDispatch, useAppSelector } from '../store';
 import { loadKrcgCards, selectCardsError } from '../store/cardsSlice';
-import { setViewMode } from '../store/lobbySlice';
+import { setLobbyIdentity, setViewMode } from '../store/lobbySlice';
 import { connectWs, disconnectWs, subscribeGame } from '../store/wsMiddleware';
 import { readPlayerName } from './tableLayout';
 
@@ -21,6 +21,8 @@ export function ConnectionBar() {
   const viewMode = useAppSelector((state) => state.lobby.viewMode);
   const activeLobby = useAppSelector((state) => state.lobby.activeLobby);
   const lobbyPlayerId = useAppSelector((state) => state.lobby.playerExternalId);
+  const scenarioGameId = useAppSelector((state) => state.lobby.scenarioGameId);
+  const scenarioSeats = useAppSelector((state) => state.lobby.scenarioSeats);
 
   const [wsUrl, setWsUrl] = useState(DEFAULT_WS_URL);
   const [playerExternalId, setPlayerExternalId] = useState('');
@@ -28,7 +30,7 @@ export function ConnectionBar() {
   const [asSpectator, setAsSpectator] = useState(false);
 
   const effectivePlayerId = playerExternalId.trim() || lobbyPlayerId.trim();
-  const effectiveGameId = gameId.trim() || activeLobby?.gameId || '';
+  const effectiveGameId = gameId.trim() || activeLobby?.gameId || scenarioGameId || '';
 
   const handleConnect = (event: FormEvent) => {
     event.preventDefault();
@@ -72,6 +74,13 @@ export function ConnectionBar() {
         </button>
         <button
           type="button"
+          className={viewMode === 'scenario' ? '' : 'secondary-btn'}
+          onClick={() => dispatch(setViewMode('scenario'))}
+        >
+          Scenario
+        </button>
+        <button
+          type="button"
           className={viewMode === 'table' ? '' : 'secondary-btn'}
           onClick={() => dispatch(setViewMode('table'))}
         >
@@ -104,7 +113,7 @@ export function ConnectionBar() {
         </button>
         <input
           type="text"
-          value={gameId || activeLobby?.gameId || ''}
+          value={gameId || activeLobby?.gameId || scenarioGameId || ''}
           onChange={(e) => setGameId(e.target.value)}
           placeholder="Game UUID"
           aria-label="Game UUID"
@@ -165,6 +174,39 @@ export function ConnectionBar() {
           </span>
         )}
       </div>
+
+      {scenarioGameId && scenarioSeats.length > 0 && (
+        <div className="scenario-switcher">
+          <span className="meta">Control Player:</span>
+          {scenarioSeats.map((seat) => {
+            const isControlled = effectivePlayerId === seat.playerExternalId;
+            return (
+              <button
+                key={seat.playerExternalId}
+                type="button"
+                className={isControlled ? '' : 'secondary-btn'}
+                onClick={() => {
+                  setPlayerExternalId('');
+                  setGameId('');
+                  dispatch(setLobbyIdentity({ playerExternalId: seat.playerExternalId }));
+                  dispatch(setViewMode('table'));
+                  dispatch(
+                    connectWs({
+                      wsUrl: wsUrl.trim() || DEFAULT_WS_URL,
+                      playerExternalId: seat.playerExternalId,
+                      gameId: scenarioGameId,
+                      asSpectator: false,
+                    }),
+                  );
+                }}
+              >
+                {seat.name}
+                {isControlled ? ' ✓' : ''}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </header>
   );
 }

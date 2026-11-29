@@ -55,6 +55,7 @@ import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.ClaimGameRequest;
 import net.vekn.vtes.protocol.CreateGameRequest;
 import net.vekn.vtes.protocol.CreateGameResponse;
+import net.vekn.vtes.protocol.CreateScenarioRequest;
 import net.vekn.vtes.protocol.ErrorResponse;
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
 import net.vekn.vtes.protocol.GameLobby;
@@ -86,6 +87,9 @@ import net.vekn.vtes.protocol.SubscribeGameRequest;
         CreateGameRequest.class,
         CreateGameRequest.PlayerSeat.class,
         CreateGameResponse.class,
+        CreateScenarioRequest.class,
+        CreateScenarioRequest.ScenarioPlayer.class,
+        CreateScenarioRequest.ScenarioCard.class,
         GameLobby.LobbyStatus.class,
         GameLobby.GameMode.class,
         GameLobby.DeckValidatorType.class,

@@ -2,6 +2,7 @@ package net.vekn.vtes.backend;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -22,6 +23,7 @@ import org.slf4j.MDC;
 import net.vekn.vtes.exceptions.EngineException;
 import net.vekn.vtes.protocol.CreateGameRequest;
 import net.vekn.vtes.protocol.CreateGameResponse;
+import net.vekn.vtes.protocol.CreateScenarioRequest;
 import net.vekn.vtes.protocol.ErrorResponse;
 import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.InboundMessageEnvelope;
@@ -92,6 +94,37 @@ public class BackendResource {
             }
         }
         return Response.ok(lobbyManager.listPreconstructedDecks(validatorType)).build();
+    }
+
+    /**
+     * Creates a custom playable scenario game with explicit phase, active player, player
+     * attributes, and card/minion placements.
+     *
+     * @param request scenario creation payload
+     * @return {@code 201 Created} with {@link CreateGameResponse}, or structured error response
+     */
+    @POST
+    @Path("/scenarios")
+    public Response createScenario(CreateScenarioRequest request) {
+        if (request == null) {
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_SCENARIO_REQUEST",
+                    "Request body must not be null",
+                    null);
+        }
+        if (request.gameId() != null) {
+            MDC.put(TraceHeaders.MDC_GAME_ID, request.gameId().toString());
+        }
+        try {
+            CreateGameResponse created = gameManager.createScenario(request);
+            MDC.put(TraceHeaders.MDC_GAME_ID, created.gameId().toString());
+            return Response.status(Response.Status.CREATED).entity(created).build();
+        } catch (IllegalArgumentException | NoSuchElementException | EngineException e) {
+            return errorResponse(Response.Status.BAD_REQUEST, "INVALID_SCENARIO_REQUEST", e, request.gameId());
+        } catch (IllegalStateException e) {
+            return errorResponse(Response.Status.SERVICE_UNAVAILABLE, "NO_HEALTHY_BACKEND", e, request.gameId());
+        }
     }
 
     /**

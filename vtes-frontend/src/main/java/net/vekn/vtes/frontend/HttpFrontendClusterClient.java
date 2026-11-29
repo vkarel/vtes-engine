@@ -26,6 +26,7 @@ import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.context.Context;
 import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.ClaimGameRequest;
+import net.vekn.vtes.protocol.CreateScenarioRequest;
 import net.vekn.vtes.protocol.ErrorResponse;
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
 import net.vekn.vtes.protocol.GameLobby;
@@ -270,6 +271,14 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
         String url = trimTrailingSlash(backendBaseUrl)
                 + "/api/v1/backend/precons?validator=" + encode(validator.name());
         return proxyToBackend("GET", url, null, null);
+    }
+
+    @Override
+    public ProxyHttpResponse createScenario(String backendBaseUrl, CreateScenarioRequest request) {
+        Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
+        Objects.requireNonNull(request, "request is null");
+        String url = trimTrailingSlash(backendBaseUrl) + "/api/v1/backend/scenarios";
+        return proxyToBackend("POST", url, request, request.gameId());
     }
 
     @Override
