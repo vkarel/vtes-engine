@@ -14,6 +14,12 @@ import type {
 } from '../types/protocol';
 import { ActionLogTree } from './ActionLogTree';
 import { ArgumentPromptForm } from './ArgumentPromptForm';
+import {
+  buildChooseStrikeCommand,
+  computePreventionAmount,
+  formatStrikeOptionLabel,
+  getCombatantStrength,
+} from './combatPromptUtils';
 import { isEntityLocked, readEntityAttr } from './tableLayout';
 
 const STANDARD_ACTION_LABELS: Record<string, string> = {
@@ -235,6 +241,7 @@ export function ActionPanel() {
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
   const currentAction = useAppSelector((state) => state.game.action);
   const currentGameAction = useAppSelector((state) => state.game.gameAction);
+  const combat = useAppSelector((state) => state.game.combat);
   const actionLog = useAppSelector((state) => state.game.actionLog);
   const prompts = useAppSelector((state) => state.game.prompts);
   const lastError = useAppSelector((state) => state.game.lastError);
@@ -524,25 +531,163 @@ export function ActionPanel() {
           </div>
         )}
 
-        {prompts?.combatPrompt?.canPassImpulse && gameId && viewerPlayerId && (
-          <div className="prompt-card">
-            <div className="prompt-title">Combat ({prompts.combatPrompt.step})</div>
-            <button
-              type="button"
-              onClick={() =>
-                dispatch(
-                  sendGameMessage({
-                    type: 'PASS_COMBAT_IMPULSE',
-                    gameId,
-                    playerId: viewerPlayerId,
-                  }),
-                )
-              }
-            >
-              Pass Combat Impulse
-            </button>
-          </div>
-        )}
+        {prompts?.combatPrompt && gameId && viewerPlayerId && (() => {
+          const combatPrompt = prompts.combatPrompt;
+          const combatantName = resolveEntityName(combatPrompt.minionId, entitiesById, cardsById);
+          const combatantStrength = getCombatantStrength(combat, combatPrompt.minionId);
+          return (
+            <div className="prompt-card">
+              <div className="prompt-title">
+                Combat{combat ? ` — Round ${combat.round}` : ''} ({combatPrompt.step})
+                {combat && <span className="entity-stat-pill"> {combat.range}</span>}
+              </div>
+              {combatantName && (
+                <div className="muted">
+                  {combatantName}
+                  {combatantStrength !== null ? ` (Strength ${combatantStrength})` : ''}
+                </div>
+              )}
+
+              {combatPrompt.maneuverOptions.length > 0 && (
+                <div className="button-list">
+                  {combatPrompt.maneuverOptions.map((option, idx) => {
+                    const sourceName =
+                      resolveEntityName(option.sourceId, entitiesById, cardsById) ?? 'Maneuver';
+                    return (
+                      <button
+                        key={`${option.sourceId}-${option.grantId}-${option.targetRange}-${idx}`}
+                        type="button"
+                        onClick={() =>
+                          dispatch(
+                            sendGameMessage({
+                              type: 'DECLARE_MANEUVER',
+                              gameId,
+                              playerId: viewerPlayerId,
+                              sourceId: option.sourceId,
+                              grantId: option.grantId,
+                              targetRange: option.targetRange,
+                            }),
+                          )
+                        }
+                      >
+                        {sourceName} → {option.targetRange}
+                        {option.mandatory ? ' (Mandatory)' : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {combatPrompt.strikeOptions.length > 0 && (
+                <div className="button-list">
+                  {combatPrompt.strikeOptions.map((option, idx) => (
+                    <button
+                      key={`${option.kind}-${option.weaponCardId ?? ''}-${option.sourceCardId ?? ''}-${option.strikeDefinitionId ?? ''}-${idx}`}
+                      type="button"
+                      onClick={() =>
+                        dispatch(
+                          sendGameMessage(
+                            buildChooseStrikeCommand(gameId, viewerPlayerId, option),
+                          ),
+                        )
+                      }
+                    >
+                      {formatStrikeOptionLabel(option, combatantStrength, (id) =>
+                        resolveEntityName(id, entitiesById, cardsById),
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {combatPrompt.preventionOptions.length > 0 && (
+                <div className="button-list">
+                  {combatPrompt.preventionOptions.flatMap((option, idx) => {
+                    const sourceName =
+                      resolveEntityName(option.sourceId, entitiesById, cardsById) ?? 'Prevent';
+                    return option.targetPacketIds.map((packetId) => {
+                      const amount = computePreventionAmount(option, packetId, combat);
+                      return (
+                        <button
+                          key={`${option.sourceId}-${option.grantId}-${packetId}-${idx}`}
+                          type="button"
+                          onClick={() =>
+                            dispatch(
+                              sendGameMessage({
+                                type: 'PREVENT_DAMAGE',
+                                gameId,
+                                playerId: viewerPlayerId,
+                                sourceId: option.sourceId,
+                                grantId: option.grantId,
+                                packetId,
+                                amount,
+                              }),
+                            )
+                          }
+                        >
+                          {sourceName}: Prevent {amount} (Packet #{packetId})
+                        </button>
+                      );
+                    });
+                  })}
+                </div>
+              )}
+
+              {combatPrompt.pressOptions.length > 0 && (
+                <div className="button-list">
+                  {combatPrompt.pressOptions.flatMap((option, idx) => {
+                    const sourceName =
+                      resolveEntityName(option.sourceId, entitiesById, cardsById) ?? 'Press';
+                    const directions: Array<'CONTINUE' | 'END'> =
+                      option.direction === 'EITHER'
+                        ? ['CONTINUE', 'END']
+                        : [option.direction === 'END' ? 'END' : 'CONTINUE'];
+                    return directions.map((direction) => (
+                      <button
+                        key={`${option.sourceId}-${option.grantId}-${direction}-${idx}`}
+                        type="button"
+                        onClick={() =>
+                          dispatch(
+                            sendGameMessage({
+                              type: 'DECLARE_PRESS',
+                              gameId,
+                              playerId: viewerPlayerId,
+                              sourceId: option.sourceId,
+                              grantId: option.grantId,
+                              direction,
+                            }),
+                          )
+                        }
+                      >
+                        {sourceName}: Press to {direction === 'CONTINUE' ? 'Continue' : 'End'}
+                        {option.mandatory ? ' (Mandatory)' : ''}
+                      </button>
+                    ));
+                  })}
+                </div>
+              )}
+
+              {combatPrompt.canPassImpulse && (
+                <div className="button-list">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      dispatch(
+                        sendGameMessage({
+                          type: 'PASS_COMBAT_IMPULSE',
+                          gameId,
+                          playerId: viewerPlayerId,
+                        }),
+                      )
+                    }
+                  >
+                    Pass Combat Impulse
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </section>
 
       {currentAction && (

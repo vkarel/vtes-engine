@@ -3,6 +3,7 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type {
   ClientAction,
   ClientActionLogEntry,
+  ClientCombat,
   ClientEntity,
   ClientGame,
   ClientGameAction,
@@ -31,7 +32,7 @@ export interface GameUiState {
   gameAction: ClientGameAction | null;
   action: ClientAction | null;
   referendum: Record<string, unknown> | null;
-  combat: Record<string, unknown> | null;
+  combat: ClientCombat | null;
   prompts: ClientPrompts | null;
   actionLog: ClientActionLogEntry[];
   selectedEntityId: string | null;

@@ -162,6 +162,93 @@ export interface ClientReferendumPrompt {
   availableBallotMinionIds: string[];
 }
 
+export interface ClientStrikeOption {
+  kind: string;
+  strikeDefinitionId?: string | null;
+  weaponCardId?: string | null;
+  sourceCardId?: string | null;
+  firstStrike: boolean;
+  allowedRanges: string[];
+}
+
+export interface ClientManeuverOption {
+  sourceId: string;
+  grantId: string;
+  targetRange: 'CLOSE' | 'LONG' | string;
+  mandatory: boolean;
+  usage: string;
+}
+
+export interface ClientPreventionOption {
+  sourceId: string;
+  grantId: string;
+  maxAmount: number;
+  targetPacketIds: number[];
+  allowedTypes: string[];
+  allowedSources: string[];
+  usage: string;
+}
+
+export interface ClientPressOption {
+  sourceId: string;
+  grantId: string;
+  direction: 'CONTINUE' | 'END' | 'EITHER' | string;
+  mandatory: boolean;
+  usage: string;
+}
+
+export interface ClientDeclaredStrike {
+  kind: string;
+  weaponCardId?: string | null;
+  sourceCardId?: string | null;
+  strikeDefinitionId?: string | null;
+  firstStrike: boolean;
+  continueActionAfterCombat: boolean;
+}
+
+export interface ClientDamagePacket {
+  packetId: number;
+  targetMinionId: string;
+  sourceKind: string;
+  sourceEntityId: string;
+  sourceCardId?: string | null;
+  damageType: string;
+  initialAmount: number;
+  preventedAmount: number;
+  remaining: number;
+}
+
+export interface ClientCombat {
+  id: string;
+  parentActionId?: string | null;
+  actingMinionId: string;
+  defendingMinionId: string;
+  actingPlayerId: string;
+  defendingPlayerId: string;
+  round: number;
+  step: string;
+  range: string;
+  strikePass: number;
+  impulsePlayerId?: string | null;
+  consecutivePasses: number;
+  pressContinues: boolean;
+  combatEndedByStrike: boolean;
+  continueActionAfterCombat: boolean;
+  actingStrength: number;
+  defendingStrength: number;
+  actingAdditionalStrikes: number;
+  defendingAdditionalStrikes: number;
+  actingDodged: boolean;
+  defendingDodged: boolean;
+  lastManeuverMinionId?: string | null;
+  lastPressMinionId?: string | null;
+  actingDeclaredStrike?: ClientDeclaredStrike | null;
+  defendingDeclaredStrike?: ClientDeclaredStrike | null;
+  pendingDamagePackets?: ClientDamagePacket[];
+  pendingRegionChanges?: Array<Record<string, unknown>>;
+  effects?: Array<Record<string, unknown>>;
+}
+
 export interface ClientCombatPrompt {
   combatId: string;
   step: string;
@@ -169,10 +256,10 @@ export interface ClientCombatPrompt {
   canPassImpulse: boolean;
   mandatoryManeuverRequired: boolean;
   mandatoryPressRequired: boolean;
-  maneuverOptions: Array<Record<string, unknown>>;
-  strikeOptions: Array<Record<string, unknown>>;
-  preventionOptions: Array<Record<string, unknown>>;
-  pressOptions: Array<Record<string, unknown>>;
+  maneuverOptions: ClientManeuverOption[];
+  strikeOptions: ClientStrikeOption[];
+  preventionOptions: ClientPreventionOption[];
+  pressOptions: ClientPressOption[];
 }
 
 export interface ClientPrompts {
@@ -279,7 +366,7 @@ export interface ClientGameUpdate {
   gameAction?: ClientGameAction | null;
   action?: ClientAction | null;
   referendum?: Record<string, unknown> | null;
-  combat?: Record<string, unknown> | null;
+  combat?: ClientCombat | null;
   prompts?: ClientPrompts | null;
   actionLog?: ClientActionLogEntry[] | null;
 }
@@ -342,10 +429,58 @@ export interface PassImpulseCommand {
   correlationId?: string;
 }
 
+export interface ChooseStrikeCommand {
+  type: 'CHOOSE_STRIKE';
+  gameId: string;
+  playerId: string;
+  kind: string;
+  weaponCardId?: string | null;
+  sourceCardId?: string | null;
+  strikeDefinitionId?: string | null;
+  firstStrike?: boolean;
+  continueActionAfterCombat?: boolean;
+  correlationId?: string;
+}
+
+export interface DeclareManeuverCommand {
+  type: 'DECLARE_MANEUVER';
+  gameId: string;
+  playerId: string;
+  sourceId: string;
+  grantId: string;
+  targetRange: string;
+  correlationId?: string;
+}
+
+export interface PreventDamageCommand {
+  type: 'PREVENT_DAMAGE';
+  gameId: string;
+  playerId: string;
+  sourceId: string;
+  grantId: string;
+  packetId: number;
+  amount: number;
+  correlationId?: string;
+}
+
+export interface DeclarePressCommand {
+  type: 'DECLARE_PRESS';
+  gameId: string;
+  playerId: string;
+  sourceId: string;
+  grantId: string;
+  direction: 'CONTINUE' | 'END';
+  correlationId?: string;
+}
+
 export type OutboundGameplayCommand =
   | ChooseGameActionCommand
   | ProvideGameActionArgumentCommand
   | PassImpulseCommand
+  | ChooseStrikeCommand
+  | DeclareManeuverCommand
+  | PreventDamageCommand
+  | DeclarePressCommand
   | (Record<string, unknown> & {
       type: string;
       gameId: string;
