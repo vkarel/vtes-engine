@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '../store';
 import {
   clearLobbyError,
   createLobby,
+  fetchOpenLobbies,
   joinLobby,
   leaveLobby,
   refreshLobby,
@@ -13,16 +14,33 @@ import {
   startLobby,
 } from '../store/lobbySlice';
 import { connectWs } from '../store/wsMiddleware';
+import type { DeckValidatorType, GameMode } from '../types/protocol';
 
 const DEFAULT_WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8080/ws';
 
+function formatGameMode(mode: GameMode): string {
+  return mode === 'TWO_PLAYER' ? '2-Player' : 'Normal';
+}
+
+function formatDeckValidator(validator: DeckValidatorType): string {
+  switch (validator) {
+    case 'TEACHING':
+      return 'Teaching (7+ crypt, 40–90 lib)';
+    case 'TWO_PLAYER':
+      return '2-Player (8+ crypt, 40–90 lib)';
+    case 'STANDARD':
+    default:
+      return 'Standard (12+ crypt, 60–90 lib)';
+  }
+}
+
 export function LobbyPanel() {
   const dispatch = useAppDispatch();
-  const { activeLobby, playerExternalId, playerName, busy, error } = useAppSelector(
-    (state) => state.lobby,
-  );
+  const { activeLobby, openLobbies, loadingLobbies, playerExternalId, playerName, busy, error } =
+    useAppSelector((state) => state.lobby);
 
-  const [maxPlayers, setMaxPlayers] = useState(5);
+  const [gameMode, setGameMode] = useState<GameMode>('NORMAL');
+  const [deckValidator, setDeckValidator] = useState<'STANDARD' | 'TEACHING'>('STANDARD');
   const [createDeckUrl, setCreateDeckUrl] = useState('');
   const [joinGameId, setJoinGameId] = useState('');
   const [joinDeckUrl, setJoinDeckUrl] = useState('');
@@ -35,6 +53,17 @@ export function LobbyPanel() {
       dispatch(setLobbyIdentity({ playerExternalId: globalThis.crypto.randomUUID() }));
     }
   }, [dispatch, playerExternalId]);
+
+  useEffect(() => {
+    if (activeLobby) {
+      return;
+    }
+    void dispatch(fetchOpenLobbies());
+    const timer = globalThis.setInterval(() => {
+      void dispatch(fetchOpenLobbies());
+    }, 5000);
+    return () => globalThis.clearInterval(timer);
+  }, [activeLobby, dispatch]);
 
   useEffect(() => {
     if (!activeLobby || activeLobby.status !== 'OPEN') {
@@ -76,24 +105,29 @@ export function LobbyPanel() {
         hostExternalId: playerExternalId.trim(),
         hostName: playerName.trim(),
         hostDeckUrl: createDeckUrl.trim() || undefined,
-        maxPlayers,
+        gameMode,
+        deckValidator: gameMode === 'TWO_PLAYER' ? 'TWO_PLAYER' : deckValidator,
+      }),
+    );
+  };
+
+  const handleJoinLobbyById = (gameId: string) => {
+    if (!gameId.trim() || !playerExternalId.trim() || !playerName.trim()) {
+      return;
+    }
+    void dispatch(
+      joinLobby({
+        gameId: gameId.trim(),
+        playerExternalId: playerExternalId.trim(),
+        name: playerName.trim(),
+        deckUrl: joinDeckUrl.trim() || undefined,
       }),
     );
   };
 
   const handleJoinLobby = (event: FormEvent) => {
     event.preventDefault();
-    if (!joinGameId.trim() || !playerExternalId.trim() || !playerName.trim()) {
-      return;
-    }
-    void dispatch(
-      joinLobby({
-        gameId: joinGameId.trim(),
-        playerExternalId: playerExternalId.trim(),
-        name: playerName.trim(),
-        deckUrl: joinDeckUrl.trim() || undefined,
-      }),
-    );
+    handleJoinLobbyById(joinGameId);
   };
 
   const handleSelectDeck = (event: FormEvent) => {
@@ -184,18 +218,33 @@ export function LobbyPanel() {
           <form className="lobby-card" onSubmit={handleCreateLobby}>
             <h3>Create Game Lobby</h3>
             <div className="field-group">
-              <label htmlFor="create-max-players">Max Players</label>
+              <label htmlFor="create-game-mode">Game Mode</label>
               <select
-                id="create-max-players"
-                value={maxPlayers}
-                onChange={(e) => setMaxPlayers(Number(e.target.value))}
+                id="create-game-mode"
+                value={gameMode}
+                onChange={(e) => setGameMode(e.target.value as GameMode)}
               >
-                <option value={2}>2 Players</option>
-                <option value={3}>3 Players</option>
-                <option value={4}>4 Players</option>
-                <option value={5}>5 Players</option>
+                <option value="NORMAL">Normal (up to 5 players, host starts when ready)</option>
+                <option value="TWO_PLAYER">2-Player Game (2 players, 3→4 opening transfers)</option>
               </select>
             </div>
+            {gameMode === 'NORMAL' ? (
+              <div className="field-group">
+                <label htmlFor="create-deck-validator">Deck Validator</label>
+                <select
+                  id="create-deck-validator"
+                  value={deckValidator}
+                  onChange={(e) => setDeckValidator(e.target.value as 'STANDARD' | 'TEACHING')}
+                >
+                  <option value="STANDARD">Standard (12+ crypt, 60–90 library)</option>
+                  <option value="TEACHING">Teaching / New Blood (7+ crypt, 40–90 library)</option>
+                </select>
+              </div>
+            ) : (
+              <div className="muted">
+                2-Player validator: 8+ crypt, 40–90 library, 3→4 opening transfers.
+              </div>
+            )}
             <div className="field-group">
               <label htmlFor="create-deck-url">Initial VDB Deck URL (optional)</label>
               <input
@@ -211,17 +260,17 @@ export function LobbyPanel() {
             </button>
           </form>
 
-          <form className="lobby-card" onSubmit={handleJoinLobby}>
-            <h3>Join Existing Lobby</h3>
-            <div className="field-group">
-              <label htmlFor="join-game-id">Lobby / Game UUID</label>
-              <input
-                id="join-game-id"
-                type="text"
-                value={joinGameId}
-                onChange={(e) => setJoinGameId(e.target.value)}
-                placeholder="Paste Game UUID shared by host"
-              />
+          <div className="lobby-card">
+            <div className="lobby-header">
+              <h3>Waiting Games</h3>
+              <button
+                type="button"
+                className="secondary-btn"
+                disabled={loadingLobbies}
+                onClick={() => void dispatch(fetchOpenLobbies())}
+              >
+                {loadingLobbies ? 'Refreshing...' : 'Refresh'}
+              </button>
             </div>
             <div className="field-group">
               <label htmlFor="join-deck-url">Initial VDB Deck URL (optional)</label>
@@ -233,13 +282,70 @@ export function LobbyPanel() {
                 placeholder="https://vdb.im/decks/V5:Ventrue"
               />
             </div>
-            <button
-              type="submit"
-              disabled={busy || !joinGameId.trim() || !playerName.trim() || !playerExternalId.trim()}
-            >
-              {busy ? 'Joining...' : 'Join Lobby'}
-            </button>
-          </form>
+
+            {openLobbies.length === 0 ? (
+              <p className="muted">No open games waiting for players right now.</p>
+            ) : (
+              <div className="seat-list">
+                {openLobbies.map((lobby) => {
+                  const hostSeat = lobby.seats.find((s) => s.host) ?? lobby.seats[0];
+                  const isFull = lobby.seats.length >= lobby.maxPlayers;
+                  return (
+                    <div key={lobby.gameId} className="seat-row">
+                      <div>
+                        <div className="seat-title">
+                          <strong>{hostSeat?.name ?? 'Host'}&apos;s Table</strong>
+                          <span className="pill pill-connecting">
+                            {formatGameMode(lobby.gameMode)}
+                          </span>
+                          <span className="pill pill-waiting">
+                            {formatDeckValidator(lobby.deckValidator)}
+                          </span>
+                        </div>
+                        <div className="seat-meta">
+                          Players: {lobby.seats.length}/{lobby.maxPlayers} | ID:{' '}
+                          <code>{lobby.gameId}</code>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={
+                          busy || isFull || !playerName.trim() || !playerExternalId.trim()
+                        }
+                        onClick={() => handleJoinLobbyById(lobby.gameId)}
+                      >
+                        {isFull ? 'Full' : 'Join'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <form className="deck-form" onSubmit={handleJoinLobby}>
+              <div className="field-row">
+                <div className="field-group field-grow">
+                  <label htmlFor="join-game-id">Or Join by Game UUID</label>
+                  <input
+                    id="join-game-id"
+                    type="text"
+                    value={joinGameId}
+                    onChange={(e) => setJoinGameId(e.target.value)}
+                    placeholder="Paste Game UUID"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="secondary-btn"
+                  disabled={
+                    busy || !joinGameId.trim() || !playerName.trim() || !playerExternalId.trim()
+                  }
+                >
+                  Join by ID
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       ) : (
         <div className="lobby-card">
@@ -252,6 +358,10 @@ export function LobbyPanel() {
               </div>
             </div>
             <div className="prompt-row">
+              <span className="pill pill-connecting">{formatGameMode(activeLobby.gameMode)}</span>
+              <span className="pill pill-waiting">
+                {formatDeckValidator(activeLobby.deckValidator)}
+              </span>
               <span className={`pill ${activeLobby.status === 'OPEN' ? 'pill-waiting' : 'pill-ready'}`}>
                 {activeLobby.status}
               </span>

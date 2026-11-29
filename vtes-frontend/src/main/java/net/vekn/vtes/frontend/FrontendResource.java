@@ -1,5 +1,8 @@
 package net.vekn.vtes.frontend;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -21,6 +24,7 @@ import jakarta.ws.rs.core.Response;
 
 import org.slf4j.MDC;
 
+import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.ErrorResponse;
 import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.GameRoute;
@@ -66,6 +70,23 @@ public class FrontendResource {
     }
 
     /**
+     * Lists all open pre-game lobbies currently waiting for players across live backends.
+     *
+     * @return {@code 200 OK} with aggregated list of open {@link GameLobby.LobbyState} instances
+     */
+    @GET
+    @Path("/lobbies")
+    public Response listOpenLobbies() {
+        List<BackendInstanceRegistration> backends = clusterClient.listBackends();
+        List<GameLobby.LobbyState> openLobbies = new ArrayList<>();
+        for (BackendInstanceRegistration backend : backends) {
+            openLobbies.addAll(clusterClient.listOpenLobbies(backend.baseUrl()));
+        }
+        openLobbies.sort(Comparator.comparing(lobby -> lobby.gameId().toString()));
+        return Response.ok(openLobbies).build();
+    }
+
+    /**
      * Opens a new pre-game lobby by claiming a backend host via {@code vtes-registry} and
      * forwarding creation to that backend.
      *
@@ -100,7 +121,8 @@ public class FrontendResource {
                         request.hostExternalId(),
                         request.hostName(),
                         request.hostDeckUrl(),
-                        request.maxPlayers());
+                        request.gameMode(),
+                        request.deckValidator());
         return proxyResponse(clusterClient.createLobby(route.get().backendBaseUrl(), normalized));
     }
 

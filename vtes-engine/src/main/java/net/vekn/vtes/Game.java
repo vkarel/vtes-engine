@@ -1029,7 +1029,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
 
         /**
          * Validates and loads a player's crypt and library cards from a {@link Deck}
-         * into the game.
+         * into the game using the environment's default {@link net.vekn.vtes.decks.DeckValidator}.
          *
          * @param playerId the UUID of the owning player
          * @param deck     the deck containing card IDs and quantities
@@ -1039,12 +1039,32 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
          * @throws IllegalArgumentException if the deck fails validation
          */
         public Builder playerDeck(UUID playerId, Deck deck) {
-            Objects.requireNonNull(playerId, "Player ID is null");
-            Objects.requireNonNull(deck, "Deck is null");
             if (environment == null) {
                 throw new IllegalStateException("Environment is null");
             }
-            if (!environment.deckValidator().validate(deck, environment.cards())) {
+            return playerDeck(playerId, deck, environment.deckValidator());
+        }
+
+        /**
+         * Validates and loads a player's crypt and library cards from a {@link Deck}
+         * into the game using the specified {@link net.vekn.vtes.decks.DeckValidator}.
+         *
+         * @param playerId  the UUID of the owning player
+         * @param deck      the deck containing card IDs and quantities
+         * @param validator the deck validator to apply, must not be null
+         * @return this builder
+         * @throws NullPointerException     if {@code playerId}, {@code deck}, or {@code validator} is null
+         * @throws IllegalStateException    if {@code environment} has not been set
+         * @throws IllegalArgumentException if the deck fails validation
+         */
+        public Builder playerDeck(UUID playerId, Deck deck, net.vekn.vtes.decks.DeckValidator validator) {
+            Objects.requireNonNull(playerId, "Player ID is null");
+            Objects.requireNonNull(deck, "Deck is null");
+            Objects.requireNonNull(validator, "Validator is null");
+            if (environment == null) {
+                throw new IllegalStateException("Environment is null");
+            }
+            if (!validator.validate(deck, environment.cards())) {
                 throw new IllegalArgumentException("Invalid deck for player " + playerId);
             }
 

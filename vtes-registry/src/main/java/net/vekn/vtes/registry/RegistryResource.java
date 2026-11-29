@@ -1,5 +1,6 @@
 package net.vekn.vtes.registry;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -81,6 +82,17 @@ public class RegistryResource {
     @Path("/health")
     public Map<String, String> health() {
         return Map.of("status", "UP");
+    }
+
+    /**
+     * Lists all currently live, unexpired {@code vtes-backend} instances.
+     *
+     * @return {@code 200 OK} with list of {@link BackendInstanceRegistration}
+     */
+    @GET
+    @Path("/instances/backends")
+    public List<BackendInstanceRegistration> listBackends() {
+        return store.listBackends();
     }
 
     /**

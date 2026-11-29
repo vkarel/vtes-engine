@@ -32,6 +32,7 @@ import io.quarkus.test.Mock;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
+import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
 import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.GameRoute;
@@ -178,6 +179,26 @@ class FrontendEndpointTest {
                     Span.current().getSpanContext().isValid(),
                     envelope));
             return BackendCallResult.ok();
+        }
+
+        @Override
+        public List<BackendInstanceRegistration> listBackends() {
+            if (stubLobbyState == null || stubLobbyState.status() != GameLobby.LobbyStatus.OPEN) {
+                return List.of();
+            }
+            return List.of(new BackendInstanceRegistration(
+                    stubLobbyState.backendInstanceId(),
+                    stubLobbyState.backendBaseUrl(),
+                    0,
+                    30_000L));
+        }
+
+        @Override
+        public List<GameLobby.LobbyState> listOpenLobbies(String backendBaseUrl) {
+            if (stubLobbyState == null || stubLobbyState.status() != GameLobby.LobbyStatus.OPEN) {
+                return List.of();
+            }
+            return List.of(stubLobbyState);
         }
 
         @Override
@@ -408,6 +429,8 @@ class FrontendEndpointTest {
                 gameId,
                 GameLobby.LobbyStatus.OPEN,
                 hostId,
+                GameLobby.GameMode.NORMAL,
+                GameLobby.DeckValidatorType.STANDARD,
                 5,
                 "backend-1",
                 "http://backend-1:8082",
@@ -425,9 +448,26 @@ class FrontendEndpointTest {
                 false));
 
         given()
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-list")
+                .when().get("/api/v1/frontend/lobbies")
+                .then()
+                .statusCode(200)
+                .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-list")
+                .body("size()", is(1))
+                .body("[0].gameId", is(gameId.toString()))
+                .body("[0].gameMode", is("NORMAL"))
+                .body("[0].deckValidator", is("STANDARD"));
+
+        given()
                 .contentType(ContentType.JSON)
                 .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-create")
-                .body(new GameLobby.CreateLobbyRequest(gameId, hostId, "Alice", "https://vdb.im/decks/11906", 5))
+                .body(new GameLobby.CreateLobbyRequest(
+                        gameId,
+                        hostId,
+                        "Alice",
+                        "https://vdb.im/decks/11906",
+                        GameLobby.GameMode.NORMAL,
+                        GameLobby.DeckValidatorType.STANDARD))
                 .when().post("/api/v1/frontend/lobbies")
                 .then()
                 .statusCode(201)
@@ -491,7 +531,7 @@ class FrontendEndpointTest {
         clusterClient.setFailClaim(true);
         given()
                 .contentType(ContentType.JSON)
-                .body(new GameLobby.CreateLobbyRequest(null, hostId, "Alice", null, 4))
+                .body(new GameLobby.CreateLobbyRequest(null, hostId, "Alice", null, null, null))
                 .when().post("/api/v1/frontend/lobbies")
                 .then()
                 .statusCode(503)

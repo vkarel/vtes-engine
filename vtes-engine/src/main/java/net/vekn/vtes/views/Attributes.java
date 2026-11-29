@@ -81,6 +81,8 @@ public interface Attributes {
     String EDGE_UNLOCK_USED = "edgeUnlockUsed";
     /** Attribute key for the number of transfers to grant on the next influence phase (ramps from 1 to 4). */
     String NEXT_INFLUENCE_TRANSFERS = "nextInfluenceTransfers";
+    /** Attribute key for the {@code GameMode} ruleset variant of the match. */
+    String GAME_MODE = "gameMode";
 
     // GameAction attributes
     /** Attribute key for the parent game action UUID in a nested action stack. */

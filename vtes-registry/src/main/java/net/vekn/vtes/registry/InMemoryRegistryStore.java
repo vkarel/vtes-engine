@@ -2,6 +2,7 @@ package net.vekn.vtes.registry;
 
 import java.time.Clock;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -140,6 +141,20 @@ public class InMemoryRegistryStore implements RegistryStore {
         requireNonBlank(instanceId, "instanceId");
         backends.remove(instanceId);
         gameRoutes.entrySet().removeIf(entry -> instanceId.equals(entry.getValue().backendInstanceId()));
+    }
+
+    @Override
+    public List<BackendInstanceRegistration> listBackends() {
+        long now = clock.millis();
+        return backends.values().stream()
+                .filter(entry -> entry.expiresAtEpochMs() > now)
+                .sorted(Comparator.comparing(BackendEntry::instanceId))
+                .map(entry -> new BackendInstanceRegistration(
+                        entry.instanceId(),
+                        entry.baseUrl(),
+                        entry.activeGames(),
+                        Math.max(1L, entry.expiresAtEpochMs() - now)))
+                .toList();
     }
 
     @Override

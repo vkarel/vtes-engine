@@ -339,6 +339,10 @@ export interface KrcgCard {
 
 export type LobbyStatus = 'OPEN' | 'STARTED';
 
+export type GameMode = 'NORMAL' | 'TWO_PLAYER';
+
+export type DeckValidatorType = 'STANDARD' | 'TEACHING' | 'TWO_PLAYER';
+
 export interface LobbySeatState {
   playerExternalId: string;
   name: string;
@@ -355,6 +359,8 @@ export interface LobbyState {
   gameId: string;
   status: LobbyStatus;
   hostExternalId: string;
+  gameMode: GameMode;
+  deckValidator: DeckValidatorType;
   maxPlayers: number;
   backendInstanceId: string;
   backendBaseUrl: string;
@@ -368,7 +374,8 @@ export interface CreateLobbyPayload {
   hostExternalId: string;
   hostName: string;
   hostDeckUrl?: string;
-  maxPlayers?: number;
+  gameMode?: GameMode;
+  deckValidator?: DeckValidatorType;
 }
 
 export interface JoinLobbyPayload {

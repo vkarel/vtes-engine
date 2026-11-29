@@ -33,7 +33,6 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.decks.Deck;
 import net.vekn.vtes.decks.DeckValidator;
-import net.vekn.vtes.utils.Conversions;
 
 /**
  * Resolves {@code vdb.im} deck share links (standard/TWDA IDs, precon IDs, query IDs, and
@@ -44,8 +43,6 @@ import net.vekn.vtes.utils.Conversions;
 public class VdbDeckResolver {
 
     private static final String VDB_API_DECK_PREFIX = "https://vdb.im/api/deck/";
-    private static final String ANY_GROUP = "ANY";
-    private static final int MIN_CRYPT_SIZE = 12;
     private static final Pattern DECK_ID_PATTERN = Pattern.compile("[A-Za-z0-9:._-]+");
     private static final Pattern NUMERIC_ID_PATTERN = Pattern.compile("\\d+");
 
@@ -425,43 +422,12 @@ public class VdbDeckResolver {
         }
 
         Deck deck = Deck.builder().cards(cardCounts).build();
-        if (!validator.validate(deck, cards)) {
-            throw new IllegalArgumentException(diagnoseDeckValidationFailure(cardCounts, cards, cryptCount));
+        Optional<String> validationError = validator.validateWithReason(deck, cards);
+        if (validationError.isPresent()) {
+            throw new IllegalArgumentException(validationError.get());
         }
 
         return new ResolvedDeck(sourceUrl, deckId, name, author, deck, cryptCount, libraryCount);
-    }
-
-    private static String diagnoseDeckValidationFailure(
-            Map<String, Integer> cardCounts,
-            Cards cards,
-            int cryptCount) {
-        int minGroup = Integer.MAX_VALUE;
-        int maxGroup = Integer.MIN_VALUE;
-        for (String cardId : cardCounts.keySet()) {
-            Card card = cards.byId(cardId);
-            if (card.isBanned()) {
-                return "Deck contains banned card: " + card.name() + " (" + cardId + ")";
-            }
-            if (card.isCrypt()) {
-                String groupStr = card.get(Card.GROUP);
-                if (groupStr != null && !ANY_GROUP.equalsIgnoreCase(groupStr)) {
-                    Optional<Integer> group = Conversions.optionalInteger(groupStr);
-                    if (group.isEmpty()) {
-                        return "Deck crypt card has invalid group '" + groupStr + "': " + card.name();
-                    }
-                    minGroup = Math.min(minGroup, group.get());
-                    maxGroup = Math.max(maxGroup, group.get());
-                }
-            }
-        }
-        if (cryptCount < MIN_CRYPT_SIZE) {
-            return "Deck must contain at least " + MIN_CRYPT_SIZE + " crypt cards (found " + cryptCount + ")";
-        }
-        if (minGroup != Integer.MAX_VALUE && (maxGroup - minGroup) > 1) {
-            return "Deck crypt groups are incompatible (span groups " + minGroup + ".." + maxGroup + ")";
-        }
-        return "Deck failed VTES validation rules";
     }
 
     private static void validateDeckId(String deckId) {

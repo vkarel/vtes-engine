@@ -1,5 +1,6 @@
 package net.vekn.vtes.registry;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -77,6 +78,13 @@ public interface RegistryStore {
      * @param instanceId backend instance identifier, must not be null or blank
      */
     void unregisterBackend(String instanceId);
+
+    /**
+     * Lists all currently live, unexpired {@code vtes-backend} instances.
+     *
+     * @return immutable list of live backend registrations sorted by instance ID
+     */
+    List<BackendInstanceRegistration> listBackends();
 
     /**
      * Registers or refreshes the heartbeat for a {@code vtes-frontend} WebSocket gateway instance.

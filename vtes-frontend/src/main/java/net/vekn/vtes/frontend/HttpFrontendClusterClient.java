@@ -8,6 +8,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,10 +19,12 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.MDC;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.context.Context;
+import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.ClaimGameRequest;
 import net.vekn.vtes.protocol.ErrorResponse;
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
@@ -217,6 +220,45 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
         String url = trimTrailingSlash(backendBaseUrl)
                 + "/api/v1/backend/games/" + envelope.gameId() + "/messages";
         return postToBackend(url, envelope);
+    }
+
+    @Override
+    public List<BackendInstanceRegistration> listBackends() {
+        String url = registryBaseUrl + "/api/v1/registry/instances/backends";
+        HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(3))
+                .header("Accept", "application/json")
+                .GET());
+        try {
+            HttpResponse<String> response = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            ensure2xx(response, "listBackends");
+            return objectMapper.readValue(response.body(), new TypeReference<>() {
+            });
+        } catch (IOException | InterruptedException e) {
+            restoreInterrupt(e);
+            return List.of();
+        }
+    }
+
+    @Override
+    public List<GameLobby.LobbyState> listOpenLobbies(String backendBaseUrl) {
+        Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
+        String url = trimTrailingSlash(backendBaseUrl) + "/api/v1/backend/lobbies";
+        HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(5))
+                .header("Accept", "application/json")
+                .GET());
+        try {
+            HttpResponse<String> response = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                return List.of();
+            }
+            return objectMapper.readValue(response.body(), new TypeReference<>() {
+            });
+        } catch (IOException | InterruptedException e) {
+            restoreInterrupt(e);
+            return List.of();
+        }
     }
 
     @Override

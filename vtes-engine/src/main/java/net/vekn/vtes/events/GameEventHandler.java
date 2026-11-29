@@ -569,7 +569,7 @@ public class GameEventHandler {
      */
     public void handleGameInit(Game game, GameInitEvent event) {
         game.reconcile();
-        game.view().set(Attributes.NEXT_INFLUENCE_TRANSFERS, Constants.INITIAL_INFLUENCE_TRANSFERS);
+        game.view().set(Attributes.NEXT_INFLUENCE_TRANSFERS, game.view().initialInfluenceTransfers());
         game.view().players().forEach(p -> {
             p.shuffle(p.library());
             p.shuffle(p.crypt());

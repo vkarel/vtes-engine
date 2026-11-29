@@ -93,11 +93,18 @@ class MessagingProtocolTest {
                 .isEqualTo(vdbCreate);
 
         GameLobby.CreateLobbyRequest createLobby = new GameLobby.CreateLobbyRequest(
-                null, playerId, "Alice", " https://vdb.im/decks/11906 ", null);
+                null, playerId, "Alice", " https://vdb.im/decks/11906 ", null, null);
+        assertThat(createLobby.gameMode()).isEqualTo(GameLobby.GameMode.NORMAL);
+        assertThat(createLobby.deckValidator()).isEqualTo(GameLobby.DeckValidatorType.STANDARD);
         assertThat(createLobby.maxPlayers()).isEqualTo(5);
         assertThat(createLobby.hostDeckUrl()).isEqualTo("https://vdb.im/decks/11906");
         assertThat(MAPPER.readValue(MAPPER.writeValueAsString(createLobby), GameLobby.CreateLobbyRequest.class))
                 .isEqualTo(createLobby);
+
+        GameLobby.CreateLobbyRequest twoPlayerLobby = new GameLobby.CreateLobbyRequest(
+                null, playerId, "Alice", null, GameLobby.GameMode.TWO_PLAYER, null);
+        assertThat(twoPlayerLobby.deckValidator()).isEqualTo(GameLobby.DeckValidatorType.TWO_PLAYER);
+        assertThat(twoPlayerLobby.maxPlayers()).isEqualTo(2);
 
         GameLobby.JoinLobbyRequest joinLobby = new GameLobby.JoinLobbyRequest(
                 playerId, "Bob", "https://vdb.im/decks/V5:Ventrue");
@@ -128,6 +135,8 @@ class MessagingProtocolTest {
                 gameId,
                 GameLobby.LobbyStatus.OPEN,
                 playerId,
+                GameLobby.GameMode.NORMAL,
+                GameLobby.DeckValidatorType.STANDARD,
                 5,
                 "backend-1",
                 "http://vtes-backend-1:8080",
@@ -208,20 +217,32 @@ class MessagingProtocolTest {
                 playerId, "Alice", "https://vdb.im/decks/11906", List.of("201557"), List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
 
-        assertThatThrownBy(() -> new GameLobby.CreateLobbyRequest(null, playerId, " ", null, 4))
+        assertThatThrownBy(() -> new GameLobby.CreateLobbyRequest(null, playerId, " ", null, null, null))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new GameLobby.CreateLobbyRequest(null, playerId, "Alice", "  ", 4))
+        assertThatThrownBy(() -> new GameLobby.CreateLobbyRequest(null, playerId, "Alice", "  ", null, null))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new GameLobby.CreateLobbyRequest(null, playerId, "Alice", null, 1))
+        assertThatThrownBy(() -> new GameLobby.CreateLobbyRequest(
+                null, playerId, "Alice", null, GameLobby.GameMode.NORMAL, GameLobby.DeckValidatorType.TWO_PLAYER))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new GameLobby.CreateLobbyRequest(null, playerId, "Alice", null, 6))
+        assertThatThrownBy(() -> new GameLobby.CreateLobbyRequest(
+                null, playerId, "Alice", null, GameLobby.GameMode.TWO_PLAYER, GameLobby.DeckValidatorType.STANDARD))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new GameLobby.SelectDeckRequest(playerId, "   "))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new GameLobby.SeatState(playerId, "Alice", true, null, null, null, -1, 0, false))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new GameLobby.LobbyState(
-                gameId, GameLobby.LobbyStatus.OPEN, playerId, 5, "backend-1", "http://b", 0L, List.of(), false))
+                gameId,
+                GameLobby.LobbyStatus.OPEN,
+                playerId,
+                GameLobby.GameMode.NORMAL,
+                GameLobby.DeckValidatorType.STANDARD,
+                5,
+                "backend-1",
+                "http://b",
+                0L,
+                List.of(),
+                false))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

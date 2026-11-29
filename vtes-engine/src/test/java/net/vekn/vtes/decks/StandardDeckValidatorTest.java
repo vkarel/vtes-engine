@@ -1,6 +1,7 @@
 package net.vekn.vtes.decks;
 
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,7 +59,7 @@ class StandardDeckValidatorTest {
                         "vamp_g1", 6,
                         "vamp_g2", 5,
                         "vamp_any", 2,
-                        "lib_1", 10))
+                        "lib_1", 60))
                 .build();
 
         assertThat(validator.validate(deck, cards)).isTrue();
@@ -135,6 +136,66 @@ class StandardDeckValidatorTest {
         assertThatThrownBy(() -> Deck.builder().cards(null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("Cards is null");
+    }
+
+    @Test
+    void shouldEnforceLibrarySizeBoundsForStandardValidator() {
+        Deck tooSmall = Deck.builder().card("vamp_g1", 12).card("lib_1", 59).build();
+        assertThat(validator.validate(tooSmall, cards)).isFalse();
+        assertThat(validator.validateWithReason(tooSmall, cards))
+                .isPresent()
+                .get()
+                .asString()
+                .contains("at least 60 library");
+
+        Deck maxValid = Deck.builder().card("vamp_g1", 12).card("lib_1", 90).build();
+        assertThat(validator.validate(maxValid, cards)).isTrue();
+
+        Deck tooLarge = Deck.builder().card("vamp_g1", 12).card("lib_1", 91).build();
+        assertThat(validator.validate(tooLarge, cards)).isFalse();
+        assertThat(validator.validateWithReason(tooLarge, cards))
+                .isPresent()
+                .get()
+                .asString()
+                .contains("at most 90 library");
+    }
+
+    @Test
+    void shouldValidateTeachingDecksWithSevenCryptAndFortyToNinetyLibrary() {
+        StandardDeckValidator teaching = StandardDeckValidator.teaching();
+
+        Deck validNewBlood = Deck.builder().card("vamp_g1", 7).card("lib_1", 40).build();
+        assertThat(teaching.validate(validNewBlood, cards)).isTrue();
+
+        Deck tooFewCrypt = Deck.builder().card("vamp_g1", 6).card("lib_1", 40).build();
+        assertThat(teaching.validate(tooFewCrypt, cards)).isFalse();
+
+        Deck tooFewLibrary = Deck.builder().card("vamp_g1", 7).card("lib_1", 39).build();
+        assertThat(teaching.validate(tooFewLibrary, cards)).isFalse();
+
+        Deck tooManyLibrary = Deck.builder().card("vamp_g1", 7).card("lib_1", 91).build();
+        assertThat(teaching.validate(tooManyLibrary, cards)).isFalse();
+    }
+
+    @Test
+    void shouldValidateTwoPlayerDecksAndFormatBanlist() {
+        StandardDeckValidator twoPlayer = StandardDeckValidator.twoPlayer();
+
+        Deck validTwoPlayer = Deck.builder().card("vamp_g1", 8).card("lib_1", 40).build();
+        assertThat(twoPlayer.validate(validTwoPlayer, cards)).isTrue();
+
+        Deck tooFewCrypt = Deck.builder().card("vamp_g1", 7).card("lib_1", 40).build();
+        assertThat(twoPlayer.validate(tooFewCrypt, cards)).isFalse();
+
+        Deck tooFewLibrary = Deck.builder().card("vamp_g1", 8).card("lib_1", 39).build();
+        assertThat(twoPlayer.validate(tooFewLibrary, cards)).isFalse();
+
+        StandardDeckValidator withFormatBan = new StandardDeckValidator(8, 40, 90, Set.of("lib_1"));
+        assertThat(withFormatBan.validateWithReason(validTwoPlayer, cards))
+                .isPresent()
+                .get()
+                .asString()
+                .contains("banned card");
     }
 }
 

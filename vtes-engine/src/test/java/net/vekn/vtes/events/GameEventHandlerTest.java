@@ -92,7 +92,7 @@ class GameEventHandlerTest {
                 .id(gameId)
                 .entity(gameEntity)
                 .entity(p1)
-                .playerDeck(p1.id(), deck)
+                .playerDeck(p1.id(), deck, (d, c) -> true)
                 .build();
 
         PlayerView player = game.getView(p1.id(), PlayerView.class);
@@ -134,8 +134,8 @@ class GameEventHandlerTest {
                 .entity(gameEntity)
                 .entity(p1)
                 .entity(p2)
-                .playerDeck(p1.id(), deck)
-                .playerDeck(p2.id(), deck)
+                .playerDeck(p1.id(), deck, (d, c) -> true)
+                .playerDeck(p2.id(), deck, (d, c) -> true)
                 .build();
 
         game.queue().push(Events.gameInit());
@@ -664,8 +664,8 @@ class GameEventHandlerTest {
                 .entity(gameEntity)
                 .entity(p1)
                 .entity(p2)
-                .playerDeck(p1.id(), deck)
-                .playerDeck(p2.id(), deck)
+                .playerDeck(p1.id(), deck, (d, c) -> true)
+                .playerDeck(p2.id(), deck, (d, c) -> true)
                 .build();
 
         game.queue().push(Events.gameInit());
@@ -1334,5 +1334,53 @@ class GameEventHandlerTest {
         }
         assertThat(gv3.currentAction()).isEmpty();
         assertThat(b3.pool()).isEqualTo(10);
+    }
+
+    @Test
+    void shouldStartTwoPlayerGameWithNormalPoolAndThreeThenFourOpeningTransfers() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = Entity.builder()
+                .id(gameId)
+                .type(EntityType.GAME)
+                .attribute(Attributes.OWNER, gameId)
+                .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.GAME_MODE, net.vekn.vtes.enums.GameMode.TWO_PLAYER)
+                .build();
+        Entity p1 = EntityUtils.player("Alice", gameId);
+        Entity p2 = EntityUtils.player("Bob", gameId);
+
+        Deck deck = Deck.builder()
+                .card("200016", 8)
+                .card("100001", 40)
+                .build();
+
+        Environment env = Environment.builder()
+                .cards(StandardCards.create())
+                .views(Views.instance())
+                .deckValidator(net.vekn.vtes.decks.StandardDeckValidator.twoPlayer())
+                .build();
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(p1)
+                .entity(p2)
+                .playerDeck(p1.id(), deck)
+                .playerDeck(p2.id(), deck)
+                .build();
+
+        game.queue().push(Events.gameInit());
+        game.handleAllEvents();
+
+        PlayerView alice = game.getView(p1.id(), PlayerView.class);
+        PlayerView bob = game.getView(p2.id(), PlayerView.class);
+        assertThat(alice.pool()).isEqualTo(Constants.STARTING_POOL);
+        assertThat(bob.pool()).isEqualTo(Constants.STARTING_POOL);
+        assertThat(game.view().gameMode()).isEqualTo(net.vekn.vtes.enums.GameMode.TWO_PLAYER);
+        assertThat(game.view().nextInfluenceTransfers()).isEqualTo(Constants.TWO_PLAYER_INITIAL_INFLUENCE_TRANSFERS);
+        assertThat(game.view().consumeNextInfluenceTransfers()).isEqualTo(3);
+        assertThat(game.view().consumeNextInfluenceTransfers()).isEqualTo(4);
+        assertThat(game.view().consumeNextInfluenceTransfers()).isEqualTo(4);
     }
 }

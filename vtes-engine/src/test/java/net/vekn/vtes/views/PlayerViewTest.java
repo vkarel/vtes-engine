@@ -57,7 +57,7 @@ class PlayerViewTest {
                 .id(gameId)
                 .entity(gameEntity)
                 .entity(playerEntity)
-                .playerDeck(playerEntity.id(), deck)
+                .playerDeck(playerEntity.id(), deck, (d, c) -> true)
                 .build();
 
         PlayerView playerView = game.getView(playerEntity.id(), PlayerView.class);
@@ -136,7 +136,7 @@ class PlayerViewTest {
                 .id(gameId)
                 .entity(gameEntity)
                 .entity(playerEntity)
-                .playerDeck(playerEntity.id(), deck)
+                .playerDeck(playerEntity.id(), deck, (d, c) -> true)
                 .build();
 
         PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
@@ -202,7 +202,7 @@ class PlayerViewTest {
                 .id(gameId)
                 .entity(gameEntity)
                 .entity(playerEntity)
-                .playerDeck(playerEntity.id(), deck)
+                .playerDeck(playerEntity.id(), deck, (d, c) -> true)
                 .build();
 
         PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
@@ -296,7 +296,7 @@ class PlayerViewTest {
                 .id(gameId)
                 .entity(gameEntity)
                 .entity(playerEntity)
-                .playerDeck(playerEntity.id(), deck)
+                .playerDeck(playerEntity.id(), deck, (d, c) -> true)
                 .build();
 
         PlayerView player = game.getView(playerEntity.id(), PlayerView.class);

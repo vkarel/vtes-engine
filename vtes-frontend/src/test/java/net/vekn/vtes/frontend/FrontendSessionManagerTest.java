@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
 import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.GameRoute;
@@ -134,6 +135,16 @@ class FrontendSessionManagerTest {
         public BackendCallResult sendInboundMessage(String backendBaseUrl, InboundMessageEnvelope envelope) {
             forwarded.add(envelope);
             return messageResultsByUrl.getOrDefault(backendBaseUrl, BackendCallResult.ok());
+        }
+
+        @Override
+        public List<BackendInstanceRegistration> listBackends() {
+            return List.of();
+        }
+
+        @Override
+        public List<GameLobby.LobbyState> listOpenLobbies(String backendBaseUrl) {
+            return List.of();
         }
 
         @Override

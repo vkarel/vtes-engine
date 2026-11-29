@@ -1,6 +1,7 @@
 package net.vekn.vtes.backend;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -20,8 +21,12 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import net.vekn.vtes.Environment;
+import net.vekn.vtes.decks.DeckValidator;
+import net.vekn.vtes.decks.StandardDeckValidator;
 import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.GameLobby.CreateLobbyRequest;
+import net.vekn.vtes.protocol.GameLobby.DeckValidatorType;
+import net.vekn.vtes.protocol.GameLobby.GameMode;
 import net.vekn.vtes.protocol.GameLobby.JoinLobbyRequest;
 import net.vekn.vtes.protocol.GameLobby.LobbyState;
 import net.vekn.vtes.protocol.GameLobby.LobbyStatus;
@@ -115,6 +120,8 @@ public class GameLobbyManager {
     private static final class ManagedLobby {
         private final UUID gameId;
         private final UUID hostExternalId;
+        private final GameMode gameMode;
+        private final DeckValidatorType deckValidator;
         private final int maxPlayers;
         private final String backendInstanceId;
         private final String backendBaseUrl;
@@ -125,12 +132,16 @@ public class GameLobbyManager {
         private ManagedLobby(
                 UUID gameId,
                 UUID hostExternalId,
+                GameMode gameMode,
+                DeckValidatorType deckValidator,
                 int maxPlayers,
                 String backendInstanceId,
                 String backendBaseUrl,
                 long leaseEpoch) {
             this.gameId = gameId;
             this.hostExternalId = hostExternalId;
+            this.gameMode = gameMode;
+            this.deckValidator = deckValidator;
             this.maxPlayers = maxPlayers;
             this.backendInstanceId = backendInstanceId;
             this.backendBaseUrl = backendBaseUrl;
@@ -155,6 +166,8 @@ public class GameLobbyManager {
                     gameId,
                     status,
                     hostExternalId,
+                    gameMode,
+                    deckValidator,
                     maxPlayers,
                     backendInstanceId,
                     backendBaseUrl,
@@ -239,7 +252,7 @@ public class GameLobbyManager {
     public LobbyState createLobby(CreateLobbyRequest request) {
         Objects.requireNonNull(request, "request is null");
         VdbDeckResolver.ResolvedDeck hostDeck = request.hostDeckUrl() != null
-                ? resolveDeck(request.hostDeckUrl())
+                ? resolveDeck(request.hostDeckUrl(), request.deckValidator())
                 : null;
 
         UUID gameId = request.gameId() != null ? request.gameId() : UUID.randomUUID();
@@ -259,6 +272,8 @@ public class GameLobbyManager {
             ManagedLobby lobby = new ManagedLobby(
                     gameId,
                     request.hostExternalId(),
+                    request.gameMode(),
+                    request.deckValidator(),
                     request.maxPlayers(),
                     route.backendInstanceId(),
                     route.backendBaseUrl(),
@@ -266,14 +281,38 @@ public class GameLobbyManager {
             lobby.seats.add(new LobbySeat(request.hostExternalId(), request.hostName().trim(), true, hostDeck));
             lobbies.put(gameId, lobby);
             lobbiesCreatedCounter.increment();
-            LOG.info("Created lobby game={} host={} maxPlayers={} leaseEpoch={}",
-                    gameId, request.hostExternalId(), request.maxPlayers(), route.leaseEpoch());
+            LOG.info("Created lobby game={} host={} mode={} validator={} maxPlayers={} leaseEpoch={}",
+                    gameId, request.hostExternalId(), request.gameMode(), request.deckValidator(),
+                    request.maxPlayers(), route.leaseEpoch());
             return lobby.toState();
         } finally {
             lock.unlock();
             restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
             restoreMdc(TraceHeaders.MDC_PLAYER_ID, prevPlayer);
         }
+    }
+
+    /**
+     * Returns all {@link LobbyStatus#OPEN} lobbies currently hosted on this backend, ordered by
+     * lobby UUID.
+     *
+     * @return immutable list of open {@link LobbyState} snapshots
+     */
+    public List<LobbyState> listOpenLobbies() {
+        List<LobbyState> open = new ArrayList<>();
+        for (ManagedLobby candidate : lobbies.values()) {
+            ReentrantLock lock = lockFor(candidate.gameId);
+            lock.lock();
+            try {
+                if (candidate.status == LobbyStatus.OPEN) {
+                    open.add(candidate.toState());
+                }
+            } finally {
+                lock.unlock();
+            }
+        }
+        open.sort(Comparator.comparing(state -> state.gameId().toString()));
+        return List.copyOf(open);
     }
 
     /**
@@ -308,15 +347,22 @@ public class GameLobbyManager {
     public LobbyState joinLobby(UUID gameId, JoinLobbyRequest request) {
         Objects.requireNonNull(gameId, "gameId is null");
         Objects.requireNonNull(request, "request is null");
-        VdbDeckResolver.ResolvedDeck deck = request.deckUrl() != null
-                ? resolveDeck(request.deckUrl())
-                : null;
 
         String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
         String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
         MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
         MDC.put(TraceHeaders.MDC_PLAYER_ID, request.playerExternalId().toString());
         ReentrantLock lock = lockFor(gameId);
+        DeckValidatorType validatorType;
+        lock.lock();
+        try {
+            validatorType = requireOpenLobby(gameId).deckValidator;
+        } finally {
+            lock.unlock();
+        }
+        VdbDeckResolver.ResolvedDeck deck = request.deckUrl() != null
+                ? resolveDeck(request.deckUrl(), validatorType)
+                : null;
         lock.lock();
         try {
             ManagedLobby lobby = requireOpenLobby(gameId);
@@ -353,13 +399,20 @@ public class GameLobbyManager {
     public LobbyState selectDeck(UUID gameId, SelectDeckRequest request) {
         Objects.requireNonNull(gameId, "gameId is null");
         Objects.requireNonNull(request, "request is null");
-        VdbDeckResolver.ResolvedDeck deck = resolveDeck(request.deckUrl());
 
         String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
         String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
         MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
         MDC.put(TraceHeaders.MDC_PLAYER_ID, request.playerExternalId().toString());
         ReentrantLock lock = lockFor(gameId);
+        DeckValidatorType validatorType;
+        lock.lock();
+        try {
+            validatorType = requireOpenLobby(gameId).deckValidator;
+        } finally {
+            lock.unlock();
+        }
+        VdbDeckResolver.ResolvedDeck deck = resolveDeck(request.deckUrl(), validatorType);
         lock.lock();
         try {
             ManagedLobby lobby = requireOpenLobby(gameId);
@@ -421,6 +474,8 @@ public class GameLobbyManager {
                     lobby.leaseEpoch,
                     lobby.backendInstanceId,
                     lobby.backendBaseUrl,
+                    mapGameMode(lobby.gameMode),
+                    resolveValidator(lobby.deckValidator),
                     seatedDecks);
             lobby.status = LobbyStatus.STARTED;
             lobbiesStartedCounter.increment();
@@ -452,9 +507,24 @@ public class GameLobbyManager {
         lobbyLocks.clear();
     }
 
-    private VdbDeckResolver.ResolvedDeck resolveDeck(String deckUrl) {
+    private VdbDeckResolver.ResolvedDeck resolveDeck(String deckUrl, DeckValidatorType validatorType) {
         Environment env = gameManager.environment();
-        return deckResolver.resolveAndValidate(deckUrl, env.cards(), env.deckValidator());
+        return deckResolver.resolveAndValidate(deckUrl, env.cards(), resolveValidator(validatorType));
+    }
+
+    private static DeckValidator resolveValidator(DeckValidatorType validatorType) {
+        return switch (validatorType) {
+            case STANDARD -> StandardDeckValidator.standard();
+            case TEACHING -> StandardDeckValidator.teaching();
+            case TWO_PLAYER -> StandardDeckValidator.twoPlayer();
+        };
+    }
+
+    private static net.vekn.vtes.enums.GameMode mapGameMode(GameMode gameMode) {
+        return switch (gameMode) {
+            case NORMAL -> net.vekn.vtes.enums.GameMode.NORMAL;
+            case TWO_PLAYER -> net.vekn.vtes.enums.GameMode.TWO_PLAYER;
+        };
     }
 
     private void renewLeaseSafe(ManagedLobby lobby) {

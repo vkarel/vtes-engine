@@ -21,6 +21,12 @@ public interface Constants {
     int INITIAL_INFLUENCE_TRANSFERS = 1;
 
     /**
+     * Initial number of transfers granted by the opening turn's influence phase trigger in a
+     * two-player game before ramping up to {@link #INFLUENCE_TRANSFERS}.
+     */
+    int TWO_PLAYER_INITIAL_INFLUENCE_TRANSFERS = 3;
+
+    /**
      * Standard number of transfers gained by the active player at the beginning of the influence phase.
      */
     int INFLUENCE_TRANSFERS = 4;

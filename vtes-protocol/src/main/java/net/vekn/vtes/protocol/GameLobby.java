@@ -13,7 +13,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 public final class GameLobby {
 
     private static final int MIN_PLAYERS = 2;
-    private static final int MAX_PLAYERS = 5;
+    private static final int NORMAL_MAX_PLAYERS = 5;
+    private static final int TWO_PLAYER_MAX_PLAYERS = 2;
 
     private GameLobby() {
     }
@@ -29,13 +30,38 @@ public final class GameLobby {
     }
 
     /**
+     * Match rule-set variant selected when creating a lobby.
+     */
+    public enum GameMode {
+        /** Standard multiplayer VTES (up to 5 players, opening transfers ramp {@code 1 -> 2 -> 3 -> 4}). */
+        NORMAL,
+        /** Two-player VTES format (2 players, opening transfers ramp {@code 3 -> 4 -> 4 -> ...}). */
+        TWO_PLAYER
+    }
+
+    /**
+     * Deck validation rule-set enforced for players joining a lobby.
+     */
+    public enum DeckValidatorType {
+        /** Standard tournament rules (12+ crypt, 60–90 library). */
+        STANDARD,
+        /** Teaching / New Blood preconstructed rules (7+ crypt, 40–90 library). */
+        TEACHING,
+        /** Two-player format rules (8+ crypt, 40–90 library, plus 2-player banlist). */
+        TWO_PLAYER
+    }
+
+    /**
      * Request to open a new pre-game setup lobby hosted on {@code vtes-backend}.
      *
      * @param gameId         optional pre-allocated game UUID, or {@code null} to generate one
      * @param hostExternalId external UUID of the host player creating the lobby
      * @param hostName       display name of the host player
      * @param hostDeckUrl    optional initial {@code vdb.im} deck URL for the host
-     * @param maxPlayers     optional table capacity in {@code [2, 5]}, defaulting to {@code 5} when {@code null}
+     * @param gameMode       match rule-set variant, defaulting to {@link GameMode#NORMAL} when {@code null}
+     * @param deckValidator  deck validator variant, defaulting to {@link DeckValidatorType#STANDARD} for
+     *                       {@link GameMode#NORMAL} or {@link DeckValidatorType#TWO_PLAYER} for
+     *                       {@link GameMode#TWO_PLAYER}
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CreateLobbyRequest(
@@ -43,10 +69,11 @@ public final class GameLobby {
             UUID hostExternalId,
             String hostName,
             String hostDeckUrl,
-            Integer maxPlayers) {
+            GameMode gameMode,
+            DeckValidatorType deckValidator) {
 
         /**
-         * Validates host identity, optional deck URL, and seat limit.
+         * Validates host identity, optional deck URL, game mode, and deck validator compatibility.
          */
         public CreateLobbyRequest {
             Objects.requireNonNull(hostExternalId, "hostExternalId is null");
@@ -60,11 +87,31 @@ public final class GameLobby {
                     throw new IllegalArgumentException("hostDeckUrl must not be blank");
                 }
             }
-            int limit = maxPlayers != null ? maxPlayers : MAX_PLAYERS;
-            if (limit < MIN_PLAYERS || limit > MAX_PLAYERS) {
-                throw new IllegalArgumentException("maxPlayers must be between 2 and 5");
+            gameMode = gameMode != null ? gameMode : GameMode.NORMAL;
+            if (gameMode == GameMode.TWO_PLAYER) {
+                if (deckValidator == null) {
+                    deckValidator = DeckValidatorType.TWO_PLAYER;
+                } else if (deckValidator != DeckValidatorType.TWO_PLAYER) {
+                    throw new IllegalArgumentException(
+                            "TWO_PLAYER gameMode requires TWO_PLAYER deckValidator");
+                }
+            } else {
+                if (deckValidator == null) {
+                    deckValidator = DeckValidatorType.STANDARD;
+                } else if (deckValidator == DeckValidatorType.TWO_PLAYER) {
+                    throw new IllegalArgumentException(
+                            "NORMAL gameMode cannot use TWO_PLAYER deckValidator");
+                }
             }
-            maxPlayers = limit;
+        }
+
+        /**
+         * Returns the maximum seat capacity derived from {@link #gameMode()}.
+         *
+         * @return {@code 2} for {@link GameMode#TWO_PLAYER}, {@code 5} for {@link GameMode#NORMAL}
+         */
+        public int maxPlayers() {
+            return gameMode == GameMode.TWO_PLAYER ? TWO_PLAYER_MAX_PLAYERS : NORMAL_MAX_PLAYERS;
         }
     }
 
@@ -188,6 +235,8 @@ public final class GameLobby {
      * @param gameId            unique match/lobby UUID
      * @param status            current lifecycle state ({@link LobbyStatus#OPEN} or {@link LobbyStatus#STARTED})
      * @param hostExternalId    external UUID of the lobby host
+     * @param gameMode          match rule-set variant
+     * @param deckValidator     deck validation rule-set enforced by this lobby
      * @param maxPlayers        maximum seated players allowed ({@code [2, 5]})
      * @param backendInstanceId owning {@code vtes-backend} instance ID
      * @param backendBaseUrl    reachable HTTP base URL of the owning {@code vtes-backend}
@@ -200,6 +249,8 @@ public final class GameLobby {
             UUID gameId,
             LobbyStatus status,
             UUID hostExternalId,
+            GameMode gameMode,
+            DeckValidatorType deckValidator,
             int maxPlayers,
             String backendInstanceId,
             String backendBaseUrl,
@@ -214,7 +265,9 @@ public final class GameLobby {
             Objects.requireNonNull(gameId, "gameId is null");
             Objects.requireNonNull(status, "status is null");
             Objects.requireNonNull(hostExternalId, "hostExternalId is null");
-            if (maxPlayers < MIN_PLAYERS || maxPlayers > MAX_PLAYERS) {
+            Objects.requireNonNull(gameMode, "gameMode is null");
+            Objects.requireNonNull(deckValidator, "deckValidator is null");
+            if (maxPlayers < MIN_PLAYERS || maxPlayers > NORMAL_MAX_PLAYERS) {
                 throw new IllegalArgumentException("maxPlayers must be between 2 and 5");
             }
             Objects.requireNonNull(backendInstanceId, "backendInstanceId is null");

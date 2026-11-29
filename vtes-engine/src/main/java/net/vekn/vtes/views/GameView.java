@@ -19,6 +19,7 @@ import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameMode;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
@@ -671,6 +672,28 @@ public class GameView extends View {
     }
 
     /**
+     * Returns the {@link GameMode} ruleset variant of this match, defaulting to
+     * {@link GameMode#NORMAL}.
+     *
+     * @return match game mode
+     */
+    public GameMode gameMode() {
+        return optionalEnum(Attributes.GAME_MODE, GameMode.class, GameMode.NORMAL);
+    }
+
+    /**
+     * Returns the opening influence transfer count for round 1 based on {@link #gameMode()}
+     * ({@code 1} for {@link GameMode#NORMAL}, {@code 3} for {@link GameMode#TWO_PLAYER}).
+     *
+     * @return opening influence transfer grant
+     */
+    public int initialInfluenceTransfers() {
+        return gameMode() == GameMode.TWO_PLAYER
+                ? Constants.TWO_PLAYER_INITIAL_INFLUENCE_TRANSFERS
+                : Constants.INITIAL_INFLUENCE_TRANSFERS;
+    }
+
+    /**
      * Returns the number of influence transfers to be granted when the next {@link Phase#INFLUENCE}
      * begins, clamped between {@link Constants#INITIAL_INFLUENCE_TRANSFERS} and
      * {@link Constants#INFLUENCE_TRANSFERS}.
@@ -678,7 +701,7 @@ public class GameView extends View {
      * @return next influence phase transfer grant ({@code 1} through {@code 4})
      */
     public int nextInfluenceTransfers() {
-        int value = optionalInteger(Attributes.NEXT_INFLUENCE_TRANSFERS, Constants.INITIAL_INFLUENCE_TRANSFERS);
+        int value = optionalInteger(Attributes.NEXT_INFLUENCE_TRANSFERS, initialInfluenceTransfers());
         return Math.clamp(value, Constants.INITIAL_INFLUENCE_TRANSFERS, Constants.INFLUENCE_TRANSFERS);
     }
 

@@ -1,5 +1,6 @@
 package net.vekn.vtes.registry;
 
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.inject.Inject;
@@ -123,6 +124,15 @@ class RegistryResourceTest {
                 .extract().as(GameRoute.class);
         assertThat(claimed.backendInstanceId()).isEqualTo("backend-light");
         assertThat(claimed.leaseEpoch()).isEqualTo(1L);
+
+        // List registered live backends
+        List<BackendInstanceRegistration> backends = given()
+                .when().get("/api/v1/registry/instances/backends")
+                .then().statusCode(200)
+                .extract().jsonPath().getList("", BackendInstanceRegistration.class);
+        assertThat(backends)
+                .extracting(BackendInstanceRegistration::instanceId)
+                .containsExactly("backend-heavy", "backend-light");
 
         // Lease renewal & conflict handling
         given().contentType(ContentType.JSON)

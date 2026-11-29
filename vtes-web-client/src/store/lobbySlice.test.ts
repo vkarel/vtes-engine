@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createAppStore } from './index';
-import { createLobby, joinLobby, refreshLobby, selectLobbyDeck, startLobby } from './lobbySlice';
+import {
+  createLobby,
+  fetchOpenLobbies,
+  joinLobby,
+  refreshLobby,
+  selectLobbyDeck,
+  startLobby,
+} from './lobbySlice';
 import { resolveWsBaseUrl } from './wsMiddleware';
 import type { LobbyState } from '../types/protocol';
 
@@ -28,6 +35,8 @@ describe('lobbySlice & ws URL resolution', () => {
       gameId,
       status: 'OPEN',
       hostExternalId: hostId,
+      gameMode: 'NORMAL',
+      deckValidator: 'STANDARD',
       maxPlayers: 5,
       backendInstanceId: 'backend-1',
       backendBaseUrl: 'http://backend-1:8082',
@@ -104,7 +113,8 @@ describe('lobbySlice & ws URL resolution', () => {
         apiBaseUrl: 'http://localhost:8080',
         hostExternalId: hostId,
         hostName: 'Alice',
-        maxPlayers: 5,
+        gameMode: 'NORMAL',
+        deckValidator: 'STANDARD',
       }),
     );
     expect(store.getState().lobby.activeLobby?.gameId).toBe(gameId);
@@ -170,6 +180,45 @@ describe('lobbySlice & ws URL resolution', () => {
     expect(store.getState().lobby.busy).toBe(false);
     expect(store.getState().lobby.error).toContain('INVALID_LOBBY_REQUEST');
     expect(store.getState().lobby.error).toContain('12 crypt cards');
+  });
+
+  it('fetches waiting open lobbies list into store', async () => {
+    const waitingLobby: LobbyState = {
+      gameId: '00000000-0000-0000-0000-000000000077',
+      status: 'OPEN',
+      hostExternalId: '00000000-0000-0000-0000-000000000011',
+      gameMode: 'TWO_PLAYER',
+      deckValidator: 'TWO_PLAYER',
+      maxPlayers: 2,
+      backendInstanceId: 'backend-1',
+      backendBaseUrl: 'http://backend-1:8082',
+      leaseEpoch: 1,
+      seats: [
+        {
+          playerExternalId: '00000000-0000-0000-0000-000000000011',
+          name: 'Alice',
+          host: true,
+          cryptCount: 8,
+          libraryCount: 40,
+          ready: true,
+        },
+      ],
+      canStart: false,
+    };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse([waitingLobby]));
+
+    const store = createAppStore();
+    await store.dispatch(fetchOpenLobbies({ apiBaseUrl: 'http://localhost:8080' }));
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://localhost:8080/api/v1/frontend/lobbies',
+      expect.objectContaining({ method: 'GET' }),
+    );
+    expect(store.getState().lobby.loadingLobbies).toBe(false);
+    expect(store.getState().lobby.openLobbies).toEqual([waitingLobby]);
   });
 
   it('preserves absolute ws URLs and expands relative /ws paths against browser location', () => {

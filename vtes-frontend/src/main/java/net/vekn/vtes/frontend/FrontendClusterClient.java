@@ -1,9 +1,11 @@
 package net.vekn.vtes.frontend;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.FrontendInstanceRegistration;
 import net.vekn.vtes.protocol.GameLobby;
 import net.vekn.vtes.protocol.GameRoute;
@@ -211,6 +213,21 @@ public interface FrontendClusterClient {
      * @return normalized backend call outcome
      */
     BackendCallResult sendInboundMessage(String backendBaseUrl, InboundMessageEnvelope envelope);
+
+    /**
+     * Lists all currently live, unexpired {@code vtes-backend} instances from {@code vtes-registry}.
+     *
+     * @return list of registered backend instances
+     */
+    List<BackendInstanceRegistration> listBackends();
+
+    /**
+     * Retrieves all open pre-game lobbies currently hosted on the specified {@code vtes-backend}.
+     *
+     * @param backendBaseUrl reachable HTTP base URL of the target backend, must not be null
+     * @return list of open {@link GameLobby.LobbyState} instances (empty if backend is unreachable)
+     */
+    List<GameLobby.LobbyState> listOpenLobbies(String backendBaseUrl);
 
     /**
      * Proxies a pre-game lobby creation request to the claimed {@code vtes-backend} instance.

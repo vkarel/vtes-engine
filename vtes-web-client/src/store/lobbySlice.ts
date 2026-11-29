@@ -14,6 +14,8 @@ export const DEFAULT_API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').re
 
 export interface LobbyUiState {
   activeLobby: LobbyState | null;
+  openLobbies: LobbyState[];
+  loadingLobbies: boolean;
   playerExternalId: string;
   playerName: string;
   viewMode: 'lobby' | 'table';
@@ -23,6 +25,8 @@ export interface LobbyUiState {
 
 const initialState: LobbyUiState = {
   activeLobby: null,
+  openLobbies: [],
+  loadingLobbies: false,
   playerExternalId: '',
   playerName: '',
   viewMode: 'lobby',
@@ -71,6 +75,15 @@ async function lobbyApiRequest<T>(
   return (await response.json()) as T;
 }
 
+export const fetchOpenLobbies = createAsyncThunk<
+  LobbyState[],
+  { apiBaseUrl?: string } | undefined
+>('lobby/fetchOpen', async (arg) => {
+  return lobbyApiRequest<LobbyState[]>(apiUrl('/api/v1/frontend/lobbies', arg?.apiBaseUrl), {
+    method: 'GET',
+  });
+});
+
 export const createLobby = createAsyncThunk<
   LobbyState,
   CreateLobbyPayload & { apiBaseUrl?: string }
@@ -78,7 +91,8 @@ export const createLobby = createAsyncThunk<
   const body: CreateLobbyPayload = {
     hostExternalId: payload.hostExternalId,
     hostName: payload.hostName,
-    maxPlayers: payload.maxPlayers,
+    ...(payload.gameMode ? { gameMode: payload.gameMode } : {}),
+    ...(payload.deckValidator ? { deckValidator: payload.deckValidator } : {}),
     ...(payload.gameId?.trim() ? { gameId: payload.gameId.trim() } : {}),
     ...(payload.hostDeckUrl?.trim() ? { hostDeckUrl: payload.hostDeckUrl.trim() } : {}),
   };
@@ -186,6 +200,16 @@ const lobbySlice = createSlice({
       })
       .addCase(refreshLobby.rejected, (state, action) => {
         state.error = action.error.message ?? 'Failed to refresh lobby';
+      })
+      .addCase(fetchOpenLobbies.pending, (state) => {
+        state.loadingLobbies = true;
+      })
+      .addCase(fetchOpenLobbies.fulfilled, (state, action) => {
+        state.loadingLobbies = false;
+        state.openLobbies = action.payload;
+      })
+      .addCase(fetchOpenLobbies.rejected, (state) => {
+        state.loadingLobbies = false;
       });
   },
 });

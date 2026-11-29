@@ -67,6 +67,17 @@ public class BackendResource {
     }
 
     /**
+     * Lists all open pre-game lobbies currently hosted on this backend.
+     *
+     * @return {@code 200 OK} with list of open {@link GameLobby.LobbyState}
+     */
+    @GET
+    @Path("/lobbies")
+    public Response listOpenLobbies() {
+        return Response.ok(lobbyManager.listOpenLobbies()).build();
+    }
+
+    /**
      * Opens a new pre-game multi-player lobby, claims its initial registry lease, seats the host,
      * and validates any host {@code vdb.im} deck link.
      *

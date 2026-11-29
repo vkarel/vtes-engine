@@ -36,8 +36,10 @@ import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.client.ClientSerializationMode;
 import net.vekn.vtes.decks.Deck;
+import net.vekn.vtes.decks.DeckValidator;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameMode;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
@@ -370,7 +372,12 @@ public class GameManager {
             GameRoute route = clusterClient.claimGame(gameId, instanceId, leaseTtlMs)
                     .orElseThrow(() -> new IllegalStateException("Failed to claim registry lease for game " + gameId));
 
-            Game game = buildNewGame(gameId, preparedSeats, request.initialize());
+            Game game = buildNewGame(
+                    gameId,
+                    preparedSeats,
+                    request.initialize(),
+                    GameMode.NORMAL,
+                    env.deckValidator());
             return persistAndCacheGame(
                     gameId,
                     route.leaseEpoch(),
@@ -389,10 +396,14 @@ public class GameManager {
             long leaseEpoch,
             String ownerBackendId,
             String ownerBackendUrl,
+            GameMode gameMode,
+            DeckValidator deckValidator,
             List<SeatedDeck> seats) {
         Objects.requireNonNull(gameId, "gameId is null");
         Objects.requireNonNull(ownerBackendId, "ownerBackendId is null");
         Objects.requireNonNull(ownerBackendUrl, "ownerBackendUrl is null");
+        Objects.requireNonNull(gameMode, "gameMode is null");
+        Objects.requireNonNull(deckValidator, "deckValidator is null");
         Objects.requireNonNull(seats, "seats is null");
         List<PreparedSeat> preparedSeats = seats.stream()
                 .map(s -> new PreparedSeat(s.playerExternalId(), s.name(), s.deck(), List.of(), List.of()))
@@ -403,7 +414,7 @@ public class GameManager {
         ReentrantLock lock = lockFor(gameId);
         lock.lock();
         try {
-            Game game = buildNewGame(gameId, preparedSeats, true);
+            Game game = buildNewGame(gameId, preparedSeats, true, gameMode, deckValidator);
             return persistAndCacheGame(gameId, leaseEpoch, ownerBackendId, ownerBackendUrl, preparedSeats.size(), game);
         } finally {
             lock.unlock();
@@ -760,7 +771,12 @@ public class GameManager {
         }
     }
 
-    private Game buildNewGame(UUID gameId, List<PreparedSeat> seats, boolean initialize) {
+    private Game buildNewGame(
+            UUID gameId,
+            List<PreparedSeat> seats,
+            boolean initialize,
+            GameMode gameMode,
+            DeckValidator deckValidator) {
         Environment env = environment();
         Game.Builder builder = new Game.Builder()
                 .environment(env)
@@ -776,6 +792,7 @@ public class GameManager {
                 .type(EntityType.GAME)
                 .attribute(Attributes.OWNER, gameId)
                 .attribute(Attributes.CONTROLLER, gameId)
+                .attribute(Attributes.GAME_MODE, gameMode)
                 .attribute(Attributes.ROUND, 1)
                 .attribute(Attributes.PHASE, Phase.UNLOCK)
                 .attribute(Attributes.GAME_WINDOW, GameWindow.UNLOCK_PHASE)
@@ -807,7 +824,7 @@ public class GameManager {
                     .build());
 
             if (seat.resolvedDeck() != null) {
-                builder.playerDeck(playerEntityId, seat.resolvedDeck());
+                builder.playerDeck(playerEntityId, seat.resolvedDeck(), deckValidator);
             } else {
                 addDeckCards(builder, env, playerEntityId, seat.rawCryptCardIds(), Region.CRYPT);
                 addDeckCards(builder, env, playerEntityId, seat.rawLibraryCardIds(), Region.LIBRARY);
