@@ -676,7 +676,6 @@ final class StandardCardsCombat {
                                 .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
                                         CombatStep.GAIN_ADDITIONAL_STRIKE)
                                 .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
-                                    StandardGameActions.payBlood(subject, 1);
                                     combat.addAdditionalStrikes(subject.id(), 1);
                                 })))
                         .assignable(allOf(isVampire(), hasDiscipline("cel")))
@@ -687,7 +686,6 @@ final class StandardCardsCombat {
                                 .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
                                         CombatStep.GAIN_ADDITIONAL_STRIKE)
                                 .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
-                                    StandardGameActions.payBlood(subject, 1);
                                     combat.addAdditionalStrikes(subject.id(), 2);
                                 })))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
@@ -1200,8 +1198,6 @@ final class StandardCardsCombat {
                         .combat(CombatEffectDefinition.builder("100378:inf")
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES)
-                                .onAttach((game, combat, effect) -> effect.subject()
-                                        .ifPresent(subject -> StandardGameActions.payBlood(subject, 3)))
                                 .strikeDefinition(StrikeDefinition.builder("100378:inf", StrikeKind.SPECIAL)
                                         .allowedRanges(CombatRange.CLOSE)
                                         .resolver((game, combat, striker, source, declared, opposing) -> {
@@ -1221,8 +1217,6 @@ final class StandardCardsCombat {
                         .combat(CombatEffectDefinition.builder("100378:sup")
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES)
-                                .onAttach((game, combat, effect) -> effect.subject()
-                                        .ifPresent(subject -> StandardGameActions.payBlood(subject, 3)))
                                 .strikeDefinition(StrikeDefinition.builder("100378:sup", StrikeKind.SPECIAL)
                                         .allowedRanges(CombatRange.CLOSE)
                                         .resolver((game, combat, striker, source, declared, opposing) -> {
@@ -2954,8 +2948,6 @@ final class StandardCardsCombat {
                                 .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.CHOOSE_STRIKES)
                                 .initialUses(1)
-                                .onAttach((game, combat, effect) -> effect.subject()
-                                        .ifPresent(subject -> StandardGameActions.payBlood(subject, 1)))
                                 .strikeDefinition(StrikeDefinition.builder("101144:sce", StrikeKind.COMBAT_ENDS)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
@@ -2966,8 +2958,6 @@ final class StandardCardsCombat {
                                 .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.CHOOSE_STRIKES)
                                 .initialUses(1)
-                                .onAttach((game, combat, effect) -> effect.subject()
-                                        .ifPresent(subject -> StandardGameActions.payBlood(subject, 1)))
                                 .strikeDefinition(StrikeDefinition.builder("101144:sce_sup", StrikeKind.COMBAT_ENDS)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .resolver((game, combat, striker, source, declared, opposing) ->
@@ -3257,8 +3247,6 @@ final class StandardCardsCombat {
                         .combat(CombatEffectDefinition.builder("101292:inf")
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES)
-                                .onAttach((game, combat, effect) -> effect.subject()
-                                        .ifPresent(subject -> StandardGameActions.payBlood(subject, 1)))
                                 .strikeDefinition(StrikeDefinition.builder("101292:inf", StrikeKind.COMBAT_ENDS)
                                         .allowedRanges(CombatRange.LONG)
                                         .build()))
@@ -3268,8 +3256,6 @@ final class StandardCardsCombat {
                         .combat(CombatEffectDefinition.builder("101292:sup")
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES)
-                                .onAttach((game, combat, effect) -> effect.subject()
-                                        .ifPresent(subject -> StandardGameActions.payBlood(subject, 1)))
                                 .strikeDefinition(StrikeDefinition.builder("101292:sup", StrikeKind.COMBAT_ENDS)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
@@ -4212,8 +4198,6 @@ final class StandardCardsCombat {
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.DAMAGE_RESOLUTION)
-                                .onAttach((game, combat, effect) -> effect.subject()
-                                        .ifPresent(subject -> StandardGameActions.payBlood(subject, 1)))
                                 .preventionSpec(DamagePreventionSpec.builder("prevent")
                                         .amount(2)
                                         .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
@@ -4229,8 +4213,6 @@ final class StandardCardsCombat {
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.DAMAGE_RESOLUTION)
-                                .onAttach((game, combat, effect) -> effect.subject()
-                                        .ifPresent(subject -> StandardGameActions.payBlood(subject, 1)))
                                 .preventionSpec(DamagePreventionSpec.builder("prevent")
                                         .amount(2)
                                         .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)

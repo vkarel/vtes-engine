@@ -12,6 +12,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param referendumPrompt active referendum control prompt, or {@code null}
  * @param combatPrompt     active combat control prompt, or {@code null}
  * @param secretChoice     active or recently revealed concurrent secret-choice modal, or {@code null}
+ * @param payCost          active interactive cost-payment prompt, or {@code null}
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ClientPrompts(
@@ -19,12 +20,13 @@ public record ClientPrompts(
         ClientActionPrompt actionPrompt,
         ClientReferendumPrompt referendumPrompt,
         ClientCombatPrompt combatPrompt,
-        ClientSecretChoicePrompt secretChoice) {
+        ClientSecretChoicePrompt secretChoice,
+        ClientPayCostPrompt payCost) {
 
-    private static final ClientPrompts EMPTY = new ClientPrompts(null, null, null, null, null);
+    private static final ClientPrompts EMPTY = new ClientPrompts(null, null, null, null, null, null);
 
     /**
-     * Backwards-compatible constructor without a concurrent secret-choice prompt.
+     * Backwards-compatible constructor without a concurrent secret-choice or pay-cost prompt.
      *
      * @param argumentPrompt   pending {@code ProvideGameActionArgument} prompt, or {@code null}
      * @param actionPrompt     active minion action control prompt, or {@code null}
@@ -36,7 +38,25 @@ public record ClientPrompts(
             ClientActionPrompt actionPrompt,
             ClientReferendumPrompt referendumPrompt,
             ClientCombatPrompt combatPrompt) {
-        this(argumentPrompt, actionPrompt, referendumPrompt, combatPrompt, null);
+        this(argumentPrompt, actionPrompt, referendumPrompt, combatPrompt, null, null);
+    }
+
+    /**
+     * Backwards-compatible constructor without a pay-cost prompt.
+     *
+     * @param argumentPrompt   pending {@code ProvideGameActionArgument} prompt, or {@code null}
+     * @param actionPrompt     active minion action control prompt, or {@code null}
+     * @param referendumPrompt active referendum control prompt, or {@code null}
+     * @param combatPrompt     active combat control prompt, or {@code null}
+     * @param secretChoice     active or recently revealed concurrent secret-choice modal, or {@code null}
+     */
+    public ClientPrompts(
+            ClientArgumentPrompt argumentPrompt,
+            ClientActionPrompt actionPrompt,
+            ClientReferendumPrompt referendumPrompt,
+            ClientCombatPrompt combatPrompt,
+            ClientSecretChoicePrompt secretChoice) {
+        this(argumentPrompt, actionPrompt, referendumPrompt, combatPrompt, secretChoice, null);
     }
 
     /**
@@ -59,6 +79,7 @@ public record ClientPrompts(
                 && actionPrompt == null
                 && referendumPrompt == null
                 && combatPrompt == null
-                && secretChoice == null;
+                && secretChoice == null
+                && payCost == null;
     }
 }

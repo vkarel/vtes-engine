@@ -296,12 +296,23 @@ export interface ClientSecretChoicePrompt {
   players: ClientSecretChoicePlayerStatus[];
 }
 
+export interface ClientPayCostPrompt {
+  gameActionId: string;
+  payingPlayerId: string;
+  sourceCardId?: string | null;
+  sourceCardName?: string | null;
+  remainingBlood: number;
+  remainingPool: number;
+  canPayRemaining: boolean;
+}
+
 export interface ClientPrompts {
   argumentPrompt?: ClientArgumentPrompt | null;
   actionPrompt?: ClientActionPrompt | null;
   referendumPrompt?: ClientReferendumPrompt | null;
   combatPrompt?: ClientCombatPrompt | null;
   secretChoice?: ClientSecretChoicePrompt | null;
+  payCost?: ClientPayCostPrompt | null;
 }
 
 export type GameActionType =
@@ -311,6 +322,7 @@ export type GameActionType =
   | 'REACTION'
   | 'COMBAT'
   | 'REFERENDUM'
+  | 'PAY_COST'
   | 'EVENT'
   | 'USE';
 

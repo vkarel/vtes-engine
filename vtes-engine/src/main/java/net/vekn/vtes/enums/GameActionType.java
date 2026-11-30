@@ -42,6 +42,11 @@ public enum GameActionType {
     /**
      * Internal terms-gathering game action for a political referendum (skips cancel window).
      */
-    REFERENDUM
+    REFERENDUM,
+
+    /**
+     * Internal cost-payment game action (skips cancel window).
+     */
+    PAY_COST
 }
 

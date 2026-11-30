@@ -8,6 +8,7 @@ import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.CrossTableBlockPredicate;
 import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.effects.WeaponDefinition;
@@ -266,5 +267,24 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     default boolean allowsCrossTableBlock(Game game, ActionView action, View candidateMinion) {
         return crossTableBlockPredicates().stream()
                 .anyMatch(predicate -> predicate.allowsCrossTableBlock(game, action, candidateMinion));
+    }
+
+    /**
+     * Returns any {@link CostModifier} instances contributed while a copy of this card is in play.
+     *
+     * @return unmodifiable list of cost modifiers
+     */
+    default List<CostModifier> costModifiers() {
+        return List.of();
+    }
+
+    /**
+     * Returns any {@link CostModifier.AlternateCostSource} instances contributed while a copy of
+     * this card is in play.
+     *
+     * @return unmodifiable list of alternate cost sources
+     */
+    default List<CostModifier.AlternateCostSource> alternateCostSources() {
+        return List.of();
     }
 }

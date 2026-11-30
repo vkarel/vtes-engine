@@ -97,9 +97,22 @@ public final class StandardGameActions {
     public static final String DISCARD_CARD = "standard_discard_card";
 
     /**
-     * Game action identifier for concurrent secret number selection on {@code Game of Malkav}.
+     * Game action identifier for concurrent secret number selection on
+     * {@code Game of Malkav}.
      */
     public static final String GAME_OF_MALKAV_CHOOSE = "100800:choose";
+
+    /**
+     * Standard game action identifier for the internal {@code PAY_COST} window
+     * holder.
+     */
+    public static final String PAY_COST = CardCostCalculator.PAY_COST_ACTION_ID;
+
+    /**
+     * Standard game action identifier for paying remaining card/action cost from
+     * default sources.
+     */
+    public static final String PAY_REMAINING_COST = CardCostCalculator.PAY_REMAINING_COST_ACTION_ID;
 
     /**
      * Standard game action identifier for transferring pool to a vampire in the
@@ -122,7 +135,8 @@ public final class StandardGameActions {
 
     /**
      * Standard game action identifier for drawing one card from the crypt into the
-     * uncontrolled region during the influence phase at a cost of 4 transfers and 1 pool.
+     * uncontrolled region during the influence phase at a cost of 4 transfers and 1
+     * pool.
      */
     public static final String INFLUENCE_DRAW_CRYPT = "standard_influence_draw_crypt";
 
@@ -157,26 +171,32 @@ public final class StandardGameActions {
     public static final String EDGE_UNLOCK_POOL = "standard_edge_unlock_pool";
 
     /**
-     * Standard game action identifier for ending the active player's current turn phase
+     * Standard game action identifier for ending the active player's current turn
+     * phase
      * once no mandatory game actions remain unresolved.
      */
     public static final String END_PHASE = "standard_end_phase";
 
     /**
-     * Standard game action identifier for passing cancel-window priority to the next
-     * Methuselah in cancel order (or closing the cancel window if all eligible players
+     * Standard game action identifier for passing cancel-window priority to the
+     * next
+     * Methuselah in cancel order (or closing the cancel window if all eligible
+     * players
      * have passed).
      */
     public static final String PASS_CANCEL_PRIORITY = "standard_pass_cancel_priority";
 
     /**
-     * Standard game action identifier for casting votes during an active referendum's
-     * {@link ReferendumState#POLLING} step (from a player, a controlled minion, or burning The Edge).
+     * Standard game action identifier for casting votes during an active
+     * referendum's
+     * {@link ReferendumState#POLLING} step (from a player, a controlled minion, or
+     * burning The Edge).
      */
     public static final String CAST_VOTES = "standard_cast_votes";
 
     /**
-     * Standard game action identifier for casting a Priscus sub-referendum ballot during an
+     * Standard game action identifier for casting a Priscus sub-referendum ballot
+     * during an
      * active referendum's {@link ReferendumState#POLLING} step.
      */
     public static final String CAST_BALLOT = "standard_cast_ballot";
@@ -263,10 +283,14 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates the definition for the standard discard card game action, usable by the active
-     * Methuselah during {@link Phase#DISCARD} while holding at least one discard phase action and
-     * at least one card in hand. Spends one discard phase action, moves the chosen card from hand
-     * to the ash heap, and immediately enqueues {@link net.vekn.vtes.events.DrawToHandSizeEvent}.
+     * Creates the definition for the standard discard card game action, usable by
+     * the active
+     * Methuselah during {@link Phase#DISCARD} while holding at least one discard
+     * phase action and
+     * at least one card in hand. Spends one discard phase action, moves the chosen
+     * card from hand
+     * to the ash heap, and immediately enqueues
+     * {@link net.vekn.vtes.events.DrawToHandSizeEvent}.
      *
      * @return the {@link GameActionDefinition} for discarding a card from hand
      */
@@ -438,11 +462,14 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates the definition for the standard influence-phase crypt draw action, allowing the
-     * active player to spend 4 transfers and 1 pool to draw one card from their crypt into their
+     * Creates the definition for the standard influence-phase crypt draw action,
+     * allowing the
+     * active player to spend 4 transfers and 1 pool to draw one card from their
+     * crypt into their
      * uncontrolled region.
      *
-     * @return the {@link GameActionDefinition} for drawing a crypt card during influence phase
+     * @return the {@link GameActionDefinition} for drawing a crypt card during
+     *         influence phase
      */
     public static GameActionDefinition influenceDrawCrypt() {
         return GameActionDefinitionBuilder.create(INFLUENCE_DRAW_CRYPT)
@@ -696,9 +723,11 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates the definition for the standard pass-cancel-priority action enabling the
+     * Creates the definition for the standard pass-cancel-priority action enabling
+     * the
      * Methuselah who holds priority during {@link GameWindow#CANCEL_WINDOW} to pass
-     * priority to the next Methuselah in cancel order (or close the cancel window when all
+     * priority to the next Methuselah in cancel order (or close the cancel window
+     * when all
      * eligible players have passed).
      *
      * @return the {@link GameActionDefinition} for passing cancel priority
@@ -743,8 +772,10 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates the definition for the standard cast-votes action allowing the Methuselah holding
-     * referendum impulse during {@link ReferendumState#POLLING} to cast available votes from a
+     * Creates the definition for the standard cast-votes action allowing the
+     * Methuselah holding
+     * referendum impulse during {@link ReferendumState#POLLING} to cast available
+     * votes from a
      * player, a controlled minion, or by burning The Edge.
      *
      * @return the {@link GameActionDefinition} for casting votes
@@ -812,8 +843,10 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates the definition for the standard cast-ballot action allowing the Methuselah holding
-     * referendum impulse during {@link ReferendumState#POLLING} to cast a Priscus sub-referendum
+     * Creates the definition for the standard cast-ballot action allowing the
+     * Methuselah holding
+     * referendum impulse during {@link ReferendumState#POLLING} to cast a Priscus
+     * sub-referendum
      * ballot with an eligible controlled Priscus vampire.
      *
      * @return the {@link GameActionDefinition} for casting a Priscus ballot
@@ -862,7 +895,8 @@ public final class StandardGameActions {
 
     /**
      * Creates the definition for the standard bleed action performed by any ready
-     * minion (vampire, imbued, or ally), automatically targeting the acting Methuselah's prey.
+     * minion (vampire, imbued, or ally), automatically targeting the acting
+     * Methuselah's prey.
      *
      * @return the {@link GameActionDefinition} for bleeding
      */
@@ -1063,12 +1097,16 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates a {@link GameActionDefinitionBuilder} for playing a Location Hunting Ground Master card
-     * from hand into play attached to the controlling player, deducting {@code poolCost} and checking
+     * Creates a {@link GameActionDefinitionBuilder} for playing a Location Hunting
+     * Ground Master card
+     * from hand into play attached to the controlling player, deducting
+     * {@code poolCost} and checking
      * an optional {@code extraPlayRequirement}.
      *
-     * @param poolCost             pool cost paid when playing the card ({@code 0} if free)
-     * @param extraPlayRequirement additional requirement on play (e.g. controlling a ready vampire of a
+     * @param poolCost             pool cost paid when playing the card ({@code 0}
+     *                             if free)
+     * @param extraPlayRequirement additional requirement on play (e.g. controlling
+     *                             a ready vampire of a
      *                             specific clan or path), or {@code null} if none
      * @return configured Master play action builder
      */
@@ -1088,16 +1126,15 @@ public final class StandardGameActions {
                 .usable(usability)
                 .evaluate((game, actionView) -> {
                     PlayerView player = actionView.controller().as(PlayerView.class);
-                    if (poolCost > 0) {
-                        payPool(game, player, poolCost);
-                    }
                     putPlayedMasterInPlay(game, actionView, player);
                 });
     }
 
     /**
-     * Creates a {@link GameActionDefinitionBuilder} for playing a Clan Hunting Ground Master card
-     * from hand into play, requiring the Methuselah to pay {@code poolCost} and control a ready
+     * Creates a {@link GameActionDefinitionBuilder} for playing a Clan Hunting
+     * Ground Master card
+     * from hand into play, requiring the Methuselah to pay {@code poolCost} and
+     * control a ready
      * vampire of {@code clan}.
      *
      * @param clan     required clan name, must not be null
@@ -1112,8 +1149,10 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates a {@link GameActionDefinitionBuilder} for the standard in-play Hunting Ground unlock-phase
-     * action granting 1 blood (capped at capacity) to any ready controlled vampire that has not yet
+     * Creates a {@link GameActionDefinitionBuilder} for the standard in-play
+     * Hunting Ground unlock-phase
+     * action granting 1 blood (capped at capacity) to any ready controlled vampire
+     * that has not yet
      * gained blood from a hunting ground during this unlock phase.
      *
      * @return configured in-play Hunting Ground unlock action builder
@@ -1123,12 +1162,17 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates a {@link GameActionDefinitionBuilder} for an in-play Hunting Ground unlock-phase
-     * action granting 1 blood (capped at capacity) to an eligible ready controlled vampire satisfying
-     * {@code targetVampireRequirement} that has not yet gained blood from a hunting ground this turn.
+     * Creates a {@link GameActionDefinitionBuilder} for an in-play Hunting Ground
+     * unlock-phase
+     * action granting 1 blood (capped at capacity) to an eligible ready controlled
+     * vampire satisfying
+     * {@code targetVampireRequirement} that has not yet gained blood from a hunting
+     * ground this turn.
      *
-     * @param targetVampireRequirement additional requirement tested against the recipient vampire, or
-     *                                 {@code null} to allow any ready controlled vampire
+     * @param targetVampireRequirement additional requirement tested against the
+     *                                 recipient vampire, or
+     *                                 {@code null} to allow any ready controlled
+     *                                 vampire
      * @return configured in-play Hunting Ground unlock action builder
      */
     public static GameActionDefinitionBuilder huntingGroundGainBlood(BiPredicate<Game, View> targetVampireRequirement) {
@@ -1177,7 +1221,8 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates the unlock-phase action for Jungle Hunting Ground ({@code 101030}) that locks the
+     * Creates the unlock-phase action for Jungle Hunting Ground ({@code 101030})
+     * that locks the
      * location to store 1 blood counter when it currently has fewer than 3 blood.
      *
      * @return configured add-blood action builder
@@ -1212,8 +1257,10 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates the unlock-phase action for Jungle Hunting Ground ({@code 101030}) that locks the
-     * location to move all stored blood (capped at capacity) to an eligible ready Laibon vampire.
+     * Creates the unlock-phase action for Jungle Hunting Ground ({@code 101030})
+     * that locks the
+     * location to move all stored blood (capped at capacity) to an eligible ready
+     * Laibon vampire.
      *
      * @return configured move-blood action builder
      */
@@ -1269,9 +1316,12 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates the unlock-phase action for Poacher's Hunting Ground ({@code 101404}), allowing the
-     * controlling Methuselah to give 1 blood (capped at capacity) to up to {@code X} ready Anarch
-     * vampires per unlock phase, where {@code X} is the number of non-derivative hunting grounds
+     * Creates the unlock-phase action for Poacher's Hunting Ground
+     * ({@code 101404}), allowing the
+     * controlling Methuselah to give 1 blood (capped at capacity) to up to
+     * {@code X} ready Anarch
+     * vampires per unlock phase, where {@code X} is the number of non-derivative
+     * hunting grounds
      * currently controlled by other Methuselahs.
      *
      * @return configured Poacher's Hunting Ground unlock action builder
@@ -1291,8 +1341,8 @@ public final class StandardGameActions {
                         && provider.isInPlay()
                         && !provider.isContested()
                         && subject instanceof PlayerView player
-                        && provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0)
-                                < countOtherPlayersNonDerivativeHuntingGrounds(game, player.id())
+                        && provider.optionalInteger(Attributes.HUNTING_GROUND_USED,
+                                0) < countOtherPlayersNonDerivativeHuntingGrounds(game, player.id())
                         && !eligibleHuntingGroundTargets(game, player, anarchFilter).isEmpty())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -1731,12 +1781,6 @@ public final class StandardGameActions {
         if (game == null || action == null) {
             return;
         }
-        if (bloodCost > 0) {
-            payActingMinionBlood(action, bloodCost);
-        }
-        if (poolCost > 0) {
-            action.actingPlayer().ifPresent(player -> payPool(game, player, poolCost));
-        }
         Optional<View> sourceOpt = action.sourceCard();
         Optional<View> actorOpt = action.actingMinion();
         if (sourceOpt.isEmpty() || actorOpt.isEmpty()) {
@@ -1761,8 +1805,10 @@ public final class StandardGameActions {
     }
 
     /**
-     * Returns a provider usability predicate restricting an in-hand card's action to the
-     * {@link Region#HAND} region so recruitment or play-from-hand actions never appear on
+     * Returns a provider usability predicate restricting an in-hand card's action
+     * to the
+     * {@link Region#HAND} region so recruitment or play-from-hand actions never
+     * appear on
      * copies already in play or uncontrolled.
      *
      * @return hand-region provider usability predicate
@@ -1773,7 +1819,8 @@ public final class StandardGameActions {
     }
 
     /**
-     * Returns a provider usability predicate restricting an in-play permanent's own ability
+     * Returns a provider usability predicate restricting an in-play permanent's own
+     * ability
      * strictly to that uncontested in-play entity acting for itself.
      *
      * @return uncontested in-play self provider usability predicate
@@ -1787,7 +1834,8 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates a typed {@link NumberRangeArgument} choosing {@code min..actingMinion.blood}
+     * Creates a typed {@link NumberRangeArgument} choosing
+     * {@code min..actingMinion.blood}
      * for variable-X blood-cost recruit actions such as {@code Reanimated Corpse}.
      *
      * @param argumentName target attribute name, must not be null
@@ -1810,13 +1858,16 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates an {@link ActionDefinition} for recruiting an Ally card from hand (undirected,
+     * Creates an {@link ActionDefinition} for recruiting an Ally card from hand
+     * (undirected,
      * {@code +1} stealth) paying fixed blood and/or pool costs on success.
      *
      * @param bloodCost   blood cost deducted from the acting minion on success
      * @param poolCost    pool cost deducted from the acting player on success
-     * @param entersReady {@code true} if the ally enters {@link Region#READY} immediately,
-     *                    {@code false} for the normal {@link Region#UNCONTROLLED} region
+     * @param entersReady {@code true} if the ally enters {@link Region#READY}
+     *                    immediately,
+     *                    {@code false} for the normal {@link Region#UNCONTROLLED}
+     *                    region
      * @return configured recruit ally action definition builder
      */
     public static ActionDefinition.Builder recruitAllyActionDefinition(
@@ -1827,18 +1878,25 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates an {@link ActionDefinition} for recruiting an Ally card from hand (undirected,
-     * {@code +1} stealth) paying fixed blood and/or pool costs on success and optionally overriding
+     * Creates an {@link ActionDefinition} for recruiting an Ally card from hand
+     * (undirected,
+     * {@code +1} stealth) paying fixed blood and/or pool costs on success and
+     * optionally overriding
      * base life/strength/bleed (for superior discipline play modes).
      *
      * @param bloodCost        blood cost deducted from the acting minion on success
      * @param poolCost         pool cost deducted from the acting player on success
-     * @param entersReady      {@code true} if the ally enters {@link Region#READY} immediately,
+     * @param entersReady      {@code true} if the ally enters {@link Region#READY}
+     *                         immediately,
      *                         {@code false} for {@link Region#UNCONTROLLED}
-     * @param lifeOverride     optional override for starting life, or {@code null} to use card life
-     * @param strengthOverride optional override for base strength, or {@code null} to use card strength
-     * @param bleedOverride    optional override for base bleed, or {@code null} to use card bleed
-     * @param effectLevel      optional play-mode effect level marker to persist, or {@code null}
+     * @param lifeOverride     optional override for starting life, or {@code null}
+     *                         to use card life
+     * @param strengthOverride optional override for base strength, or {@code null}
+     *                         to use card strength
+     * @param bleedOverride    optional override for base bleed, or {@code null} to
+     *                         use card bleed
+     * @param effectLevel      optional play-mode effect level marker to persist, or
+     *                         {@code null}
      * @return configured recruit ally action definition builder
      */
     public static ActionDefinition.Builder recruitAllyActionDefinition(
@@ -1858,11 +1916,14 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates an {@link ActionDefinition} for recruiting a variable-{@code X} blood cost Ally card
+     * Creates an {@link ActionDefinition} for recruiting a variable-{@code X} blood
+     * cost Ally card
      * from hand (undirected, {@code +1} stealth).
      *
-     * @param entersReady {@code true} if the ally enters {@link Region#READY} immediately
-     * @param effectLevel optional play-mode effect level marker to persist, or {@code null}
+     * @param entersReady {@code true} if the ally enters {@link Region#READY}
+     *                    immediately
+     * @param effectLevel optional play-mode effect level marker to persist, or
+     *                    {@code null}
      * @return configured recruit ally action definition builder
      */
     public static ActionDefinition.Builder recruitVariableBloodAllyActionDefinition(
@@ -1871,6 +1932,7 @@ public final class StandardGameActions {
         return ActionDefinition.builder()
                 .baseStealth(1)
                 .directed(false)
+                .variableBloodCost((game, action) -> Math.max(0, action.optionalInteger(Attributes.AMOUNT, 0)))
                 .resolveAction((game, action) -> {
                     int x = Math.max(0, action.optionalInteger(Attributes.AMOUNT, 0));
                     resolveRecruitAllyAction(game, action, x, 0, entersReady, null, null, null, effectLevel);
@@ -1878,21 +1940,27 @@ public final class StandardGameActions {
     }
 
     /**
-     * Resolves a successful Recruit Ally minion action by deducting costs, initializing basic ally
-     * attributes ({@link Attributes#LIFE}, {@link Attributes#STRENGTH}, {@link Attributes#BLEED_AMOUNT},
-     * plus optional passive {@link Attributes#STEALTH}/{@link Attributes#INTERCEPT} and
-     * {@code effectLevel}), moving the card to {@link Region#READY} or {@link Region#UNCONTROLLED},
+     * Resolves a successful Recruit Ally minion action by deducting costs,
+     * initializing basic ally
+     * attributes ({@link Attributes#LIFE}, {@link Attributes#STRENGTH},
+     * {@link Attributes#BLEED_AMOUNT},
+     * plus optional passive {@link Attributes#STEALTH}/{@link Attributes#INTERCEPT}
+     * and
+     * {@code effectLevel}), moving the card to {@link Region#READY} or
+     * {@link Region#UNCONTROLLED},
      * checking uniqueness contesting, and reconciling affected players.
      *
      * @param game             the game instance, may be {@code null}
      * @param action           the ongoing minion action view, may be {@code null}
      * @param bloodCost        blood cost deducted from the acting minion on success
      * @param poolCost         pool cost deducted from the acting player on success
-     * @param entersReady      {@code true} to enter {@link Region#READY}, {@code false} for {@link Region#UNCONTROLLED}
+     * @param entersReady      {@code true} to enter {@link Region#READY},
+     *                         {@code false} for {@link Region#UNCONTROLLED}
      * @param lifeOverride     optional starting life override, or {@code null}
      * @param strengthOverride optional base strength override, or {@code null}
      * @param bleedOverride    optional base bleed override, or {@code null}
-     * @param effectLevel      optional play-mode effect level marker, or {@code null}
+     * @param effectLevel      optional play-mode effect level marker, or
+     *                         {@code null}
      */
     public static void resolveRecruitAllyAction(
             Game game,
@@ -1906,12 +1974,6 @@ public final class StandardGameActions {
             String effectLevel) {
         if (game == null || action == null) {
             return;
-        }
-        if (bloodCost > 0) {
-            payActingMinionBlood(action, bloodCost);
-        }
-        if (poolCost > 0) {
-            action.actingPlayer().ifPresent(player -> payPool(game, player, poolCost));
         }
         Optional<View> sourceOpt = action.sourceCard();
         if (sourceOpt.isEmpty()) {
@@ -1966,13 +2028,18 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates a {@link GameActionDefinitionBuilder} for an in-play Ally's enter-combat
-     * {@code Ⓓ} action, strictly usable only by that uncontested ready Ally in play.
+     * Creates a {@link GameActionDefinitionBuilder} for an in-play Ally's
+     * enter-combat
+     * {@code Ⓓ} action, strictly usable only by that uncontested ready Ally in
+     * play.
      *
-     * @param vampiresOnly          {@code true} if the ally can only enter combat with a ready vampire
-     * @param extraTargetFilter     optional extra requirement on the target minion, or {@code null}
-     * @param lifeCost              optional life burned by the acting ally when the action succeeds
-     * @param baseStealth           innate stealth bonus on this enter-combat action
+     * @param vampiresOnly      {@code true} if the ally can only enter combat with
+     *                          a ready vampire
+     * @param extraTargetFilter optional extra requirement on the target minion, or
+     *                          {@code null}
+     * @param lifeCost          optional life burned by the acting ally when the
+     *                          action succeeds
+     * @param baseStealth       innate stealth bonus on this enter-combat action
      * @return configured enter-combat game action builder
      */
     public static GameActionDefinitionBuilder allyEnterCombatAction(
@@ -2046,8 +2113,10 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates a {@link GameActionDefinitionBuilder} for an in-play Ally's action to gain
-     * {@code amount} life (undirected), strictly usable only by that uncontested ready Ally.
+     * Creates a {@link GameActionDefinitionBuilder} for an in-play Ally's action to
+     * gain
+     * {@code amount} life (undirected), strictly usable only by that uncontested
+     * ready Ally.
      *
      * @param amount      positive life gained on resolution
      * @param baseStealth innate stealth bonus on the action
@@ -2070,8 +2139,10 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates a {@link TriggerDefinitionBuilder} for an Ally's unlock-phase self-heal trigger,
-     * gaining {@code amount} life capped at its printed starting {@link Card#LIFE} when currently
+     * Creates a {@link TriggerDefinitionBuilder} for an Ally's unlock-phase
+     * self-heal trigger,
+     * gaining {@code amount} life capped at its printed starting {@link Card#LIFE}
+     * when currently
      * below starting life at the start of its controller's {@link Phase#UNLOCK}.
      *
      * @param amount positive maximum life healed per unlock phase
@@ -2418,9 +2489,46 @@ public final class StandardGameActions {
                 passCancelPriority(),
                 castVotes(),
                 castBallot(),
-                gameOfMalkavChoose()));
+                gameOfMalkavChoose(),
+                payCostDefinition(),
+                payRemainingCostDefinition()));
         definitions.addAll(cards.gameActionDefinitions());
         return new GameActionDefinitionsRepository(definitions);
+    }
+
+    private static GameActionDefinition payCostDefinition() {
+        return GameActionDefinitionBuilder.create()
+                .id(PAY_COST)
+                .name("Pay Cost")
+                .type(GameActionType.PAY_COST)
+                .assignable((game, subject) -> false)
+                .usable((game, subject) -> false)
+                .build();
+    }
+
+    private static GameActionDefinition payRemainingCostDefinition() {
+        return GameActionDefinitionBuilder.create()
+                .id(PAY_REMAINING_COST)
+                .name("Pay Remaining Cost")
+                .type(GameActionType.USE)
+                .assignable(isPlayer())
+                .usable((game, subject) -> {
+                    if (game == null || subject == null
+                            || game.view().currentWindow() != GameWindow.PAY_COST) {
+                        return false;
+                    }
+                    Optional<GameActionView> payCostOpt = CardCostCalculator.findActivePayCostView(game);
+                    if (payCostOpt.isEmpty()) {
+                        return false;
+                    }
+                    GameActionView payCost = payCostOpt.get();
+                    UUID payingPlayerId = payCost.optionalId(Attributes.COST_PAYING_PLAYER).orElse(null);
+                    return subject.id().equals(payingPlayerId)
+                            && CardCostCalculator.canPayRemainingFromDefault(game, payCost);
+                })
+                .evaluate((game, actionView) -> CardCostCalculator.findActivePayCostView(game)
+                        .ifPresent(payCost -> CardCostCalculator.payRemainingOnly(game, payCost)))
+                .build();
     }
 
     /**
@@ -3475,8 +3583,10 @@ public final class StandardGameActions {
     }
 
     /**
-     * Resolves a minion action that places its played action card into the acting player's
-     * {@link Region#IN_PLAY} region as an unlocked permanent (such as Army of Rats).
+     * Resolves a minion action that places its played action card into the acting
+     * player's
+     * {@link Region#IN_PLAY} region as an unlocked permanent (such as Army of
+     * Rats).
      *
      * @param game   the current game instance, may be {@code null}
      * @param action the ongoing minion action view, may be {@code null}
@@ -3495,9 +3605,12 @@ public final class StandardGameActions {
     }
 
     /**
-     * Transfers control of an in-play permanent (such as a stolen location) to {@code newController},
-     * updating its {@link Attributes#CONTROLLER}, re-attaching it to {@code newController}, and
-     * reconciling both affected players so triggers and provided actions re-bind cleanly.
+     * Transfers control of an in-play permanent (such as a stolen location) to
+     * {@code newController},
+     * updating its {@link Attributes#CONTROLLER}, re-attaching it to
+     * {@code newController}, and
+     * reconciling both affected players so triggers and provided actions re-bind
+     * cleanly.
      *
      * @param game          the current game instance, may be {@code null}
      * @param permanent     the in-play permanent view, may be {@code null}
@@ -3525,11 +3638,14 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates a {@link GameActionDefinitionBuilder} provided by an in-play permanent (such as
-     * Army of Rats) that allows any ready, unlocked minion to take a {@code (D)} action directed at
+     * Creates a {@link GameActionDefinitionBuilder} provided by an in-play
+     * permanent (such as
+     * Army of Rats) that allows any ready, unlocked minion to take a {@code (D)}
+     * action directed at
      * the permanent's controller to burn that permanent.
      *
-     * @param cardId card identifier of the permanent providing this burn action, must not be null
+     * @param cardId card identifier of the permanent providing this burn action,
+     *               must not be null
      * @return configured {@link GameActionDefinitionBuilder}
      */
     public static GameActionDefinitionBuilder burnInPlayCardAction(String cardId) {
@@ -3567,7 +3683,8 @@ public final class StandardGameActions {
     }
 
     /**
-     * Validates that {@code targetCardIdStr} refers to an uncontested {@link Region#IN_PLAY} permanent
+     * Validates that {@code targetCardIdStr} refers to an uncontested
+     * {@link Region#IN_PLAY} permanent
      * matching {@code cardId}.
      *
      * @param cardId expected card identifier, must not be null
@@ -3594,8 +3711,10 @@ public final class StandardGameActions {
     }
 
     /**
-     * Validates that {@code TARGET_CARD} refers to an {@link Region#IN_PLAY} {@code location}
-     * permanent controlled by a Methuselah other than the acting player (used by Dominate Kine).
+     * Validates that {@code TARGET_CARD} refers to an {@link Region#IN_PLAY}
+     * {@code location}
+     * permanent controlled by a Methuselah other than the acting player (used by
+     * Dominate Kine).
      *
      * @return argument validator predicate for {@link Attributes#TARGET_CARD}
      */
@@ -3619,8 +3738,10 @@ public final class StandardGameActions {
     }
 
     /**
-     * Resolves {@code Vast Wealth}: scans the acting player's library top-down for the first
-     * {@code Equipment} card, pays its blood/pool cost if affordable, equips it onto the acting
+     * Resolves {@code Vast Wealth}: scans the acting player's library top-down for
+     * the first
+     * {@code Equipment} card, pays its blood/pool cost if affordable, equips it
+     * onto the acting
      * minion, and shuffles the remaining library.
      *
      * @param game   the current game instance, may be {@code null}
@@ -3673,9 +3794,12 @@ public final class StandardGameActions {
     }
 
     /**
-     * Applies {@code amount} points of non-combat aggravated damage to {@code vampire} (e.g.
-     * Daring the Dawn): burns 1 blood per point while blood remains (or burns the vampire if a point
-     * cannot be paid from blood), and sends a surviving vampire to {@link Region#TORPOR}.
+     * Applies {@code amount} points of non-combat aggravated damage to
+     * {@code vampire} (e.g.
+     * Daring the Dawn): burns 1 blood per point while blood remains (or burns the
+     * vampire if a point
+     * cannot be paid from blood), and sends a surviving vampire to
+     * {@link Region#TORPOR}.
      *
      * @param game    the current game instance, may be {@code null}
      * @param vampire the vampire taking aggravated damage, may be {@code null}
@@ -3707,7 +3831,8 @@ public final class StandardGameActions {
     }
 
     /**
-     * Initiates a concurrent secret-number prompt for {@code Game of Malkav} ({@code "100800"})
+     * Initiates a concurrent secret-number prompt for {@code Game of Malkav}
+     * ({@code "100800"})
      * across all non-ousted Methuselahs.
      *
      * @param game       the current game instance
@@ -3736,11 +3861,13 @@ public final class StandardGameActions {
     }
 
     /**
-     * Records a Methuselah's secret number submission for {@code Game of Malkav} and reveals/resolves
+     * Records a Methuselah's secret number submission for {@code Game of Malkav}
+     * and reveals/resolves
      * all choices simultaneously once every active participant has submitted.
      *
      * @param game       the current game instance, must not be null
-     * @param actionView the active {@code "100800:choose"} game action view, must not be null
+     * @param actionView the active {@code "100800:choose"} game action view, must
+     *                   not be null
      * @param playerId   the submitting Methuselah UUID, must not be null
      * @param value      the submitted number string, must not be null
      */
@@ -3818,7 +3945,8 @@ public final class StandardGameActions {
     }
 
     /**
-     * Decodes {@link Attributes#SECRET_CHOICE_SUBMISSIONS} into an ordered player-to-choice map.
+     * Decodes {@link Attributes#SECRET_CHOICE_SUBMISSIONS} into an ordered
+     * player-to-choice map.
      *
      * @param raw comma-separated {@code playerId=choice} string
      * @return decoded submissions map

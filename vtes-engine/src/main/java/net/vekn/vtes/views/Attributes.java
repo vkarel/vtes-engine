@@ -341,4 +341,24 @@ public interface Attributes {
     String SECRET_CHOICE_REVEALED = "secretChoiceRevealed";
     /** Attribute key on {@code GameView} storing comma-separated {@code playerId=choice:poolDelta} reveal results. */
     String SECRET_CHOICE_RESULTS = "secretChoiceResults";
+
+    // Card cost payment attributes
+    /** Attribute key on a {@code PAY_COST} {@code GameActionView} for remaining blood cost to pay. */
+    String BLOOD_COST_REMAINING = "bloodCostRemaining";
+    /** Attribute key on a {@code PAY_COST} {@code GameActionView} for remaining pool cost to pay. */
+    String POOL_COST_REMAINING = "poolCostRemaining";
+    /** Attribute key on a {@code PAY_COST} {@code GameActionView} for the source card entity UUID. */
+    String COST_SOURCE_CARD = "costSourceCard";
+    /** Attribute key on a {@code PAY_COST} {@code GameActionView} for the paying minion entity UUID. */
+    String COST_PAYING_MINION = "costPayingMinion";
+    /** Attribute key on a {@code PAY_COST} {@code GameActionView} for the paying player entity UUID. */
+    String COST_PAYING_PLAYER = "costPayingPlayer";
+    /** Attribute key on a {@code PAY_COST} {@code GameActionView} for the target {@code ActionView} UUID. */
+    String COST_TARGET_ACTION = "costTargetAction";
+    /** Attribute key on a {@code PAY_COST} {@code GameActionView} for the target {@code GameActionView} UUID. */
+    String COST_TARGET_GAME_ACTION = "costTargetGameAction";
+    /** Attribute key marking that a {@code GameActionView} or {@code ActionView} has completed cost payment. */
+    String COST_PAID = "costPaid";
+    /** Attribute key marking that a {@code GameActionView} or {@code ActionView} fizzled because cost could not be paid. */
+    String COST_FIZZLED = "costFizzled";
 }

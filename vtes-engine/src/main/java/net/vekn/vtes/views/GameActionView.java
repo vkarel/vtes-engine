@@ -343,7 +343,9 @@ public class GameActionView extends View {
         }
         if (currentArgumentIndex() >= definition().arguments().size()) {
             clearArgumentPrompt();
-            if (actionType() == GameActionType.USE || actionType() == GameActionType.REFERENDUM) {
+            if (actionType() == GameActionType.USE
+                    || actionType() == GameActionType.REFERENDUM
+                    || actionType() == GameActionType.PAY_COST) {
                 setState(GameActionState.READY);
                 game().queue().pushFirst(Events.gameActionFinalize(id()));
             } else {

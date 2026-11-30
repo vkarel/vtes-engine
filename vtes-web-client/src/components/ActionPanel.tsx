@@ -37,6 +37,7 @@ const STANDARD_ACTION_LABELS: Record<string, string> = {
   standard_pass_cancel_priority: 'Pass Cancel Priority',
   standard_cast_votes: 'Cast Votes',
   standard_cast_ballot: 'Cast Ballot',
+  payRemainingCost: 'Pay Remaining Cost',
 };
 
 function resolvePlayerName(
@@ -461,6 +462,33 @@ export function ActionPanel() {
                 {formatActionChoiceLabel(choice, phase, entitiesById, cardsById)}
               </button>
             ))}
+          </div>
+        )}
+
+        {prompts?.payCost && gameId && viewerPlayerId && (
+          <div className="prompt-card">
+            <div className="prompt-title">
+              Pay Card Cost{prompts.payCost.sourceCardName ? `: ${prompts.payCost.sourceCardName}` : ''}
+            </div>
+            <div className="muted" style={{ marginBottom: 8 }}>
+              Remaining: {prompts.payCost.remainingBlood} blood, {prompts.payCost.remainingPool} pool
+            </div>
+            {prompts.payCost.canPayRemaining && (
+              <div className="button-list">
+                <button
+                  type="button"
+                  onClick={() =>
+                    dispatchChooseAction({
+                      actionId: 'payRemainingCost',
+                      subjectId: viewerPlayerId,
+                      providerId: null,
+                    })
+                  }
+                >
+                  Pay Remaining Cost
+                </button>
+              </div>
+            )}
           </div>
         )}
 

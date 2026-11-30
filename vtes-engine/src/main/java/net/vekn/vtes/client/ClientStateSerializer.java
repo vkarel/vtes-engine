@@ -1012,7 +1012,11 @@ public final class ClientStateSerializer {
         ClientSecretChoicePrompt secretChoice = buildSecretChoicePrompt(
                 game, viewerId, currentGameAction.orElse(null));
 
+        ClientPayCostPrompt payCostPrompt = buildPayCostPrompt(
+                game, viewerId, currentGameAction.orElse(null));
+
         boolean blockedByStackOrCancel = game.view().currentWindow() == GameWindow.CANCEL_WINDOW
+                || game.view().currentWindow() == GameWindow.PAY_COST
                 || currentGameAction.isPresent();
 
         ClientActionPrompt actionPrompt = !blockedByStackOrCancel
@@ -1037,10 +1041,47 @@ public final class ClientStateSerializer {
                 && actionPrompt == null
                 && referendumPrompt == null
                 && combatPrompt == null
-                && secretChoice == null) {
+                && secretChoice == null
+                && payCostPrompt == null) {
             return ClientPrompts.empty();
         }
-        return new ClientPrompts(argumentPrompt, actionPrompt, referendumPrompt, combatPrompt, secretChoice);
+        return new ClientPrompts(argumentPrompt, actionPrompt, referendumPrompt, combatPrompt, secretChoice, payCostPrompt);
+    }
+
+    private static ClientPayCostPrompt buildPayCostPrompt(
+            Game game,
+            UUID viewerId,
+            GameActionView currentGameAction) {
+        if (game.view().currentWindow() != GameWindow.PAY_COST || currentGameAction == null) {
+            return null;
+        }
+        if (!StandardGameActions.PAY_COST.equals(currentGameAction.definition().id())) {
+            return null;
+        }
+        UUID payingPlayerId = currentGameAction.optionalId(Attributes.COST_PAYING_PLAYER).orElse(null);
+        if (payingPlayerId == null || !payingPlayerId.equals(viewerId)) {
+            return null;
+        }
+        String sourceCardId = currentGameAction.optionalId(Attributes.COST_SOURCE_CARD)
+                .map(game::getView)
+                .flatMap(v -> v.optionalString(Attributes.CARD_ID))
+                .orElse(null);
+        String sourceCardName = sourceCardId != null
+                ? java.util.Optional.ofNullable(game.cards().byId(sourceCardId))
+                        .map(net.vekn.vtes.cards.Card::name)
+                        .orElse(null)
+                : null;
+        int remBlood = currentGameAction.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0);
+        int remPool = currentGameAction.optionalInteger(Attributes.POOL_COST_REMAINING, 0);
+        boolean canPayRemaining = net.vekn.vtes.effects.CardCostCalculator.canPayRemainingFromDefault(game, currentGameAction);
+        return new ClientPayCostPrompt(
+                currentGameAction.id(),
+                payingPlayerId,
+                sourceCardId,
+                sourceCardName,
+                remBlood,
+                remPool,
+                canPayRemaining);
     }
 
     private static ClientSecretChoicePrompt buildSecretChoicePrompt(
@@ -1347,6 +1388,12 @@ public final class ClientStateSerializer {
             }
             if (def.isUsable(game, provider, player)) {
                 actions.add(new ClientChooseAction(def.id(), player.id(), entry.providerId()));
+            }
+        }
+        if (game.view().currentWindow() == GameWindow.PAY_COST) {
+            GameActionDefinition payRemDef = game.gameActionDefinitions().byId(StandardGameActions.PAY_REMAINING_COST);
+            if (payRemDef.isAssignable(game, player) && payRemDef.isUsable(game, player, player)) {
+                actions.add(new ClientChooseAction(StandardGameActions.PAY_REMAINING_COST, player.id(), null));
             }
         }
         for (CardView handCard : viewerHandCards) {

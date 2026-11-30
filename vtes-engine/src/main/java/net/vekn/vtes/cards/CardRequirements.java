@@ -7,6 +7,8 @@ import java.util.UUID;
 import java.util.function.BiPredicate;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.CardCostCalculator;
+import net.vekn.vtes.effects.CostModifier.CostContext;
 import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.enums.ActionKind;
@@ -678,13 +680,28 @@ public final class CardRequirements {
      * @return blood cost requirement predicate
      */
     public static BiPredicate<Game, View> canPayBlood(int cost) {
-        return (game, subject) -> subject != null
-                && subject.optionalInteger(Attributes.BLOOD, 0) >= cost;
+        return (game, subject) -> {
+            if (subject == null) {
+                return false;
+            }
+            if (game == null) {
+                return subject.optionalInteger(Attributes.BLOOD, 0) >= cost;
+            }
+            PlayerView payingPlayer = subject.type() == EntityType.PLAYER
+                    ? subject.as(PlayerView.class)
+                    : subject.optionalId(Attributes.CONTROLLER)
+                            .map(id -> game.getView(id, PlayerView.class))
+                            .orElse(null);
+            CostContext ctx = new CostContext(
+                    game, null, null, null, subject, payingPlayer, null,
+                    cost, 0, 0, 0);
+            return CardCostCalculator.canPayEffectiveCost(ctx);
+        };
     }
 
     /**
      * Requires the player (or controlling Methuselah of the subject) to have at least
-     * {@code cost} pool counters.
+     * {@code cost} pool counters, accounting for active cost modifiers and alternate cost sources.
      *
      * @param cost required pool cost
      * @return pool cost requirement predicate
@@ -694,13 +711,21 @@ public final class CardRequirements {
             if (subject == null) {
                 return false;
             }
+            PlayerView payingPlayer;
             if (subject.type() == EntityType.PLAYER) {
-                return subject.as(PlayerView.class).pool() >= cost;
-            }
-            if (subject.optionalId(Attributes.CONTROLLER).isEmpty()) {
+                payingPlayer = subject.as(PlayerView.class);
+            } else if (subject.optionalId(Attributes.CONTROLLER).isEmpty()) {
                 return false;
+            } else {
+                payingPlayer = subject.controller().as(PlayerView.class);
             }
-            return subject.controller().as(PlayerView.class).pool() >= cost;
+            if (game == null) {
+                return payingPlayer.pool() >= cost;
+            }
+            CostContext ctx = new CostContext(
+                    game, null, null, null, null, payingPlayer, null,
+                    0, cost, 0, 0);
+            return CardCostCalculator.canPayEffectiveCost(ctx);
         };
     }
 

@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.function.ToIntBiFunction;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.ActionKind;
@@ -150,6 +151,28 @@ public interface ActionDefinition {
     }
 
     /**
+     * Returns any variable (X) blood cost chosen or computed for this ongoing action.
+     *
+     * @param game   the current game instance
+     * @param action the active minion action view
+     * @return non-negative variable blood cost
+     */
+    default int variableBloodCost(Game game, ActionView action) {
+        return 0;
+    }
+
+    /**
+     * Returns any variable (X) pool cost chosen or computed for this ongoing action.
+     *
+     * @param game   the current game instance
+     * @param action the active minion action view
+     * @return non-negative variable pool cost
+     */
+    default int variablePoolCost(Game game, ActionView action) {
+        return 0;
+    }
+
+    /**
      * Creates a new empty {@link Builder} for constructing an {@link ActionDefinition}.
      *
      * @return a new builder
@@ -181,6 +204,8 @@ public interface ActionDefinition {
         private String referendumDefinitionId;
         private BiPredicate<Game, ActionView> directedPredicate;
         private BiConsumer<Game, ActionView> resolver;
+        private ToIntBiFunction<Game, ActionView> variableBloodCostFn;
+        private ToIntBiFunction<Game, ActionView> variablePoolCostFn;
         private final List<CombatCarryoverSpec> combatCarryovers = new ArrayList<>();
 
         private Builder() {
@@ -405,6 +430,28 @@ public interface ActionDefinition {
         }
 
         /**
+         * Configures a dynamic variable (X) blood cost supplier for this action.
+         *
+         * @param fn function returning the variable blood cost
+         * @return this builder
+         */
+        public Builder variableBloodCost(ToIntBiFunction<Game, ActionView> fn) {
+            this.variableBloodCostFn = Objects.requireNonNull(fn, "variableBloodCost function is null");
+            return this;
+        }
+
+        /**
+         * Configures a dynamic variable (X) pool cost supplier for this action.
+         *
+         * @param fn function returning the variable pool cost
+         * @return this builder
+         */
+        public Builder variablePoolCost(ToIntBiFunction<Game, ActionView> fn) {
+            this.variablePoolCostFn = Objects.requireNonNull(fn, "variablePoolCost function is null");
+            return this;
+        }
+
+        /**
          * Builds and returns a new immutable {@link ActionDefinition} instance.
          *
          * @return the constructed action definition
@@ -422,6 +469,8 @@ public interface ActionDefinition {
             final String refDefId = this.referendumDefinitionId;
             final BiPredicate<Game, ActionView> directed = this.directedPredicate;
             final BiConsumer<Game, ActionView> actionResolver = this.resolver;
+            final ToIntBiFunction<Game, ActionView> varBlood = this.variableBloodCostFn;
+            final ToIntBiFunction<Game, ActionView> varPool = this.variablePoolCostFn;
             final List<CombatCarryoverSpec> carryovers = List.copyOf(this.combatCarryovers);
 
             return new ActionDefinition() {
@@ -478,6 +527,16 @@ public interface ActionDefinition {
                     if (actionResolver != null) {
                         actionResolver.accept(game, action);
                     }
+                }
+
+                @Override
+                public int variableBloodCost(Game game, ActionView action) {
+                    return varBlood != null ? Math.max(0, varBlood.applyAsInt(game, action)) : 0;
+                }
+
+                @Override
+                public int variablePoolCost(Game game, ActionView action) {
+                    return varPool != null ? Math.max(0, varPool.applyAsInt(game, action)) : 0;
                 }
             };
         }

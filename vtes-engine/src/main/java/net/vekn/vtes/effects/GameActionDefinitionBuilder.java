@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
+import java.util.function.ToIntBiFunction;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -58,6 +59,8 @@ public class GameActionDefinitionBuilder {
     private BiPredicate<Game, View> usability;
     private ProviderPredicate providerUsability;
     private BiPredicate<Game, View> mandatoryPredicate;
+    private ToIntBiFunction<Game, GameActionView> variableBloodCostFn;
+    private ToIntBiFunction<Game, GameActionView> variablePoolCostFn;
 
     /**
      * Functional predicate evaluating usability against both the action provider and target subject.
@@ -782,6 +785,28 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Configures a dynamic variable (X) blood cost supplier for this game action.
+     *
+     * @param fn function returning the variable blood cost for an active {@link GameActionView}
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder variableBloodCost(ToIntBiFunction<Game, GameActionView> fn) {
+        this.variableBloodCostFn = Objects.requireNonNull(fn, "variableBloodCost function is null");
+        return this;
+    }
+
+    /**
+     * Configures a dynamic variable (X) pool cost supplier for this game action.
+     *
+     * @param fn function returning the variable pool cost for an active {@link GameActionView}
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder variablePoolCost(ToIntBiFunction<Game, GameActionView> fn) {
+        this.variablePoolCostFn = Objects.requireNonNull(fn, "variablePoolCost function is null");
+        return this;
+    }
+
+    /**
      * Sets the evaluation logic operating on the action view.
      *
      * @param evaluator the consumer resolving the action
@@ -1024,6 +1049,16 @@ public class GameActionDefinitionBuilder {
             @Override
             public boolean isMandatory(Game game, View subject) {
                 return actionMandatory != null && actionMandatory.test(game, subject);
+            }
+
+            @Override
+            public int variableBloodCost(Game game, GameActionView actionView) {
+                return variableBloodCostFn != null ? Math.max(0, variableBloodCostFn.applyAsInt(game, actionView)) : 0;
+            }
+
+            @Override
+            public int variablePoolCost(Game game, GameActionView actionView) {
+                return variablePoolCostFn != null ? Math.max(0, variablePoolCostFn.applyAsInt(game, actionView)) : 0;
             }
 
             @Override

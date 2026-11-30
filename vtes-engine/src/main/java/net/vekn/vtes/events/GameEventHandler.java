@@ -13,6 +13,7 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.ActionResolutionEffect;
+import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.ReferendumEffectConsumer;
 import net.vekn.vtes.enums.ActionOutcome;
@@ -375,12 +376,24 @@ public class GameEventHandler {
         UUID controllerId = actionView.controllerId();
         View controllerView = actionView.controller();
         if (wasReady) {
-            actionView.definition().evaluate(game, actionView);
-            actionView.setState(GameActionState.RESOLVED);
-            if (actionType == GameActionType.MODIFIER
+            boolean requiresCardPlayCost = actionType == GameActionType.MODIFIER
                     || actionType == GameActionType.REACTION
                     || actionType == GameActionType.MASTER
-                    || actionType == GameActionType.COMBAT) {
+                    || actionType == GameActionType.COMBAT;
+            if (requiresCardPlayCost
+                    && !actionView.optionalBoolean(Attributes.COST_PAID, false)
+                    && !actionView.optionalBoolean(Attributes.COST_FIZZLED, false)) {
+                CardCostCalculator.PaymentStatus status =
+                        CardCostCalculator.openOrAutoPayForGameAction(game, actionView);
+                if (status == CardCostCalculator.PaymentStatus.AWAITING_PAYMENT) {
+                    return;
+                }
+            }
+            if (!actionView.optionalBoolean(Attributes.COST_FIZZLED, false)) {
+                actionView.definition().evaluate(game, actionView);
+            }
+            actionView.setState(GameActionState.RESOLVED);
+            if (requiresCardPlayCost) {
                 actionView.provider().ifPresent(card -> movePlayedCardToAshHeap(game, card));
                 actionView.subject().ifPresent(card -> movePlayedCardToAshHeap(game, card));
             }
@@ -406,6 +419,8 @@ public class GameEventHandler {
             game.view().currentGameAction().ifPresent(parent -> {
                 if (parent.state() == GameActionState.CANCELLED) {
                     game.view().closeCancelWindow(parent);
+                } else if (parent.definition().type() == GameActionType.PAY_COST) {
+                    CardCostCalculator.checkAutoCompleteAfterSubAction(game, parent);
                 } else if (game.view().currentWindow() == GameWindow.CANCEL_WINDOW
                         && game.view().priorityPlayerId().isEmpty()) {
                     parent.optionalId(Attributes.PRIORITY_PLAYER)
@@ -862,10 +877,32 @@ public class GameEventHandler {
         }
 
         if (outcome == ActionOutcome.SUCCESSFUL) {
-            action.definition().resolve(game, action);
-            if (action.state() == ActionState.IN_COMBAT) {
-                context.leave();
-                return;
+            if (!action.optionalBoolean(Attributes.COST_PAID, false)
+                    && !action.optionalBoolean(Attributes.COST_FIZZLED, false)) {
+                CardCostCalculator.PaymentStatus status =
+                        CardCostCalculator.openOrAutoPayForAction(game, action);
+                if (status == CardCostCalculator.PaymentStatus.AWAITING_PAYMENT) {
+                    context.leave();
+                    return;
+                }
+            }
+            if (!action.optionalBoolean(Attributes.COST_FIZZLED, false)) {
+                action.definition().resolve(game, action);
+                if (action.state() == ActionState.IN_COMBAT) {
+                    context.leave();
+                    return;
+                }
+            } else {
+                action.actingMinion().ifPresent(actor -> {
+                    String actionKey = action.optionalString(Attributes.CARD_ID)
+                            .orElseGet(() -> action.definition().id());
+                    String existing = actor.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN).orElse("");
+                    if (existing.isBlank()) {
+                        actor.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, actionKey);
+                    } else if (!java.util.Arrays.asList(existing.split(",")).contains(actionKey)) {
+                        actor.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, existing + "," + actionKey);
+                    }
+                });
             }
         }
 

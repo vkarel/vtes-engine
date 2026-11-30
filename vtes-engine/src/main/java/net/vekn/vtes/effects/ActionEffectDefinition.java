@@ -167,6 +167,16 @@ public interface ActionEffectDefinition {
     }
 
     /**
+     * Returns any {@link CostModifier} instances contributed while this effect is attached
+     * to an active {@link ActionView}.
+     *
+     * @return unmodifiable list of cost modifiers
+     */
+    default List<CostModifier> costModifiers() {
+        return List.of();
+    }
+
+    /**
      * Creates a new empty {@link Builder} defaulting to {@link GameActionType#MODIFIER}.
      *
      * @return a new builder
@@ -239,6 +249,7 @@ public interface ActionEffectDefinition {
         private final List<ActionResolutionEffect> resolutionEffects = new ArrayList<>();
         private final List<ReferendumEffectConsumer> referendumResolvedEffects = new ArrayList<>();
         private final List<CombatCarryoverSpec> combatCarryovers = new ArrayList<>();
+        private final List<CostModifier> costModifiers = new ArrayList<>();
         private boolean requiresBlockDeclaration;
         private boolean limitedBleed;
         private boolean wakesSubject;
@@ -626,6 +637,17 @@ public interface ActionEffectDefinition {
         }
 
         /**
+         * Adds a {@link CostModifier} contributed while this effect is attached to an action.
+         *
+         * @param modifier the cost modifier to add, must not be null
+         * @return this builder
+         */
+        public Builder costModifier(CostModifier modifier) {
+            this.costModifiers.add(Objects.requireNonNull(modifier, "CostModifier is null"));
+            return this;
+        }
+
+        /**
          * Builds and returns a new immutable {@link ActionEffectDefinition} instance.
          *
          * @return the constructed action effect definition
@@ -644,6 +666,7 @@ public interface ActionEffectDefinition {
             final List<ActionResolutionEffect> resEffects = List.copyOf(this.resolutionEffects);
             final List<ReferendumEffectConsumer> refResolvedEffects = List.copyOf(this.referendumResolvedEffects);
             final List<CombatCarryoverSpec> carryovers = List.copyOf(this.combatCarryovers);
+            final List<CostModifier> modifiers = List.copyOf(this.costModifiers);
             final boolean forceBlock = this.requiresBlockDeclaration;
             final boolean isLimitedBleedMod = this.limitedBleed;
             final boolean isWakingSubject = this.wakesSubject;
@@ -729,6 +752,11 @@ public interface ActionEffectDefinition {
                     if (attachConsumer != null) {
                         attachConsumer.accept(game, action, effectView);
                     }
+                }
+
+                @Override
+                public List<CostModifier> costModifiers() {
+                    return modifiers;
                 }
             };
         }

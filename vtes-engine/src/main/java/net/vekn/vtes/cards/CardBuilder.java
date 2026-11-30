@@ -13,6 +13,7 @@ import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.CrossTableBlockPredicate;
 import net.vekn.vtes.effects.EnumAttributeEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
@@ -48,6 +49,8 @@ public final class CardBuilder {
     private final List<String> triggerIds = new ArrayList<>();
     private final List<TriggerDefinition> definedTriggers = new ArrayList<>();
     private final List<TriggerDefinitionBuilder> pendingTriggers = new ArrayList<>();
+    private final List<CostModifier> costModifiers = new ArrayList<>();
+    private final List<CostModifier.AlternateCostSource> alternateCostSources = new ArrayList<>();
     private Boolean implementedOverride;
 
     private record PendingAction(GameActionDefinitionBuilder builder, boolean provided) {
@@ -1684,7 +1687,35 @@ public final class CardBuilder {
                 resolvedCombatEffectDefs,
                 weaponDefinition,
                 resolvedTriggerIds,
-                resolvedDefinedTriggers);
+                resolvedDefinedTriggers,
+                costModifiers,
+                alternateCostSources);
+    }
+
+    /**
+     * Adds a {@link CostModifier} contributed while this card is in play.
+     *
+     * @param modifier the cost modifier to add
+     * @return this builder
+     */
+    public CardBuilder costModifier(CostModifier modifier) {
+        if (modifier != null) {
+            costModifiers.add(modifier);
+        }
+        return this;
+    }
+
+    /**
+     * Adds an {@link CostModifier.AlternateCostSource} contributed while this card is in play.
+     *
+     * @param source the alternate cost source to add
+     * @return this builder
+     */
+    public CardBuilder alternateCostSource(CostModifier.AlternateCostSource source) {
+        if (source != null) {
+            alternateCostSources.add(source);
+        }
+        return this;
     }
 
     private static void addUnique(List<String> list, String value) {

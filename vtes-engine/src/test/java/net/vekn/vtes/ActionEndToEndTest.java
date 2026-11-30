@@ -242,8 +242,7 @@ class ActionEndToEndTest {
                                 .delta(Attributes.STEALTH, 1, "+1 stealth")
                                 .onAttach((g, act, eff) -> effectLog.add("mod_blood_on_attach:"
                                         + eff.subject().map(s -> s.optionalInteger(Attributes.BLOOD, -1)).orElse(-1))))
-                        .usable(allOf(isVampire(), CardRequirements.canPayBlood(1)))
-                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1)))
+                        .usable(allOf(isVampire(), CardRequirements.canPayBlood(1))))
                 .build());
 
         // Unlock + requiresBlock + +2 intercept reaction (*Second Tradition*-style)

@@ -137,6 +137,28 @@ public interface GameActionDefinition {
     }
 
     /**
+     * Returns any variable (X) blood cost chosen or computed for this game action invocation.
+     *
+     * @param game       the current game instance
+     * @param actionView the game action view
+     * @return non-negative variable blood cost
+     */
+    default int variableBloodCost(Game game, GameActionView actionView) {
+        return 0;
+    }
+
+    /**
+     * Returns any variable (X) pool cost chosen or computed for this game action invocation.
+     *
+     * @param game       the current game instance
+     * @param actionView the game action view
+     * @return non-negative variable pool cost
+     */
+    default int variablePoolCost(Game game, GameActionView actionView) {
+        return 0;
+    }
+
+    /**
      * Evaluates and resolves the consequences of this game action once ready.
      *
      * @param game       the current game instance

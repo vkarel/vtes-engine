@@ -108,7 +108,13 @@ public enum GameWindow {
     /**
      * Window after referendum tallying and resolution for post-referendum effects (e.g. Voter Captivation).
      */
-    REFERENDUM_POST;
+    REFERENDUM_POST,
+
+    /**
+     * Window during which a player pays the cost of a played card or successful action, optionally
+     * invoking alternate payment effects.
+     */
+    PAY_COST;
 
     /**
      * Returns {@code true} if this window belongs to an active combat sequence.

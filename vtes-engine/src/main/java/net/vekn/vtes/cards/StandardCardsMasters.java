@@ -1383,7 +1383,6 @@ final class StandardCardsMasters {
                                 currentActionIsMinionCard(),
                                 canPayPool(1)))
                         .evaluate((game, actionView) -> {
-                            StandardGameActions.payPool(game, actionView.controller().as(PlayerView.class), 1);
                             actionView.cancelParent();
                             StandardGameActions.discardPlayedMasterCard(game, actionView);
                         })));
@@ -1511,7 +1510,6 @@ final class StandardCardsMasters {
                         .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))
                         .evaluate((game, actionView) -> {
                             PlayerView player = actionView.controller().as(PlayerView.class);
-                            StandardGameActions.payPool(game, player, 1);
                             StandardGameActions.putPlayedMasterInPlay(game, actionView, player);
                         })));
 
@@ -2897,7 +2895,6 @@ final class StandardCardsMasters {
                         .argumentValidator(Attributes.TARGET_MINION,
                                 StandardGameActions.minionTargetValidator(isReadyAndUnlocked()))
                         .evaluate((game, actionView) -> {
-                            StandardGameActions.payPool(game, actionView.controller().as(PlayerView.class), 1);
                             game.getView(actionView.mandatoryId(Attributes.TARGET_MINION)).set(Attributes.LOCKED, true);
                             StandardGameActions.discardPlayedMasterCard(game, actionView);
                         })));
@@ -5667,7 +5664,6 @@ final class StandardCardsMasters {
                         .argumentValidator(Attributes.TARGET_CARD,
                                 StandardGameActions.uncontrolledVampireTargetValidator(hasMinCapacity(8)))
                         .evaluate((game, actionView) -> {
-                            StandardGameActions.payPool(game, actionView.controller().as(PlayerView.class), 5);
                             View target = game.getView(actionView.mandatoryId(Attributes.TARGET_CARD));
                             if (target.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED) {
                                 StandardGameActions.gainBlood(target, 4);

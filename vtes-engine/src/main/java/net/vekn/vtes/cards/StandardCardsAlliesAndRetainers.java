@@ -350,7 +350,6 @@ final class StandardCardsAlliesAndRetainers {
                                         .map(target -> !target.controllerId().equals(action.actingPlayerId()))
                                         .orElse(false))
                                 .resolveAction((game, action) -> {
-                                    StandardGameActions.payActingMinionBlood(action, 1);
                                     View retainer = action.optionalId(Attributes.SOURCE_CARD)
                                             .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
                                             .orElse(null);

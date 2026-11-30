@@ -13,6 +13,7 @@ const ACTION_TYPE_BADGES: Record<GameActionType, string> = {
   EVENT: 'EVENT',
   COMBAT: 'COMBAT',
   REFERENDUM: 'VOTE',
+  PAY_COST: 'COST',
   USE: 'USE',
 };
 

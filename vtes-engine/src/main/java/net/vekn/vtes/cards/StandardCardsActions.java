@@ -26,7 +26,6 @@ import static net.vekn.vtes.effects.StandardGameActions.addBloodToUncontrolledTa
 import static net.vekn.vtes.effects.StandardGameActions.anyOpponentPlayerTargetArgument;
 import static net.vekn.vtes.effects.StandardGameActions.gainActingPlayerPool;
 import static net.vekn.vtes.effects.StandardGameActions.gainBlood;
-import static net.vekn.vtes.effects.StandardGameActions.payActingMinionBlood;
 import static net.vekn.vtes.effects.StandardGameActions.resolveBleedAction;
 import static net.vekn.vtes.effects.StandardGameActions.uncontrolledVampireTargetValidator;
 import static net.vekn.vtes.effects.StandardGameActions.youngerUncontrolledVampireTargetValidator;
@@ -1584,7 +1583,6 @@ final class StandardCardsActions {
                                 .baseStealth(1)
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    payActingMinionBlood(action, 2);
                                     resolveBleedAction(game, action);
                                 }))
                         .assignable(allOf(isVampire(), hasDiscipline("dom")))
@@ -1593,7 +1591,6 @@ final class StandardCardsActions {
                         .action(ActionDefinition.builder()
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    payActingMinionBlood(action, 2);
                                     action.optionalId(Attributes.TARGET_CARD)
                                             .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
                                             .ifPresent(loc -> action.actingPlayer().ifPresent(player ->
@@ -2276,7 +2273,6 @@ final class StandardCardsActions {
                                 .bleed(2)
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    payActingMinionBlood(action, 1);
                                     resolveBleedAction(game, action);
                                 }))
                         .assignable(allOf(isVampire(), hasDiscipline("dom")))
@@ -2286,7 +2282,6 @@ final class StandardCardsActions {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> {
-                                    payActingMinionBlood(action, 1);
                                     addBloodToUncontrolledTarget(action, 3);
                                 }))
                         .argumentValidator(Attributes.TARGET_CARD, youngerUncontrolledVampireTargetValidator())
@@ -2904,7 +2899,6 @@ final class StandardCardsActions {
                                 .bleed(2)
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    payActingMinionBlood(action, 1);
                                     resolveBleedAction(game, action);
                                 }))
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
@@ -2914,7 +2908,6 @@ final class StandardCardsActions {
                                 .bleed(2)
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    payActingMinionBlood(action, 1);
                                     if (resolveBleedAction(game, action) >= 1) {
                                         gainActingPlayerPool(action, 1);
                                     }
@@ -3236,7 +3229,6 @@ final class StandardCardsActions {
                                 .bleed(2)
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    payActingMinionBlood(action, 1);
                                     resolveBleedAction(game, action);
                                 }))
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
@@ -3245,7 +3237,6 @@ final class StandardCardsActions {
                         .action(ActionDefinition.builder()
                                 .directed(false)
                                 .resolveAction((game, action) -> {
-                                    payActingMinionBlood(action, 1);
                                     UUID playerId = action.actingPlayerId();
                                     game.views()
                                             .filter(v -> v.optionalId(Attributes.CONTROLLER).map(playerId::equals).orElse(false))
@@ -3913,7 +3904,6 @@ final class StandardCardsActions {
                                 .bleed(2)
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    payActingMinionBlood(action, 1);
                                     resolveBleedAction(game, action);
                                 }))
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
@@ -3923,7 +3913,6 @@ final class StandardCardsActions {
                                 .bleed(2)
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    payActingMinionBlood(action, 1);
                                     if (resolveBleedAction(game, action) >= 1) {
                                         addBloodToUncontrolledTarget(action, 1);
                                     }

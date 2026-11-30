@@ -365,8 +365,7 @@ final class StandardCardsReactions {
                                 isBleedAction(),
                                 isDirectedAtController(),
                                 hasBleedRedirectTarget()))
-                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator())
-                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1)))
+                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach(StandardGameActions.redirectBleedOnAttach(false)))
@@ -378,8 +377,7 @@ final class StandardCardsReactions {
                                 isBleedAction(),
                                 isDirectedAtController(),
                                 hasBleedRedirectTarget()))
-                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator())
-                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1))));
+                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator())));
 
         add(cards, CardBuilder.create("100519")
                 .name("Delaying Tactics")
@@ -394,8 +392,7 @@ final class StandardCardsReactions {
                                 isReadyToReact(),
                                 canPayBlood(1),
                                 hasActivePoliticalReferendum(),
-                                inReferendumState(ReferendumState.POLLING)))
-                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1))));
+                                inReferendumState(ReferendumState.POLLING)))));
 
         add(cards, CardBuilder.create("100523")
                 .name("Denial of Aphrodite's Favor")
@@ -754,7 +751,7 @@ final class StandardCardsReactions {
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Falcon's Eye"))
                         .assignable(allOf(isVampire(), hasDiscipline("ani")))
                         .usable(allOf(isReadyToReact(), canPayBlood(1), canGainIntercept()))
-                        .evaluate((game, av) -> StandardGameActions.paySubjectBlood(av, 1)))
+                        .variableBloodCost((game, av) -> 1))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Falcon's Eye"))
@@ -1779,8 +1776,7 @@ final class StandardCardsReactions {
                                 isReadyToReact(),
                                 canPayBlood(1),
                                 canGainIntercept(),
-                                not(actingMinionMatches(hasDiscipline("cel")))))
-                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1)))
+                                not(actingMinionMatches(hasDiscipline("cel"))))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Rooftop Shadow"))
@@ -1789,8 +1785,7 @@ final class StandardCardsReactions {
                                 isReadyToReact(),
                                 canPayBlood(1),
                                 canGainIntercept(),
-                                not(actingMinionMatches(hasSuperiorDiscipline("cel")))))
-                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1))));
+                                not(actingMinionMatches(hasSuperiorDiscipline("cel")))))));
 
         add(cards, CardBuilder.create("101674")
                 .name("Salt of Thoth")
@@ -1868,7 +1863,7 @@ final class StandardCardsReactions {
                                         .ifPresent(subject -> subject.set(Attributes.LOCKED, false))))
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
                         .usable(allOf(canPayBlood(1), StandardGameActions::canMinionAttemptUnlockBlock))
-                        .evaluate((game, av) -> StandardGameActions.paySubjectBlood(av, 1))));
+                        .variableBloodCost((game, av) -> 1)));
 
         add(cards, CardBuilder.create("101717")
                 .name("Sense the Savage Way")
@@ -2181,8 +2176,7 @@ final class StandardCardsReactions {
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Telepathic Misdirection"))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(isReadyToReact(), canPayBlood(1), canGainIntercept()))
-                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1)))
+                        .usable(allOf(isReadyToReact(), canPayBlood(1), canGainIntercept())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
@@ -2194,8 +2188,7 @@ final class StandardCardsReactions {
                                 isBleedAction(),
                                 isDirectedAtController(),
                                 hasBleedRedirectTarget()))
-                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator())
-                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1))));
+                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator())));
 
         add(cards, CardBuilder.create("101959")
                 .name("Terra Incognita")
@@ -2258,8 +2251,7 @@ final class StandardCardsReactions {
                                                 .map(s -> isTitled().test(g, s))
                                                 .orElse(false)))
                         .assignable(allOf(isVampire(), hasClan("Nosferatu")))
-                        .usable(allOf(isReadyToReact(), canPayBlood(1), isDirectedAtController(), canGainIntercept()))
-                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1))));
+                        .usable(allOf(isReadyToReact(), canPayBlood(1), isDirectedAtController(), canGainIntercept()))));
 
         add(cards, CardBuilder.create("101967")
                 .name("Their Master's Voice")
@@ -2444,8 +2436,7 @@ final class StandardCardsReactions {
                                 isReadyToReact(),
                                 canPayBlood(1),
                                 actingMinionMatches(allOf(isVampire(), hasSect(Sect.CAMARILLA))),
-                                canGainIntercept()))
-                        .evaluate(av -> StandardGameActions.paySubjectBlood(av, 1))));
+                                canGainIntercept()))));
 
         add(cards, CardBuilder.create("102265")
                 .name("Visions of Zapathasura")
