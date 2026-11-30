@@ -457,6 +457,11 @@ export function PixiTableCanvas() {
         const stateBorder = inTorpor ? 0xd9485f : 0x6f5a8c;
         const stateText = inTorpor ? '#ffd5dc' : '#dcd2ea';
         drawBadgePill(tile, entity.region, 4, nextBadgeY, stateBg, stateText, stateBorder, cardW - 8, pillFont);
+        nextBadgeY -= 17;
+      }
+      const contestedTitle = readEntityAttr(entity, 'contestedTitle') === 'true';
+      if (contestedTitle && (texture || faceDown)) {
+        drawBadgePill(tile, 'TITLE CONTEST', 4, nextBadgeY, 0x4a1d0d, '#ffd59e', 0xe68a2e, cardW - 8, pillFont);
       }
 
       // Top-right counter badge (blood/capacity or life)
@@ -1013,6 +1018,13 @@ export function PixiTableCanvas() {
             {hoveredEntity.region}
             {hoveredBlood !== null ? ` · Blood ${hoveredBlood}` : ''}
             {hoveredCounters !== null ? ` · Counters ${hoveredCounters}` : ''}
+            {readEntityAttr(hoveredEntity, 'contestedTitle') === 'true'
+              ? ` · Contested Title${(() => {
+                  const titleAttr = readEntityAttr(hoveredEntity, 'title');
+                  const cityAttr = readEntityAttr(hoveredEntity, 'city');
+                  return titleAttr ? `: ${titleAttr}${cityAttr ? ` (${cityAttr})` : ''}` : '';
+                })()}`
+              : ''}
           </div>
         </div>
       )}

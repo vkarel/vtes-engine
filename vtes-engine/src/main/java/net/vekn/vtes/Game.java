@@ -36,6 +36,7 @@ import net.vekn.vtes.effects.ReferendumDefinitions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.TitleUniqueness;
 import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.events.GameEventQueue;
@@ -618,46 +619,133 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
             context.fine("Contest initiated for unique card " + enteringView.cardId());
             return context.leave(true);
         }
+        checkTitleContest(enteringView);
         return context.leave(false);
     }
 
     /**
+     * Checks whether the title held by {@code enteringOrTitledView} is contested according to its
+     * {@link Title#getUniqueness()} rule ({@code PER_CITY}, {@code PER_CLAN}, {@code UNIQUE}, or
+     * {@code NON_UNIQUE}).
+     *
+     * @param enteringOrTitledView the titled minion view to check
+     * @return {@code true} if the title is contested by 2+ holders; {@code false} otherwise
+     */
+    public boolean checkTitleContest(View enteringOrTitledView) {
+        if (enteringOrTitledView == null) {
+            return false;
+        }
+        Title title = enteringOrTitledView.enumValue(Attributes.TITLE, Title.class, null).value();
+        String city = resolveTitleCity(enteringOrTitledView);
+        String clan = resolveTitleClan(enteringOrTitledView);
+        return checkTitleContest(title, city, clan);
+    }
+
+    /**
      * Checks whether a title (and city for city-bound titles) is currently held by two or more
-     * in-play, uncontested minions, updating {@link Attributes#CONTESTED_TITLE} on all holders.
+     * in-play, uncontested minions, setting {@link Attributes#CONTESTED_TITLE} to {@code true}
+     * on all holders when contested.
      *
      * @param title the title to check
      * @param city  the city name for city-bound titles ({@code PRINCE}, {@code ARCHBISHOP}, {@code BARON})
      * @return {@code true} if the title is contested by 2+ holders; {@code false} otherwise
      */
     public boolean checkTitleContest(Title title, String city) {
-        if (title == null) {
+        return checkTitleContest(title, city, null);
+    }
+
+    /**
+     * Checks whether a title is currently held by two or more in-play, uncontested minions under
+     * its {@link Title#getUniqueness()} rule, setting {@link Attributes#CONTESTED_TITLE} to
+     * {@code true} on all holders when contested. Does not clear {@code CONTESTED_TITLE} when
+     * fewer than two holders remain; the last remaining contender regains full title benefits
+     * during its controller's next unlock phase.
+     *
+     * @param title the title to check
+     * @param city  the city name for {@link TitleUniqueness#PER_CITY} titles
+     * @param clan  the clan name for {@link TitleUniqueness#PER_CLAN} titles
+     * @return {@code true} if the title is contested by 2+ holders; {@code false} otherwise
+     */
+    public boolean checkTitleContest(Title title, String city, String clan) {
+        if (title == null || title.getUniqueness() == TitleUniqueness.NON_UNIQUE) {
             return false;
         }
-        boolean cityBound = title == Title.PRINCE || title == Title.ARCHBISHOP || title == Title.BARON;
-        if (cityBound && (city == null || city.isBlank())) {
+        List<View> holders = titleHolders(title, city, clan);
+        if (holders.size() >= 2) {
+            for (View holder : holders) {
+                if (!holder.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+                    holder.set(Attributes.CONTESTED_TITLE, true);
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if another in-play, uncontested minion besides {@code vampire} holds
+     * the same unique/per-city/per-clan title.
+     *
+     * @param vampire the vampire view to check, may be null
+     * @return {@code true} if at least one other contender exists
+     */
+    public boolean hasOtherTitleContender(View vampire) {
+        if (vampire == null) {
             return false;
+        }
+        Title title = vampire.enumValue(Attributes.TITLE, Title.class, null).value();
+        if (title == null || title.getUniqueness() == TitleUniqueness.NON_UNIQUE) {
+            return false;
+        }
+        String city = resolveTitleCity(vampire);
+        String clan = resolveTitleClan(vampire);
+        return titleHolders(title, city, clan).stream()
+                .anyMatch(other -> !other.id().equals(vampire.id()));
+    }
+
+    private List<View> titleHolders(Title title, String city, String clan) {
+        TitleUniqueness uniqueness = title.getUniqueness();
+        if (uniqueness == TitleUniqueness.NON_UNIQUE) {
+            return List.of();
+        }
+        if (uniqueness == TitleUniqueness.PER_CITY && (city == null || city.isBlank())) {
+            return List.of();
+        }
+        if (uniqueness == TitleUniqueness.PER_CLAN && (clan == null || clan.isBlank())) {
+            return List.of();
         }
         String normalizedCity = city != null ? city.trim() : null;
-        List<View> holders = views()
+        String normalizedClan = clan != null ? clan.trim() : null;
+        return views()
                 .filter(v -> v.isInPlay() && !v.isContested())
                 .filter(v -> v.enumValue(Attributes.TITLE, Title.class, null).value() == title)
-                .filter(v -> {
-                    if (!cityBound) {
-                        return true;
+                .filter(v -> switch (uniqueness) {
+                    case NON_UNIQUE -> false;
+                    case UNIQUE -> true;
+                    case PER_CITY -> {
+                        String holderCity = resolveTitleCity(v);
+                        yield holderCity != null && holderCity.trim().equalsIgnoreCase(normalizedCity);
                     }
-                    String holderCity = v.optionalString(Attributes.CITY)
-                            .or(() -> v.optionalCard().map(c -> c.get(Card.CITY)))
-                            .orElse(null);
-                    return holderCity != null && holderCity.trim().equalsIgnoreCase(normalizedCity);
+                    case PER_CLAN -> {
+                        String holderClan = resolveTitleClan(v);
+                        yield holderClan != null && holderClan.trim().equalsIgnoreCase(normalizedClan);
+                    }
                 })
                 .toList();
-        boolean contested = holders.size() >= 2;
-        for (View holder : holders) {
-            if (holder.optionalBoolean(Attributes.CONTESTED_TITLE, false) != contested) {
-                holder.set(Attributes.CONTESTED_TITLE, contested);
-            }
-        }
-        return contested;
+    }
+
+    private static String resolveTitleCity(View view) {
+        return view.optionalString(Attributes.CITY)
+                .filter(s -> !s.isBlank())
+                .or(() -> view.optionalCard().map(c -> c.get(Card.CITY)).filter(s -> !s.isBlank()))
+                .orElse(null);
+    }
+
+    private static String resolveTitleClan(View view) {
+        return view.optionalString(Attributes.CLAN)
+                .filter(s -> !s.isBlank())
+                .or(() -> view.optionalCard().map(c -> c.get(Card.CLAN)).filter(s -> !s.isBlank()))
+                .orElse(null);
     }
 
     /**

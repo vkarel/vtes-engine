@@ -80,6 +80,8 @@ public final class ClientSerializationProfile {
                 .inPlayAttribute(Attributes.CLAN)
                 .inPlayAttribute(Attributes.SECT)
                 .inPlayAttribute(Attributes.TITLE)
+                .inPlayAttribute(Attributes.CITY)
+                .inPlayAttribute(Attributes.CONTESTED_TITLE)
                 .inPlayAttribute(Attributes.BLEED_AMOUNT)
                 .inPlayAttribute(Attributes.STEALTH)
                 .inPlayAttribute(Attributes.INTERCEPT)

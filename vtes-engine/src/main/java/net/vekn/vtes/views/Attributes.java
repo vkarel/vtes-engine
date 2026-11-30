@@ -393,6 +393,8 @@ public interface Attributes {
     String BLOOD_HUNT = "bloodHunt";
     /** Attribute key on a titled minion marking that its title is currently contested. */
     String CONTESTED_TITLE = "contestedTitle";
+    /** Attribute key on a titled minion marking that its unlock-phase title contest decision was resolved this turn. */
+    String TITLE_CONTEST_RESOLVED_THIS_TURN = "titleContestResolvedThisTurn";
     /** Attribute key on a minion storing its dynamic city for a claimed/contested city-bound title. */
     String CITY = "city";
     /** Attribute key on a vampire marking it can recycle a played action card from ash heap to library after resolution (e.g. Epikasta Rigatos). */

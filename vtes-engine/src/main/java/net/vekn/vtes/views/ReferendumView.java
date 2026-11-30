@@ -512,7 +512,7 @@ public class ReferendumView extends View {
         if (minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY || minion.isContested()) {
             return 0;
         }
-        if (isMinionAbstaining(minion.id()) || minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+        if (isMinionAbstaining(minion.id())) {
             return 0;
         }
         int titleVotes = 0;

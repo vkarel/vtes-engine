@@ -919,9 +919,12 @@ public class ActionView extends View {
             return false;
         }
         if (Boolean.parseBoolean(candidateMinion.get(Attributes.CANNOT_BLOCK_TITLED_WHILE_UNTITLED))) {
-            Title blockerTitle = candidateMinion.enumValue(Attributes.TITLE, Title.class, null).value();
+            Title blockerTitle = candidateMinion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                    ? null
+                    : candidateMinion.enumValue(Attributes.TITLE, Title.class, null).value();
             boolean blockerUntitled = blockerTitle == null;
             boolean actorTitled = actingMinion()
+                    .filter(actor -> !actor.optionalBoolean(Attributes.CONTESTED_TITLE, false))
                     .map(actor -> actor.enumValue(Attributes.TITLE, Title.class, null).value())
                     .map(title -> title != null)
                     .orElse(false);

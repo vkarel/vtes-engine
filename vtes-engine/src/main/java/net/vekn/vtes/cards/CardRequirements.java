@@ -482,6 +482,7 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> hasTitle(Title title) {
         Objects.requireNonNull(title, "title is null");
         return (game, subject) -> subject != null
+                && !subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
                 && subject.enumValue(Attributes.TITLE, Title.class).value() == title;
     }
 
@@ -494,7 +495,7 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> hasAnyTitle(Title... titles) {
         Objects.requireNonNull(titles, "titles is null");
         return (game, subject) -> {
-            if (subject == null) {
+            if (subject == null || subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
                 return false;
             }
             Title actual = subject.enumValue(Attributes.TITLE, Title.class).value();
@@ -509,6 +510,7 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> isTitled() {
         return (game, subject) -> subject != null
+                && !subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
                 && subject.enumValue(Attributes.TITLE, Title.class).value() != null;
     }
 
@@ -519,7 +521,8 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> isNonTitled() {
         return (game, subject) -> subject != null
-                && subject.enumValue(Attributes.TITLE, Title.class).value() == null;
+                && (subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                        || subject.enumValue(Attributes.TITLE, Title.class).value() == null);
     }
 
     /**

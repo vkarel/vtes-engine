@@ -164,6 +164,18 @@ public final class StandardGameActions {
     public static final String DIABLERIE = "standard_diablerie";
 
     /**
+     * Standard game action identifier for paying blood during the unlock phase to
+     * continue contesting a title.
+     */
+    public static final String PAY_TITLE_CONTEST = "standard_pay_title_contest";
+
+    /**
+     * Standard game action identifier for yielding a contested title during the
+     * unlock phase.
+     */
+    public static final String YIELD_TITLE_CONTEST = "standard_yield_title_contest";
+
+    /**
      * Standard game action identifier for gaining 1 pool during the unlock phase
      * while controlling
      * The Edge (once per unlock phase, without burning The Edge).
@@ -720,6 +732,63 @@ public final class StandardGameActions {
                         (game, subject) -> game != null && game.view().canEndCurrentPhase()))
                 .evaluate((game, actionView) -> game.queue().push(Events.switchPhase()))
                 .build();
+    }
+
+    /**
+     * Creates the mandatory unlock-phase game action allowing a vampire to pay the required
+     * blood cost to continue contesting its title against another contender.
+     *
+     * @return the {@link GameActionDefinition} for paying a title contest
+     */
+    public static GameActionDefinition payTitleContest() {
+        return GameActionDefinitionBuilder.create(PAY_TITLE_CONTEST)
+                .name("Pay Title Contest")
+                .use()
+                .assignable(isVampire())
+                .usable((game, subject) -> isUnresolvedTitleContestDuringUnlock(game, subject)
+                        && subject.optionalInteger(Attributes.BLOOD, 0) >= game.titleContestBloodCost(subject))
+                .mandatory(StandardGameActions::isUnresolvedTitleContestDuringUnlock)
+                .evaluate((game, actionView) -> actionView.subject().ifPresent(vampire -> {
+                    int cost = game.titleContestBloodCost(vampire);
+                    int currentBlood = vampire.optionalInteger(Attributes.BLOOD, 0);
+                    vampire.set(Attributes.BLOOD, Math.max(0, currentBlood - cost));
+                    vampire.set(Attributes.TITLE_CONTEST_RESOLVED_THIS_TURN, true);
+                }))
+                .build();
+    }
+
+    /**
+     * Creates the mandatory unlock-phase game action allowing a vampire to yield a contested
+     * title, permanently losing the title and its benefits.
+     *
+     * @return the {@link GameActionDefinition} for yielding a contested title
+     */
+    public static GameActionDefinition yieldTitleContest() {
+        return GameActionDefinitionBuilder.create(YIELD_TITLE_CONTEST)
+                .name("Yield Contested Title")
+                .use()
+                .assignable(isVampire())
+                .usable(StandardGameActions::isUnresolvedTitleContestDuringUnlock)
+                .mandatory(StandardGameActions::isUnresolvedTitleContestDuringUnlock)
+                .evaluate((game, actionView) -> actionView.subject().ifPresent(vampire -> {
+                    vampire.set(Attributes.TITLE, "");
+                    vampire.set(Attributes.CITY, "");
+                    vampire.set(Attributes.CONTESTED_TITLE, false);
+                    vampire.set(Attributes.TITLE_CONTEST_RESOLVED_THIS_TURN, true);
+                }))
+                .build();
+    }
+
+    private static boolean isUnresolvedTitleContestDuringUnlock(Game game, View subject) {
+        return game != null
+                && subject != null
+                && game.view().phase() == Phase.UNLOCK
+                && isActivePlayer().test(game, subject)
+                && subject.isInPlay()
+                && !subject.isContested()
+                && subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                && !subject.optionalBoolean(Attributes.TITLE_CONTEST_RESOLVED_THIS_TURN, false)
+                && game.hasOtherTitleContender(subject);
     }
 
     /**
@@ -2504,6 +2573,8 @@ public final class StandardGameActions {
                 hunt(),
                 rescue(),
                 diablerie(),
+                payTitleContest(),
+                yieldTitleContest(),
                 edgeUnlockPool(),
                 endPhase(),
                 passCancelPriority(),

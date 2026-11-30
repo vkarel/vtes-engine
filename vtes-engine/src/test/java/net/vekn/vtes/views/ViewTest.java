@@ -577,7 +577,9 @@ class ViewTest {
                                                 StandardGameActions.RESCUE,
                                                 StandardGameActions.DIABLERIE,
                                                 StandardGameActions.CAST_VOTES,
-                                                StandardGameActions.CAST_BALLOT);
+                                                StandardGameActions.CAST_BALLOT,
+                                                StandardGameActions.PAY_TITLE_CONTEST,
+                                                StandardGameActions.YIELD_TITLE_CONTEST);
 
                 assertThat(imbuedView.gameActions())
                                 .extracting(GameActionDefinition::id)
@@ -607,7 +609,8 @@ class ViewTest {
                                                 StandardGameActions.INFLUENCE_FROM,
                                                 StandardGameActions.INFLUENCE_OUT);
 
-                // Enter play (READY) and switch to MINION phase -> bleed, hunt, rescue, diablerie usable
+                // Enter play (READY) and switch to MINION phase -> bleed, hunt, rescue,
+                // diablerie usable
                 vampView.moveTo(Region.READY);
                 gv.setPhase(Phase.MINION);
                 assertThat(vampView.usableGameActions())
@@ -621,7 +624,7 @@ class ViewTest {
                 // Locking prevents usability while assigned actions remain
                 vampView.set(Attributes.LOCKED, true);
                 assertThat(vampView.usableGameActions()).isEmpty();
-                assertThat(vampView.gameActions()).hasSize(9);
+                assertThat(vampView.gameActions()).hasSize(11);
         }
 
         @Test
@@ -719,7 +722,8 @@ class ViewTest {
                 assertThat(toreador.gameActions()).extracting(GameActionDefinition::id)
                                 .contains("equip_shoot", "toreador_dance");
 
-                // Detach from Toreador and attach to Nosferatu -> Nosferatu only gets equip_shoot
+                // Detach from Toreador and attach to Nosferatu -> Nosferatu only gets
+                // equip_shoot
                 toreador.detachView(weapon);
                 assertThat(toreador.gameActions()).extracting(GameActionDefinition::id)
                                 .doesNotContain("equip_shoot", "toreador_dance");
@@ -729,7 +733,8 @@ class ViewTest {
                                 .contains("equip_shoot")
                                 .doesNotContain("toreador_dance");
 
-                // If Nosferatu changes clan to Toreador dynamically, missing assignable action is added
+                // If Nosferatu changes clan to Toreador dynamically, missing assignable action
+                // is added
                 nosferatu.set(Attributes.CLAN, "Toreador");
                 assertThat(nosferatu.gameActions()).extracting(GameActionDefinition::id)
                                 .contains("equip_shoot", "toreador_dance");
@@ -787,7 +792,8 @@ class ViewTest {
                 assertThat(customGame.checkContest(bike1)).isFalse();
                 assertThat(minion1.gameActions()).extracting(GameActionDefinition::id).containsExactly("bike_untap");
 
-                // Register second copy and attach to minion2 -> checkContest contests both bikes
+                // Register second copy and attach to minion2 -> checkContest contests both
+                // bikes
                 customGame.registerEntity(bike2Entity);
                 CardView bike2 = customGame.getView(bike2Entity.id(), CardView.class);
                 minion2.attachView(bike2);
