@@ -383,8 +383,8 @@ public class GameEventHandler {
             if (requiresCardPlayCost
                     && !actionView.optionalBoolean(Attributes.COST_PAID, false)
                     && !actionView.optionalBoolean(Attributes.COST_FIZZLED, false)) {
-                CardCostCalculator.PaymentStatus status =
-                        CardCostCalculator.openOrAutoPayForGameAction(game, actionView);
+                CardCostCalculator.PaymentStatus status = CardCostCalculator.openOrAutoPayForGameAction(game,
+                        actionView);
                 if (status == CardCostCalculator.PaymentStatus.AWAITING_PAYMENT) {
                     return;
                 }
@@ -494,12 +494,17 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles unified asynchronous minion region transitions (moving a minion to {@link Region#TORPOR},
-     * {@link Region#INCAPACITATED}, {@link Region#ASH_HEAP}, {@link Region#REMOVED}, or {@link Region#READY})
-     * with cause attribution. Burning to {@link Region#ASH_HEAP} or {@link Region#REMOVED} schedules
-     * attached equipment and retainers to burn asynchronously ahead of subsequent game-state checks
+     * Handles unified asynchronous minion region transitions (moving a minion to
+     * {@link Region#TORPOR},
+     * {@link Region#INCAPACITATED}, {@link Region#ASH_HEAP},
+     * {@link Region#REMOVED}, or {@link Region#READY})
+     * with cause attribution. Burning to {@link Region#ASH_HEAP} or
+     * {@link Region#REMOVED} schedules
+     * attached equipment and retainers to burn asynchronously ahead of subsequent
+     * game-state checks
      * and resets transient in-play attributes, whereas {@link Region#TORPOR} and
-     * {@link Region#INCAPACITATED} relocate and lock the minion while preserving attachments.
+     * {@link Region#INCAPACITATED} relocate and lock the minion while preserving
+     * attachments.
      *
      * @param game  the game instance, must not be null
      * @param event the change minion region event, must not be null
@@ -637,8 +642,10 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles initializing a game by resetting opening influence transfers, shuffling libraries
-     * and crypts, setting starting pool, initial hand size, victory points, master actions,
+     * Handles initializing a game by resetting opening influence transfers,
+     * shuffling libraries
+     * and crypts, setting starting pool, initial hand size, victory points, master
+     * actions,
      * drawing initial uncontrolled crypt cards, and queuing initial draws.
      *
      * @param game  the game instance
@@ -688,8 +695,10 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles a trigger firing point by matching all currently active triggers in VTES turn
-     * order and pushing {@link ExecuteTriggerEvent}s onto the front of the event queue so they
+     * Handles a trigger firing point by matching all currently active triggers in
+     * VTES turn
+     * order and pushing {@link ExecuteTriggerEvent}s onto the front of the event
+     * queue so they
      * resolve completely before any subsequent events.
      *
      * @param game  the game instance, must not be null
@@ -710,8 +719,10 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles execution of a single matched trigger instance after re-validating that the trigger
-     * is still registered and that its live condition still evaluates to {@code true}.
+     * Handles execution of a single matched trigger instance after re-validating
+     * that the trigger
+     * is still registered and that its live condition still evaluates to
+     * {@code true}.
      *
      * @param game  the game instance, must not be null
      * @param event the execute-trigger event, must not be null
@@ -828,14 +839,21 @@ public class GameEventHandler {
     /**
      * Handles resolving an active minion action that has transitioned into
      * {@link ActionState#RESOLVING}: executes the action's own resolver (on
-     * {@link ActionOutcome#SUCCESSFUL} only, suspending in {@link ActionState#IN_COMBAT}
-     * if enter-combat opens combat), opens combat via {@link CombatView#createFromAction}
-     * and suspends in {@link ActionState#IN_COMBAT} on {@link ActionOutcome#BLOCKED},
-     * runs matching deferred resolution effects from attached {@link ActionEffectView}s in
-     * {@link Attributes#INDEX} order for non-combat resolution, moves played cards still in
-     * {@link Region#AS_IS_PLAYED} to {@link Region#ASH_HEAP} (leaving {@link Region#IN_PLAY}
+     * {@link ActionOutcome#SUCCESSFUL} only, suspending in
+     * {@link ActionState#IN_COMBAT}
+     * if enter-combat opens combat), opens combat via
+     * {@link CombatView#createFromAction}
+     * and suspends in {@link ActionState#IN_COMBAT} on
+     * {@link ActionOutcome#BLOCKED},
+     * runs matching deferred resolution effects from attached
+     * {@link ActionEffectView}s in
+     * {@link Attributes#INDEX} order for non-combat resolution, moves played cards
+     * still in
+     * {@link Region#AS_IS_PLAYED} to {@link Region#ASH_HEAP} (leaving
+     * {@link Region#IN_PLAY}
      * cards intact), removes action and effect entities safely, clears
-     * {@link Attributes#CURRENT_ACTION}, and restores {@link GameWindow#MINION_PHASE_ACTION}
+     * {@link Attributes#CURRENT_ACTION}, and restores
+     * {@link GameWindow#MINION_PHASE_ACTION}
      * when the current window is {@link GameWindow#ACTION_DECLARATION} or
      * {@link GameWindow#REACTION_WINDOW}. Idempotent if the action is absent or not
      * resolving.
@@ -879,8 +897,7 @@ public class GameEventHandler {
         if (outcome == ActionOutcome.SUCCESSFUL) {
             if (!action.optionalBoolean(Attributes.COST_PAID, false)
                     && !action.optionalBoolean(Attributes.COST_FIZZLED, false)) {
-                CardCostCalculator.PaymentStatus status =
-                        CardCostCalculator.openOrAutoPayForAction(game, action);
+                CardCostCalculator.PaymentStatus status = CardCostCalculator.openOrAutoPayForAction(game, action);
                 if (status == CardCostCalculator.PaymentStatus.AWAITING_PAYMENT) {
                     context.leave();
                     return;
@@ -1167,7 +1184,8 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles applying a damage prevention grant in the currently active combat encounter.
+     * Handles applying a damage prevention grant in the currently active combat
+     * encounter.
      *
      * @param game  the game instance, must not be null
      * @param event the prevent damage event, must not be null
@@ -1203,11 +1221,16 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles {@link ResumeActionAfterCombatEvent} at the end of combat: removes attached
-     * {@link CombatEffectView}s and {@link CombatView}, clears {@link Attributes#CURRENT_COMBAT},
-     * and either resumes the suspended {@link ActionState#IN_COMBAT} parent {@link ActionView}
-     * in {@link ActionState#BLOCKS_DECLINED} (when {@code continueActionAfterCombat} is set and the
-     * acting minion remains ready and uncontested) or completes standard post-action finalization
+     * Handles {@link ResumeActionAfterCombatEvent} at the end of combat: removes
+     * attached
+     * {@link CombatEffectView}s and {@link CombatView}, clears
+     * {@link Attributes#CURRENT_COMBAT},
+     * and either resumes the suspended {@link ActionState#IN_COMBAT} parent
+     * {@link ActionView}
+     * in {@link ActionState#BLOCKS_DECLINED} (when
+     * {@code continueActionAfterCombat} is set and the
+     * acting minion remains ready and uncontested) or completes standard
+     * post-action finalization
      * and card cleanup.
      *
      * @param game  the game instance, must not be null
@@ -1444,7 +1467,8 @@ public class GameEventHandler {
     }
 
     /**
-     * Burns an in-play card (e.g., an equipment card whose counters reached zero), detaching it
+     * Burns an in-play card (e.g., an equipment card whose counters reached zero),
+     * detaching it
      * from any host, clearing {@link Attributes#COUNTERS}, moving it to its owner's
      * {@link Region#ASH_HEAP}, and reconciling affected players and host.
      *
