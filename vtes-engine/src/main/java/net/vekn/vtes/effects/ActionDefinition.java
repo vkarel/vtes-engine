@@ -71,6 +71,16 @@ public interface ActionDefinition {
     }
 
     /**
+     * Returns {@code true} if this action puts a vampire into play (e.g., Liberation of London or
+     * Govern the Unaligned at superior), used by stealth modifiers such as João Bilé.
+     *
+     * @return {@code true} if the action puts a vampire into play
+     */
+    default boolean putsVampireInPlay() {
+        return false;
+    }
+
+    /**
      * Determines whether an instance of this minion action is directed at another Methuselah.
      * Defaults to {@code true} for {@link ActionKind#BLEED} and {@link ActionKind#ENTER_COMBAT},
      * or when any captured target belongs to a player other than {@link ActionView#actingPlayerId()}.
@@ -201,6 +211,7 @@ public interface ActionDefinition {
         private int baseStealth;
         private int baseBleed;
         private boolean locksActingMinion = true;
+        private boolean putsVampireInPlay;
         private String referendumDefinitionId;
         private BiPredicate<Game, ActionView> directedPredicate;
         private BiConsumer<Game, ActionView> resolver;
@@ -430,6 +441,26 @@ public interface ActionDefinition {
         }
 
         /**
+         * Configures whether this action puts a vampire into play.
+         *
+         * @param putsVampireInPlay {@code true} if the action puts a vampire into play
+         * @return this builder
+         */
+        public Builder putsVampireInPlay(boolean putsVampireInPlay) {
+            this.putsVampireInPlay = putsVampireInPlay;
+            return this;
+        }
+
+        /**
+         * Marks this action as putting a vampire into play.
+         *
+         * @return this builder
+         */
+        public Builder putsVampireInPlay() {
+            return putsVampireInPlay(true);
+        }
+
+        /**
          * Configures a dynamic variable (X) blood cost supplier for this action.
          *
          * @param fn function returning the variable blood cost
@@ -466,6 +497,7 @@ public interface ActionDefinition {
             final int stealth = this.baseStealth;
             final int bleed = this.baseBleed;
             final boolean locksActor = this.locksActingMinion;
+            final boolean putsVampire = this.putsVampireInPlay;
             final String refDefId = this.referendumDefinitionId;
             final BiPredicate<Game, ActionView> directed = this.directedPredicate;
             final BiConsumer<Game, ActionView> actionResolver = this.resolver;
@@ -497,6 +529,11 @@ public interface ActionDefinition {
                 @Override
                 public boolean locksActingMinion() {
                     return locksActor;
+                }
+
+                @Override
+                public boolean putsVampireInPlay() {
+                    return putsVampire;
                 }
 
                 @Override

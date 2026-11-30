@@ -367,7 +367,9 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
                 View minion = game.getView(message.sourceId());
                 context.require(() -> CardRequirements.isMinion().test(game, minion),
                         "Vote source is not a minion");
-                context.require(() -> Optional.of(message.playerId()).equals(minion.optionalId(Attributes.CONTROLLER)),
+                UUID effectiveVoter = referendum.forcedVoteController(message.sourceId())
+                        .orElseGet(() -> minion.optionalId(Attributes.CONTROLLER).orElse(null));
+                context.require(() -> message.playerId().equals(effectiveVoter),
                         "Player does not control voting minion");
                 context.require(() -> referendum.availableVotesForMinion(minion) >= message.amount(),
                         "Insufficient available votes on minion");
@@ -410,7 +412,9 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
         View minion = game.getView(message.minionId());
         context.require(() -> CardRequirements.isMinion().test(game, minion),
                 "Ballot source is not a minion");
-        context.require(() -> Optional.of(message.playerId()).equals(minion.optionalId(Attributes.CONTROLLER)),
+        UUID effectiveVoter = referendum.forcedVoteController(message.minionId())
+                .orElseGet(() -> minion.optionalId(Attributes.CONTROLLER).orElse(null));
+        context.require(() -> message.playerId().equals(effectiveVoter),
                 "Player does not control Priscus minion");
         context.require(() -> referendum.availableBallotsForMinion(minion) >= 1,
                 "Minion has no available Priscus ballot");

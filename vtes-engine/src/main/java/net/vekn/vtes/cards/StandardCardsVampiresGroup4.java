@@ -18,14 +18,18 @@ import net.vekn.vtes.triggers.TriggerType;
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.MinionView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 
 import static net.vekn.vtes.cards.CardRequirements.allOf;
 import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
 import static net.vekn.vtes.cards.CardRequirements.hasActivePoliticalReferendum;
+import static net.vekn.vtes.cards.CardRequirements.hasClan;
 import static net.vekn.vtes.cards.CardRequirements.inPhase;
 import static net.vekn.vtes.cards.CardRequirements.inReferendumState;
+import static net.vekn.vtes.cards.CardRequirements.isPlayer;
 import static net.vekn.vtes.cards.CardRequirements.isReady;
 import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
 import static net.vekn.vtes.cards.CardRequirements.isVampire;
@@ -1063,7 +1067,37 @@ final class StandardCardsVampiresGroup4 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("New York")
-                .disciplines("cel AUS DOM PRE"));
+                .disciplines("cel AUS DOM PRE")
+                .recyclePlayedActionToLibrary()
+                .providedGameAction(GameActionDefinitionBuilder.create("200427:recycle_action")
+                        .name("Epikasta Rigatos: Move Action Card to Library")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && provider.controllerId().equals(subject.id())
+                                && provider.optionalId(Attributes.RECYCLABLE_ASH_HEAP_CARD)
+                                        .flatMap(cardId -> game.views().filter(v -> cardId.equals(v.id())).findFirst())
+                                        .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                                        .filter(c -> subject.id().equals(c.ownerId()))
+                                        .isPresent())
+                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                            UUID cardId = provider.optionalId(Attributes.RECYCLABLE_ASH_HEAP_CARD).orElse(null);
+                            provider.set(Attributes.RECYCLABLE_ASH_HEAP_CARD, (UUID) null);
+                            if (cardId == null) {
+                                return;
+                            }
+                            game.views().filter(v -> cardId.equals(v.id())).findFirst().ifPresent(card -> {
+                                if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP) {
+                                    PlayerView owner = game.getView(card.ownerId(), PlayerView.class);
+                                    card.moveTo(Region.LIBRARY);
+                                    owner.reconcile();
+                                    owner.shuffle(owner.library());
+                                }
+                            });
+                        }))));
 
         add(cards, CardBuilder.create("200429")
                 .name("Eric Kressida (G4)")
@@ -1493,7 +1527,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(6)
                 .group(4)
                 .sect(Sect.CAMARILLA)
-                .disciplines("ani dom obf POT"));
+                .disciplines("ani dom obf POT")
+                .openOpponentHandInCombat());
 
         add(cards, CardBuilder.create("200572")
                 .name("Harold Zettler, Pentex Director (G4)")
@@ -1967,7 +2002,9 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(5)
                 .group(4)
                 .sect(Sect.CAMARILLA)
-                .disciplines("pre DOM FOR"));
+                .disciplines("pre DOM FOR")
+                .cannotBlockTitledWhileUntitled()
+                .stealthOnPutVampireInPlay(1));
 
         add(cards, CardBuilder.create("200731")
                 .name("Jubal (G4)")
@@ -2861,7 +2898,50 @@ final class StandardCardsVampiresGroup4 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Istanbul")
-                .disciplines("cel dom FOR PRE"));
+                .disciplines("cel dom FOR PRE")
+                .providedGameAction(GameActionDefinitionBuilder.create("201026:force_vote")
+                        .name("Mustafa, The Heir: Force Vote")
+                        .use()
+                        .assignable(allOf(isVampire(), hasClan("Toreador")))
+                        .usable((game, provider, subject) -> {
+                            if (provider == null
+                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || provider.isContested()
+                                    || subject == null
+                                    || subject.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || subject.isContested()
+                                    || !isVampire().test(game, subject)
+                                    || !hasClan("Toreador").test(game, subject)
+                                    || provider.controllerId().equals(subject.controllerId())
+                                    || subject.optionalInteger(Attributes.BLOOD, 0) < 1) {
+                                return false;
+                            }
+                            int mustafaCap = provider instanceof CardView cv ? cv.capacity()
+                                    : provider instanceof MinionView mv ? mv.capacity() : 0;
+                            int toreadorCap = subject instanceof CardView cv ? cv.capacity()
+                                    : subject instanceof MinionView mv ? mv.capacity() : 0;
+                            if (toreadorCap <= mustafaCap) {
+                                return false;
+                            }
+                            return game.view().currentReferendum()
+                                    .filter(ref -> ref.state() == ReferendumState.POLLING)
+                                    .filter(ref -> !ref.hasUsedPollingAbility(subject.id(), "201026:force_vote"))
+                                    .filter(ref -> ref.availableVotesForMinion(provider) > 0
+                                            || ref.availableBallotsForMinion(provider) > 0)
+                                    .isPresent();
+                        })
+                        .evaluate((game, av) -> av.provider().ifPresent(provider -> av.subject().ifPresent(subject -> {
+                            StandardGameActions.paySubjectBlood(av, 1);
+                            if (provider instanceof CardView cv) {
+                                cv.gainBlood(1);
+                            } else if (provider instanceof MinionView mv) {
+                                mv.gainBlood(1);
+                            }
+                            game.view().currentReferendum().ifPresent(ref -> {
+                                ref.setForcedVoteController(provider.id(), subject.controllerId());
+                                ref.markPollingAbilityUsed(subject.id(), "201026:force_vote");
+                            });
+                        })))));
 
         add(cards, CardBuilder.create("201032")
                 .name("Nails (G4)")
@@ -3151,7 +3231,9 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(5)
                 .group(4)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus ANI OBF"));
+                .disciplines("aus ANI OBF")
+                .aggravatedDamageAgainstClan("Baali")
+                .burnBloodOnOpponentContinuePress(1));
 
         add(cards, CardBuilder.create("201119")
                 .name("Phagian (G4)")
@@ -3873,7 +3955,8 @@ final class StandardCardsVampiresGroup4 {
                 .title(Title.PRINCE)
                 .city("Geneva")
                 .disciplines("cel AUS DOM THA")
-                .strength(2));
+                .strength(2)
+                .cannotVoteAgainstBloodHunt());
 
         add(cards, CardBuilder.create("201390")
                 .name("Tryphosa (G4)")

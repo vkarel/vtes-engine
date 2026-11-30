@@ -30,10 +30,12 @@ import net.vekn.vtes.decks.DeckValidator;
 import net.vekn.vtes.effects.ActionDefinitions;
 import net.vekn.vtes.effects.ActionEffectDefinitions;
 import net.vekn.vtes.effects.CombatEffectDefinitions;
+import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.ReferendumDefinitions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.events.GameEventQueue;
@@ -617,6 +619,70 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
             return context.leave(true);
         }
         return context.leave(false);
+    }
+
+    /**
+     * Checks whether a title (and city for city-bound titles) is currently held by two or more
+     * in-play, uncontested minions, updating {@link Attributes#CONTESTED_TITLE} on all holders.
+     *
+     * @param title the title to check
+     * @param city  the city name for city-bound titles ({@code PRINCE}, {@code ARCHBISHOP}, {@code BARON})
+     * @return {@code true} if the title is contested by 2+ holders; {@code false} otherwise
+     */
+    public boolean checkTitleContest(Title title, String city) {
+        if (title == null) {
+            return false;
+        }
+        boolean cityBound = title == Title.PRINCE || title == Title.ARCHBISHOP || title == Title.BARON;
+        if (cityBound && (city == null || city.isBlank())) {
+            return false;
+        }
+        String normalizedCity = city != null ? city.trim() : null;
+        List<View> holders = views()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> v.enumValue(Attributes.TITLE, Title.class, null).value() == title)
+                .filter(v -> {
+                    if (!cityBound) {
+                        return true;
+                    }
+                    String holderCity = v.optionalString(Attributes.CITY)
+                            .or(() -> v.optionalCard().map(c -> c.get(Card.CITY)))
+                            .orElse(null);
+                    return holderCity != null && holderCity.trim().equalsIgnoreCase(normalizedCity);
+                })
+                .toList();
+        boolean contested = holders.size() >= 2;
+        for (View holder : holders) {
+            if (holder.optionalBoolean(Attributes.CONTESTED_TITLE, false) != contested) {
+                holder.set(Attributes.CONTESTED_TITLE, contested);
+            }
+        }
+        return contested;
+    }
+
+    /**
+     * Computes the blood cost {@code contestingVampire} must pay during its controller's unlock
+     * phase to continue contesting its title (base 1 blood plus any active
+     * {@link CostModifier.TitleContestCostModifier}s in play, floored at 0).
+     *
+     * @param contestingVampire the vampire contesting a title, must not be null
+     * @return non-negative blood cost
+     */
+    public int titleContestBloodCost(View contestingVampire) {
+        Objects.requireNonNull(contestingVampire, "contestingVampire is null");
+        int cost = 1;
+        for (View provider : views().toList()) {
+            if (!provider.isInPlay() || provider.isContested()) {
+                continue;
+            }
+            List<CostModifier.TitleContestCostModifier> modifiers = provider.optionalCard()
+                    .map(Card::titleContestCostModifiers)
+                    .orElse(List.of());
+            for (CostModifier.TitleContestCostModifier modifier : modifiers) {
+                cost += modifier.extraBloodCost(this, provider, contestingVampire);
+            }
+        }
+        return Math.max(0, cost);
     }
 
     /**

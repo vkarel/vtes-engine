@@ -831,6 +831,12 @@ public final class StandardGameActions {
                             () -> new EngineNoSuchElementException("Missing subject for Cast Votes"));
                     VoteSide side = VoteSide.valueOf(actionView.mandatoryString(Attributes.VOTE_SIDE)
                             .trim().toUpperCase(java.util.Locale.ROOT));
+                    if (side == VoteSide.AGAINST
+                            && referendum.isBloodHunt()
+                            && Boolean.parseBoolean(subject.get(Attributes.CANNOT_VOTE_AGAINST_BLOOD_HUNT))) {
+                        throw new net.vekn.vtes.exceptions.EngineInvalidArgumentException(
+                                "Minion cannot cast votes against a blood hunt referendum", null);
+                    }
                     int amount = Integer.parseInt(actionView.mandatoryString(Attributes.AMOUNT).trim());
                     boolean burnEdge = subject instanceof PlayerView player
                             && referendum.availableVotesForPlayer(player) == 0
@@ -891,6 +897,14 @@ public final class StandardGameActions {
                             () -> new EngineNoSuchElementException("Missing subject for Cast Ballot"));
                     VoteSide side = VoteSide.valueOf(actionView.mandatoryString(Attributes.VOTE_SIDE)
                             .trim().toUpperCase(java.util.Locale.ROOT));
+                    ReferendumView referendum = game.view().currentReferendum().orElseThrow(
+                            () -> new EngineNoSuchElementException("No active referendum for Cast Ballot"));
+                    if (side == VoteSide.AGAINST
+                            && referendum.isBloodHunt()
+                            && Boolean.parseBoolean(subject.get(Attributes.CANNOT_VOTE_AGAINST_BLOOD_HUNT))) {
+                        throw new net.vekn.vtes.exceptions.EngineInvalidArgumentException(
+                                "Minion cannot cast ballots against a blood hunt referendum", null);
+                    }
                     game.queue().push(Events.castBallot(
                             actionView.controllerId(),
                             subject.id(),

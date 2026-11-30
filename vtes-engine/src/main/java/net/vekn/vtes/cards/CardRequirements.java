@@ -346,6 +346,36 @@ public final class CardRequirements {
     }
 
     /**
+     * Requires the subject to satisfy a card's clan requirement, matching either its evaluated
+     * actual clan ({@link #hasClan(String)}) or any extra clans listed in
+     * {@link Attributes#PLAY_AS_CLAN} (e.g. Gem Ghastly playing cards requiring a Ventrue).
+     *
+     * @param clan required clan name, must not be null
+     * @return clan-requirement predicate for playing cards
+     */
+    public static BiPredicate<Game, View> meetsClanRequirement(String clan) {
+        Objects.requireNonNull(clan, "clan is null");
+        return (game, subject) -> {
+            if (subject == null) {
+                return false;
+            }
+            if (clan.equals(subject.value(Attributes.CLAN).value())) {
+                return true;
+            }
+            String playAs = subject.get(Attributes.PLAY_AS_CLAN);
+            if (playAs == null || playAs.isBlank()) {
+                return false;
+            }
+            for (String token : playAs.split(",")) {
+                if (clan.equalsIgnoreCase(token.trim())) {
+                    return true;
+                }
+            }
+            return false;
+        };
+    }
+
+    /**
      * Requires the subject's evaluated clan to match at least one of the specified clans.
      *
      * @param clans allowed clan names, must not be null

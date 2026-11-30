@@ -29,6 +29,7 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.ResolveActionEvent;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
@@ -843,7 +844,12 @@ public class ActionView extends View {
         int minionStealth = actingMinion()
                 .map(minion -> minion.integerValue(Attributes.STEALTH, 0).value())
                 .orElse(0);
-        return Math.max(0, inherentStealth + actionStealth + minionStealth);
+        int putVampStealth = definition().putsVampireInPlay()
+                ? actingMinion()
+                        .map(minion -> minion.optionalInteger(Attributes.STEALTH_ON_PUT_VAMPIRE_IN_PLAY, 0))
+                        .orElse(0)
+                : 0;
+        return Math.max(0, inherentStealth + actionStealth + minionStealth + putVampStealth);
     }
 
     /**
@@ -911,6 +917,28 @@ public class ActionView extends View {
     public boolean isBlockingForbidden(View candidateMinion) {
         if (candidateMinion == null) {
             return false;
+        }
+        if (Boolean.parseBoolean(candidateMinion.get(Attributes.CANNOT_BLOCK_TITLED_WHILE_UNTITLED))) {
+            Title blockerTitle = candidateMinion.enumValue(Attributes.TITLE, Title.class, null).value();
+            boolean blockerUntitled = blockerTitle == null;
+            boolean actorTitled = actingMinion()
+                    .map(actor -> actor.enumValue(Attributes.TITLE, Title.class, null).value())
+                    .map(title -> title != null)
+                    .orElse(false);
+            if (blockerUntitled && actorTitled) {
+                return true;
+            }
+        }
+        String excludedClans = candidateMinion.get(Attributes.CANNOT_BLOCK_CLAN);
+        if (excludedClans != null && !excludedClans.isBlank()) {
+            String actorClan = actingMinion().map(actor -> actor.get(Card.CLAN)).orElse(null);
+            if (actorClan != null) {
+                for (String token : excludedClans.split(",")) {
+                    if (actorClan.equalsIgnoreCase(token.trim())) {
+                        return true;
+                    }
+                }
+            }
         }
         for (ActionEffectView effectView : attachedEffects()) {
             for (BlockRestrictionPredicate predicate : effectView.definition().blockRestrictions()) {

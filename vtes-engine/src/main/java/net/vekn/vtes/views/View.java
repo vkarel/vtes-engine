@@ -651,7 +651,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .requireNonNull(enumClass, "enumClass is null")
                 .enter();
         Value<String> raw = value(attribute, defaultValue != null ? defaultValue.name() : null);
-        return raw.map(v -> v != null ? Conversions.toEnum(v, enumClass) : defaultValue);
+        return raw.map(v -> v != null && !v.isBlank() ? Conversions.toEnum(v, enumClass) : defaultValue);
     }
 
     /**

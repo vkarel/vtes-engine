@@ -114,4 +114,23 @@ public interface CostModifier {
             return 0;
         }
     }
+
+    /**
+     * Functional interface for in-play cards that modify the blood cost paid during
+     * the unlock phase to contest a title (e.g., Vasily).
+     */
+    @FunctionalInterface
+    interface TitleContestCostModifier {
+
+        /**
+         * Returns the additional blood cost (may be negative, zero, or positive) applied when
+         * {@code contestingVampire} pays to contest a title during its controller's unlock phase.
+         *
+         * @param game              the current game
+         * @param source            the in-play entity providing this modifier
+         * @param contestingVampire the vampire contesting a title
+         * @return blood cost delta
+         */
+        int extraBloodCost(Game game, View source, View contestingVampire);
+    }
 }

@@ -690,8 +690,30 @@ public class CombatView extends View {
                 && target.attachedToId().map(packet.sourceEntityId()::equals).orElse(false)) {
             return;
         }
+        DamagePacket effectivePacket = packet;
+        if (packet.damageType() == DamageType.NORMAL && target != null) {
+            View sourceMinion = findViewById(packet.sourceEntityId()).orElse(null);
+            String aggClans = sourceMinion != null ? sourceMinion.get(Attributes.AGGRAVATED_DAMAGE_AGAINST_CLAN) : null;
+            String targetClan = target.get(net.vekn.vtes.cards.Card.CLAN);
+            if (aggClans != null && !aggClans.isBlank() && targetClan != null) {
+                for (String token : aggClans.split(",")) {
+                    if (targetClan.equalsIgnoreCase(token.trim())) {
+                        effectivePacket = new DamagePacket(
+                                packet.packetId(),
+                                packet.targetMinionId(),
+                                packet.sourceKind(),
+                                packet.sourceEntityId(),
+                                packet.sourceCardId(),
+                                DamageType.AGGRAVATED,
+                                packet.initialAmount(),
+                                packet.preventedAmount());
+                        break;
+                    }
+                }
+            }
+        }
         List<DamagePacket> updated = new ArrayList<>(pendingDamagePackets());
-        updated.add(packet);
+        updated.add(effectivePacket);
         set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(updated));
     }
 
@@ -1323,6 +1345,14 @@ public class CombatView extends View {
 
         consumeGrant(grant.usage(), token, sourceView);
         setPressContinues(targetContinues);
+        if (direction == PressDirection.CONTINUE
+                && net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), minion)) {
+            View opponent = game().getView(opposingMinionId(minionId));
+            int burnOnContinue = opponent.optionalInteger(Attributes.BURN_BLOOD_ON_OPPONENT_CONTINUE_PRESS, 0);
+            if (burnOnContinue > 0) {
+                net.vekn.vtes.effects.StandardGameActions.payBlood(minion, burnOnContinue);
+            }
+        }
         set(Attributes.LAST_PRESS_MINION, minionId);
         recordImpulsePlay(playerId);
         context.leave();

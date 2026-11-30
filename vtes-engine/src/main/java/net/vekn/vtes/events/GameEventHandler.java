@@ -400,6 +400,24 @@ public class GameEventHandler {
         } else if (actionView.state() == GameActionState.CANCELLED) {
             actionView.provider().ifPresent(card -> movePlayedCardToAshHeap(game, card));
             actionView.subject().ifPresent(card -> movePlayedCardToAshHeap(game, card));
+            View cancelledCard = actionView.provider()
+                    .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                            && c.optionalCard().isPresent())
+                    .or(() -> actionView.subject()
+                            .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                                    && c.optionalCard().isPresent()))
+                    .orElse(null);
+            if (cancelledCard != null) {
+                String cancelledName = cancelledCard.card().name();
+                UUID ownerId = cancelledCard.ownerId();
+                game.views()
+                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .filter(v -> ownerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(v -> v.optionalString(Attributes.RECYCLE_CANCELLED_CARD_NAME)
+                                .map(name -> name.equalsIgnoreCase(cancelledName))
+                                .orElse(false))
+                        .forEach(v -> v.set(Attributes.RECYCLABLE_ASH_HEAP_CARD, cancelledCard.id()));
+            }
         }
         actionView.optionalId(Attributes.ACTION_LOG_ID)
                 .flatMap(logId -> game.views()
@@ -954,6 +972,18 @@ public class GameEventHandler {
                     .ifPresent(card -> movePlayedCardToAshHeap(game, card));
         }
 
+        action.actingMinion()
+                .filter(actor -> actor.isInPlay() && !actor.isContested())
+                .filter(actor -> actor.optionalBoolean(Attributes.RECYCLE_PLAYED_ACTION_TO_LIBRARY, false))
+                .ifPresent(actor -> action.optionalId(Attributes.SOURCE_CARD)
+                        .flatMap(sourceId -> game.views().filter(v -> sourceId.equals(v.id())).findFirst())
+                        .filter(card -> card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                        .filter(card -> actor.controllerId().equals(card.ownerId()))
+                        .filter(card -> card.optionalCard()
+                                .map(c -> "Action".equals(c.get(net.vekn.vtes.cards.Card.TYPE)))
+                                .orElse(false))
+                        .ifPresent(card -> actor.set(Attributes.RECYCLABLE_ASH_HEAP_CARD, card.id())));
+
         for (ActionEffectView effectView : effects) {
             UUID effectId = effectView.id();
             if (game.views().anyMatch(v -> effectId.equals(v.id()))) {
@@ -1334,6 +1364,18 @@ public class GameEventHandler {
                     .findFirst()
                     .ifPresent(card -> movePlayedCardToAshHeap(game, card));
         }
+
+        action.actingMinion()
+                .filter(actor -> actor.isInPlay() && !actor.isContested())
+                .filter(actor -> actor.optionalBoolean(Attributes.RECYCLE_PLAYED_ACTION_TO_LIBRARY, false))
+                .ifPresent(actor -> action.optionalId(Attributes.SOURCE_CARD)
+                        .flatMap(sourceId -> game.views().filter(v -> sourceId.equals(v.id())).findFirst())
+                        .filter(card -> card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                        .filter(card -> actor.controllerId().equals(card.ownerId()))
+                        .filter(card -> card.optionalCard()
+                                .map(c -> "Action".equals(c.get(net.vekn.vtes.cards.Card.TYPE)))
+                                .orElse(false))
+                        .ifPresent(card -> actor.set(Attributes.RECYCLABLE_ASH_HEAP_CARD, card.id())));
 
         for (ActionEffectView effectView : effects) {
             UUID effectId = effectView.id();

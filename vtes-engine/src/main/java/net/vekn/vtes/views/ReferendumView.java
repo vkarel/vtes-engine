@@ -512,11 +512,12 @@ public class ReferendumView extends View {
         if (minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY || minion.isContested()) {
             return 0;
         }
-        if (isMinionAbstaining(minion.id())) {
+        if (isMinionAbstaining(minion.id()) || minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
             return 0;
         }
         int titleVotes = 0;
-        if (CardRequirements.isVampire().test(game(), minion)) {
+        if (CardRequirements.isVampire().test(game(), minion)
+                && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
             Title title = minion.enumValue(Attributes.TITLE, Title.class, null).value();
             if (title != null) {
                 titleVotes = title.getVotes();
@@ -524,7 +525,10 @@ public class ReferendumView extends View {
         }
         int minionVotes = minion.integerValue(Attributes.VOTES, 0).value();
         int bonusVotes = actionEffectVoteBonus(minion.id());
-        return Math.max(0, titleVotes + minionVotes + bonusVotes);
+        int edgeBurnedBonus = optionalBoolean(Attributes.EDGE_BURNED, false)
+                ? minion.optionalInteger(Attributes.BONUS_VOTES_AFTER_EDGE_BURNED, 0)
+                : 0;
+        return Math.max(0, titleVotes + minionVotes + bonusVotes + edgeBurnedBonus);
     }
 
     /**
@@ -648,7 +652,7 @@ public class ReferendumView extends View {
         if (minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY || minion.isContested()) {
             return 0;
         }
-        if (isMinionAbstaining(minion.id())) {
+        if (isMinionAbstaining(minion.id()) || minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
             return 0;
         }
         Title title = minion.enumValue(Attributes.TITLE, Title.class, null).value();
@@ -909,7 +913,9 @@ public class ReferendumView extends View {
                 View minion = game().getView(sourceId);
                 context.require(() -> CardRequirements.isMinion().test(game(), minion),
                         "Vote source is not a minion");
-                context.require(() -> Optional.of(playerId).equals(minion.optionalId(Attributes.CONTROLLER)),
+                UUID effectiveVoter = forcedVoteController(sourceId)
+                        .orElseGet(() -> minion.optionalId(Attributes.CONTROLLER).orElse(null));
+                context.require(() -> playerId.equals(effectiveVoter),
                         "Player does not control voting minion");
                 context.require(() -> availableVotesForMinion(minion) >= amount,
                         "Insufficient available votes on minion");
@@ -986,7 +992,9 @@ public class ReferendumView extends View {
         View minion = game().getView(minionId);
         context.require(() -> CardRequirements.isMinion().test(game(), minion),
                 "Ballot source is not a minion");
-        context.require(() -> Optional.of(playerId).equals(minion.optionalId(Attributes.CONTROLLER)),
+        UUID effectiveVoter = forcedVoteController(minionId)
+                .orElseGet(() -> minion.optionalId(Attributes.CONTROLLER).orElse(null));
+        context.require(() -> playerId.equals(effectiveVoter),
                 "Player does not control Priscus minion");
         context.require(() -> availableBallotsForMinion(minion) >= 1,
                 "Minion has no available Priscus ballot");
@@ -1254,6 +1262,24 @@ public class ReferendumView extends View {
     }
 
     /**
+     * Returns {@code true} if this referendum is a blood hunt referendum.
+     *
+     * @return {@code true} for blood hunt referendums
+     */
+    public boolean isBloodHunt() {
+        return optionalBoolean(Attributes.BLOOD_HUNT, false);
+    }
+
+    /**
+     * Marks whether this referendum is a blood hunt referendum.
+     *
+     * @param bloodHunt {@code true} if blood hunt referendum
+     */
+    public void setBloodHunt(boolean bloodHunt) {
+        set(Attributes.BLOOD_HUNT, bloodHunt);
+    }
+
+    /**
      * Returns {@code true} if {@code vampireId} has been forced to abstain in this referendum.
      *
      * @param vampireId the vampire entity UUID
@@ -1329,6 +1355,56 @@ public class ReferendumView extends View {
         String token = vampireId + ":" + abilityId.trim();
         String existing = optionalString(Attributes.POLLING_ABILITY_USED_BY).orElse("");
         set(Attributes.POLLING_ABILITY_USED_BY, existing.isBlank() ? token : existing + "," + token);
+    }
+
+    /**
+     * Returns the Methuselah UUID forced to choose votes/ballots for {@code vampireId} in this
+     * referendum, if overridden (e.g. Mustafa, The Heir).
+     *
+     * @param vampireId the vampire entity UUID
+     * @return optional overriding player UUID
+     */
+    public Optional<UUID> forcedVoteController(UUID vampireId) {
+        if (vampireId == null) {
+            return Optional.empty();
+        }
+        String raw = optionalString(Attributes.FORCED_VOTE_CONTROLLERS).orElse("");
+        if (raw.isBlank()) {
+            return Optional.empty();
+        }
+        String prefix = vampireId + "=";
+        for (String entry : raw.split(",")) {
+            String trimmed = entry.trim();
+            if (trimmed.startsWith(prefix)) {
+                return Optional.ofNullable(Conversions.toId(trimmed.substring(prefix.length())));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Overrides the Methuselah who chooses how {@code vampireId} casts votes and ballots in this
+     * referendum.
+     *
+     * @param vampireId          the vampire entity UUID, must not be null
+     * @param controllerPlayerId the Methuselah UUID who chooses votes/ballots, must not be null
+     */
+    public void setForcedVoteController(UUID vampireId, UUID controllerPlayerId) {
+        Objects.requireNonNull(vampireId, "vampireId is null");
+        Objects.requireNonNull(controllerPlayerId, "controllerPlayerId is null");
+        String prefix = vampireId + "=";
+        List<String> updated = new ArrayList<>();
+        String raw = optionalString(Attributes.FORCED_VOTE_CONTROLLERS).orElse("");
+        if (!raw.isBlank()) {
+            for (String entry : raw.split(",")) {
+                String trimmed = entry.trim();
+                if (!trimmed.isEmpty() && !trimmed.startsWith(prefix)) {
+                    updated.add(trimmed);
+                }
+            }
+        }
+        updated.add(prefix + controllerPlayerId);
+        set(Attributes.FORCED_VOTE_CONTROLLERS, String.join(",", updated));
     }
 
     /**

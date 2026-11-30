@@ -33,6 +33,7 @@ import static net.vekn.vtes.cards.CardRequirements.inPhase;
 import static net.vekn.vtes.cards.CardRequirements.inWindow;
 import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
 import static net.vekn.vtes.cards.CardRequirements.isLocked;
+import static net.vekn.vtes.cards.CardRequirements.isPlayer;
 import static net.vekn.vtes.cards.CardRequirements.isReady;
 import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
 import static net.vekn.vtes.cards.CardRequirements.isVampire;
@@ -948,7 +949,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("aus DEM OBF"));
+                .disciplines("aus DEM OBF")
+                .playAsClan("Ventrue"));
 
         add(cards, CardBuilder.create("200507")
                 .name("Gerald FitzGerald (G5)")
@@ -2221,7 +2223,9 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(4)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("pre AUS"));
+                .disciplines("pre AUS")
+                .cannotBlockClan("Nosferatu")
+                .bonusVotesAfterEdgeBurned(1));
 
         add(cards, CardBuilder.create("201409")
                 .name("Undele (G5)")
@@ -2262,7 +2266,14 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Prague")
-                .disciplines("aus pre ser CEL"));
+                .disciplines("aus pre ser CEL")
+                .titleContestCostModifier((game, source, contestingVampire) -> {
+                    if (!source.id().equals(contestingVampire.id())) {
+                        return 0;
+                    }
+                    UUID edgeHolder = game.view().optionalId(Attributes.EDGE_HOLDER).orElse(null);
+                    return source.controllerId().equals(edgeHolder) ? 0 : 1;
+                }));
 
         add(cards, CardBuilder.create("201436")
                 .name("Verbruch (G5)")
@@ -2282,7 +2293,37 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Atlanta")
-                .disciplines("for pre DOM"));
+                .disciplines("for pre DOM")
+                .recycleCancelledCardName("Golconda: Inner Peace")
+                .providedGameAction(GameActionDefinitionBuilder.create("201438:recycle_golconda")
+                        .name("Victor Donaldson: Move Golconda to Library")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && provider.controllerId().equals(subject.id())
+                                && provider.optionalId(Attributes.RECYCLABLE_ASH_HEAP_CARD)
+                                        .flatMap(cardId -> game.views().filter(v -> cardId.equals(v.id())).findFirst())
+                                        .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                                        .filter(c -> subject.id().equals(c.ownerId()))
+                                        .isPresent())
+                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                            UUID cardId = provider.optionalId(Attributes.RECYCLABLE_ASH_HEAP_CARD).orElse(null);
+                            provider.set(Attributes.RECYCLABLE_ASH_HEAP_CARD, (UUID) null);
+                            if (cardId == null) {
+                                return;
+                            }
+                            game.views().filter(v -> cardId.equals(v.id())).findFirst().ifPresent(card -> {
+                                if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP) {
+                                    PlayerView owner = game.getView(card.ownerId(), PlayerView.class);
+                                    card.moveTo(Region.LIBRARY);
+                                    owner.reconcile();
+                                    owner.shuffle(owner.library());
+                                }
+                            });
+                        }))));
 
         add(cards, CardBuilder.create("201446")
                 .name("Vidal Jarbeaux (G5)")
@@ -2353,7 +2394,66 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("aus dom THA"));
+                .disciplines("aus dom THA")
+                .gameAction(GameActionDefinitionBuilder.create("201501:contest_prince_title")
+                        .name("Zane: Contest Prince Title")
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .political())
+                        .political(ReferendumDefinition.builder()
+                                .termValidator(Attributes.TARGET_MINION, (av, value) -> {
+                                    UUID targetId = Conversions.toId(value);
+                                    if (targetId == null) {
+                                        return false;
+                                    }
+                                    View target = av.game().getView(targetId);
+                                    if (target == null
+                                            || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                            || target.isContested()
+                                            || !isVampire().test(av.game(), target)) {
+                                        return false;
+                                    }
+                                    if (target.enumValue(Attributes.TITLE, Title.class, null).value() != Title.PRINCE) {
+                                        return false;
+                                    }
+                                    String city = target.optionalString(Attributes.CITY)
+                                            .or(() -> target.optionalCard().map(c -> c.get(Card.CITY)))
+                                            .orElse(null);
+                                    return city != null && !city.isBlank();
+                                })
+                                .resolvePassed((game, referendum) -> {
+                                    View targetPrince = referendum.targetMinion().orElse(null);
+                                    View zane = game.view().currentAction()
+                                            .flatMap(ActionView::actingMinion)
+                                            .orElse(null);
+                                    if (targetPrince == null || zane == null) {
+                                        return;
+                                    }
+                                    String city = targetPrince.optionalString(Attributes.CITY)
+                                            .or(() -> targetPrince.optionalCard().map(c -> c.get(Card.CITY)))
+                                            .orElse(null);
+                                    if (city == null || city.isBlank()) {
+                                        return;
+                                    }
+                                    zane.set(Attributes.TITLE, Title.PRINCE);
+                                    zane.set(Attributes.CITY, city);
+                                    game.checkTitleContest(Title.PRINCE, city);
+                                }))
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                (game, subject) -> subject.enumValue(Attributes.TITLE, Title.class, null).value() != Title.PRINCE
+                                        && game.views().anyMatch(v ->
+                                                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                        && !v.isContested()
+                                                        && isVampire().test(game, v)
+                                                        && v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRINCE
+                                                        && v.optionalString(Attributes.CITY)
+                                                                .or(() -> v.optionalCard().map(c -> c.get(Card.CITY)))
+                                                                .filter(c -> !c.isBlank())
+                                                                .isPresent())))));
 
         add(cards, CardBuilder.create("201504")
                 .name("Zelios (G5)")

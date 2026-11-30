@@ -189,7 +189,7 @@ public final class ClientStateSerializer {
                     }
                 }
             }
-            if (isVisibleToViewer(type, region, controllerId, viewerPlayerId)) {
+            if (isVisibleToViewer(game, type, region, controllerId, viewerPlayerId)) {
                 tableCandidates.add(view);
             }
         }
@@ -554,14 +554,14 @@ public final class ClientStateSerializer {
         Set<UUID> removed = new HashSet<>();
         for (Map.Entry<UUID, Game.DirtyOrigin> entry : game.removedOrigins().entrySet()) {
             Game.DirtyOrigin origin = entry.getValue();
-            if (isVisibleToViewer(origin.type(), origin.region(), origin.controllerId(), viewerPlayerId)) {
+            if (isVisibleToViewer(game, origin.type(), origin.region(), origin.controllerId(), viewerPlayerId)) {
                 removed.add(entry.getKey());
             }
         }
         for (Map.Entry<UUID, Game.DirtyOrigin> entry : game.dirtyOrigins().entrySet()) {
             UUID entityId = entry.getKey();
             Game.DirtyOrigin origin = entry.getValue();
-            if (!isVisibleToViewer(origin.type(), origin.region(), origin.controllerId(), viewerPlayerId)) {
+            if (!isVisibleToViewer(game, origin.type(), origin.region(), origin.controllerId(), viewerPlayerId)) {
                 continue;
             }
             View current = viewsById.get(entityId);
@@ -571,7 +571,7 @@ public final class ClientStateSerializer {
             }
             Region currentRegion = current.optionalEnum(Attributes.REGION, Region.class, null);
             UUID currentController = current.optionalId(Attributes.CONTROLLER).orElse(null);
-            if (!isVisibleToViewer(current.type(), currentRegion, currentController, viewerPlayerId)) {
+            if (!isVisibleToViewer(game, current.type(), currentRegion, currentController, viewerPlayerId)) {
                 removed.add(entityId);
             }
         }
@@ -1505,6 +1505,7 @@ public final class ClientStateSerializer {
     }
 
     private static boolean isVisibleToViewer(
+            Game game,
             EntityType type,
             Region region,
             UUID controllerId,
@@ -1514,9 +1515,27 @@ public final class ClientStateSerializer {
         }
         return switch (region) {
             case LIBRARY, CRYPT, GAME -> false;
-            case HAND -> viewerPlayerId != null && viewerPlayerId.equals(controllerId);
+            case HAND -> (viewerPlayerId != null && viewerPlayerId.equals(controllerId))
+                    || isHandOpenInCombat(game, controllerId);
             case AS_IS_PLAYED, UNCONTROLLED, ASH_HEAP, REMOVED, READY, TORPOR, INCAPACITATED, IN_PLAY, CONTESTED -> true;
         };
+    }
+
+    private static boolean isHandOpenInCombat(Game game, UUID controllerId) {
+        if (game == null || controllerId == null) {
+            return false;
+        }
+        return game.view().currentCombat().map(combat -> {
+            View acting = combat.actingMinion();
+            View defending = combat.defendingMinion();
+            boolean actingForcesOpen = acting != null
+                    && Boolean.parseBoolean(acting.get(Attributes.OPEN_OPPONENT_HAND_IN_COMBAT))
+                    && controllerId.equals(combat.defendingPlayerId());
+            boolean defendingForcesOpen = defending != null
+                    && Boolean.parseBoolean(defending.get(Attributes.OPEN_OPPONENT_HAND_IN_COMBAT))
+                    && controllerId.equals(combat.actingPlayerId());
+            return actingForcesOpen || defendingForcesOpen;
+        }).orElse(false);
     }
 
     /**

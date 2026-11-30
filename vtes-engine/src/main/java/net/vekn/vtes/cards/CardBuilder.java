@@ -51,6 +51,7 @@ public final class CardBuilder {
     private final List<TriggerDefinitionBuilder> pendingTriggers = new ArrayList<>();
     private final List<CostModifier> costModifiers = new ArrayList<>();
     private final List<CostModifier.AlternateCostSource> alternateCostSources = new ArrayList<>();
+    private final List<CostModifier.TitleContestCostModifier> titleContestCostModifiers = new ArrayList<>();
     private Boolean implementedOverride;
 
     private record PendingAction(GameActionDefinitionBuilder builder, boolean provided) {
@@ -1280,6 +1281,116 @@ public final class CardBuilder {
     }
 
     /**
+     * Allows this vampire to mimic {@code clan} when checking card play requirements only
+     * (without altering its actual clan in play).
+     *
+     * @param clan clan name to mimic for card requirements, must not be null
+     * @return this builder
+     */
+    public CardBuilder playAsClan(String clan) {
+        if (clan != null && !clan.isBlank()) {
+            String key = net.vekn.vtes.views.Attributes.PLAY_AS_CLAN;
+            String existing = this.attributes.get(key);
+            this.attributes.put(key, existing == null || existing.isBlank() ? clan.trim() : existing + "," + clan.trim());
+        }
+        return this;
+    }
+
+    /**
+     * Marks this vampire as unable to block titled vampires while untitled.
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotBlockTitledWhileUntitled() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.CANNOT_BLOCK_TITLED_WHILE_UNTITLED, "true");
+        return this;
+    }
+
+    /**
+     * Grants {@code bonus} stealth during actions to put vampires in play.
+     *
+     * @param bonus stealth bonus amount
+     * @return this builder
+     */
+    public CardBuilder stealthOnPutVampireInPlay(int bonus) {
+        this.attributes.put(net.vekn.vtes.views.Attributes.STEALTH_ON_PUT_VAMPIRE_IN_PLAY, Integer.toString(bonus));
+        return this;
+    }
+
+    /**
+     * Marks this minion as unable to block minions of the specified {@code clan}.
+     *
+     * @param clan excluded clan name
+     * @return this builder
+     */
+    public CardBuilder cannotBlockClan(String clan) {
+        if (clan != null && !clan.isBlank()) {
+            String key = net.vekn.vtes.views.Attributes.CANNOT_BLOCK_CLAN;
+            String existing = this.attributes.get(key);
+            this.attributes.put(key, existing == null || existing.isBlank() ? clan.trim() : existing + "," + clan.trim());
+        }
+        return this;
+    }
+
+    /**
+     * Grants {@code bonus} extra votes in a referendum after a Methuselah burns the Edge for a vote.
+     *
+     * @param bonus vote bonus amount
+     * @return this builder
+     */
+    public CardBuilder bonusVotesAfterEdgeBurned(int bonus) {
+        this.attributes.put(net.vekn.vtes.views.Attributes.BONUS_VOTES_AFTER_EDGE_BURNED, Integer.toString(bonus));
+        return this;
+    }
+
+    /**
+     * Upgrades normal combat damage inflicted by this minion against {@code clan} to aggravated damage.
+     *
+     * @param clan target clan name
+     * @return this builder
+     */
+    public CardBuilder aggravatedDamageAgainstClan(String clan) {
+        if (clan != null && !clan.isBlank()) {
+            String key = net.vekn.vtes.views.Attributes.AGGRAVATED_DAMAGE_AGAINST_CLAN;
+            String existing = this.attributes.get(key);
+            this.attributes.put(key, existing == null || existing.isBlank() ? clan.trim() : existing + "," + clan.trim());
+        }
+        return this;
+    }
+
+    /**
+     * Causes an opposing vampire that uses a press to continue combat with this minion to burn
+     * {@code amount} blood.
+     *
+     * @param amount blood burned per continue press
+     * @return this builder
+     */
+    public CardBuilder burnBloodOnOpponentContinuePress(int amount) {
+        this.attributes.put(net.vekn.vtes.views.Attributes.BURN_BLOOD_ON_OPPONENT_CONTINUE_PRESS, Integer.toString(amount));
+        return this;
+    }
+
+    /**
+     * Marks this vampire as unable to cast votes or ballots against blood hunt referendums.
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotVoteAgainstBloodHunt() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.CANNOT_VOTE_AGAINST_BLOOD_HUNT, "true");
+        return this;
+    }
+
+    /**
+     * Marks this minion so the controller of the opposing minion in combat plays with an open hand.
+     *
+     * @return this builder
+     */
+    public CardBuilder openOpponentHandInCombat() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.OPEN_OPPONENT_HAND_IN_COMBAT, "true");
+        return this;
+    }
+
+    /**
      * Sets whether the vampire has the Black Hand trait.
      *
      * @param blackHand whether card has the Black Hand trait
@@ -1699,7 +1810,8 @@ public final class CardBuilder {
                 resolvedTriggerIds,
                 resolvedDefinedTriggers,
                 costModifiers,
-                alternateCostSources);
+                alternateCostSources,
+                titleContestCostModifiers);
     }
 
     /**
@@ -1724,6 +1836,44 @@ public final class CardBuilder {
     public CardBuilder alternateCostSource(CostModifier.AlternateCostSource source) {
         if (source != null) {
             alternateCostSources.add(source);
+        }
+        return this;
+    }
+
+    /**
+     * Adds a {@link CostModifier.TitleContestCostModifier} contributed while this card is in play.
+     *
+     * @param modifier the title contest cost modifier to add
+     * @return this builder
+     */
+    public CardBuilder titleContestCostModifier(CostModifier.TitleContestCostModifier modifier) {
+        if (modifier != null) {
+            titleContestCostModifiers.add(modifier);
+        }
+        return this;
+    }
+
+    /**
+     * Marks this minion so it can move an action card it played from its controller's ash heap
+     * to their library after resolution.
+     *
+     * @return this builder
+     */
+    public CardBuilder recyclePlayedActionToLibrary() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.RECYCLE_PLAYED_ACTION_TO_LIBRARY, "true");
+        return this;
+    }
+
+    /**
+     * Marks this minion so it can move a cancelled card with exact name {@code cardName} from
+     * its controller's ash heap to their library.
+     *
+     * @param cardName exact card name (e.g. {@code "Golconda: Inner Peace"})
+     * @return this builder
+     */
+    public CardBuilder recycleCancelledCardName(String cardName) {
+        if (cardName != null && !cardName.isBlank()) {
+            this.attributes.put(net.vekn.vtes.views.Attributes.RECYCLE_CANCELLED_CARD_NAME, cardName.trim());
         }
         return this;
     }

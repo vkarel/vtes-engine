@@ -287,4 +287,14 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     default List<CostModifier.AlternateCostSource> alternateCostSources() {
         return List.of();
     }
+
+    /**
+     * Returns any {@link CostModifier.TitleContestCostModifier} instances contributed while a copy
+     * of this card is in play.
+     *
+     * @return unmodifiable list of title contest cost modifiers
+     */
+    default List<CostModifier.TitleContestCostModifier> titleContestCostModifiers() {
+        return List.of();
+    }
 }

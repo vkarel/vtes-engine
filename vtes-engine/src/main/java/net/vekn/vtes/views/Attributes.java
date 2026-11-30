@@ -369,4 +369,38 @@ public interface Attributes {
     String ABSTAINING_VAMPIRES = "abstainingVampires";
     /** Comma-separated {@code vampireId:abilityId} tokens tracking once-per-polling-step abilities on a referendum. */
     String POLLING_ABILITY_USED_BY = "pollingAbilityUsedBy";
+    /** Comma-separated extra clans a vampire mimics for card play requirements only (e.g. Gem Ghastly). */
+    String PLAY_AS_CLAN = "playAsClan";
+    /** Attribute key on a vampire marking it cannot block titled vampires while untitled (e.g. João Bilé). */
+    String CANNOT_BLOCK_TITLED_WHILE_UNTITLED = "cannotBlockTitledWhileUntitled";
+    /** Attribute key on a vampire granting +N stealth on actions that put vampires in play (e.g. João Bilé). */
+    String STEALTH_ON_PUT_VAMPIRE_IN_PLAY = "stealthOnPutVampireInPlay";
+    /** Comma-separated clan names that a minion cannot block (e.g. Tyler McGill). */
+    String CANNOT_BLOCK_CLAN = "cannotBlockClan";
+    /** Attribute key on a vampire granting +N votes after a Methuselah burns the Edge for a vote (e.g. Tyler McGill). */
+    String BONUS_VOTES_AFTER_EDGE_BURNED = "bonusVotesAfterEdgeBurned";
+    /** Comma-separated clan names against which normal damage dealt by this minion becomes aggravated (e.g. Petra). */
+    String AGGRAVATED_DAMAGE_AGAINST_CLAN = "aggravatedDamageAgainstClan";
+    /** Attribute key on a minion causing an opposing vampire using a continue press to burn N blood (e.g. Petra). */
+    String BURN_BLOOD_ON_OPPONENT_CONTINUE_PRESS = "burnBloodOnOpponentContinuePress";
+    /** Attribute key on a vampire forbidding voting/balloting AGAINST blood hunt referendums (e.g. Troius). */
+    String CANNOT_VOTE_AGAINST_BLOOD_HUNT = "cannotVoteAgainstBloodHunt";
+    /** Attribute key on a minion making the opposing combatant's controller play with an open hand (e.g. Harold Tanner). */
+    String OPEN_OPPONENT_HAND_IN_COMBAT = "openOpponentHandInCombat";
+    /** Attribute key on {@code ReferendumView} marking that a Methuselah burned the Edge for a vote in this referendum. */
+    String EDGE_BURNED_FOR_VOTE = "edgeBurnedForVote";
+    /** Attribute key on {@code ReferendumView} marking whether this referendum is a blood hunt referendum. */
+    String BLOOD_HUNT = "bloodHunt";
+    /** Attribute key on a titled minion marking that its title is currently contested. */
+    String CONTESTED_TITLE = "contestedTitle";
+    /** Attribute key on a minion storing its dynamic city for a claimed/contested city-bound title. */
+    String CITY = "city";
+    /** Attribute key on a vampire marking it can recycle a played action card from ash heap to library after resolution (e.g. Epikasta Rigatos). */
+    String RECYCLE_PLAYED_ACTION_TO_LIBRARY = "recyclePlayedActionToLibrary";
+    /** Attribute key on a vampire storing the exact card name of cancelled cards it can recycle to library (e.g. Victor Donaldson). */
+    String RECYCLE_CANCELLED_CARD_NAME = "recycleCancelledCardName";
+    /** Attribute key on a vampire storing the UUID of an ash-heap card eligible to be recycled to library. */
+    String RECYCLABLE_ASH_HEAP_CARD = "recyclableAshHeapCard";
+    /** Comma-separated {@code vampireId=playerId} entries overriding who chooses a vampire's votes/ballots in a referendum (e.g. Mustafa, The Heir). */
+    String FORCED_VOTE_CONTROLLERS = "forcedVoteControllers";
 }

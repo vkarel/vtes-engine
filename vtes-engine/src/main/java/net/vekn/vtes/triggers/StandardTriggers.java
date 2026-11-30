@@ -8,6 +8,7 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
@@ -64,6 +65,25 @@ public final class StandardTriggers {
                                     .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                     .filter(v -> v.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN).isPresent())
                                     .forEach(v -> v.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, (String) null));
+                            player.controlledPermanents().stream()
+                                    .filter(v -> v.isInPlay() && !v.isContested()
+                                            && v.optionalBoolean(Attributes.CONTESTED_TITLE, false))
+                                    .forEach(v -> {
+                                        int cost = game.titleContestBloodCost(v);
+                                        int currentBlood = v.optionalInteger(Attributes.BLOOD, 0);
+                                        if (currentBlood >= cost) {
+                                            v.set(Attributes.BLOOD, currentBlood - cost);
+                                        } else {
+                                            Title oldTitle = v.enumValue(Attributes.TITLE, Title.class, null).value();
+                                            String oldCity = v.optionalString(Attributes.CITY)
+                                                    .or(() -> v.optionalCard().map(c -> c.get(Card.CITY)))
+                                                    .orElse(null);
+                                            v.set(Attributes.TITLE, "");
+                                            v.set(Attributes.CITY, "");
+                                            v.set(Attributes.CONTESTED_TITLE, false);
+                                            game.checkTitleContest(oldTitle, oldCity);
+                                        }
+                                    });
                         }))
                 .build();
     }
