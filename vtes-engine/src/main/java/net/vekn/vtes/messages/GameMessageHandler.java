@@ -6,6 +6,7 @@ import java.util.logging.Logger;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DrawActionRole;
@@ -151,6 +152,21 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
             actionId = gameView.currentGameAction()
                     .map(GameActionView::id)
                     .orElseThrow(() -> context.noSuchElement("No active game action found").build());
+        }
+
+        final UUID resolvedActionId = actionId;
+        Optional<GameActionView> targetActionOpt = game.views()
+                .filter(v -> resolvedActionId.equals(v.id()) && v instanceof GameActionView)
+                .map(GameActionView.class::cast)
+                .findFirst();
+        if (targetActionOpt.isPresent()
+                && StandardGameActions.GAME_OF_MALKAV_CHOOSE.equals(targetActionOpt.get().definition().id())
+                && !"DONE".equals(message.value())) {
+            StandardGameActions.handleGameOfMalkavSubmission(
+                    game, targetActionOpt.get(), message.playerId(), message.value());
+            context.fine("Recorded Game of Malkav submission for player " + message.playerId());
+            context.leave();
+            return;
         }
 
         game.queue().push(Events.gameActionArgument(

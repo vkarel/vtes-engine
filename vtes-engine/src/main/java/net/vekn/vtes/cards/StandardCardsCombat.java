@@ -5175,11 +5175,37 @@ final class StandardCardsCombat {
                 .type("Combat")
                 .disciplines("for")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102071:inf")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.DAMAGE_RESOLUTION)
+                                .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                        .amount(1)
+                                        .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                        .allowedSources(
+                                                DamageSourceKind.MINION,
+                                                DamageSourceKind.RETAINER,
+                                                DamageSourceKind.CARD)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build()))
                         .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(isReady()))
+                        .usable(allOf(isReady(), hasPendingDamage())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102071:sup")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.DETERMINE_RANGE)
+                                .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                        .direction(CombatRangeDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build())
+                                .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                        .amount(1)
+                                        .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                        .allowedSources(
+                                                DamageSourceKind.MINION,
+                                                DamageSourceKind.RETAINER,
+                                                DamageSourceKind.CARD)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build()))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
                         .usable(isReady())));
 
@@ -5299,13 +5325,35 @@ final class StandardCardsCombat {
                 .type("Combat")
                 .disciplines("tha")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102139:inf")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .strikeDefinition(StrikeDefinition.fixedDamage(
+                                        "102139:inf",
+                                        StrikeKind.SPECIAL,
+                                        1,
+                                        DamageType.AGGRAVATED,
+                                        Set.of(CombatRange.CLOSE, CombatRange.LONG),
+                                        false)))
                         .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReady()))
+                        .usable(allOf(
+                                isReady(),
+                                (g, s) -> g.view().currentCombat().map(c -> c.round() > 1).orElse(false))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102139:sup")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .strikeDefinition(StrikeDefinition.fixedDamage(
+                                        "102139:sup",
+                                        StrikeKind.SPECIAL,
+                                        2,
+                                        DamageType.AGGRAVATED,
+                                        Set.of(CombatRange.CLOSE, CombatRange.LONG),
+                                        false)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                (g, s) -> g.view().currentCombat().map(c -> c.round() > 1).orElse(false)))));
     }
 
     private static void registerPart10(Map<String, Card> cards) {

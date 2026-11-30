@@ -683,6 +683,13 @@ public class CombatView extends View {
         TraceContext.of(this, "addPendingDamagePacket")
                 .argument("packet", packet)
                 .requireNonNull(packet, "DamagePacket is null");
+        View target = findViewById(packet.targetMinionId()).orElse(null);
+        if (target != null
+                && target.isInPlay()
+                && "100335".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && target.attachedToId().map(packet.sourceEntityId()::equals).orElse(false)) {
+            return;
+        }
         List<DamagePacket> updated = new ArrayList<>(pendingDamagePackets());
         updated.add(packet);
         set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(updated));

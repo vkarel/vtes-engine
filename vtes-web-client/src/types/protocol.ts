@@ -276,11 +276,32 @@ export interface ClientCombatPrompt {
   pressOptions: ClientPressOption[];
 }
 
+export interface ClientSecretChoicePlayerStatus {
+  playerId: string;
+  playerName: string;
+  ready: boolean;
+  revealedChoice?: number | null;
+  poolDelta?: number | null;
+}
+
+export interface ClientSecretChoicePrompt {
+  choiceId: string;
+  gameActionId?: string | null;
+  cardId: string;
+  title: string;
+  min: number;
+  max: number;
+  myChoice?: number | null;
+  revealed: boolean;
+  players: ClientSecretChoicePlayerStatus[];
+}
+
 export interface ClientPrompts {
   argumentPrompt?: ClientArgumentPrompt | null;
   actionPrompt?: ClientActionPrompt | null;
   referendumPrompt?: ClientReferendumPrompt | null;
   combatPrompt?: ClientCombatPrompt | null;
+  secretChoice?: ClientSecretChoicePrompt | null;
 }
 
 export type GameActionType =

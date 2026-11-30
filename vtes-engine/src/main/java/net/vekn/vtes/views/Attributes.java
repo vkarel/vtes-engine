@@ -327,4 +327,18 @@ public interface Attributes {
     String STUN_COUNTERS = "stunCounters";
     /** Attribute key on a player storing remaining +1 stealth charges for future declared actions (e.g., Veil the Legions). */
     String FUTURE_ACTION_STEALTH_CHARGES = "futureActionStealthCharges";
+    /** Attribute key on {@code GameView} storing the active/latest secret-choice modal UUID. */
+    String SECRET_CHOICE_ID = "secretChoiceId";
+    /** Attribute key on {@code GameView} storing the card ID backing the secret-choice modal. */
+    String SECRET_CHOICE_CARD_ID = "secretChoiceCardId";
+    /** Attribute key on {@code GameView} storing the Methuselah UUID who initiated the secret choice. */
+    String SECRET_CHOICE_CASTER = "secretChoiceCaster";
+    /** Attribute key on {@code GameView} storing comma-separated participant player UUIDs for the secret choice. */
+    String SECRET_CHOICE_PLAYERS = "secretChoicePlayers";
+    /** Attribute key on {@code GameView} storing comma-separated {@code playerId=choice} secret submissions. */
+    String SECRET_CHOICE_SUBMISSIONS = "secretChoiceSubmissions";
+    /** Attribute key on {@code GameView} indicating whether secret-choice submissions have been revealed. */
+    String SECRET_CHOICE_REVEALED = "secretChoiceRevealed";
+    /** Attribute key on {@code GameView} storing comma-separated {@code playerId=choice:poolDelta} reveal results. */
+    String SECRET_CHOICE_RESULTS = "secretChoiceResults";
 }

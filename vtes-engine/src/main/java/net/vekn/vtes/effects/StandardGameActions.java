@@ -33,6 +33,9 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.VoteSide;
 import net.vekn.vtes.events.Events;
+import net.vekn.vtes.exceptions.TraceContext;
+import net.vekn.vtes.messages.ChooseGameAction;
+import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
@@ -92,6 +95,11 @@ public final class StandardGameActions {
      * heap.
      */
     public static final String DISCARD_CARD = "standard_discard_card";
+
+    /**
+     * Game action identifier for concurrent secret number selection on {@code Game of Malkav}.
+     */
+    public static final String GAME_OF_MALKAV_CHOOSE = "100800:choose";
 
     /**
      * Standard game action identifier for transferring pool to a vampire in the
@@ -2409,7 +2417,8 @@ public final class StandardGameActions {
                 endPhase(),
                 passCancelPriority(),
                 castVotes(),
-                castBallot()));
+                castBallot(),
+                gameOfMalkavChoose()));
         definitions.addAll(cards.gameActionDefinitions());
         return new GameActionDefinitionsRepository(definitions);
     }
@@ -3686,5 +3695,171 @@ public final class StandardGameActions {
         payBlood(vampire, amount);
         game.queue().push(Events.changeMinionRegion(
                 vampire.id(), Region.TORPOR, RegionChangeCause.AGGRAVATED_DAMAGE));
+    }
+
+    private static GameActionDefinition gameOfMalkavChoose() {
+        return GameActionDefinitionBuilder.create(GAME_OF_MALKAV_CHOOSE)
+                .name("Game of Malkav: Choose Number")
+                .use()
+                .assignable(CardRequirements.isPlayer())
+                .argumentValidator(Attributes.AMOUNT, "DONE"::equals)
+                .build();
+    }
+
+    /**
+     * Initiates a concurrent secret-number prompt for {@code Game of Malkav} ({@code "100800"})
+     * across all non-ousted Methuselahs.
+     *
+     * @param game       the current game instance
+     * @param actionView the played Master {@code Game of Malkav} action view
+     */
+    public static void resolveGameOfMalkav(Game game, GameActionView actionView) {
+        if (game == null || actionView == null) {
+            return;
+        }
+        UUID casterId = actionView.controllerId();
+        List<PlayerView> participants = game.view().players().stream()
+                .filter(p -> !p.isOusted())
+                .toList();
+        if (participants.isEmpty()) {
+            return;
+        }
+        GameView gameView = game.view();
+        gameView.set(Attributes.SECRET_CHOICE_ID, UUID.randomUUID());
+        gameView.set(Attributes.SECRET_CHOICE_CARD_ID, "100800");
+        gameView.set(Attributes.SECRET_CHOICE_CASTER, casterId);
+        gameView.set(Attributes.SECRET_CHOICE_PLAYERS, String.join(",",
+                participants.stream().map(p -> p.id().toString()).toList()));
+        gameView.set(Attributes.SECRET_CHOICE_SUBMISSIONS, "");
+        gameView.set(Attributes.SECRET_CHOICE_REVEALED, false);
+        gameView.set(Attributes.SECRET_CHOICE_RESULTS, "");
+    }
+
+    /**
+     * Records a Methuselah's secret number submission for {@code Game of Malkav} and reveals/resolves
+     * all choices simultaneously once every active participant has submitted.
+     *
+     * @param game       the current game instance, must not be null
+     * @param actionView the active {@code "100800:choose"} game action view, must not be null
+     * @param playerId   the submitting Methuselah UUID, must not be null
+     * @param value      the submitted number string, must not be null
+     */
+    public static void handleGameOfMalkavSubmission(
+            Game game, GameActionView actionView, UUID playerId, String value) {
+        TraceContext context = TraceContext.of(actionView, "handleGameOfMalkavSubmission")
+                .argument("playerId", playerId)
+                .argument("value", value)
+                .requireNonNull(game, "Game is null")
+                .requireNonNull(playerId, "PlayerId is null")
+                .requireNonNull(value, "Value is null")
+                .enter();
+
+        GameView gameView = game.view();
+        context.require(() -> !gameView.optionalBoolean(Attributes.SECRET_CHOICE_REVEALED, false),
+                "Game of Malkav has already been revealed");
+
+        List<UUID> participants = new ArrayList<>();
+        for (String token : gameView.optionalString(Attributes.SECRET_CHOICE_PLAYERS).orElse("").split(",")) {
+            if (!token.isBlank()) {
+                participants.add(UUID.fromString(token.trim()));
+            }
+        }
+        context.require(() -> participants.contains(playerId), "Player is not a participant");
+
+        Map<UUID, Integer> submissions = parseSecretChoiceSubmissions(
+                gameView.optionalString(Attributes.SECRET_CHOICE_SUBMISSIONS).orElse(""));
+        context.require(() -> !submissions.containsKey(playerId), "Player already submitted a choice");
+
+        int choice;
+        try {
+            choice = Integer.parseInt(value.trim());
+        } catch (NumberFormatException ex) {
+            throw context.invalidArgument("Choice must be an integer").build();
+        }
+        UUID casterId = gameView.optionalId(Attributes.SECRET_CHOICE_CASTER).orElse(null);
+        int max = playerId.equals(casterId) ? 6 : 5;
+        context.require(() -> choice >= 1 && choice <= max,
+                "Choice must be between 1 and " + max);
+
+        submissions.put(playerId, choice);
+        List<String> encodedSubmissions = new ArrayList<>();
+        for (Map.Entry<UUID, Integer> entry : submissions.entrySet()) {
+            encodedSubmissions.add(entry.getKey() + "=" + entry.getValue());
+        }
+        gameView.set(Attributes.SECRET_CHOICE_SUBMISSIONS, String.join(",", encodedSubmissions));
+
+        if (submissions.size() == participants.size()) {
+            List<String> encodedResults = new ArrayList<>();
+            for (UUID pid : participants) {
+                int chosen = submissions.get(pid);
+                boolean burned = false;
+                for (UUID otherId : participants) {
+                    if (!otherId.equals(pid) && submissions.get(otherId) == chosen - 1) {
+                        burned = true;
+                        break;
+                    }
+                }
+                int delta = burned ? -chosen : chosen;
+                PlayerView pv = resolvePlayerView(game, pid);
+                if (pv != null && !pv.isOusted()) {
+                    if (delta < 0) {
+                        payPool(game, pv, -delta);
+                    } else {
+                        pv.set(Attributes.POOL, pv.pool() + delta);
+                    }
+                }
+                encodedResults.add(pid + "=" + chosen + ":" + delta);
+            }
+            gameView.set(Attributes.SECRET_CHOICE_RESULTS, String.join(",", encodedResults));
+            gameView.set(Attributes.SECRET_CHOICE_REVEALED, true);
+            game.queue().push(Events.gameActionArgument(actionView.id(), Attributes.AMOUNT, "DONE", null));
+        }
+        context.leave();
+    }
+
+    /**
+     * Decodes {@link Attributes#SECRET_CHOICE_SUBMISSIONS} into an ordered player-to-choice map.
+     *
+     * @param raw comma-separated {@code playerId=choice} string
+     * @return decoded submissions map
+     */
+    public static Map<UUID, Integer> parseSecretChoiceSubmissions(String raw) {
+        Map<UUID, Integer> result = new LinkedHashMap<>();
+        if (raw == null || raw.isBlank()) {
+            return result;
+        }
+        for (String entry : raw.split(",")) {
+            String[] parts = entry.trim().split("=");
+            if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()) {
+                result.put(UUID.fromString(parts[0].trim()), Integer.parseInt(parts[1].trim()));
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Decodes {@link Attributes#SECRET_CHOICE_RESULTS} into a map of player UUID to
+     * {@code [chosenNumber, poolDelta]}.
+     *
+     * @param raw comma-separated {@code playerId=choice:delta} string
+     * @return decoded results map
+     */
+    public static Map<UUID, int[]> parseSecretChoiceResults(String raw) {
+        Map<UUID, int[]> result = new LinkedHashMap<>();
+        if (raw == null || raw.isBlank()) {
+            return result;
+        }
+        for (String entry : raw.split(",")) {
+            String[] parts = entry.trim().split("=");
+            if (parts.length == 2) {
+                String[] vals = parts[1].trim().split(":");
+                if (vals.length == 2) {
+                    result.put(
+                            UUID.fromString(parts[0].trim()),
+                            new int[] { Integer.parseInt(vals[0].trim()), Integer.parseInt(vals[1].trim()) });
+                }
+            }
+        }
+        return result;
     }
 }

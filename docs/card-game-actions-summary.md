@@ -6,11 +6,11 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 
 - **No Game Action (`1,822`)**: Crypt cards (Vampires & Imbued) without `.gameAction(...)`. They receive innate minion actions (`BLEED`, `HUNT`, `RESCUE`, `DIABLERIE`) dynamically via `StandardGameActions`.
 
-- **Finished (`194`)**: All declared `.gameAction(...)` entries have full card text evaluation, effect, modifier/reaction delta, combat effect, referendum, hunting ground, or full ally behavior implemented.
+- **Finished (`198`)**: All declared `.gameAction(...)` entries have full card text evaluation, effect, modifier/reaction delta, combat effect, referendum, hunting ground, or full ally behavior implemented.
 
 - **Partial (`120`)**: Cards with core recruitment/stats and common abilities (Allies with basic `life`/`strength`/`bleed`/uniqueness, `UNCONTROLLED -> READY` Influence-phase promotion, and reusable in-play actions/triggers) or partial attribute effects while bespoke card text remains, plus `Heart of the City`.
 
-- **Unfinished (Stub) (`2,076`)**: Library cards whose `.gameAction(...)` blocks currently scaffold card type and eligibility/cost gating (`.assignable(...)`, `.usable(...)`, discipline/clan/cost checks) with no effect or resolution logic yet.
+- **Unfinished (Stub) (`2,072`)**: Library cards whose `.gameAction(...)` blocks currently scaffold card type and eligibility/cost gating (`.assignable(...)`, `.usable(...)`, discipline/clan/cost checks) with no effect or resolution logic yet.
 
 
 ## 1. Overview by Source File
@@ -20,12 +20,12 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | [StandardCards.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCards.java) | 0 | 0 | 0 | 0 | 0 |
 | [StandardCardsActionModifiers.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsActionModifiers.java) | 270 | 0 | 35 | 0 | 235 |
 | [StandardCardsActions.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsActions.java) | 457 | 0 | 16 | 1 | 440 |
-| [StandardCardsAlliesAndRetainers.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsAlliesAndRetainers.java) | 179 | 0 | 14 | 119 | 46 |
-| [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsCombat.java) | 374 | 0 | 17 | 0 | 357 |
+| [StandardCardsAlliesAndRetainers.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsAlliesAndRetainers.java) | 179 | 0 | 15 | 119 | 45 |
+| [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsCombat.java) | 374 | 0 | 19 | 0 | 355 |
 | [StandardCardsEquipment.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsEquipment.java) | 166 | 0 | 6 | 0 | 160 |
 | [StandardCardsEventsAndOthers.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsEventsAndOthers.java) | 57 | 0 | 0 | 0 | 57 |
 | [StandardCardsImbued.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsImbued.java) | 20 | 20 | 0 | 0 | 0 |
-| [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsMasters.java) | 536 | 0 | 71 | 0 | 465 |
+| [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsMasters.java) | 536 | 0 | 72 | 0 | 464 |
 | [StandardCardsPoliticalActions.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsPoliticalActions.java) | 178 | 0 | 6 | 0 | 172 |
 | [StandardCardsReactions.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsReactions.java) | 173 | 0 | 29 | 0 | 144 |
 | [StandardCardsVampiresGroup1.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsVampiresGroup1.java) | 119 | 119 | 0 | 0 | 0 |
@@ -35,7 +35,7 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | [StandardCardsVampiresGroup5.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsVampiresGroup5.java) | 226 | 226 | 0 | 0 | 0 |
 | [StandardCardsVampiresGroup6.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsVampiresGroup6.java) | 317 | 317 | 0 | 0 | 0 |
 | [StandardCardsVampiresGroup7.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsVampiresGroup7.java) | 60 | 60 | 0 | 0 | 0 |
-| **Total** | **4,212** | **1,822** | **194** | **120** | **2,076** |
+| **Total** | **4,212** | **1,822** | **198** | **120** | **2,072** |
 
 ## 2. Implementation Priority Roadmap (First Blood & 2-Player Format)
 
@@ -45,9 +45,9 @@ Implementation priority list targeting **First Blood** starter decks ([precon-de
 
 | Scope | Total Cards | Crypt | Library | Finished | Partial | Unfinished (Stub) | Remaining | Library Readiness |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| First Blood (5 starter decks) | 109 | 30 | 79 | 75 | 0 | 4 | 4 | 94.9% |
+| First Blood (5 starter decks) | 109 | 30 | 79 | 79 | 0 | 0 | 0 | 100.0% |
 | 2-Player Format (VEKN allowed pool) | 311 | 113 | 198 | 58 | 7 | 133 | 140 | 29.3% |
-| **Combined (First Blood ∪ 2-Player)** | 391 | 143 | 248 | 104 | 7 | 137 | 144 | 41.9% |
+| **Combined (First Blood ∪ 2-Player)** | 391 | 143 | 248 | 108 | 7 | 133 | 140 | 43.5% |
 
 ### First Blood Deck Readiness
 
@@ -55,24 +55,17 @@ Implementation priority list targeting **First Blood** starter decks ([precon-de
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | `FB:PN` | Nosferatu | 6 | 21 | 21 | 0 | 0 | 0 | 100.0% |
 | `FB:PTo` | Toreador | 6 | 16 | 16 | 0 | 0 | 0 | 100.0% |
-| `FB:PV` | Ventrue | 6 | 20 | 19 | 0 | 1 | 1 | 95.0% |
-| `FB:PM` | Malkavian | 6 | 17 | 16 | 0 | 1 | 1 | 94.1% |
-| `FB:PTr` | Tremere | 6 | 21 | 19 | 0 | 2 | 2 | 90.5% |
+| `FB:PV` | Ventrue | 6 | 20 | 20 | 0 | 0 | 0 | 100.0% |
+| `FB:PM` | Malkavian | 6 | 17 | 17 | 0 | 0 | 0 | 100.0% |
+| `FB:PTr` | Tremere | 6 | 21 | 21 | 0 | 0 | 0 | 100.0% |
 
 ### Priority 1 (P1) — Overlap: First Blood & 2-Player (`0` cards remaining)
 
 All **18** cards present in **both** the First Blood starter decks and the 2-Player allowed pool are now **Finished**.
 
-### Priority 2 (P2) — Remaining First Blood Deck Cards (`4` cards remaining: `0` Partial, `4` Unfinished)
+### Priority 2 (P2) — Remaining First Blood Deck Cards (`0` cards remaining)
 
-Remaining First Blood library cards not in the 2-Player pool (21 cards completed in P2 Batch 1; 4 cards deferred to P2 Batch 2). Completing **P2 (`4` cards)** makes all 5 First Blood starter decks **100% implemented**.
-
-| ID | Card | Category | Source File | First Blood Deck(s) | Status |
-|---|---|---|---|---|---|
-| `100335` | Charnas the Imp | Allies & Retainers | [StandardCardsAlliesAndRetainers.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsAlliesAndRetainers.java) | Tremere | Unfinished (Stub) |
-| `102071` | Unflinching Persistence | Combat | [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsCombat.java) | Ventrue | Unfinished (Stub) |
-| `102139` | Walk of Flame | Combat | [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsCombat.java) | Tremere | Unfinished (Stub) |
-| `100800` | Game of Malkav | Masters | [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsMasters.java) | Malkavian | Unfinished (Stub) |
+All **25** P2 First Blood library cards (`21` in Batch 1 + `4` in Batch 2) are now **Finished**, making all 5 First Blood starter decks **100.0% implemented**.
 
 ### Priority 3 (P3) — Remaining 2-Player Allowed Cards (`140` cards: `7` Partial, `133` Unfinished)
 
@@ -293,7 +286,7 @@ Remaining library cards from the 2-Player allowed pool not already covered in P1
 
 </details>
 
-## 3. Implemented & Partial Card Game Actions (`314` cards: `194` Finished, `120` Partial)
+## 3. Implemented & Partial Card Game Actions (`318` cards: `198` Finished, `120` Partial)
 
 
 ### Action Modifiers (35 Finished)
@@ -358,10 +351,11 @@ Remaining library cards from the 2-Player allowed pool not already covered in P1
 | `101819` | Social Charm | 2 | Directed `+1` bleed (`pre`); on `PRE`, acting player gains 1 pool if bleed succeeds. | Finished |
 | `101972` | Thing | 1 | Gangrel: undirected `+1` stealth action putting 2 blood on an uncontrolled Gangrel vampire. | Finished |
 
-### Allies & Retainers (14 Finished, 119 Partial)
+### Allies & Retainers (15 Finished, 119 Partial)
 
 | ID | Card | Game Actions | Summary | Status |
 |---|---|---:|---|---|
+| `100335` | Charnas the Imp | 3 | Unique Tremere retainer (1 blood): `+1` stealth custom employ on any ready minion; Unlock phase 1 damage to employer; immune to employer damage; reattaches on employer burn. | Finished |
 | `102217` | 47th Street Royals | 1 | 2 life/1 str/0 bleed; recruits to `UNCONTROLLED` -> `READY` in Influence; bespoke card text pending. | **Partial** |
 | `102367` | Aaron Fletcher, Silent Investor | 1 | 1 life/1 str/1 bleed; recruits to `UNCONTROLLED` -> `READY` in Influence; bespoke card text pending. | **Partial** |
 | `100014` | Abyssal Hunter | 1 | 4 life/3 str/0 bleed; recruits to `UNCONTROLLED` -> `READY` in Influence; bespoke card text pending. | **Partial** |
@@ -496,7 +490,7 @@ Remaining library cards from the 2-Player allowed pool not already covered in P1
 | `102174` | Werewolf Pack | 1 | 3 life/3 str/0 bleed; recruits to `UNCONTROLLED` -> `READY` in Influence; bespoke card text pending. | **Partial** |
 | `102202` | Young Bloods | 1 | 3 life/2 str/0 bleed; recruits to `UNCONTROLLED` -> `READY` in Influence; bespoke card text pending. | **Partial** |
 
-### Combat (17 Finished)
+### Combat (19 Finished)
 
 | ID | Card | Game Actions | Summary | Status |
 |---|---|---:|---|---|
@@ -517,6 +511,8 @@ Remaining library cards from the 2-Player allowed pool not already covered in P1
 | `100378` | Coma | 2 | Places stun counter (`dem`/`DEM`) preventing next Unlock phase unlock (removes 1 stun counter instead). | Finished |
 | `100973` | Indomitability | 2 | Prevents combat damage (`for`/`FOR`). | Finished |
 | `101292` | No Trace | 2 | Combat ends (`obf`) / maneuver (`OBF`). | Finished |
+| `102071` | Unflinching Persistence | 2 | `for` prevent 1 damage in `DAMAGE_RESOLUTION`; `FOR` played in `DETERMINE_RANGE` grants maneuver + 1-damage prevention for the round. | Finished |
+| `102139` | Walk of Flame | 2 | Round 2+ only: `1R` (`tha`) / `2R` (`THA`) aggravated special strike at close/long range. | Finished |
 
 ### Equipment (6 Finished)
 
@@ -529,7 +525,7 @@ Remaining library cards from the 2-Player allowed pool not already covered in P1
 | `101856` | Sport Bike | 1 | `+1` stealth equip (1 pool, max 1 per minion); `+1` intercept. | Finished |
 | `101014` | Ivory Bow | 1 | Unique equipment (1 pool): `1R` aggravated ranged weapon strike at close/long range. | Finished |
 
-### Masters (71 Finished)
+### Masters (72 Finished)
 
 | ID | Card | Game Actions | Summary | Status |
 |---|---|---:|---|---|
@@ -604,6 +600,7 @@ Remaining library cards from the 2-Player allowed pool not already covered in P1
 | `101070` | The Labyrinth | 2 | Unique Nosferatu location (1 pool): lock to give controlled Nosferatu `+1` stealth. | Finished |
 | `102092` | Vast Wealth | 2 | In-play Master: lock during Minion phase to perform equipment equip from library (`resolveVastWealthEquip`). | Finished |
 | `102109` | Ventrue Headquarters | 2 | Unique Ventrue location (1 pool): lock during Referendum `POLLING` step to cast 3 direct votes. | Finished |
+| `100800` | Game of Malkav | 1 | Concurrent secret-choice modal (`1..6` caster, `1..5` others) with simultaneous reveal: burn N pool if another chose `N - 1`, else gain N pool. | Finished |
 
 ### Political Actions (6 Finished)
 
@@ -650,7 +647,7 @@ Remaining library cards from the 2-Player allowed pool not already covered in P1
 | `102137` | Wake with Evening's Freshness | 1 | Implemented `1` game action(s). | Finished |
 | `102154` | Watch Commander | 1 | `+1` intercept. | Finished |
 
-## 4. Unfinished / Stub Card Game Actions (`2,076` library cards)
+## 4. Unfinished / Stub Card Game Actions (`2,072` library cards)
 
 These cards declare one or more `.gameAction(...)` builders that scaffold type and eligibility gating only (no `.evaluate`, `.resolveAction`, `.delta`, `.onAttach`, `.combat`, or `.resolvePassed` logic yet).
 
@@ -1359,7 +1356,6 @@ Source: [StandardCardsAlliesAndRetainers.java](../vtes-engine/src/main/java/net/
 |---|---|---|---:|---|---|
 | `100286` | Camarilla Vitae Slave | Retainer | 1 | Scaffolded eligibility gating (type: `action`, clan: `Lasombra`, bloodCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100331` | Charigger, The Axe | Retainer | 1 | Scaffolded eligibility gating (type: `action`, clan: `Giovanni`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100335` | Charnas the Imp | Retainer | 1 | Scaffolded eligibility gating (type: `action`, clan: `Tremere`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100427` | Corpse Balloon | Retainer | 2 | Scaffolded eligibility gating (type: `action`, disciplines: `vic`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100428` | Corpse Minion | Retainer | 1 | Scaffolded eligibility gating (type: `action`, clan: `Tremere`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100476` | Crypt's Sons | Retainer | 1 | Scaffolded eligibility gating (type: `action`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1750,7 +1746,6 @@ Source: [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/ca
 | `102060` | Undead Persistence | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `for`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102061` | Undead Strength | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `pot`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102068` | Undying Tenacity | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `for`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `102071` | Unflinching Persistence | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `for`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102072` | Unholy Penance | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `pre`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102083` | Up Yours! | Combat | 1 | Scaffolded eligibility gating (type: `combat`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102089` | Vampiric Speed | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `cel`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1759,7 +1754,6 @@ Source: [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/ca
 | `102106` | Vengeance of Samiel | Combat | 3 | Scaffolded eligibility gating (type: `combat`, disciplines: `val pot`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102127` | Vitae Block | Combat | 3 | Scaffolded eligibility gating (type: `combat`, disciplines: `obe ani`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102266` | Voracious Vermin | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `ani`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `102139` | Walk of Flame | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `tha`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102347` | Wall of Filth | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `pro tha`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102161` | Wave of Lethargy | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `qui`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102163` | Weakness | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `qui`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -2155,7 +2149,6 @@ Source: [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/c
 | `100794` | Frontal Assault | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100798` | Galaric's Legacy | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100799` | Gambit Accepted | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100800` | Game of Malkav | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Malkavian`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100803` | Gang Territory | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Brujah antitribu`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100805` | Gangrel Conspiracy | Master | 1 | Scaffolded eligibility gating (type: `masterOutOfTurn`, clan: `Gangrel antitribu`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100807` | Gangrel Revel | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Gangrel`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |

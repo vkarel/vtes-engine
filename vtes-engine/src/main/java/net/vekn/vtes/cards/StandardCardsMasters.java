@@ -1877,7 +1877,8 @@ final class StandardCardsMasters {
                         .assignable(isPlayer())
                         .usable(allOf(
                                 inPhase(Phase.MASTER),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Malkavian")))))));
+                                controlsMinionMatching(allOf(isReady(), hasClan("Malkavian")))))
+                        .evaluate(StandardGameActions::resolveGameOfMalkav)));
 
         add(cards, CardBuilder.create("100803")
                 .name("Gang Territory")

@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.ActionResolutionEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
@@ -412,6 +413,17 @@ public class GameEventHandler {
                 }
             });
         }
+        if (game.view().currentGameAction().isEmpty()
+                && game.view().optionalId(Attributes.SECRET_CHOICE_ID).isPresent()
+                && !game.view().optionalBoolean(Attributes.SECRET_CHOICE_REVEALED, false)) {
+            UUID casterId = game.view().optionalId(Attributes.SECRET_CHOICE_CASTER).orElse(controllerId);
+            game.view().newGameAction(ChooseGameAction.builder()
+                    .gameId(game.id())
+                    .playerId(casterId)
+                    .actionId(net.vekn.vtes.effects.StandardGameActions.GAME_OF_MALKAV_CHOOSE)
+                    .subjectId(casterId)
+                    .build());
+        }
         if (wasReady && actionType != GameActionType.ACTION
                 && actionType != GameActionType.REFERENDUM
                 && drawRole == DrawActionRole.NONE) {
@@ -508,12 +520,21 @@ public class GameEventHandler {
         PlayerView previousController = resolvePlayerView(game, previousControllerId);
 
         if (targetRegion == Region.ASH_HEAP || targetRegion == Region.REMOVED) {
+            boolean hasOtherReadyMinion = targetRegion == Region.ASH_HEAP
+                    && game.views().anyMatch(v -> !v.id().equals(minionView.id())
+                            && CardRequirements.isMinion().and(CardRequirements.isReady()).test(game, v));
+            View reattachCharnas = null;
             List<View> attachedLeafFirst = new ArrayList<>();
             collectAttachedLeafFirst(minionView, attachedLeafFirst);
             for (int i = attachedLeafFirst.size() - 1; i >= 0; i--) {
                 View attached = attachedLeafFirst.get(i);
                 Region attachedRegion = attached.optionalEnum(Attributes.REGION, Region.class, null);
                 if (attachedRegion == Region.ASH_HEAP || attachedRegion == Region.REMOVED) {
+                    continue;
+                }
+                if (hasOtherReadyMinion
+                        && "100335".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    reattachCharnas = attached;
                     continue;
                 }
                 boolean alreadyQueued = game.queue().stream()
@@ -530,6 +551,16 @@ public class GameEventHandler {
             }
             minionView.attachedTo().ifPresent(host -> host.detachView(minionView));
             minionView.revokeProvidedGameActions();
+            if (reattachCharnas != null) {
+                UUID charnasCtrl = reattachCharnas.controllerId();
+                game.view().newGameAction(ChooseGameAction.builder()
+                        .gameId(game.id())
+                        .playerId(charnasCtrl)
+                        .actionId("100335:reattach")
+                        .providerId(reattachCharnas.id())
+                        .subjectId(charnasCtrl)
+                        .build());
+            }
 
             if (minionView.optionalBoolean(Attributes.LOCKED, false)) {
                 minionView.set(Attributes.LOCKED, false);

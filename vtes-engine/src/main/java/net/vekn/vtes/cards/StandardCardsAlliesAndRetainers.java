@@ -10,6 +10,7 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
+import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRange;
@@ -17,9 +18,12 @@ import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.events.Events;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.View;
 
@@ -336,10 +340,91 @@ final class StandardCardsAlliesAndRetainers {
                 .type("Retainer")
                 .clan("Tremere")
                 .bloodCost(1)
+                .unique()
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .actionKind(ActionKind.EMPLOY)
+                                .baseStealth(1)
+                                .directed((game, action) -> action.optionalId(Attributes.TARGET_MINION)
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .map(target -> !target.controllerId().equals(action.actingPlayerId()))
+                                        .orElse(false))
+                                .resolveAction((game, action) -> {
+                                    StandardGameActions.payActingMinionBlood(action, 1);
+                                    View retainer = action.optionalId(Attributes.SOURCE_CARD)
+                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .orElse(null);
+                                    View target = action.optionalId(Attributes.TARGET_MINION)
+                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .orElse(null);
+                                    if (retainer != null && target != null) {
+                                        retainer.set(Attributes.LIFE, 1);
+                                        retainer.set(Attributes.CONTROLLER, target.controllerId());
+                                        retainer.moveTo(Region.IN_PLAY);
+                                        target.attachView(retainer);
+                                        game.checkContest(retainer);
+                                    }
+                                }))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.minionTargetValidator(isReady()))
                         .assignable(allOf(isVampire(), hasClan("Tremere")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(1),
+                                (g, s) -> g != null && existsViewMatching(allOf(isMinion(), isReady())).test(g, s)))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("100335:unlock_damage")
+                        .name("Charnas the Imp: Deal 1 Damage to Employer")
+                        .use()
+                        .assignable(isMinion())
+                        .usable(allOf(inPhase(Phase.UNLOCK), isActivePlayer()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject != null
+                                && provider.attachedToId().map(subject.id()::equals).orElse(false))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                            provider.set(Attributes.LOCKED, true);
+                            actionView.subject().ifPresent(employer -> {
+                                if (employer.optionalCard().map(Card::isAlly).orElse(false)) {
+                                    int life = employer.optionalInteger(Attributes.LIFE, 0);
+                                    int nextLife = Math.max(0, life - 1);
+                                    employer.set(Attributes.LIFE, nextLife);
+                                    if (nextLife <= 0) {
+                                        game.queue().push(Events.changeMinionRegion(
+                                                employer.id(), Region.ASH_HEAP, RegionChangeCause.CARD_EFFECT));
+                                    }
+                                } else {
+                                    int blood = employer.optionalInteger(Attributes.BLOOD, 0);
+                                    if (blood >= 1) {
+                                        StandardGameActions.payBlood(employer, 1);
+                                    } else {
+                                        game.queue().push(Events.changeMinionRegion(
+                                                employer.id(), Region.TORPOR, RegionChangeCause.CARD_EFFECT));
+                                    }
+                                }
+                            });
+                        })))
+                .providedGameAction(GameActionDefinitionBuilder.create("100335:reattach")
+                        .name("Charnas the Imp: Choose New Employer")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && provider.attachedToId().isEmpty()
+                                && subject != null
+                                && provider.controllerId().equals(subject.id())
+                                && existsViewMatching(allOf(isMinion(), isReady())).test(game, subject))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.minionTargetValidator(isReady()))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                            View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                            provider.set(Attributes.CONTROLLER, target.controllerId());
+                            target.attachView(provider);
+                        }))));
 
         add(cards, CardBuilder.create("100338")
                 .name("Childling Muse")

@@ -22,6 +22,7 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.GameActionArgument;
 import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
@@ -996,6 +997,7 @@ public final class ClientStateSerializer {
 
         ClientArgumentPrompt argumentPrompt = currentGameAction
                 .filter(ga -> ga.state() == GameActionState.GATHERING_ARGUMENTS)
+                .filter(ga -> !StandardGameActions.GAME_OF_MALKAV_CHOOSE.equals(ga.definition().id()))
                 .filter(ga -> viewerId.equals(ga.argumentPromptPlayerId()))
                 .flatMap(ga -> ga.currentArgumentName().map(argName -> new ClientArgumentPrompt(
                         ga.id(),
@@ -1006,6 +1008,9 @@ public final class ClientStateSerializer {
                         ga.remainingArgumentNames(),
                         ga.argumentPromptSpec().orElse(null))))
                 .orElse(null);
+
+        ClientSecretChoicePrompt secretChoice = buildSecretChoicePrompt(
+                game, viewerId, currentGameAction.orElse(null));
 
         boolean blockedByStackOrCancel = game.view().currentWindow() == GameWindow.CANCEL_WINDOW
                 || currentGameAction.isPresent();
@@ -1031,10 +1036,65 @@ public final class ClientStateSerializer {
         if (argumentPrompt == null
                 && actionPrompt == null
                 && referendumPrompt == null
-                && combatPrompt == null) {
+                && combatPrompt == null
+                && secretChoice == null) {
             return ClientPrompts.empty();
         }
-        return new ClientPrompts(argumentPrompt, actionPrompt, referendumPrompt, combatPrompt);
+        return new ClientPrompts(argumentPrompt, actionPrompt, referendumPrompt, combatPrompt, secretChoice);
+    }
+
+    private static ClientSecretChoicePrompt buildSecretChoicePrompt(
+            Game game,
+            UUID viewerId,
+            GameActionView currentGameAction) {
+        GameView gameView = game.view();
+        UUID choiceId = gameView.optionalId(Attributes.SECRET_CHOICE_ID).orElse(null);
+        if (choiceId == null) {
+            return null;
+        }
+        String cardId = gameView.optionalString(Attributes.SECRET_CHOICE_CARD_ID).orElse("100800");
+        UUID casterId = gameView.optionalId(Attributes.SECRET_CHOICE_CASTER).orElse(null);
+        boolean revealed = gameView.optionalBoolean(Attributes.SECRET_CHOICE_REVEALED, false);
+        String playersRaw = gameView.optionalString(Attributes.SECRET_CHOICE_PLAYERS).orElse("");
+        if (playersRaw.isBlank()) {
+            return null;
+        }
+        Map<UUID, Integer> submissions = StandardGameActions.parseSecretChoiceSubmissions(
+                gameView.optionalString(Attributes.SECRET_CHOICE_SUBMISSIONS).orElse(""));
+        Map<UUID, int[]> results = StandardGameActions.parseSecretChoiceResults(
+                gameView.optionalString(Attributes.SECRET_CHOICE_RESULTS).orElse(""));
+
+        List<ClientSecretChoicePrompt.PlayerStatus> statuses = new ArrayList<>();
+        for (String token : playersRaw.split(",")) {
+            if (token.isBlank()) {
+                continue;
+            }
+            UUID pid = UUID.fromString(token.trim());
+            String pname = game.views()
+                    .filter(v -> pid.equals(v.id()))
+                    .filter(PlayerView.class::isInstance)
+                    .map(PlayerView.class::cast)
+                    .map(p -> p.optionalString(Attributes.PLAYER_NAME).orElse(pid.toString()))
+                    .findFirst()
+                    .orElse(pid.toString());
+            if (revealed) {
+                int[] res = results.get(pid);
+                Integer chosen = res != null ? res[0] : submissions.get(pid);
+                Integer delta = res != null ? res[1] : null;
+                statuses.add(new ClientSecretChoicePrompt.PlayerStatus(pid, pname, true, chosen, delta));
+            } else {
+                statuses.add(new ClientSecretChoicePrompt.PlayerStatus(
+                        pid, pname, submissions.containsKey(pid), null, null));
+            }
+        }
+        int max = viewerId.equals(casterId) ? 6 : 5;
+        Integer myChoice = submissions.get(viewerId);
+        UUID gaId = currentGameAction != null
+                && StandardGameActions.GAME_OF_MALKAV_CHOOSE.equals(currentGameAction.definition().id())
+                        ? currentGameAction.id()
+                        : null;
+        return new ClientSecretChoicePrompt(
+                choiceId, gaId, cardId, "Game of Malkav", 1, max, myChoice, revealed, List.copyOf(statuses));
     }
 
     private static String resolveGameActionCardId(GameActionView ga) {

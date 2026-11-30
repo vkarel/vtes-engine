@@ -323,9 +323,9 @@ class P2CardsBatch1Test {
             Card card = cards.byId(id);
             assertThat(card.isImplemented()).as("Card %s (%s) should be implemented", id, card.name()).isTrue();
         }
-        for (String deferredId : List.of("100335", "102139", "102071", "100800")) {
-            assertThat(cards.byId(deferredId).isImplemented())
-                    .as("Deferred %s", deferredId).isFalse();
+        for (String batch2Id : List.of("100335", "102139", "102071", "100800")) {
+            assertThat(cards.byId(batch2Id).isImplemented())
+                    .as("Batch 2 %s", batch2Id).isTrue();
         }
     }
 

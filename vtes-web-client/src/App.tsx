@@ -4,6 +4,7 @@ import { ActionPanel } from './components/ActionPanel';
 import { ConnectionBar } from './components/ConnectionBar';
 import { LobbyPanel } from './components/LobbyPanel';
 import { PixiTableCanvas } from './components/PixiTableCanvas';
+import { SecretChoiceModal } from './components/SecretChoiceModal';
 import { ScenarioBuilderPanel } from './components/ScenarioBuilderPanel';
 import { useAppDispatch, useAppSelector } from './store';
 import { loadKrcgCards } from './store/cardsSlice';
@@ -29,6 +30,7 @@ export function App() {
         <main className="workspace">
           <PixiTableCanvas />
           <ActionPanel />
+          <SecretChoiceModal />
         </main>
       )}
     </div>
