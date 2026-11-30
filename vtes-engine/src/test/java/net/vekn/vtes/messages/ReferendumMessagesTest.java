@@ -428,7 +428,7 @@ class ReferendumMessagesTest {
                         .gameId(f.game().id()).playerId(f.alice().id())
                         .sourceId(f.alicePrince().id()).side(VoteSide.FOR).amount(3).build()))
                 .isInstanceOf(EngineInvalidArgumentException.class)
-                .hasMessageContaining("Insufficient available votes");
+                .hasMessageContaining("must cast all available votes");
         assertThatThrownBy(() -> f.game().input().receive(
                 f.aliceExtId(),
                 CastVotes.builder()
@@ -544,7 +544,7 @@ class ReferendumMessagesTest {
         assertThat(ref.state()).isEqualTo(ReferendumState.POLLING);
         assertThat(ref.impulsePlayerId()).contains(f.alice().id());
 
-        // Alice casts 2 minion votes FOR via standard_cast_votes game action
+        // Alice casts all 2 minion votes FOR via standard_cast_votes game action
         f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
                 .gameId(f.game().id()).playerId(f.alice().id())
                 .actionId(StandardGameActions.CAST_VOTES).subjectId(f.alicePrince().id()).build());
@@ -553,10 +553,6 @@ class ReferendumMessagesTest {
         f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
                 .gameId(f.game().id()).playerId(f.alice().id())
                 .gameActionId(castVotesGaId).argumentName(Attributes.VOTE_SIDE).value("FOR").build());
-        drainEvents(f.game());
-        f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
-                .gameId(f.game().id()).playerId(f.alice().id())
-                .gameActionId(castVotesGaId).argumentName(Attributes.AMOUNT).value("2").build());
         drainEvents(f.game());
 
         assertThat(ref.castVotesFor()).isEqualTo(2);

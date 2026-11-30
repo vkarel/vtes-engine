@@ -1051,6 +1051,7 @@ public class GameEventHandler {
         }
 
         if (referendum.outcome().orElse(null) == ReferendumOutcome.CANCELLED) {
+            game.view().appendCurrentActionLogDetail("Referendum cancelled");
             referendum.finishCancelledAndCleanup();
             enqueueCheckGameState(game);
             context.leave();
@@ -1066,6 +1067,9 @@ public class GameEventHandler {
 
         referendum.set(Attributes.REFERENDUM_OUTCOME, outcome);
         referendum.set(Attributes.PASSED_BY, passedBy);
+        game.view().appendCurrentActionLogDetail(
+                (outcome == ReferendumOutcome.PASSED ? "Referendum passed" : "Referendum failed")
+                        + " (" + votesFor + " for, " + votesAgainst + " against)");
 
         if (outcome == ReferendumOutcome.PASSED) {
             referendum.definition().resolvePassed(game, referendum);

@@ -513,7 +513,8 @@ public class GameView extends View {
 
         String cardId = null;
         String cardName = null;
-        if (!hiddenProvider && providerView != null && providerView.optionalCard().isPresent()) {
+        if (!hiddenProvider && providerView != null && !providerView.id().equals(minionId)
+                && providerView.optionalCard().isPresent()) {
             Card card = providerView.optionalCard().get();
             cardId = card.id();
             cardName = card.name();
@@ -559,6 +560,29 @@ public class GameView extends View {
         if (def.type() == GameActionType.ACTION) {
             set(Attributes.CURRENT_ACTION_LOG_ID, logId);
         }
+    }
+
+    /**
+     * Appends {@code detail} to the active top-level action log entry's {@link Attributes#LOG_DETAIL}.
+     *
+     * @param detail detail text to append (ignored if null or blank)
+     */
+    public void appendCurrentActionLogDetail(String detail) {
+        if (detail == null || detail.isBlank()) {
+            return;
+        }
+        optionalId(Attributes.CURRENT_ACTION_LOG_ID)
+                .flatMap(logId -> game().views()
+                        .filter(v -> logId.equals(v.id()) && v instanceof ActionLogView)
+                        .map(ActionLogView.class::cast)
+                        .findFirst())
+                .ifPresent(logView -> {
+                    String existing = logView.detail().orElse(null);
+                    logView.set(Attributes.LOG_DETAIL,
+                            existing != null && !existing.isBlank()
+                                    ? existing + " · " + detail
+                                    : detail);
+                });
     }
 
     private static boolean isHiddenCardRegion(View view) {

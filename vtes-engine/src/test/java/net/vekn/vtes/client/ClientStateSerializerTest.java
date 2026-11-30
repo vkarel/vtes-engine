@@ -234,16 +234,26 @@ class ClientStateSerializerTest {
         assertThat(aliceEntities.get(aliceAsPlayed.id()).region()).isEqualTo(Region.AS_IS_PLAYED);
         assertThat(aliceEntities.get(aliceAsPlayed.id()).cardId()).isEqualTo("100104");
 
-        // HAND, ASH_HEAP, REMOVED, AS_IS_PLAYED have no extra attributes or evaluatedAttributes or usable actions
+        // HAND, REMOVED, AS_IS_PLAYED have no extra attributes or evaluatedAttributes or usable actions
         for (UUID minimalId : List.of(
-                aliceHandMaster.id(), aliceHandGovern.id(), aliceAsh.id(), aliceRemoved.id(),
-                aliceAsPlayed.id(), bobAsh.id(), bobRemoved.id())) {
+                aliceHandMaster.id(), aliceHandGovern.id(), aliceRemoved.id(),
+                aliceAsPlayed.id(), bobRemoved.id())) {
             ClientEntity ce = aliceEntities.get(minimalId);
             assertThat(ce).isNotNull();
             assertThat(ce.cardId()).isNotBlank();
             assertThat(ce.attributes()).isNull();
             assertThat(ce.evaluatedAttributes()).isNull();
             assertThat(ce.usableGameActions()).isNull();
+        }
+
+        // ASH_HEAP entities include insertion-order INDEX attribute only
+        for (UUID ashId : List.of(aliceAsh.id(), bobAsh.id())) {
+            ClientEntity ashEntity = aliceEntities.get(ashId);
+            assertThat(ashEntity).isNotNull();
+            assertThat(ashEntity.cardId()).isNotBlank();
+            assertThat(ashEntity.attributes()).containsEntry(Attributes.INDEX, "0");
+            assertThat(ashEntity.evaluatedAttributes()).isNull();
+            assertThat(ashEntity.usableGameActions()).isNull();
         }
 
         // Alice sees her own UNCONTROLLED full attributes + cardId; Bob's UNCONTROLLED is redacted
@@ -835,6 +845,38 @@ class ClientStateSerializerTest {
                 .extracting(ClientChooseAction::actionId)
                 .doesNotContain(StandardGameActions.PASS_CANCEL_PRIORITY);
         assertThat(alice.pool()).isEqualTo(21);
+    }
+
+    @Test
+    void shouldAssignMonotonicIndexWhenMovingCardsAndMinionsToAshHeap() {
+        Table t = createTable();
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+
+        View firstCard = addCard(t.game(), t.alice(), "100104", Region.HAND, 2);
+        View secondCard = addCard(t.game(), t.alice(), "100845", Region.AS_IS_PLAYED, 0);
+        View thirdMinion = addMinion(t.game(), t.alice(), "201557", Region.READY, 3);
+        View bobCard = addCard(t.game(), t.bob(), "100616", Region.HAND, 1);
+
+        firstCard.moveTo(Region.ASH_HEAP);
+        secondCard.moveTo(Region.ASH_HEAP);
+        thirdMinion.moveTo(Region.ASH_HEAP);
+        bobCard.moveTo(Region.ASH_HEAP);
+
+        assertThat(firstCard.optionalInteger(Attributes.INDEX, -1)).isEqualTo(0);
+        assertThat(secondCard.optionalInteger(Attributes.INDEX, -1)).isEqualTo(1);
+        assertThat(thirdMinion.optionalInteger(Attributes.INDEX, -1)).isEqualTo(2);
+        assertThat(bobCard.optionalInteger(Attributes.INDEX, -1)).isEqualTo(0);
+
+        // Moving an already-in-ASH_HEAP card again must not alter its index
+        firstCard.moveTo(Region.ASH_HEAP);
+        assertThat(firstCard.optionalInteger(Attributes.INDEX, -1)).isEqualTo(0);
+
+        Map<UUID, ClientEntity> projected = mapById(
+                serializer.project(t.game(), t.alice().id(), ClientSerializationMode.ALL).entities());
+        assertThat(projected.get(firstCard.id()).attributes()).containsEntry(Attributes.INDEX, "0");
+        assertThat(projected.get(secondCard.id()).attributes()).containsEntry(Attributes.INDEX, "1");
+        assertThat(projected.get(thirdMinion.id()).attributes()).containsEntry(Attributes.INDEX, "2");
+        assertThat(projected.get(bobCard.id()).attributes()).containsEntry(Attributes.INDEX, "0");
     }
 
     private static Map<UUID, ClientEntity> mapById(List<ClientEntity> entities) {

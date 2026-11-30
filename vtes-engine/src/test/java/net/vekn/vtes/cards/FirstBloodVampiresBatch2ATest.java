@@ -353,15 +353,9 @@ class FirstBloodVampiresBatch2ATest {
         assertThat(ref.availableVotesForMinion(tyler)).isZero();
 
         // Alice burns Edge for 1 vote -> Tyler now has 1 vote
-        send(t, t.alice(), ChooseGameAction.builder()
+        send(t, t.alice(), net.vekn.vtes.messages.CastVotes.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
-                .actionId(StandardGameActions.CAST_VOTES).subjectId(t.alice().id()).build());
-        send(t, t.alice(), ProvideGameActionArgument.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .argumentName(Attributes.VOTE_SIDE).value(VoteSide.FOR.name()).build());
-        send(t, t.alice(), ProvideGameActionArgument.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .argumentName(Attributes.AMOUNT).value("1").build());
+                .side(VoteSide.FOR).burnEdge().build());
 
         assertThat(ref.availableVotesForMinion(tyler)).isEqualTo(1);
 
@@ -370,12 +364,9 @@ class FirstBloodVampiresBatch2ATest {
         send(t, t.bob(), ChooseGameAction.builder()
                 .gameId(t.game().id()).playerId(t.bob().id())
                 .actionId(StandardGameActions.CAST_VOTES).subjectId(troius.id()).build());
-        send(t, t.bob(), ProvideGameActionArgument.builder()
-                .gameId(t.game().id()).playerId(t.bob().id())
-                .argumentName(Attributes.VOTE_SIDE).value(VoteSide.AGAINST.name()).build());
         assertThatThrownBy(() -> send(t, t.bob(), ProvideGameActionArgument.builder()
                 .gameId(t.game().id()).playerId(t.bob().id())
-                .argumentName(Attributes.AMOUNT).value("1").build()))
+                .argumentName(Attributes.VOTE_SIDE).value(VoteSide.AGAINST.name()).build()))
                 .isInstanceOf(RuntimeException.class);
     }
 

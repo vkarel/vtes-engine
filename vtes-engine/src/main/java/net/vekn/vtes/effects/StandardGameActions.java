@@ -676,20 +676,9 @@ public final class StandardGameActions {
             return 0;
         }
         payPool(game, target, amount);
-        game.view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)
-                .flatMap(logId -> game.views()
-                        .filter(v -> logId.equals(v.id()) && v instanceof ActionLogView)
-                        .map(ActionLogView.class::cast)
-                        .findFirst())
-                .ifPresent(logView -> {
-                    String bleedDetail = target.optionalString(Attributes.PLAYER_NAME).orElse("Target")
-                            + " lost " + amount + " pool";
-                    String existing = logView.detail().orElse(null);
-                    logView.set(Attributes.LOG_DETAIL,
-                            existing != null && !existing.isBlank()
-                                    ? existing + " · " + bleedDetail
-                                    : bleedDetail);
-                });
+        game.view().appendCurrentActionLogDetail(
+                target.optionalString(Attributes.PLAYER_NAME).orElse("Target")
+                        + " lost " + amount + " pool (bleed)");
         action.actingPlayer()
                 .filter(actor -> !actor.isOusted())
                 .ifPresent(actor -> game.view().setEdgeHolder(actor.id()));
@@ -945,8 +934,7 @@ public final class StandardGameActions {
                 .name("Cast Votes")
                 .type(GameActionType.REFERENDUM)
                 .drawRole(DrawActionRole.NONE)
-                .assignable((game, subject) -> subject instanceof PlayerView
-                        || (subject != null && isMinion().test(game, subject)))
+                .assignable(isMinion())
                 .usable((game, subject) -> {
                     if (game == null || subject == null) {
                         return false;
@@ -963,27 +951,16 @@ public final class StandardGameActions {
                     if (referendum.state() != ReferendumState.POLLING) {
                         return false;
                     }
-                    UUID controllerId = subject instanceof PlayerView
-                            ? subject.id()
-                            : subject.optionalId(Attributes.CONTROLLER).orElse(null);
+                    UUID controllerId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
                     if (controllerId == null || !Optional.of(controllerId).equals(referendum.impulsePlayerId())) {
                         return false;
                     }
-                    if (!(subject instanceof PlayerView) && referendum.isForcedToAbstain(subject.id())) {
+                    if (referendum.isForcedToAbstain(subject.id())) {
                         return false;
                     }
                     return maxAvailableVotesForSubject(game, referendum, subject) > 0;
                 })
                 .argument(voteSideArgument())
-                .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
-                        .min(1)
-                        .max(actionView -> {
-                            ReferendumView ref = actionView.game().view().currentReferendum().orElse(null);
-                            View subject = actionView.subject().orElse(null);
-                            return Math.max(1, maxAvailableVotesForSubject(actionView.game(), ref, subject));
-                        })
-                        .unit("votes")
-                        .build())
                 .evaluate((game, actionView) -> {
                     ReferendumView referendum = game.view().currentReferendum().orElseThrow(
                             () -> new EngineNoSuchElementException("No active referendum for Cast Votes"));
@@ -997,16 +974,13 @@ public final class StandardGameActions {
                         throw new net.vekn.vtes.exceptions.EngineInvalidArgumentException(
                                 "Minion cannot cast votes against a blood hunt referendum", null);
                     }
-                    int amount = Integer.parseInt(actionView.mandatoryString(Attributes.AMOUNT).trim());
-                    boolean burnEdge = subject instanceof PlayerView player
-                            && referendum.availableVotesForPlayer(player) == 0
-                            && referendum.canBurnEdgeForVote(player.id());
+                    int amount = referendum.availableVotesForMinion(subject);
                     game.queue().push(Events.castVotes(
                             actionView.controllerId(),
                             subject.id(),
                             side,
                             amount,
-                            burnEdge));
+                            false));
                 })
                 .build();
     }
@@ -3445,11 +3419,19 @@ public final class StandardGameActions {
         String raw = referendum.allocationsRaw()
                 .orElseThrow(() -> new IllegalStateException("Referendum missing ALLOCATIONS attribute"));
         Map<UUID, Integer> allocations = parseAllocations(raw);
+        List<String> losses = new ArrayList<>();
         for (Map.Entry<UUID, Integer> entry : allocations.entrySet()) {
             PlayerView player = resolvePlayerView(game, entry.getKey());
             if (player != null && !player.isOusted()) {
                 payPool(game, player, entry.getValue());
+                if (entry.getValue() > 0) {
+                    losses.add(player.optionalString(Attributes.PLAYER_NAME).orElse("Player")
+                            + " lost " + entry.getValue() + " pool");
+                }
             }
+        }
+        if (!losses.isEmpty()) {
+            game.view().appendCurrentActionLogDetail(String.join(", ", losses));
         }
     }
 

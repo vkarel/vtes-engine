@@ -220,6 +220,23 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .argument("region", region)
                 .requireNonNull(region, "Region is null")
                 .enter();
+        Region currentRegion = optionalEnum(Attributes.REGION, Region.class, null);
+        if (region == Region.ASH_HEAP && currentRegion != Region.ASH_HEAP && game() != null) {
+            UUID ownerId = optionalId(Attributes.OWNER)
+                    .or(() -> optionalId(Attributes.CONTROLLER))
+                    .orElse(null);
+            int nextIndex = ownerId == null ? 0 : game().views()
+                    .filter(v -> !v.id().equals(id()))
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                    .filter(v -> v.optionalId(Attributes.OWNER)
+                            .or(() -> v.optionalId(Attributes.CONTROLLER))
+                            .map(ownerId::equals)
+                            .orElse(false))
+                    .mapToInt(v -> v.optionalInteger(Attributes.INDEX, -1))
+                    .max()
+                    .orElse(-1) + 1;
+            set(Attributes.INDEX, nextIndex);
+        }
         set(Attributes.REGION, region);
         if (region != Region.CONTESTED && optionalBoolean(Attributes.CONTESTED, false)) {
             set(Attributes.CONTESTED, false);

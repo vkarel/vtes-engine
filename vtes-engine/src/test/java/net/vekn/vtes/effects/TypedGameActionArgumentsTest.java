@@ -260,7 +260,7 @@ class TypedGameActionArgumentsTest {
         game.view().setActivePlayer(alice.id());
         game.view().setPhase(Phase.MINION);
 
-        // Standard BLEED auto-targets prey without prompting for TARGET_PLAYER
+        // Standard BLEED auto-targets prey without prompting for TARGET_PLAYER and skips CANCEL_WINDOW
         game.input().receive(aliceExt, ChooseGameAction.builder()
                 .gameId(game.id())
                 .playerId(alice.id())
@@ -268,10 +268,12 @@ class TypedGameActionArgumentsTest {
                 .subjectId(aliceVampire.id())
                 .build());
         drain(game);
-        GameActionView bleedGa = game.view().currentGameAction().orElseThrow();
-        assertThat(bleedGa.argumentPromptSpec()).isEmpty();
-        bleedGa.cancel();
-        game.removeGameAction(bleedGa);
+        assertThat(game.view().currentGameAction()).isEmpty();
+        net.vekn.vtes.views.ActionView bleedAction = game.view().currentAction().orElseThrow();
+        assertThat(bleedAction.targetPlayerId()).contains(bob.id());
+        bleedAction.fail();
+        drain(game);
+        aliceVampire.set(Attributes.LOCKED, "false");
         game.view().setPhase(Phase.MINION);
 
         // Player selection exception (Kindred Spirits 101055)

@@ -261,8 +261,7 @@ public class PlayerView extends View {
                 StandardGameActions.INFLUENCE_DRAW_CRYPT,
                 StandardGameActions.EDGE_UNLOCK_POOL,
                 StandardGameActions.END_PHASE,
-                StandardGameActions.PASS_CANCEL_PRIORITY,
-                StandardGameActions.CAST_VOTES);
+                StandardGameActions.PASS_CANCEL_PRIORITY);
     }
 
     /**

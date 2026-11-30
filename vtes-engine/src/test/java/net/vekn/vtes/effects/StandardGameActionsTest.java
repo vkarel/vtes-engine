@@ -1721,20 +1721,23 @@ class StandardGameActionsTest {
                 assertThat(suddenDef.isAssignable(game, vampire)).isFalse();
                 assertThat(suddenDef.isUsable(game, p2)).isFalse();
 
-                // Non-master action (bleed) in CANCEL_WINDOW cannot be targeted by Sudden
-                // Reversal
+                // Cardless bleed skips CANCEL_WINDOW and proceeds directly to ACTION_DECLARATION
                 gameView.setPhase(Phase.MINION);
-                GameActionView bleedAction = gameView.newGameAction(ChooseGameAction.builder()
+                gameView.newGameAction(ChooseGameAction.builder()
                                 .gameId(gameId)
                                 .playerId(p1.id())
                                 .actionId(StandardGameActions.BLEED)
                                 .subjectId(vampire.id())
                                 .build());
-                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+                while (game.handleEvent()) {
+                        // finalize into ActionView
+                }
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.ACTION_DECLARATION);
                 assertThat(suddenDef.isUsable(game, p2)).isFalse();
-                bleedAction.cancel();
-                gameView.closeCancelWindow(bleedAction);
-                game.handleEvent();
+                gameView.currentAction().orElseThrow().fail();
+                while (game.handleEvent()) {
+                        // resolve failed action
+                }
                 gameView.setPhase(Phase.MASTER);
                 gameView.setWindow(GameWindow.MASTER_PHASE);
 
@@ -2426,20 +2429,14 @@ class StandardGameActionsTest {
                                 .isInstanceOf(EngineInvalidArgumentException.class)
                                 .hasMessageContaining("mandatory game actions remain");
 
-                // Declare mandatory HUNT on 0-blood vampire -> succeeds; open action/cancel window blocks END_PHASE
+                // Declare mandatory HUNT on 0-blood vampire -> skips CANCEL_WINDOW and enters ActionView; open action blocks END_PHASE
                 game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
                                 .gameId(gameId).playerId(alice.id()).actionId(StandardGameActions.HUNT)
                                 .subjectId(emptyVamp.id()).build());
-                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
-                assertThatThrownBy(() -> game.input().receive(alice.playerExternalId(), ChooseGameAction.builder()
-                                .gameId(gameId).playerId(alice.id()).actionId(StandardGameActions.END_PHASE).build()))
-                                .isInstanceOf(EngineInvalidArgumentException.class)
-                                .hasMessageContaining("is not usable");
-
-                gameView.passCancelPriority();
                 while (game.handleEvent()) {
-                        // finalize -> ActionView SELECT_BLOCKERS
+                        // finalize -> ActionView ACTION_DECLARATION
                 }
+                assertThat(gameView.currentWindow()).isEqualTo(GameWindow.ACTION_DECLARATION);
                 assertThat(gameView.currentAction()).isPresent();
 
                 // Nested action modifier IS allowed while ongoing action is active, while END_PHASE stays blocked

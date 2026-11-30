@@ -341,9 +341,12 @@ class ReferendumViewTest {
         assertThat(ref.state()).isEqualTo(ReferendumState.POLLING);
         assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.REFERENDUM_POLLING);
 
-        // Alice casts partial minion votes (2 FOR), plus 2 player votes (1 FOR, 1 AGAINST)
-        ref.castVotes(t.alice().id(), t.alicePrince().id(), VoteSide.FOR, 2, false);
-        assertThat(ref.availableVotesForMinion(t.alicePrince())).isEqualTo(1);
+        // Vampire must cast all available votes on one side (partial vote is rejected)
+        assertThatThrownBy(() -> ref.castVotes(t.alice().id(), t.alicePrince().id(), VoteSide.FOR, 2, false))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("must cast all available votes");
+        ref.castVotes(t.alice().id(), t.alicePrince().id(), VoteSide.FOR, 3, false);
+        assertThat(ref.availableVotesForMinion(t.alicePrince())).isZero();
         ref.castVotes(t.alice().id(), t.alice().id(), VoteSide.FOR, 1, false);
         ref.castVotes(t.alice().id(), t.alice().id(), VoteSide.AGAINST, 1, false);
         assertThat(ref.availableVotesForPlayer(t.alice())).isZero();
@@ -358,7 +361,7 @@ class ReferendumViewTest {
         ref.castVotes(t.bob().id(), null, VoteSide.FOR, 1, true);
         assertThat(ref.isEdgeBurned()).isTrue();
         assertThat(t.game().view().edgeHolderId()).isEmpty();
-        assertThat(ref.effectiveVotesFor()).isEqualTo(1 + 2 + 1 + 1 + 3);
+        assertThat(ref.effectiveVotesFor()).isEqualTo(1 + 3 + 1 + 1 + 3);
         assertThat(ref.effectiveVotesAgainst()).isEqualTo(1);
         assertThat(ref.playersWhoVotedForOnly()).containsExactly(t.bob().id());
         ref.passImpulse(t.bob().id());
@@ -367,7 +370,7 @@ class ReferendumViewTest {
         ref.castBallot(t.charles().id(), t.charlesPriscus().id(), VoteSide.AGAINST);
         assertThat(ref.priscusVotesFor()).isZero();
         assertThat(ref.priscusVotesAgainst()).isZero();
-        assertThat(ref.effectiveVotesFor()).isEqualTo(5);
+        assertThat(ref.effectiveVotesFor()).isEqualTo(6);
         assertThat(ref.effectiveVotesAgainst()).isEqualTo(1);
 
         // Cancel Charles's Priscus ballot via abstention (Scalpel Tongue): Bob wins Priscus block back!
@@ -384,9 +387,9 @@ class ReferendumViewTest {
         assertThat(ref.state()).isEqualTo(ReferendumState.RESOLVING);
         drainEvents(t.game());
 
-        // Referendum PASSED by 8 - 1 = 7; Bob burned 3 pool; POST_REFERENDUM opens
+        // Referendum PASSED by 9 - 1 = 8; Bob burned 3 pool; POST_REFERENDUM opens
         assertThat(ref.outcome()).contains(ReferendumOutcome.PASSED);
-        assertThat(ref.passedBy()).isEqualTo(7);
+        assertThat(ref.passedBy()).isEqualTo(8);
         assertThat(t.bob().pool()).isEqualTo(17);
         assertThat(ref.state()).isEqualTo(ReferendumState.POST_REFERENDUM);
         assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.REFERENDUM_POST);

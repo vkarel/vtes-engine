@@ -2,10 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 
 import { useAppDispatch, useAppSelector } from '../store';
-import { resolveEntityCardImageUrl } from '../store/cardsSlice';
+import {
+  CRYPT_CARD_BACK_URL,
+  LIBRARY_CARD_BACK_URL,
+  resolveEntityCardImageUrl,
+} from '../store/cardsSlice';
 import { selectEntity } from '../store/gameSlice';
 import type { ClientEntity, KrcgCard } from '../types/protocol';
 import { extractPromptCandidateIds } from './argumentPromptUtils';
+import { AshHeapModal } from './AshHeapModal';
+import { getTopAshHeapCard } from './ashHeapUtils';
 import { getCachedCardTexture, loadCardTexture } from './cardTextureCache';
 import { ContextOverlay } from './ContextOverlay';
 import {
@@ -114,6 +120,25 @@ function maxAttachmentsOn(minions: ClientEntity[], attachmentsByHostId: Record<s
   return max;
 }
 
+interface PileColumnMetrics {
+  pileW: number;
+  pileH: number;
+  pileGap: number;
+  pilePad: number;
+  colW: number;
+  minBodyH: number;
+}
+
+function computePileColumnMetrics(scale: SeatScale): PileColumnMetrics {
+  const pileW = Math.max(52, Math.round(scale.cardW * 0.68));
+  const pileH = Math.max(72, Math.round(scale.cardH * 0.68));
+  const pileGap = 6;
+  const pilePad = Math.max(6, Math.round(scale.pad * 0.75));
+  const colW = pileW + pilePad * 2;
+  const minBodyH = pilePad + 3 * pileH + 2 * pileGap + pilePad;
+  return { pileW, pileH, pileGap, pilePad, colW, minBodyH };
+}
+
 function measureSeat(seat: PlayerSeatGroup, scale: SeatScale): SeatRowMetrics {
   const locationsH =
     seat.locations.length > 0 ? ZONE_LABEL_H + scale.cardH + ZONE_ROW_PAD : scale.emptyRowH;
@@ -127,7 +152,11 @@ function measureSeat(seat: PlayerSeatGroup, scale: SeatScale): SeatRowMetrics {
   const splitH = hasSplitCards
     ? ZONE_LABEL_H + torporMaxAttach * scale.attachPeek + scale.cardH + ZONE_ROW_PAD
     : scale.emptyRowH;
-  const totalH = HEADER_H + locationsH + readyH + splitH + 6;
+  const pileMetrics = computePileColumnMetrics(scale);
+  const totalH = Math.max(
+    HEADER_H + locationsH + readyH + splitH + 6,
+    HEADER_H + pileMetrics.minBodyH,
+  );
   return { locationsH, readyMaxAttach, readyH, torporMaxAttach, splitH, totalH };
 }
 
@@ -179,6 +208,7 @@ export function PixiTableCanvas() {
     height: 640,
   });
   const [hoveredEntityId, setHoveredEntityId] = useState<string | null>(null);
+  const [ashHeapModalPlayerId, setAshHeapModalPlayerId] = useState<string | null>(null);
   const hoveredRegionRef = useRef<{ id: string; region: string } | null>(null);
 
   const game = useAppSelector((state) => state.game.game);
@@ -680,7 +710,9 @@ export function PixiTableCanvas() {
       headerLine.moveTo(4, HEADER_H).lineTo(seatW - 4, HEADER_H).stroke({ width: 1, color: 0x2c223b });
       seatContainer.addChild(headerLine);
 
-      const innerW = Math.max(scale.cardW, seatW - scale.pad * 2);
+      const pileMetrics = computePileColumnMetrics(scale);
+      const pileColX = seatW - pileMetrics.colW;
+      const innerW = Math.max(scale.cardW, pileColX - scale.pad * 2);
       const row1Y = HEADER_H;
       const row2Y = row1Y + metrics.locationsH;
       const row3Y = row2Y + metrics.readyH;
@@ -689,16 +721,24 @@ export function PixiTableCanvas() {
       const div12 = new Graphics();
       div12
         .moveTo(scale.pad, row2Y)
-        .lineTo(seatW - scale.pad, row2Y)
+        .lineTo(pileColX - scale.pad, row2Y)
         .stroke({ width: 1, color: 0x261d33 });
       seatContainer.addChild(div12);
 
       const div23 = new Graphics();
       div23
         .moveTo(scale.pad, row3Y)
-        .lineTo(seatW - scale.pad, row3Y)
+        .lineTo(pileColX - scale.pad, row3Y)
         .stroke({ width: 1, color: 0x261d33 });
       seatContainer.addChild(div23);
+
+      // Right-side pile column divider
+      const pileDivider = new Graphics();
+      pileDivider
+        .moveTo(pileColX, HEADER_H + 2)
+        .lineTo(pileColX, panelH - 4)
+        .stroke({ width: 1, color: 0x2c223b });
+      seatContainer.addChild(pileDivider);
 
       // Row 1: Locations & non-minion permanents
       const locLabel = new Text({
@@ -770,7 +810,7 @@ export function PixiTableCanvas() {
           fontFamily: 'monospace',
         },
       });
-      unctrlLabel.x = Math.max(scale.pad + 70, seatW - scale.pad - Math.ceil(unctrlLabel.width));
+      unctrlLabel.x = Math.max(scale.pad + 70, pileColX - scale.pad - Math.ceil(unctrlLabel.width));
       unctrlLabel.y = row3Y + 3;
       seatContainer.addChild(unctrlLabel);
 
@@ -797,6 +837,131 @@ export function PixiTableCanvas() {
           drawCardTile(seatContainer, card, cardX, row3HostY, scale.cardW, scale.cardH, krcg);
         });
       }
+
+      // Right-side pile column (top-down: Library, Crypt, Ash Heap)
+      const drawPileTile = (
+        label: string,
+        count: number,
+        imageUrl: string | null,
+        fallbackTitle: string | null,
+        pileY: number,
+        interactiveAshHeapEntity?: ClientEntity | null,
+        isAshHeapPile = false,
+      ): void => {
+        const pileTile = new Container();
+        pileTile.x = pileColX + pileMetrics.pilePad;
+        pileTile.y = pileY;
+
+        const pileBg = new Graphics();
+        pileBg
+          .roundRect(0, 0, pileMetrics.pileW, pileMetrics.pileH, 5)
+          .fill(isAshHeapPile && count === 0 ? 0x130e1b : 0x211a2c)
+          .stroke({
+            width: isAshHeapPile ? 1.5 : 1,
+            color: isAshHeapPile ? 0x6f5a8c : 0x4b3d61,
+          });
+        pileTile.addChild(pileBg);
+
+        const tex = imageUrl ? requestTexture(imageUrl) : null;
+        if (tex) {
+          const inset = 2;
+          const mask = new Graphics();
+          mask
+            .roundRect(inset, inset, pileMetrics.pileW - inset * 2, pileMetrics.pileH - inset * 2, 4)
+            .fill(0xffffff);
+          pileTile.addChild(mask);
+
+          const sprite = new Sprite(tex);
+          sprite.x = inset;
+          sprite.y = inset;
+          sprite.width = pileMetrics.pileW - inset * 2;
+          sprite.height = pileMetrics.pileH - inset * 2;
+          sprite.mask = mask;
+          pileTile.addChild(sprite);
+        } else {
+          const placeholder = new Text({
+            text: fallbackTitle ?? label,
+            style: {
+              fill: count === 0 ? '#6e5f85' : '#cfc4df',
+              fontSize: 9,
+              fontWeight: 'bold',
+              fontFamily: 'system-ui, sans-serif',
+              wordWrap: true,
+              wordWrapWidth: pileMetrics.pileW - 8,
+              align: 'center',
+            },
+          });
+          placeholder.anchor.set(0.5);
+          placeholder.x = pileMetrics.pileW / 2;
+          placeholder.y = pileMetrics.pileH / 2 - 4;
+          pileTile.addChild(placeholder);
+        }
+
+        drawBadgePill(
+          pileTile,
+          label,
+          3,
+          3,
+          0x16101d,
+          '#dfd6ea',
+          0x5b4a73,
+          pileMetrics.pileW - 6,
+          8,
+        );
+        drawBadgePill(
+          pileTile,
+          String(count),
+          3,
+          pileMetrics.pileH - 18,
+          0x16101d,
+          '#ffd982',
+          0xd4a84f,
+          pileMetrics.pileW - 6,
+          10,
+        );
+
+        if (isAshHeapPile) {
+          pileTile.eventMode = 'static';
+          pileTile.cursor = 'pointer';
+          pileTile.on('pointertap', (event) => {
+            event.stopPropagation();
+            setAshHeapModalPlayerId(seat.player.id);
+          });
+          if (interactiveAshHeapEntity) {
+            pileTile.on('pointerover', () => {
+              setHoveredEntityId(interactiveAshHeapEntity.id);
+            });
+            pileTile.on('pointerout', () => {
+              setHoveredEntityId((current) =>
+                current === interactiveAshHeapEntity.id ? null : current,
+              );
+            });
+          }
+        }
+
+        seatContainer.addChild(pileTile);
+      };
+
+      const libY = HEADER_H + pileMetrics.pilePad;
+      const cryptY = libY + pileMetrics.pileH + pileMetrics.pileGap;
+      const ashY = cryptY + pileMetrics.pileH + pileMetrics.pileGap;
+      const topAshCard = getTopAshHeapCard(seat.ashHeap);
+      const topAshKrcg = topAshCard?.cardId ? cardsById[topAshCard.cardId] : undefined;
+      const topAshImageUrl = topAshCard
+        ? resolveEntityCardImageUrl(topAshCard, topAshKrcg)
+        : null;
+
+      drawPileTile('LIB', seat.player.libraryCount, LIBRARY_CARD_BACK_URL, 'LIB', libY);
+      drawPileTile('CRYPT', seat.player.cryptCount, CRYPT_CARD_BACK_URL, 'CRYPT', cryptY);
+      drawPileTile(
+        'ASH',
+        seat.ashHeapCount,
+        topAshImageUrl,
+        topAshKrcg?.name ?? topAshCard?.cardId ?? 'ASH',
+        ashY,
+        topAshCard,
+        true,
+      );
 
       app.stage.addChild(seatContainer);
     };
@@ -1002,6 +1167,10 @@ export function PixiTableCanvas() {
     viewportSize,
   ]);
 
+  const ashHeapModalSeat = ashHeapModalPlayerId
+    ? (tableProjection.seats.find((seat) => seat.player.id === ashHeapModalPlayerId) ?? null)
+    : null;
+
   return (
     <div
       ref={wrapperRef}
@@ -1014,6 +1183,16 @@ export function PixiTableCanvas() {
         asIsPlayed={tableProjection.asIsPlayed}
         onHoverEntity={setHoveredEntityId}
       />
+
+      {ashHeapModalSeat && (
+        <AshHeapModal
+          playerName={readPlayerName(ashHeapModalSeat.player)}
+          ashHeap={ashHeapModalSeat.ashHeap}
+          cardsById={cardsById}
+          onClose={() => setAshHeapModalPlayerId(null)}
+          onSelectEntity={(entityId) => dispatch(selectEntity(entityId))}
+        />
+      )}
 
       {hoveredEntity && hoveredCard?.url && (
         <div className="card-hover-preview" role="tooltip">

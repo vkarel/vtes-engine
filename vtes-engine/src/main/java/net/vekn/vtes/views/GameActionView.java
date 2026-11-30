@@ -12,6 +12,7 @@ import java.util.UUID;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.GameActionArgument;
 import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
@@ -343,9 +344,15 @@ public class GameActionView extends View {
         }
         if (currentArgumentIndex() >= definition().arguments().size()) {
             clearArgumentPrompt();
+            String defId = definition().id();
+            boolean nonCancellableCardlessAction = actionType() == GameActionType.ACTION
+                    && (StandardGameActions.BLEED.equals(defId)
+                            || StandardGameActions.HUNT.equals(defId))
+                    && (providerId().isEmpty() || providerId().equals(subjectId()));
             if (actionType() == GameActionType.USE
                     || actionType() == GameActionType.REFERENDUM
-                    || actionType() == GameActionType.PAY_COST) {
+                    || actionType() == GameActionType.PAY_COST
+                    || nonCancellableCardlessAction) {
                 setState(GameActionState.READY);
                 game().queue().pushFirst(Events.gameActionFinalize(id()));
             } else {

@@ -107,6 +107,7 @@ public final class ClientSerializationProfile {
                 .uncontrolledOtherAttribute(Attributes.LIFE)
                 .uncontrolledOtherAttribute(Attributes.STRENGTH)
                 .uncontrolledOtherAttribute(Attributes.BLEED_AMOUNT)
+                .ashHeapAttribute(Attributes.INDEX)
                 .asIsPlayedAttribute(Attributes.EFFECT_LEVEL);
         for (String discipline : Disciplines.ALL) {
             builder.inPlayAttribute(discipline);

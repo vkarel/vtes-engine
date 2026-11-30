@@ -753,11 +753,15 @@ class GameEventHandlerTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("Game is not in CANCEL_WINDOW");
 
-        // Start card action to open cancel window
+        // Start card action to open cancel window (cardless bleed/hunt cannot be cancelled)
+        Entity actionCard = EntityUtils.card("101056", Region.HAND, player1.id());
+        game.registerEntity(actionCard);
+        player1.reconcile();
         ChooseGameAction chooseMsg = ChooseGameAction.builder()
                 .gameId(game.id())
                 .playerId(player1.id())
-                .actionId(StandardGameActions.BLEED)
+                .actionId("101056")
+                .providerId(actionCard.id())
                 .subjectId(vampireEntity.id())
                 .build();
         GameActionView actionView = gameView.newGameAction(chooseMsg);

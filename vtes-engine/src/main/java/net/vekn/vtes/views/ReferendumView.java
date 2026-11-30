@@ -917,8 +917,9 @@ public class ReferendumView extends View {
                         .orElseGet(() -> minion.optionalId(Attributes.CONTROLLER).orElse(null));
                 context.require(() -> playerId.equals(effectiveVoter),
                         "Player does not control voting minion");
-                context.require(() -> availableVotesForMinion(minion) >= amount,
-                        "Insufficient available votes on minion");
+                int available = availableVotesForMinion(minion);
+                context.require(() -> available > 0 && amount == available,
+                        "Minion must cast all available votes (" + available + ") on one side");
                 entries.add(new VoteEntry(VoteKind.MINION, sourceId, playerId, side, amount));
             }
         }

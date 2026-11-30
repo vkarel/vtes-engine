@@ -93,7 +93,7 @@ class ClientSerializationProfileTest {
                 Attributes.INDEX, Attributes.BLOOD,
                 Attributes.LIFE, Attributes.STRENGTH, Attributes.BLEED_AMOUNT);
         assertThat(standard.handAttributes()).isEmpty();
-        assertThat(standard.ashHeapAttributes()).isEmpty();
+        assertThat(standard.ashHeapAttributes()).containsExactly(Attributes.INDEX);
         assertThat(standard.removedAttributes()).isEmpty();
         assertThat(standard.asIsPlayedAttributes()).containsExactly(Attributes.EFFECT_LEVEL);
     }

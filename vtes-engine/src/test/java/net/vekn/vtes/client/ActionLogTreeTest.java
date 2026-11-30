@@ -469,6 +469,109 @@ class ActionLogTreeTest {
         ClientGameUpdate update = env.clientStateSerializer().project(game, alice.id(), ClientSerializationMode.ALL);
         assertThat(update.actionLog()).hasSize(1);
         ClientActionLogEntry entry = update.actionLog().getFirst();
-        assertThat(entry.detail()).isEqualTo("Bob lost 2 pool");
+        assertThat(entry.label()).isEqualTo("Bleed");
+        assertThat(entry.detail()).isEqualTo("Bob lost 2 pool (bleed)");
+    }
+
+    @Test
+    void shouldRecordReferendumOutcomeAndPoolLossesInActionLogForKineResourcesContested() {
+        var cards = StandardCards.create();
+        Environment env = Environment.builder()
+                .cards(cards)
+                .views(Views.instance())
+                .gameActionDefinitions(StandardGameActions.create(cards))
+                .actionDefinitions(StandardGameActions.actionDefinitions(cards))
+                .actionEffectDefinitions(StandardGameActions.actionEffectDefinitions(cards))
+                .referendumDefinitions(StandardGameActions.referendumDefinitions(cards))
+                .combatEffectDefinitions(StandardGameActions.combatEffectDefinitions(cards))
+                .build();
+
+        UUID gameId = UUID.randomUUID();
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity aliceE = EntityUtils.player("Alice", gameId, aliceExt);
+        Entity bobE = EntityUtils.player("Bob", gameId, bobExt);
+        aliceE.set(Attributes.POOL, "20");
+        bobE.set(Attributes.POOL, "20");
+        aliceE.set(Attributes.PREY, bobE.id().toString());
+        aliceE.set(Attributes.PREDATOR, bobE.id().toString());
+        bobE.set(Attributes.PREY, aliceE.id().toString());
+        bobE.set(Attributes.PREDATOR, aliceE.id().toString());
+
+        Entity alicePrince = EntityUtils.card("200427", Region.READY, aliceE.id()); // Epikasta (Prince)
+        alicePrince.set(Attributes.BLOOD, "8");
+        Entity krcCard = EntityUtils.card("101056", Region.HAND, aliceE.id());
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(aliceE)
+                .entity(bobE)
+                .entity(alicePrince)
+                .entity(krcCard)
+                .build();
+        game.reconcile();
+        GameView gameView = game.view();
+        PlayerView alice = game.getView(aliceE.id(), PlayerView.class);
+        PlayerView bob = game.getView(bobE.id(), PlayerView.class);
+        gameView.setActivePlayer(alice.id());
+        gameView.setPhase(Phase.MINION);
+        gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
+
+        // Alice plays Kine Resources Contested with Epikasta
+        game.input().receive(aliceExt, ChooseGameAction.builder()
+                .gameId(gameId).playerId(alice.id())
+                .actionId("101056").subjectId(alicePrince.id()).providerId(krcCard.id()).build());
+        game.handleAllEvents();
+        if (gameView.currentWindow() == GameWindow.CANCEL_WINDOW) {
+            gameView.passCancelPriority();
+            game.handleAllEvents();
+        }
+        game.input().receive(aliceExt, PassActionImpulse.builder().gameId(gameId).playerId(alice.id()).build());
+        game.handleAllEvents();
+        game.input().receive(bobExt, DeclineBlocks.builder().gameId(gameId).playerId(bob.id()).build());
+        game.handleAllEvents();
+        while (gameView.currentWindow() != GameWindow.REFERENDUM_TERMS) {
+            UUID imp = gameView.currentAction().orElseThrow().impulsePlayerId().orElseThrow();
+            UUID impExt = imp.equals(alice.id()) ? aliceExt : bobExt;
+            game.input().receive(impExt, PassActionImpulse.builder().gameId(gameId).playerId(imp).build());
+            game.handleAllEvents();
+        }
+
+        // Terms: allocate 2 pool burn to Alice and 2 pool burn to Bob
+        game.input().receive(aliceExt, ProvideGameActionArgument.builder()
+                .gameId(gameId).playerId(alice.id())
+                .argumentName(Attributes.ALLOCATIONS).value(alice.id() + "=2," + bob.id() + "=2").build());
+        game.handleAllEvents();
+
+        // PRE_POLLING -> POLLING
+        game.input().receive(aliceExt, net.vekn.vtes.messages.PassReferendumImpulse.builder()
+                .gameId(gameId).playerId(alice.id()).build());
+        game.handleAllEvents();
+        game.input().receive(bobExt, net.vekn.vtes.messages.PassReferendumImpulse.builder()
+                .gameId(gameId).playerId(bob.id()).build());
+        game.handleAllEvents();
+
+        // POLLING: Alice casts Epikasta's 2 votes FOR, then both pass
+        game.input().receive(aliceExt, net.vekn.vtes.messages.CastVotes.builder()
+                .gameId(gameId).playerId(alice.id())
+                .sourceId(alicePrince.id()).side(net.vekn.vtes.enums.VoteSide.FOR).amount(2).build());
+        game.handleAllEvents();
+        game.input().receive(aliceExt, net.vekn.vtes.messages.PassReferendumImpulse.builder()
+                .gameId(gameId).playerId(alice.id()).build());
+        game.handleAllEvents();
+        game.input().receive(bobExt, net.vekn.vtes.messages.PassReferendumImpulse.builder()
+                .gameId(gameId).playerId(bob.id()).build());
+        game.handleAllEvents();
+
+        assertThat(alice.pool()).isEqualTo(18);
+        assertThat(bob.pool()).isEqualTo(18);
+        ClientGameUpdate update = env.clientStateSerializer().project(game, alice.id(), ClientSerializationMode.ALL);
+        assertThat(update.actionLog()).hasSize(1);
+        ClientActionLogEntry entry = update.actionLog().getFirst();
+        assertThat(entry.label()).isEqualTo("Kine Resources Contested");
+        assertThat(entry.detail()).isEqualTo("Referendum passed (3 for, 0 against) · Alice lost 2 pool, Bob lost 2 pool");
     }
 }
