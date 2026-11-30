@@ -1315,6 +1315,12 @@ public final class StandardGameActions {
         return huntingGroundGainBlood(null);
     }
 
+    private static boolean isControlledBy(View view, UUID playerId) {
+        return view != null
+                && playerId != null
+                && view.optionalId(Attributes.CONTROLLER).map(playerId::equals).orElse(false);
+    }
+
     /**
      * Creates a {@link GameActionDefinitionBuilder} for an in-play Hunting Ground
      * unlock-phase
@@ -1344,6 +1350,7 @@ public final class StandardGameActions {
                         && !provider.isContested()
                         && provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) == 0
                         && subject instanceof PlayerView player
+                        && isControlledBy(provider, player.id())
                         && !eligibleHuntingGroundTargets(game, player, targetVampireRequirement).isEmpty())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -1361,6 +1368,7 @@ public final class StandardGameActions {
                     View provider = providerOpt.get();
                     if (!provider.isInPlay()
                             || provider.isContested()
+                            || !isControlledBy(provider, actionView.controllerId())
                             || provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) != 0) {
                         return;
                     }
@@ -1395,12 +1403,15 @@ public final class StandardGameActions {
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
                         && !provider.isContested()
+                        && subject instanceof PlayerView player
+                        && isControlledBy(provider, player.id())
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && provider.optionalInteger(Attributes.BLOOD, 0) < 3)
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                     int current = provider.optionalInteger(Attributes.BLOOD, 0);
                     if (!provider.isInPlay()
                             || provider.isContested()
+                            || !isControlledBy(provider, actionView.controllerId())
                             || provider.optionalBoolean(Attributes.LOCKED, false)
                             || current >= 3) {
                         return;
@@ -1436,6 +1447,7 @@ public final class StandardGameActions {
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && provider.optionalInteger(Attributes.BLOOD, 0) >= 1
                         && subject instanceof PlayerView player
+                        && isControlledBy(provider, player.id())
                         && !eligibleHuntingGroundTargets(game, player, laibonFilter).isEmpty())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -1454,6 +1466,7 @@ public final class StandardGameActions {
                     int stored = provider.optionalInteger(Attributes.BLOOD, 0);
                     if (!provider.isInPlay()
                             || provider.isContested()
+                            || !isControlledBy(provider, actionView.controllerId())
                             || provider.optionalBoolean(Attributes.LOCKED, false)
                             || stored <= 0) {
                         return;
@@ -1495,6 +1508,7 @@ public final class StandardGameActions {
                         && provider.isInPlay()
                         && !provider.isContested()
                         && subject instanceof PlayerView player
+                        && isControlledBy(provider, player.id())
                         && provider.optionalInteger(Attributes.HUNTING_GROUND_USED,
                                 0) < countOtherPlayersNonDerivativeHuntingGrounds(game, player.id())
                         && !eligibleHuntingGroundTargets(game, player, anarchFilter).isEmpty())
@@ -1514,7 +1528,10 @@ public final class StandardGameActions {
                     View provider = providerOpt.get();
                     int used = provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0);
                     int limit = countOtherPlayersNonDerivativeHuntingGrounds(game, actionView.controllerId());
-                    if (!provider.isInPlay() || provider.isContested() || used >= limit) {
+                    if (!provider.isInPlay()
+                            || provider.isContested()
+                            || !isControlledBy(provider, actionView.controllerId())
+                            || used >= limit) {
                         return;
                     }
                     View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));

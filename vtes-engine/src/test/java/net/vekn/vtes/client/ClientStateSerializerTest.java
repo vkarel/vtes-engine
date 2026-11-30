@@ -879,6 +879,47 @@ class ClientStateSerializerTest {
         assertThat(projected.get(bobCard.id()).attributes()).containsEntry(Attributes.INDEX, "0");
     }
 
+    @Test
+    void shouldProjectInfluenceDrawCryptInPossibleGameActionsWhenActivePlayerHasFourTransfers() {
+        Table t = createTable();
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+
+        View cryptCard = addCard(t.game(), t.alice(), "200077", Region.CRYPT, 0);
+        t.alice().set(Attributes.POOL, 10);
+        t.game().view().setActivePlayer(t.alice().id());
+        t.game().view().setPhase(Phase.INFLUENCE);
+        t.game().handleAllEvents();
+
+        // With 3 transfers, standard_influence_draw_crypt is not offered
+        t.alice().set(Attributes.TRANSFERS, 3);
+        ClientPlayer aliceWithThree = playerById(
+                serializer.project(t.game(), t.alice().id(), ClientSerializationMode.ALL).players(),
+                t.alice().id());
+        assertThat(aliceWithThree.possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .doesNotContain(StandardGameActions.INFLUENCE_DRAW_CRYPT);
+
+        // With 4 transfers and >= 1 pool, standard_influence_draw_crypt IS offered
+        t.alice().set(Attributes.TRANSFERS, 4);
+        ClientPlayer aliceWithFour = playerById(
+                serializer.project(t.game(), t.alice().id(), ClientSerializationMode.ALL).players(),
+                t.alice().id());
+        assertThat(aliceWithFour.possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .contains(StandardGameActions.INFLUENCE_DRAW_CRYPT);
+
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId(StandardGameActions.INFLUENCE_DRAW_CRYPT)
+                .build());
+        t.game().handleAllEvents();
+
+        assertThat(t.alice().transfers()).isZero();
+        assertThat(t.alice().pool()).isEqualTo(9);
+        assertThat(t.alice().uncontrolled()).extracting(View::id).contains(cryptCard.id());
+    }
+
     private static Map<UUID, ClientEntity> mapById(List<ClientEntity> entities) {
         return entities.stream().collect(java.util.stream.Collectors.toMap(ClientEntity::id, e -> e));
     }

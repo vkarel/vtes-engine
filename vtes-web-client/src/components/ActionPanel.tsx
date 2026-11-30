@@ -33,7 +33,7 @@ const STANDARD_ACTION_LABELS: Record<string, string> = {
   standard_influence_to: 'Influence (+Blood)',
   standard_influence_from: 'Influence (-Blood)',
   standard_influence_out: 'Influence Out',
-  standard_influence_draw_crypt: 'Draw Crypt Card',
+  standard_influence_draw_crypt: 'Draw Crypt Card (4 Tr, 1 Pool)',
   standard_discard_card: 'Discard Card',
   standard_unlock_edge: 'Unlock (The Edge)',
   standard_leave_torpor: 'Leave Torpor',
@@ -683,12 +683,12 @@ export function ActionPanel() {
                 <div className="button-list">
                   {refPrompt.availableMinionVotes.flatMap((entry) => {
                     const minionName =
-                      resolveEntityName(entry.minionId, entitiesById, cardsById) ?? 'Minion';
+                      resolveEntityName(entry.sourceId, entitiesById, cardsById) ?? 'Minion';
                     return (
                       ['FOR', 'AGAINST'] as const
                     ).map((side) => (
                       <button
-                        key={`vote-${entry.minionId}-${side}`}
+                        key={`vote-${entry.sourceId}-${side}`}
                         type="button"
                         onClick={() =>
                           dispatch(
@@ -696,7 +696,7 @@ export function ActionPanel() {
                               type: 'CAST_VOTES',
                               gameId,
                               playerId: viewerPlayerId,
-                              sourceId: entry.minionId,
+                              sourceId: entry.sourceId,
                               side,
                               amount: entry.availableVotes,
                               burnEdge: false,

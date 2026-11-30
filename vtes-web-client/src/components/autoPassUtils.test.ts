@@ -173,7 +173,7 @@ describe('autoPassUtils', () => {
             canPassImpulse: true,
             canBurnEdge: false,
             availablePlayerVotes: 0,
-            availableMinionVotes: [{ minionId: 'vamp-1', availableVotes: 2 }],
+            availableMinionVotes: [{ sourceId: 'vamp-1', availableVotes: 2 }],
             availableBallotMinionIds: [],
           },
         },

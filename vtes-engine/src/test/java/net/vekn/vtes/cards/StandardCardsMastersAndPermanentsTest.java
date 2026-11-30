@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.client.ClientChooseAction;
+import net.vekn.vtes.client.ClientPlayer;
+import net.vekn.vtes.client.ClientSerializationMode;
 import net.vekn.vtes.client.ClientStateSerializer;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.StandardGameActions;
@@ -1079,5 +1081,54 @@ class StandardCardsMastersAndPermanentsTest {
         assertThat(t.game().getView(jungle.id()).optionalInteger(Attributes.BLOOD, 0)).isZero();
         assertThat(akunanse.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(7);
         assertThat(akunanse.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0)).isEqualTo(1);
+    }
+
+    @Test
+    void shouldRestrictHuntingGroundsStrictlyToTheirControllerDuringOpponentUnlockPhase() {
+        Table t = createTable();
+        addVampireInRegion(t.game(), t.alice(), "200028", Region.READY, 3);
+        addVampireInRegion(t.game(), t.alice(), "200030", Region.READY, 2);
+        addVampireInRegion(t.game(), t.bob(), "200028", Region.READY, 3); // Laibon
+        addVampireInRegion(t.game(), t.bob(), "200030", Region.READY, 2); // Anarch
+
+        Entity aliceAcademic = addCardToRegion(t.game(), t.alice(), "100015", Region.IN_PLAY, 0);
+        Entity aliceJungle = addCardToRegion(t.game(), t.alice(), "101030", Region.IN_PLAY, 1);
+        Entity alicePoachers = addCardToRegion(t.game(), t.alice(), "101404", Region.IN_PLAY, 2);
+        t.game().getView(aliceJungle.id()).set(Attributes.BLOOD, "1");
+        t.alice().attachView(t.game().getView(aliceAcademic.id()));
+        t.alice().attachView(t.game().getView(aliceJungle.id()));
+        t.alice().attachView(t.game().getView(alicePoachers.id()));
+        t.game().reconcile();
+
+        // Advance to Bob's UNLOCK phase; Bob has ready vampires, but Alice controls the HGs
+        t.game().view().setPhase(Phase.DISCARD);
+        t.game().view().nextTurn();
+        t.game().handleAllEvents();
+        assertThat(t.game().view().activePlayerId()).isEqualTo(t.bob().id());
+        assertThat(t.game().view().phase()).isEqualTo(Phase.UNLOCK);
+
+        assertThat(t.bob().usableGameActions().stream().map(def -> def.id()))
+                .doesNotContain("100015_2", "101030_2", "101030_3", "101404_2");
+
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+        ClientPlayer bobProjected = serializer.project(t.game(), t.bob().id(), ClientSerializationMode.ALL)
+                .players().stream()
+                .filter(p -> p.id().equals(t.bob().id()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(bobProjected.possibleGameActions())
+                .extracting(ClientChooseAction::actionId)
+                .doesNotContain("100015_2", "101030_2", "101030_3", "101404_2");
+
+        // Advance back to Alice's UNLOCK phase (3-player table: bob -> charlie -> alice)
+        t.game().view().setPhase(Phase.DISCARD);
+        t.game().view().nextTurn();
+        t.game().handleAllEvents();
+        t.game().view().setPhase(Phase.DISCARD);
+        t.game().view().nextTurn();
+        t.game().handleAllEvents();
+        assertThat(t.game().view().activePlayerId()).isEqualTo(t.alice().id());
+        assertThat(t.alice().usableGameActions().stream().map(def -> def.id()))
+                .contains("100015_2", "101030_2", "101030_3");
     }
 }

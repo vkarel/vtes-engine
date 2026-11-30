@@ -156,7 +156,7 @@ export interface ClientReferendumPrompt {
   canBurnEdge: boolean;
   availablePlayerVotes: number;
   availableMinionVotes: Array<{
-    minionId: string;
+    sourceId: string;
     availableVotes: number;
   }>;
   availableBallotMinionIds: string[];
