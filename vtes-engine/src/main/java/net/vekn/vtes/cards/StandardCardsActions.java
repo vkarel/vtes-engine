@@ -2475,13 +2475,31 @@ final class StandardCardsActions {
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1, Attributes.EFFECT_LEVEL_INFERIOR)
                 .attributeEffect(Attributes.BLEED_AMOUNT, 2, Attributes.EFFECT_LEVEL_SUPERIOR)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 2, 0, 0, Attributes.EFFECT_LEVEL_INFERIOR)))
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(2))))
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(2),
+                                notHasAttachedCard("100904")))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 2, 0, 0, Attributes.EFFECT_LEVEL_SUPERIOR)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(2)))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(2),
+                                notHasAttachedCard("100904")))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100913")
                 .name("Heroic Might")
@@ -3927,14 +3945,30 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("aus")
                 .bloodCost(3)
+                .attributeEffect(Attributes.BLEED_AMOUNT, 2, Attributes.EFFECT_LEVEL_SUPERIOR)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(3))))
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(3)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 3, 0, 0, Attributes.EFFECT_LEVEL_SUPERIOR)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(3)))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(3),
+                                notHasAttachedCard("101517")))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101215")
                 .name("Puppet Master")

@@ -906,6 +906,129 @@ class StandardCardsActionsTest {
                 assertThat(restored.getView(alan.id()).optionalInteger(Attributes.BLOOD, 0)).isEqualTo(5);
         }
 
+        @Test
+        void shouldResolveHeartOfTheCityInferiorAndSuperiorInPlayWithBleedBonusAndSingleCopyLimit() {
+                Table t = createTable();
+                View delilahInf = addVampireInRegion(t.game(), t.alice(), "200330", Region.READY, 3); // pre (cap 2)
+                View madisonSup = addVampireInRegion(t.game(), t.alice(), "201557", Region.READY, 6); // PRE (cap 6)
+                Entity hotc1 = addCardToHand(t.game(), t.alice(), "100904", 0);
+                Entity hotc2 = addCardToHand(t.game(), t.alice(), "100904", 1);
+                Entity hotc3 = addCardToHand(t.game(), t.alice(), "100904", 2);
+
+                assertThat(delilahInf.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(1);
+                assertThat(madisonSup.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(1);
+
+                // 1. Inferior [pre]: +1 base stealth, undirected, costs 2 blood, attaches in play -> +1 bleed
+                t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                                .gameId(t.game().id()).playerId(t.alice().id())
+                                .actionId("100904").subjectId(delilahInf.id()).providerId(hotc1.id()).build());
+                passAllCancelPriority(t.game());
+                drainQueue(t.game());
+
+                ActionView infAction = t.game().view().currentAction().orElseThrow();
+                assertThat(infAction.stealth()).isEqualTo(1);
+                assertThat(infAction.isDirected()).isFalse();
+
+                while (t.game().view().currentAction().isPresent()) {
+                        passImpulseForCurrentHolder(t.game(), t);
+                }
+
+                View hotc1View = t.game().getView(hotc1.id());
+                assertThat(hotc1View.region()).isEqualTo(Region.IN_PLAY);
+                assertThat(hotc1View.attachedToId()).contains(delilahInf.id());
+                assertThat(hotc1View.optionalString(Attributes.EFFECT_LEVEL)).contains(Attributes.EFFECT_LEVEL_INFERIOR);
+                assertThat(delilahInf.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(1);
+                assertThat(delilahInf.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(2);
+
+                // Same vampire cannot play a second Heart of the City
+                delilahInf.set(Attributes.LOCKED, false);
+                delilahInf.set(Attributes.BLOOD, 3);
+                t.alice().reconcile();
+                assertThat(delilahInf.usableGameActions().stream().map(def -> def.id()))
+                                .doesNotContain("100904", "100904_2");
+
+                // 2. Superior [PRE]: costs 2 blood, attaches in play -> +2 bleed
+                t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                                .gameId(t.game().id()).playerId(t.alice().id())
+                                .actionId("100904_2").subjectId(madisonSup.id()).providerId(hotc2.id()).build());
+                passAllCancelPriority(t.game());
+                drainQueue(t.game());
+
+                while (t.game().view().currentAction().isPresent()) {
+                        passImpulseForCurrentHolder(t.game(), t);
+                }
+
+                View hotc2View = t.game().getView(hotc2.id());
+                assertThat(hotc2View.region()).isEqualTo(Region.IN_PLAY);
+                assertThat(hotc2View.attachedToId()).contains(madisonSup.id());
+                assertThat(hotc2View.optionalString(Attributes.EFFECT_LEVEL)).contains(Attributes.EFFECT_LEVEL_SUPERIOR);
+                assertThat(madisonSup.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
+                assertThat(madisonSup.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(3);
+
+                // Unused 3rd copy still in hand does not crash or attach
+                assertThat(t.game().getView(hotc3.id()).region()).isEqualTo(Region.HAND);
+        }
+
+        @Test
+        void shouldResolvePulseOfTheCanailleSuperiorInPlayWithPlusTwoBleedAndSingleCopyLimit() {
+                Table t = createTable();
+                View astridInf = addVampireInRegion(t.game(), t.alice(), "200148", Region.READY, 5); // aus (cap 7)
+                View alephSup = addVampireInRegion(t.game(), t.alice(), "200045", Region.READY, 4); // AUS (cap 4)
+                Entity pulseInf = addCardToHand(t.game(), t.alice(), "101517", 0);
+                Entity pulseSup = addCardToHand(t.game(), t.alice(), "101517", 1);
+
+                assertThat(astridInf.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(1);
+                assertThat(alephSup.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(1);
+
+                // 1. Inferior [aus]: +1 base stealth, undirected, costs 3 blood, does NOT attach in play
+                t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                                .gameId(t.game().id()).playerId(t.alice().id())
+                                .actionId("101517").subjectId(astridInf.id()).providerId(pulseInf.id()).build());
+                passAllCancelPriority(t.game());
+                drainQueue(t.game());
+
+                ActionView infAction = t.game().view().currentAction().orElseThrow();
+                assertThat(infAction.stealth()).isEqualTo(1);
+                assertThat(infAction.isDirected()).isFalse();
+
+                while (t.game().view().currentAction().isPresent()) {
+                        passImpulseForCurrentHolder(t.game(), t);
+                }
+
+                assertThat(t.game().getView(pulseInf.id()).region()).isEqualTo(Region.ASH_HEAP);
+                assertThat(astridInf.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
+                assertThat(astridInf.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(1);
+
+                // 2. Superior [AUS]: +1 base stealth, undirected, costs 3 blood, attaches in play -> +2 bleed
+                t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                                .gameId(t.game().id()).playerId(t.alice().id())
+                                .actionId("101517_2").subjectId(alephSup.id()).providerId(pulseSup.id()).build());
+                passAllCancelPriority(t.game());
+                drainQueue(t.game());
+
+                ActionView supAction = t.game().view().currentAction().orElseThrow();
+                assertThat(supAction.stealth()).isEqualTo(1);
+                assertThat(supAction.isDirected()).isFalse();
+
+                while (t.game().view().currentAction().isPresent()) {
+                        passImpulseForCurrentHolder(t.game(), t);
+                }
+
+                View pulseSupView = t.game().getView(pulseSup.id());
+                assertThat(pulseSupView.region()).isEqualTo(Region.IN_PLAY);
+                assertThat(pulseSupView.attachedToId()).contains(alephSup.id());
+                assertThat(pulseSupView.optionalString(Attributes.EFFECT_LEVEL)).contains(Attributes.EFFECT_LEVEL_SUPERIOR);
+                assertThat(alephSup.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(1);
+                assertThat(alephSup.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(3);
+
+                // Same vampire cannot play a second Pulse of the Canaille
+                alephSup.set(Attributes.LOCKED, false);
+                alephSup.set(Attributes.BLOOD, 4);
+                t.alice().reconcile();
+                assertThat(alephSup.usableGameActions().stream().map(def -> def.id()))
+                                .doesNotContain("101517_2");
+        }
+
         private static void finishCombatNoDamage(Game game) {
                 CombatView combat = game.view().currentCombat().orElseThrow();
                 for (int s = 0; s < 3; s++) {
