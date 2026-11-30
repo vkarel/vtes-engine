@@ -168,3 +168,21 @@ export function buildProvideArgumentCommand(
     argumentValue,
   };
 }
+
+/**
+ * Returns whether an active argument prompt accepts a single entity target confirmation
+ * for the given {@code entityId}.
+ */
+export function canConfirmSingleEntityTarget(
+  prompt: ClientArgumentPrompt | null | undefined,
+  entityId: string,
+): boolean {
+  if (!prompt?.spec || prompt.spec.kind !== 'ENTITY_CHOICE') {
+    return false;
+  }
+  return (
+    prompt.spec.minSelections === 1 &&
+    prompt.spec.maxSelections === 1 &&
+    prompt.spec.candidateIds.includes(entityId)
+  );
+}

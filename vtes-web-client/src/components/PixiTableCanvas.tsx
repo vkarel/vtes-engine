@@ -8,10 +8,25 @@ import {
   resolveEntityCardImageUrl,
 } from '../store/cardsSlice';
 import { selectEntity } from '../store/gameSlice';
-import type { ClientEntity, KrcgCard } from '../types/protocol';
-import { extractPromptCandidateIds } from './argumentPromptUtils';
+import { sendGameMessage } from '../store/wsMiddleware';
+import type {
+  ClientArgumentPrompt,
+  ClientChooseAction,
+  ClientEntity,
+  KrcgCard,
+} from '../types/protocol';
+import {
+  buildProvideArgumentCommand,
+  canConfirmSingleEntityTarget,
+  extractPromptCandidateIds,
+} from './argumentPromptUtils';
 import { AshHeapModal } from './AshHeapModal';
 import { getTopAshHeapCard } from './ashHeapUtils';
+import {
+  computeActionableHighlights,
+  findPairedActions,
+  formatPairedActionOptionLabel,
+} from './cardInteractionUtils';
 import { getCachedCardTexture, loadCardTexture } from './cardTextureCache';
 import { ContextOverlay } from './ContextOverlay';
 import {
@@ -200,6 +215,24 @@ function drawBadgePill(
   return pillW;
 }
 
+type TableContextMenu =
+  | {
+      kind: 'ACTION';
+      x: number;
+      y: number;
+      title: string;
+      card?: KrcgCard;
+      choices: ClientChooseAction[];
+    }
+  | {
+      kind: 'TARGET';
+      x: number;
+      y: number;
+      title: string;
+      entityId: string;
+      prompt: ClientArgumentPrompt;
+    };
+
 export function PixiTableCanvas() {
   const dispatch = useAppDispatch();
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -213,6 +246,7 @@ export function PixiTableCanvas() {
   });
   const [hoveredEntityId, setHoveredEntityId] = useState<string | null>(null);
   const [ashHeapModalPlayerId, setAshHeapModalPlayerId] = useState<string | null>(null);
+  const [actionMenu, setActionMenu] = useState<TableContextMenu | null>(null);
   const hoveredRegionRef = useRef<{ id: string; region: string } | null>(null);
 
   const game = useAppSelector((state) => state.game.game);
@@ -236,6 +270,31 @@ export function PixiTableCanvas() {
     () => groupTableByPlayer(playerOrder, playersById, entitiesById, viewerPlayerId),
     [playerOrder, playersById, entitiesById, viewerPlayerId],
   );
+
+  const viewerPlayer = viewerPlayerId ? (playersById[viewerPlayerId] ?? null) : null;
+  const highlights = useMemo(
+    () => computeActionableHighlights(selectedEntityId, entitiesById, viewerPlayer),
+    [selectedEntityId, entitiesById, viewerPlayer],
+  );
+
+  useEffect(() => {
+    setActionMenu(null);
+  }, [selectedEntityId, game?.id, argumentPrompt?.gameActionId, argumentPrompt?.argumentName]);
+
+  useEffect(() => {
+    if (!actionMenu) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setActionMenu(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [actionMenu]);
 
   const hoveredEntity = hoveredEntityId ? (entitiesById[hoveredEntityId] ?? null) : null;
   const hoveredCard =
@@ -372,7 +431,69 @@ export function PixiTableCanvas() {
       tile.y = y;
       tile.eventMode = 'static';
       tile.cursor = 'pointer';
-      tile.on('pointertap', () => {
+      tile.on('pointertap', (event) => {
+        event.stopPropagation();
+        setActionMenu(null);
+
+        if (candidateIds.has(entity.id)) {
+          if (
+            selectedEntityId === entity.id &&
+            argumentPrompt &&
+            canConfirmSingleEntityTarget(argumentPrompt, entity.id)
+          ) {
+            const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 230));
+            const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 160));
+            setActionMenu({
+              kind: 'TARGET',
+              x: menuX,
+              y: menuY,
+              title: krcgCard?.name ?? entity.cardId ?? entity.type,
+              entityId: entity.id,
+              prompt: argumentPrompt,
+            });
+            return;
+          }
+        } else {
+          if (selectedEntityId === entity.id) {
+            dispatch(selectEntity(null));
+            return;
+          }
+          const selectedEntity = selectedEntityId ? (entitiesById[selectedEntityId] ?? null) : null;
+          if (selectedEntity && game && viewerPlayerId) {
+            const paired = findPairedActions(selectedEntity, entity);
+            if (paired.length === 1) {
+              const choice = paired[0];
+              dispatch(
+                sendGameMessage({
+                  type: 'CHOOSE_GAME_ACTION',
+                  gameId: game.id,
+                  playerId: viewerPlayerId,
+                  actionId: choice.actionId,
+                  ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
+                  ...(choice.providerId ? { providerId: choice.providerId } : {}),
+                }),
+              );
+              dispatch(selectEntity(null));
+              return;
+            }
+            if (paired.length > 1) {
+              const cardEntity = selectedEntity.region === 'HAND' ? selectedEntity : entity;
+              const menuCard = cardEntity.cardId ? cardsById[cardEntity.cardId] : undefined;
+              const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 230));
+              const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 160));
+              setActionMenu({
+                kind: 'ACTION',
+                x: menuX,
+                y: menuY,
+                title: menuCard?.name ?? cardEntity.cardId ?? 'Choose Action',
+                card: menuCard,
+                choices: paired,
+              });
+              return;
+            }
+          }
+        }
+
         dispatch(selectEntity(entity.id));
       });
       tile.on('pointerover', () => {
@@ -385,6 +506,8 @@ export function PixiTableCanvas() {
       const locked = isEntityLocked(entity);
       const selected = selectedEntityId === entity.id;
       const isCandidate = candidateIds.has(entity.id);
+      const isPaired = highlights.pairedIds.has(entity.id);
+      const isActionable = highlights.actionableIds.has(entity.id);
       const inTorpor = entity.region === 'TORPOR';
       const faceDown = !entity.cardId;
       const isOppScale = cardW < 104;
@@ -399,18 +522,34 @@ export function PixiTableCanvas() {
         }
       }
 
+      if (!selected && !isCandidate && (isPaired || isActionable)) {
+        const glow = new Graphics();
+        glow
+          .roundRect(-2, -2, cardW + 4, cardH + 4, 8)
+          .stroke({
+            width: 3,
+            color: isPaired ? 0x38bdf8 : 0xf59e0b,
+            alpha: isPaired ? 0.5 : 0.35,
+          });
+        tile.addChild(glow);
+      }
+
       const bg = new Graphics();
       bg.roundRect(0, 0, cardW, cardH, 6)
         .fill(faceDown ? 0x261d2e : inTorpor ? 0x351822 : 0x211a2c)
         .stroke({
-          width: selected || isCandidate ? 2.5 : 1.5,
+          width: selected || isCandidate || isPaired || isActionable ? 2.5 : 1.5,
           color: selected
             ? 0xd4a84f
             : isCandidate
               ? 0x38d9a9
-              : inTorpor
-                ? 0xb83244
-                : 0x514366,
+              : isPaired
+                ? 0x38bdf8
+                : isActionable
+                  ? 0xf59e0b
+                  : inTorpor
+                    ? 0xb83244
+                    : 0x514366,
         });
       tile.addChild(bg);
 
@@ -1094,6 +1233,17 @@ export function PixiTableCanvas() {
     const canvasHeight = Math.max(viewportHeight, totalContentH);
     app.renderer.resize(width, canvasHeight);
 
+    const stageHitBg = new Graphics();
+    stageHitBg.rect(0, 0, width, canvasHeight).fill({ color: 0x000000, alpha: 0.001 });
+    stageHitBg.eventMode = 'static';
+    stageHitBg.on('pointertap', () => {
+      setActionMenu(null);
+      if (selectedEntityId) {
+        dispatch(selectEntity(null));
+      }
+    });
+    app.stage.addChild(stageHitBg);
+
     const innerTableW = width - OUTER_PAD * 2;
     let cursorY = OUTER_PAD;
 
@@ -1203,12 +1353,15 @@ export function PixiTableCanvas() {
     };
   }, [
     appReady,
+    argumentPrompt,
     candidateIds,
     cardScale,
     cardsById,
     connectionStatus,
     dispatch,
+    entitiesById,
     game,
+    highlights,
     lockedAngleDeg,
     selectedEntityId,
     tableProjection,
@@ -1242,6 +1395,84 @@ export function PixiTableCanvas() {
           onClose={() => setAshHeapModalPlayerId(null)}
           onSelectEntity={(entityId) => dispatch(selectEntity(entityId))}
         />
+      )}
+
+      {actionMenu && game && viewerPlayerId && (
+        <div
+          className="card-action-menu-backdrop"
+          onClick={() => setActionMenu(null)}
+        >
+          <div
+            className="card-action-menu"
+            role="menu"
+            aria-label={actionMenu.title}
+            style={{ left: actionMenu.x, top: actionMenu.y }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="card-action-menu-title">{actionMenu.title}</div>
+            <div className="card-action-menu-list">
+              {actionMenu.kind === 'ACTION' ? (
+                actionMenu.choices.map((choice, idx) => (
+                  <button
+                    key={`${choice.actionId}-${choice.subjectId ?? ''}-${choice.providerId ?? ''}-${idx}`}
+                    type="button"
+                    role="menuitem"
+                    className="card-action-menu-item"
+                    onClick={() => {
+                      dispatch(
+                        sendGameMessage({
+                          type: 'CHOOSE_GAME_ACTION',
+                          gameId: game.id,
+                          playerId: viewerPlayerId,
+                          actionId: choice.actionId,
+                          ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
+                          ...(choice.providerId ? { providerId: choice.providerId } : {}),
+                        }),
+                      );
+                      setActionMenu(null);
+                      dispatch(selectEntity(null));
+                    }}
+                  >
+                    {formatPairedActionOptionLabel(choice, idx, actionMenu.choices, actionMenu.card)}
+                  </button>
+                ))
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="card-action-menu-item"
+                    onClick={() => {
+                      dispatch(
+                        sendGameMessage(
+                          buildProvideArgumentCommand(game.id, viewerPlayerId, actionMenu.prompt, {
+                            kind: 'ENTITIES',
+                            entityIds: [actionMenu.entityId],
+                          }),
+                        ),
+                      );
+                      setActionMenu(null);
+                      dispatch(selectEntity(null));
+                    }}
+                  >
+                    Target
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="card-action-menu-item"
+                    onClick={() => {
+                      setActionMenu(null);
+                      dispatch(selectEntity(null));
+                    }}
+                  >
+                    Forget
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {hoveredEntity && hoveredCard?.url && (

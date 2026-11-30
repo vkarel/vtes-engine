@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildProvideArgumentCommand,
+  canConfirmSingleEntityTarget,
   extractPromptCandidateIds,
   resolveEntityLabel,
   validateAllocationDraft,
@@ -145,5 +146,67 @@ describe('argumentPromptUtils', () => {
     );
     expect(clanCmd.value).toBe('TOREADOR');
     expect(clanCmd.argumentValue).toEqual({ kind: 'OPTIONS', values: ['TOREADOR'] });
+  });
+
+  it('checks whether a single-select entity choice prompt can confirm a target', () => {
+    const m1 = '22222222-2222-2222-2222-222222222222';
+    const m2 = '33333333-3333-3333-3333-333333333333';
+
+    const singlePrompt: ClientArgumentPrompt = {
+      gameActionId: 'ga-1',
+      gameActionDefinitionId: '101055',
+      actionName: 'Bleed',
+      argumentName: 'target',
+      remainingArgumentNames: ['target'],
+      spec: {
+        kind: 'ENTITY_CHOICE',
+        entityTypes: ['MINION'],
+        candidateIds: [m1],
+        minSelections: 1,
+        maxSelections: 1,
+      },
+    };
+    expect(canConfirmSingleEntityTarget(singlePrompt, m1)).toBe(true);
+    expect(canConfirmSingleEntityTarget(singlePrompt, m2)).toBe(false);
+
+    const multiPrompt: ClientArgumentPrompt = {
+      ...singlePrompt,
+      spec: {
+        kind: 'ENTITY_CHOICE',
+        entityTypes: ['MINION'],
+        candidateIds: [m1, m2],
+        minSelections: 1,
+        maxSelections: 2,
+      },
+    };
+    expect(canConfirmSingleEntityTarget(multiPrompt, m1)).toBe(false);
+
+    const allocPrompt: ClientArgumentPrompt = {
+      ...singlePrompt,
+      spec: {
+        kind: 'ALLOCATION',
+        targetEntityTypes: ['PLAYER'],
+        candidateIds: [m1],
+        minTotal: 1,
+        maxTotal: 1,
+        minTargets: 1,
+        minPerTarget: 1,
+        maxPerTarget: 1,
+      },
+    };
+    expect(canConfirmSingleEntityTarget(allocPrompt, m1)).toBe(false);
+
+    const numberPrompt: ClientArgumentPrompt = {
+      ...singlePrompt,
+      spec: {
+        kind: 'NUMBER_RANGE',
+        min: 1,
+        max: 3,
+        step: 1,
+      },
+    };
+    expect(canConfirmSingleEntityTarget(numberPrompt, m1)).toBe(false);
+    expect(canConfirmSingleEntityTarget(null, m1)).toBe(false);
+    expect(canConfirmSingleEntityTarget(undefined, m1)).toBe(false);
   });
 });

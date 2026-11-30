@@ -1365,3 +1365,56 @@ button:disabled {
   color: #f0c878;
   flex-shrink: 0;
 }
+
+.card-action-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+}
+
+.card-action-menu {
+  position: fixed;
+  min-width: 200px;
+  max-width: 280px;
+  background: #1a1324;
+  border: 1px solid #d4a84f;
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-action-menu-title {
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffd982;
+  border-bottom: 1px solid #352a45;
+}
+
+.card-action-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-action-menu-item {
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 5px;
+  border: 1px solid #453759;
+  background: #241b31;
+  color: #f0e8fa;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card-action-menu-item:hover {
+  border-color: #38bdf8;
+  background: #2d2340;
+  color: #bae6fd;
+}
