@@ -163,7 +163,15 @@ deploy-gce:
   script:
     - apk add --no-cache openssh-client
     - mkdir -p ~/.ssh && chmod 700 ~/.ssh
-    - printf '%s\n' "${GCE_SSH_KEY}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+    - |
+      if [ -n "${GCE_SSH_KEY_B64:-}" ]; then
+        printf '%s' "${GCE_SSH_KEY_B64}" | base64 -d > ~/.ssh/id_deploy
+      elif [ -f "${GCE_SSH_KEY:-}" ]; then
+        cp "${GCE_SSH_KEY}" ~/.ssh/id_deploy
+      else
+        printf '%s\n' "${GCE_SSH_KEY}" > ~/.ssh/id_deploy
+      fi
+      chmod 600 ~/.ssh/id_deploy
     - |
       if [ -n "${GCE_SSH_KNOWN_HOSTS:-}" ]; then
         printf '%s\n' "${GCE_SSH_KNOWN_HOSTS}" > ~/.ssh/known_hosts
