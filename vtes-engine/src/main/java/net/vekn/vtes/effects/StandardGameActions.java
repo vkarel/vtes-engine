@@ -230,6 +230,11 @@ public final class StandardGameActions {
             isActivePlayer(),
             isReadyAndUnlocked());
 
+    private static BiPredicate<Game, View> hasAnyVampireInTorpor() {
+        return (game, subject) -> game != null && game.views()
+                .anyMatch(v -> isVampire().test(game, v) && inRegion(Region.TORPOR).test(game, v));
+    }
+
     private StandardGameActions() {
     }
 
@@ -1091,7 +1096,7 @@ public final class StandardGameActions {
                 .action(rescueActionDefinition())
                 .argument(torporVampireArgument(Attributes.TARGET_MINION))
                 .assignable(isVampire())
-                .usable(READY_MINION_ACTION)
+                .usable(allOf(READY_MINION_ACTION, hasAnyVampireInTorpor()))
                 .build();
     }
 
@@ -1108,7 +1113,7 @@ public final class StandardGameActions {
                 .action(diablerieActionDefinition())
                 .argument(torporVampireArgument(Attributes.TARGET_MINION))
                 .assignable(isVampire())
-                .usable(READY_MINION_ACTION)
+                .usable(allOf(READY_MINION_ACTION, hasAnyVampireInTorpor()))
                 .build();
     }
 

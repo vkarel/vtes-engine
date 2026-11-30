@@ -954,12 +954,22 @@ class StandardGameActionsTest {
                                 .attribute(Attributes.INDEX, 0)
                                 .build();
 
+                Entity torporVampireEntity = Entity.builder()
+                                .type(EntityType.CARD)
+                                .attribute(Attributes.OWNER, playerEntity.id())
+                                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                                .attribute(Attributes.CARD_ID, "200022") // Agrippina
+                                .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                                .attribute(Attributes.INDEX, 1)
+                                .build();
+
                 Game game = new Game.Builder()
                                 .environment(environment)
                                 .id(gameId)
                                 .entity(gameEntity)
                                 .entity(playerEntity)
                                 .entity(vampireEntity)
+                                .entity(torporVampireEntity)
                                 .entity(imbuedEntity)
                                 .entity(equipmentEntity)
                                 .entity(allyEntity)
@@ -967,6 +977,7 @@ class StandardGameActionsTest {
 
                 GameView gameView = game.view();
                 CardView vampireView = game.getView(vampireEntity.id(), CardView.class);
+                CardView torporVampireView = game.getView(torporVampireEntity.id(), CardView.class);
                 CardView imbuedView = game.getView(imbuedEntity.id(), CardView.class);
                 CardView equipmentView = game.getView(equipmentEntity.id(), CardView.class);
                 CardView allyView = game.getView(allyEntity.id(), CardView.class);
@@ -1022,10 +1033,16 @@ class StandardGameActionsTest {
                 assertThat(bleedDef.isUsable(game, vampireView)).isFalse();
                 assertThat(huntDef.isUsable(game, vampireView)).isFalse();
 
-                // In MINION phase while ready and unlocked -> all usable
+                // In MINION phase while ready and unlocked -> bleed and hunt usable;
+                // rescue and diablerie require a vampire in torpor
                 gameView.setPhase(Phase.MINION);
                 assertThat(bleedDef.isUsable(game, vampireView)).isTrue();
                 assertThat(huntDef.isUsable(game, vampireView)).isTrue();
+                assertThat(rescueDef.isUsable(game, vampireView)).isFalse();
+                assertThat(diablerieDef.isUsable(game, vampireView)).isFalse();
+
+                // With a vampire in TORPOR -> rescue and diablerie become usable
+                torporVampireView.moveTo(Region.TORPOR);
                 assertThat(rescueDef.isUsable(game, vampireView)).isTrue();
                 assertThat(diablerieDef.isUsable(game, vampireView)).isTrue();
 

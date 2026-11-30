@@ -609,17 +609,15 @@ class ViewTest {
                                                 StandardGameActions.INFLUENCE_FROM,
                                                 StandardGameActions.INFLUENCE_OUT);
 
-                // Enter play (READY) and switch to MINION phase -> bleed, hunt, rescue,
-                // diablerie usable
+                // Enter play (READY) and switch to MINION phase -> bleed, hunt usable
+                // (rescue and diablerie require a vampire in torpor)
                 vampView.moveTo(Region.READY);
                 gv.setPhase(Phase.MINION);
                 assertThat(vampView.usableGameActions())
                                 .extracting(GameActionDefinition::id)
                                 .containsExactlyInAnyOrder(
                                                 StandardGameActions.BLEED,
-                                                StandardGameActions.HUNT,
-                                                StandardGameActions.RESCUE,
-                                                StandardGameActions.DIABLERIE);
+                                                StandardGameActions.HUNT);
 
                 // Locking prevents usability while assigned actions remain
                 vampView.set(Attributes.LOCKED, true);
