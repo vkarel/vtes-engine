@@ -1253,6 +1253,108 @@ public class ReferendumView extends View {
         return bonus;
     }
 
+    /**
+     * Returns {@code true} if {@code vampireId} has been forced to abstain in this referendum.
+     *
+     * @param vampireId the vampire entity UUID
+     * @return {@code true} if forced to abstain
+     */
+    public boolean isForcedToAbstain(UUID vampireId) {
+        if (vampireId == null) {
+            return false;
+        }
+        String raw = optionalString(Attributes.ABSTAINING_VAMPIRES).orElse("");
+        if (raw.isBlank()) {
+            return false;
+        }
+        String target = vampireId.toString();
+        for (String token : raw.split(",")) {
+            if (target.equals(token.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Marks {@code vampireId} as forced to abstain in this referendum.
+     *
+     * @param vampireId the vampire entity UUID, must not be null
+     */
+    public void forceAbstain(UUID vampireId) {
+        Objects.requireNonNull(vampireId, "vampireId is null");
+        if (isForcedToAbstain(vampireId)) {
+            return;
+        }
+        String existing = optionalString(Attributes.ABSTAINING_VAMPIRES).orElse("");
+        set(Attributes.ABSTAINING_VAMPIRES, existing.isBlank() ? vampireId.toString() : existing + "," + vampireId);
+    }
+
+    /**
+     * Returns {@code true} if {@code vampireId} has already used {@code abilityId} during this
+     * referendum's polling step.
+     *
+     * @param vampireId the vampire entity UUID
+     * @param abilityId the ability identifier
+     * @return {@code true} if already used
+     */
+    public boolean hasUsedPollingAbility(UUID vampireId, String abilityId) {
+        if (vampireId == null || abilityId == null || abilityId.isBlank()) {
+            return false;
+        }
+        String token = vampireId + ":" + abilityId.trim();
+        String raw = optionalString(Attributes.POLLING_ABILITY_USED_BY).orElse("");
+        if (raw.isBlank()) {
+            return false;
+        }
+        for (String entry : raw.split(",")) {
+            if (token.equals(entry.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Records that {@code vampireId} has used {@code abilityId} during this referendum's polling step.
+     *
+     * @param vampireId the vampire entity UUID, must not be null
+     * @param abilityId the ability identifier, must not be blank
+     */
+    public void markPollingAbilityUsed(UUID vampireId, String abilityId) {
+        Objects.requireNonNull(vampireId, "vampireId is null");
+        if (abilityId == null || abilityId.isBlank() || hasUsedPollingAbility(vampireId, abilityId)) {
+            return;
+        }
+        String token = vampireId + ":" + abilityId.trim();
+        String existing = optionalString(Attributes.POLLING_ABILITY_USED_BY).orElse("");
+        set(Attributes.POLLING_ABILITY_USED_BY, existing.isBlank() ? token : existing + "," + token);
+    }
+
+    /**
+     * Returns {@code true} if {@code vampireId} has already cast any votes or ballots in this
+     * referendum.
+     *
+     * @param vampireId the vampire entity UUID
+     * @return {@code true} if the vampire has already voted
+     */
+    public boolean hasVampireVoted(UUID vampireId) {
+        if (vampireId == null) {
+            return false;
+        }
+        for (VoteEntry entry : parseCastVotes()) {
+            if (vampireId.equals(entry.sourceId())) {
+                return true;
+            }
+        }
+        for (BallotEntry entry : parseCastBallots()) {
+            if (vampireId.equals(entry.minionId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private List<VoteEntry> parseCastVotes() {
         String raw = optionalString(Attributes.CAST_VOTES).orElse(null);
         if (raw == null || raw.isBlank()) {

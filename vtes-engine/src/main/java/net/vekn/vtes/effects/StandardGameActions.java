@@ -809,6 +809,9 @@ public final class StandardGameActions {
                     if (controllerId == null || !Optional.of(controllerId).equals(referendum.impulsePlayerId())) {
                         return false;
                     }
+                    if (!(subject instanceof PlayerView) && referendum.isForcedToAbstain(subject.id())) {
+                        return false;
+                    }
                     return maxAvailableVotesForSubject(game, referendum, subject) > 0;
                 })
                 .argument(voteSideArgument())
@@ -875,6 +878,9 @@ public final class StandardGameActions {
                     }
                     UUID controllerId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
                     if (controllerId == null || !Optional.of(controllerId).equals(referendum.impulsePlayerId())) {
+                        return false;
+                    }
+                    if (referendum.isForcedToAbstain(subject.id())) {
                         return false;
                     }
                     return referendum.availableBallotsForMinion(subject) > 0;

@@ -1,8 +1,41 @@
 package net.vekn.vtes.cards;
 
 import java.util.Map;
+import java.util.UUID;
+
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.DamagePreventionSpec;
+import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.PressGrant;
+import net.vekn.vtes.effects.ReferendumDefinition;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.CombatEffectDuration;
+import net.vekn.vtes.enums.CombatGrantUsage;
+import net.vekn.vtes.enums.DamageSourceKind;
+import net.vekn.vtes.enums.DamageType;
+import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.utils.Conversions;
+import net.vekn.vtes.views.ActionView;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
+
+import static net.vekn.vtes.cards.CardRequirements.allOf;
+import static net.vekn.vtes.cards.CardRequirements.inPhase;
+import static net.vekn.vtes.cards.CardRequirements.inWindow;
+import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
+import static net.vekn.vtes.cards.CardRequirements.isLocked;
+import static net.vekn.vtes.cards.CardRequirements.isReady;
+import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
+import static net.vekn.vtes.cards.CardRequirements.isVampire;
 
 /**
  * Registry helper for standard Vampire crypt cards of Group 5.
@@ -59,7 +92,12 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(7)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("dom AUS CHI THA"));
+                .disciplines("dom AUS CHI THA")
+                .combatEffect(CombatEffectDefinition.builder("200025:combat")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .pressGrant(PressGrant.builder("200025:press")
+                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                .build())));
 
         add(cards, CardBuilder.create("200027")
                 .name("Aimery Methuin (G5)")
@@ -230,7 +268,56 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(7)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("pre AUS DEM OBF"));
+                .disciplines("pre AUS DEM OBF")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .id("200123:steal_blood")
+                        .name("Apolonia Czarnecki: Steal Blood")
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion().orElse(null);
+                                    View target = action.optionalId(Attributes.TARGET_MINION)
+                                            .map(game::getView)
+                                            .orElse(null);
+                                    if (actor != null && target != null
+                                            && target.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                                        StandardGameActions.payBlood(target, 1);
+                                        StandardGameActions.gainBloodCapped(actor, 1);
+                                    }
+                                }))
+                        .argumentValidator(Attributes.TARGET_MINION, (av, value) -> {
+                            UUID targetId = Conversions.toId(value);
+                            if (targetId == null || av.subject().isEmpty()) {
+                                return false;
+                            }
+                            View actor = av.subject().get();
+                            View target = av.game().getView(targetId);
+                            if (target == null || !isVampire().test(av.game(), target)) {
+                                return false;
+                            }
+                            Region region = target.optionalEnum(Attributes.REGION, Region.class, null);
+                            if (region != Region.READY && region != Region.TORPOR) {
+                                return false;
+                            }
+                            int actorCap = actor.integerValue(Attributes.CAPACITY, 0).value();
+                            int targetCap = target.integerValue(Attributes.CAPACITY, 0).value();
+                            return targetCap < actorCap && target.optionalInteger(Attributes.BLOOD, 0) >= 1;
+                        })
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                (game, subject) -> {
+                                    int actorCap = subject.integerValue(Attributes.CAPACITY, 0).value();
+                                    return game.views()
+                                            .filter(v -> {
+                                                Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
+                                                return r == Region.READY || r == Region.TORPOR;
+                                            })
+                                            .filter(v -> isVampire().test(game, v))
+                                            .anyMatch(v -> v.integerValue(Attributes.CAPACITY, 0).value() < actorCap
+                                                    && v.optionalInteger(Attributes.BLOOD, 0) >= 1);
+                                }))));
 
         add(cards, CardBuilder.create("200124")
                 .name("Appius Claudius Corvus (G5)")
@@ -364,7 +451,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ani obf pro DEM")
-                .stealth(-1));
+                .stealth(-1)
+                .cannotPerformPoliticalActions());
 
         add(cards, CardBuilder.create("200190")
                 .name("Benjamin Rose (G5)")
@@ -375,7 +463,18 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Washington")
-                .disciplines("ani pot AUS OBF"));
+                .disciplines("ani pot AUS OBF")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .id("200190:political")
+                        .name("Benjamin Rose: +1 Hand Size Referendum")
+                        .action(ActionDefinition.builder()
+                                .actionKind(net.vekn.vtes.enums.ActionKind.POLITICAL)
+                                .baseStealth(1))
+                        .political(ReferendumDefinition.builder("200190:ref")
+                                .resolvePassed((game, ref) -> ref.callingPlayer()
+                                        .ifPresent(p -> p.set(Attributes.HAND_SIZE, p.handSize() + 1))))
+                        .assignable(isVampire())
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
         add(cards, CardBuilder.create("200193")
                 .name("Beth Malcolm (G5)")
@@ -728,7 +827,25 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("for pre DOM"));
+                .disciplines("for pre DOM")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .id("200421:unlock")
+                        .name("Emily Carson: Burn Edge to Unlock")
+                        .type(GameActionType.USE)
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                isReady(),
+                                isLocked(),
+                                inPhase(Phase.DISCARD),
+                                inWindow(GameWindow.DISCARD_PHASE),
+                                (game, subject) -> subject.optionalId(Attributes.CONTROLLER)
+                                        .filter(ctrlId -> ctrlId.equals(game.view().activePlayerId()))
+                                        .filter(ctrlId -> game.view().edgeHolderId().map(ctrlId::equals).orElse(false))
+                                        .isPresent()))
+                        .evaluate((game, av) -> {
+                            game.view().clearEdge();
+                            av.subject().ifPresent(s -> s.set(Attributes.LOCKED, false));
+                        })));
 
         add(cards, CardBuilder.create("200430")
                 .name("Eric Milliner (G5)")
@@ -1225,7 +1342,15 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Chicago")
-                .disciplines("aus pro DOM FOR PRE"));
+                .disciplines("aus pro DOM FOR PRE")
+                .combatEffect(CombatEffectDefinition.builder("200848:combat")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .preventionSpec(DamagePreventionSpec.builder("200848:prevent")
+                                .amount(1)
+                                .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                .allowedSources(DamageSourceKind.MINION)
+                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                .build())));
 
         add(cards, CardBuilder.create("200854")
                 .name("Lord Ephraim Wainwright (G5)")
@@ -1561,7 +1686,48 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(7)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("cel AUS DEM OBF"));
+                .disciplines("cel AUS DEM OBF")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .id("201085:burn_location")
+                        .name("Osric Vladislav: Burn Location (+1 Stealth)")
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Osric Vladislav"))
+                        .argumentValidator(Attributes.TARGET_CARD, (av, value) -> {
+                            UUID targetId = Conversions.toId(value);
+                            if (targetId == null) {
+                                return false;
+                            }
+                            View target = av.game().getView(targetId);
+                            return target instanceof CardView cv
+                                    && cv.region() == Region.IN_PLAY
+                                    && av.controllerId().equals(cv.controllerId())
+                                    && cv.optionalCard()
+                                            .map(c -> Boolean.parseBoolean(c.get(Card.LOCATION)))
+                                            .orElse(false);
+                        })
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                isReady(),
+                                (game, subject) -> game.view().currentAction()
+                                        .map(ActionView::actingMinionId)
+                                        .map(subject.id()::equals)
+                                        .orElse(false),
+                                (game, subject) -> subject.optionalId(Attributes.CONTROLLER)
+                                        .map(ctrlId -> game.views().anyMatch(v ->
+                                                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.IN_PLAY
+                                                && ctrlId.equals(v.controllerId())
+                                                && v.optionalCard()
+                                                        .map(c -> Boolean.parseBoolean(c.get(Card.LOCATION)))
+                                                        .orElse(false)))
+                                        .orElse(false)))
+                        .evaluate((game, av) -> {
+                            UUID targetId = av.mandatoryId(Attributes.TARGET_CARD);
+                            CardView loc = game.getView(targetId, CardView.class);
+                            loc.moveTo(Region.ASH_HEAP);
+                            if (av.controller() instanceof PlayerView pv) {
+                                pv.reconcile();
+                            }
+                        })));
 
         add(cards, CardBuilder.create("201092")
                 .name("Paolo Sardenzo (G5)")

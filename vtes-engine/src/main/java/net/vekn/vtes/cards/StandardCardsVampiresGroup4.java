@@ -1,8 +1,34 @@
 package net.vekn.vtes.cards;
 
 import java.util.Map;
+import java.util.UUID;
+
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.ReferendumState;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
+import net.vekn.vtes.triggers.TriggerType;
+import net.vekn.vtes.utils.Conversions;
+import net.vekn.vtes.views.ActionView;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
+
+import static net.vekn.vtes.cards.CardRequirements.allOf;
+import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
+import static net.vekn.vtes.cards.CardRequirements.hasActivePoliticalReferendum;
+import static net.vekn.vtes.cards.CardRequirements.inPhase;
+import static net.vekn.vtes.cards.CardRequirements.inReferendumState;
+import static net.vekn.vtes.cards.CardRequirements.isReady;
+import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
+import static net.vekn.vtes.cards.CardRequirements.isVampire;
 
 /**
  * Registry helper for standard Vampire crypt cards of Group 4.
@@ -1378,7 +1404,44 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("obf ANI DOM POT"));
+                .disciplines("obf ANI DOM POT")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .id("200549:enter_combat")
+                        .name("Gustaphe Brunnelle: Enter Combat")
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                        .argumentValidator(Attributes.TARGET_MINION, (av, value) -> {
+                            UUID targetId = Conversions.toId(value);
+                            if (targetId == null) {
+                                return false;
+                            }
+                            View target = av.game().getView(targetId);
+                            if (target == null || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || !CardRequirements.isMinion().test(av.game(), target)) {
+                                return false;
+                            }
+                            if (!(av.controller() instanceof PlayerView ctrl)) {
+                                return false;
+                            }
+                            UUID targetCtrl = target.controllerId();
+                            return targetCtrl.equals(ctrl.predatorId()) || targetCtrl.equals(ctrl.preyId());
+                        })
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                (game, subject) -> {
+                                    if (!(subject.controller() instanceof PlayerView ctrl)) {
+                                        return false;
+                                    }
+                                    return game.views()
+                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                    && CardRequirements.isMinion().test(game, v))
+                                            .anyMatch(v -> v.controllerId().equals(ctrl.predatorId())
+                                                    || v.controllerId().equals(ctrl.preyId()));
+                                }))));
 
         add(cards, CardBuilder.create("200550")
                 .name("Gustav Breidenstein (G4)")
@@ -1796,7 +1859,17 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(5)
                 .group(4)
                 .sect(Sect.CAMARILLA)
-                .disciplines("ani obf pot"));
+                .disciplines("ani obf pot")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .id("200696:bleed")
+                        .name("Jeremy \"Wix\" Wyzchovsky: Bleed (+1)")
+                        .action(ActionDefinition.builder()
+                                .actionKind(ActionKind.BLEED)
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction(StandardGameActions::resolveBleedAction))
+                        .assignable(isVampire())
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
         add(cards, CardBuilder.create("200702")
                 .name("Jezebelle (G4)")
@@ -1985,7 +2058,60 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(7)
                 .group(4)
                 .sect(Sect.CAMARILLA)
-                .disciplines("AUS CEL PRE"));
+                .disciplines("AUS CEL PRE")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .id("200763:force_abstain")
+                        .name("Kateline Nadasdy: Force Abstain")
+                        .type(GameActionType.USE)
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(1),
+                                hasActivePoliticalReferendum(),
+                                inReferendumState(ReferendumState.POLLING),
+                                (game, subject) -> game.view().currentReferendum()
+                                        .map(ref -> !ref.hasUsedPollingAbility(subject.id(), "200763:force_abstain")
+                                                && game.views()
+                                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                                && isVampire().test(game, v))
+                                                        .filter(v -> game.view().currentAction()
+                                                                .map(ActionView::actingMinionId)
+                                                                .map(actingId -> !actingId.equals(v.id()))
+                                                                .orElse(true))
+                                                        .anyMatch(v -> !ref.isForcedToAbstain(v.id())
+                                                                && !ref.hasVampireVoted(v.id())))
+                                        .orElse(false)))
+                        .argumentValidator(Attributes.TARGET_MINION, (av, value) -> {
+                            UUID targetId = Conversions.toId(value);
+                            if (targetId == null) {
+                                return false;
+                            }
+                            View target = av.game().getView(targetId);
+                            if (target == null || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || !isVampire().test(av.game(), target)) {
+                                return false;
+                            }
+                            boolean isActingMinion = av.game().view().currentAction()
+                                    .map(ActionView::actingMinionId)
+                                    .map(targetId::equals)
+                                    .orElse(false);
+                            if (isActingMinion) {
+                                return false;
+                            }
+                            return av.game().view().currentReferendum()
+                                    .map(ref -> !ref.isForcedToAbstain(targetId)
+                                            && !ref.hasVampireVoted(targetId))
+                                    .orElse(false);
+                        })
+                        .evaluate((game, av) -> {
+                            StandardGameActions.paySubjectBlood(av, 1);
+                            UUID targetId = av.mandatoryId(Attributes.TARGET_MINION);
+                            UUID katelineId = av.subjectId().orElseThrow();
+                            game.view().currentReferendum().ifPresent(ref -> {
+                                ref.forceAbstain(targetId);
+                                ref.markPollingAbilityUsed(katelineId, "200763:force_abstain");
+                            });
+                        })));
 
         add(cards, CardBuilder.create("200767")
                 .name("Keith Moody (G4)")
@@ -3658,7 +3784,17 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("aus cel pre"));
+                .disciplines("aus cel pre")
+                .trigger(TriggerDefinitionBuilder.create("201366:torpor_burn")
+                        .name("Thomas De Lutrius: Torpor Pool Burn")
+                        .type(TriggerType.MINION_ENTER_TORPOR)
+                        .subjectScope(net.vekn.vtes.triggers.TriggerSubjectScope.SELF)
+                        .matchSubject(true)
+                        .effect((game, trigger, source) -> trigger.subject(game)
+                                .map(View::controller)
+                                .filter(PlayerView.class::isInstance)
+                                .map(PlayerView.class::cast)
+                                .ifPresent(ctrl -> StandardGameActions.payPool(game, ctrl, 1)))));
 
         add(cards, CardBuilder.create("201369")
                 .name("Thomasso Ghiberti (G4)")

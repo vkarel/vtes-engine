@@ -1270,6 +1270,16 @@ public final class CardBuilder {
     }
 
     /**
+     * Marks this vampire card as unable to perform political actions (e.g. Bela).
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotPerformPoliticalActions() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.CANNOT_PERFORM_POLITICAL_ACTIONS, "true");
+        return this;
+    }
+
+    /**
      * Sets whether the vampire has the Black Hand trait.
      *
      * @param blackHand whether card has the Black Hand trait

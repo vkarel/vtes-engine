@@ -12,6 +12,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
@@ -1032,6 +1033,13 @@ public class GameActionDefinitionBuilder {
 
             @Override
             public boolean isUsable(Game game, View subject) {
+                if (actionType == GameActionType.ACTION
+                        && resolvedActionDef != null
+                        && resolvedActionDef.actionKind() == ActionKind.POLITICAL
+                        && subject != null
+                        && Boolean.parseBoolean(subject.get(Attributes.CANNOT_PERFORM_POLITICAL_ACTIONS))) {
+                    return false;
+                }
                 if (actionUsability != null) {
                     return actionUsability.test(game, subject);
                 }

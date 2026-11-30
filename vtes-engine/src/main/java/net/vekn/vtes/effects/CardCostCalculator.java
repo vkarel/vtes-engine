@@ -1,0 +1,587 @@
+package net.vekn.vtes.effects;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.effects.CostModifier.AlternateCostSource;
+import net.vekn.vtes.effects.CostModifier.CostContext;
+import net.vekn.vtes.effects.CostModifier.CostDelta;
+import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionState;
+import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.views.ActionEffectView;
+import net.vekn.vtes.views.ActionView;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.GameActionView;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
+
+/**
+ * Centralized cost calculation, automatic cost modifier aggregation, alternate
+ * cost-source affordability checks, and {@code PAY_COST} {@link GameActionView}
+ * lifecycle management.
+ */
+public final class CardCostCalculator {
+
+    /** GameActionDefinition ID for the internal {@code PAY_COST} window holder. */
+    public static final String PAY_COST_ACTION_ID = "payCost";
+
+    /** GameActionDefinition ID for paying remaining cost from default sources. */
+    public static final String PAY_REMAINING_COST_ACTION_ID = "payRemainingCost";
+
+    /**
+     * Effective blood and pool cost after applying all active {@link CostModifier}s.
+     *
+     * @param bloodCost effective blood cost (non-negative)
+     * @param poolCost  effective pool cost (non-negative)
+     */
+    public record EffectiveCost(int bloodCost, int poolCost) {
+        /**
+         * Returns {@code true} if both effective blood and pool costs are zero.
+         *
+         * @return {@code true} when nothing needs to be paid
+         */
+        public boolean isZero() {
+            return bloodCost <= 0 && poolCost <= 0;
+        }
+    }
+
+    /**
+     * Outcome of initiating cost payment for a played card or successful action.
+     */
+    public enum PaymentStatus {
+        /** Cost was zero or automatically paid in full without prompting. */
+        PAID_IMMEDIATELY,
+        /** An interactive {@code PAY_COST} window is open awaiting player choice. */
+        AWAITING_PAYMENT,
+        /** Cost could not be paid and no alternate payment actions were usable. */
+        FIZZLED
+    }
+
+    private CardCostCalculator() {
+    }
+
+    /**
+     * Parses a printed integer cost attribute (such as {@link Card#BLOOD_COST} or
+     * {@link Card#POOL_COST}) from a {@link Card}. Non-numeric values (such as {@code "X"})
+     * or missing values return {@code 0}.
+     *
+     * @param card      the card definition, may be null
+     * @param attribute the card attribute key
+     * @return non-negative printed integer cost
+     */
+    public static int parsePrintedCost(Card card, String attribute) {
+        if (card == null || attribute == null) {
+            return 0;
+        }
+        String raw = card.get(attribute);
+        if (raw == null || raw.isBlank()) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(raw.trim()));
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
+    }
+
+    /**
+     * Computes the effective blood and pool cost for the given {@link CostContext},
+     * summing base printed costs, variable costs, and all active {@link CostModifier}s,
+     * floored at {@code 0}.
+     *
+     * @param context the cost evaluation context, must not be null
+     * @return non-negative effective blood and pool cost
+     */
+    public static EffectiveCost effectiveCost(CostContext context) {
+        Objects.requireNonNull(context, "CostContext is null");
+        int blood = context.baseBloodCost() + context.variableBloodCost();
+        int pool = context.basePoolCost() + context.variablePoolCost();
+
+        Game game = context.game();
+        if (game != null) {
+            for (View view : game.views().toList()) {
+                if (!isInPlayRegion(view)) {
+                    continue;
+                }
+                Optional<Card> cardOpt = view.optionalCard();
+                if (cardOpt.isEmpty()) {
+                    continue;
+                }
+                for (CostModifier modifier : cardOpt.get().costModifiers()) {
+                    CostDelta delta = modifier.delta(context);
+                    if (delta != null) {
+                        blood += delta.bloodDelta();
+                        pool += delta.poolDelta();
+                    }
+                }
+            }
+            Optional<ActionView> currentAction = game.view().currentAction();
+            if (currentAction.isPresent()) {
+                for (ActionEffectView effectView : currentAction.get().attachedEffects()) {
+                    for (CostModifier modifier : effectView.definition().costModifiers()) {
+                        CostDelta delta = modifier.delta(context);
+                        if (delta != null) {
+                            blood += delta.bloodDelta();
+                            pool += delta.poolDelta();
+                        }
+                    }
+                }
+            }
+        }
+        return new EffectiveCost(Math.max(0, blood), Math.max(0, pool));
+    }
+
+    /**
+     * Checks whether the paying minion/player can cover the effective cost of
+     * {@code context} using default sources (minion blood / player pool) plus any
+     * active {@link AlternateCostSource}s in play.
+     *
+     * @param context the cost evaluation context, must not be null
+     * @return {@code true} if the effective cost can be paid
+     */
+    public static boolean canPayEffectiveCost(CostContext context) {
+        Objects.requireNonNull(context, "CostContext is null");
+        EffectiveCost effective = effectiveCost(context);
+        if (effective.isZero()) {
+            return true;
+        }
+        int availableBlood = context.payingMinion() != null
+                ? context.payingMinion().optionalInteger(Attributes.BLOOD, 0)
+                : 0;
+        int availablePool = context.payingPlayer() != null
+                ? context.payingPlayer().pool()
+                : 0;
+
+        Game game = context.game();
+        if (game != null) {
+            for (View view : game.views().toList()) {
+                if (!isInPlayRegion(view)) {
+                    continue;
+                }
+                Optional<Card> cardOpt = view.optionalCard();
+                if (cardOpt.isEmpty()) {
+                    continue;
+                }
+                for (AlternateCostSource source : cardOpt.get().alternateCostSources()) {
+                    availableBlood += Math.max(0, source.availableBloodContribution(context, effective.poolCost()));
+                    availablePool += Math.max(0, source.availablePoolContribution(context, effective.bloodCost()));
+                }
+            }
+        }
+        return availableBlood >= effective.bloodCost() && availablePool >= effective.poolCost();
+    }
+
+    /**
+     * Checks whether any alternate-payment {@link GameActionDefinition} (excluding
+     * {@link #PAY_COST_ACTION_ID} and {@link #PAY_REMAINING_COST_ACTION_ID}) is
+     * currently assignable and usable for {@code payingPlayerId} while
+     * {@link GameWindow#PAY_COST} is open.
+     *
+     * @param game           the current game instance
+     * @param payingPlayerId the paying player's UUID
+     * @return {@code true} if at least one alternate-payment sub-action is usable
+     */
+    public static boolean hasUsableAlternatePaymentActions(Game game, UUID payingPlayerId) {
+        if (game == null || payingPlayerId == null) {
+            return false;
+        }
+        PlayerView player = game.views()
+                .filter(v -> payingPlayerId.equals(v.id()))
+                .filter(PlayerView.class::isInstance)
+                .map(PlayerView.class::cast)
+                .findFirst()
+                .orElse(null);
+        if (player == null) {
+            return false;
+        }
+
+        List<View> candidateViews = game.views()
+                .filter(v -> v.type() != EntityType.GAME_ACTION)
+                .filter(v -> payingPlayerId.equals(v.controllerId()))
+                .toList();
+
+        for (View view : candidateViews) {
+            for (GameActionDefinition def : view.gameActions()) {
+                if (def == null || isInternalPayCostAction(def.id())) {
+                    continue;
+                }
+                if (def.type() == GameActionType.USE
+                        && def.isAssignable(game, view)
+                        && def.isUsable(game, view, view)) {
+                    return true;
+                }
+            }
+            List<String> providedIds = view.optionalCard()
+                    .map(Card::providedGameActionIds)
+                    .orElse(List.of());
+            for (String providedId : providedIds) {
+                if (isInternalPayCostAction(providedId)) {
+                    continue;
+                }
+                GameActionDefinition def = resolveDefinition(game, providedId);
+                if (def == null || def.type() != GameActionType.USE) {
+                    continue;
+                }
+                if (def.isAssignable(game, player) && def.isUsable(game, view, player)) {
+                    return true;
+                }
+                for (View subject : candidateViews) {
+                    if (def.isAssignable(game, subject) && def.isUsable(game, view, subject)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Initiates or automatically resolves cost payment for a played
+     * {@link GameActionView} (Master, Modifier, Reaction, or Combat card).
+     *
+     * @param game             the current game instance
+     * @param targetActionView the played game action awaiting cost payment
+     * @return payment outcome status
+     */
+    public static PaymentStatus openOrAutoPayForGameAction(Game game, GameActionView targetActionView) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(targetActionView, "Target GameActionView is null");
+        View sourceCardView = targetActionView.provider()
+                .filter(v -> v.type() == EntityType.CARD)
+                .or(() -> targetActionView.subject().filter(v -> v.type() == EntityType.CARD))
+                .orElse(null);
+        Card card = sourceCardView != null ? sourceCardView.optionalCard().orElse(null) : null;
+        if (card == null) {
+            card = targetActionView.definition().cardId()
+                    .flatMap(id -> Optional.ofNullable(game.cards().byId(id)))
+                    .orElse(null);
+        }
+        View payingMinion = targetActionView.subject()
+                .filter(v -> v.type() == EntityType.MINION || v.optionalCard().map(Card::isCrypt).orElse(false)
+                        || "Ally".equals(v.get(Card.TYPE)))
+                .orElse(null);
+        PlayerView payingPlayer = targetActionView.controller() instanceof PlayerView pv ? pv : null;
+        String effectLevel = targetActionView.optionalString(Attributes.EFFECT_LEVEL).orElse(null);
+
+        CostContext context = new CostContext(
+                game,
+                card,
+                sourceCardView,
+                targetActionView.definition().type(),
+                payingMinion,
+                payingPlayer,
+                effectLevel,
+                parsePrintedCost(card, Card.BLOOD_COST),
+                parsePrintedCost(card, Card.POOL_COST),
+                targetActionView.definition().variableBloodCost(game, targetActionView),
+                targetActionView.definition().variablePoolCost(game, targetActionView));
+
+        return openOrAutoPay(game, context, targetActionView, null);
+    }
+
+    /**
+     * Initiates or automatically resolves cost payment for a successful
+     * {@link ActionView} (Action, Political Action, Equipment, Ally, or Retainer).
+     *
+     * @param game         the current game instance
+     * @param targetAction the successful minion action awaiting cost payment
+     * @return payment outcome status
+     */
+    public static PaymentStatus openOrAutoPayForAction(Game game, ActionView targetAction) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(targetAction, "Target ActionView is null");
+        View sourceCardView = targetAction.sourceCard().orElse(null);
+        Card card = sourceCardView != null ? sourceCardView.optionalCard().orElse(null) : null;
+        View payingMinion = targetAction.actingMinion().orElse(null);
+        PlayerView payingPlayer = targetAction.actingPlayer().orElse(null);
+        String effectLevel = targetAction.optionalString(Attributes.EFFECT_LEVEL).orElse(null);
+
+        CostContext context = new CostContext(
+                game,
+                card,
+                sourceCardView,
+                GameActionType.ACTION,
+                payingMinion,
+                payingPlayer,
+                effectLevel,
+                parsePrintedCost(card, Card.BLOOD_COST),
+                parsePrintedCost(card, Card.POOL_COST),
+                targetAction.definition().variableBloodCost(game, targetAction),
+                targetAction.definition().variablePoolCost(game, targetAction));
+
+        return openOrAutoPay(game, context, null, targetAction);
+    }
+
+    private static PaymentStatus openOrAutoPay(
+            Game game,
+            CostContext context,
+            GameActionView targetGameAction,
+            ActionView targetAction) {
+        View targetView = targetGameAction != null ? targetGameAction : targetAction;
+        EffectiveCost effective = effectiveCost(context);
+        if (effective.isZero()) {
+            targetView.set(Attributes.COST_PAID, true);
+            return PaymentStatus.PAID_IMMEDIATELY;
+        }
+
+        UUID payingPlayerId = context.payingPlayer() != null ? context.payingPlayer().id() : null;
+        if (payingPlayerId == null) {
+            targetView.set(Attributes.COST_FIZZLED, true);
+            return PaymentStatus.FIZZLED;
+        }
+
+        UUID payCostId = UUID.randomUUID();
+        GameWindow prevWindow = game.view().currentWindow();
+        Entity.Builder builder = Entity.builder()
+                .id(payCostId)
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, payingPlayerId)
+                .attribute(Attributes.CONTROLLER, payingPlayerId)
+                .attribute(Attributes.GAME_ACTION_ID, PAY_COST_ACTION_ID)
+                .attribute(Attributes.ACTION_STATE, GameActionState.GATHERING_ARGUMENTS)
+                .attribute(Attributes.BLOOD_COST_REMAINING, Integer.toString(effective.bloodCost()))
+                .attribute(Attributes.POOL_COST_REMAINING, Integer.toString(effective.poolCost()))
+                .attribute(Attributes.COST_PAYING_PLAYER, payingPlayerId)
+                .attribute(Attributes.PREVIOUS_GAME_WINDOW, prevWindow);
+
+        if (context.sourceCardView() != null) {
+            builder.attribute(Attributes.COST_SOURCE_CARD, context.sourceCardView().id());
+        }
+        if (context.payingMinion() != null) {
+            builder.attribute(Attributes.COST_PAYING_MINION, context.payingMinion().id());
+        }
+        if (targetGameAction != null) {
+            builder.attribute(Attributes.COST_TARGET_GAME_ACTION, targetGameAction.id());
+        }
+        if (targetAction != null) {
+            builder.attribute(Attributes.COST_TARGET_ACTION, targetAction.id());
+        }
+        game.view().optionalId(Attributes.GAME_ACTION)
+                .ifPresent(parentId -> builder.attribute(Attributes.PARENT, parentId));
+
+        game.registerEntity(builder.build());
+        GameActionView payCostView = game.getView(payCostId, GameActionView.class);
+        payCostView.reconcile();
+        game.view().set(Attributes.GAME_ACTION, payCostId);
+        game.view().setWindow(GameWindow.PAY_COST);
+        game.view().setPriorityPlayer(payingPlayerId);
+
+        if (!hasUsableAlternatePaymentActions(game, payingPlayerId)) {
+            if (canPayRemainingFromDefault(game, payCostView)) {
+                deductRemainingFromDefault(game, payCostView);
+                targetView.set(Attributes.COST_PAID, true);
+                restoreWindowAndRemovePayCost(game, payCostView, prevWindow);
+                return PaymentStatus.PAID_IMMEDIATELY;
+            }
+            targetView.set(Attributes.COST_FIZZLED, true);
+            restoreWindowAndRemovePayCost(game, payCostView, prevWindow);
+            return PaymentStatus.FIZZLED;
+        }
+
+        return PaymentStatus.AWAITING_PAYMENT;
+    }
+
+    /**
+     * Reduces the remaining blood and/or pool cost on the active {@code PAY_COST}
+     * {@link GameActionView} (either the current game action or its parent).
+     *
+     * @param game      the current game instance
+     * @param bloodPaid amount of blood cost covered
+     * @param poolPaid  amount of pool cost covered
+     */
+    public static void reduceRemainingCost(Game game, int bloodPaid, int poolPaid) {
+        findActivePayCostView(game).ifPresent(payCostView -> {
+            int remBlood = Math.max(0, payCostView.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0) - bloodPaid);
+            int remPool = Math.max(0, payCostView.optionalInteger(Attributes.POOL_COST_REMAINING, 0) - poolPaid);
+            payCostView.set(Attributes.BLOOD_COST_REMAINING, remBlood);
+            payCostView.set(Attributes.POOL_COST_REMAINING, remPool);
+        });
+    }
+
+    /**
+     * Checks whether the paying minion and paying player on {@code payCostView} have
+     * enough blood and pool to cover the remaining unpaid cost from default sources.
+     *
+     * @param game        the current game instance
+     * @param payCostView the active {@code PAY_COST} game action view
+     * @return {@code true} if default sources can pay the remaining cost
+     */
+    public static boolean canPayRemainingFromDefault(Game game, GameActionView payCostView) {
+        if (game == null || payCostView == null) {
+            return false;
+        }
+        int remBlood = payCostView.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0);
+        int remPool = payCostView.optionalInteger(Attributes.POOL_COST_REMAINING, 0);
+        if (remBlood > 0) {
+            View minion = payCostView.optionalId(Attributes.COST_PAYING_MINION)
+                    .map(game::getView)
+                    .orElse(null);
+            if (minion == null || minion.optionalInteger(Attributes.BLOOD, 0) < remBlood) {
+                return false;
+            }
+        }
+        if (remPool > 0) {
+            PlayerView player = payCostView.optionalId(Attributes.COST_PAYING_PLAYER)
+                    .map(id -> game.getView(id, PlayerView.class))
+                    .orElse(null);
+            if (player == null || player.pool() < remPool) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Deducts the remaining blood and pool cost from default sources without yet
+     * popping the {@code PAY_COST} view (used by {@code PAY_REMAINING_COST} so
+     * {@code handleGameActionFinalize} can pop the sub-action first and then
+     * auto-complete {@code PAY_COST}).
+     *
+     * @param game        the current game instance
+     * @param payCostView the active {@code PAY_COST} game action view
+     */
+    public static void payRemainingOnly(Game game, GameActionView payCostView) {
+        if (!canPayRemainingFromDefault(game, payCostView)) {
+            return;
+        }
+        deductRemainingFromDefault(game, payCostView);
+    }
+
+    /**
+     * Deducts the remaining blood and pool cost from default sources and completes
+     * the interactive {@code PAY_COST} window.
+     *
+     * @param game        the current game instance
+     * @param payCostView the active {@code PAY_COST} game action view
+     */
+    public static void payRemainingAndComplete(Game game, GameActionView payCostView) {
+        if (!canPayRemainingFromDefault(game, payCostView)) {
+            completePayCost(game, payCostView, true);
+            return;
+        }
+        deductRemainingFromDefault(game, payCostView);
+        completePayCost(game, payCostView, false);
+    }
+
+    /**
+     * Checks after a child alternate-payment {@code USE} action finishes whether
+     * the parent {@code PAY_COST} action is now fully paid or has no remaining usable
+     * alternate-payment actions.
+     *
+     * @param game        the current game instance
+     * @param payCostView the parent {@code PAY_COST} game action view
+     */
+    public static void checkAutoCompleteAfterSubAction(Game game, GameActionView payCostView) {
+        if (game == null || payCostView == null) {
+            return;
+        }
+        int remBlood = payCostView.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0);
+        int remPool = payCostView.optionalInteger(Attributes.POOL_COST_REMAINING, 0);
+        if (remBlood <= 0 && remPool <= 0) {
+            completePayCost(game, payCostView, false);
+            return;
+        }
+        UUID payingPlayerId = payCostView.optionalId(Attributes.COST_PAYING_PLAYER).orElse(null);
+        if (!hasUsableAlternatePaymentActions(game, payingPlayerId)) {
+            payRemainingAndComplete(game, payCostView);
+        }
+    }
+
+    /**
+     * Finds the currently active {@code PAY_COST} {@link GameActionView}, checking both
+     * the top of the stack and its immediate parent.
+     *
+     * @param game the current game instance
+     * @return optional active {@code PAY_COST} view
+     */
+    public static Optional<GameActionView> findActivePayCostView(Game game) {
+        if (game == null) {
+            return Optional.empty();
+        }
+        Optional<GameActionView> current = game.view().currentGameAction();
+        if (current.isEmpty()) {
+            return Optional.empty();
+        }
+        GameActionView view = current.get();
+        if (PAY_COST_ACTION_ID.equals(view.get(Attributes.GAME_ACTION_ID))) {
+            return Optional.of(view);
+        }
+        GameActionView parent = view.parent();
+        if (parent != null && PAY_COST_ACTION_ID.equals(parent.get(Attributes.GAME_ACTION_ID))) {
+            return Optional.of(parent);
+        }
+        return Optional.empty();
+    }
+
+    private static void deductRemainingFromDefault(Game game, GameActionView payCostView) {
+        int remBlood = payCostView.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0);
+        int remPool = payCostView.optionalInteger(Attributes.POOL_COST_REMAINING, 0);
+        if (remBlood > 0) {
+            payCostView.optionalId(Attributes.COST_PAYING_MINION)
+                    .map(game::getView)
+                    .ifPresent(minion -> minion.set(Attributes.BLOOD,
+                            Math.max(0, minion.optionalInteger(Attributes.BLOOD, 0) - remBlood)));
+            payCostView.set(Attributes.BLOOD_COST_REMAINING, 0);
+        }
+        if (remPool > 0) {
+            payCostView.optionalId(Attributes.COST_PAYING_PLAYER)
+                    .map(id -> game.getView(id, PlayerView.class))
+                    .ifPresent(player -> StandardGameActions.payPool(game, player, remPool));
+            payCostView.set(Attributes.POOL_COST_REMAINING, 0);
+        }
+    }
+
+    private static void completePayCost(Game game, GameActionView payCostView, boolean fizzled) {
+        GameWindow prevWindow = payCostView.optionalEnum(Attributes.PREVIOUS_GAME_WINDOW,
+                GameWindow.class, GameWindow.MINION_PHASE_ACTION);
+
+        Optional<UUID> targetGameActionId = payCostView.optionalId(Attributes.COST_TARGET_GAME_ACTION);
+        Optional<UUID> targetActionId = payCostView.optionalId(Attributes.COST_TARGET_ACTION);
+
+        targetGameActionId.map(id -> game.getView(id, GameActionView.class)).ifPresent(target -> {
+            target.set(Attributes.COST_PAID, !fizzled);
+            target.set(Attributes.COST_FIZZLED, fizzled);
+        });
+        targetActionId.map(id -> game.getView(id, ActionView.class)).ifPresent(target -> {
+            target.set(Attributes.COST_PAID, !fizzled);
+            target.set(Attributes.COST_FIZZLED, fizzled);
+        });
+
+        restoreWindowAndRemovePayCost(game, payCostView, prevWindow);
+
+        targetGameActionId.ifPresent(id -> game.queue().pushFirst(Events.gameActionFinalize(id)));
+        targetActionId.ifPresent(id -> game.queue().pushFirst(Events.resolveAction(id)));
+    }
+
+    private static void restoreWindowAndRemovePayCost(Game game, GameActionView payCostView, GameWindow prevWindow) {
+        game.view().set(Attributes.PRIORITY_PLAYER, (UUID) null);
+        game.view().setWindow(prevWindow);
+        game.removeGameAction(payCostView);
+    }
+
+    private static boolean isInPlayRegion(View view) {
+        Region region = view.optionalEnum(Attributes.REGION, Region.class, null);
+        return region == Region.IN_PLAY || region == Region.READY || region == Region.TORPOR;
+    }
+
+    private static boolean isInternalPayCostAction(String actionId) {
+        return PAY_COST_ACTION_ID.equals(actionId) || PAY_REMAINING_COST_ACTION_ID.equals(actionId);
+    }
+
+    private static GameActionDefinition resolveDefinition(Game game, String actionId) {
+        try {
+            return game.gameActionDefinitions().byId(actionId);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+}

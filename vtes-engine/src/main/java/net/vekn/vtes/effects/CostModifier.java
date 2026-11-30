@@ -1,0 +1,117 @@
+package net.vekn.vtes.effects;
+
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
+
+/**
+ * Functional interface for cards and active effects that automatically modify
+ * the blood or pool cost of playing a card or resolving an action.
+ */
+@FunctionalInterface
+public interface CostModifier {
+
+    /**
+     * Computes the blood and pool cost delta contributed by this modifier for the
+     * given cost evaluation context.
+     *
+     * @param context the cost evaluation context, must not be null
+     * @return the cost delta (positive to increase cost, negative to reduce cost)
+     */
+    CostDelta delta(CostContext context);
+
+    /**
+     * Immutable blood and pool cost adjustment pair.
+     *
+     * @param bloodDelta delta applied to blood cost
+     * @param poolDelta  delta applied to pool cost
+     */
+    record CostDelta(int bloodDelta, int poolDelta) {
+        /** Zero cost adjustment. */
+        public static final CostDelta ZERO = new CostDelta(0, 0);
+
+        /**
+         * Creates a blood-only cost adjustment.
+         *
+         * @param delta blood cost delta
+         * @return cost delta instance
+         */
+        public static CostDelta blood(int delta) {
+            return delta == 0 ? ZERO : new CostDelta(delta, 0);
+        }
+
+        /**
+         * Creates a pool-only cost adjustment.
+         *
+         * @param delta pool cost delta
+         * @return cost delta instance
+         */
+        public static CostDelta pool(int delta) {
+            return delta == 0 ? ZERO : new CostDelta(0, delta);
+        }
+    }
+
+    /**
+     * Context passed to {@link CostModifier} and {@link AlternateCostSource}
+     * implementations when evaluating effective card cost or affordability.
+     *
+     * @param game              current game instance
+     * @param card              static card definition being paid for, may be null
+     * @param sourceCardView    entity view of the card being played, may be null
+     * @param actionType        classification of the game action or card play, may be null
+     * @param payingMinion      minion paying blood cost, may be null
+     * @param payingPlayer      Methuselah paying pool cost (or controlling the paying minion), may be null
+     * @param effectLevel       optional discipline effect level ({@code inferior}/{@code superior}), may be null
+     * @param baseBloodCost     printed blood cost of the card
+     * @param basePoolCost      printed pool cost of the card
+     * @param variableBloodCost additional variable (X) blood cost
+     * @param variablePoolCost  additional variable (X) pool cost
+     */
+    record CostContext(
+            Game game,
+            Card card,
+            View sourceCardView,
+            GameActionType actionType,
+            View payingMinion,
+            PlayerView payingPlayer,
+            String effectLevel,
+            int baseBloodCost,
+            int basePoolCost,
+            int variableBloodCost,
+            int variablePoolCost) {
+    }
+
+    /**
+     * Interface for cards in play (such as <em>The Line</em> or <em>Shard of London</em>)
+     * that can contribute blood or pool from alternate sources when checking card
+     * usability/affordability prior to interactive {@code PAY_COST} resolution.
+     */
+    interface AlternateCostSource {
+
+        /**
+         * Returns the maximum blood cost that this alternate source can cover for the
+         * given context given the already-committed effective pool cost.
+         *
+         * @param context           the cost evaluation context
+         * @param effectivePoolCost the effective pool cost required
+         * @return non-negative blood cost contribution
+         */
+        default int availableBloodContribution(CostContext context, int effectivePoolCost) {
+            return 0;
+        }
+
+        /**
+         * Returns the maximum pool cost that this alternate source can cover for the
+         * given context given the already-committed effective blood cost.
+         *
+         * @param context            the cost evaluation context
+         * @param effectiveBloodCost the effective blood cost required
+         * @return non-negative pool cost contribution
+         */
+        default int availablePoolContribution(CostContext context, int effectiveBloodCost) {
+            return 0;
+        }
+    }
+}

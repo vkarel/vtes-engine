@@ -361,4 +361,12 @@ public interface Attributes {
     String COST_PAID = "costPaid";
     /** Attribute key marking that a {@code GameActionView} or {@code ActionView} fizzled because cost could not be paid. */
     String COST_FIZZLED = "costFizzled";
+
+    // Vampire ability state attributes
+    /** Attribute key on a minion card marking that it cannot perform political actions (e.g. Bela). */
+    String CANNOT_PERFORM_POLITICAL_ACTIONS = "cannotPerformPoliticalActions";
+    /** Comma-separated vampire UUIDs forced to abstain in the current referendum (e.g. Kateline Nadasdy). */
+    String ABSTAINING_VAMPIRES = "abstainingVampires";
+    /** Comma-separated {@code vampireId:abilityId} tokens tracking once-per-polling-step abilities on a referendum. */
+    String POLLING_ABILITY_USED_BY = "pollingAbilityUsedBy";
 }

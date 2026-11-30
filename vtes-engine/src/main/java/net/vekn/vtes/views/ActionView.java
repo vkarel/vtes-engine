@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
@@ -832,7 +833,12 @@ public class ActionView extends View {
      * @return effective action stealth
      */
     public int stealth() {
-        int inherentStealth = (actionKind() == ActionKind.POLITICAL && optionalCardId().isPresent()) ? 1 : 0;
+        boolean isLibraryPoliticalCard = actionKind() == ActionKind.POLITICAL
+                && optionalCardId().map(id -> {
+                    Card card = game().cards().byId(id);
+                    return card == null || !card.isCrypt();
+                }).orElse(false);
+        int inherentStealth = isLibraryPoliticalCard ? 1 : 0;
         int actionStealth = integerValue(Attributes.STEALTH, 0).value();
         int minionStealth = actingMinion()
                 .map(minion -> minion.integerValue(Attributes.STEALTH, 0).value())
@@ -855,7 +861,12 @@ public class ActionView extends View {
         }
         int blockerIntercept = blocker.get().integerValue(Attributes.INTERCEPT, 0).value();
         int actionIntercept = integerValue(Attributes.INTERCEPT, 0).value();
-        return Math.max(0, blockerIntercept + actionIntercept);
+        int rutorPenalty = actingMinion()
+                .filter(actor -> "201213".equals(actor.get(Card.ID)))
+                .filter(ignored -> "Tzimisce".equals(blocker.get().get(Card.CLAN)))
+                .map(ignored -> -1)
+                .orElse(0);
+        return Math.max(0, blockerIntercept + actionIntercept + rutorPenalty);
     }
 
     /**
