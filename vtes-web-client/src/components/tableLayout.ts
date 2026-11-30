@@ -344,11 +344,6 @@ export function groupTableByPlayer(
       continue;
     }
 
-    if (entity.region === 'UNCONTROLLED') {
-      group.uncontrolled.push(entity);
-      continue;
-    }
-
     if (entity.region === 'ASH_HEAP') {
       group.ashHeap.push(entity);
       group.ashHeapCount += 1;
@@ -361,9 +356,16 @@ export function groupTableByPlayer(
       (entity.region === 'IN_PLAY' ||
         entity.region === 'CONTESTED' ||
         entity.region === 'READY' ||
-        entity.region === 'TORPOR')
+        entity.region === 'TORPOR' ||
+        entity.region === 'UNCONTROLLED')
     ) {
       pendingAttachments.push(entity);
+      continue;
+    }
+
+    if (entity.region === 'UNCONTROLLED') {
+      group.uncontrolled.push(entity);
+      hostSeatByEntityId[entity.id] = group;
       continue;
     }
 

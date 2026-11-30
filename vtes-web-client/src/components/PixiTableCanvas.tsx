@@ -148,7 +148,10 @@ function measureSeat(seat: PlayerSeatGroup, scale: SeatScale): SeatRowMetrics {
     seat.readyMinions.length > 0
       ? ZONE_LABEL_H + readyMaxAttach * scale.attachPeek + scale.cardH + ZONE_ROW_PAD
       : scale.emptyRowH;
-  const torporMaxAttach = maxAttachmentsOn(seat.torporMinions, seat.attachmentsByHostId);
+  const torporMaxAttach = Math.max(
+    maxAttachmentsOn(seat.torporMinions, seat.attachmentsByHostId),
+    maxAttachmentsOn(seat.uncontrolled, seat.attachmentsByHostId),
+  );
   const hasSplitCards = seat.torporMinions.length > 0 || seat.uncontrolled.length > 0;
   const splitH = hasSplitCards
     ? ZONE_LABEL_H + torporMaxAttach * scale.attachPeek + scale.cardH + ZONE_ROW_PAD
@@ -880,8 +883,8 @@ export function PixiTableCanvas() {
 
         seat.uncontrolled.forEach((card, idx) => {
           const cardX = scale.pad + (splitPos.right[idx] ?? 0);
-          const krcg = card.cardId ? cardsById[card.cardId] : undefined;
-          drawCardTile(seatContainer, card, cardX, row3HostY, scale.cardW, scale.cardH, krcg);
+          const attached = seat.attachmentsByHostId[card.id] ?? [];
+          drawMinionWithAttachments(seatContainer, card, attached, cardX, row3HostY, scale);
         });
       }
 

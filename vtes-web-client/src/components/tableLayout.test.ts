@@ -179,6 +179,14 @@ describe('tableLayout projection helpers', () => {
         controllerId: 'p2',
         cardId: '100845',
       },
+      attachedOnUnctrl: {
+        id: 'attachedOnUnctrl',
+        type: 'CARD',
+        region: 'UNCONTROLLED',
+        controllerId: 'p2',
+        cardId: '101073',
+        attributes: { attachedTo: 'uncontrolled1', index: '0' },
+      },
       played1: {
         id: 'played1',
         type: 'CARD',
@@ -202,6 +210,9 @@ describe('tableLayout projection helpers', () => {
     expect(aliceSeat.torporMinions).toEqual([]);
     expect(aliceSeat.uncontrolled.map((e) => e.id)).toEqual(['uncontrolled1']);
     expect(aliceSeat.attachmentsByHostId.minion1.map((e) => e.id)).toEqual(['equip1']);
+    expect(aliceSeat.attachmentsByHostId.uncontrolled1.map((e) => e.id)).toEqual([
+      'attachedOnUnctrl',
+    ]);
 
     const bobSeat = projection.seats[1];
     expect(bobSeat.locations).toEqual([]);

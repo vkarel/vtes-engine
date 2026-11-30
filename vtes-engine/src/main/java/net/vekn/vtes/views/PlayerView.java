@@ -438,6 +438,7 @@ public class PlayerView extends View {
      */
     protected List<CardView> fetchUncontrolled() {
         return game().views().filter(myCardsInRegion(Region.UNCONTROLLED))
+                .filter(v -> v.optionalId(Attributes.ATTACHED_TO).isEmpty())
                 .map(v -> v.as(CardView.class))
                 .sorted(Comparator.comparingInt(card -> card.index()))
                 .toList();

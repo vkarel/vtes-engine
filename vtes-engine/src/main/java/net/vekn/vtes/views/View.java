@@ -245,6 +245,28 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 && region != Region.IN_PLAY && optionalBoolean(Attributes.CONTESTED_IN_PLAY, false)) {
             set(Attributes.CONTESTED_IN_PLAY, false);
         }
+        if (region == Region.UNCONTROLLED && currentRegion != Region.UNCONTROLLED && game() != null) {
+            List<View> attachedToMove = game().views()
+                    .filter(v -> Optional.of(id()).equals(v.optionalId(Attributes.ATTACHED_TO)))
+                    .toList();
+            for (View attached : attachedToMove) {
+                if (attached.optionalBoolean(Attributes.LOCKED, false)) {
+                    attached.set(Attributes.LOCKED, false);
+                }
+                if (attached.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED) {
+                    attached.moveTo(Region.UNCONTROLLED);
+                }
+            }
+        } else if (currentRegion == Region.UNCONTROLLED && isInPlay() && game() != null) {
+            List<View> attachedToRestore = game().views()
+                    .filter(v -> Optional.of(id()).equals(v.optionalId(Attributes.ATTACHED_TO)))
+                    .toList();
+            for (View attached : attachedToRestore) {
+                if (attached.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED) {
+                    attached.moveTo(Region.IN_PLAY);
+                }
+            }
+        }
         context.fine("Moved to region " + region);
         context.leave();
     }

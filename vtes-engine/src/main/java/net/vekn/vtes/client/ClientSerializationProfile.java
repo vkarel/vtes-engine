@@ -102,11 +102,13 @@ public final class ClientSerializationProfile {
                 .uncontrolledSelfAttribute(Attributes.LIFE)
                 .uncontrolledSelfAttribute(Attributes.STRENGTH)
                 .uncontrolledSelfAttribute(Attributes.BLEED_AMOUNT)
+                .uncontrolledSelfAttribute(Attributes.ATTACHED_TO)
                 .uncontrolledOtherAttribute(Attributes.INDEX)
                 .uncontrolledOtherAttribute(Attributes.BLOOD)
                 .uncontrolledOtherAttribute(Attributes.LIFE)
                 .uncontrolledOtherAttribute(Attributes.STRENGTH)
                 .uncontrolledOtherAttribute(Attributes.BLEED_AMOUNT)
+                .uncontrolledOtherAttribute(Attributes.ATTACHED_TO)
                 .ashHeapAttribute(Attributes.INDEX)
                 .asIsPlayedAttribute(Attributes.EFFECT_LEVEL);
         for (String discipline : Disciplines.ALL) {

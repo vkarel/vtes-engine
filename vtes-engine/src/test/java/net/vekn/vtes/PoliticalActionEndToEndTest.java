@@ -77,7 +77,7 @@ class PoliticalActionEndToEndTest {
                 java.util.Map<String, net.vekn.vtes.cards.Card> cardMap = new java.util.HashMap<>();
                 for (String stdId : List.of(
                                 "100001", "100065", "100119", "100131", "100157", "100251",
-                                "100414", "100519", "101056", "101353", "101686", "102131",
+                                "100414", "100519", "101056", "101073", "101353", "101686", "102131",
                                 "102137", "102274")) {
                         cardMap.put(stdId, base.byId(stdId));
                 }
@@ -531,6 +531,8 @@ class PoliticalActionEndToEndTest {
                 assertThat(youngerTarget.optionalBoolean(Attributes.LOCKED, false)).isFalse();
                 assertThat(youngerTarget.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
                 assertThat(youngerTarget.attachedViews()).containsExactly(magnum);
+                assertThat(magnum.region()).isEqualTo(Region.UNCONTROLLED);
+                assertThat(t1.bob().uncontrolled()).extracting(View::id).doesNotContain(magnum.id());
                 passEntireReferendumPhase(t1);
 
                 // 2. Conservative Agitation (3 active players -> 3 pool burned) & Ancilla
@@ -742,5 +744,64 @@ class PoliticalActionEndToEndTest {
                 assertThat(rAlice.pool()).isEqualTo(20);
                 assertThat(reloaded.view().edgeHolderId()).contains(rAlice.id()); // NOT burned in UNLOCK
                 assertThat(reloaded.view().isEdgeUnlockUsed()).isTrue();
+        }
+
+        @Test
+        void shouldKeepAttachmentsInactiveInUncontrolledAndReactivateOnInfluenceOut() {
+                Table t = createTable(new ArrayList<>());
+                // Use EntityType.CARD vampire in READY (like an influenced-out crypt card)
+                View vamp = addCard(t, t.bob(), "996204", Region.READY, 0); // cap 5
+                vamp.set(Attributes.BLOOD, 5);
+                View laptop = addCard(t, t.bob(), "101073", Region.IN_PLAY, 0); // +1 bleed equipment
+                vamp.attachView(laptop);
+                t.game().reconcile();
+
+                assertThat(vamp.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(2);
+
+                // Move vampire to UNCONTROLLED (e.g., via Banishment)
+                vamp.set(Attributes.LOCKED, false);
+                vamp.moveTo(Region.UNCONTROLLED);
+                t.bob().reconcile();
+
+                assertThat(vamp.region()).isEqualTo(Region.UNCONTROLLED);
+                assertThat(laptop.region()).isEqualTo(Region.UNCONTROLLED);
+                assertThat(laptop.attachedToId()).contains(vamp.id());
+                assertThat(vamp.attachedViews()).containsExactly(laptop);
+                assertThat(t.bob().uncontrolled()).extracting(View::id).containsExactly(vamp.id());
+                assertThat(vamp.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(1);
+
+                // Verify client serialization keeps attachment face-up & linked to host for both owner and opponent
+                var serializer = net.vekn.vtes.client.ClientStateSerializer.create();
+                var bobEntities = serializer.project(t.game(), t.bob().id(),
+                                net.vekn.vtes.client.ClientSerializationMode.ALL).entities().stream()
+                                .collect(java.util.stream.Collectors.toMap(
+                                                net.vekn.vtes.client.ClientEntity::id, e -> e));
+                var aliceEntities = serializer.project(t.game(), t.alice().id(),
+                                net.vekn.vtes.client.ClientSerializationMode.ALL).entities().stream()
+                                .collect(java.util.stream.Collectors.toMap(
+                                                net.vekn.vtes.client.ClientEntity::id, e -> e));
+
+                assertThat(bobEntities.get(laptop.id()).region()).isEqualTo(Region.UNCONTROLLED);
+                assertThat(bobEntities.get(laptop.id()).cardId()).isEqualTo("101073");
+                assertThat(bobEntities.get(laptop.id()).attributes()).containsEntry(Attributes.ATTACHED_TO, vamp.id().toString());
+                assertThat(aliceEntities.get(vamp.id()).cardId()).isNull();
+                assertThat(aliceEntities.get(laptop.id()).cardId()).isEqualTo("101073");
+                assertThat(aliceEntities.get(laptop.id()).attributes()).containsEntry(Attributes.ATTACHED_TO, vamp.id().toString());
+
+                // Influence the vampire back out -> attachment returns to IN_PLAY and resumes working
+                t.game().view().setActivePlayer(t.bob().id());
+                t.game().view().setPhase(Phase.INFLUENCE);
+                drainEvents(t.game());
+
+                t.game().input().receive(t.bobExt(), ChooseGameAction.builder()
+                                .gameId(t.game().id()).playerId(t.bob().id())
+                                .actionId(StandardGameActions.INFLUENCE_OUT).subjectId(vamp.id()).build());
+                drainEvents(t.game());
+
+                assertThat(vamp.region()).isEqualTo(Region.READY);
+                assertThat(laptop.region()).isEqualTo(Region.IN_PLAY);
+                assertThat(laptop.attachedToId()).contains(vamp.id());
+                assertThat(vamp.attachedViews()).containsExactly(laptop);
+                assertThat(vamp.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(2);
         }
 }
