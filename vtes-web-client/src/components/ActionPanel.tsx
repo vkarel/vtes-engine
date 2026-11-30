@@ -1,5 +1,12 @@
+import type { TFunction } from 'i18next';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
+import i18n, {
+  translateArgumentLabel,
+  translateGameAction,
+  translateRegion,
+} from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { resolveEntityCardImageUrl, selectCardById } from '../store/cardsSlice';
 import { clearError, selectEntity } from '../store/gameSlice';
@@ -27,22 +34,29 @@ import {
   resolveClanIconUrl,
 } from './vtesIcons';
 
-const STANDARD_ACTION_LABELS: Record<string, string> = {
-  standard_bleed: 'Bleed',
-  standard_hunt: 'Hunt',
-  standard_influence_to: 'Influence (+Blood)',
-  standard_influence_from: 'Influence (-Blood)',
-  standard_influence_out: 'Influence Out',
-  standard_influence_draw_crypt: 'Draw Crypt Card (4 Tr, 1 Pool)',
-  standard_discard_card: 'Discard Card',
-  standard_unlock_edge: 'Unlock (The Edge)',
-  standard_leave_torpor: 'Leave Torpor',
-  standard_rescue_from_torpor: 'Rescue from Torpor',
-  standard_pass_cancel_priority: 'Pass Cancel Priority',
-  standard_cast_votes: 'Cast Votes',
-  standard_cast_ballot: 'Cast Ballot',
-  payRemainingCost: 'Pay Remaining Cost',
-};
+const STANDARD_ACTION_IDS = new Set([
+  'standard_bleed',
+  'standard_hunt',
+  'standard_rescue',
+  'standard_rescue_from_torpor',
+  'standard_diablerie',
+  'standard_influence_to',
+  'standard_influence_from',
+  'standard_influence_out',
+  'standard_influence_draw_crypt',
+  'standard_draw_card',
+  'standard_discard',
+  'standard_discard_card',
+  'standard_unlock_edge',
+  'standard_leave_torpor',
+  'standard_pass_cancel_priority',
+  'standard_cast_votes',
+  'standard_cast_ballot',
+  'standard_pay_title_contest',
+  'standard_yield_title_contest',
+  'standard_pass_phase',
+  'payRemainingCost',
+]);
 
 function resolvePlayerName(
   playerId: string | null | undefined,
@@ -93,13 +107,14 @@ function resolveReferenceLabel(
 function formatActionTitle(
   action: ClientAction,
   cardsById: Record<string, KrcgCard>,
+  t: TFunction = i18n.t,
 ): string {
   if (action.cardId && cardsById[action.cardId]) {
     return cardsById[action.cardId].name;
   }
   const defId = action.actionDefinitionId;
-  if (STANDARD_ACTION_LABELS[defId]) {
-    return STANDARD_ACTION_LABELS[defId];
+  if (STANDARD_ACTION_IDS.has(defId)) {
+    return translateGameAction(t, defId);
   }
   const colonIdx = defId.indexOf(':');
   if (colonIdx > 0 && cardsById[defId.slice(0, colonIdx)]) {
@@ -115,6 +130,7 @@ function formatGameActionTitle(
   gameAction: ClientGameAction,
   entitiesById: Record<string, ClientEntity>,
   cardsById: Record<string, KrcgCard>,
+  t: TFunction = i18n.t,
 ): string {
   return formatActionChoiceLabel(
     {
@@ -125,23 +141,24 @@ function formatGameActionTitle(
     undefined,
     entitiesById,
     cardsById,
+    t,
   );
 }
 
-function formatEndPhaseLabel(phase: string | undefined): string {
+function formatEndPhaseLabel(phase: string | undefined, t: TFunction = i18n.t): string {
   switch (phase) {
     case 'UNLOCK':
-      return 'End Unlock Phase';
+      return t('endPhase.UNLOCK');
     case 'MASTER':
-      return 'End Master Phase';
+      return t('endPhase.MASTER');
     case 'MINION':
-      return 'End Minion Phase';
+      return t('endPhase.MINION');
     case 'INFLUENCE':
-      return 'End Influence Phase';
+      return t('endPhase.INFLUENCE');
     case 'DISCARD':
-      return 'End Turn';
+      return t('endPhase.DISCARD');
     default:
-      return 'End Phase';
+      return t('endPhase.default');
   }
 }
 
@@ -154,13 +171,13 @@ export function formatActionChoiceLabel(
   phase: string | undefined,
   entitiesById: Record<string, ClientEntity>,
   cardsById: Record<string, KrcgCard>,
+  t: TFunction = i18n.t,
 ): string {
   if (choice.actionId === 'standard_end_phase') {
-    return formatEndPhaseLabel(phase);
+    return formatEndPhaseLabel(phase, t);
   }
-  const standardLabel = STANDARD_ACTION_LABELS[choice.actionId];
-  if (standardLabel) {
-    return standardLabel;
+  if (STANDARD_ACTION_IDS.has(choice.actionId)) {
+    return translateGameAction(t, choice.actionId);
   }
   const directCard = cardsById[choice.actionId];
   if (directCard) {
@@ -181,7 +198,7 @@ export function formatActionChoiceLabel(
   return choice.actionId;
 }
 
-function buildKrcgMetaLine(krcgCard: KrcgCard): string {
+function buildKrcgMetaLine(krcgCard: KrcgCard, t: TFunction = i18n.t): string {
   const parts: string[] = [];
   if (krcgCard.types.length > 0) {
     parts.push(krcgCard.types.join(' / '));
@@ -190,7 +207,7 @@ function buildKrcgMetaLine(krcgCard: KrcgCard): string {
     parts.push(krcgCard.clans.join(' / '));
   }
   if (krcgCard.capacity !== undefined) {
-    parts.push(`Cap ${krcgCard.capacity}`);
+    parts.push(t('actionPanel.stats.cap', { value: krcgCard.capacity }));
   }
   if (krcgCard.group) {
     parts.push(krcgCard.group);
@@ -199,55 +216,58 @@ function buildKrcgMetaLine(krcgCard: KrcgCard): string {
     parts.push(krcgCard.disciplines.join(' '));
   }
   if (krcgCard.cost) {
-    parts.push(`Cost ${krcgCard.cost}`);
+    parts.push(t('actionPanel.stats.cost', { value: krcgCard.cost }));
   }
   return parts.join(' · ');
 }
 
-function buildEntityStats(entity: ClientEntity): string[] {
+function buildEntityStats(entity: ClientEntity, t: TFunction = i18n.t): string[] {
   const stats: string[] = [];
   const blood = readEntityAttr(entity, 'blood');
   if (blood !== null) {
-    stats.push(`Blood ${blood}`);
+    stats.push(t('actionPanel.stats.blood', { value: blood }));
   }
   const capacity = readEntityAttr(entity, 'capacity');
   if (capacity !== null) {
-    stats.push(`Cap ${capacity}`);
+    stats.push(t('actionPanel.stats.cap', { value: capacity }));
   }
   const life = readEntityAttr(entity, 'life');
   if (life !== null) {
-    stats.push(`Life ${life}`);
+    stats.push(t('actionPanel.stats.life', { value: life }));
   }
   const bleed = readEntityAttr(entity, 'bleedAmount');
   if (bleed !== null) {
-    stats.push(`Bleed ${bleed}`);
+    stats.push(t('actionPanel.stats.bleed', { value: bleed }));
   }
   const stealth = readEntityAttr(entity, 'stealth');
   if (stealth !== null && stealth !== '0') {
-    stats.push(`Stealth ${stealth}`);
+    stats.push(t('actionPanel.stats.stealth', { value: stealth }));
   }
   const intercept = readEntityAttr(entity, 'intercept');
   if (intercept !== null && intercept !== '0') {
-    stats.push(`Intercept ${intercept}`);
+    stats.push(t('actionPanel.stats.intercept', { value: intercept }));
   }
   const strength = readEntityAttr(entity, 'strength');
   if (strength !== null && strength !== '1') {
-    stats.push(`Strength ${strength}`);
+    stats.push(t('actionPanel.stats.strength', { value: strength }));
   }
   const title = readEntityAttr(entity, 'title');
   if (title) {
     const city = readEntityAttr(entity, 'city');
     const titleText = city ? `${title} (${city})` : title;
     const contestedTitle = readEntityAttr(entity, 'contestedTitle') === 'true';
-    stats.push(contestedTitle ? `Contested Title: ${titleText}` : titleText);
+    stats.push(
+      contestedTitle ? t('actionPanel.stats.contestedTitle', { title: titleText }) : titleText,
+    );
   }
   if (isEntityLocked(entity)) {
-    stats.push('Locked');
+    stats.push(t('actionPanel.stats.locked'));
   }
   return stats;
 }
 
 export function ActionPanel() {
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const connectionStatus = useAppSelector((state) => state.game.connectionStatus);
   const game = useAppSelector((state) => state.game.game);
@@ -352,8 +372,8 @@ export function ActionPanel() {
     );
   };
 
-  const krcgMetaLine = krcgCard ? buildKrcgMetaLine(krcgCard) : '';
-  const entityStats = selectedEntity ? buildEntityStats(selectedEntity) : [];
+  const krcgMetaLine = krcgCard ? buildKrcgMetaLine(krcgCard, t) : '';
+  const entityStats = selectedEntity ? buildEntityStats(selectedEntity, t) : [];
   const selectedClan = selectedEntity ? readEntityAttr(selectedEntity, 'clan') : null;
   const selectedClanIconUrl = resolveClanIconUrl(selectedClan);
   const selectedDisciplines = selectedEntity ? extractEntityDisciplines(selectedEntity) : [];
@@ -402,13 +422,13 @@ export function ActionPanel() {
             className="secondary-btn"
             onClick={() => dispatch(clearError())}
           >
-            Dismiss
+            {t('actionPanel.dismiss')}
           </button>
         </div>
       )}
 
       <section className="panel-section">
-        <h3>Card / Entity Inspector</h3>
+        <h3>{t('actionPanel.inspectorTitle')}</h3>
         {selectedEntity ? (
           <div className="inspector">
             {previewImageUrl && failedImageUrl !== previewImageUrl && (
@@ -417,7 +437,7 @@ export function ActionPanel() {
                 alt={
                   krcgCard?.name ??
                   (selectedEntity.region === 'UNCONTROLLED'
-                    ? 'Uncontrolled Crypt Card'
+                    ? t('actionPanel.uncontrolledCryptCard')
                     : selectedEntity.type)
                 }
                 className="card-preview"
@@ -428,21 +448,24 @@ export function ActionPanel() {
               <div className="card-name">
                 {krcgCard?.name ??
                   (selectedEntity.cardId
-                    ? `Card ${selectedEntity.cardId}`
+                    ? t('actionPanel.cardIdFallback', { cardId: selectedEntity.cardId })
                     : selectedEntity.region === 'UNCONTROLLED'
-                      ? 'Uncontrolled Crypt Card'
+                      ? t('actionPanel.uncontrolledCryptCard')
                       : selectedEntity.type)}
               </div>
               {krcgMetaLine && <div className="card-meta-line">{krcgMetaLine}</div>}
               <div className="muted">
-                Region: {selectedEntity.region}
+                {t('actionPanel.regionLabel', { region: translateRegion(t, selectedEntity.region) })}
                 {selectedEntity.cardId ? ` | ID ${selectedEntity.cardId}` : ''}
               </div>
               {(selectedClan || selectedDisciplines.length > 0) && (
                 <div className="entity-vampire-icons">
                   {selectedClan &&
                     (selectedClanIconUrl && !failedIconUrls[selectedClanIconUrl] ? (
-                      <span className="vtes-icon-chip" title={`Clan: ${selectedClan}`}>
+                      <span
+                        className="vtes-icon-chip"
+                        title={t('actionPanel.clanTitle', { clan: selectedClan })}
+                      >
                         <img
                           className="vtes-clan-icon"
                           src={selectedClanIconUrl}
@@ -500,19 +523,19 @@ export function ActionPanel() {
                     type="button"
                     onClick={() => dispatchChooseAction(choice)}
                   >
-                    {formatActionChoiceLabel(choice, phase, entitiesById, cardsById)}
+                    {formatActionChoiceLabel(choice, phase, entitiesById, cardsById, t)}
                   </button>
                 ))}
               </div>
             )}
           </div>
         ) : (
-          <div className="muted">Click any card or minion on the table to inspect details.</div>
+          <div className="muted">{t('actionPanel.inspectorEmpty')}</div>
         )}
       </section>
 
       <section className="panel-section">
-        <h3>Available Actions & Prompts</h3>
+        <h3>{t('actionPanel.availableActionsTitle')}</h3>
         {viewer?.possibleGameActions && viewer.possibleGameActions.length > 0 && (
           <div className="button-list">
             {viewer.possibleGameActions.map((choice, idx) => (
@@ -521,7 +544,7 @@ export function ActionPanel() {
                 type="button"
                 onClick={() => dispatchChooseAction(choice)}
               >
-                {formatActionChoiceLabel(choice, phase, entitiesById, cardsById)}
+                {formatActionChoiceLabel(choice, phase, entitiesById, cardsById, t)}
               </button>
             ))}
           </div>
@@ -530,10 +553,20 @@ export function ActionPanel() {
         {prompts?.payCost && gameId && viewerPlayerId && (
           <div className="prompt-card">
             <div className="prompt-title">
-              Pay Card Cost{prompts.payCost.sourceCardName ? `: ${prompts.payCost.sourceCardName}` : ''}
+              {(() => {
+                const payCostCardName = prompts.payCost.sourceCardId
+                  ? (cardsById[prompts.payCost.sourceCardId]?.name ?? prompts.payCost.sourceCardName)
+                  : prompts.payCost.sourceCardName;
+                return payCostCardName
+                  ? t('actionPanel.payCost.titleWithCard', { cardName: payCostCardName })
+                  : t('actionPanel.payCost.title');
+              })()}
             </div>
             <div className="muted" style={{ marginBottom: 8 }}>
-              Remaining: {prompts.payCost.remainingBlood} blood, {prompts.payCost.remainingPool} pool
+              {t('actionPanel.payCost.remaining', {
+                blood: prompts.payCost.remainingBlood,
+                pool: prompts.payCost.remainingPool,
+              })}
             </div>
             {prompts.payCost.canPayRemaining && (
               <div className="button-list">
@@ -547,7 +580,7 @@ export function ActionPanel() {
                     })
                   }
                 >
-                  Pay Remaining Cost
+                  {t('actionPanel.payCost.payRemaining')}
                 </button>
               </div>
             )}
@@ -564,7 +597,9 @@ export function ActionPanel() {
 
         {prompts?.actionPrompt && gameId && viewerPlayerId && (
           <div className="prompt-card">
-            <div className="prompt-title">Action Window ({prompts.actionPrompt.state})</div>
+            <div className="prompt-title">
+              {t('actionPanel.actionWindow.title', { state: prompts.actionPrompt.state })}
+            </div>
             <div className="button-list">
               {prompts.actionPrompt.canPassImpulse && (
                 <button
@@ -579,7 +614,7 @@ export function ActionPanel() {
                     )
                   }
                 >
-                  Pass Impulse
+                  {t('actionPanel.actionWindow.passImpulse')}
                 </button>
               )}
               {prompts.actionPrompt.canDeclineBlocks && (
@@ -595,7 +630,7 @@ export function ActionPanel() {
                     )
                   }
                 >
-                  Decline Blocks
+                  {t('actionPanel.actionWindow.declineBlocks')}
                 </button>
               )}
               {prompts.actionPrompt.canCeaseBlock && (
@@ -611,7 +646,7 @@ export function ActionPanel() {
                     )
                   }
                 >
-                  Cease Block
+                  {t('actionPanel.actionWindow.ceaseBlock')}
                 </button>
               )}
               {prompts.actionPrompt.canDeclareBlocked && (
@@ -627,7 +662,7 @@ export function ActionPanel() {
                     )
                   }
                 >
-                  Declare Blocked
+                  {t('actionPanel.actionWindow.declareBlocked')}
                 </button>
               )}
               {prompts.actionPrompt.eligibleBlockerIds.map((minionId) => {
@@ -649,7 +684,7 @@ export function ActionPanel() {
                       )
                     }
                   >
-                    Block ({blockerLabel})
+                    {t('actionPanel.actionWindow.block', { blocker: blockerLabel })}
                   </button>
                 );
               })}
@@ -670,11 +705,14 @@ export function ActionPanel() {
           return (
             <div className="prompt-card">
               <div className="prompt-title">
-                Referendum ({refPrompt.state})
+                {t('actionPanel.referendum.title', { state: refPrompt.state })}
                 {votesFor !== null && votesAgainst !== null && (
                   <span className="entity-stat-pill">
                     {' '}
-                    For: {votesFor} · Against: {votesAgainst}
+                    {t('actionPanel.referendum.tally', {
+                      forVotes: votesFor,
+                      againstVotes: votesAgainst,
+                    })}
                   </span>
                 )}
               </div>
@@ -704,8 +742,12 @@ export function ActionPanel() {
                           )
                         }
                       >
-                        Vote {side === 'FOR' ? 'For' : 'Against'} ({minionName},{' '}
-                        {entry.availableVotes})
+                        {t(
+                          side === 'FOR'
+                            ? 'actionPanel.referendum.voteFor'
+                            : 'actionPanel.referendum.voteAgainst',
+                          { source: minionName, votes: entry.availableVotes },
+                        )}
                       </button>
                     ));
                   })}
@@ -729,8 +771,15 @@ export function ActionPanel() {
                           )
                         }
                       >
-                        Vote {side === 'FOR' ? 'For' : 'Against'} (Player,{' '}
-                        {refPrompt.availablePlayerVotes})
+                        {t(
+                          side === 'FOR'
+                            ? 'actionPanel.referendum.voteFor'
+                            : 'actionPanel.referendum.voteAgainst',
+                          {
+                            source: t('actionPanel.referendum.player'),
+                            votes: refPrompt.availablePlayerVotes,
+                          },
+                        )}
                       </button>
                     ))}
 
@@ -753,7 +802,11 @@ export function ActionPanel() {
                           )
                         }
                       >
-                        Burn Edge: Vote {side === 'FOR' ? 'For' : 'Against'}
+                        {t(
+                          side === 'FOR'
+                            ? 'actionPanel.referendum.burnEdgeFor'
+                            : 'actionPanel.referendum.burnEdgeAgainst',
+                        )}
                       </button>
                     ))}
 
@@ -776,7 +829,12 @@ export function ActionPanel() {
                           )
                         }
                       >
-                        Priscus Ballot {side === 'FOR' ? 'For' : 'Against'} ({minionName})
+                        {t(
+                          side === 'FOR'
+                            ? 'actionPanel.referendum.priscusBallotFor'
+                            : 'actionPanel.referendum.priscusBallotAgainst',
+                          { minion: minionName },
+                        )}
                       </button>
                     ));
                   })}
@@ -797,7 +855,7 @@ export function ActionPanel() {
                       )
                     }
                   >
-                    Pass Referendum Impulse
+                    {t('actionPanel.referendum.passImpulse')}
                   </button>
                 </div>
               )}
@@ -812,13 +870,20 @@ export function ActionPanel() {
           return (
             <div className="prompt-card">
               <div className="prompt-title">
-                Combat{combat ? ` — Round ${combat.round}` : ''} ({combatPrompt.step})
+                {combat
+                  ? t('actionPanel.combat.titleWithRound', {
+                      round: combat.round,
+                      step: combatPrompt.step,
+                    })
+                  : t('actionPanel.combat.title', { step: combatPrompt.step })}
                 {combat && <span className="entity-stat-pill"> {combat.range}</span>}
               </div>
               {combatantName && (
                 <div className="muted">
                   {combatantName}
-                  {combatantStrength !== null ? ` (Strength ${combatantStrength})` : ''}
+                  {combatantStrength !== null
+                    ? ` ${t('actionPanel.combat.strength', { strength: combatantStrength })}`
+                    : ''}
                 </div>
               )}
 
@@ -845,7 +910,7 @@ export function ActionPanel() {
                         }
                       >
                         {sourceName} → {option.targetRange}
-                        {option.mandatory ? ' (Mandatory)' : ''}
+                        {option.mandatory ? t('actionPanel.combat.mandatory') : ''}
                       </button>
                     );
                   })}
@@ -899,7 +964,11 @@ export function ActionPanel() {
                             )
                           }
                         >
-                          {sourceName}: Prevent {amount} (Packet #{packetId})
+                          {t('actionPanel.combat.prevent', {
+                            source: sourceName,
+                            amount,
+                            packetId,
+                          })}
                         </button>
                       );
                     });
@@ -933,8 +1002,15 @@ export function ActionPanel() {
                           )
                         }
                       >
-                        {sourceName}: Press to {direction === 'CONTINUE' ? 'Continue' : 'End'}
-                        {option.mandatory ? ' (Mandatory)' : ''}
+                        {t(
+                          direction === 'CONTINUE'
+                            ? 'actionPanel.combat.pressContinue'
+                            : 'actionPanel.combat.pressEnd',
+                          {
+                            source: sourceName,
+                            mandatory: option.mandatory ? t('actionPanel.combat.mandatory') : '',
+                          },
+                        )}
                       </button>
                     ));
                   })}
@@ -955,7 +1031,7 @@ export function ActionPanel() {
                       )
                     }
                   >
-                    Pass Combat Impulse
+                    {t('actionPanel.combat.passImpulse')}
                   </button>
                 </div>
               )}
@@ -966,56 +1042,64 @@ export function ActionPanel() {
 
       {currentAction && (
         <section className="panel-section">
-          <h3>Current Action</h3>
+          <h3>{t('actionPanel.currentActionTitle')}</h3>
           <div className="current-action-card">
             <div className="current-action-header">
-              <strong>{formatActionTitle(currentAction, cardsById)}</strong>
+              <strong>{formatActionTitle(currentAction, cardsById, t)}</strong>
               <span className="entity-stat-pill">{currentAction.state}</span>
             </div>
             <div className="current-action-grid">
               <div>
-                <span className="muted">Actor:</span>{' '}
+                <span className="muted">{t('actionPanel.currentAction.actor')}</span>{' '}
                 {actingPlayerName}
                 {actingMinionName ? ` — ${actingMinionName}` : ''}
               </div>
               {currentAction.actionKind === 'BLEED' && (
                 <div>
-                  <span className="muted">Bleed:</span> {currentAction.bleedAmount}
+                  <span className="muted">{t('actionPanel.currentAction.bleed')}</span>{' '}
+                  {currentAction.bleedAmount}
                   {targetPlayerName ? ` → ${targetPlayerName}` : ''}
                 </div>
               )}
               {currentAction.actionKind !== 'BLEED' &&
                 (targetPlayerName || targetMinionName || targetCardName) && (
                   <div>
-                    <span className="muted">Target:</span>{' '}
+                    <span className="muted">{t('actionPanel.currentAction.target')}</span>{' '}
                     {[targetPlayerName, targetMinionName, targetCardName]
                       .filter(Boolean)
                       .join(' / ')}
                   </div>
                 )}
               <div>
-                <span className="muted">Stealth:</span> {currentAction.stealth}
+                <span className="muted">{t('actionPanel.currentAction.stealth')}</span>{' '}
+                {currentAction.stealth}
               </div>
               <div>
-                <span className="muted">Blocking:</span>{' '}
+                <span className="muted">{t('actionPanel.currentAction.blocking')}</span>{' '}
                 {blockingMinionName
-                  ? `${blockingMinionName}${blockingPlayerName ? ` (${blockingPlayerName})` : ''} · Intercept ${currentAction.intercept}`
+                  ? `${blockingMinionName}${blockingPlayerName ? ` (${blockingPlayerName})` : ''}${t('actionPanel.currentAction.interceptSuffix', { intercept: currentAction.intercept })}`
                   : blockingPlayerName
-                    ? `Awaiting ${blockingPlayerName} · Intercept ${currentAction.intercept}`
-                    : `None · Intercept ${currentAction.intercept}`}
+                    ? t('actionPanel.currentAction.awaiting', {
+                        player: blockingPlayerName,
+                        intercept: currentAction.intercept,
+                      })
+                    : t('actionPanel.currentAction.none', {
+                        intercept: currentAction.intercept,
+                      })}
               </div>
               {currentAction.effectLevel && (
                 <div>
-                  <span className="muted">Level:</span> {currentAction.effectLevel}
+                  <span className="muted">{t('actionPanel.currentAction.level')}</span>{' '}
+                  {currentAction.effectLevel}
                 </div>
               )}
               {actionArgs.length > 0 && (
                 <div className="current-action-args">
-                  <span className="muted">Arguments:</span>
+                  <span className="muted">{t('actionPanel.currentAction.arguments')}</span>
                   <ul>
                     {actionArgs.map(([key, val]) => (
                       <li key={key}>
-                        <code>{key}</code>:{' '}
+                        <code>{translateArgumentLabel(t, currentAction.actionDefinitionId, key)}</code>:{' '}
                         {resolveReferenceLabel(val, playersById, entitiesById, cardsById)}
                       </li>
                     ))}
@@ -1029,18 +1113,18 @@ export function ActionPanel() {
 
       {!currentAction && currentGameAction && gameActionArgs.length > 0 && (
         <section className="panel-section">
-          <h3>Pending Game Action</h3>
+          <h3>{t('actionPanel.pendingGameActionTitle')}</h3>
           <div className="current-action-card">
             <div className="current-action-header">
-              <strong>{formatGameActionTitle(currentGameAction, entitiesById, cardsById)}</strong>
+              <strong>{formatGameActionTitle(currentGameAction, entitiesById, cardsById, t)}</strong>
               <span className="entity-stat-pill">{currentGameAction.state}</span>
             </div>
             <div className="current-action-args">
-              <span className="muted">Arguments:</span>
+              <span className="muted">{t('actionPanel.currentAction.arguments')}</span>
               <ul>
                 {gameActionArgs.map(([key, val]) => (
                   <li key={key}>
-                    <code>{key}</code>:{' '}
+                    <code>{translateArgumentLabel(t, currentGameAction.gameActionId, key)}</code>:{' '}
                     {resolveReferenceLabel(val, playersById, entitiesById, cardsById)}
                   </li>
                 ))}
@@ -1051,12 +1135,12 @@ export function ActionPanel() {
       )}
 
       <section className="panel-section">
-        <h3>Game Action Log</h3>
+        <h3>{t('actionPanel.gameActionLogTitle')}</h3>
         <ActionLogTree entries={actionLog} />
       </section>
 
       <section className="panel-section log-section">
-        <h3>Client Event Log</h3>
+        <h3>{t('actionPanel.clientEventLogTitle')}</h3>
         <ul className="event-log">
           {eventLog.map((entry, idx) => (
             <li key={idx}>{entry}</li>

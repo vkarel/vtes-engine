@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { ClientEntity, KrcgCard } from '../types/protocol';
 import { condenseAshHeapCards } from './ashHeapUtils';
@@ -22,6 +23,8 @@ export function AshHeapModal({
   onClose,
   onSelectEntity,
 }: AshHeapModalProps) {
+  const { t } = useTranslation();
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -41,26 +44,26 @@ export function AshHeapModal({
       className="ash-heap-modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label={`${playerName} — Ash Heap (${ashHeap.length})`}
+      aria-label={t('ashHeapModal.title', { playerName, count: ashHeap.length })}
       onClick={onClose}
     >
       <div className="ash-heap-modal" onClick={(event) => event.stopPropagation()}>
         <div className="ash-heap-modal-header">
           <h3 className="ash-heap-modal-title">
-            {playerName} — Ash Heap ({ashHeap.length})
+            {t('ashHeapModal.title', { playerName, count: ashHeap.length })}
           </h3>
           <button
             type="button"
             className="ash-heap-modal-close"
             onClick={onClose}
-            aria-label="Close ash heap modal"
+            aria-label={t('ashHeapModal.closeAria')}
           >
             ×
           </button>
         </div>
 
         {entries.length === 0 ? (
-          <div className="ash-heap-modal-empty">Ash heap is empty.</div>
+          <div className="ash-heap-modal-empty">{t('ashHeapModal.empty')}</div>
         ) : (
           <div className="ash-heap-modal-grid">
             {entries.map((entry) => (

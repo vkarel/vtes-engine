@@ -1,4 +1,6 @@
+import type { TFunction } from 'i18next';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useAppDispatch, useAppSelector } from '../store';
 import {
@@ -19,19 +21,19 @@ import type { DeckValidatorType, GameMode, PreconstructedDeckSummary } from '../
 
 const DEFAULT_WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8080/ws';
 
-function formatGameMode(mode: GameMode): string {
-  return mode === 'TWO_PLAYER' ? '2-Player' : 'Normal';
+function formatGameMode(mode: GameMode, t: TFunction): string {
+  return mode === 'TWO_PLAYER' ? t('lobby.gameModeTwoPlayer') : t('lobby.gameModeNormal');
 }
 
-function formatDeckValidator(validator: DeckValidatorType): string {
+function formatDeckValidator(validator: DeckValidatorType, t: TFunction): string {
   switch (validator) {
     case 'TEACHING':
-      return 'Teaching (6+ crypt, 40–90 lib)';
+      return t('lobby.validatorTeachingBadge');
     case 'TWO_PLAYER':
-      return '2-Player (8+ crypt, 40–60 lib)';
+      return t('lobby.validatorTwoPlayerBadge');
     case 'STANDARD':
     default:
-      return 'Standard (12+ crypt, 60–90 lib)';
+      return t('lobby.validatorStandardBadge');
   }
 }
 
@@ -54,6 +56,7 @@ function groupPreconsBySet(
 }
 
 export function LobbyPanel() {
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const {
     activeLobby,
@@ -215,34 +218,34 @@ export function LobbyPanel() {
   const startHint = !activeLobby
     ? ''
     : activeLobby.seats.length < 2
-      ? 'Need at least 2 seated players before starting.'
+      ? t('lobby.startHintMinPlayers')
       : !activeLobby.canStart
-        ? 'Waiting for every seated player to validate a vdb.im deck.'
-        : 'All seats ready.';
+        ? t('lobby.startHintWaitingDecks')
+        : t('lobby.startHintReady');
 
   return (
     <main className="lobby-shell">
       <div className="lobby-card identity-bar">
-        <h3>Player Identity</h3>
+        <h3>{t('lobby.playerIdentity')}</h3>
         <div className="field-row">
           <div className="field-group">
-            <label htmlFor="lobby-player-name">Display Name</label>
+            <label htmlFor="lobby-player-name">{t('lobby.displayName')}</label>
             <input
               id="lobby-player-name"
               type="text"
               value={playerName}
               onChange={(e) => dispatch(setLobbyIdentity({ playerName: e.target.value }))}
-              placeholder="e.g. Alice"
+              placeholder={t('lobby.displayNamePlaceholder')}
             />
           </div>
           <div className="field-group field-grow">
-            <label htmlFor="lobby-player-uuid">Player External UUID</label>
+            <label htmlFor="lobby-player-uuid">{t('lobby.playerUuid')}</label>
             <input
               id="lobby-player-uuid"
               type="text"
               value={playerExternalId}
               onChange={(e) => dispatch(setLobbyIdentity({ playerExternalId: e.target.value }))}
-              placeholder="Player External UUID"
+              placeholder={t('lobby.playerUuid')}
             />
           </div>
           <button
@@ -252,7 +255,7 @@ export function LobbyPanel() {
               dispatch(setLobbyIdentity({ playerExternalId: globalThis.crypto.randomUUID() }))
             }
           >
-            New UUID
+            {t('lobby.newUuid')}
           </button>
         </div>
       </div>
@@ -261,7 +264,7 @@ export function LobbyPanel() {
         <div className="error-banner" role="alert">
           <span>{error}</span>
           <button type="button" className="secondary-btn" onClick={() => dispatch(clearLobbyError())}>
-            Dismiss
+            {t('lobby.dismiss')}
           </button>
         </div>
       )}
@@ -269,37 +272,35 @@ export function LobbyPanel() {
       {!activeLobby ? (
         <div className="lobby-grid">
           <form className="lobby-card" onSubmit={handleCreateLobby}>
-            <h3>Create Game Lobby</h3>
+            <h3>{t('lobby.createTitle')}</h3>
             <div className="field-group">
-              <label htmlFor="create-game-mode">Game Mode</label>
+              <label htmlFor="create-game-mode">{t('lobby.gameMode')}</label>
               <select
                 id="create-game-mode"
                 value={gameMode}
                 onChange={(e) => setGameMode(e.target.value as GameMode)}
               >
-                <option value="NORMAL">Normal (up to 5 players, host starts when ready)</option>
-                <option value="TWO_PLAYER">2-Player Game (2 players, 3→4 opening transfers)</option>
+                <option value="NORMAL">{t('lobby.gameModeNormalOption')}</option>
+                <option value="TWO_PLAYER">{t('lobby.gameModeTwoPlayerOption')}</option>
               </select>
             </div>
             {gameMode === 'NORMAL' ? (
               <div className="field-group">
-                <label htmlFor="create-deck-validator">Deck Validator</label>
+                <label htmlFor="create-deck-validator">{t('lobby.deckValidator')}</label>
                 <select
                   id="create-deck-validator"
                   value={deckValidator}
                   onChange={(e) => setDeckValidator(e.target.value as 'STANDARD' | 'TEACHING')}
                 >
-                  <option value="STANDARD">Standard (12+ crypt, 60–90 library)</option>
-                  <option value="TEACHING">Teaching / New Blood (6+ crypt, 40–90 library)</option>
+                  <option value="STANDARD">{t('lobby.validatorStandardOption')}</option>
+                  <option value="TEACHING">{t('lobby.validatorTeachingOption')}</option>
                 </select>
               </div>
             ) : (
-              <div className="muted">
-                2-Player validator: 8+ crypt, 40–60 library, 3→4 opening transfers.
-              </div>
+              <div className="muted">{t('lobby.validatorTwoPlayerHint')}</div>
             )}
             <div className="field-group">
-              <label htmlFor="create-precon-select">Preconstructed Deck (optional)</label>
+              <label htmlFor="create-precon-select">{t('lobby.preconOptional')}</label>
               <select
                 id="create-precon-select"
                 value={
@@ -316,8 +317,8 @@ export function LobbyPanel() {
               >
                 <option value="">
                   {loadingPrecons && createPreconGroups.length === 0
-                    ? 'Loading preconstructed decks...'
-                    : '— Select a preconstructed deck or paste URL below —'}
+                    ? t('lobby.loadingPrecons')
+                    : t('lobby.selectPreconPlaceholder')}
                 </option>
                 {createPreconGroups.map(([setName, precons]) => (
                   <optgroup key={setName} label={setName}>
@@ -331,7 +332,7 @@ export function LobbyPanel() {
               </select>
             </div>
             <div className="field-group">
-              <label htmlFor="create-deck-url">Initial VDB Deck URL (optional)</label>
+              <label htmlFor="create-deck-url">{t('lobby.initialDeckUrl')}</label>
               <input
                 id="create-deck-url"
                 type="text"
@@ -341,24 +342,24 @@ export function LobbyPanel() {
               />
             </div>
             <button type="submit" disabled={busy || !playerName.trim() || !playerExternalId.trim()}>
-              {busy ? 'Creating...' : 'Create Lobby'}
+              {busy ? t('lobby.creating') : t('lobby.createLobby')}
             </button>
           </form>
 
           <div className="lobby-card">
             <div className="lobby-header">
-              <h3>Waiting Games</h3>
+              <h3>{t('lobby.waitingGames')}</h3>
               <button
                 type="button"
                 className="secondary-btn"
                 disabled={loadingLobbies}
                 onClick={() => void dispatch(fetchOpenLobbies())}
               >
-                {loadingLobbies ? 'Refreshing...' : 'Refresh'}
+                {loadingLobbies ? t('lobby.refreshing') : t('lobby.refresh')}
               </button>
             </div>
             <div className="field-group">
-              <label htmlFor="join-deck-url">Initial VDB Deck URL (optional)</label>
+              <label htmlFor="join-deck-url">{t('lobby.initialDeckUrl')}</label>
               <input
                 id="join-deck-url"
                 type="text"
@@ -369,7 +370,7 @@ export function LobbyPanel() {
             </div>
 
             {openLobbies.length === 0 ? (
-              <p className="muted">No open games waiting for players right now.</p>
+              <p className="muted">{t('lobby.noOpenGames')}</p>
             ) : (
               <div className="seat-list">
                 {openLobbies.map((lobby) => {
@@ -379,16 +380,23 @@ export function LobbyPanel() {
                     <div key={lobby.gameId} className="seat-row">
                       <div>
                         <div className="seat-title">
-                          <strong>{hostSeat?.name ?? 'Host'}&apos;s Table</strong>
+                          <strong>
+                            {t('lobby.hostTable', {
+                              host: hostSeat?.name ?? t('lobby.hostFallback'),
+                            })}
+                          </strong>
                           <span className="pill pill-connecting">
-                            {formatGameMode(lobby.gameMode)}
+                            {formatGameMode(lobby.gameMode, t)}
                           </span>
                           <span className="pill pill-waiting">
-                            {formatDeckValidator(lobby.deckValidator)}
+                            {formatDeckValidator(lobby.deckValidator, t)}
                           </span>
                         </div>
                         <div className="seat-meta">
-                          Players: {lobby.seats.length}/{lobby.maxPlayers} | ID:{' '}
+                          {t('lobby.playersCount', {
+                            count: lobby.seats.length,
+                            max: lobby.maxPlayers,
+                          })}{' '}
                           <code>{lobby.gameId}</code>
                         </div>
                       </div>
@@ -399,7 +407,7 @@ export function LobbyPanel() {
                         }
                         onClick={() => handleJoinLobbyById(lobby.gameId)}
                       >
-                        {isFull ? 'Full' : 'Join'}
+                        {isFull ? t('lobby.full') : t('lobby.join')}
                       </button>
                     </div>
                   );
@@ -410,13 +418,13 @@ export function LobbyPanel() {
             <form className="deck-form" onSubmit={handleJoinLobby}>
               <div className="field-row">
                 <div className="field-group field-grow">
-                  <label htmlFor="join-game-id">Or Join by Game UUID</label>
+                  <label htmlFor="join-game-id">{t('lobby.orJoinByUuid')}</label>
                   <input
                     id="join-game-id"
                     type="text"
                     value={joinGameId}
                     onChange={(e) => setJoinGameId(e.target.value)}
-                    placeholder="Paste Game UUID"
+                    placeholder={t('lobby.pasteGameUuid')}
                   />
                 </div>
                 <button
@@ -426,7 +434,7 @@ export function LobbyPanel() {
                     busy || !joinGameId.trim() || !playerName.trim() || !playerExternalId.trim()
                   }
                 >
-                  Join by ID
+                  {t('lobby.joinById')}
                 </button>
               </div>
             </form>
@@ -436,29 +444,32 @@ export function LobbyPanel() {
         <div className="lobby-card">
           <div className="lobby-header">
             <div>
-              <h3>Table Lobby</h3>
+              <h3>{t('lobby.tableLobby')}</h3>
               <div className="meta">
-                Game ID: <code>{activeLobby.gameId}</code> ({activeLobby.seats.length}/
-                {activeLobby.maxPlayers} seats)
+                {t('lobby.gameIdSeats', {
+                  gameId: activeLobby.gameId,
+                  count: activeLobby.seats.length,
+                  max: activeLobby.maxPlayers,
+                })}
               </div>
             </div>
             <div className="prompt-row">
-              <span className="pill pill-connecting">{formatGameMode(activeLobby.gameMode)}</span>
+              <span className="pill pill-connecting">{formatGameMode(activeLobby.gameMode, t)}</span>
               <span className="pill pill-waiting">
-                {formatDeckValidator(activeLobby.deckValidator)}
+                {formatDeckValidator(activeLobby.deckValidator, t)}
               </span>
               <span className={`pill ${activeLobby.status === 'OPEN' ? 'pill-waiting' : 'pill-ready'}`}>
                 {activeLobby.status}
               </span>
               <button type="button" className="secondary-btn" onClick={() => void handleCopyId()}>
-                {copied ? 'Copied' : 'Copy ID'}
+                {copied ? t('lobby.copied') : t('lobby.copyId')}
               </button>
               <button
                 type="button"
                 className="secondary-btn"
                 onClick={() => void dispatch(refreshLobby({ gameId: activeLobby.gameId }))}
               >
-                Refresh
+                {t('lobby.refresh')}
               </button>
               <button
                 type="button"
@@ -468,7 +479,7 @@ export function LobbyPanel() {
                   dispatch(leaveLobby());
                 }}
               >
-                Leave Lobby
+                {t('lobby.leaveLobby')}
               </button>
             </div>
           </div>
@@ -476,7 +487,7 @@ export function LobbyPanel() {
           {activeLobby.status === 'OPEN' && mySeat && (
             <form className="deck-form" onSubmit={handleSelectDeck}>
               <div className="field-group">
-                <label htmlFor="lobby-precon-select">Preconstructed Deck</label>
+                <label htmlFor="lobby-precon-select">{t('lobby.preconLabel')}</label>
                 <select
                   id="lobby-precon-select"
                   value={
@@ -494,8 +505,8 @@ export function LobbyPanel() {
                 >
                   <option value="">
                     {loadingPrecons && activePreconGroups.length === 0
-                      ? 'Loading preconstructed decks...'
-                      : '— Select a preconstructed deck or paste URL below —'}
+                      ? t('lobby.loadingPrecons')
+                      : t('lobby.selectPreconPlaceholder')}
                   </option>
                   {activePreconGroups.map(([setName, precons]) => (
                     <optgroup key={setName} label={setName}>
@@ -510,7 +521,7 @@ export function LobbyPanel() {
               </div>
               <div className="field-row">
                 <div className="field-group field-grow">
-                  <label htmlFor="lobby-vdb-url">Your VDB Deck URL</label>
+                  <label htmlFor="lobby-vdb-url">{t('lobby.yourDeckUrl')}</label>
                   <input
                     id="lobby-vdb-url"
                     type="text"
@@ -520,7 +531,7 @@ export function LobbyPanel() {
                   />
                 </div>
                 <button type="submit" disabled={busy || !selectedDeckUrl.trim()}>
-                  {busy ? 'Validating...' : 'Import & Validate Deck'}
+                  {busy ? t('lobby.validating') : t('lobby.importAndValidate')}
                 </button>
               </div>
             </form>
@@ -534,26 +545,30 @@ export function LobbyPanel() {
                   <div>
                     <div className="seat-title">
                       <strong>{seat.name}</strong>
-                      {isMe && <span className="pill pill-connecting">YOU</span>}
-                      {seat.host && <span className="pill pill-host">HOST</span>}
+                      {isMe && <span className="pill pill-connecting">{t('lobby.badgeYou')}</span>}
+                      {seat.host && <span className="pill pill-host">{t('lobby.badgeHost')}</span>}
                       <span className={`pill ${seat.ready ? 'pill-ready' : 'pill-waiting'}`}>
-                        {seat.ready ? 'READY' : 'WAITING'}
+                        {seat.ready ? t('lobby.badgeReady') : t('lobby.badgeWaiting')}
                       </span>
                     </div>
                     <div className="seat-meta">
                       {seat.ready ? (
                         <>
-                          Deck: <strong>{seat.deckName ?? 'VDB Deck'}</strong>
-                          {seat.deckAuthor ? ` by ${seat.deckAuthor}` : ''} | Crypt:{' '}
-                          {seat.cryptCount} | Library: {seat.libraryCount}{' '}
+                          {t('lobby.deckLabel')}{' '}
+                          <strong>{seat.deckName ?? t('lobby.deckFallback')}</strong>
+                          {seat.deckAuthor
+                            ? ` ${t('lobby.byAuthor', { author: seat.deckAuthor })}`
+                            : ''}{' '}
+                          | {t('lobby.cryptCount', { count: seat.cryptCount })} |{' '}
+                          {t('lobby.libraryCount', { count: seat.libraryCount })}{' '}
                           {seat.deckUrl && (
                             <a href={seat.deckUrl} target="_blank" rel="noreferrer">
-                              Open on VDB
+                              {t('lobby.openOnVdb')}
                             </a>
                           )}
                         </>
                       ) : (
-                        'No vdb.im deck selected yet'
+                        t('lobby.noDeckYet')
                       )}
                     </div>
                   </div>
@@ -577,16 +592,16 @@ export function LobbyPanel() {
                   )
                 }
               >
-                {busy ? 'Starting...' : 'Start Match'}
+                {busy ? t('lobby.starting') : t('lobby.startMatch')}
               </button>
             </div>
           )}
 
           {activeLobby.status === 'STARTED' && (
             <div className="lobby-footer">
-              <span className="muted">Match started! Opening WebSocket table view...</span>
+              <span className="muted">{t('lobby.matchStarted')}</span>
               <button type="button" onClick={() => dispatch(setViewMode('table'))}>
-                Go to Table
+                {t('lobby.goToTable')}
               </button>
             </div>
           )}

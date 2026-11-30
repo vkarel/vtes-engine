@@ -1,5 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 
+import {
+  translateArgumentLabel,
+  translateEntityType,
+  translateGameAction,
+  translateOptionDomain,
+  translateOptionLabel,
+  translateUnit,
+} from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { selectCardById } from '../store/cardsSlice';
 import { sendGameMessage } from '../store/wsMiddleware';
@@ -25,6 +34,7 @@ interface ArgumentPromptFormProps {
 }
 
 export function ArgumentPromptForm({ gameId, playerId, prompt }: ArgumentPromptFormProps) {
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const playersById = useAppSelector((state) => state.game.playersById);
   const entitiesById = useAppSelector((state) => state.game.entitiesById);
@@ -36,7 +46,10 @@ export function ArgumentPromptForm({ gameId, playerId, prompt }: ArgumentPromptF
     dispatch(sendGameMessage(buildProvideArgumentCommand(gameId, playerId, prompt, value)));
   };
 
-  const title = `${prompt.actionName ?? prompt.gameActionDefinitionId}: ${prompt.argumentName}`;
+  const actionLabel =
+    sourceCard?.name ?? translateGameAction(t, prompt.gameActionDefinitionId, prompt.actionName);
+  const argLabel = translateArgumentLabel(t, prompt.gameActionDefinitionId, prompt.argumentName);
+  const title = `${actionLabel}: ${argLabel}`;
 
   return (
     <div className="prompt-card">
@@ -95,6 +108,7 @@ function LegacyArgumentInput({
   prompt: ClientArgumentPrompt;
   selectedEntityId: string | null;
 }) {
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const [text, setText] = useState('');
 
@@ -122,14 +136,18 @@ function LegacyArgumentInput({
         type="text"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={selectedEntityId ? `Value (selected ${selectedEntityId})` : 'Enter argument value'}
+        placeholder={
+          selectedEntityId
+            ? t('argumentPrompt.valueSelected', { id: selectedEntityId })
+            : t('argumentPrompt.enterValue')
+        }
       />
       {selectedEntityId && (
         <button type="button" className="secondary-btn" onClick={() => setText(selectedEntityId)}>
-          Use Selected
+          {t('argumentPrompt.useSelected')}
         </button>
       )}
-      <button type="submit">Submit</button>
+      <button type="submit">{t('argumentPrompt.submit')}</button>
     </form>
   );
 }
@@ -141,6 +159,7 @@ function NumberRangeInput({
   spec: NumberRangeSpec;
   onSubmit: (value: ArgumentValue) => void;
 }) {
+  const { t } = useTranslation();
   const [value, setValue] = useState<number>(spec.min);
 
   useEffect(() => {
@@ -157,19 +176,23 @@ function NumberRangeInput({
     value >= spec.min &&
     value <= spec.max &&
     (value - spec.min) % spec.step === 0;
+  const translatedUnit = translateUnit(t, spec.unit);
+  const unitSuffix = translatedUnit ? ` ${translatedUnit}` : '';
 
   return (
     <div className="prompt-stack">
       <div className="muted">
-        Choose {spec.min}–{spec.max}
-        {spec.unit ? ` ${spec.unit}` : ''}
+        {t('argumentPrompt.chooseRange', {
+          range: `${spec.min}–${spec.max}`,
+          unit: unitSuffix,
+        })}
       </div>
       {quickValues.length > 0 && (
         <div className="button-list">
           {quickValues.map((n) => (
             <button key={n} type="button" onClick={() => onSubmit({ kind: 'NUMBER', value: n })}>
               {n}
-              {spec.unit ? ` ${spec.unit}` : ''}
+              {unitSuffix}
             </button>
           ))}
         </div>
@@ -193,7 +216,7 @@ function NumberRangeInput({
             onChange={(e) => setValue(Number.parseInt(e.target.value, 10))}
           />
           <button type="submit" disabled={!valid}>
-            Submit
+            {t('argumentPrompt.submit')}
           </button>
         </form>
       )}
@@ -212,6 +235,7 @@ function EntityChoiceInput({
   labelFor: (id: string) => string;
   onSubmit: (value: ArgumentValue) => void;
 }) {
+  const { t } = useTranslation();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -234,14 +258,19 @@ function EntityChoiceInput({
     });
   };
 
+  const countLabel =
+    spec.minSelections === spec.maxSelections
+      ? String(spec.minSelections)
+      : `${spec.minSelections}–${spec.maxSelections}`;
+  const typeLabels = spec.entityTypes.map((type) => translateEntityType(t, type)).join(' / ');
+
   return (
     <div className="prompt-stack">
       <div className="muted">
-        Select {spec.minSelections === spec.maxSelections ? spec.minSelections : `${spec.minSelections}–${spec.maxSelections}`}{' '}
-        target ({spec.entityTypes.join(' / ')}) — highlighted on table
+        {t('argumentPrompt.selectTarget', { count: countLabel, types: typeLabels })}
       </div>
       {spec.candidateIds.length === 0 ? (
-        <div className="muted">No eligible targets available.</div>
+        <div className="muted">{t('argumentPrompt.noEligibleTargets')}</div>
       ) : singleSelect ? (
         <div className="prompt-stack">
           {candidateSelected && (
@@ -249,7 +278,7 @@ function EntityChoiceInput({
               type="button"
               onClick={() => onSubmit({ kind: 'ENTITIES', entityIds: [candidateSelected] })}
             >
-              Confirm Table Selection: {labelFor(candidateSelected)}
+              {t('argumentPrompt.confirmTableSelection', { label: labelFor(candidateSelected) })}
             </button>
           )}
           <div className="button-list">
@@ -290,7 +319,7 @@ function EntityChoiceInput({
             }
             onClick={() => onSubmit({ kind: 'ENTITIES', entityIds: selectedIds })}
           >
-            Confirm ({selectedIds.length})
+            {t('argumentPrompt.confirmCount', { count: selectedIds.length })}
           </button>
         </div>
       )}
@@ -307,6 +336,7 @@ function AllocationInput({
   labelFor: (id: string) => string;
   onSubmit: (value: ArgumentValue) => void;
 }) {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState<Record<string, number>>({});
 
   useEffect(() => {
@@ -340,11 +370,18 @@ function AllocationInput({
     return out;
   };
 
+  const translatedUnit = translateUnit(t, spec.unit);
+  const unitSuffix = translatedUnit ? ` ${translatedUnit}` : '';
+
   return (
     <div className="prompt-stack">
       <div className="muted">
-        Allocate {spec.minTotal === spec.maxTotal ? spec.maxTotal : `${spec.minTotal}–${spec.maxTotal}`}
-        {spec.unit ? ` ${spec.unit}` : ''} across &ge; {spec.minTargets} target(s). Assigned:{' '}
+        {t('argumentPrompt.allocateHeader', {
+          total: spec.minTotal === spec.maxTotal ? String(spec.maxTotal) : `${spec.minTotal}–${spec.maxTotal}`,
+          unit: unitSuffix,
+          minTargets: spec.minTargets,
+        })}{' '}
+        {t('argumentPrompt.assigned')}{' '}
         <strong>
           {status.total} / {spec.maxTotal}
         </strong>
@@ -385,7 +422,7 @@ function AllocationInput({
         disabled={!status.valid}
         onClick={() => onSubmit({ kind: 'ALLOCATION', allocations: cleanedAllocations() })}
       >
-        Confirm Allocations
+        {t('argumentPrompt.confirmAllocations')}
       </button>
     </div>
   );
@@ -398,6 +435,7 @@ function OptionChoiceInput({
   spec: OptionChoiceSpec;
   onSubmit: (value: ArgumentValue) => void;
 }) {
+  const { t } = useTranslation();
   const [filter, setFilter] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -407,13 +445,17 @@ function OptionChoiceInput({
   }, [spec]);
 
   const query = filter.trim().toLowerCase();
-  const visible = spec.options.filter(
-    (opt) =>
+  const visible = spec.options.filter((opt) => {
+    const localizedLabel = translateOptionLabel(t, spec.domain, opt.value, opt.label);
+    return (
       !query ||
+      localizedLabel.toLowerCase().includes(query) ||
       opt.label.toLowerCase().includes(query) ||
-      opt.value.toLowerCase().includes(query),
-  );
+      opt.value.toLowerCase().includes(query)
+    );
+  });
   const singleSelect = spec.minSelections === 1 && spec.maxSelections === 1;
+  const domainLabel = translateOptionDomain(t, spec.domain);
 
   const toggleOption = (val: string) => {
     setSelected((prev) => {
@@ -429,13 +471,13 @@ function OptionChoiceInput({
 
   return (
     <div className="prompt-stack">
-      <div className="muted">Choose {spec.domain}</div>
+      <div className="muted">{t('argumentPrompt.chooseDomain', { domain: domainLabel })}</div>
       {spec.options.length > 8 && (
         <input
           type="text"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          placeholder={`Filter ${spec.domain.toLowerCase()}...`}
+          placeholder={t('argumentPrompt.filterDomain', { domain: domainLabel.toLowerCase() })}
         />
       )}
       <div className="option-scroll button-list">
@@ -452,7 +494,7 @@ function OptionChoiceInput({
                   : toggleOption(opt.value)
               }
             >
-              {opt.label}
+              {translateOptionLabel(t, spec.domain, opt.value, opt.label)}
             </button>
           );
         })}
@@ -463,7 +505,7 @@ function OptionChoiceInput({
           disabled={selected.length < spec.minSelections || selected.length > spec.maxSelections}
           onClick={() => onSubmit({ kind: 'OPTIONS', values: selected })}
         >
-          Confirm ({selected.length})
+          {t('argumentPrompt.confirmCount', { count: selected.length })}
         </button>
       )}
     </div>

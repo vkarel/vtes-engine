@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
+import { translatePhase, translateRegion } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { loadKrcgCards } from '../store/cardsSlice';
 import { clearLobbyError, createScenario } from '../store/lobbySlice';
@@ -110,6 +112,7 @@ function AttributeRowEditor({
   onChange: (next: AttributeEntry) => void;
   onRemove: () => void;
 }) {
+  const { t } = useTranslation();
   const knownAttrs = attributesForScope(scope);
   const meta = !entry.isCustom ? findAttributeMetadata(scope, entry.key) : undefined;
   const isCustom = entry.isCustom || (entry.key !== '' && meta === undefined);
@@ -141,7 +144,7 @@ function AttributeRowEditor({
               {attr.label} ({attr.key})
             </option>
           ))}
-          <option value={CUSTOM_ATTR_KEY}>Custom attribute...</option>
+          <option value={CUSTOM_ATTR_KEY}>{t('scenario.customAttribute')}</option>
         </select>
 
         {meta && (meta.valueType === 'enum' || meta.valueType === 'boolean') && meta.options ? (
@@ -169,13 +172,18 @@ function AttributeRowEditor({
           <input
             aria-label={`Value for ${entry.key || 'custom attribute'}`}
             type="text"
-            placeholder="value"
+            placeholder={t('scenario.valuePlaceholder')}
             value={entry.value}
             onChange={(e) => onChange({ ...entry, value: e.target.value })}
           />
         )}
 
-        <button type="button" className="danger-btn" onClick={onRemove} title="Remove attribute">
+        <button
+          type="button"
+          className="danger-btn"
+          onClick={onRemove}
+          title={t('scenario.removeAttributeTitle')}
+        >
           ×
         </button>
       </div>
@@ -183,7 +191,7 @@ function AttributeRowEditor({
       {isCustom && (
         <input
           type="text"
-          placeholder="Custom attribute key (e.g. huntingGroundUsed)"
+          placeholder={t('scenario.customAttrKeyPlaceholder')}
           value={entry.key}
           onChange={(e) => onChange({ ...entry, key: e.target.value, isCustom: true })}
         />
@@ -199,6 +207,7 @@ function AttributeRowEditor({
 }
 
 export function ScenarioBuilderPanel() {
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const busy = useAppSelector((state) => state.lobby.busy);
   const error = useAppSelector((state) => state.lobby.error);
@@ -317,27 +326,26 @@ export function ScenarioBuilderPanel() {
         <div className="lobby-error" role="alert">
           <span>{error}</span>
           <button type="button" className="secondary-btn" onClick={() => dispatch(clearLobbyError())}>
-            Dismiss
+            {t('lobby.dismiss')}
           </button>
         </div>
       )}
 
       {cardsStatus === 'loading' && (
-        <div className="panel-card hint">Loading KRCG card catalog for name search...</div>
+        <div className="panel-card hint">{t('scenario.loadingKrcg')}</div>
       )}
 
       {cardsStatus === 'failed' && (
         <div className="lobby-error" role="alert">
           <span>
-            KRCG card catalog failed to load ({cardsError ?? 'network error'}). Search by name is
-            unavailable until loaded; numeric card IDs still work.
+            {t('scenario.krcgFailed', { error: cardsError ?? t('scenario.networkError') })}
           </span>
           <button
             type="button"
             className="secondary-btn"
             onClick={() => void dispatch(loadKrcgCards(KRCG_URL))}
           >
-            Retry KRCG
+            {t('scenario.retryKrcg')}
           </button>
         </div>
       )}
@@ -345,11 +353,8 @@ export function ScenarioBuilderPanel() {
       <section className="panel-card">
         <div className="scenario-header">
           <div>
-            <h2>Scenario Builder</h2>
-            <p className="hint">
-              Configure players, minions/cards, attached permanents, custom attributes, starting
-              phase, and active player. All players start with 4 transfers by default.
-            </p>
+            <h2>{t('scenario.title')}</h2>
+            <p className="hint">{t('scenario.description')}</p>
           </div>
           <div className="action-buttons">
             <label className="checkbox-label">
@@ -358,27 +363,27 @@ export function ScenarioBuilderPanel() {
                 checked={showImplementedOnly}
                 onChange={(e) => setShowImplementedOnly(e.target.checked)}
               />
-              Implemented cards only
+              {t('scenario.implementedOnly')}
             </label>
             <button
               type="button"
               className="secondary-btn"
               onClick={() => setShowAttrGuide((v) => !v)}
             >
-              {showAttrGuide ? 'Hide Attribute Help' : 'Attribute Help'}
+              {showAttrGuide ? t('scenario.hideAttrHelp') : t('scenario.showAttrHelp')}
             </button>
             <button type="button" className="secondary-btn" onClick={addPlayer}>
-              + Add Player
+              {t('scenario.addPlayer')}
             </button>
             <button type="button" disabled={busy || players.length < 2} onClick={() => void handleStartScenario()}>
-              {busy ? 'Starting...' : 'Start Scenario'}
+              {busy ? t('scenario.starting') : t('scenario.startScenario')}
             </button>
           </div>
         </div>
 
         {showAttrGuide && (
           <div className="scenario-help-drawer">
-            <strong>Permanent &amp; Minion Attributes Reference</strong>
+            <strong>{t('scenario.attrReferenceTitle')}</strong>
             <div className="scenario-help-grid">
               {attributesForScope('card').map((attr) => (
                 <div key={attr.key} className="scenario-help-item">
@@ -393,7 +398,7 @@ export function ScenarioBuilderPanel() {
 
         <div className="scenario-setup-grid">
           <div className="form-row">
-            <label htmlFor="scenario-phase">Starting Phase</label>
+            <label htmlFor="scenario-phase">{t('scenario.startingPhase')}</label>
             <select
               id="scenario-phase"
               value={phase}
@@ -401,14 +406,14 @@ export function ScenarioBuilderPanel() {
             >
               {PHASES.map((p) => (
                 <option key={p} value={p}>
-                  {p}
+                  {translatePhase(t, p)}
                 </option>
               ))}
             </select>
           </div>
 
           <div className="form-row">
-            <label htmlFor="scenario-active-player">Active Player</label>
+            <label htmlFor="scenario-active-player">{t('scenario.activePlayer')}</label>
             <select
               id="scenario-active-player"
               value={activePlayerIndex}
@@ -423,7 +428,7 @@ export function ScenarioBuilderPanel() {
           </div>
 
           <div className="form-row">
-            <label htmlFor="scenario-round">Round</label>
+            <label htmlFor="scenario-round">{t('scenario.round')}</label>
             <input
               id="scenario-round"
               type="number"
@@ -436,7 +441,7 @@ export function ScenarioBuilderPanel() {
 
         <div className="scenario-attr-section">
           <div className="scenario-attr-header">
-            <span className="hint">Game Attributes</span>
+            <span className="hint">{t('scenario.gameAttributes')}</span>
             <button
               type="button"
               className="secondary-btn"
@@ -444,7 +449,7 @@ export function ScenarioBuilderPanel() {
                 setGameAttributes((prev) => [...prev, createDefaultAttribute('game')])
               }
             >
-              + Game Attribute
+              {t('scenario.addGameAttribute')}
             </button>
           </div>
           {gameAttributes.map((attr) => (
@@ -499,8 +504,11 @@ export function ScenarioBuilderPanel() {
             <section key={player.uid} className="panel-card scenario-player-card">
               <div className="scenario-player-header">
                 <h3>
-                  Seat {playerIdx + 1}: {player.name || 'Unnamed'}
-                  {activePlayerIndex === playerIdx ? ' (Active)' : ''}
+                  {t('scenario.seatHeader', {
+                    seat: playerIdx + 1,
+                    name: player.name || t('scenario.unnamed'),
+                    active: activePlayerIndex === playerIdx ? t('scenario.activeSuffix') : '',
+                  })}
                 </h3>
                 {players.length > 2 && (
                   <button
@@ -508,13 +516,13 @@ export function ScenarioBuilderPanel() {
                     className="danger-btn"
                     onClick={() => removePlayer(playerIdx)}
                   >
-                    Remove Player
+                    {t('scenario.removePlayer')}
                   </button>
                 )}
               </div>
 
               <div className="form-row">
-                <label htmlFor={`player-name-${player.uid}`}>Player Name</label>
+                <label htmlFor={`player-name-${player.uid}`}>{t('scenario.playerName')}</label>
                 <input
                   id={`player-name-${player.uid}`}
                   type="text"
@@ -527,7 +535,7 @@ export function ScenarioBuilderPanel() {
 
               <div className="scenario-attr-section">
                 <div className="scenario-attr-header">
-                  <span className="hint">Player Attributes</span>
+                  <span className="hint">{t('scenario.playerAttributes')}</span>
                   <button
                     type="button"
                     className="secondary-btn"
@@ -538,7 +546,7 @@ export function ScenarioBuilderPanel() {
                       }))
                     }
                   >
-                    + Attribute
+                    {t('scenario.addAttribute')}
                   </button>
                 </div>
                 {player.attributes.map((attr) => (
@@ -563,11 +571,11 @@ export function ScenarioBuilderPanel() {
               </div>
 
               <div className="scenario-add-card-box">
-                <span className="hint">Add Minion / Card / Attached Permanent</span>
+                <span className="hint">{t('scenario.addCardTitle')}</span>
                 <div className="scenario-add-card-controls">
                   <input
                     type="text"
-                    placeholder="Search card name or ID..."
+                    placeholder={t('scenario.searchPlaceholder')}
                     aria-label={`Search card for ${player.name}`}
                     value={player.cardSearch}
                     onChange={(e) =>
@@ -588,11 +596,14 @@ export function ScenarioBuilderPanel() {
                     <span className="hint">
                       {totalMatches === 0
                         ? numericFallbackId
-                          ? `Using numeric card ID ${numericFallbackId}`
-                          : 'No matching cards found'
+                          ? t('scenario.usingNumericId', { id: numericFallbackId })
+                          : t('scenario.noMatchingCardsFound')
                         : totalMatches > matchingCards.length
-                          ? `Showing top ${matchingCards.length} of ${totalMatches} matches`
-                          : `${totalMatches} match${totalMatches === 1 ? '' : 'es'}`}
+                          ? t('scenario.showingTopMatches', {
+                              shown: matchingCards.length,
+                              total: totalMatches,
+                            })
+                          : t('scenario.matchCount', { count: totalMatches })}
                     </span>
                   )}
                   <select
@@ -604,13 +615,15 @@ export function ScenarioBuilderPanel() {
                   >
                     {matchingCards.length === 0 ? (
                       <option value={numericFallbackId}>
-                        {numericFallbackId ? `Card ID ${numericFallbackId}` : 'No matching cards'}
+                        {numericFallbackId
+                          ? t('scenario.cardIdOption', { id: numericFallbackId })
+                          : t('scenario.noMatchingCards')}
                       </option>
                     ) : (
                       matchingCards.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name} [{c.id}] ({c.types.join('/')})
-                          {c.implemented === false ? ' [Unfinished]' : ''}
+                          {c.implemented === false ? t('scenario.unfinishedTag') : ''}
                         </option>
                       ))
                     )}
@@ -624,7 +637,7 @@ export function ScenarioBuilderPanel() {
                   >
                     {REGIONS.map((r) => (
                       <option key={r} value={r}>
-                        {r}
+                        {translateRegion(t, r)}
                       </option>
                     ))}
                   </select>
@@ -640,10 +653,10 @@ export function ScenarioBuilderPanel() {
                       }));
                     }}
                   >
-                    <option value="">Unattached (standalone permanent/card)</option>
+                    <option value="">{t('scenario.unattachedOption')}</option>
                     {allPlacedTargets.map((target) => (
                       <option key={target.uid} value={target.uid}>
-                        Attach to: {target.label}
+                        {t('scenario.attachToPrefix', { label: target.label })}
                       </option>
                     ))}
                   </select>
@@ -652,14 +665,14 @@ export function ScenarioBuilderPanel() {
                     disabled={!effectiveCardId}
                     onClick={addSelectedCard}
                   >
-                    + Add Card
+                    {t('scenario.addCard')}
                   </button>
                 </div>
               </div>
 
               <div className="scenario-cards-list">
                 {player.cards.length === 0 ? (
-                  <p className="hint">No cards placed yet.</p>
+                  <p className="hint">{t('scenario.noCardsPlaced')}</p>
                 ) : (
                   player.cards.map((card) => {
                     const cardMeta = cardsById[card.cardId];
@@ -670,8 +683,8 @@ export function ScenarioBuilderPanel() {
                           <strong>
                             {cardMeta ? cardMeta.name : `Card ${card.cardId}`} [{card.cardId}]
                             {cardMeta?.implemented === false && (
-                              <span className="badge" title="This card is a metadata stub and not yet implemented in the engine">
-                                Unfinished card
+                              <span className="badge" title={t('scenario.unfinishedTooltip')}>
+                                {t('scenario.unfinishedBadge')}
                               </span>
                             )}
                           </strong>
@@ -689,7 +702,7 @@ export function ScenarioBuilderPanel() {
                             >
                               {REGIONS.map((r) => (
                                 <option key={r} value={r}>
-                                  {r}
+                                  {translateRegion(t, r)}
                                 </option>
                               ))}
                             </select>
@@ -713,7 +726,7 @@ export function ScenarioBuilderPanel() {
                                 }))
                               }
                             >
-                              + Attr
+                              {t('scenario.addAttrShort')}
                             </button>
                             <button
                               type="button"
@@ -739,7 +752,7 @@ export function ScenarioBuilderPanel() {
                         </div>
 
                         <div className="scenario-attach-row">
-                          <span className="hint">Attached To:</span>
+                          <span className="hint">{t('scenario.attachedTo')}</span>
                           <select
                             aria-label={`Attached to for ${cardMeta?.name ?? card.cardId}`}
                             value={card.attachedToUid}
@@ -765,7 +778,7 @@ export function ScenarioBuilderPanel() {
                               }));
                             }}
                           >
-                            <option value="">Unattached</option>
+                            <option value="">{t('scenario.unattachedShort')}</option>
                             {attachTargets.map((target) => (
                               <option key={target.uid} value={target.uid}>
                                 {target.label}

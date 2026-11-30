@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
+import { translateRegion } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { resolveEntityCardImageUrl } from '../store/cardsSlice';
 import { selectEntity } from '../store/gameSlice';
@@ -156,6 +158,7 @@ function renderCardThumb(
 }
 
 export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProps) {
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const game = useAppSelector((state) => state.game.game);
   const playersById = useAppSelector((state) => state.game.playersById);
@@ -229,32 +232,32 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
   const renderReferendumPanel = (activeRef: ClientReferendum) => {
     const tally = buildReferendumTally(activeRef, playersById, entitiesById, cardsById);
     return (
-      <div className="overlay-referendum-panel" aria-label="Referendum vote tally">
+      <div className="overlay-referendum-panel" aria-label={t('contextOverlay.referendum.ariaLabel')}>
         <div className="overlay-referendum-header">
-          <span className="overlay-side-title">Referendum Votes</span>
+          <span className="overlay-side-title">{t('contextOverlay.referendum.votesTitle')}</span>
           <span className="entity-stat-pill">{activeRef.state}</span>
           {activeRef.outcome && <span className="entity-stat-pill">{activeRef.outcome}</span>}
         </div>
         <div className="overlay-referendum-columns">
           <div className="overlay-referendum-col is-for">
-            <div className="overlay-referendum-col-label">In Favor</div>
+            <div className="overlay-referendum-col-label">{t('contextOverlay.referendum.inFavor')}</div>
             <div className="overlay-referendum-count">{tally.inFavor.total}</div>
             <div className="overlay-referendum-voters">
               {tally.inFavor.voters.length > 0 ? (
                 tally.inFavor.voters.map(renderVoterLine)
               ) : (
-                <div className="muted">No votes cast</div>
+                <div className="muted">{t('contextOverlay.referendum.noVotes')}</div>
               )}
             </div>
           </div>
           <div className="overlay-referendum-col is-against">
-            <div className="overlay-referendum-col-label">Against</div>
+            <div className="overlay-referendum-col-label">{t('contextOverlay.referendum.against')}</div>
             <div className="overlay-referendum-count">{tally.against.total}</div>
             <div className="overlay-referendum-voters">
               {tally.against.voters.length > 0 ? (
                 tally.against.voters.map(renderVoterLine)
               ) : (
-                <div className="muted">No votes cast</div>
+                <div className="muted">{t('contextOverlay.referendum.noVotes')}</div>
               )}
             </div>
           </div>
@@ -267,21 +270,23 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
   const topToBottomStack = [...effectiveStack].reverse();
 
   return (
-    <div className="context-overlay" aria-label="Active game context">
+    <div className="context-overlay" aria-label={t('contextOverlay.ariaLabel')}>
       {showStackSection && (
         <div className="context-overlay-section">
           <div className="context-overlay-header">
             <div className="context-overlay-title-group">
               <strong>
                 {topToBottomStack.length > 1
-                  ? `Cancel / Evaluation Stack (${topToBottomStack.length})`
+                  ? t('contextOverlay.stack.cancelStack', { count: topToBottomStack.length })
                   : effectiveStack.length === 1
-                    ? 'Card / Action Being Played'
-                    : 'Cards in Play Resolution'}
+                    ? t('contextOverlay.stack.cardBeingPlayed')
+                    : t('contextOverlay.stack.cardsInResolution')}
               </strong>
               {gameAction && <span className="entity-stat-pill">{gameAction.state}</span>}
               {impulsePlayerName && (
-                <span className="overlay-impulse-pill">Impulse: {impulsePlayerName}</span>
+                <span className="overlay-impulse-pill">
+                  {t('contextOverlay.impulse', { name: impulsePlayerName })}
+                </span>
               )}
             </div>
             <button
@@ -289,7 +294,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
               className="context-overlay-toggle"
               onClick={() => setCollapsed((prev) => !prev)}
             >
-              {collapsed ? 'Expand' : 'Minimize'}
+              {collapsed ? t('contextOverlay.expand') : t('contextOverlay.minimize')}
             </button>
           </div>
 
@@ -318,7 +323,9 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                               <span className="entity-stat-pill">{ga.state}</span>
                             </div>
                             <div className="overlay-card-meta">
-                              Played by {controllerName ?? ga.controllerId}
+                              {t('contextOverlay.stack.playedBy', {
+                                name: controllerName ?? ga.controllerId,
+                              })}
                               {resolved.card?.types && resolved.card.types.length > 0
                                 ? ` · ${resolved.card.types.join(' / ')}`
                                 : ''}
@@ -330,7 +337,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                         </div>
                         {idx < topToBottomStack.length - 1 && (
                           <div className="overlay-stack-connector">
-                            ↓ evaluates before / cancels
+                            {t('contextOverlay.stack.evaluatesBefore')}
                           </div>
                         )}
                       </div>
@@ -353,10 +360,12 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                         <div className="overlay-card-info">
                           <div className="overlay-card-title-row">
                             <strong>{title}</strong>
-                            <span className="entity-stat-pill">AS_IS_PLAYED</span>
+                            <span className="entity-stat-pill">{translateRegion(t, 'AS_IS_PLAYED')}</span>
                           </div>
                           {controllerName && (
-                            <div className="overlay-card-meta">Controller: {controllerName}</div>
+                            <div className="overlay-card-meta">
+                              {t('contextOverlay.stack.controller', { name: controllerName })}
+                            </div>
                           )}
                           {card?.cardText && (
                             <div className="overlay-card-text">{card.cardText}</div>
@@ -396,22 +405,29 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
           <div className="context-overlay-section">
             <div className="context-overlay-header">
               <div className="context-overlay-title-group">
-                <strong>Action: {actionTitle}</strong>
+                <strong>{t('contextOverlay.action.title', { title: actionTitle })}</strong>
                 <span className="entity-stat-pill">{action.state}</span>
                 <span className="entity-stat-pill">
-                  Stealth {action.stealth} vs Intercept {action.intercept}
+                  {t('contextOverlay.action.stealthVsIntercept', {
+                    stealth: action.stealth,
+                    intercept: action.intercept,
+                  })}
                 </span>
                 {action.actionKind === 'BLEED' && (
                   <span className="entity-stat-pill">
-                    Bleed {action.bleedAmount}
+                    {t('contextOverlay.action.bleed', { amount: action.bleedAmount })}
                     {targetPlayerName ? ` → ${targetPlayerName}` : ''}
                   </span>
                 )}
                 {referendum && (
-                  <span className="entity-stat-pill">Referendum: {referendum.state}</span>
+                  <span className="entity-stat-pill">
+                    {t('contextOverlay.action.referendumState', { state: referendum.state })}
+                  </span>
                 )}
                 {impulsePlayerName && (
-                  <span className="overlay-impulse-pill">Impulse: {impulsePlayerName}</span>
+                  <span className="overlay-impulse-pill">
+                    {t('contextOverlay.impulse', { name: impulsePlayerName })}
+                  </span>
                 )}
               </div>
               {!showStackSection && (
@@ -420,7 +436,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                   className="context-overlay-toggle"
                   onClick={() => setCollapsed((prev) => !prev)}
                 >
-                  {collapsed ? 'Expand' : 'Minimize'}
+                  {collapsed ? t('contextOverlay.expand') : t('contextOverlay.minimize')}
                 </button>
               )}
             </div>
@@ -429,13 +445,15 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
               <div className="overlay-split">
                 <div className="overlay-side">
                   <div className="overlay-side-title">
-                    Acting — {actingPlayerName ?? 'Unknown'}
+                    {t('contextOverlay.action.actingSide', {
+                      player: actingPlayerName ?? t('contextOverlay.unknown'),
+                    })}
                   </div>
                   <div className="overlay-card-row">
                     {renderCardThumb(
                       actingMinion.entity,
                       actingMinion.card,
-                      actingMinion.label ?? 'Acting Minion',
+                      actingMinion.label ?? t('contextOverlay.action.actingMinion'),
                       selectedEntityId,
                       handleSelectEntity,
                       onHoverEntity,
@@ -451,11 +469,13 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                       )}
                     <div className="overlay-card-info">
                       <div>
-                        <strong>{actingMinion.label ?? 'Acting Minion'}</strong>
+                        <strong>{actingMinion.label ?? t('contextOverlay.action.actingMinion')}</strong>
                       </div>
                       {(actionCardEntity.label || actionCardStatic) && (
                         <div className="overlay-card-meta">
-                          Card: {actionCardEntity.label ?? actionCardStatic?.name}
+                          {t('contextOverlay.action.card', {
+                            card: actionCardEntity.label ?? actionCardStatic?.name,
+                          })}
                           {action.effectLevel ? ` (${action.effectLevel})` : ''}
                         </div>
                       )}
@@ -473,34 +493,42 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                         );
                       })
                     ) : (
-                      <span className="muted">No modifiers played</span>
+                      <span className="muted">{t('contextOverlay.action.noModifiers')}</span>
                     )}
                   </div>
                 </div>
 
                 <div className="overlay-side">
                   <div className="overlay-side-title">
-                    Blocking{blockingPlayerName ? ` — ${blockingPlayerName}` : ''}
+                    {blockingPlayerName
+                      ? t('contextOverlay.action.blockingSideWithPlayer', {
+                          player: blockingPlayerName,
+                        })
+                      : t('contextOverlay.action.blockingSide')}
                   </div>
                   {blockingMinion.entity ? (
                     <div className="overlay-card-row">
                       {renderCardThumb(
                         blockingMinion.entity,
                         blockingMinion.card,
-                        blockingMinion.label ?? 'Blocking Minion',
+                        blockingMinion.label ?? t('contextOverlay.action.blockingMinion'),
                         selectedEntityId,
                         handleSelectEntity,
                         onHoverEntity,
                       )}
                       <div className="overlay-card-info">
                         <div>
-                          <strong>{blockingMinion.label ?? 'Blocking Minion'}</strong>
+                          <strong>
+                            {blockingMinion.label ?? t('contextOverlay.action.blockingMinion')}
+                          </strong>
                         </div>
-                        <div className="overlay-card-meta">Attempt #{action.blockAttempt}</div>
+                        <div className="overlay-card-meta">
+                          {t('contextOverlay.action.attempt', { attempt: action.blockAttempt })}
+                        </div>
                       </div>
                     </div>
                   ) : (
-                    <div className="muted">No blocker declared yet</div>
+                    <div className="muted">{t('contextOverlay.action.noBlocker')}</div>
                   )}
                   <div className="overlay-chip-list">
                     {reactions.length > 0 ? (
@@ -514,7 +542,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                         );
                       })
                     ) : (
-                      <span className="muted">No reactions played</span>
+                      <span className="muted">{t('contextOverlay.action.noReactions')}</span>
                     )}
                   </div>
                 </div>
@@ -534,12 +562,16 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
           <div className="context-overlay-section">
             <div className="context-overlay-header">
               <div className="context-overlay-title-group">
-                <strong>Referendum: {refTitle}</strong>
+                <strong>{t('contextOverlay.referendum.title', { title: refTitle })}</strong>
                 {callingPlayerName && (
-                  <span className="entity-stat-pill">Called by {callingPlayerName}</span>
+                  <span className="entity-stat-pill">
+                    {t('contextOverlay.referendum.calledBy', { player: callingPlayerName })}
+                  </span>
                 )}
                 {impulsePlayerName && (
-                  <span className="overlay-impulse-pill">Impulse: {impulsePlayerName}</span>
+                  <span className="overlay-impulse-pill">
+                    {t('contextOverlay.impulse', { name: impulsePlayerName })}
+                  </span>
                 )}
               </div>
               {!showStackSection && (
@@ -548,7 +580,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                   className="context-overlay-toggle"
                   onClick={() => setCollapsed((prev) => !prev)}
                 >
-                  {collapsed ? 'Expand' : 'Minimize'}
+                  {collapsed ? t('contextOverlay.expand') : t('contextOverlay.minimize')}
                 </button>
               )}
             </div>
@@ -598,11 +630,13 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
           <div className="context-overlay-section">
             <div className="context-overlay-header">
               <div className="context-overlay-title-group">
-                <strong>Combat — Round {combat.round}</strong>
+                <strong>{t('contextOverlay.combat.title', { round: combat.round })}</strong>
                 <span className="entity-stat-pill">{combat.step}</span>
                 <span className="entity-stat-pill">{combat.range}</span>
                 {impulsePlayerName && (
-                  <span className="overlay-impulse-pill">Impulse: {impulsePlayerName}</span>
+                  <span className="overlay-impulse-pill">
+                    {t('contextOverlay.impulse', { name: impulsePlayerName })}
+                  </span>
                 )}
               </div>
               {!showStackSection && (
@@ -611,7 +645,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                   className="context-overlay-toggle"
                   onClick={() => setCollapsed((prev) => !prev)}
                 >
-                  {collapsed ? 'Expand' : 'Minimize'}
+                  {collapsed ? t('contextOverlay.expand') : t('contextOverlay.minimize')}
                 </button>
               )}
             </div>
@@ -620,29 +654,37 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
               <div className="overlay-split">
                 <div className="overlay-side">
                   <div className="overlay-side-title">
-                    Acting — {actingPlayerName ?? 'Unknown'}
+                    {t('contextOverlay.combat.actingSide', {
+                      player: actingPlayerName ?? t('contextOverlay.unknown'),
+                    })}
                   </div>
                   <div className="overlay-card-row">
                     {renderCardThumb(
                       actingMinion.entity,
                       actingMinion.card,
-                      actingMinion.label ?? 'Acting Combatant',
+                      actingMinion.label ?? t('contextOverlay.combat.actingCombatant'),
                       selectedEntityId,
                       handleSelectEntity,
                       onHoverEntity,
                     )}
                     <div className="overlay-card-info">
                       <div>
-                        <strong>{actingMinion.label ?? 'Acting Combatant'}</strong>
+                        <strong>
+                          {actingMinion.label ?? t('contextOverlay.combat.actingCombatant')}
+                        </strong>
                       </div>
                       <div className="overlay-card-meta">
-                        Strength {combat.actingStrength}
+                        {t('contextOverlay.combat.strength', { strength: combat.actingStrength })}
                         {combat.actingAdditionalStrikes > 0
-                          ? ` · +${combat.actingAdditionalStrikes} strike(s)`
+                          ? t('contextOverlay.combat.additionalStrikes', {
+                              count: combat.actingAdditionalStrikes,
+                            })
                           : ''}
                       </div>
                       {actingStrike && (
-                        <div className="overlay-strike-badge">Strike: {actingStrike}</div>
+                        <div className="overlay-strike-badge">
+                          {t('contextOverlay.combat.strike', { strike: actingStrike })}
+                        </div>
                       )}
                     </div>
                   </div>
@@ -663,8 +705,12 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                     <div className="overlay-chip-list">
                       {actingPackets.map((pkt) => (
                         <span key={pkt.packetId} className="overlay-chip is-damage">
-                          Incoming #{pkt.packetId}: {pkt.remaining}/{pkt.initialAmount}{' '}
-                          {pkt.damageType}
+                          {t('contextOverlay.combat.incomingDamage', {
+                            packetId: pkt.packetId,
+                            remaining: pkt.remaining,
+                            initial: pkt.initialAmount,
+                            damageType: pkt.damageType,
+                          })}
                         </span>
                       ))}
                     </div>
@@ -673,29 +719,37 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
 
                 <div className="overlay-side">
                   <div className="overlay-side-title">
-                    Defending — {defendingPlayerName ?? 'Unknown'}
+                    {t('contextOverlay.combat.defendingSide', {
+                      player: defendingPlayerName ?? t('contextOverlay.unknown'),
+                    })}
                   </div>
                   <div className="overlay-card-row">
                     {renderCardThumb(
                       defendingMinion.entity,
                       defendingMinion.card,
-                      defendingMinion.label ?? 'Defending Combatant',
+                      defendingMinion.label ?? t('contextOverlay.combat.defendingCombatant'),
                       selectedEntityId,
                       handleSelectEntity,
                       onHoverEntity,
                     )}
                     <div className="overlay-card-info">
                       <div>
-                        <strong>{defendingMinion.label ?? 'Defending Combatant'}</strong>
+                        <strong>
+                          {defendingMinion.label ?? t('contextOverlay.combat.defendingCombatant')}
+                        </strong>
                       </div>
                       <div className="overlay-card-meta">
-                        Strength {combat.defendingStrength}
+                        {t('contextOverlay.combat.strength', { strength: combat.defendingStrength })}
                         {combat.defendingAdditionalStrikes > 0
-                          ? ` · +${combat.defendingAdditionalStrikes} strike(s)`
+                          ? t('contextOverlay.combat.additionalStrikes', {
+                              count: combat.defendingAdditionalStrikes,
+                            })
                           : ''}
                       </div>
                       {defendingStrike && (
-                        <div className="overlay-strike-badge">Strike: {defendingStrike}</div>
+                        <div className="overlay-strike-badge">
+                          {t('contextOverlay.combat.strike', { strike: defendingStrike })}
+                        </div>
                       )}
                     </div>
                   </div>
@@ -716,8 +770,12 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                     <div className="overlay-chip-list">
                       {defendingPackets.map((pkt) => (
                         <span key={pkt.packetId} className="overlay-chip is-damage">
-                          Incoming #{pkt.packetId}: {pkt.remaining}/{pkt.initialAmount}{' '}
-                          {pkt.damageType}
+                          {t('contextOverlay.combat.incomingDamage', {
+                            packetId: pkt.packetId,
+                            remaining: pkt.remaining,
+                            initial: pkt.initialAmount,
+                            damageType: pkt.damageType,
+                          })}
                         </span>
                       ))}
                     </div>

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 
+import { translatePhase } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { loadKrcgCards, selectCardsError } from '../store/cardsSlice';
 import { setLobbyIdentity, setViewMode } from '../store/lobbySlice';
@@ -7,7 +9,10 @@ import {
   resetSettings,
   setAutoPassOnlyOption,
   setCardScale,
+  setLanguage,
   setLockedAngleDeg,
+  SUPPORTED_LANGUAGES,
+  type SupportedLanguage,
 } from '../store/settingsSlice';
 import { connectWs, disconnectWs, subscribeGame } from '../store/wsMiddleware';
 import type { ClientPlayer, ScenarioSeatIdentity } from '../types/protocol';
@@ -47,6 +52,7 @@ export function resolveScenarioSeatForPlayer(
 }
 
 export function ConnectionBar() {
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const connectionStatus = useAppSelector((state) => state.game.connectionStatus);
   const game = useAppSelector((state) => state.game.game);
@@ -61,6 +67,7 @@ export function ConnectionBar() {
   const lobbyPlayerId = useAppSelector((state) => state.lobby.playerExternalId);
   const scenarioGameId = useAppSelector((state) => state.lobby.scenarioGameId);
   const scenarioSeats = useAppSelector((state) => state.lobby.scenarioSeats);
+  const language = useAppSelector((state) => state.settings.language);
   const lockedAngleDeg = useAppSelector((state) => state.settings.lockedAngleDeg);
   const cardScale = useAppSelector((state) => state.settings.cardScale);
   const autoPassOnlyOption = useAppSelector((state) => state.settings.autoPassOnlyOption);
@@ -158,8 +165,8 @@ export function ConnectionBar() {
   return (
     <header className="connection-bar">
       <div className="brand">
-        <img src="/tri-snake.svg" alt="VtES Online.net logo" className="brand-logo" />
-        <span>VtES Online.net</span>
+        <img src="/tri-snake.svg" alt={t('connectionBar.title')} className="brand-logo" />
+        <span>{t('connectionBar.title')}</span>
       </div>
 
       <div className="nav-toggle">
@@ -168,21 +175,21 @@ export function ConnectionBar() {
           className={viewMode === 'lobby' ? '' : 'secondary-btn'}
           onClick={() => dispatch(setViewMode('lobby'))}
         >
-          Lobby
+          {t('connectionBar.lobby')}
         </button>
         <button
           type="button"
           className={viewMode === 'scenario' ? '' : 'secondary-btn'}
           onClick={() => dispatch(setViewMode('scenario'))}
         >
-          Scenario
+          {t('connectionBar.scenario')}
         </button>
         <button
           type="button"
           className={viewMode === 'table' ? '' : 'secondary-btn'}
           onClick={() => dispatch(setViewMode('table'))}
         >
-          Table
+          {t('connectionBar.table')}
         </button>
       </div>
 
@@ -192,29 +199,29 @@ export function ConnectionBar() {
           value={wsUrl}
           onChange={(e) => setWsUrl(e.target.value)}
           placeholder="ws://localhost:8080/ws"
-          aria-label="WebSocket URL"
+          aria-label={t('connectionBar.wsUrlAria')}
         />
         <input
           type="text"
           value={playerExternalId || lobbyPlayerId}
           onChange={(e) => setPlayerExternalId(e.target.value)}
-          placeholder="Player External UUID"
-          aria-label="Player External UUID"
+          placeholder={t('connectionBar.playerUuid')}
+          aria-label={t('connectionBar.playerUuid')}
         />
         <button
           type="button"
           className="secondary-btn"
           onClick={() => setPlayerExternalId(globalThis.crypto.randomUUID())}
-          title="Generate random UUID"
+          title={t('connectionBar.generateUuidTitle')}
         >
-          UUID
+          {t('connectionBar.generateUuid')}
         </button>
         <input
           type="text"
           value={gameId || activeLobby?.gameId || scenarioGameId || ''}
           onChange={(e) => setGameId(e.target.value)}
-          placeholder="Game UUID"
-          aria-label="Game UUID"
+          placeholder={t('connectionBar.gameUuid')}
+          aria-label={t('connectionBar.gameUuid')}
         />
         <label className="checkbox-label">
           <input
@@ -222,10 +229,10 @@ export function ConnectionBar() {
             checked={asSpectator}
             onChange={(e) => setAsSpectator(e.target.checked)}
           />
-          Spectator
+          {t('connectionBar.spectator')}
         </label>
         {connectionStatus === 'disconnected' ? (
-          <button type="submit">Connect</button>
+          <button type="submit">{t('connectionBar.connect')}</button>
         ) : (
           <>
             <button
@@ -236,27 +243,34 @@ export function ConnectionBar() {
                 dispatch(subscribeGame({ gameId: effectiveGameId, asSpectator }))
               }
             >
-              Resync
+              {t('connectionBar.resync')}
             </button>
             <button
               type="button"
               className="danger-btn"
               onClick={() => dispatch(disconnectWs())}
             >
-              Disconnect
+              {t('connectionBar.disconnect')}
             </button>
           </>
         )}
       </form>
 
       <div className="status-strip">
-        <span className={`pill pill-${connectionStatus}`}>{connectionStatus.toUpperCase()}</span>
-        <span className="meta">
-          Round {round} | Phase {game?.attributes.phase ?? '-'}
+        <span className={`pill pill-${connectionStatus}`}>
+          {t(`connectionBar.status.${connectionStatus}`, {
+            defaultValue: connectionStatus.toUpperCase(),
+          })}
         </span>
-        <span className="meta">Active: {activeName}</span>
-        <span className="meta">Impulse: {impulseName}</span>
-        <span className="meta">Seq: {lastSequence ?? '-'}</span>
+        <span className="meta">
+          {t('connectionBar.roundPhase', {
+            round,
+            phase: translatePhase(t, game?.attributes.phase),
+          })}
+        </span>
+        <span className="meta">{t('connectionBar.active', { name: activeName })}</span>
+        <span className="meta">{t('connectionBar.impulse', { name: impulseName })}</span>
+        <span className="meta">{t('connectionBar.seq', { seq: lastSequence ?? '-' })}</span>
         {cardsStatus === 'failed' ? (
           <button
             type="button"
@@ -264,11 +278,13 @@ export function ConnectionBar() {
             title={cardsError ?? undefined}
             onClick={() => dispatch(loadKrcgCards(DEFAULT_KRCG_URL))}
           >
-            Retry KRCG
+            {t('connectionBar.retryKrcg')}
           </button>
         ) : (
           <span className="meta">
-            KRCG: {cardsStatus === 'loaded' ? `${cardsCount} cards` : cardsStatus}
+            {cardsStatus === 'loaded'
+              ? t('connectionBar.krcgCards', { count: cardsCount })
+              : t('connectionBar.krcgStatus', { status: cardsStatus })}
           </span>
         )}
         <button
@@ -276,14 +292,28 @@ export function ConnectionBar() {
           className={showSettings ? '' : 'secondary-btn'}
           onClick={() => setShowSettings((prev) => !prev)}
         >
-          Settings
+          {t('connectionBar.settings')}
         </button>
       </div>
 
       {showSettings && (
-        <div className="settings-strip" aria-label="User configuration">
+        <div className="settings-strip" aria-label={t('settings.ariaLabel')}>
           <label className="settings-control">
-            <span>Locked Angle: {lockedAngleDeg}°</span>
+            <span>{t('settings.language')}</span>
+            <select
+              aria-label={t('settings.language')}
+              value={language}
+              onChange={(e) => dispatch(setLanguage(e.target.value as SupportedLanguage))}
+            >
+              {SUPPORTED_LANGUAGES.map((lang) => (
+                <option key={lang} value={lang}>
+                  {t(`language.${lang}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="settings-control">
+            <span>{t('settings.lockedAngle', { angle: lockedAngleDeg })}</span>
             <input
               type="range"
               min={0}
@@ -294,7 +324,7 @@ export function ConnectionBar() {
             />
           </label>
           <label className="settings-control">
-            <span>Card Size: {Math.round(cardScale * 100)}%</span>
+            <span>{t('settings.cardSize', { percent: Math.round(cardScale * 100) })}</span>
             <input
               type="range"
               min={60}
@@ -310,21 +340,21 @@ export function ConnectionBar() {
               checked={autoPassOnlyOption}
               onChange={(e) => dispatch(setAutoPassOnlyOption(e.target.checked))}
             />
-            <span>Auto-pass when only Pass is possible</span>
+            <span>{t('settings.autoPassOnlyOption')}</span>
           </label>
           <button
             type="button"
             className="secondary-btn"
             onClick={() => dispatch(resetSettings())}
           >
-            Reset
+            {t('settings.reset')}
           </button>
         </div>
       )}
 
       {scenarioGameId && scenarioSeats.length > 0 && (
         <div className="scenario-switcher">
-          <span className="meta">Control Player:</span>
+          <span className="meta">{t('connectionBar.controlPlayer')}</span>
           {scenarioSeats.map((seat) => {
             const isControlled = effectivePlayerId === seat.playerExternalId;
             const hasImpulse = impulseSeat?.playerExternalId === seat.playerExternalId;
@@ -363,7 +393,7 @@ export function ConnectionBar() {
               checked={autoFollowImpulse}
               onChange={(e) => setAutoFollowImpulse(e.target.checked)}
             />
-            Auto-follow impulse
+            {t('connectionBar.autoFollowImpulse')}
           </label>
         </div>
       )}

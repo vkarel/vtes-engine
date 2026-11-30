@@ -1,6 +1,9 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 export const SETTINGS_STORAGE_KEY = 'vtes.web.settings';
+export const SUPPORTED_LANGUAGES = ['en', 'cs'] as const;
+export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
+export const DEFAULT_LANGUAGE: SupportedLanguage = 'en';
 export const DEFAULT_LOCKED_ANGLE_DEG = 45;
 export const DEFAULT_CARD_SCALE = 1;
 export const DEFAULT_AUTO_PASS_ONLY_OPTION = false;
@@ -10,9 +13,17 @@ export const MIN_CARD_SCALE = 0.6;
 export const MAX_CARD_SCALE = 1.8;
 
 export interface UserSettingsState {
+  language: SupportedLanguage;
   lockedAngleDeg: number;
   cardScale: number;
   autoPassOnlyOption: boolean;
+}
+
+export function normalizeLanguage(value: unknown): SupportedLanguage {
+  return typeof value === 'string' &&
+    (SUPPORTED_LANGUAGES as readonly string[]).includes(value)
+    ? (value as SupportedLanguage)
+    : DEFAULT_LANGUAGE;
 }
 
 function clampLockedAngle(value: number): number {
@@ -35,6 +46,7 @@ export function loadPersistedSettings(): UserSettingsState {
     const raw = globalThis.localStorage?.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) {
       return {
+        language: DEFAULT_LANGUAGE,
         lockedAngleDeg: DEFAULT_LOCKED_ANGLE_DEG,
         cardScale: DEFAULT_CARD_SCALE,
         autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
@@ -42,6 +54,7 @@ export function loadPersistedSettings(): UserSettingsState {
     }
     const parsed = JSON.parse(raw) as Partial<UserSettingsState>;
     return {
+      language: normalizeLanguage(parsed.language),
       lockedAngleDeg:
         typeof parsed.lockedAngleDeg === 'number'
           ? clampLockedAngle(parsed.lockedAngleDeg)
@@ -57,6 +70,7 @@ export function loadPersistedSettings(): UserSettingsState {
     };
   } catch {
     return {
+      language: DEFAULT_LANGUAGE,
       lockedAngleDeg: DEFAULT_LOCKED_ANGLE_DEG,
       cardScale: DEFAULT_CARD_SCALE,
       autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
@@ -78,6 +92,10 @@ const settingsSlice = createSlice({
   name: 'settings',
   initialState,
   reducers: {
+    setLanguage: (state, action: PayloadAction<SupportedLanguage>) => {
+      state.language = normalizeLanguage(action.payload);
+      persistSettings(state);
+    },
     setLockedAngleDeg: (state, action: PayloadAction<number>) => {
       state.lockedAngleDeg = clampLockedAngle(action.payload);
       persistSettings(state);
@@ -91,6 +109,7 @@ const settingsSlice = createSlice({
       persistSettings(state);
     },
     resetSettings: (state) => {
+      state.language = DEFAULT_LANGUAGE;
       state.lockedAngleDeg = DEFAULT_LOCKED_ANGLE_DEG;
       state.cardScale = DEFAULT_CARD_SCALE;
       state.autoPassOnlyOption = DEFAULT_AUTO_PASS_ONLY_OPTION;
@@ -99,6 +118,11 @@ const settingsSlice = createSlice({
   },
 });
 
-export const { setLockedAngleDeg, setCardScale, setAutoPassOnlyOption, resetSettings } =
-  settingsSlice.actions;
+export const {
+  setLanguage,
+  setLockedAngleDeg,
+  setCardScale,
+  setAutoPassOnlyOption,
+  resetSettings,
+} = settingsSlice.actions;
 export default settingsSlice.reducer;

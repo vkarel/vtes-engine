@@ -16,11 +16,13 @@ import { createAppStore } from './index';
 import {
   DEFAULT_AUTO_PASS_ONLY_OPTION,
   DEFAULT_CARD_SCALE,
+  DEFAULT_LANGUAGE,
   DEFAULT_LOCKED_ANGLE_DEG,
   loadPersistedSettings,
   resetSettings,
   setAutoPassOnlyOption,
   setCardScale,
+  setLanguage,
   setLockedAngleDeg,
   SETTINGS_STORAGE_KEY,
 } from './settingsSlice';
@@ -548,31 +550,38 @@ describe('gameSlice & wsMiddleware', () => {
 
     const store = createAppStore();
     expect(store.getState().settings).toEqual({
+      language: DEFAULT_LANGUAGE,
       lockedAngleDeg: DEFAULT_LOCKED_ANGLE_DEG,
       cardScale: DEFAULT_CARD_SCALE,
       autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
     });
+    expect(DEFAULT_LANGUAGE).toBe('en');
     expect(DEFAULT_LOCKED_ANGLE_DEG).toBe(45);
     expect(DEFAULT_AUTO_PASS_ONLY_OPTION).toBe(false);
 
+    store.dispatch(setLanguage('cs'));
     store.dispatch(setLockedAngleDeg(120));
     store.dispatch(setCardScale(1.4));
     store.dispatch(setAutoPassOnlyOption(true));
     expect(store.getState().settings).toEqual({
+      language: 'cs',
       lockedAngleDeg: 90,
       cardScale: 1.4,
       autoPassOnlyOption: true,
     });
     expect(loadPersistedSettings()).toEqual({
+      language: 'cs',
       lockedAngleDeg: 90,
       cardScale: 1.4,
       autoPassOnlyOption: true,
     });
+    expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"language":"cs"');
     expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"lockedAngleDeg":90');
     expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"autoPassOnlyOption":true');
 
     store.dispatch(resetSettings());
     expect(store.getState().settings).toEqual({
+      language: 'en',
       lockedAngleDeg: 45,
       cardScale: 1,
       autoPassOnlyOption: false,

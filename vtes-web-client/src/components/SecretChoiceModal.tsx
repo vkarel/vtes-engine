@@ -1,19 +1,23 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useAppDispatch, useAppSelector } from '../store';
+import { selectCardById } from '../store/cardsSlice';
 import { sendGameMessage } from '../store/wsMiddleware';
 
 /**
  * Concurrent modal for simultaneous secret-number choices and reveal (e.g. Game of Malkav).
  */
 export function SecretChoiceModal() {
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const game = useAppSelector((state) => state.game.game);
   const viewerPlayerId = useAppSelector((state) => state.game.viewerPlayerId);
   const prompts = useAppSelector((state) => state.game.prompts);
+  const secretChoice = prompts?.secretChoice;
+  const sourceCard = useAppSelector((state) => selectCardById(state, secretChoice?.cardId));
   const [dismissedChoiceId, setDismissedChoiceId] = useState<string | null>(null);
 
-  const secretChoice = prompts?.secretChoice;
   if (!secretChoice || !game) {
     return null;
   }
@@ -52,6 +56,8 @@ export function SecretChoiceModal() {
     );
   };
 
+  const modalTitle = sourceCard?.name ?? secretChoice.title;
+
   return (
     <div
       style={{
@@ -65,7 +71,7 @@ export function SecretChoiceModal() {
       }}
       role="dialog"
       aria-modal="true"
-      aria-label={secretChoice.title}
+      aria-label={modalTitle}
     >
       <div
         style={{
@@ -79,7 +85,7 @@ export function SecretChoiceModal() {
           boxShadow: '0 12px 36px rgba(0, 0, 0, 0.55)',
         }}
       >
-        <h3 style={{ margin: '0 0 12px 0', fontSize: 18 }}>{secretChoice.title}</h3>
+        <h3 style={{ margin: '0 0 12px 0', fontSize: 18 }}>{modalTitle}</h3>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
           {secretChoice.players.map((player) => (
@@ -96,11 +102,11 @@ export function SecretChoiceModal() {
             >
               <span>
                 {player.playerName}
-                {player.playerId === viewerPlayerId ? ' (You)' : ''}
+                {player.playerId === viewerPlayerId ? t('secretChoiceModal.youSuffix') : ''}
               </span>
               {secretChoice.revealed ? (
                 <span>
-                  Chose <strong>{player.revealedChoice}</strong>{' '}
+                  {t('secretChoiceModal.chose')} <strong>{player.revealedChoice}</strong>{' '}
                   <span
                     style={{
                       marginLeft: 8,
@@ -109,8 +115,8 @@ export function SecretChoiceModal() {
                     }}
                   >
                     {(player.poolDelta ?? 0) >= 0
-                      ? `+${player.poolDelta} pool`
-                      : `${player.poolDelta} pool`}
+                      ? t('secretChoiceModal.poolDeltaPositive', { delta: player.poolDelta })
+                      : t('secretChoiceModal.poolDeltaNegative', { delta: player.poolDelta })}
                   </span>
                 </span>
               ) : (
@@ -121,7 +127,7 @@ export function SecretChoiceModal() {
                     color: player.ready ? '#5ce08a' : '#f0b94a',
                   }}
                 >
-                  {player.ready ? 'Ready' : 'Choosing...'}
+                  {player.ready ? t('secretChoiceModal.ready') : t('secretChoiceModal.choosing')}
                 </span>
               )}
             </div>
@@ -131,7 +137,10 @@ export function SecretChoiceModal() {
         {!secretChoice.revealed && canChoose && (
           <div>
             <div style={{ fontSize: 13, marginBottom: 8, color: '#c4c9d4' }}>
-              Secretly choose a number ({secretChoice.min}–{secretChoice.max}):
+              {t('secretChoiceModal.chooseRange', {
+                min: secretChoice.min,
+                max: secretChoice.max,
+              })}
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {choices.map((n) => (
@@ -158,7 +167,7 @@ export function SecretChoiceModal() {
 
         {!secretChoice.revealed && secretChoice.myChoice != null && (
           <div style={{ fontSize: 14, color: '#c4c9d4' }}>
-            You secretly chose <strong>{secretChoice.myChoice}</strong>. Waiting for other Methuselahs...
+            {t('secretChoiceModal.waitingOthers', { choice: secretChoice.myChoice })}
           </div>
         )}
 
@@ -177,7 +186,7 @@ export function SecretChoiceModal() {
                 fontWeight: 600,
               }}
             >
-              Close
+              {t('secretChoiceModal.close')}
             </button>
           </div>
         )}

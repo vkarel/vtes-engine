@@ -1,6 +1,9 @@
+import type { TFunction } from 'i18next';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import { useTranslation } from 'react-i18next';
 
+import { translateRegion } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import {
   CRYPT_CARD_BACK_URL,
@@ -93,26 +96,71 @@ interface RoleBadgeStyle {
   textColor: string;
 }
 
-function roleBadgeStyle(role: SeatRole): RoleBadgeStyle {
+function roleBadgeStyle(role: SeatRole, t: TFunction): RoleBadgeStyle {
   switch (role) {
     case 'MINE':
-      return { label: 'YOU', bgColor: 0x453414, borderColor: 0xd4a84f, textColor: '#ffd982' };
+      return {
+        label: t('table.roles.MINE'),
+        bgColor: 0x453414,
+        borderColor: 0xd4a84f,
+        textColor: '#ffd982',
+      };
     case 'PREY':
-      return { label: 'PREY', bgColor: 0x4b1d28, borderColor: 0xc73e52, textColor: '#ff9aa8' };
+      return {
+        label: t('table.roles.PREY'),
+        bgColor: 0x4b1d28,
+        borderColor: 0xc73e52,
+        textColor: '#ff9aa8',
+      };
     case 'PREDATOR':
-      return { label: 'PREDATOR', bgColor: 0x2e2140, borderColor: 0x8964c4, textColor: '#d7c2f8' };
+      return {
+        label: t('table.roles.PREDATOR'),
+        bgColor: 0x2e2140,
+        borderColor: 0x8964c4,
+        textColor: '#d7c2f8',
+      };
     case 'GRAND_PREY':
-      return { label: 'GRAND PREY', bgColor: 0x2d1b26, borderColor: 0x9b485b, textColor: '#efb2bf' };
+      return {
+        label: t('table.roles.GRAND_PREY'),
+        bgColor: 0x2d1b26,
+        borderColor: 0x9b485b,
+        textColor: '#efb2bf',
+      };
     case 'GRAND_PREDATOR':
-      return { label: 'GRAND PREDATOR', bgColor: 0x231d33, borderColor: 0x6c5499, textColor: '#c7b8e6' };
+      return {
+        label: t('table.roles.GRAND_PREDATOR'),
+        bgColor: 0x231d33,
+        borderColor: 0x6c5499,
+        textColor: '#c7b8e6',
+      };
     case 'CROSS_TABLE':
-      return { label: 'CROSS-TABLE', bgColor: 0x1e2b36, borderColor: 0x527a99, textColor: '#b8d7f0' };
+      return {
+        label: t('table.roles.CROSS_TABLE'),
+        bgColor: 0x1e2b36,
+        borderColor: 0x527a99,
+        textColor: '#b8d7f0',
+      };
     case 'OPPONENT':
-      return { label: 'OPPONENT', bgColor: 0x3b1f2b, borderColor: 0xa6495c, textColor: '#f2b6c2' };
+      return {
+        label: t('table.roles.OPPONENT'),
+        bgColor: 0x3b1f2b,
+        borderColor: 0xa6495c,
+        textColor: '#f2b6c2',
+      };
     case 'SPECTATED':
-      return { label: 'ANCHOR', bgColor: 0x272036, borderColor: 0x7c689e, textColor: '#dcd2ea' };
+      return {
+        label: t('table.roles.SPECTATED'),
+        bgColor: 0x272036,
+        borderColor: 0x7c689e,
+        textColor: '#dcd2ea',
+      };
     case 'OUSTED':
-      return { label: 'OUSTED', bgColor: 0x291a1e, borderColor: 0x6e444d, textColor: '#b58d95' };
+      return {
+        label: t('table.roles.OUSTED'),
+        bgColor: 0x291a1e,
+        borderColor: 0x6e444d,
+        textColor: '#b58d95',
+      };
   }
 }
 
@@ -234,6 +282,7 @@ type TableContextMenu =
     };
 
 export function PixiTableCanvas() {
+  const { t, i18n } = useTranslation();
   const dispatch = useAppDispatch();
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -485,7 +534,7 @@ export function PixiTableCanvas() {
                 kind: 'ACTION',
                 x: menuX,
                 y: menuY,
-                title: menuCard?.name ?? cardEntity.cardId ?? 'Choose Action',
+                title: menuCard?.name ?? cardEntity.cardId ?? t('table.contextMenu.chooseAction'),
                 card: menuCard,
                 choices: paired,
               });
@@ -794,7 +843,7 @@ export function PixiTableCanvas() {
       seatContainer.addChild(seatBox);
 
       // Header bar
-      const roleStyle = roleBadgeStyle(seat.role);
+      const roleStyle = roleBadgeStyle(seat.role, t);
       const pillW = drawBadgePill(
         seatContainer,
         roleStyle.label,
@@ -811,18 +860,18 @@ export function PixiTableCanvas() {
       const transfers = seat.player.attributes.transfers;
       const vp = seat.player.attributes.victoryPoints;
       const statusBadges = [
-        isActive ? '[ACTIVE]' : '',
-        hasImpulse ? '[IMPULSE]' : '',
-        isCandidatePlayer ? '[TARGET]' : '',
+        isActive ? t('table.activeBadge') : '',
+        hasImpulse ? t('table.impulseBadge') : '',
+        isCandidatePlayer ? t('table.targetBadge') : '',
       ]
         .filter(Boolean)
         .join(' ');
 
       const statsParts = [
         readPlayerName(seat.player),
-        `Pool ${pool}`,
-        ...(transfers && transfers !== '0' ? [`Tr ${transfers}`] : []),
-        ...(vp && vp !== '0' ? [`VP ${vp}`] : []),
+        t('table.pool', { pool }),
+        ...(transfers && transfers !== '0' ? [t('table.transfers', { transfers })] : []),
+        ...(vp && vp !== '0' ? [t('table.vp', { vp })] : []),
         `H:${seat.player.handCount} L:${seat.player.libraryCount} C:${seat.player.cryptCount} A:${seat.ashHeapCount}`,
         ...(statusBadges ? [statusBadges] : []),
       ];
@@ -851,7 +900,7 @@ export function PixiTableCanvas() {
         const edgePillH = 22;
         const edgeIconSize = 20;
         const edgeLabel = new Text({
-          text: 'EDGE',
+          text: t('table.edge'),
           style: {
             fill: '#ffd982',
             fontSize: 10,
@@ -931,7 +980,10 @@ export function PixiTableCanvas() {
 
       // Row 1: Locations & non-minion permanents
       const locLabel = new Text({
-        text: seat.locations.length > 0 ? `LOCATIONS (${seat.locations.length})` : 'LOCATIONS',
+        text:
+          seat.locations.length > 0
+            ? t('table.zones.locationsCount', { count: seat.locations.length })
+            : t('table.zones.locations'),
         style: {
           fill: seat.locations.length > 0 ? '#9c8db2' : '#584b6b',
           fontSize: 10,
@@ -954,7 +1006,10 @@ export function PixiTableCanvas() {
 
       // Row 2: Ready minions + attachments
       const readyLabel = new Text({
-        text: seat.readyMinions.length > 0 ? `READY (${seat.readyMinions.length})` : 'READY MINIONS',
+        text:
+          seat.readyMinions.length > 0
+            ? t('table.zones.readyCount', { count: seat.readyMinions.length })
+            : t('table.zones.readyMinions'),
         style: {
           fill: seat.readyMinions.length > 0 ? '#9c8db2' : '#584b6b',
           fontSize: 10,
@@ -978,7 +1033,10 @@ export function PixiTableCanvas() {
 
       // Row 3: Torpor / Incapacitated (left) ... Uncontrolled (right)
       const torporLabel = new Text({
-        text: seat.torporMinions.length > 0 ? `TORPOR (${seat.torporMinions.length})` : 'TORPOR',
+        text:
+          seat.torporMinions.length > 0
+            ? t('table.zones.torporCount', { count: seat.torporMinions.length })
+            : t('table.zones.torpor'),
         style: {
           fill: seat.torporMinions.length > 0 ? '#d98a95' : '#584b6b',
           fontSize: 10,
@@ -991,7 +1049,10 @@ export function PixiTableCanvas() {
       seatContainer.addChild(torporLabel);
 
       const unctrlLabel = new Text({
-        text: seat.uncontrolled.length > 0 ? `UNCONTROLLED (${seat.uncontrolled.length})` : 'UNCONTROLLED',
+        text:
+          seat.uncontrolled.length > 0
+            ? t('table.zones.uncontrolledCount', { count: seat.uncontrolled.length })
+            : t('table.zones.uncontrolled'),
         style: {
           fill: seat.uncontrolled.length > 0 ? '#9c8db2' : '#584b6b',
           fontSize: 10,
@@ -1140,13 +1201,25 @@ export function PixiTableCanvas() {
         ? resolveEntityCardImageUrl(topAshCard, topAshKrcg)
         : null;
 
-      drawPileTile('LIB', seat.player.libraryCount, LIBRARY_CARD_BACK_URL, 'LIB', libY);
-      drawPileTile('CRYPT', seat.player.cryptCount, CRYPT_CARD_BACK_URL, 'CRYPT', cryptY);
       drawPileTile(
-        'ASH',
+        t('table.piles.lib'),
+        seat.player.libraryCount,
+        LIBRARY_CARD_BACK_URL,
+        t('table.piles.lib'),
+        libY,
+      );
+      drawPileTile(
+        t('table.piles.crypt'),
+        seat.player.cryptCount,
+        CRYPT_CARD_BACK_URL,
+        t('table.piles.crypt'),
+        cryptY,
+      );
+      drawPileTile(
+        t('table.piles.ash'),
         seat.ashHeapCount,
         topAshImageUrl,
-        topAshKrcg?.name ?? topAshCard?.cardId ?? 'ASH',
+        topAshKrcg?.name ?? topAshCard?.cardId ?? t('table.piles.ash'),
         ashY,
         topAshCard,
         true,
@@ -1164,8 +1237,8 @@ export function PixiTableCanvas() {
       const promptText = new Text({
         text:
           connectionStatus === 'connected'
-            ? 'Connected — awaiting GAME_STATE snapshot...'
-            : 'Enter WebSocket URL, Player UUID, and Game UUID above to connect.',
+            ? t('table.awaitingSnapshot')
+            : t('table.connectPrompt'),
         style: {
           fill: '#b5a8c9',
           fontSize: 15,
@@ -1257,10 +1330,13 @@ export function PixiTableCanvas() {
       app.stage.addChild(oustedBar);
 
       const names = ousted
-        .map((o) => `${readPlayerName(o.player)} (VP ${o.player.attributes.victoryPoints ?? '0'})`)
+        .map(
+          (o) =>
+            `${readPlayerName(o.player)} (${t('table.vp', { vp: o.player.attributes.victoryPoints ?? '0' })})`,
+        )
         .join('  ·  ');
       const oustedText = new Text({
-        text: `OUSTED: ${names}`,
+        text: t('table.oustedBar', { names }),
         style: {
           fill: '#b58d95',
           fontSize: 11,
@@ -1320,8 +1396,8 @@ export function PixiTableCanvas() {
 
     const handLabel = new Text({
       text: viewerPlayerId
-        ? `My Hand (${tableProjection.viewerHand.length} visible cards)`
-        : 'Spectator View (private hands hidden)',
+        ? t('table.myHand', { count: tableProjection.viewerHand.length })
+        : t('table.spectatorView'),
       style: {
         fill: '#b5a8c9',
         fontSize: 12,
@@ -1362,8 +1438,10 @@ export function PixiTableCanvas() {
     entitiesById,
     game,
     highlights,
+    i18n.language,
     lockedAngleDeg,
     selectedEntityId,
+    t,
     tableProjection,
     textureRevision,
     viewerPlayerId,
@@ -1455,7 +1533,7 @@ export function PixiTableCanvas() {
                       dispatch(selectEntity(null));
                     }}
                   >
-                    Target
+                    {t('table.contextMenu.target')}
                   </button>
                   <button
                     type="button"
@@ -1466,7 +1544,7 @@ export function PixiTableCanvas() {
                       dispatch(selectEntity(null));
                     }}
                   >
-                    Forget
+                    {t('table.contextMenu.forget')}
                   </button>
                 </>
               )}
@@ -1480,12 +1558,16 @@ export function PixiTableCanvas() {
           <img src={hoveredCard.url} alt={hoveredCard.name} />
           <div className="card-hover-title">{hoveredCard.name}</div>
           <div className="card-hover-caption">
-            {hoveredEntity.region}
-            {hoveredBlood !== null ? ` · Blood ${hoveredBlood}` : ''}
-            {hoveredCounters !== null ? ` · Counters ${hoveredCounters}` : ''}
-            {readEntityAttr(hoveredEntity, 'contestedInPlay') === 'true' ? ' · Contested (In Play)' : ''}
+            {translateRegion(t, hoveredEntity.region)}
+            {hoveredBlood !== null ? ` · ${t('table.hover.blood', { blood: hoveredBlood })}` : ''}
+            {hoveredCounters !== null
+              ? ` · ${t('table.hover.counters', { counters: hoveredCounters })}`
+              : ''}
+            {readEntityAttr(hoveredEntity, 'contestedInPlay') === 'true'
+              ? ` · ${t('table.hover.contestedInPlay')}`
+              : ''}
             {readEntityAttr(hoveredEntity, 'contestedTitle') === 'true'
-              ? ` · Contested Title${(() => {
+              ? ` · ${t('table.hover.contestedTitle')}${(() => {
                   const titleAttr = readEntityAttr(hoveredEntity, 'title');
                   const cityAttr = readEntityAttr(hoveredEntity, 'city');
                   return titleAttr ? `: ${titleAttr}${cityAttr ? ` (${cityAttr})` : ''}` : '';
