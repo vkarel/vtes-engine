@@ -328,6 +328,22 @@ public class PlayerView extends View {
                 }
             }
         }
+        List<View> contestedViews = game().views()
+                .filter(v -> Optional.of(id()).equals(v.optionalId(Attributes.CONTROLLER)))
+                .filter(View::isContested)
+                .toList();
+        for (View contested : contestedViews) {
+            for (GameActionMap.GameActionEntry entry : contested.gameActionEntries()) {
+                GameActionDefinition def = entry.definition();
+                if (def.drawRole() != DrawActionRole.NONE) {
+                    continue;
+                }
+                View provider = resolveProvider(entry.providerId(), contested);
+                if (def.isMandatory(g, provider, contested) && def.isUsable(g, provider, contested)) {
+                    return true;
+                }
+            }
+        }
         for (CardView handCard : fetchHand()) {
             Optional<Card> cardOpt = handCard.optionalCard();
             if (cardOpt.isEmpty()) {

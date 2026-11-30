@@ -176,6 +176,18 @@ public final class StandardGameActions {
     public static final String YIELD_TITLE_CONTEST = "standard_yield_title_contest";
 
     /**
+     * Standard game action identifier for paying 1 pool during the unlock phase to
+     * continue contesting a unique permanent.
+     */
+    public static final String PAY_PERMANENT_CONTEST = "standard_pay_permanent_contest";
+
+    /**
+     * Standard game action identifier for yielding a contested unique permanent
+     * during the unlock phase (moving it to its owner's ash heap).
+     */
+    public static final String YIELD_PERMANENT_CONTEST = "standard_yield_permanent_contest";
+
+    /**
      * Standard game action identifier for gaining 1 pool during the unlock phase
      * while controlling
      * The Edge (once per unlock phase, without burning The Edge).
@@ -785,10 +797,89 @@ public final class StandardGameActions {
                 && game.view().phase() == Phase.UNLOCK
                 && isActivePlayer().test(game, subject)
                 && subject.isInPlay()
-                && !subject.isContested()
+                && !subject.isAnyContested()
                 && subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
                 && !subject.optionalBoolean(Attributes.TITLE_CONTEST_RESOLVED_THIS_TURN, false)
                 && game.hasOtherTitleContender(subject);
+    }
+
+    /**
+     * Creates the mandatory unlock-phase game action allowing a controller to pay 1 pool
+     * to continue contesting a unique permanent against another contender.
+     *
+     * @return the {@link GameActionDefinition} for paying a permanent contest
+     */
+    public static GameActionDefinition payPermanentContest() {
+        return GameActionDefinitionBuilder.create(PAY_PERMANENT_CONTEST)
+                .name("Pay Contest")
+                .use()
+                .assignable((game, subject) -> subject != null && subject.isAnyContested())
+                .usable((game, subject) -> isUnresolvedPermanentContestDuringUnlock(game, subject)
+                        && canPayPool(1).test(game, subject))
+                .mandatory(StandardGameActions::isUnresolvedPermanentContestDuringUnlock)
+                .evaluate((game, actionView) -> actionView.subject().ifPresent(perm -> {
+                    PlayerView controller = game.getView(perm.controllerId(), PlayerView.class);
+                    controller.set(Attributes.POOL, Math.max(0, controller.pool() - 1));
+                    perm.set(Attributes.PERMANENT_CONTEST_RESOLVED_THIS_TURN, true);
+                }))
+                .build();
+    }
+
+    /**
+     * Creates the mandatory unlock-phase game action allowing a controller to yield a
+     * contested unique permanent, moving it directly to its owner's ash heap.
+     *
+     * @return the {@link GameActionDefinition} for yielding a permanent contest
+     */
+    public static GameActionDefinition yieldPermanentContest() {
+        return GameActionDefinitionBuilder.create(YIELD_PERMANENT_CONTEST)
+                .name("Yield Contest")
+                .use()
+                .assignable((game, subject) -> subject != null && subject.isAnyContested())
+                .usable(StandardGameActions::isUnresolvedPermanentContestDuringUnlock)
+                .mandatory(StandardGameActions::isUnresolvedPermanentContestDuringUnlock)
+                .evaluate((game, actionView) -> actionView.subject().ifPresent(perm -> {
+                    UUID ownerId = perm.ownerId();
+                    UUID controllerId = perm.controllerId();
+                    perm.attachedToId()
+                            .map(hostId -> game.views().filter(v -> hostId.equals(v.id())).findFirst().orElse(null))
+                            .ifPresent(host -> host.detachView(perm));
+                    for (View attached : new ArrayList<>(perm.attachedViews())) {
+                        perm.detachView(attached);
+                        attached.set(Attributes.CONTESTED_IN_PLAY, false);
+                        attached.set(Attributes.LOCKED, false);
+                        attached.moveTo(Region.ASH_HEAP);
+                        PlayerView attachedOwner = resolvePlayerView(game, attached.ownerId());
+                        if (attachedOwner != null) {
+                            attachedOwner.reconcile();
+                        }
+                    }
+                    perm.set(Attributes.CONTESTED_IN_PLAY, false);
+                    perm.set(Attributes.PRE_CONTEST_REGION, (String) null);
+                    perm.set(Attributes.PERMANENT_CONTEST_RESOLVED_THIS_TURN, (String) null);
+                    perm.set(Attributes.LOCKED, false);
+                    perm.set(Attributes.CONTESTED_TITLE, false);
+                    perm.moveTo(Region.ASH_HEAP);
+                    PlayerView owner = resolvePlayerView(game, ownerId);
+                    if (owner != null) {
+                        owner.reconcile();
+                    }
+                    PlayerView controller = resolvePlayerView(game, controllerId);
+                    if (controller != null && !controller.id().equals(ownerId)) {
+                        controller.reconcile();
+                    }
+                }))
+                .build();
+    }
+
+    private static boolean isUnresolvedPermanentContestDuringUnlock(Game game, View subject) {
+        return game != null
+                && subject != null
+                && game.view().phase() == Phase.UNLOCK
+                && isActivePlayer().test(game, subject)
+                && subject.isAnyContested()
+                && !subject.optionalBoolean(Attributes.PERMANENT_CONTEST_RESOLVED_THIS_TURN, false)
+                && game.hasOtherPermanentContender(subject);
     }
 
     /**
@@ -2575,6 +2666,8 @@ public final class StandardGameActions {
                 diablerie(),
                 payTitleContest(),
                 yieldTitleContest(),
+                payPermanentContest(),
+                yieldPermanentContest(),
                 edgeUnlockPool(),
                 endPhase(),
                 passCancelPriority(),

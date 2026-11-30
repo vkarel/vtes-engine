@@ -263,7 +263,10 @@ export function ActionPanel() {
   const krcgCard = useAppSelector((state) =>
     selectCardById(state, selectedEntity?.cardId),
   );
-  const previewImageUrl = resolveEntityCardImageUrl(selectedEntity, krcgCard);
+  const previewImageUrl =
+    selectedEntity?.region === 'CONTESTED' && krcgCard?.url
+      ? krcgCard.url
+      : resolveEntityCardImageUrl(selectedEntity, krcgCard);
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
 
   useEffect(() => {

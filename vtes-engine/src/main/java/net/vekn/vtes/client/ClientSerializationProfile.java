@@ -71,6 +71,7 @@ public final class ClientSerializationProfile {
                 .inPlayAttribute(Attributes.ATTACHED_TO)
                 .inPlayAttribute(Attributes.EFFECT_LEVEL)
                 .inPlayAttribute(Attributes.CONTESTED)
+                .inPlayAttribute(Attributes.CONTESTED_IN_PLAY)
                 .inPlayAttribute(Attributes.LOCKED)
                 .inPlayAttribute(Attributes.BLOOD)
                 .inPlayAttribute(Attributes.CAPACITY)

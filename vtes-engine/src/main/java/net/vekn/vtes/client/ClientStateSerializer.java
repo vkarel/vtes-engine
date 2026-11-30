@@ -722,9 +722,14 @@ public final class ClientStateSerializer {
             case READY, TORPOR, INCAPACITATED, IN_PLAY, CONTESTED -> {
                 boolean isMinion = CardRequirements.isMinion().test(game, view);
                 evaluatedAttrs = projectInPlayEvaluatedAttributes(view, isMinion);
-                if (isSelf && viewerCanAct && view.isInPlay() && !view.isContested() && isMinion) {
-                    usableActions = collectMinionUsableActions(
-                            game, view, viewerHandCards, hasOngoingAction, minionMandatoryOnly);
+                if (isSelf && viewerCanAct) {
+                    if (view.isInPlay() && !view.isContested() && isMinion) {
+                        usableActions = collectMinionUsableActions(
+                                game, view, viewerHandCards, hasOngoingAction, minionMandatoryOnly);
+                    } else if (view.isContested()) {
+                        usableActions = collectSelfAssignedActions(
+                                game, view, hasOngoingAction, minionMandatoryOnly);
+                    }
                 }
             }
             default -> {

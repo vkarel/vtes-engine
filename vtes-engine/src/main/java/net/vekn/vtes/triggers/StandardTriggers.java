@@ -68,8 +68,37 @@ public final class StandardTriggers {
                             player.controlledPermanents().stream()
                                     .filter(v -> v.optionalString(Attributes.TITLE_CONTEST_RESOLVED_THIS_TURN).isPresent())
                                     .forEach(v -> v.set(Attributes.TITLE_CONTEST_RESOLVED_THIS_TURN, (String) null));
+                            game.views()
+                                    .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> v.optionalString(Attributes.PERMANENT_CONTEST_RESOLVED_THIS_TURN).isPresent())
+                                    .toList()
+                                    .forEach(v -> v.set(Attributes.PERMANENT_CONTEST_RESOLVED_THIS_TURN, (String) null));
+                            game.views()
+                                    .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(View::isAnyContested)
+                                    .toList()
+                                    .forEach(v -> {
+                                        if (!game.hasOtherPermanentContender(v)) {
+                                            if (v.isContested()) {
+                                                Region restoreRegion = v.optionalEnum(Attributes.PRE_CONTEST_REGION,
+                                                        Region.class, null);
+                                                if (restoreRegion == null || restoreRegion == Region.CONTESTED) {
+                                                    restoreRegion = net.vekn.vtes.cards.CardRequirements.isMinion()
+                                                            .test(game, v) ? Region.READY : Region.IN_PLAY;
+                                                }
+                                                v.set(Attributes.PRE_CONTEST_REGION, (String) null);
+                                                v.moveTo(restoreRegion);
+                                                player.reconcile();
+                                                v.syncProvidedGameActions();
+                                            }
+                                            if (v.isContestedInPlay()) {
+                                                v.set(Attributes.CONTESTED_IN_PLAY, false);
+                                            }
+                                            game.checkTitleContest(v);
+                                        }
+                                    });
                             player.controlledPermanents().stream()
-                                    .filter(v -> v.isInPlay() && !v.isContested()
+                                    .filter(v -> v.isInPlay() && !v.isAnyContested()
                                             && v.optionalBoolean(Attributes.CONTESTED_TITLE, false))
                                     .forEach(v -> {
                                         if (!game.hasOtherTitleContender(v)) {

@@ -4,6 +4,7 @@ import { buildActionLogTree } from '../components/ActionLogTree';
 import {
   CRYPT_CARD_BACK_URL,
   DEFAULT_KRCG_DATA_URL,
+  LIBRARY_CARD_BACK_URL,
   loadKrcgCards,
   normalizeKrcgCatalog,
   resolveEntityCardImageUrl,
@@ -260,6 +261,28 @@ describe('cardsSlice (KRCG database)', () => {
       ),
     ).toBe('https://static.krcg.org/card/madisong6.jpg');
     expect(resolveEntityCardImageUrl({ region: 'READY', cardId: null }, null)).toBeNull();
+  });
+
+  it('uses KRCG crypt and library card backs for contested out-of-play cards', () => {
+    expect(LIBRARY_CARD_BACK_URL).toBe('https://static.krcg.org/card/cardbacklibrary.jpg');
+    expect(
+      resolveEntityCardImageUrl(
+        { region: 'CONTESTED', cardId: '200427' },
+        { url: 'https://static.krcg.org/card/epikastarigatos.jpg', types: ['Vampire'], group: '4' },
+      ),
+    ).toBe(CRYPT_CARD_BACK_URL);
+    expect(
+      resolveEntityCardImageUrl(
+        { region: 'CONTESTED', cardId: '100845' },
+        { url: 'https://static.krcg.org/card/havenuncovered.jpg', types: ['Master'] },
+      ),
+    ).toBe(LIBRARY_CARD_BACK_URL);
+    expect(
+      resolveEntityCardImageUrl(
+        { region: 'READY', cardId: '200427' },
+        { url: 'https://static.krcg.org/card/epikastarigatos.jpg', types: ['Vampire'], group: '4' },
+      ),
+    ).toBe('https://static.krcg.org/card/epikastarigatos.jpg');
   });
 });
 

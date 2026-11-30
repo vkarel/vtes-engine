@@ -34,6 +34,7 @@ import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.GameActionDefinitions;
 import net.vekn.vtes.effects.ReferendumDefinitions;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameMode;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.enums.TitleUniqueness;
@@ -606,16 +607,25 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                 .filter(v -> !v.id().equals(enteringView.id()))
                 .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .filter(v -> v.isInPlay()
-                        || v.isContested()
+                        || v.isAnyContested()
                         || (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
                                 && v.optionalCard().map(Card::isAlly).orElse(false)))
                 .toList();
 
         if (!matches.isEmpty()) {
+            boolean twoPlayerVampire = view().gameMode() == GameMode.TWO_PLAYER && card.isVampire();
             for (View match : matches) {
-                match.contest();
+                if (twoPlayerVampire) {
+                    match.contestInPlay();
+                } else {
+                    match.contest();
+                }
             }
-            enteringView.contest();
+            if (twoPlayerVampire) {
+                enteringView.contestInPlay();
+            } else {
+                enteringView.contest();
+            }
             context.fine("Contest initiated for unique card " + enteringView.cardId());
             return context.leave(true);
         }
@@ -624,15 +634,39 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
     }
 
     /**
+     * Returns {@code true} if another permanent/uncontrolled-ally entity besides {@code contestedView}
+     * shares its card ID and is currently in play or contested.
+     *
+     * @param contestedView the contested view to check, may be null
+     * @return {@code true} if at least one other contender exists
+     */
+    public boolean hasOtherPermanentContender(View contestedView) {
+        if (contestedView == null) {
+            return false;
+        }
+        String cardId = contestedView.optionalString(Attributes.CARD_ID).orElse(null);
+        if (cardId == null) {
+            return false;
+        }
+        return views()
+                .filter(v -> !v.id().equals(contestedView.id()))
+                .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .anyMatch(v -> v.isInPlay()
+                        || v.isAnyContested()
+                        || (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                                && v.optionalCard().map(Card::isAlly).orElse(false)));
+    }
+
+    /**
      * Checks whether the title held by {@code enteringOrTitledView} is contested according to its
      * {@link Title#getUniqueness()} rule ({@code PER_CITY}, {@code PER_CLAN}, {@code UNIQUE}, or
-     * {@code NON_UNIQUE}).
+     * {@code NON_UNIQUE}). Contested vampires cannot contest titles.
      *
      * @param enteringOrTitledView the titled minion view to check
      * @return {@code true} if the title is contested by 2+ holders; {@code false} otherwise
      */
     public boolean checkTitleContest(View enteringOrTitledView) {
-        if (enteringOrTitledView == null) {
+        if (enteringOrTitledView == null || enteringOrTitledView.isAnyContested()) {
             return false;
         }
         Title title = enteringOrTitledView.enumValue(Attributes.TITLE, Title.class, null).value();
@@ -717,7 +751,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         String normalizedCity = city != null ? city.trim() : null;
         String normalizedClan = clan != null ? clan.trim() : null;
         return views()
-                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> v.isInPlay() && !v.isAnyContested())
                 .filter(v -> v.enumValue(Attributes.TITLE, Title.class, null).value() == title)
                 .filter(v -> switch (uniqueness) {
                     case NON_UNIQUE -> false;

@@ -224,6 +224,10 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (region != Region.CONTESTED && optionalBoolean(Attributes.CONTESTED, false)) {
             set(Attributes.CONTESTED, false);
         }
+        if (region != Region.READY && region != Region.TORPOR && region != Region.INCAPACITATED
+                && region != Region.IN_PLAY && optionalBoolean(Attributes.CONTESTED_IN_PLAY, false)) {
+            set(Attributes.CONTESTED_IN_PLAY, false);
+        }
         context.fine("Moved to region " + region);
         context.leave();
     }
@@ -251,13 +255,53 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     }
 
     /**
+     * Returns {@code true} if this entity is a contested vampire remaining in play
+     * under the 2-player variant rule.
+     *
+     * @return {@code true} if contested in play; {@code false} otherwise
+     */
+    public boolean isContestedInPlay() {
+        return optionalBoolean(Attributes.CONTESTED_IN_PLAY, false);
+    }
+
+    /**
+     * Returns {@code true} if this entity is contested either out of play
+     * ({@link #isContested()}) or in play ({@link #isContestedInPlay()}).
+     *
+     * @return {@code true} if contested in any form; {@code false} otherwise
+     */
+    public boolean isAnyContested() {
+        return isContested() || isContestedInPlay();
+    }
+
+    /**
      * Marks this entity as contested and moves it to {@link Region#CONTESTED}.
      */
     public void contest() {
         TraceContext context = TraceContext.of(this, "contest").enter();
+        Region currentRegion = optionalEnum(Attributes.REGION, Region.class, null);
+        if (currentRegion != null && currentRegion != Region.CONTESTED) {
+            set(Attributes.PRE_CONTEST_REGION, currentRegion);
+        }
+        if (optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+            set(Attributes.CONTESTED_TITLE, false);
+        }
         moveTo(Region.CONTESTED);
         set(Attributes.CONTESTED, true);
         context.fine("Marked as contested");
+        context.leave();
+    }
+
+    /**
+     * Marks this vampire as contested while remaining in play (2-player variant exception).
+     */
+    public void contestInPlay() {
+        TraceContext context = TraceContext.of(this, "contestInPlay").enter();
+        if (optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+            set(Attributes.CONTESTED_TITLE, false);
+        }
+        set(Attributes.CONTESTED_IN_PLAY, true);
+        context.fine("Marked as contested in play");
         context.leave();
     }
 
@@ -742,6 +786,11 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @return list of assigned game action definitions
      */
     public List<GameActionDefinition> gameActions() {
+        if (isAnyContested()) {
+            return gameActionEntries().stream()
+                    .map(GameActionMap.GameActionEntry::definition)
+                    .toList();
+        }
         return gameActions.values();
     }
 
@@ -752,7 +801,22 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @return list of provider-action entries assigned to this view
      */
     public List<GameActionMap.GameActionEntry> gameActionEntries() {
-        return gameActions.entries();
+        List<GameActionMap.GameActionEntry> base = gameActions.entries();
+        if (!isAnyContested() || game == null || game.gameActionDefinitions() == null) {
+            return base;
+        }
+        List<GameActionMap.GameActionEntry> combined = new ArrayList<>(base);
+        addContestedStandardAction(combined, net.vekn.vtes.effects.StandardGameActions.PAY_PERMANENT_CONTEST);
+        addContestedStandardAction(combined, net.vekn.vtes.effects.StandardGameActions.YIELD_PERMANENT_CONTEST);
+        return Collections.unmodifiableList(combined);
+    }
+
+    private void addContestedStandardAction(List<GameActionMap.GameActionEntry> target, String actionId) {
+        if (target.stream().anyMatch(e -> actionId.equals(e.definition().id()))) {
+            return;
+        }
+        game.gameActionDefinitions().findById(actionId)
+                .ifPresent(def -> target.add(new GameActionMap.GameActionEntry(entityId, def)));
     }
 
     /**
@@ -762,7 +826,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @return list of usable game action definitions
      */
     public List<GameActionDefinition> usableGameActions() {
-        return gameActions.entries().stream()
+        return gameActionEntries().stream()
                 .filter(entry -> entry.definition().isUsable(game, resolveActionProvider(entry.providerId()), this))
                 .map(GameActionMap.GameActionEntry::definition)
                 .toList();

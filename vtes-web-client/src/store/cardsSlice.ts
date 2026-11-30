@@ -6,6 +6,7 @@ export const DEFAULT_KRCG_DATA_URL = 'https://static.krcg.org/data/vtes.json';
 export const DEFAULT_BACKEND_CARDS_URL = '/api/v1/frontend/cards';
 export const KRCG_FETCH_TIMEOUT_MS = 10_000;
 export const CRYPT_CARD_BACK_URL = 'https://static.krcg.org/card/cardbackcrypt.jpg';
+export const LIBRARY_CARD_BACK_URL = 'https://static.krcg.org/card/cardbacklibrary.jpg';
 
 export interface CardsState {
   status: 'idle' | 'loading' | 'loaded' | 'failed';
@@ -241,17 +242,26 @@ export const selectCardImageUrl = (
 
 /**
  * Resolves the artwork or card-back URL for a table entity, falling back to
- * {@link CRYPT_CARD_BACK_URL} for other players' face-down uncontrolled crypt cards.
+ * {@link CRYPT_CARD_BACK_URL} for other players' face-down uncontrolled crypt cards
+ * and {@link CRYPT_CARD_BACK_URL} / {@link LIBRARY_CARD_BACK_URL} for contested out-of-play cards.
  */
 export function resolveEntityCardImageUrl(
   entity: Pick<ClientEntity, 'region' | 'cardId'> | null | undefined,
-  krcgCard: Pick<KrcgCard, 'url'> | null | undefined,
+  krcgCard: (Pick<KrcgCard, 'url'> & Partial<Pick<KrcgCard, 'types' | 'group'>>) | null | undefined,
 ): string | null {
   if (!entity) {
     return null;
   }
   if (entity.region === 'UNCONTROLLED' && !entity.cardId) {
     return CRYPT_CARD_BACK_URL;
+  }
+  if (entity.region === 'CONTESTED') {
+    const isCrypt = Boolean(
+      krcgCard?.types?.some((t) => t === 'Vampire' || t === 'Imbued') ||
+        (krcgCard?.group !== undefined && krcgCard?.group !== null) ||
+        entity.cardId?.startsWith('2'),
+    );
+    return isCrypt ? CRYPT_CARD_BACK_URL : LIBRARY_CARD_BACK_URL;
   }
   return krcgCard?.url ? krcgCard.url : null;
 }

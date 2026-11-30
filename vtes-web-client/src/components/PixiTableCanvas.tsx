@@ -459,6 +459,11 @@ export function PixiTableCanvas() {
         drawBadgePill(tile, entity.region, 4, nextBadgeY, stateBg, stateText, stateBorder, cardW - 8, pillFont);
         nextBadgeY -= 17;
       }
+      const contestedInPlay = readEntityAttr(entity, 'contestedInPlay') === 'true';
+      if (contestedInPlay && !STATE_BADGE_REGIONS.has(entity.region) && (texture || faceDown)) {
+        drawBadgePill(tile, 'CONTESTED', 4, nextBadgeY, 0x191322, '#dcd2ea', 0x6f5a8c, cardW - 8, pillFont);
+        nextBadgeY -= 17;
+      }
       const contestedTitle = readEntityAttr(entity, 'contestedTitle') === 'true';
       if (contestedTitle && (texture || faceDown)) {
         drawBadgePill(tile, 'TITLE CONTEST', 4, nextBadgeY, 0x4a1d0d, '#ffd59e', 0xe68a2e, cardW - 8, pillFont);
@@ -1018,6 +1023,7 @@ export function PixiTableCanvas() {
             {hoveredEntity.region}
             {hoveredBlood !== null ? ` · Blood ${hoveredBlood}` : ''}
             {hoveredCounters !== null ? ` · Counters ${hoveredCounters}` : ''}
+            {readEntityAttr(hoveredEntity, 'contestedInPlay') === 'true' ? ' · Contested (In Play)' : ''}
             {readEntityAttr(hoveredEntity, 'contestedTitle') === 'true'
               ? ` · Contested Title${(() => {
                   const titleAttr = readEntityAttr(hoveredEntity, 'title');
