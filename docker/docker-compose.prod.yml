@@ -1,0 +1,173 @@
+# Production GCE Docker Compose stack with Caddy TLS & 2x frontend / 2x backend redundancy.
+#
+# Topology:
+#   - 1x caddy           (ports 80, 443 -> automatic Let's Encrypt HTTPS + /api & /ws load balancing)
+#   - 1x vtes-web-client (internal port 80 -> static SPA)
+#   - 2x vtes-frontend   (internal port 8080 -> vtes-frontend-1, vtes-frontend-2)
+#   - 2x vtes-backend    (internal port 8080 -> vtes-backend-1, vtes-backend-2, shared vtes-game-store)
+#   - 1x vtes-registry   (internal port 8080 -> player/game directory & leases)
+#
+# Recommended GCE VM sizing:
+#   - Native images (default, IMAGE_TAG=native): e2-small (2 vCPU, 2 GB RAM) or e2-medium (4 GB RAM)
+#   - JVM images (IMAGE_TAG=latest): e2-standard-2 (2 vCPU, 8 GB RAM) or e2-medium with JAVA_TOOL_OPTIONS="-Xmx384m"
+#
+# Usage on the GCE VM:
+#   cp .env.prod.example .env
+#   # edit .env with your domain and GitLab registry image path
+#   docker compose -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.prod.yml up -d --remove-orphans
+
+x-backend-env: &backend-env
+  QUARKUS_HTTP_PORT: "8080"
+  QUARKUS_LOG_LEVEL: "${VTES_LOG_LEVEL:-INFO}"
+  QUARKUS_OTEL_TRACES_EXPORTER: "${VTES_OTEL_TRACES_EXPORTER:-none}"
+  QUARKUS_OTEL_LOGS_EXPORTER: "${VTES_OTEL_LOGS_EXPORTER:-none}"
+  VTES_BACKEND_REGISTRY_URL: http://vtes-registry:8080
+  VTES_BACKEND_LEASE_TTL_MS: "${VTES_BACKEND_LEASE_TTL_MS:-30000}"
+  VTES_BACKEND_HEARTBEAT_INTERVAL_MS: "${VTES_BACKEND_HEARTBEAT_INTERVAL_MS:-10000}"
+  VTES_BACKEND_HEARTBEAT_ENABLED: "true"
+  VTES_BACKEND_STORE_TYPE: "${VTES_BACKEND_STORE_TYPE:-file}"
+  VTES_BACKEND_STORE_DIR: /var/lib/vtes/games
+
+x-backend-common: &backend-common
+  image: "${CI_REGISTRY_IMAGE}/vtes-backend:${IMAGE_TAG:-native}"
+  depends_on:
+    vtes-registry:
+      condition: service_healthy
+  volumes:
+    - vtes-game-store:/var/lib/vtes/games
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/v1/backend/health"]
+    interval: 5s
+    timeout: 3s
+    retries: 10
+    start_period: 10s
+  restart: unless-stopped
+  networks:
+    - vtes-net
+
+x-frontend-env: &frontend-env
+  QUARKUS_HTTP_PORT: "8080"
+  QUARKUS_LOG_LEVEL: "${VTES_LOG_LEVEL:-INFO}"
+  QUARKUS_OTEL_TRACES_EXPORTER: "${VTES_OTEL_TRACES_EXPORTER:-none}"
+  QUARKUS_OTEL_LOGS_EXPORTER: "${VTES_OTEL_LOGS_EXPORTER:-none}"
+  VTES_FRONTEND_REGISTRY_URL: http://vtes-registry:8080
+  VTES_FRONTEND_HEARTBEAT_INTERVAL_MS: "${VTES_FRONTEND_HEARTBEAT_INTERVAL_MS:-10000}"
+  VTES_FRONTEND_PLAYER_TTL_MS: "${VTES_FRONTEND_PLAYER_TTL_MS:-60000}"
+
+x-frontend-common: &frontend-common
+  image: "${CI_REGISTRY_IMAGE}/vtes-frontend:${IMAGE_TAG:-native}"
+  depends_on:
+    vtes-registry:
+      condition: service_healthy
+    vtes-backend-1:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/v1/frontend/health"]
+    interval: 5s
+    timeout: 3s
+    retries: 10
+    start_period: 10s
+  restart: unless-stopped
+  networks:
+    - vtes-net
+
+services:
+  vtes-registry:
+    image: "${CI_REGISTRY_IMAGE}/vtes-registry:${IMAGE_TAG:-native}"
+    container_name: vtes-registry
+    environment:
+      QUARKUS_HTTP_PORT: "8080"
+      QUARKUS_LOG_LEVEL: "${VTES_LOG_LEVEL:-INFO}"
+      QUARKUS_OTEL_TRACES_EXPORTER: "${VTES_OTEL_TRACES_EXPORTER:-none}"
+      QUARKUS_OTEL_LOGS_EXPORTER: "${VTES_OTEL_LOGS_EXPORTER:-none}"
+      VTES_REGISTRY_DEFAULT_GAME_LEASE_TTL_MS: "${VTES_REGISTRY_GAME_LEASE_TTL_MS:-30000}"
+      VTES_REGISTRY_DEFAULT_PLAYER_TTL_MS: "${VTES_REGISTRY_PLAYER_TTL_MS:-60000}"
+      VTES_REGISTRY_SWEEP_INTERVAL_MS: "${VTES_REGISTRY_SWEEP_INTERVAL_MS:-5000}"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/v1/registry/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - vtes-net
+
+  vtes-backend-1:
+    <<: *backend-common
+    container_name: vtes-backend-1
+    environment:
+      <<: *backend-env
+      VTES_BACKEND_INSTANCE_ID: backend-1
+      VTES_BACKEND_PUBLIC_URL: http://vtes-backend-1:8080
+
+  vtes-backend-2:
+    <<: *backend-common
+    container_name: vtes-backend-2
+    environment:
+      <<: *backend-env
+      VTES_BACKEND_INSTANCE_ID: backend-2
+      VTES_BACKEND_PUBLIC_URL: http://vtes-backend-2:8080
+
+  vtes-frontend-1:
+    <<: *frontend-common
+    container_name: vtes-frontend-1
+    environment:
+      <<: *frontend-env
+      VTES_FRONTEND_INSTANCE_ID: frontend-1
+      VTES_FRONTEND_PUBLIC_URL: http://vtes-frontend-1:8080
+
+  vtes-frontend-2:
+    <<: *frontend-common
+    container_name: vtes-frontend-2
+    environment:
+      <<: *frontend-env
+      VTES_FRONTEND_INSTANCE_ID: frontend-2
+      VTES_FRONTEND_PUBLIC_URL: http://vtes-frontend-2:8080
+
+  vtes-web-client:
+    image: "${CI_REGISTRY_IMAGE}/vtes-web-client:${WEB_CLIENT_IMAGE_TAG:-latest}"
+    container_name: vtes-web-client
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:80/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - vtes-net
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: vtes-caddy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      VTES_DOMAIN: "${VTES_DOMAIN}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      vtes-web-client:
+        condition: service_healthy
+      vtes-frontend-1:
+        condition: service_healthy
+      vtes-frontend-2:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - vtes-net
+
+volumes:
+  vtes-game-store:
+  caddy_data:
+  caddy_config:
+
+networks:
+  vtes-net:
+    driver: bridge

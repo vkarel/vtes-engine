@@ -1,0 +1,27 @@
+{$VTES_DOMAIN} {
+    encode gzip
+
+    handle /api/* {
+        reverse_proxy vtes-frontend-1:8080 vtes-frontend-2:8080 {
+            lb_policy least_conn
+            health_uri /api/v1/frontend/health
+            health_interval 5s
+            health_timeout 3s
+            fail_duration 15s
+        }
+    }
+
+    handle /ws {
+        reverse_proxy vtes-frontend-1:8080 vtes-frontend-2:8080 {
+            lb_policy least_conn
+            health_uri /api/v1/frontend/health
+            health_interval 5s
+            health_timeout 3s
+            fail_duration 15s
+        }
+    }
+
+    handle {
+        reverse_proxy vtes-web-client:80
+    }
+}

@@ -12,6 +12,8 @@ variables:
     --fail-at-end
     --show-version
     --no-transfer-progress
+  DOCKER_PLATFORM: "linux/amd64"
+  NATIVE_MARCH: "compatibility"
 
 cache:
   key: "$CI_COMMIT_REF_SLUG"
@@ -22,6 +24,7 @@ stages:
   - build
   - test
   - package-images
+  - deploy
 
 build:
   stage: build
@@ -68,22 +71,24 @@ test-web-client:
   variables:
     DOCKER_TLS_CERTDIR: "/certs"
     DOCKER_BUILD_ARGS: ""
+    TAG_SUFFIX: ""
+    DEFAULT_BRANCH_TAG: "latest"
   cache: []
   script:
     - IMAGE_REPO="${CI_REGISTRY_IMAGE}/${SERVICE}"
-    - SHORT_TAG="${IMAGE_REPO}:${CI_COMMIT_SHORT_SHA}"
-    - docker build -f "${DOCKERFILE_PATH}" ${DOCKER_BUILD_ARGS} -t "${SHORT_TAG}" "${BUILD_CONTEXT}"
+    - SHORT_TAG="${IMAGE_REPO}:${CI_COMMIT_SHORT_SHA}${TAG_SUFFIX}"
+    - docker build --platform "${DOCKER_PLATFORM}" -f "${DOCKERFILE_PATH}" ${DOCKER_BUILD_ARGS} -t "${SHORT_TAG}" "${BUILD_CONTEXT}"
     - |
       if [ "${CI_COMMIT_BRANCH:-}" = "${CI_DEFAULT_BRANCH:-}" ] || [ -n "${CI_COMMIT_TAG:-}" ]; then
         printf '%s' "${CI_REGISTRY_PASSWORD}" | docker login "${CI_REGISTRY}" -u "${CI_REGISTRY_USER}" --password-stdin
         docker push "${SHORT_TAG}"
         if [ -n "${CI_COMMIT_TAG:-}" ]; then
-          docker tag "${SHORT_TAG}" "${IMAGE_REPO}:${CI_COMMIT_TAG}"
-          docker push "${IMAGE_REPO}:${CI_COMMIT_TAG}"
+          docker tag "${SHORT_TAG}" "${IMAGE_REPO}:${CI_COMMIT_TAG}${TAG_SUFFIX}"
+          docker push "${IMAGE_REPO}:${CI_COMMIT_TAG}${TAG_SUFFIX}"
         fi
         if [ "${CI_COMMIT_BRANCH:-}" = "${CI_DEFAULT_BRANCH:-}" ]; then
-          docker tag "${SHORT_TAG}" "${IMAGE_REPO}:latest"
-          docker push "${IMAGE_REPO}:latest"
+          docker tag "${SHORT_TAG}" "${IMAGE_REPO}:${DEFAULT_BRANCH_TAG}"
+          docker push "${IMAGE_REPO}:${DEFAULT_BRANCH_TAG}"
         fi
       else
         echo "Dry-run image build succeeded for ${SHORT_TAG} (push skipped on branch ${CI_COMMIT_BRANCH:-unknown})"
@@ -104,6 +109,29 @@ build-images:
     DOCKERFILE_PATH: "${SERVICE}/src/main/docker/Dockerfile.jvm"
     BUILD_CONTEXT: "${SERVICE}"
 
+build-native-images:
+  extends: .docker-build-push
+  needs:
+    - job: test
+      artifacts: false
+  parallel:
+    matrix:
+      - SERVICE:
+          - vtes-registry
+          - vtes-backend
+          - vtes-frontend
+  variables:
+    DOCKERFILE_PATH: "docker/Dockerfile.multistage-native"
+    BUILD_CONTEXT: "."
+    DOCKER_BUILD_ARGS: "--build-arg SERVICE_MODULE=${SERVICE} --build-arg NATIVE_MARCH=${NATIVE_MARCH}"
+    TAG_SUFFIX: "-native"
+    DEFAULT_BRANCH_TAG: "native"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_COMMIT_TAG'
+    - when: manual
+      allow_failure: true
+
 build-web-client-image:
   extends: .docker-build-push
   needs:
@@ -114,3 +142,43 @@ build-web-client-image:
     DOCKERFILE_PATH: "vtes-web-client/Dockerfile"
     BUILD_CONTEXT: "vtes-web-client"
     DOCKER_BUILD_ARGS: "--build-arg VITE_WS_URL=/ws --build-arg VITE_KRCG_DATA_URL=https://static.krcg.org/data/vtes.json"
+
+deploy-gce:
+  stage: deploy
+  image: alpine:3.21
+  cache: []
+  needs:
+    - job: build-native-images
+      artifacts: false
+    - job: build-web-client-image
+      artifacts: false
+  environment:
+    name: production
+    url: "https://${VTES_DOMAIN}"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+    - if: '$CI_COMMIT_TAG'
+      when: manual
+  script:
+    - apk add --no-cache openssh-client
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    - printf '%s\n' "${GCE_SSH_KEY}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+    - |
+      if [ -n "${GCE_SSH_KNOWN_HOSTS:-}" ]; then
+        printf '%s\n' "${GCE_SSH_KNOWN_HOSTS}" > ~/.ssh/known_hosts
+        SSH_OPTS="-i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts"
+      else
+        SSH_OPTS="-i ~/.ssh/id_deploy -o StrictHostKeyChecking=accept-new"
+      fi
+    - DEPLOY_DIR="${GCE_DEPLOY_DIR:-/opt/vtes}"
+    - ssh ${SSH_OPTS} "${GCE_USER}@${GCE_HOST}" "mkdir -p '${DEPLOY_DIR}'"
+    - scp ${SSH_OPTS} docker/docker-compose.prod.yml docker/Caddyfile "${GCE_USER}@${GCE_HOST}:${DEPLOY_DIR}/"
+    - |
+      ssh ${SSH_OPTS} "${GCE_USER}@${GCE_HOST}" \
+        "printf '%s' '${REGISTRY_DEPLOY_TOKEN}' | docker login '${CI_REGISTRY}' -u '${REGISTRY_DEPLOY_USER}' --password-stdin && \
+         cd '${DEPLOY_DIR}' && \
+         VTES_DOMAIN='${VTES_DOMAIN}' CI_REGISTRY_IMAGE='${CI_REGISTRY_IMAGE}' IMAGE_TAG='${CI_COMMIT_SHORT_SHA}-native' WEB_CLIENT_IMAGE_TAG='${CI_COMMIT_SHORT_SHA}' \
+         docker compose -f docker-compose.prod.yml pull && \
+         VTES_DOMAIN='${VTES_DOMAIN}' CI_REGISTRY_IMAGE='${CI_REGISTRY_IMAGE}' IMAGE_TAG='${CI_COMMIT_SHORT_SHA}-native' WEB_CLIENT_IMAGE_TAG='${CI_COMMIT_SHORT_SHA}' \
+         docker compose -f docker-compose.prod.yml up -d --remove-orphans"
