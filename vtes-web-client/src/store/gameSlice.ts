@@ -9,6 +9,7 @@ import type {
   ClientGameAction,
   ClientPlayer,
   ClientPrompts,
+  ClientReferendum,
   ErrorFrame,
   GameStateMessage,
 } from '../types/protocol';
@@ -32,7 +33,7 @@ export interface GameUiState {
   gameAction: ClientGameAction | null;
   gameActionStack: ClientGameAction[];
   action: ClientAction | null;
-  referendum: Record<string, unknown> | null;
+  referendum: ClientReferendum | null;
   combat: ClientCombat | null;
   prompts: ClientPrompts | null;
   actionLog: ClientActionLogEntry[];

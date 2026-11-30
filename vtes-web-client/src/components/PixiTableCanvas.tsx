@@ -61,6 +61,7 @@ const COL_GAP = 12;
 const HEADER_H = 30;
 const ZONE_LABEL_H = 16;
 const ZONE_ROW_PAD = 8;
+const EDGE_TOKEN_URL = `${import.meta.env.BASE_URL}edge-token.svg`;
 
 const STATE_BADGE_REGIONS = new Set<string>([
   'TORPOR',
@@ -668,7 +669,6 @@ export function PixiTableCanvas() {
       const transfers = seat.player.attributes.transfers;
       const vp = seat.player.attributes.victoryPoints;
       const statusBadges = [
-        hasEdge ? '[EDGE]' : '',
         isActive ? '[ACTIVE]' : '',
         hasImpulse ? '[IMPULSE]' : '',
         isCandidatePlayer ? '[TARGET]' : '',
@@ -704,6 +704,53 @@ export function PixiTableCanvas() {
       header.x = scale.pad + pillW + 8;
       header.y = 6;
       seatContainer.addChild(header);
+
+      if (hasEdge) {
+        const edgePillH = 22;
+        const edgeIconSize = 20;
+        const edgeLabel = new Text({
+          text: 'EDGE',
+          style: {
+            fill: '#ffd982',
+            fontSize: 10,
+            fontWeight: 'bold',
+            fontFamily: 'system-ui, sans-serif',
+          },
+        });
+        const edgePillW = 6 + edgeIconSize + 5 + Math.ceil(edgeLabel.width) + 7;
+        const edgePill = new Container();
+        edgePill.x = Math.max(header.x + 8, seatW - scale.pad - edgePillW);
+        edgePill.y = 4;
+
+        const edgePillBg = new Graphics();
+        edgePillBg
+          .roundRect(0, 0, edgePillW, edgePillH, 11)
+          .fill(0x2b1a14)
+          .stroke({ width: 1.2, color: 0xd4a84f });
+        edgePill.addChild(edgePillBg);
+
+        const edgeTex = requestTexture(EDGE_TOKEN_URL);
+        if (edgeTex) {
+          const edgeSprite = new Sprite(edgeTex);
+          edgeSprite.x = 3;
+          edgeSprite.y = 1;
+          edgeSprite.width = edgeIconSize;
+          edgeSprite.height = edgeIconSize;
+          edgePill.addChild(edgeSprite);
+        } else {
+          const fallbackCoin = new Graphics();
+          fallbackCoin
+            .circle(3 + edgeIconSize / 2, edgePillH / 2, edgeIconSize / 2 - 1)
+            .fill(0x5c1824)
+            .stroke({ width: 1.5, color: 0xd4a84f });
+          edgePill.addChild(fallbackCoin);
+        }
+
+        edgeLabel.x = 3 + edgeIconSize + 5;
+        edgeLabel.y = Math.round((edgePillH - edgeLabel.height) / 2);
+        edgePill.addChild(edgeLabel);
+        seatContainer.addChild(edgePill);
+      }
 
       // Header divider
       const headerLine = new Graphics();

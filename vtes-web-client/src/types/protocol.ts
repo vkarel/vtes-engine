@@ -404,6 +404,50 @@ export interface ClientActionLogEntry {
   cancelled: boolean;
 }
 
+export interface ClientCastVote {
+  kind: 'MINION' | 'PLAYER' | 'EDGE' | string;
+  sourceId: string;
+  playerId: string;
+  side: 'FOR' | 'AGAINST' | string;
+  amount: number;
+}
+
+export interface ClientCastBallot {
+  minionId: string;
+  playerId: string;
+  side: 'FOR' | 'AGAINST' | string;
+}
+
+export interface ClientReferendum {
+  id: string;
+  referendumDefinitionId: string;
+  state: string;
+  outcome?: string | null;
+  callingPlayerId: string;
+  callingMinionId?: string | null;
+  actionId?: string | null;
+  cardId?: string | null;
+  sourceCardId?: string | null;
+  targetPlayerId?: string | null;
+  targetMinionId?: string | null;
+  impulsePlayerId?: string | null;
+  consecutivePasses: number;
+  castVotesFor: number;
+  castVotesAgainst: number;
+  priscusVotesFor: number;
+  priscusVotesAgainst: number;
+  effectiveVotesFor: number;
+  effectiveVotesAgainst: number;
+  ballotsFor: number;
+  ballotsAgainst: number;
+  passedBy: number;
+  edgeBurned: boolean;
+  abstainingMinionIds?: string[];
+  arguments?: Record<string, string> | null;
+  castVotes?: ClientCastVote[];
+  castBallots?: ClientCastBallot[];
+}
+
 export interface ClientGameUpdate {
   mode: ClientSerializationMode;
   game?: ClientGame | null;
@@ -412,7 +456,7 @@ export interface ClientGameUpdate {
   removedEntityIds?: string[] | null;
   gameAction?: ClientGameAction | null;
   action?: ClientAction | null;
-  referendum?: Record<string, unknown> | null;
+  referendum?: ClientReferendum | null;
   combat?: ClientCombat | null;
   prompts?: ClientPrompts | null;
   actionLog?: ClientActionLogEntry[] | null;

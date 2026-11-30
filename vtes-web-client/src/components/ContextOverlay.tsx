@@ -11,9 +11,11 @@ import type {
   ClientEntity,
   ClientGameAction,
   ClientPlayer,
+  ClientReferendum,
   KrcgCard,
 } from '../types/protocol';
 import { formatStrikeOptionLabel } from './combatPromptUtils';
+import { buildReferendumTally, type ReferendumVoterLine } from './referendumOverlayUtils';
 
 export interface ContextOverlayProps {
   asIsPlayed: ClientEntity[];
@@ -161,13 +163,14 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
   const gameAction = useAppSelector((state) => state.game.gameAction);
   const gameActionStack = useAppSelector((state) => state.game.gameActionStack);
   const action = useAppSelector((state) => state.game.action);
+  const referendum = useAppSelector((state) => state.game.referendum);
   const combat = useAppSelector((state) => state.game.combat);
   const cardsById = useAppSelector((state) => state.cards.cardsById);
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
 
   const [collapsed, setCollapsed] = useState(false);
 
-  const activeContextKey = `${gameAction?.id ?? ''}|${action?.id ?? ''}|${combat?.id ?? ''}`;
+  const activeContextKey = `${gameAction?.id ?? ''}|${action?.id ?? ''}|${referendum?.id ?? ''}|${combat?.id ?? ''}`;
   useEffect(() => {
     setCollapsed(false);
   }, [activeContextKey]);
@@ -176,20 +179,88 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
     gameActionStack.length > 0 ? gameActionStack : gameAction ? [gameAction] : [];
 
   const showStackSection =
-    effectiveStack.length > 0 || (asIsPlayed.length > 0 && !action && !combat);
+    effectiveStack.length > 0 || (asIsPlayed.length > 0 && !action && !combat && !referendum);
   const showActionSection = action !== null && !combat;
+  const showStandaloneReferendum = referendum !== null && !action && !combat;
   const showCombatSection = combat !== null;
 
-  if (!showStackSection && !showActionSection && !showCombatSection) {
+  if (!showStackSection && !showActionSection && !showStandaloneReferendum && !showCombatSection) {
     return null;
   }
 
   const impulsePlayerId =
-    game?.impulsePlayerId ?? combat?.impulsePlayerId ?? action?.impulsePlayerId ?? null;
+    game?.impulsePlayerId ??
+    combat?.impulsePlayerId ??
+    referendum?.impulsePlayerId ??
+    action?.impulsePlayerId ??
+    null;
   const impulsePlayerName = resolvePlayerName(impulsePlayerId, playersById);
 
   const handleSelectEntity = (id: string) => {
     dispatch(selectEntity(id));
+  };
+
+  const renderVoterLine = (voter: ReferendumVoterLine) => {
+    const labelText = voter.playerName ? `${voter.label} (${voter.playerName})` : voter.label;
+    if (voter.entityId) {
+      const entityId = voter.entityId;
+      return (
+        <button
+          key={voter.key}
+          type="button"
+          className="overlay-referendum-voter is-interactive"
+          onClick={() => handleSelectEntity(entityId)}
+          onMouseEnter={() => onHoverEntity(entityId)}
+          onMouseLeave={() => onHoverEntity(null)}
+        >
+          <span className="overlay-referendum-voter-name">{labelText}</span>
+          <span className="overlay-referendum-voter-amount">{voter.amountLabel}</span>
+        </button>
+      );
+    }
+    return (
+      <div key={voter.key} className="overlay-referendum-voter">
+        <span className="overlay-referendum-voter-name">{labelText}</span>
+        <span className="overlay-referendum-voter-amount">{voter.amountLabel}</span>
+      </div>
+    );
+  };
+
+  const renderReferendumPanel = (activeRef: ClientReferendum) => {
+    const tally = buildReferendumTally(activeRef, playersById, entitiesById, cardsById);
+    return (
+      <div className="overlay-referendum-panel" aria-label="Referendum vote tally">
+        <div className="overlay-referendum-header">
+          <span className="overlay-side-title">Referendum Votes</span>
+          <span className="entity-stat-pill">{activeRef.state}</span>
+          {activeRef.outcome && <span className="entity-stat-pill">{activeRef.outcome}</span>}
+        </div>
+        <div className="overlay-referendum-columns">
+          <div className="overlay-referendum-col is-for">
+            <div className="overlay-referendum-col-label">In Favor</div>
+            <div className="overlay-referendum-count">{tally.inFavor.total}</div>
+            <div className="overlay-referendum-voters">
+              {tally.inFavor.voters.length > 0 ? (
+                tally.inFavor.voters.map(renderVoterLine)
+              ) : (
+                <div className="muted">No votes cast</div>
+              )}
+            </div>
+          </div>
+          <div className="overlay-referendum-col is-against">
+            <div className="overlay-referendum-col-label">Against</div>
+            <div className="overlay-referendum-count">{tally.against.total}</div>
+            <div className="overlay-referendum-voters">
+              {tally.against.voters.length > 0 ? (
+                tally.against.voters.map(renderVoterLine)
+              ) : (
+                <div className="muted">No votes cast</div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   // Top-to-bottom resolution order (newest / cancel card on top, root card below)
@@ -336,6 +407,9 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                     {targetPlayerName ? ` → ${targetPlayerName}` : ''}
                   </span>
                 )}
+                {referendum && (
+                  <span className="entity-stat-pill">Referendum: {referendum.state}</span>
+                )}
                 {impulsePlayerName && (
                   <span className="overlay-impulse-pill">Impulse: {impulsePlayerName}</span>
                 )}
@@ -446,6 +520,39 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                 </div>
               </div>
             )}
+
+            {!collapsed && referendum && renderReferendumPanel(referendum)}
+          </div>
+        );
+      })()}
+
+      {showStandaloneReferendum && referendum && (() => {
+        const callingPlayerName = resolvePlayerName(referendum.callingPlayerId, playersById);
+        const refCard = referendum.cardId ? (cardsById[referendum.cardId] ?? null) : null;
+        const refTitle = refCard?.name ?? referendum.referendumDefinitionId;
+        return (
+          <div className="context-overlay-section">
+            <div className="context-overlay-header">
+              <div className="context-overlay-title-group">
+                <strong>Referendum: {refTitle}</strong>
+                {callingPlayerName && (
+                  <span className="entity-stat-pill">Called by {callingPlayerName}</span>
+                )}
+                {impulsePlayerName && (
+                  <span className="overlay-impulse-pill">Impulse: {impulsePlayerName}</span>
+                )}
+              </div>
+              {!showStackSection && (
+                <button
+                  type="button"
+                  className="context-overlay-toggle"
+                  onClick={() => setCollapsed((prev) => !prev)}
+                >
+                  {collapsed ? 'Expand' : 'Minimize'}
+                </button>
+              )}
+            </div>
+            {!collapsed && renderReferendumPanel(referendum)}
           </div>
         );
       })()}
