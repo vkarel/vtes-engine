@@ -308,6 +308,32 @@ button:disabled {
   margin-top: 6px;
 }
 
+.entity-vampire-icons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.vtes-icon-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #efe9f7;
+  border: 1px solid #6b5885;
+  border-radius: 4px;
+  padding: 2px;
+}
+
+.vtes-clan-icon,
+.vtes-disc-icon {
+  width: 22px;
+  height: 22px;
+  display: block;
+  object-fit: contain;
+}
+
 .entity-stat-pill {
   background: #271f36;
   border: 1px solid #453759;

@@ -22,6 +22,10 @@ import {
   getCombatantStrength,
 } from './combatPromptUtils';
 import { isEntityLocked, readEntityAttr } from './tableLayout';
+import {
+  extractEntityDisciplines,
+  resolveClanIconUrl,
+} from './vtesIcons';
 
 const STANDARD_ACTION_LABELS: Record<string, string> = {
   standard_bleed: 'Bleed',
@@ -230,6 +234,13 @@ function buildEntityStats(entity: ClientEntity): string[] {
   if (strength !== null && strength !== '1') {
     stats.push(`Strength ${strength}`);
   }
+  const title = readEntityAttr(entity, 'title');
+  if (title) {
+    const city = readEntityAttr(entity, 'city');
+    const titleText = city ? `${title} (${city})` : title;
+    const contestedTitle = readEntityAttr(entity, 'contestedTitle') === 'true';
+    stats.push(contestedTitle ? `Contested Title: ${titleText}` : titleText);
+  }
   if (isEntityLocked(entity)) {
     stats.push('Locked');
   }
@@ -268,10 +279,12 @@ export function ActionPanel() {
       ? krcgCard.url
       : resolveEntityCardImageUrl(selectedEntity, krcgCard);
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const [failedIconUrls, setFailedIconUrls] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setFailedImageUrl(null);
-  }, [previewImageUrl]);
+    setFailedIconUrls({});
+  }, [previewImageUrl, selectedEntityId]);
 
   const viewer = viewerPlayerId ? playersById[viewerPlayerId] ?? null : null;
   const gameId = game?.id ?? null;
@@ -341,6 +354,9 @@ export function ActionPanel() {
 
   const krcgMetaLine = krcgCard ? buildKrcgMetaLine(krcgCard) : '';
   const entityStats = selectedEntity ? buildEntityStats(selectedEntity) : [];
+  const selectedClan = selectedEntity ? readEntityAttr(selectedEntity, 'clan') : null;
+  const selectedClanIconUrl = resolveClanIconUrl(selectedClan);
+  const selectedDisciplines = selectedEntity ? extractEntityDisciplines(selectedEntity) : [];
 
   const actingPlayerName = currentAction
     ? resolvePlayerName(currentAction.actingPlayerId, playersById)
@@ -422,6 +438,49 @@ export function ActionPanel() {
                 Region: {selectedEntity.region}
                 {selectedEntity.cardId ? ` | ID ${selectedEntity.cardId}` : ''}
               </div>
+              {(selectedClan || selectedDisciplines.length > 0) && (
+                <div className="entity-vampire-icons">
+                  {selectedClan &&
+                    (selectedClanIconUrl && !failedIconUrls[selectedClanIconUrl] ? (
+                      <span className="vtes-icon-chip" title={`Clan: ${selectedClan}`}>
+                        <img
+                          className="vtes-clan-icon"
+                          src={selectedClanIconUrl}
+                          alt={selectedClan}
+                          onError={() =>
+                            setFailedIconUrls((prev) => ({ ...prev, [selectedClanIconUrl]: true }))
+                          }
+                        />
+                      </span>
+                    ) : (
+                      <span className="entity-stat-pill">{selectedClan}</span>
+                    ))}
+                  {selectedDisciplines.map((disc) =>
+                    !failedIconUrls[disc.url] ? (
+                      <span
+                        key={`${disc.code}-${disc.level}`}
+                        className="vtes-icon-chip"
+                        title={`${disc.name} (${disc.level})`}
+                      >
+                        <img
+                          className="vtes-disc-icon"
+                          src={disc.url}
+                          alt={`${disc.name} (${disc.level})`}
+                          onError={() =>
+                            setFailedIconUrls((prev) => ({ ...prev, [disc.url]: true }))
+                          }
+                        />
+                      </span>
+                    ) : (
+                      <span key={`${disc.code}-${disc.level}`} className="entity-stat-pill">
+                        {disc.level === 'SUPERIOR'
+                          ? disc.code.toUpperCase()
+                          : disc.code.toLowerCase()}
+                      </span>
+                    ),
+                  )}
+                </div>
+              )}
               {entityStats.length > 0 && (
                 <div className="entity-stats">
                   {entityStats.map((stat) => (
