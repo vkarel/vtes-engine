@@ -610,6 +610,12 @@ export interface RawKrcgCardPrint {
   url?: string;
 }
 
+export interface KrcgCardI18nEntry {
+  name?: string;
+  cardText?: string;
+  url?: string;
+}
+
 /**
  * Raw card shape returned by {@code https://static.krcg.org/data/vtes.json} (KRCG v5 and legacy v4).
  */
@@ -637,6 +643,7 @@ export interface RawKrcgCard {
   advanced?: boolean;
   cost?: string | number | null;
   implemented?: boolean;
+  _i18n?: Record<string, { name?: string; text?: string; card_text?: string; url?: string }>;
 }
 
 export interface KrcgCard {
@@ -657,6 +664,7 @@ export interface KrcgCard {
   cost?: string;
   searchAliases?: string[];
   implemented?: boolean;
+  i18n?: Record<string, KrcgCardI18nEntry>;
 }
 
 export type LobbyStatus = 'OPEN' | 'STARTED';

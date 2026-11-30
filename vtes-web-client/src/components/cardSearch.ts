@@ -83,6 +83,7 @@ export function searchCards(
         card.name,
         card.printedName,
         ...(card.searchAliases ?? []),
+        ...(card.i18n ? Object.values(card.i18n).map((entry) => entry.name) : []),
       ];
       for (const candidate of candidates) {
         if (!candidate) {

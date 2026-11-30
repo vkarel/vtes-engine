@@ -1511,7 +1511,13 @@ export function PixiTableCanvas() {
                       dispatch(selectEntity(null));
                     }}
                   >
-                    {formatPairedActionOptionLabel(choice, idx, actionMenu.choices, actionMenu.card)}
+                    {formatPairedActionOptionLabel(
+                      choice,
+                      idx,
+                      actionMenu.choices,
+                      actionMenu.card,
+                      t,
+                    )}
                   </button>
                 ))
               ) : (

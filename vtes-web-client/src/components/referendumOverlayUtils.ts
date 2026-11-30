@@ -1,3 +1,6 @@
+import type { TFunction } from 'i18next';
+
+import i18n from '../i18n';
 import type {
   ClientEntity,
   ClientPlayer,
@@ -54,6 +57,7 @@ export function buildReferendumTally(
   playersById: Record<string, ClientPlayer>,
   entitiesById: Record<string, ClientEntity>,
   cardsById: Record<string, KrcgCard>,
+  t: TFunction = i18n.t,
 ): { inFavor: ReferendumSideTally; against: ReferendumSideTally } {
   const forVoters: ReferendumVoterLine[] = [];
   const againstVoters: ReferendumVoterLine[] = [];
@@ -66,7 +70,7 @@ export function buildReferendumTally(
     if (vote.kind === 'EDGE') {
       targetList.push({
         key,
-        label: 'The Edge',
+        label: t('referendumTally.theEdge'),
         playerName,
         amountLabel: '+1',
         entityId: null,
@@ -77,7 +81,7 @@ export function buildReferendumTally(
     if (vote.kind === 'PLAYER') {
       targetList.push({
         key,
-        label: playerName ?? 'Player',
+        label: playerName ?? t('referendumTally.playerFallback'),
         playerName: null,
         amountLabel: `+${vote.amount}`,
         entityId: null,
@@ -99,7 +103,7 @@ export function buildReferendumTally(
   if (referendum.priscusVotesFor > 0) {
     forVoters.push({
       key: 'priscus-block-for',
-      label: 'Priscus Block',
+      label: t('referendumTally.priscusBlock'),
       playerName: null,
       amountLabel: `+${referendum.priscusVotesFor}`,
       entityId: null,
@@ -108,7 +112,7 @@ export function buildReferendumTally(
   if (referendum.priscusVotesAgainst > 0) {
     againstVoters.push({
       key: 'priscus-block-against',
-      label: 'Priscus Block',
+      label: t('referendumTally.priscusBlock'),
       playerName: null,
       amountLabel: `+${referendum.priscusVotesAgainst}`,
       entityId: null,
@@ -124,7 +128,7 @@ export function buildReferendumTally(
       key: `ballot-${idx}-${ballot.minionId}-${ballot.side}`,
       label: minionLabel,
       playerName,
-      amountLabel: 'Ballot',
+      amountLabel: t('referendumTally.ballot'),
       entityId: entitiesById[ballot.minionId] ? ballot.minionId : null,
     });
   });

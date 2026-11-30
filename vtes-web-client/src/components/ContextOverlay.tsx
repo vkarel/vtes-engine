@@ -1,7 +1,8 @@
+import type { TFunction } from 'i18next';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { translateRegion } from '../i18n';
+import i18n, { translateRegion } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { resolveEntityCardImageUrl } from '../store/cardsSlice';
 import { selectEntity } from '../store/gameSlice';
@@ -54,6 +55,7 @@ function formatDeclaredStrike(
   strength: number,
   entitiesById: Record<string, ClientEntity>,
   cardsById: Record<string, KrcgCard>,
+  t: TFunction = i18n.t,
 ): string | null {
   if (!strike) {
     return null;
@@ -69,6 +71,7 @@ function formatDeclaredStrike(
     },
     strength,
     (id) => resolveEntityCard(id, entitiesById, cardsById).label,
+    t,
   );
 }
 
@@ -230,7 +233,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
   };
 
   const renderReferendumPanel = (activeRef: ClientReferendum) => {
-    const tally = buildReferendumTally(activeRef, playersById, entitiesById, cardsById);
+    const tally = buildReferendumTally(activeRef, playersById, entitiesById, cardsById, t);
     return (
       <div className="overlay-referendum-panel" aria-label={t('contextOverlay.referendum.ariaLabel')}>
         <div className="overlay-referendum-header">
@@ -604,12 +607,14 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
           combat.actingStrength,
           entitiesById,
           cardsById,
+          t,
         );
         const defendingStrike = formatDeclaredStrike(
           combat.defendingDeclaredStrike,
           combat.defendingStrength,
           entitiesById,
           cardsById,
+          t,
         );
 
         const effects = combat.effects ?? [];

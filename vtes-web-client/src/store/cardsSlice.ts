@@ -1,6 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 
-import type { ClientEntity, KrcgCard, RawKrcgCard } from '../types/protocol';
+import type { ClientEntity, KrcgCard, KrcgCardI18nEntry, RawKrcgCard } from '../types/protocol';
 
 export const DEFAULT_KRCG_DATA_URL = 'https://static.krcg.org/data/vtes.json';
 export const DEFAULT_BACKEND_CARDS_URL = '/api/v1/frontend/cards';
@@ -109,6 +109,45 @@ export function normalizeKrcgCatalog(rawCards: RawKrcgCard[]): Record<string, Kr
         pushAlias(variant);
       }
     }
+
+    let i18nMap: Record<string, KrcgCardI18nEntry> | undefined;
+    if (entry._i18n && typeof entry._i18n === 'object' && !Array.isArray(entry._i18n)) {
+      const parsed: Record<string, KrcgCardI18nEntry> = {};
+      for (const [rawLang, rawValue] of Object.entries(entry._i18n)) {
+        if (!rawValue || typeof rawValue !== 'object') {
+          continue;
+        }
+        const lang = rawLang.trim().toLowerCase();
+        if (!lang) {
+          continue;
+        }
+        const i18nName = typeof rawValue.name === 'string' ? rawValue.name.trim() : '';
+        const rawI18nText =
+          typeof rawValue.card_text === 'string' ? rawValue.card_text : rawValue.text;
+        const i18nText =
+          typeof rawI18nText === 'string' && rawI18nText.trim().length > 0
+            ? rawI18nText
+            : undefined;
+        const i18nUrl =
+          typeof rawValue.url === 'string' && rawValue.url.trim().length > 0
+            ? rawValue.url.trim()
+            : undefined;
+        if (i18nName) {
+          pushAlias(i18nName);
+        }
+        if (i18nName || i18nText || i18nUrl) {
+          parsed[lang] = {
+            ...(i18nName ? { name: i18nName } : {}),
+            ...(i18nText ? { cardText: i18nText } : {}),
+            ...(i18nUrl ? { url: i18nUrl } : {}),
+          };
+        }
+      }
+      if (Object.keys(parsed).length > 0) {
+        i18nMap = parsed;
+      }
+    }
+
     const searchAliases = aliasSet.size > 0 ? Array.from(aliasSet) : undefined;
 
     const id = String(entry.id);
@@ -130,6 +169,7 @@ export function normalizeKrcgCatalog(rawCards: RawKrcgCard[]): Record<string, Kr
       cost,
       ...(searchAliases ? { searchAliases } : {}),
       ...(typeof entry.implemented === 'boolean' ? { implemented: entry.implemented } : {}),
+      ...(i18nMap ? { i18n: i18nMap } : {}),
     };
   }
   return byId;
@@ -264,6 +304,66 @@ export function resolveEntityCardImageUrl(
     return isCrypt ? CRYPT_CARD_BACK_URL : LIBRARY_CARD_BACK_URL;
   }
   return krcgCard?.url ? krcgCard.url : null;
+}
+
+function lookupCardI18nEntry(
+  card: KrcgCard | null | undefined,
+  language: string,
+): KrcgCardI18nEntry | undefined {
+  if (!card?.i18n || !language) {
+    return undefined;
+  }
+  const normalized = language.trim().toLowerCase();
+  if (!normalized) {
+    return undefined;
+  }
+  if (card.i18n[normalized]) {
+    return card.i18n[normalized];
+  }
+  const base = normalized.split('-')[0];
+  return base ? card.i18n[base] : undefined;
+}
+
+/**
+ * Resolves the localized card name for {@code language} (exact or primary subtag),
+ * falling back to the canonical English {@code card.name}.
+ */
+export function resolveLocalizedCardName(
+  card: KrcgCard | null | undefined,
+  language: string,
+): string | undefined {
+  if (!card) {
+    return undefined;
+  }
+  return lookupCardI18nEntry(card, language)?.name ?? card.name;
+}
+
+/**
+ * Resolves the localized card text for {@code language} (exact or primary subtag),
+ * falling back to the canonical English {@code card.cardText}.
+ */
+export function resolveLocalizedCardText(
+  card: KrcgCard | null | undefined,
+  language: string,
+): string | undefined {
+  if (!card) {
+    return undefined;
+  }
+  return lookupCardI18nEntry(card, language)?.cardText ?? card.cardText;
+}
+
+/**
+ * Resolves the localized card image URL for {@code language} (exact or primary subtag),
+ * falling back to the canonical {@code card.url}.
+ */
+export function resolveLocalizedCardUrl(
+  card: KrcgCard | null | undefined,
+  language: string,
+): string | undefined {
+  if (!card) {
+    return undefined;
+  }
+  return lookupCardI18nEntry(card, language)?.url ?? card.url;
 }
 
 export const selectCardsStatus = (state: { cards: CardsState }): CardsState['status'] =>

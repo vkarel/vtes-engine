@@ -1,3 +1,6 @@
+import type { TFunction } from 'i18next';
+
+import i18n from '../i18n';
 import type {
   ChooseStrikeCommand,
   ClientCombat,
@@ -40,29 +43,34 @@ export function formatStrikeOptionLabel(
   option: ClientStrikeOption,
   strength: number | null,
   resolveEntityName: (id: string | null | undefined) => string | null,
+  t: TFunction = i18n.t,
 ): string {
   let baseLabel: string;
   switch (option.kind) {
     case 'HAND_STRIKE': {
-      const strengthText = strength !== null ? `Strength ${strength}, ` : '';
-      baseLabel = `Hand Strike (${strengthText}Close)`;
+      baseLabel =
+        strength !== null
+          ? t('combatStrikes.handStrikeWithStrength', { strength })
+          : t('combatStrikes.handStrike');
       break;
     }
     case 'WEAPON_STRIKE': {
       const weaponName = resolveEntityName(option.weaponCardId);
-      baseLabel = `${weaponName ?? 'Weapon'} (Weapon Strike)`;
+      baseLabel = t('combatStrikes.weaponStrike', {
+        weapon: weaponName ?? t('combatStrikes.weaponFallback'),
+      });
       break;
     }
     case 'NONE': {
-      baseLabel = 'No Strike';
+      baseLabel = t('combatStrikes.noStrike');
       break;
     }
     case 'DODGE': {
-      baseLabel = 'Dodge';
+      baseLabel = t('combatStrikes.dodge');
       break;
     }
     case 'COMBAT_ENDS': {
-      baseLabel = 'Strike: Combat Ends';
+      baseLabel = t('combatStrikes.combatEnds');
       break;
     }
     default: {
@@ -78,7 +86,7 @@ export function formatStrikeOptionLabel(
     }
   }
 
-  return option.firstStrike ? `${baseLabel} [First Strike]` : baseLabel;
+  return option.firstStrike ? `${baseLabel}${t('combatStrikes.firstStrikeSuffix')}` : baseLabel;
 }
 
 /**

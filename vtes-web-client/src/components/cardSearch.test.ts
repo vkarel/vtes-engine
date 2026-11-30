@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  normalizeKrcgCatalog,
+  resolveLocalizedCardName,
+  resolveLocalizedCardText,
+  resolveLocalizedCardUrl,
+} from '../store/cardsSlice';
 import type { KrcgCard } from '../types/protocol';
 import { normalizeSearchText, searchCards } from './cardSearch';
 
@@ -51,5 +57,48 @@ describe('cardSearch', () => {
     const prefixResult = searchCards(cards, 'blood', 10);
     expect(prefixResult.matches[0]?.id).toBe('100199');
     expect(prefixResult.totalMatches).toBe(61);
+  });
+
+  it('preserves KRCG _i18n translations, resolves localized fields with English fallback, and matches bilingual search', () => {
+    const catalog = normalizeKrcgCatalog([
+      {
+        id: 100845,
+        name: 'Govern the Unaligned',
+        url: 'https://static.krcg.org/card/governtheunaligned.jpg',
+        types: ['Action'],
+        text: '[dom] +1 bleed.',
+        _i18n: {
+          fr: {
+            name: 'Gouverner les non-alignés',
+            card_text: '[dom] +1 morsure.',
+            url: 'https://static.krcg.org/card/fr/governtheunaligned.jpg',
+          },
+          es: {
+            name: 'Gobernar a los no alineados',
+          },
+        },
+      },
+    ]);
+
+    const card = catalog['100845'];
+    expect(card).toBeDefined();
+    expect(resolveLocalizedCardName(card, 'fr')).toBe('Gouverner les non-alignés');
+    expect(resolveLocalizedCardName(card, 'fr-FR')).toBe('Gouverner les non-alignés');
+    expect(resolveLocalizedCardName(card, 'cs')).toBe('Govern the Unaligned');
+    expect(resolveLocalizedCardText(card, 'fr')).toBe('[dom] +1 morsure.');
+    expect(resolveLocalizedCardText(card, 'es')).toBe('[dom] +1 bleed.');
+    expect(resolveLocalizedCardUrl(card, 'fr')).toBe(
+      'https://static.krcg.org/card/fr/governtheunaligned.jpg',
+    );
+    expect(resolveLocalizedCardUrl(card, 'cs')).toBe(
+      'https://static.krcg.org/card/governtheunaligned.jpg',
+    );
+
+    const allCards = Object.values(catalog);
+    expect(searchCards(allCards, 'govern').matches.map((c) => c.id)).toEqual(['100845']);
+    expect(searchCards(allCards, 'gouverner non alignes').matches.map((c) => c.id)).toEqual([
+      '100845',
+    ]);
+    expect(searchCards(allCards, 'gobernar').matches.map((c) => c.id)).toEqual(['100845']);
   });
 });

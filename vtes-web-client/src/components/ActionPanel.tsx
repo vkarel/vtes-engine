@@ -8,7 +8,12 @@ import i18n, {
   translateRegion,
 } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
-import { resolveEntityCardImageUrl, selectCardById } from '../store/cardsSlice';
+import {
+  resolveEntityCardImageUrl,
+  resolveLocalizedCardName,
+  resolveLocalizedCardText,
+  selectCardById,
+} from '../store/cardsSlice';
 import { clearError, selectEntity } from '../store/gameSlice';
 import { sendGameMessage } from '../store/wsMiddleware';
 import type {
@@ -267,7 +272,7 @@ function buildEntityStats(entity: ClientEntity, t: TFunction = i18n.t): string[]
 }
 
 export function ActionPanel() {
-  const { t } = useTranslation();
+  const { t, i18n: activeI18n } = useTranslation();
   const dispatch = useAppDispatch();
   const connectionStatus = useAppSelector((state) => state.game.connectionStatus);
   const game = useAppSelector((state) => state.game.game);
@@ -372,6 +377,8 @@ export function ActionPanel() {
     );
   };
 
+  const selectedCardName = resolveLocalizedCardName(krcgCard, activeI18n.language);
+  const selectedCardText = resolveLocalizedCardText(krcgCard, activeI18n.language);
   const krcgMetaLine = krcgCard ? buildKrcgMetaLine(krcgCard, t) : '';
   const entityStats = selectedEntity ? buildEntityStats(selectedEntity, t) : [];
   const selectedClan = selectedEntity ? readEntityAttr(selectedEntity, 'clan') : null;
@@ -435,7 +442,7 @@ export function ActionPanel() {
               <img
                 src={previewImageUrl}
                 alt={
-                  krcgCard?.name ??
+                  selectedCardName ??
                   (selectedEntity.region === 'UNCONTROLLED'
                     ? t('actionPanel.uncontrolledCryptCard')
                     : selectedEntity.type)
@@ -446,7 +453,7 @@ export function ActionPanel() {
             )}
             <div className="inspector-meta">
               <div className="card-name">
-                {krcgCard?.name ??
+                {selectedCardName ??
                   (selectedEntity.cardId
                     ? t('actionPanel.cardIdFallback', { cardId: selectedEntity.cardId })
                     : selectedEntity.region === 'UNCONTROLLED'
@@ -513,7 +520,7 @@ export function ActionPanel() {
                   ))}
                 </div>
               )}
-              {krcgCard?.cardText && <p className="card-text">{krcgCard.cardText}</p>}
+              {selectedCardText && <p className="card-text">{selectedCardText}</p>}
             </div>
             {selectedEntity.usableGameActions && selectedEntity.usableGameActions.length > 0 && (
               <div className="button-list">
@@ -931,8 +938,11 @@ export function ActionPanel() {
                         )
                       }
                     >
-                      {formatStrikeOptionLabel(option, combatantStrength, (id) =>
-                        resolveEntityName(id, entitiesById, cardsById),
+                      {formatStrikeOptionLabel(
+                        option,
+                        combatantStrength,
+                        (id) => resolveEntityName(id, entitiesById, cardsById),
+                        t,
                       )}
                     </button>
                   ))}
