@@ -300,7 +300,8 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
                 || action.state() == ActionState.MODIFY_ACTION
                 || action.state() == ActionState.SELECT_BLOCKERS
                 || action.state() == ActionState.BLOCK_ATTEMPT
-                || action.state() == ActionState.BLOCKS_DECLINED,
+                || action.state() == ActionState.BLOCKS_DECLINED
+                || action.state() == ActionState.POST_BLOCK,
                 "Cannot pass action impulse in state " + action.state());
         context.require(() -> Optional.of(message.playerId()).equals(action.impulsePlayerId()),
                 "Player does not hold action impulse");

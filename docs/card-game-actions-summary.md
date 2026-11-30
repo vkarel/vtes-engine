@@ -6,11 +6,11 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 
 - **No Game Action (`1,822`)**: Crypt cards (Vampires & Imbued) without `.gameAction(...)`. They receive innate minion actions (`BLEED`, `HUNT`, `RESCUE`, `DIABLERIE`) dynamically via `StandardGameActions`.
 
-- **Finished (`155`)**: All declared `.gameAction(...)` entries have full card text evaluation, effect, modifier/reaction delta, combat effect, referendum, hunting ground, or full ally behavior implemented.
+- **Finished (`194`)**: All declared `.gameAction(...)` entries have full card text evaluation, effect, modifier/reaction delta, combat effect, referendum, hunting ground, or full ally behavior implemented.
 
-- **Partial (`121`)**: Cards with core recruitment/stats and common abilities (Allies with basic `life`/`strength`/`bleed`/uniqueness, `UNCONTROLLED -> READY` Influence-phase promotion, and reusable in-play actions/triggers) or partial attribute effects while bespoke card text remains, plus `Heart of the City`.
+- **Partial (`120`)**: Cards with core recruitment/stats and common abilities (Allies with basic `life`/`strength`/`bleed`/uniqueness, `UNCONTROLLED -> READY` Influence-phase promotion, and reusable in-play actions/triggers) or partial attribute effects while bespoke card text remains, plus `Heart of the City`.
 
-- **Unfinished (Stub) (`2,114`)**: Library cards whose `.gameAction(...)` blocks currently scaffold card type and eligibility/cost gating (`.assignable(...)`, `.usable(...)`, discipline/clan/cost checks) with no effect or resolution logic yet.
+- **Unfinished (Stub) (`2,076`)**: Library cards whose `.gameAction(...)` blocks currently scaffold card type and eligibility/cost gating (`.assignable(...)`, `.usable(...)`, discipline/clan/cost checks) with no effect or resolution logic yet.
 
 
 ## 1. Overview by Source File
@@ -18,16 +18,16 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | File | Total | No `.gameAction` | Finished | Partial | Unfinished (Stub) |
 |---|---:|---:|---:|---:|---:|
 | [StandardCards.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCards.java) | 0 | 0 | 0 | 0 | 0 |
-| [StandardCardsActionModifiers.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsActionModifiers.java) | 270 | 0 | 27 | 0 | 243 |
-| [StandardCardsActions.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsActions.java) | 457 | 0 | 13 | 1 | 443 |
-| [StandardCardsAlliesAndRetainers.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsAlliesAndRetainers.java) | 179 | 0 | 13 | 120 | 46 |
-| [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsCombat.java) | 374 | 0 | 7 | 0 | 367 |
-| [StandardCardsEquipment.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsEquipment.java) | 166 | 0 | 5 | 0 | 161 |
+| [StandardCardsActionModifiers.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsActionModifiers.java) | 270 | 0 | 35 | 0 | 235 |
+| [StandardCardsActions.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsActions.java) | 457 | 0 | 16 | 1 | 440 |
+| [StandardCardsAlliesAndRetainers.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsAlliesAndRetainers.java) | 179 | 0 | 14 | 119 | 46 |
+| [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsCombat.java) | 374 | 0 | 17 | 0 | 357 |
+| [StandardCardsEquipment.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsEquipment.java) | 166 | 0 | 6 | 0 | 160 |
 | [StandardCardsEventsAndOthers.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsEventsAndOthers.java) | 57 | 0 | 0 | 0 | 57 |
 | [StandardCardsImbued.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsImbued.java) | 20 | 20 | 0 | 0 | 0 |
-| [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsMasters.java) | 536 | 0 | 60 | 0 | 476 |
-| [StandardCardsPoliticalActions.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsPoliticalActions.java) | 178 | 0 | 5 | 0 | 173 |
-| [StandardCardsReactions.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsReactions.java) | 173 | 0 | 25 | 0 | 148 |
+| [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsMasters.java) | 536 | 0 | 71 | 0 | 465 |
+| [StandardCardsPoliticalActions.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsPoliticalActions.java) | 178 | 0 | 6 | 0 | 172 |
+| [StandardCardsReactions.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsReactions.java) | 173 | 0 | 29 | 0 | 144 |
 | [StandardCardsVampiresGroup1.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsVampiresGroup1.java) | 119 | 119 | 0 | 0 | 0 |
 | [StandardCardsVampiresGroup2.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsVampiresGroup2.java) | 403 | 403 | 0 | 0 | 0 |
 | [StandardCardsVampiresGroup3.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsVampiresGroup3.java) | 261 | 261 | 0 | 0 | 0 |
@@ -35,12 +35,268 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | [StandardCardsVampiresGroup5.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsVampiresGroup5.java) | 226 | 226 | 0 | 0 | 0 |
 | [StandardCardsVampiresGroup6.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsVampiresGroup6.java) | 317 | 317 | 0 | 0 | 0 |
 | [StandardCardsVampiresGroup7.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsVampiresGroup7.java) | 60 | 60 | 0 | 0 | 0 |
-| **Total** | **4,212** | **1,822** | **155** | **121** | **2,114** |
+| **Total** | **4,212** | **1,822** | **194** | **120** | **2,076** |
 
-## 2. Implemented & Partial Card Game Actions (`276` cards: `155` Finished, `121` Partial)
+## 2. Implementation Priority Roadmap (First Blood & 2-Player Format)
+
+Implementation priority list targeting **First Blood** starter decks ([precon-decks.json](../vtes-backend/src/main/resources/net/vekn/vtes/backend/precon-decks.json), `setCode: "FB"`) and the official **2-Player format** card pool ([two-player-allowed-cards.txt](../vtes-engine/src/main/resources/net/vekn/vtes/decks/two-player-allowed-cards.txt)). Crypt cards (`30` in First Blood, `113` in 2-Player, `143` combined) have `No Game Action` in this audit and are already playable as base vampires.
+
+### Overall Readiness
+
+| Scope | Total Cards | Crypt | Library | Finished | Partial | Unfinished (Stub) | Remaining | Library Readiness |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| First Blood (5 starter decks) | 109 | 30 | 79 | 75 | 0 | 4 | 4 | 94.9% |
+| 2-Player Format (VEKN allowed pool) | 311 | 113 | 198 | 58 | 7 | 133 | 140 | 29.3% |
+| **Combined (First Blood ∪ 2-Player)** | 391 | 143 | 248 | 104 | 7 | 137 | 144 | 41.9% |
+
+### First Blood Deck Readiness
+
+| Deck ID | Deck | Crypt | Library | Finished | Partial | Unfinished (Stub) | Remaining | Library Readiness |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `FB:PN` | Nosferatu | 6 | 21 | 21 | 0 | 0 | 0 | 100.0% |
+| `FB:PTo` | Toreador | 6 | 16 | 16 | 0 | 0 | 0 | 100.0% |
+| `FB:PV` | Ventrue | 6 | 20 | 19 | 0 | 1 | 1 | 95.0% |
+| `FB:PM` | Malkavian | 6 | 17 | 16 | 0 | 1 | 1 | 94.1% |
+| `FB:PTr` | Tremere | 6 | 21 | 19 | 0 | 2 | 2 | 90.5% |
+
+### Priority 1 (P1) — Overlap: First Blood & 2-Player (`0` cards remaining)
+
+All **18** cards present in **both** the First Blood starter decks and the 2-Player allowed pool are now **Finished**.
+
+### Priority 2 (P2) — Remaining First Blood Deck Cards (`4` cards remaining: `0` Partial, `4` Unfinished)
+
+Remaining First Blood library cards not in the 2-Player pool (21 cards completed in P2 Batch 1; 4 cards deferred to P2 Batch 2). Completing **P2 (`4` cards)** makes all 5 First Blood starter decks **100% implemented**.
+
+| ID | Card | Category | Source File | First Blood Deck(s) | Status |
+|---|---|---|---|---|---|
+| `100335` | Charnas the Imp | Allies & Retainers | [StandardCardsAlliesAndRetainers.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsAlliesAndRetainers.java) | Tremere | Unfinished (Stub) |
+| `102071` | Unflinching Persistence | Combat | [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsCombat.java) | Ventrue | Unfinished (Stub) |
+| `102139` | Walk of Flame | Combat | [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsCombat.java) | Tremere | Unfinished (Stub) |
+| `100800` | Game of Malkav | Masters | [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsMasters.java) | Malkavian | Unfinished (Stub) |
+
+### Priority 3 (P3) — Remaining 2-Player Allowed Cards (`140` cards: `7` Partial, `133` Unfinished)
+
+Remaining library cards from the 2-Player allowed pool not already covered in P1, grouped by category.
+
+| Category | Source File | Partial | Unfinished (Stub) | Total Remaining |
+|---|---|---:|---:|---:|
+| Action Modifiers | [StandardCardsActionModifiers.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsActionModifiers.java) | 0 | 29 | 29 |
+| Actions | [StandardCardsActions.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsActions.java) | 0 | 27 | 27 |
+| Allies & Retainers | [StandardCardsAlliesAndRetainers.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsAlliesAndRetainers.java) | 7 | 3 | 10 |
+| Combat | [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsCombat.java) | 0 | 25 | 25 |
+| Equipment | [StandardCardsEquipment.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsEquipment.java) | 0 | 3 | 3 |
+| Masters | [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsMasters.java) | 0 | 22 | 22 |
+| Political Actions | [StandardCardsPoliticalActions.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsPoliticalActions.java) | 0 | 7 | 7 |
+| Reactions | [StandardCardsReactions.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsReactions.java) | 0 | 17 | 17 |
+
+<details>
+<summary>P3 Action Modifiers — 29 card(s) (source: StandardCardsActionModifiers.java)</summary>
+
+| ID | Card | Status |
+|---|---|---|
+| `102308` | Absolute Tyranny | Unfinished (Stub) |
+| `100146` | Beast Meld | Unfinished (Stub) |
+| `100501` | Dawn Operation | Unfinished (Stub) |
+| `100687` | Faceless Night | Unfinished (Stub) |
+| `102321` | Fever Pitch | Unfinished (Stub) |
+| `102223` | Form of the Bat | Unfinished (Stub) |
+| `102224` | Form of the Cobra | Unfinished (Stub) |
+| `102355` | Go-getter | Unfinished (Stub) |
+| `102328` | Hedonism | Unfinished (Stub) |
+| `101008` | Iron Glare | Unfinished (Stub) |
+| `102273` | Loup | Unfinished (Stub) |
+| `102331` | Magnetic Authority | Unfinished (Stub) |
+| `101223` | Mirror Walk | Unfinished (Stub) |
+| `102255` | Obedient Flesh | Unfinished (Stub) |
+| `101318` | Old Friends | Unfinished (Stub) |
+| `102278` | Ominous Chorus | Unfinished (Stub) |
+| `101387` | Perfect Paragon | Unfinished (Stub) |
+| `102338` | Seeds of Terror | Unfinished (Stub) |
+| `102280` | Shadow Cast | Unfinished (Stub) |
+| `102281` | Shadow Cloak | Unfinished (Stub) |
+| `101857` | Spying Mission | Unfinished (Stub) |
+| `102341` | Subversion | Unfinished (Stub) |
+| `101913` | Swallowed by the Night | Unfinished (Stub) |
+| `102342` | Swift Cover | Unfinished (Stub) |
+| `101951` | Telepathic Vote Counting | Unfinished (Stub) |
+| `101805` | The Sleeping Mind | Unfinished (Stub) |
+| `102041` | True Love's Face | Unfinished (Stub) |
+| `102346` | Unthinkable Humiliation | Unfinished (Stub) |
+| `102285` | Where the Veil Thins | Unfinished (Stub) |
+
+</details>
+
+<details>
+<summary>P3 Actions — 27 card(s) (source: StandardCardsActions.java)</summary>
+
+| ID | Card | Status |
+|---|---|---|
+| `102309` | Abuse of Power | Unfinished (Stub) |
+| `102310` | Augury of Doom | Unfinished (Stub) |
+| `102247` | Break the Bonds | Unfinished (Stub) |
+| `102213` | Creeping Sabotage | Unfinished (Stub) |
+| `100515` | Deep Song | Unfinished (Stub) |
+| `102320` | Enthrall | Unfinished (Stub) |
+| `100652` | Entrancement | Unfinished (Stub) |
+| `100703` | Far Mastery | Unfinished (Stub) |
+| `100713` | Fee Stake: Corte | Unfinished (Stub) |
+| `100714` | Fee Stake: Los Angeles | Unfinished (Stub) |
+| `100716` | Fee Stake: Perth | Unfinished (Stub) |
+| `100726` | Fiendish Tongue | Unfinished (Stub) |
+| `100727` | Fifth Tradition: Hospitality | Unfinished (Stub) |
+| `100747` | Fleetness | Unfinished (Stub) |
+| `100782` | Fourth Tradition: The Accounting | Unfinished (Stub) |
+| `102356` | Hunting the Beast | Unfinished (Stub) |
+| `102229` | Line Brawl | Unfinished (Stub) |
+| `102358` | Phantasmagoria | Unfinished (Stub) |
+| `102333` | Pillars Fall | Unfinished (Stub) |
+| `101495` | Propaganda | Unfinished (Stub) |
+| `102335` | Putrescent Sustenance | Unfinished (Stub) |
+| `101613` | Restoration | Unfinished (Stub) |
+| `101632` | Rewilding | Unfinished (Stub) |
+| `102295` | Shroud of Decay | Unfinished (Stub) |
+| `102232` | The Platinum Protocol | Unfinished (Stub) |
+| `101984` | Tier of Souls | Unfinished (Stub) |
+| `102306` | Umbrous Clutch | Unfinished (Stub) |
+
+</details>
+
+<details>
+<summary>P3 Allies & Retainers — 10 card(s) (source: StandardCardsAlliesAndRetainers.java)</summary>
+
+| ID | Card | Status |
+|---|---|---|
+| `102217` | 47th Street Royals | Partial |
+| `102293` | Bone Shambler | Partial |
+| `102234` | City Star Taxi | Partial |
+| `102327` | Heartrender | Partial |
+| `102364` | The Vozhd of Juiz de Fora | Partial |
+| `102267` | The Vozhd of Sofia | Partial |
+| `102087` | Vagabond Mystic | Partial |
+| `101340` | Owl Companion | Unfinished (Stub) |
+| `102360` | Szlachta Assistant | Unfinished (Stub) |
+| `102361` | Szlachta Bodyguard | Unfinished (Stub) |
+
+</details>
+
+<details>
+<summary>P3 Combat — 25 card(s) (source: StandardCardsCombat.java)</summary>
+
+| ID | Card | Status |
+|---|---|---|
+| `102275` | Arms of Ahriman | Unfinished (Stub) |
+| `100201` | Blood Fury | Unfinished (Stub) |
+| `100230` | Body Flare | Unfinished (Stub) |
+| `102352` | Contraband | Unfinished (Stub) |
+| `102315` | Dance with the Devil | Unfinished (Stub) |
+| `100563` | Diversion | Unfinished (Stub) |
+| `100597` | Dust Up | Unfinished (Stub) |
+| `100834` | Glancing Blow | Unfinished (Stub) |
+| `102227` | Hunger of Marduk | Unfinished (Stub) |
+| `101175` | Martyr's Resilience | Unfinished (Stub) |
+| `102332` | Morbidity | Unfinished (Stub) |
+| `101262` | Mythic Form | Unfinished (Stub) |
+| `101515` | Pulled Fangs | Unfinished (Stub) |
+| `101523` | Pursuit | Unfinished (Stub) |
+| `102336` | Rage of Apedemak | Unfinished (Stub) |
+| `101588` | Rego Motum | Unfinished (Stub) |
+| `102305` | Shadow Shift | Unfinished (Stub) |
+| `101778` | Side Strike | Unfinished (Stub) |
+| `101798` | Slam | Unfinished (Stub) |
+| `101829` | Soul Burn | Unfinished (Stub) |
+| `102262` | Touch of Valeren | Unfinished (Stub) |
+| `102362` | Tranquility Shield | Unfinished (Stub) |
+| `102266` | Voracious Vermin | Unfinished (Stub) |
+| `102347` | Wall of Filth | Unfinished (Stub) |
+| `102185` | Wind Dance | Unfinished (Stub) |
+
+</details>
+
+<details>
+<summary>P3 Equipment — 3 card(s) (source: StandardCardsEquipment.java)</summary>
+
+| ID | Card | Status |
+|---|---|---|
+| `102238` | Enhanced Coagulant | Unfinished (Stub) |
+| `101767` | Shilmulo Tarot | Unfinished (Stub) |
+| `102078` | Unlicensed Taxicab | Unfinished (Stub) |
+
+</details>
+
+<details>
+<summary>P3 Masters — 22 card(s) (source: StandardCardsMasters.java)</summary>
+
+| ID | Card | Status |
+|---|---|---|
+| `100332` | Charisma | Unfinished (Stub) |
+| `102313` | Cursed Abattoir | Unfinished (Stub) |
+| `100594` | Dummy Corporation | Unfinished (Stub) |
+| `102289` | Family Gathering | Unfinished (Stub) |
+| `102354` | Fleshforge Chamber | Unfinished (Stub) |
+| `102323` | Forward Momentum | Unfinished (Stub) |
+| `100785` | Fragment of the Book of Nod | Unfinished (Stub) |
+| `100842` | Golconda: Inner Peace | Unfinished (Stub) |
+| `100860` | Grooming the Prot\u00e9g\u00e9 | Unfinished (Stub) |
+| `101104` | Life in the City | Unfinished (Stub) |
+| `101242` | Monster | Unfinished (Stub) |
+| `101341` | Oxford University, England | Unfinished (Stub) |
+| `101388` | Perfectionist | Unfinished (Stub) |
+| `102301` | Powerbase: Munich | Unfinished (Stub) |
+| `101552` | Ravnos Cache | Unfinished (Stub) |
+| `101553` | Ravnos Carnival | Unfinished (Stub) |
+| `101958` | Tension in the Ranks | Unfinished (Stub) |
+| `101110` | The Line | Unfinished (Stub) |
+| `101662` | The Rumor Mill, Tabloid Newspaper | Unfinished (Stub) |
+| `102189` | WMRH Talk Radio | Unfinished (Stub) |
+| `102152` | Wasserschloss Anif, Austria | Unfinished (Stub) |
+| `102180` | Wider View | Unfinished (Stub) |
+
+</details>
+
+<details>
+<summary>P3 Political Actions — 7 card(s) (source: StandardCardsPoliticalActions.java)</summary>
+
+| ID | Card | Status |
+|---|---|---|
+| `100056` | Anarch Salon | Unfinished (Stub) |
+| `100294` | Cardinal Benediction | Unfinished (Stub) |
+| `102312` | Cold War | Unfinished (Stub) |
+| `100557` | Disputed Territory | Unfinished (Stub) |
+| `100570` | Domain Challenge | Unfinished (Stub) |
+| `102318` | Empires Fall | Unfinished (Stub) |
+| `101631` | Revolutionary Council | Unfinished (Stub) |
+
+</details>
+
+<details>
+<summary>P3 Reactions — 17 card(s) (source: StandardCardsReactions.java)</summary>
+
+| ID | Card | Status |
+|---|---|---|
+| `102219` | Deep Ecology | Unfinished (Stub) |
+| `102353` | Dogged Pursuit | Unfinished (Stub) |
+| `100618` | Elder Intervention | Unfinished (Stub) |
+| `102319` | Ensnare a Beast | Unfinished (Stub) |
+| `100680` | Eyes of Argus | Unfinished (Stub) |
+| `102222` | Eyes of the Wild | Unfinished (Stub) |
+| `100762` | Forced Vigilance | Unfinished (Stub) |
+| `101156` | Malkavian Rider Clause | Unfinished (Stub) |
+| `101195` | Melange | Unfinished (Stub) |
+| `102256` | One With the Land | Unfinished (Stub) |
+| `102231` | Party Out Of Bounds | Unfinished (Stub) |
+| `102214` | Protected District | Unfinished (Stub) |
+| `101717` | Sense the Savage Way | Unfinished (Stub) |
+| `102339` | Sentry Signal | Unfinished (Stub) |
+| `102294` | Shadow Sentinel | Unfinished (Stub) |
+| `102284` | Truth in Darkness | Unfinished (Stub) |
+| `102265` | Visions of Zapathasura | Unfinished (Stub) |
+
+</details>
+
+## 3. Implemented & Partial Card Game Actions (`314` cards: `194` Finished, `120` Partial)
 
 
-### Action Modifiers (27 Finished)
+### Action Modifiers (35 Finished)
 
 | ID | Card | Game Actions | Summary | Status |
 |---|---|---:|---|---|
@@ -51,7 +307,9 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | `100157` | Bewitching Oration | 2 | `+2` (`pre`) / `+4` (`PRE`) votes in referendum. | Finished |
 | `100236` | Bonding | 2 | Limited bleed `+1` (`dom`); `+1` bleed and `+1` stealth (`DOM`). | Finished |
 | `100251` | Bribes | 1 | Acting player gains 1 pool on attach; resolves bribe vote tally after referendum. | Finished |
+| `100323` | Change of Target | 1 | Ends action unsuccessfully on block attempt, unlocks acting minion, does not lock blocker, and prohibits repeating same action this turn. | Finished |
 | `100324` | Changeling | 2 | Limited bleed `+1` (inf) or `+1` stealth (sup). | Finished |
+| `100362` | Cloak the Gathering | 2 | `+1` stealth (`obf`) / `+1` stealth played by non-acting same-Methuselah vampire (`OBF`). | Finished |
 | `100381` | Command of the Beast | 2 | `+1` bleed limited (`dom`) / `+1` bleed unlimited (`DOM`). | Finished |
 | `100401` | Conditioning | 2 | Costs 1 blood; limited bleed `+2` (`dom`) / `+3` (`DOM`). | Finished |
 | `100405` | Confusion | 2 | Limited bleed `+1` (`dem`); `+1` bleed and `+1` stealth (`DEM`). | Finished |
@@ -62,6 +320,7 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | `102250` | Forced Confessional | 2 | Salubri: `-1` intercept on current block (`dom`) / fails current block and forbids that minion from blocking again (`DOM`). | Finished |
 | `100765` | Foreshadowing Destruction | 2 | Limited bleed `+1` (`dom`) / conditional `+3` bleed if target pool `<= 9` (`DOM`). | Finished |
 | `100769` | Forgotten Labyrinth | 2 | Costs 1 blood; `+2` (`obf`) / `+3` (`OBF`) stealth. | Finished |
+| `101125` | Lost in Crowds | 2 | `+1` (`obf`) / `+2` (`OBF`) stealth. | Finished |
 | `101162` | Mantle of the Moon | 1 | Costs 4 blood; forbids all minions from blocking this action. | Finished |
 | `102337` | Relentlessness | 2 | Costs 1 blood; `+1` stealth (inf) / fails current block and forbids that minion from blocking again (sup). | Finished |
 | `101686` | Scalpel Tongue | 4 | Modifier or Reaction (inf/sup); costs 1 blood, targets a vampire who voted in the referendum (`resolveScalpelTongue`). | Finished |
@@ -71,13 +330,21 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | `101818` | Soar | 1 | `+1` stealth. | Finished |
 | `101978` | Threats | 2 | Limited bleed `+1` (`dom`) / `+2` (`DOM`). | Finished |
 | `102131` | Voter Captivation | 2 | Post-passed-referendum: gains blood (`pre`) or splits blood/pool (`PRE`) from vote surplus (`resolveVoterCaptivation`). | Finished |
+| `100450` | Crocodile's Tongue | 2 | Block attempt vs. ally or younger vampire: `aus` locks out other blockers unless 1 blood/life paid; `AUS` fails block and locks out controller unless 2 blood/life paid. | Finished |
+| `100492` | Daring the Dawn | 2 | Forbids vampire blockers; acting vampire takes 2 (`for`) or 1 (`FOR`) non-combat aggravated damage on resolution (after combat if blocked). | Finished |
+| `101216` | Mind Tricks | 2 | Costs 1 blood: `+1` stealth (`dem`); also grants optional maneuver on block (`DEM`). | Finished |
+| `101692` | Scorn of Adonis | 1 | Political-action only: each player casting at least 1 vote against burns 1 pool. | Finished |
+| `102097` | Veil the Legions | 2 | Usable by non-acting vampire: `+1` stealth (`obf`); also burns X blood to grant `+1` stealth to next X declared actions (`OBF`). | Finished |
 
-### Actions (13 Finished, 1 Partial)
+### Actions (16 Finished, 1 Partial)
 
 | ID | Card | Game Actions | Summary | Status |
 |---|---|---:|---|---|
+| `100046` | Ambush | 1 | `(D)` Enter combat with a ready minion controlled by another Methuselah; grants `1` optional maneuver on unblocked success. | Finished |
+| `100093` | Army of Rats | 1 | `[ani]` `+1` stealth action put in play; mandatory controller Unlock trigger burns `1` pool from prey; `(D)` burn-in-play action. | Finished |
 | `100266` | Bum's Rush | 1 | Directed enter-combat action against another player's ready minion; carries over a 1-use press to continue combat. | Finished |
 | `100390` | Computer Hacking | 1 | Directed `+1` bleed action. | Finished |
+| `100573` | Dominate Kine | 2 | Costs 2 blood; `+1` bleed at `+1` stealth (`dom`) / `(D)` steal an in-play `location` permanent (`DOM`). | Finished |
 | `100640` | Enchant Kindred | 2 | Directed `+1` bleed (`pre`) or undirected `+1` stealth action putting 2 blood on a younger uncontrolled vampire (`PRE`). | Finished |
 | `100768` | Forgery | 1 | Capacity 5+ vampire: directed bleed; if successful (`>= 1`), acting vampire gains 1 blood. | Finished |
 | `100845` | Govern the Unaligned | 2 | Costs 1 blood: directed `+2` bleed (`dom`) or undirected `+1` stealth action putting 3 blood on a younger uncontrolled vampire (`DOM`). | Finished |
@@ -91,7 +358,7 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | `101819` | Social Charm | 2 | Directed `+1` bleed (`pre`); on `PRE`, acting player gains 1 pool if bleed succeeds. | Finished |
 | `101972` | Thing | 1 | Gangrel: undirected `+1` stealth action putting 2 blood on an uncontrolled Gangrel vampire. | Finished |
 
-### Allies & Retainers (13 Finished, 120 Partial)
+### Allies & Retainers (14 Finished, 119 Partial)
 
 | ID | Card | Game Actions | Summary | Status |
 |---|---|---:|---|---|
@@ -206,7 +473,7 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | `101937` | Tara, The Hollow One | 1 | 2 life/0 str/0 bleed; recruits to `UNCONTROLLED` -> `READY` in Influence; bespoke card text pending. | **Partial** |
 | `101943` | Tasha Morgan | 1 | Unique: `+1` stealth employ (1 life); grants `+1` bleed to host. | Finished |
 | `101961` | Terrorists | 1 | 1 life/2 str/1 bleed; recruits to `UNCONTROLLED` -> `READY` in Influence; bespoke card text pending. | **Partial** |
-| `101963` | Thadius Zho | 1 | 2 life/0 str/2 bleed; recruits to `UNCONTROLLED` -> `READY` in Influence; bespoke card text pending. | **Partial** |
+| `101963` | Thadius Zho | 2 | 3 life/0 str/2 bleed ally; `(D)` action burns 1 blood from target vampire; combat `2R` strike (close/long) + once-per-combat maneuver. | Finished |
 | `100259` | The Bruisers | 1 | 2 life/2 str/0 bleed; recruits to `UNCONTROLLED` -> `READY` in Influence; bespoke card text pending. | **Partial** |
 | `100822` | The Ghouls of Plaza Morer\u00eda | 1 | 2 life/1 str/0 bleed; recruits to `UNCONTROLLED` -> `READY` in Influence; bespoke card text pending. | **Partial** |
 | `101063` | The Knights | 1 | Unique (2 life, 2 str, 0 bleed): recruits into uncontrolled (moves to `READY` in Influence phase). | Finished |
@@ -229,19 +496,29 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | `102174` | Werewolf Pack | 1 | 3 life/3 str/0 bleed; recruits to `UNCONTROLLED` -> `READY` in Influence; bespoke card text pending. | **Partial** |
 | `102202` | Young Bloods | 1 | 3 life/2 str/0 bleed; recruits to `UNCONTROLLED` -> `READY` in Influence; bespoke card text pending. | **Partial** |
 
-### Combat (7 Finished)
+### Combat (17 Finished)
 
 | ID | Card | Game Actions | Summary | Status |
 |---|---|---:|---|---|
 | `100227` | Blur | 2 | Costs 1 blood; grants `+1` (`cel`) / `+2` (`CEL`) additional strikes this round. | Finished |
+| `100301` | Carrion Crows | 2 | Playable before range once per combat; deals `1` (`ani`) / `2` (`ANI`) environmental `CARD` damage at normal strike resolution. | Finished |
 | `100567` | Dodge | 1 | Strike: Dodge (1 use). | Finished |
 | `100959` | Immortal Grapple | 2 | Before strikes at close range: forbids non-hand strikes (`pot`); also grants once-per-round press to continue (`POT`). | Finished |
 | `101144` | Majesty | 2 | Costs 1 blood; Strike: Combat Ends (`pre`), plus unlocks striker (`PRE`). | Finished |
+| `101649` | Rolling with the Punches | 2 | Prevent `1` damage (`for`) / prevent all damage from opposing minion strikes this round (`FOR`). | Finished |
 | `101792` | Skin of Steel | 2 | Costs 1 blood during damage resolution: prevents 2 normal/aggravated damage (`for`); also grants once-per-round press to continue (`FOR`). | Finished |
+| `101817` | Soak | 2 | Prevent up to `2` (`for`) / `4` (`FOR`) normal damage. | Finished |
 | `101945` | Taste of Vitae | 1 | End of round: vampire gains blood (capped) equal to blood lost to damage by opposing minion this round. | Finished |
+| `101966` | Theft of Vitae | 2 | Ranged special strike stealing up to `1` (`tha`) / `2` (`THA`) blood or ally life. | Finished |
 | `101993` | Torn Signpost | 2 | `+1` (`pot`) / `+2` (`POT`) strength for combat. | Finished |
+| `102169` | Weighted Walking Stick | 1 | Equips in combat with `5` counters; close-range melee weapon (`strength + 1` normal damage), removes `1` counter per damage dealt (except vs. Dodge/Combat Ends) and burns at `0` counters. | Finished |
+| `100029` | Aid from Bats | 2 | `1R` strike (`ani`), plus optional press (`ANI`). | Finished |
+| `100077` | Apportation | 2 | Optional maneuver (`tha`) + optional press (`THA`). | Finished |
+| `100378` | Coma | 2 | Places stun counter (`dem`/`DEM`) preventing next Unlock phase unlock (removes 1 stun counter instead). | Finished |
+| `100973` | Indomitability | 2 | Prevents combat damage (`for`/`FOR`). | Finished |
+| `101292` | No Trace | 2 | Combat ends (`obf`) / maneuver (`OBF`). | Finished |
 
-### Equipment (5 Finished)
+### Equipment (6 Finished)
 
 | ID | Card | Game Actions | Summary | Status |
 |---|---|---:|---|---|
@@ -250,8 +527,9 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | `100657` | Erebus Mask | 1 | Harbinger of Skulls, unique: `+1` stealth equip (1 pool); `+1` stealth for Harbinger of Skulls host. | Finished |
 | `101073` | Laptop Computer | 1 | `+1` stealth equip (1 pool, max 1 per minion); `+1` bleed. | Finished |
 | `101856` | Sport Bike | 1 | `+1` stealth equip (1 pool, max 1 per minion); `+1` intercept. | Finished |
+| `101014` | Ivory Bow | 1 | Unique equipment (1 pool): `1R` aggravated ranged weapon strike at close/long range. | Finished |
 
-### Masters (60 Finished)
+### Masters (71 Finished)
 
 | ID | Card | Game Actions | Summary | Status |
 |---|---|---:|---|---|
@@ -268,6 +546,7 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | `102311` | Burial Site Hunting Ground | 2 | Unique location (`1` pool): requires Sabbat; during unlock phase, 1 ready vampire gains 1 blood (capped, once per turn per vampire). | Finished |
 | `100288` | Campground Hunting Ground | 2 | Gangrel antitribu clan Hunting Ground unique location (`huntingGround`): grants 1 capped blood during unlock phase (max once per vampire/turn). | Finished |
 | `100312` | Celerity | 1 | `StandardGameActions.disciplineMaster("cel")`: attaches in play to a controlled vampire to grant/upgrade Celerity. | Finished |
+| `100329` | Chantry | 1 | Unique Tremere location; lock + burn `1` pool (or `1` Tremere blood) in Master phase to rescue a Tremere from torpor. | Finished |
 | `100342` | Chimerstry | 1 | `StandardGameActions.disciplineMaster("chi")`: attaches in play to a controlled vampire to grant/upgrade Chimerstry. | Finished |
 | `100426` | Corporate Hunting Ground | 2 | Ventrue antitribu clan Hunting Ground unique location (`huntingGround`): grants 1 capped blood during unlock phase (max once per vampire/turn). | Finished |
 | `100521` | Dementation | 1 | `StandardGameActions.disciplineMaster("dem")`: attaches in play to a controlled vampire to grant/upgrade Dementation. | Finished |
@@ -275,6 +554,7 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | `100572` | Dominate | 1 | `StandardGameActions.disciplineMaster("dom")`: attaches in play to a controlled vampire to grant/upgrade Dominate. | Finished |
 | `100616` | Effective Management | 1 | Master phase: draws 1 crypt card and discards card. | Finished |
 | `100620` | Elder Library | 1 | Unique: pays 1 pool, puts in play on player (`+1` hand size). | Finished |
+| `100698` | Fame | 1 | Unique master attached to ready vampire; controller burns `3` pool on enter torpor and `1` pool during Unlock while in torpor. | Finished |
 | `100724` | Fetish Club Hunting Ground | 2 | Toreador antitribu clan Hunting Ground unique location (`huntingGround`): grants 1 capped blood during unlock phase (max once per vampire/turn). | Finished |
 | `100774` | Fortitude | 1 | `StandardGameActions.disciplineMaster("for")`: attaches in play to a controlled vampire to grant/upgrade Fortitude. | Finished |
 | `100804` | Gangrel Atavism | 1 | Attaches in play to a Gangrel vampire (`-1` bleed). | Finished |
@@ -307,6 +587,7 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | `101896` | Sudden Reversal | 1 | `StandardGameActions.suddenReversal()`: cancels a played Master card in the cancel window. | Finished |
 | `101953` | Temple Hunting Ground | 2 | Ministry clan Hunting Ground unique location (`huntingGround`): grants 1 capped blood during unlock phase (max once per vampire/turn). | Finished |
 | `101965` | Thaumaturgy | 1 | `StandardGameActions.disciplineMaster("tha")`: attaches in play to a controlled vampire to grant/upgrade Thaumaturgy. | Finished |
+| `100135` | The Barrens | 1 | Unique location; lock to discard a hand card and draw a replacement card. | Finished |
 | `102023` | Tribute to the Master | 1 | Moves 1 blood from each of controller's ready vampires (with `>= 1` blood) to pool. | Finished |
 | `102066` | Underworld Hunting Ground | 2 | Banu Haqim clan Hunting Ground unique location (`huntingGround`): grants 1 capped blood during unlock phase (max once per vampire/turn). | Finished |
 | `102075` | University Hunting Ground | 2 | Tremere antitribu clan Hunting Ground unique location (`huntingGround`): grants 1 capped blood during unlock phase (max once per vampire/turn). | Finished |
@@ -315,8 +596,16 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | `102150` | Warzone Hunting Ground | 2 | Brujah clan Hunting Ground unique location (`huntingGround`): grants 1 capped blood during unlock phase (max once per vampire/turn). | Finished |
 | `102207` | Zillah's Valley | 1 | Pays 5 pool to add 4 blood to a controlled uncontrolled vampire of capacity 8+. | Finished |
 | `102212` | Zoo Hunting Ground | 2 | Gangrel clan Hunting Ground unique location (`huntingGround`): grants 1 capped blood during unlock phase (max once per vampire/turn). | Finished |
+| `100018` | Aching Beauty | 1 | Attaches to controlled ready Toreador (2 pool); blocking minion's controller burns 1 pool. | Finished |
+| `100081` | Arcane Library | 2 | Unique Tremere location (2 pool): lock during Influence phase to put 1 blood on uncontrolled Tremere. | Finished |
+| `100095` | Art Museum | 2 | Unique Toreador location (2 pool): lock during Influence phase to put 1 blood on uncontrolled Toreador. | Finished |
+| `100199` | Blood Doll | 3 | Attaches to controlled vampire (no limit); each copy locks once per Master phase to move 1 blood <-> 1 pool. | Finished |
+| `101439` | Powerbase: Montreal | 3 | Unique location: lock during Influence phase to put 1 blood on uncontrolled vampire; `(D)` stealable by other minions. | Finished |
+| `101070` | The Labyrinth | 2 | Unique Nosferatu location (1 pool): lock to give controlled Nosferatu `+1` stealth. | Finished |
+| `102092` | Vast Wealth | 2 | In-play Master: lock during Minion phase to perform equipment equip from library (`resolveVastWealthEquip`). | Finished |
+| `102109` | Ventrue Headquarters | 2 | Unique Ventrue location (1 pool): lock during Referendum `POLLING` step to cast 3 direct votes. | Finished |
 
-### Political Actions (5 Finished)
+### Political Actions (6 Finished)
 
 | ID | Card | Game Actions | Summary | Status |
 |---|---|---:|---|---|
@@ -325,22 +614,27 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | `100414` | Conservative Agitation | 1 | Referendum allocating pool burn across players; resolves `resolvePoolBurnAllocations` if passed. | Finished |
 | `101056` | Kine Resources Contested | 1 | Referendum allocating 4 pool burn (max 2 per player); resolves `resolvePoolBurnAllocations` if passed. | Finished |
 | `101353` | Parity Shift | 1 | Referendum targeting a player with more pool and allocating pool shifts; resolves `resolveParityShift` if passed. | Finished |
+| `100410` | Consanguineous Boon | 1 | Referendum choosing a clan; if passed, each Methuselah gains 1 pool per ready vampire of that clan. | Finished |
 
-### Reactions (25 Finished)
+### Reactions (29 Finished)
 
 | ID | Card | Game Actions | Summary | Status |
 |---|---|---:|---|---|
 | `100132` | Banner of Neutrality | 1 | `-1` bleed. | Finished |
+| `100308` | Cats' Guidance | 2 | `[ani]` Post-block (`POST_BLOCK`) unlock reaction / `[ANI]` `+1` intercept. | Finished |
 | `100518` | Deflection | 2 | Costs 1 blood: redirects bleed to another player, locking reactor (`dom`) or without locking (`DOM`). | Finished |
 | `100519` | Delaying Tactics | 1 | Costs 1 blood during referendum polling: cancels the current referendum. | Finished |
 | `100598` | Eagle's Sight | 2 | `+1` intercept (`aus`) or allows blocking ignoring blocking restrictions (`AUS`). | Finished |
 | `100644` | Enhanced Senses | 2 | `+1` (`aus`) / `+2` (`AUS`) intercept. | Finished |
 | `100694` | Falcon's Eye | 3 | 3 modes: 1 blood `+1` intercept / free `+1` intercept / cross-table block ignoring blocking restrictions. | Finished |
 | `100760` | Forced Awakening | 1 | Implemented `1` game action(s). | Finished |
+| `100863` | Guard Dogs | 2 | Unlock locked vampire when bled (`ani`) / `+` optional maneuver on block (`ANI`). | Finished |
+| `100995` | Instinctive Reaction | 2 | Usable when predator is acting; `+1` intercept (`ani`) / `+` optional maneuver on block (`ANI`). | Finished |
 | `101259` | My Enemy's Enemy | 2 | `+1` intercept (`aus`) or redirects bleed to predator's predator (`AUS`). | Finished |
 | `101321` | On the Qui Vive | 1 | Implemented `1` game action(s). | Finished |
 | `102230` | Organized Resistance | 2 | Anarch: `+1` intercept for a blocking Anarch, or unlocks an Anarch to block with `+1` intercept. | Finished |
 | `101374` | Patrol | 1 | `+1` intercept. | Finished |
+| `101475` | Precognition | 2 | `+1` intercept (`aus`) / `+` prevent `1` damage in first round of combat on block (`AUS`). | Finished |
 | `101501` | Protection Racket | 1 | Anarch: `+1` intercept, plus another `+1` intercept if acting minion is titled. | Finished |
 | `101578` | Redirection | 2 | Redirects bleed (locking reactor) from a younger vampire (`dom`) or any vampire (`DOM`). | Finished |
 | `101651` | Rooftop Shadow | 2 | Costs 1 blood: `+1` intercept vs acting minion without `cel` (`cel`) or without `CEL` (`CEL`). | Finished |
@@ -356,13 +650,13 @@ Complete audit of all **4,212** card definitions across `vtes-engine/src/main/ja
 | `102137` | Wake with Evening's Freshness | 1 | Implemented `1` game action(s). | Finished |
 | `102154` | Watch Commander | 1 | `+1` intercept. | Finished |
 
-## 3. Unfinished / Stub Card Game Actions (`2,114` library cards)
+## 4. Unfinished / Stub Card Game Actions (`2,076` library cards)
 
 These cards declare one or more `.gameAction(...)` builders that scaffold type and eligibility gating only (no `.evaluate`, `.resolveAction`, `.delta`, `.onAttach`, `.combat`, or `.resolvePassed` logic yet).
 
 
 <details>
-<summary>Action Modifiers — 243 unfinished cards (source: StandardCardsActionModifiers.java)</summary>
+<summary>Action Modifiers — 240 unfinished cards (source: StandardCardsActionModifiers.java)</summary>
 
 Source: [StandardCardsActionModifiers.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsActionModifiers.java)
 
@@ -389,21 +683,17 @@ Source: [StandardCardsActionModifiers.java](../vtes-engine/src/main/java/net/vek
 | `100270` | Burning Touch | Action Modifier / Combat | 3 | Scaffolded eligibility gating (type: `combat/modifier`, disciplines: `val tha`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100274` | Business Pressure | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `pre`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100279` | Call of the Hungry Dead | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `nec`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100323` | Change of Target | Action Modifier | 1 | Scaffolded eligibility gating (type: `modifier`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100337` | Cheval de Bataille | Action Modifier | 1 | Scaffolded eligibility gating (type: `modifier`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100350` | Circumspect Revelation | Action Modifier | 1 | Scaffolded eligibility gating (type: `modifier`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100352` | Claiming the Body | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `san`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100354` | Clan Loyalty | Action Modifier | 1 | Scaffolded eligibility gating (type: `modifier`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100362` | Cloak the Gathering | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `obf`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100364` | Closed Session | Action Modifier | 1 | Scaffolded eligibility gating (type: `modifier`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100380` | Command | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `dom`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100412` | Conscripted Statue | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `vis`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102288` | Consign to Oblivion | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `obl`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100433` | Council of Seraphim | Action Modifier | 1 | Scaffolded eligibility gating (type: `modifier`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100446` | CrimethInc. | Action Modifier | 3 | Scaffolded eligibility gating (type: `modifier`, disciplines: `pro qui tha`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100450` | Crocodile's Tongue | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `aus`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100478` | Cryptic Rider | Action Modifier | 1 | Scaffolded eligibility gating (type: `modifier`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100492` | Daring the Dawn | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `for`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100501` | Dawn Operation | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `for`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100502` | Day Operation | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `for`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102376` | Deadly Secrets | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `obf`, clan: `Nosferatu`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -473,7 +763,6 @@ Source: [StandardCardsActionModifiers.java](../vtes-engine/src/main/java/net/vek
 | `101098` | Leverage | Action Modifier | 1 | Scaffolded eligibility gating (type: `modifier`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101116` | Lobotomy | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `vic`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101122` | Loose Cannon | Action Modifier | 3 | Scaffolded eligibility gating (type: `modifier`, disciplines: `dem tha vic`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `101125` | Lost in Crowds | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `obf`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102273` | Loup | Action Modifier | 1 | Scaffolded eligibility gating (type: `modifier`, clan: `Toreador`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101141` | Madrigal | Action Modifier / Reaction | 5 | Scaffolded eligibility gating (type: `reaction/modifier`, disciplines: `mel pre`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102331` | Magnetic Authority | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `dom pot`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -485,7 +774,6 @@ Source: [StandardCardsActionModifiers.java](../vtes-engine/src/main/java/net/vek
 | `101186` | Massassi's Honor | Action Modifier | 1 | Scaffolded eligibility gating (type: `modifier`, clan: `Osebo`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101199` | Memory Rift | Action Modifier | 7 | Scaffolded eligibility gating (type: `modifier`, disciplines: `dem obf pre`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101214` | Mind of the Wilds | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `ani aus`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `101216` | Mind Tricks | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `dem`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101222` | Mirror Image | Action Modifier / Combat | 2 | Scaffolded eligibility gating (type: `modifier/combat`, disciplines: `chi`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101223` | Mirror Walk | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `tha`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101224` | Mirror's Visage | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `chi`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -536,7 +824,6 @@ Source: [StandardCardsActionModifiers.java](../vtes-engine/src/main/java/net/vek
 | `102233` | Revelation of the Serpent | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `pre pro`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101642` | Ritual of the Bitter Rose | Action Modifier / Combat | 2 | Scaffolded eligibility gating (type: `modifier/combat`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101673` | Safe Passage | Action Modifier | 3 | Scaffolded eligibility gating (type: `modifier`, disciplines: `obe for`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `101692` | Scorn of Adonis | Action Modifier | 1 | Scaffolded eligibility gating (type: `modifier`, clan: `Toreador`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101702` | Scrying of Secrets | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `aus`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102338` | Seeds of Terror | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `obf pre`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101718` | Sense the Sin | Action Modifier / Reaction | 3 | Scaffolded eligibility gating (type: `reaction/modifier`, disciplines: `dai aus`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -598,7 +885,6 @@ Source: [StandardCardsActionModifiers.java](../vtes-engine/src/main/java/net/vek
 | `102077` | Unleash the Hounds | Action Modifier | 3 | Scaffolded eligibility gating (type: `modifier`, disciplines: `vis dom`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102263` | Unleashing the Bestial Soul | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `dom`, clan: `Salubri`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102346` | Unthinkable Humiliation | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `pot pre`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `102097` | Veil the Legions | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `obf`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102100` | Velvet Tongue | Action Modifier / Reaction | 4 | Scaffolded eligibility gating (type: `modifier/reaction`, disciplines: `ser`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102104` | Venenation | Action Modifier | 2 | Scaffolded eligibility gating (type: `modifier`, disciplines: `ser`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102124` | Virtuosa | Action Modifier | 3 | Scaffolded eligibility gating (type: `modifier`, disciplines: `mel pre`, bloodCost: `3`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -615,7 +901,7 @@ Source: [StandardCardsActionModifiers.java](../vtes-engine/src/main/java/net/vek
 </details>
 
 <details>
-<summary>Actions — 443 unfinished cards (source: StandardCardsActions.java)</summary>
+<summary>Actions — 440 unfinished cards (source: StandardCardsActions.java)</summary>
 
 Source: [StandardCardsActions.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsActions.java)
 
@@ -628,14 +914,12 @@ Source: [StandardCardsActions.java](../vtes-engine/src/main/java/net/vekn/vtes/c
 | `100010` | Abomination | Action | 1 | Scaffolded eligibility gating (type: `action`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102309` | Abuse of Power | Action | 1 | Scaffolded eligibility gating (type: `action`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100028` | Ahrimane Protectorate | Action | 1 | Scaffolded eligibility gating (type: `action`, clan: `Ahrimane`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100046` | Ambush | Action | 1 | Scaffolded eligibility gating (type: `action`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100057` | Anarch Secession | Action | 1 | Scaffolded eligibility gating (type: `action`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100068` | Anima Gathering | Action | 2 | Scaffolded eligibility gating (type: `action`, disciplines: `aus`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100072` | Anonymous Freight | Action | 1 | Scaffolded eligibility gating (type: `action`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100075` | Antithesis | Action | 1 | Scaffolded eligibility gating (type: `action`, disciplines: `jud`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100079` | Aranthebes, The Immortal | Action | 1 | Scaffolded eligibility gating (type: `action`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100088` | Armor of Terra | Action | 3 | Scaffolded eligibility gating (type: `action`, disciplines: `vis tha`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100093` | Army of Rats | Action | 1 | Scaffolded eligibility gating (type: `action`, disciplines: `ani`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100094` | Arson | Action | 1 | Scaffolded eligibility gating (type: `action`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100099` | Art Scam | Action | 1 | Scaffolded eligibility gating (type: `action`, clan: `Toreador antitribu`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100100` | Art's Traumatic Essence | Action | 3 | Scaffolded eligibility gating (type: `action`, disciplines: `mel aus`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -740,7 +1024,6 @@ Source: [StandardCardsActions.java](../vtes-engine/src/main/java/net/vekn/vtes/c
 | `100561` | Dive Bomb | Action | 1 | Scaffolded eligibility gating (type: `action`, disciplines: `fli`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100562` | Dive into Madness | Action | 2 | Scaffolded eligibility gating (type: `action`, disciplines: `dem`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100566` | Divine Sign | Action | 2 | Scaffolded eligibility gating (type: `action`, disciplines: `nec`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100573` | Dominate Kine | Action | 2 | Scaffolded eligibility gating (type: `action`, disciplines: `dom`, bloodCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100587` | Dream World | Action | 2 | Scaffolded eligibility gating (type: `action`, disciplines: `pre`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100589` | Drink the Blood of Ahriman | Action | 1 | Scaffolded eligibility gating (type: `action`, clan: `Lasombra`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100592` | Dual Form | Action | 2 | Scaffolded eligibility gating (type: `action`, disciplines: `pro`, bloodCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1124,7 +1407,7 @@ Source: [StandardCardsAlliesAndRetainers.java](../vtes-engine/src/main/java/net/
 </details>
 
 <details>
-<summary>Combat — 367 unfinished cards (source: StandardCardsCombat.java)</summary>
+<summary>Combat — 362 unfinished cards (source: StandardCardsCombat.java)</summary>
 
 Source: [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsCombat.java)
 
@@ -1134,7 +1417,6 @@ Source: [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/ca
 | `100020` | Acrobatics | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `cel`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100021` | Adaptability | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `pro`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100027` | Ahriman's Demesne | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `obt`, bloodCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100029` | Aid from Bats | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `ani`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100040` | Alpha Glint | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `ani for`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100043` | Amaranth | Combat | 1 | Scaffolded eligibility gating (type: `combat`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100047` | Amria | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `chi`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1142,7 +1424,6 @@ Source: [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/ca
 | `102349` | Angel's Gift | Combat | 1 | Scaffolded eligibility gating (type: `combat`, clan: `Salubri`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102350` | Anticipation | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `aus`, clan: `Salubri`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100076` | Apparition | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `chi`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100077` | Apportation | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `tha`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100087` | Armor of Caine's Fury | Combat | 3 | Scaffolded eligibility gating (type: `combat`, disciplines: `val pre`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100089` | Armor of Vitality | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `for`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102275` | Arms of Ahriman | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `obl`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1188,7 +1469,6 @@ Source: [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/ca
 | `100281` | Call the Lamprey | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `obt`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100282` | Call the Wild Hunt | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `ani pro`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100290` | Canine Horde | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `ani`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100301` | Carrion Crows | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `ani`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100304` | Caseless Rounds | Combat | 1 | Scaffolded eligibility gating (type: `combat`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100307` | Catatonic Fear | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `pre`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100309` | Cauldron of Blood | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `tha`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1206,7 +1486,6 @@ Source: [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/ca
 | `100370` | Cobra Fangs | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `ser`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100376` | Cold Aura | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `nec`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100377` | Collapse the Arches | Combat | 3 | Scaffolded eligibility gating (type: `combat`, disciplines: `vis tha`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100378` | Coma | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `dem`, bloodCost: `3`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100389` | Compress | Combat | 3 | Scaffolded eligibility gating (type: `combat`, disciplines: `thn pot`, bloodCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100392` | Concealed Weapon | Combat | 1 | Scaffolded eligibility gating (type: `combat`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100403` | Conflagration | Combat | 3 | Scaffolded eligibility gating (type: `combat`, disciplines: `dai pot`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1300,7 +1579,6 @@ Source: [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/ca
 | `100963` | Imprison | Combat | 1 | Scaffolded eligibility gating (type: `combat`, disciplines: `jud`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100965` | Improvised Tactics | Combat | 3 | Scaffolded eligibility gating (type: `combat`, disciplines: `aus pot pro`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100971` | Increased Strength | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `pot`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100973` | Indomitability | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `for`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100977` | Infection | Combat | 3 | Scaffolded eligibility gating (type: `combat`, disciplines: `thn for`, bloodCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100980` | Infernal Pursuit | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `cel`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100982` | Inflict | Combat | 1 | Scaffolded eligibility gating (type: `combat`, disciplines: `mar`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1344,7 +1622,6 @@ Source: [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/ca
 | `101268` | Necrosis | Combat | 3 | Scaffolded eligibility gating (type: `combat`, disciplines: `thn pot`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101269` | Neebi | Combat | 1 | Scaffolded eligibility gating (type: `combat`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101288` | Nimble Feet | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `cel`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `101292` | No Trace | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `obf`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101302` | Nosferatu Putrescence | Combat | 1 | Scaffolded eligibility gating (type: `combat`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101314` | Octopod | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `san`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101319` | Olid Loa | Combat | 1 | Scaffolded eligibility gating (type: `combat`, clan: `Samedi`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1385,7 +1662,6 @@ Source: [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/ca
 | `101637` | Riposte | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `cel`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101646` | Rockheart | Combat | 3 | Scaffolded eligibility gating (type: `combat`, disciplines: `vis tha`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101648` | Roll | Combat | 1 | Scaffolded eligibility gating (type: `combat`, disciplines: `fli`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `101649` | Rolling with the Punches | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `for`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102215` | Roundhouse | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `pot`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101669` | Sacrament of Carnage | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `pot`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101678` | Sanguinary Wind | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `cel`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1418,7 +1694,6 @@ Source: [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/ca
 | `101795` | Skin Trap | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `vic`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101798` | Slam | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `pot`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101812` | Smite | Combat | 1 | Scaffolded eligibility gating (type: `combat`, disciplines: `ven`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `101817` | Soak | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `for`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101825` | Song in the Dark | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `ani`, bloodCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101827` | Song of Serenity | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `ani`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101829` | Soul Burn | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `tha`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1454,7 +1729,6 @@ Source: [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/ca
 | `100507` | The Death of My Conscience | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `pot`, bloodCost: `3`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101023` | The Jones | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `ser`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101044` | The Khabar: Honor | Combat | 1 | Scaffolded eligibility gating (type: `combat`, clan: `Banu Haqim`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `101966` | Theft of Vitae | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `tha`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101970` | Thin Blood | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `qui`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101976` | Thoughts Betrayed | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `dom`, bloodCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101979` | Three's a Crowd | Combat | 1 | Scaffolded eligibility gating (type: `combat`, clan: `Blood Brother`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1490,7 +1764,6 @@ Source: [StandardCardsCombat.java](../vtes-engine/src/main/java/net/vekn/vtes/ca
 | `102161` | Wave of Lethargy | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `qui`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102163` | Weakness | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `qui`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102164` | Weather Control | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `tha`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `102169` | Weighted Walking Stick | Combat | 1 | Scaffolded eligibility gating (type: `combat`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102171` | Well-Aimed Car | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `pot`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102177` | Whistling Up the Beast | Combat | 3 | Scaffolded eligibility gating (type: `reaction/combat`, disciplines: `abo`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102185` | Wind Dance | Combat | 2 | Scaffolded eligibility gating (type: `combat`, disciplines: `tha`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1575,7 +1848,6 @@ Source: [StandardCardsEquipment.java](../vtes-engine/src/main/java/net/vekn/vtes
 | `100989` | Inscription | Equipment | 2 | Scaffolded eligibility gating (type: `action`, disciplines: `tha`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101002` | Inveraray, Scotland | Equipment | 1 | Scaffolded eligibility gating (type: `action`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101007` | IR Goggles | Equipment | 1 | Scaffolded eligibility gating (type: `action`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `101014` | Ivory Bow | Equipment | 1 | Scaffolded eligibility gating (type: `action`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101020` | Jar of Skin Eaters | Equipment | 1 | Scaffolded eligibility gating (type: `action`, clan: `Tremere / Tremere antitribu`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101025` | Joumlon's Axe | Equipment | 1 | Scaffolded eligibility gating (type: `action`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101026` | Journal of Hrorsh | Equipment | 1 | Scaffolded eligibility gating (type: `action`, clan: `Salubri`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1739,7 +2011,7 @@ Source: [StandardCardsEventsAndOthers.java](../vtes-engine/src/main/java/net/vek
 </details>
 
 <details>
-<summary>Masters — 476 unfinished cards (source: StandardCardsMasters.java)</summary>
+<summary>Masters — 473 unfinished cards (source: StandardCardsMasters.java)</summary>
 
 Source: [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsMasters.java)
 
@@ -1748,7 +2020,6 @@ Source: [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/c
 | `100012` | Absolution of the Diabolist | Master | 1 | Scaffolded eligibility gating (type: `masterOutOfTurn`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102368` | Academia de Campe\u00f5es, S\u00e3o Paulo | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Brujah`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100017` | Achilles' Heel | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Blood Brother`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100018` | Aching Beauty | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Toreador`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100019` | Acquired Ventrue Assets | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Giovanni`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100025` | Agent of Power | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100026` | Aggressive Tactics | Master | 1 | Scaffolded eligibility gating (type: `master`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1762,10 +2033,8 @@ Source: [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/c
 | `100061` | Ancestor Spirit | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100067` | Angel of Berlin | Master | 1 | Scaffolded eligibility gating (type: `masterOutOfTurn`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100073` | Antediluvian Awakening | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100081` | Arcane Library | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Tremere`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100082` | Arcanum Chapterhouse, Alexandria | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100085` | Archon Investigation | Master | 1 | Scaffolded eligibility gating (type: `masterOutOfTurn`, poolCost: `3`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100095` | Art Museum | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Toreador`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100101` | Artistically Inept | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Brujah`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100106` | Ashur Tablets | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100120` | Aye | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1783,7 +2052,6 @@ Source: [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/c
 | `100186` | Blessings of the Loa | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Samedi`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100188` | Blind Spot | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100196` | Blood Buff | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Blood Brother`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100199` | Blood Doll | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100207` | Blood Puppy | Master | 1 | Scaffolded eligibility gating (type: `master`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100216` | Blood Turnip | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100221` | Blooding by the Code | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Salubri antitribu`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1810,7 +2078,6 @@ Source: [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/c
 | `100315` | Centralized Background Check | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100326` | Chanjelin Ward | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Kiasyd`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100327` | Channel 10 | Master | 1 | Scaffolded eligibility gating (type: `master`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100329` | Chantry | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Tremere`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100332` | Charisma | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100339` | Children of Osiris | Master | 1 | Scaffolded eligibility gating (type: `master`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100347` | Church of the Order of St. Blaise | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -1868,7 +2135,6 @@ Source: [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/c
 | `100662` | Esgrima | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100676` | Extremis Boon | Master | 1 | Scaffolded eligibility gating (type: `masterOutOfTurn`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100691` | Failsafe | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100698` | Fame | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102289` | Family Gathering | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Hecata`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100710` | Fear of Mekhet | Master | 1 | Scaffolded eligibility gating (type: `master`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100721` | Feral Spirit | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -2033,7 +2299,6 @@ Source: [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/c
 | `101436` | Powerbase: Luanda | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101437` | Powerbase: Madrid | Master | 1 | Scaffolded eligibility gating (type: `master`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101438` | Powerbase: Mexico City | Master | 1 | Scaffolded eligibility gating (type: `master`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `101439` | Powerbase: Montreal | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102301` | Powerbase: Munich | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Hecata`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101440` | Powerbase: New York | Master | 1 | Scaffolded eligibility gating (type: `master`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101441` | Powerbase: Rome | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -2112,7 +2377,6 @@ Source: [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/c
 | `102369` | The Art Hole, New York | Master | 1 | Scaffolded eligibility gating (type: `master`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100096` | The Art of Love | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Toreador antitribu`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100098` | The Art of Pain | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Toreador antitribu`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100135` | The Barrens | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100172` | The Black Throne | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Banu Haqim`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102236` | The British Museum, London | Master | 1 | Scaffolded eligibility gating (type: `master`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100348` | The Church of Vindicated Faith | Master | 1 | Scaffolded eligibility gating (type: `master`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -2125,7 +2389,6 @@ Source: [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/c
 | `100945` | The Hungry Coyote | Master | 1 | Scaffolded eligibility gating (type: `master`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100946` | The Hunt Club | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101042` | The Khabar: Community | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Banu Haqim`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `101070` | The Labyrinth | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Nosferatu`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101110` | The Line | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101127` | The Louvre, Paris | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Toreador`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101157` | The Malkavian Seven Miseries | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Malkavian`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -2190,9 +2453,7 @@ Source: [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/c
 | `102080` | Unnatural Disaster | Master | 1 | Scaffolded eligibility gating (type: `master`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102086` | Using the Advantage | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Nosferatu antitribu`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102088` | Vampiric Disease | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `102092` | Vast Wealth | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102108` | Ventrue Directorate Assembly | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Ventrue`, poolCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `102109` | Ventrue Headquarters | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Ventrue`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102110` | Ventrue Investment | Master | 1 | Scaffolded eligibility gating (type: `master`, clan: `Ventrue antitribu`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102113` | Vessel | Master | 1 | Scaffolded eligibility gating (type: `master`, poolCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102117` | Vicissitude Poisoning | Master | 1 | Scaffolded eligibility gating (type: `master`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -2254,7 +2515,6 @@ Source: [StandardCardsPoliticalActions.java](../vtes-engine/src/main/java/net/ve
 | `102312` | Cold War | Political Action | 1 | Scaffolded eligibility gating (`assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100382` | Command of the Harpies | Political Action | 1 | Scaffolded eligibility gating (`assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102271` | Confiscation | Political Action | 1 | Scaffolded eligibility gating (`assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100410` | Consanguineous Boon | Political Action | 1 | Scaffolded eligibility gating (`assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100411` | Consanguineous Condemnation | Political Action | 1 | Scaffolded eligibility gating (`assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100431` | Corruption's Purge | Political Action | 1 | Scaffolded eligibility gating (`assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100451` | Crusade: Amsterdam | Political Action | 1 | Scaffolded eligibility gating (`assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -2408,7 +2668,7 @@ Source: [StandardCardsPoliticalActions.java](../vtes-engine/src/main/java/net/ve
 </details>
 
 <details>
-<summary>Reactions — 148 unfinished cards (source: StandardCardsReactions.java)</summary>
+<summary>Reactions — 144 unfinished cards (source: StandardCardsReactions.java)</summary>
 
 Source: [StandardCardsReactions.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsReactions.java)
 
@@ -2428,7 +2688,6 @@ Source: [StandardCardsReactions.java](../vtes-engine/src/main/java/net/vekn/vtes
 | `100293` | Car Bomb | Reaction | 1 | Scaffolded eligibility gating (type: `reaction`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100295` | Cardinal Sin: Failure of Mission | Reaction | 1 | Scaffolded eligibility gating (type: `reaction`, bloodCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100296` | Cardinal Sin: Insubordination | Reaction | 1 | Scaffolded eligibility gating (type: `reaction`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100308` | Cats' Guidance | Reaction | 2 | Scaffolded eligibility gating (type: `reaction`, disciplines: `ani`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100404` | Conflict of Interests | Reaction | 1 | Scaffolded eligibility gating (type: `reaction`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100406` | Confusion of the Eye | Reaction | 2 | Scaffolded eligibility gating (type: `reaction`, disciplines: `obf`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100417` | Consume the Dead | Action / Reaction | 2 | Scaffolded eligibility gating (type: `action/reaction`, clan: `Nagaraja`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -2474,13 +2733,11 @@ Source: [StandardCardsReactions.java](../vtes-engine/src/main/java/net/vekn/vtes
 | `100797` | Funeral Wake | Reaction | 2 | Scaffolded eligibility gating (type: `reaction`, disciplines: `nec`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100815` | Gestalt | Reaction | 2 | Scaffolded eligibility gating (type: `reaction`, disciplines: `san`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100835` | Glare of Lies | Reaction | 2 | Scaffolded eligibility gating (type: `reaction`, disciplines: `aus obe`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100863` | Guard Dogs | Reaction | 2 | Scaffolded eligibility gating (type: `reaction`, disciplines: `ani`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100868` | Guardian Vigil | Reaction | 7 | Scaffolded eligibility gating (type: `reaction`, disciplines: `aus cel for`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100887` | Hard Case | Reaction | 2 | Scaffolded eligibility gating (type: `reaction`, disciplines: `for`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100920` | Hide the Heart | Reaction | 3 | Scaffolded eligibility gating (type: `reaction`, disciplines: `val aus`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100948` | Ignis Fatuus | Reaction | 2 | Scaffolded eligibility gating (type: `reaction`, disciplines: `chi`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100957` | Immaculate Vitae | Reaction | 2 | Scaffolded eligibility gating (type: `reaction`, disciplines: `qui`, bloodCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `100995` | Instinctive Reaction | Reaction | 2 | Scaffolded eligibility gating (type: `reaction`, disciplines: `ani`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `100998` | Internal Recursion | Reaction | 3 | Scaffolded eligibility gating (type: `reaction`, disciplines: `tem pre`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101009` | Iron Heart | Reaction | 2 | Scaffolded eligibility gating (type: `reaction`, disciplines: `pot pre`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101010` | Irregular Protocol | Reaction | 1 | Scaffolded eligibility gating (type: `reaction`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -2510,7 +2767,6 @@ Source: [StandardCardsReactions.java](../vtes-engine/src/main/java/net/vekn/vtes
 | `101406` | Poison Pill | Reaction | 1 | Scaffolded eligibility gating (type: `reaction`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101413` | Political Backlash | Reaction | 1 | Scaffolded eligibility gating (type: `reaction`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101428` | Power of All | Reaction | 1 | Scaffolded eligibility gating (type: `reaction`, bloodCost: `2`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
-| `101475` | Precognition | Reaction | 2 | Scaffolded eligibility gating (type: `reaction`, disciplines: `aus`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101477` | Predator's Communion | Reaction | 3 | Scaffolded eligibility gating (type: `reaction`, disciplines: `abo`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `102214` | Protected District | Reaction | 1 | Scaffolded eligibility gating (type: `reaction`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
 | `101506` | Pseudo-Blindness | Reaction | 2 | Scaffolded eligibility gating (type: `reaction`, disciplines: `chi`, bloodCost: `1`, `assignable`, `usable`); no effect/resolution logic yet. | Unfinished (Stub) |
@@ -2565,7 +2821,7 @@ Source: [StandardCardsReactions.java](../vtes-engine/src/main/java/net/vekn/vtes
 
 </details>
 
-## 4. Cards With No Associated Game Action (`1,822` crypt cards)
+## 5. Cards With No Associated Game Action (`1,822` crypt cards)
 
 These crypt cards intentionally declare zero `.gameAction(...)` entries on the card itself; they inherit standard minion actions (`BLEED`, `HUNT`, `RESCUE`, `DIABLERIE`) from `StandardGameActions`.
 

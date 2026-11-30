@@ -1054,7 +1054,8 @@ public final class ClientStateSerializer {
                 && state != ActionState.MODIFY_ACTION
                 && state != ActionState.SELECT_BLOCKERS
                 && state != ActionState.BLOCK_ATTEMPT
-                && state != ActionState.BLOCKS_DECLINED) {
+                && state != ActionState.BLOCKS_DECLINED
+                && state != ActionState.POST_BLOCK) {
             return null;
         }
         if (!Optional.of(viewerId).equals(action.impulsePlayerId())) {

@@ -20,6 +20,7 @@ import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.BlockRestrictionPredicate;
 import net.vekn.vtes.effects.GameActionArgument;
 import net.vekn.vtes.effects.ReferendumDefinition;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
@@ -181,6 +182,15 @@ public class ActionView extends View {
         }
 
         ActionView actionView = builder.build();
+        findPlayerView(game, actingPlayerId).ifPresent(player -> {
+            int charges = player.optionalInteger(Attributes.FUTURE_ACTION_STEALTH_CHARGES, 0);
+            if (charges > 0) {
+                int remaining = charges - 1;
+                player.set(Attributes.FUTURE_ACTION_STEALTH_CHARGES,
+                        remaining > 0 ? String.valueOf(remaining) : null);
+                actionView.set(Attributes.STEALTH, actionView.optionalInteger(Attributes.STEALTH, 0) + 1);
+            }
+        });
         boolean directed = actionDef.isDirected(game, actionView);
         actionView.set(Attributes.DIRECTED, directed);
 
@@ -1101,7 +1111,34 @@ public class ActionView extends View {
         set(Attributes.ACTION_STEP, ActionState.BLOCK_ATTEMPT);
         set(Attributes.CONSECUTIVE_PASSES, 0);
         set(Attributes.IMPULSE_PLAYER, blockerController);
+        actingMinion().ifPresent(actor -> {
+            boolean hasAchingBeauty = actor.attachedViews().stream()
+                    .anyMatch(att -> att.isInPlay()
+                            && !att.isContested()
+                            && "100018".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+            if (hasAchingBeauty) {
+                findPlayerView(game(), blockerController)
+                        .ifPresent(p -> StandardGameActions.payPool(game(), p, 1));
+            }
+        });
         syncGameWindow();
+    }
+
+    /**
+     * Fails the current block attempt without locking the blocking minion and locks out the
+     * blocking minion's controller from further block attempts on this action (used by
+     * Crocodile's Tongue).
+     */
+    public void failBlockAndLockOutController() {
+        UUID blockerId = blockingMinionId().orElse(null);
+        UUID blockerControllerId = currentBlockingPlayerId().orElse(null);
+        returnFromFailedOrCeasedBlock(blockerId);
+        if (blockerControllerId != null) {
+            addDeclinedBlockPlayer(blockerControllerId);
+            if (Optional.of(blockerControllerId).equals(currentBlockingPlayerId())) {
+                advanceAfterBlockDecline();
+            }
+        }
     }
 
     /**
@@ -1241,10 +1278,18 @@ public class ActionView extends View {
                 || current == ActionState.MODIFY_ACTION
                 || current == ActionState.SELECT_BLOCKERS
                 || current == ActionState.BLOCK_ATTEMPT
-                || current == ActionState.BLOCKS_DECLINED,
+                || current == ActionState.BLOCKS_DECLINED
+                || current == ActionState.POST_BLOCK,
                 "Cannot pass action impulse in state ${this.actionStep}");
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold action impulse");
+
+        if (current == ActionState.POST_BLOCK) {
+            set(Attributes.POST_BLOCK_DONE, true);
+            enterResolving(ActionOutcome.BLOCKED);
+            context.leave();
+            return;
+        }
 
         List<UUID> order = impulseOrder();
         if (current == ActionState.AS_THE_ACTION_IS_ANNOUNCED || current == ActionState.MODIFY_ACTION) {
@@ -1363,6 +1408,23 @@ public class ActionView extends View {
                 || current == ActionState.BLOCKS_DECLINED) {
             enterResolving(ActionOutcome.FAILED);
         }
+    }
+
+    /**
+     * Cancels this action due to Change of Target when a minion attempts to block: clears the
+     * blocking minion so it does not lock, unlocks the acting minion, prohibits the acting minion
+     * from repeating this action this turn, and ends the action unsuccessfully.
+     */
+    public void cancelByChangeOfTarget() {
+        set(Attributes.BLOCKING_MINION, (UUID) null);
+        actingMinion().ifPresent(actor -> {
+            actor.set(Attributes.LOCKED, false);
+            String actionKey = optionalString(Attributes.CARD_ID).orElseGet(() -> definition().id());
+            String existing = actor.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN).orElse("");
+            String updated = existing.isBlank() ? actionKey : existing + "," + actionKey;
+            actor.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, updated);
+        });
+        fail();
     }
 
     /**
@@ -1589,6 +1651,10 @@ public class ActionView extends View {
             return;
         }
         ActionState current = state();
+        if (current == ActionState.POST_BLOCK) {
+            game().view().setWindow(GameWindow.REACTION_WINDOW);
+            return;
+        }
         if (current != ActionState.AS_THE_ACTION_IS_ANNOUNCED
                 && current != ActionState.MODIFY_ACTION
                 && current != ActionState.SELECT_BLOCKERS

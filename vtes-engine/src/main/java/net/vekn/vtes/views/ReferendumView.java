@@ -588,6 +588,25 @@ public class ReferendumView extends View {
     }
 
     /**
+     * Returns the distinct UUIDs of players who have cast at least one vote on {@code side}.
+     *
+     * @param side the vote side to inspect, may be {@code null}
+     * @return set of player UUIDs that cast at least one vote on {@code side}
+     */
+    public Set<UUID> playersCastingVotes(VoteSide side) {
+        if (side == null) {
+            return Set.of();
+        }
+        Set<UUID> result = new LinkedHashSet<>();
+        for (VoteEntry entry : parseCastVotes()) {
+            if (entry.side() == side && entry.amount() > 0) {
+                result.add(entry.playerId());
+            }
+        }
+        return Collections.unmodifiableSet(result);
+    }
+
+    /**
      * Returns the remaining uncast player-level votes currently available to {@code player}.
      *
      * @param player the player view
@@ -898,6 +917,40 @@ public class ReferendumView extends View {
             }
         }
 
+        writeCastVotes(entries);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        set(Attributes.IMPULSE_PLAYER, playerId);
+        syncGameWindow();
+        context.leave();
+    }
+
+    /**
+     * Records direct votes from a non-minion source (such as Ventrue Headquarters) during
+     * {@link ReferendumState#POLLING}.
+     *
+     * @param playerId the Methuselah casting votes, must not be null
+     * @param sourceId the permanent entity UUID supplying the votes, must not be null
+     * @param side     the vote side ({@link VoteSide#FOR} or {@link VoteSide#AGAINST}), must not be null
+     * @param amount   number of votes to cast ({@code >= 1})
+     */
+    public void castDirectVotes(UUID playerId, UUID sourceId, VoteSide side, int amount) {
+        TraceContext context = TraceContext.of(this, "castDirectVotes")
+                .argument("playerId", playerId)
+                .argument("sourceId", sourceId)
+                .argument("side", side)
+                .argument("amount", amount)
+                .requireNonNull(playerId, "PlayerId is null")
+                .requireNonNull(sourceId, "SourceId is null")
+                .requireNonNull(side, "VoteSide is null")
+                .enter();
+        context.require(() -> state() == ReferendumState.POLLING,
+                "Cannot cast votes outside POLLING");
+        context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
+                "Player does not hold referendum impulse");
+        context.require(() -> amount >= 1, "Vote amount must be at least 1");
+
+        List<VoteEntry> entries = new ArrayList<>(parseCastVotes());
+        entries.add(new VoteEntry(VoteKind.PLAYER, sourceId, playerId, side, amount));
         writeCastVotes(entries);
         set(Attributes.CONSECUTIVE_PASSES, 0);
         set(Attributes.IMPULSE_PLAYER, playerId);

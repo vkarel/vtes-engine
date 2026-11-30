@@ -1,17 +1,24 @@
 package net.vekn.vtes.cards;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.enums.CombatEffectDuration;
+import net.vekn.vtes.enums.CombatGrantUsage;
+import net.vekn.vtes.enums.CombatRange;
+import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.View;
@@ -2142,11 +2149,36 @@ final class StandardCardsAlliesAndRetainers {
                 .unique()
                 .clan("Tremere")
                 .poolCost(3)
+                .combatEffect(CombatEffectDefinition.builder("101963:combat")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .strikeDefinition(StrikeDefinition.fixedDamage(
+                                "101963:strike",
+                                StrikeKind.SPECIAL,
+                                2,
+                                DamageType.NORMAL,
+                                Set.of(CombatRange.CLOSE, CombatRange.LONG),
+                                false))
+                        .maneuverGrant(ManeuverGrant.builder("101963:maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
                         .assignable(allOf(isVampire(), hasClan("Tremere")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(3)))
-                        .usable(StandardGameActions.handProviderUsable())));
+                        .usable(StandardGameActions.handProviderUsable()))
+                .gameAction(GameActionDefinitionBuilder.create("101963:burn_blood")
+                        .name("Thadius Zho: Burn Blood")
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .ifPresent(target -> StandardGameActions.payBlood(target, 1))))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.minionTargetValidator(isVampire()))
+                        .assignable(isAlly())
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .usable(StandardGameActions.inPlaySelfProviderUsable())));
 
         add(cards, CardBuilder.create("100259")
                 .name("The Bruisers")

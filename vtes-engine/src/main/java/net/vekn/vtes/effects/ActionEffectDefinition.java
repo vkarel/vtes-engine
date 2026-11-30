@@ -136,6 +136,26 @@ public interface ActionEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if this modifier is played by a non-acting minion controlled by the
+     * acting player (such as superior Cloak the Gathering).
+     *
+     * @return {@code true} if usable by a non-acting minion of the acting player
+     */
+    default boolean isUsableByNonActingMinion() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this reaction is played in {@link net.vekn.vtes.enums.ActionState#POST_BLOCK}
+     * immediately after a blocked action's combat concludes (such as inferior Cats' Guidance).
+     *
+     * @return {@code true} if usable only in the post-block reaction window
+     */
+    default boolean isUsableAfterBlocking() {
+        return false;
+    }
+
+    /**
      * Executes immediate side effects when an {@link ActionEffectView} backed by this definition
      * attaches to an active {@link ActionView}.
      *
@@ -224,6 +244,8 @@ public interface ActionEffectDefinition {
         private boolean wakesSubject;
         private boolean ignoresBlockingRestrictions;
         private boolean asActionIsAnnounced;
+        private boolean usableByNonActingMinion;
+        private boolean usableAfterBlocking;
         private ActionEffectConsumer onAttachEffect;
 
         private Builder() {
@@ -569,6 +591,28 @@ public interface ActionEffectDefinition {
         }
 
         /**
+         * Marks this modifier as playable by a non-acting minion controlled by the acting player
+         * rather than the acting minion itself.
+         *
+         * @return this builder
+         */
+        public Builder usableByNonActingMinion() {
+            this.usableByNonActingMinion = true;
+            return this;
+        }
+
+        /**
+         * Marks this reaction as playable only in {@link net.vekn.vtes.enums.ActionState#POST_BLOCK}
+         * immediately after a blocked action's combat concludes.
+         *
+         * @return this builder
+         */
+        public Builder usableAfterBlocking() {
+            this.usableAfterBlocking = true;
+            return this;
+        }
+
+        /**
          * Registers a combat carryover specification promoted into any matching combat resulting
          * from the host action.
          *
@@ -605,6 +649,8 @@ public interface ActionEffectDefinition {
             final boolean isWakingSubject = this.wakesSubject;
             final boolean ignoresRestrictions = this.ignoresBlockingRestrictions;
             final boolean isAnnouncementModifier = this.asActionIsAnnounced;
+            final boolean nonActingModifier = this.usableByNonActingMinion;
+            final boolean afterBlockingReaction = this.usableAfterBlocking;
             final ActionEffectConsumer attachConsumer = this.onAttachEffect;
 
             return new ActionEffectDefinition() {
@@ -666,6 +712,16 @@ public interface ActionEffectDefinition {
                 @Override
                 public boolean isAsActionIsAnnounced() {
                     return isAnnouncementModifier;
+                }
+
+                @Override
+                public boolean isUsableByNonActingMinion() {
+                    return nonActingModifier;
+                }
+
+                @Override
+                public boolean isUsableAfterBlocking() {
+                    return afterBlockingReaction;
                 }
 
                 @Override

@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.ActionResolutionEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.ReferendumEffectConsumer;
@@ -28,9 +29,12 @@ import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.triggers.Trigger;
+import net.vekn.vtes.triggers.TriggerContext;
+import net.vekn.vtes.triggers.TriggerType;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatEffectView;
 import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.GameActionView;
@@ -158,6 +162,14 @@ public class GameEventHandler {
             }
         }
         game.view().currentAction().ifPresent(ActionView::validateActiveParticipants);
+        List<View> zeroCounterCards = game.views()
+                .filter(v -> v.type() == EntityType.CARD)
+                .filter(View::isInPlay)
+                .filter(v -> v.optionalInteger(Attributes.COUNTERS).filter(c -> c <= 0).isPresent())
+                .toList();
+        for (View card : zeroCounterCards) {
+            burnInPlayCard(game, card);
+        }
         context.leave();
     }
 
@@ -539,9 +551,13 @@ public class GameEventHandler {
             return;
         }
 
+        Region previousRegion = minionView.optionalEnum(Attributes.REGION, Region.class, null);
         minionView.moveTo(targetRegion);
         if (targetRegion == Region.TORPOR || targetRegion == Region.INCAPACITATED) {
             minionView.set(Attributes.LOCKED, true);
+        }
+        if (targetRegion == Region.TORPOR && previousRegion != Region.TORPOR) {
+            game.queue().push(new TriggerEvent(TriggerContext.of(TriggerType.MINION_ENTER_TORPOR, minionView.id())));
         }
         reconcileAffectedPlayers(ownerPlayer, previousController);
         context.leave();
@@ -822,7 +838,13 @@ public class GameEventHandler {
             }
         }
 
-        if (outcome == ActionOutcome.BLOCKED && blockingMinionId != null) {
+        if (outcome == ActionOutcome.BLOCKED
+                && blockingMinionId != null
+                && !action.optionalBoolean(Attributes.POST_BLOCK_DONE, false)) {
+            game.views()
+                    .filter(v -> blockingMinionId.equals(v.id()))
+                    .findFirst()
+                    .ifPresent(blocker -> blocker.set(Attributes.LOCKED, true));
             context.info("Action blocked; combat begins between "
                     + actingMinionId
                     + " and "
@@ -1196,6 +1218,10 @@ public class GameEventHandler {
         }
 
         ActionOutcome outcome = action.outcome().orElse(ActionOutcome.FAILED);
+        if (outcome == ActionOutcome.BLOCKED && openPostBlockWindowIfApplicable(game, gameView, action)) {
+            context.leave();
+            return;
+        }
         List<ActionEffectView> effects = List.copyOf(action.attachedEffects());
         List<UUID> playedCardIds = new ArrayList<>();
         action.sourceCardId().ifPresent(playedCardIds::add);
@@ -1257,6 +1283,60 @@ public class GameEventHandler {
                 .orElseThrow(() -> context.noSuchElement("No active referendum in game").build());
     }
 
+    private static boolean openPostBlockWindowIfApplicable(Game game, GameView gameView, ActionView action) {
+        if (action.optionalBoolean(Attributes.POST_BLOCK_DONE, false)) {
+            return false;
+        }
+        UUID blockerId = action.blockingMinionId().orElse(null);
+        if (blockerId == null) {
+            return false;
+        }
+        View blocker = game.views().filter(v -> blockerId.equals(v.id())).findFirst().orElse(null);
+        if (blocker == null
+                || blocker.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || !blocker.optionalBoolean(Attributes.LOCKED, false)) {
+            return false;
+        }
+        UUID blockingPlayerId = blocker.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (blockingPlayerId == null) {
+            return false;
+        }
+        PlayerView blockingPlayer = resolvePlayerView(game, blockingPlayerId);
+        if (blockingPlayer == null || blockingPlayer.isOusted()) {
+            return false;
+        }
+
+        ActionState previousState = action.state();
+        UUID previousImpulse = action.impulsePlayerId().orElse(null);
+        GameWindow previousWindow = gameView.currentWindow();
+
+        action.set(Attributes.ACTION_STEP, ActionState.POST_BLOCK);
+        action.set(Attributes.IMPULSE_PLAYER, blockingPlayerId);
+        gameView.setWindow(GameWindow.REACTION_WINDOW);
+
+        boolean hasPlayablePostBlock = blockingPlayer.hand().stream()
+                .map(CardView::card)
+                .flatMap(card -> card.gameActionIds().stream()
+                        .map(id -> game.gameActionDefinitions().findById(id).orElse(null))
+                        .filter(Objects::nonNull)
+                        .filter(def -> def.type() == GameActionType.REACTION)
+                        .filter(def -> game.actionEffectDefinitions().findById(def.id())
+                                .map(ActionEffectDefinition::isUsableAfterBlocking)
+                                .orElse(false))
+                        .filter(def -> def.isAssignable(game, blocker) && def.isUsable(game, blocker)))
+                .findFirst()
+                .isPresent();
+
+        if (hasPlayablePostBlock) {
+            return true;
+        }
+
+        action.set(Attributes.ACTION_STEP, previousState);
+        action.set(Attributes.IMPULSE_PLAYER, previousImpulse);
+        gameView.setWindow(previousWindow);
+        return false;
+    }
+
     private static CombatView requireActiveCombat(Game game, String operation) {
         TraceContext context = TraceContext.of(game, operation);
         return game.view().currentCombat()
@@ -1287,6 +1367,49 @@ public class GameEventHandler {
             card.set(Attributes.INDEX, ownerPlayer.ashHeap().size());
         }
         card.moveTo(Region.ASH_HEAP);
+        if (ownerPlayer != null) {
+            ownerPlayer.reconcile();
+        }
+        if (controllerPlayer != null && !controllerPlayer.id().equals(ownerId)) {
+            controllerPlayer.reconcile();
+        }
+    }
+
+    /**
+     * Burns an in-play card (e.g., an equipment card whose counters reached zero), detaching it
+     * from any host, clearing {@link Attributes#COUNTERS}, moving it to its owner's
+     * {@link Region#ASH_HEAP}, and reconciling affected players and host.
+     *
+     * @param game the game instance, may be {@code null}
+     * @param card the in-play card view to burn, may be {@code null}
+     */
+    public static void burnInPlayCard(Game game, View card) {
+        if (game == null || card == null
+                || card.type() != EntityType.CARD
+                || !card.isInPlay()) {
+            return;
+        }
+        UUID hostId = card.optionalId(Attributes.ATTACHED_TO).orElse(null);
+        View host = hostId != null
+                ? game.views().filter(v -> hostId.equals(v.id())).findFirst().orElse(null)
+                : null;
+        if (host != null) {
+            host.detachView(card);
+        }
+        UUID ownerId = card.optionalId(Attributes.OWNER).orElse(null);
+        UUID controllerId = card.optionalId(Attributes.CONTROLLER).orElse(null);
+        PlayerView ownerPlayer = resolvePlayerView(game, ownerId);
+        PlayerView controllerPlayer = resolvePlayerView(game, controllerId);
+        if (ownerPlayer != null) {
+            card.set(Attributes.INDEX, ownerPlayer.ashHeap().size());
+        }
+        if (card.optionalInteger(Attributes.COUNTERS).isPresent()) {
+            card.set(Attributes.COUNTERS, (String) null);
+        }
+        card.moveTo(Region.ASH_HEAP);
+        if (host != null) {
+            host.reconcile();
+        }
         if (ownerPlayer != null) {
             ownerPlayer.reconcile();
         }

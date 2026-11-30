@@ -716,8 +716,22 @@ final class StandardCardsEquipment {
                 .name("Ivory Bow")
                 .type("Equipment")
                 .poolCost(1)
+                .unique()
+                .weapon(WeaponDefinition.builder(
+                                StrikeDefinition.fixedDamage(
+                                        "101014:strike",
+                                        StrikeKind.WEAPON_STRIKE,
+                                        1,
+                                        DamageType.AGGRAVATED,
+                                        Set.of(CombatRange.CLOSE, CombatRange.LONG),
+                                        false))
+                        .weaponType(WeaponDefinition.WeaponType.RANGED))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
 

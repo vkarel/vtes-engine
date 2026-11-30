@@ -1833,6 +1833,66 @@ public final class CardRequirements {
                 .orElse(false);
     }
 
+    /**
+     * Requires the currently ongoing minion action to be controlled by {@code subject}'s
+     * controller's predator (used by Instinctive Reaction).
+     *
+     * @return predator-acting requirement predicate
+     */
+    public static BiPredicate<Game, View> isPredatorActing() {
+        return (game, subject) -> {
+            if (game == null || subject == null) {
+                return false;
+            }
+            UUID controllerId = resolvePlayerId(subject);
+            if (controllerId == null) {
+                return false;
+            }
+            Optional<PlayerView> controllerOpt = game.views()
+                    .filter(v -> controllerId.equals(v.id()))
+                    .filter(PlayerView.class::isInstance)
+                    .map(PlayerView.class::cast)
+                    .findFirst();
+            Optional<ActionView> actionOpt = game.view().currentAction();
+            if (controllerOpt.isEmpty() || actionOpt.isEmpty()) {
+                return false;
+            }
+            return actionOpt.get().actingPlayerId().equals(controllerOpt.get().predatorId());
+        };
+    }
+
+    /**
+     * Requires {@code subject} not to have already played a combat card with {@code cardId}
+     * in the current combat (used by Carrion Crows).
+     *
+     * @param cardId card identifier to check for uniqueness in the current combat, must not be null
+     * @return combat card uniqueness requirement predicate
+     */
+    public static BiPredicate<Game, View> notPlayedCombatCardInCombat(String cardId) {
+        Objects.requireNonNull(cardId, "CardId is null");
+        return (game, subject) -> {
+            if (game == null || subject == null) {
+                return false;
+            }
+            return game.view().currentCombat()
+                    .map(combat -> combat.attachedEffects().stream()
+                            .noneMatch(eff -> Optional.of(subject.id()).equals(eff.subjectId())
+                                    && Optional.of(cardId).equals(eff.optionalCardId())))
+                    .orElse(false);
+        };
+    }
+
+    /**
+     * Requires {@code view} to be an in-play permanent backed by a card marked as a {@code location}.
+     *
+     * @return in-play location permanent requirement predicate
+     */
+    public static BiPredicate<Game, View> isLocationPermanent() {
+        return (game, view) -> view != null
+                && view.isInPlay()
+                && view.optionalCard().map(Card::isLocation).orElse(false);
+    }
+
     private static UUID resolvePlayerId(View subject) {
         if (subject == null) {
             return null;

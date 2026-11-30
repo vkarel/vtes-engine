@@ -809,6 +809,7 @@ class ActionMultiPlayerBlockingTest {
 
         //    Mode 1: on a new bleed where Coach Tyrone blocks, locked Baron plays Mode 1 to give Coach Tyrone +1 intercept
         aliceVampire.set(Attributes.LOCKED, false);
+        bobLockedAnarch.set(Attributes.LOCKED, false);
         ActionView orgResInterceptBleed = startBleed(t, aliceVampire, t.bob().id());
         orgResInterceptBleed.set(Attributes.STEALTH, 1);
         passImpulseUntilHolder(t, t.bob().id());

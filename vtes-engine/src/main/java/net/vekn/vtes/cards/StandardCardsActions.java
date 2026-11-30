@@ -6,15 +6,20 @@ import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.CombatCarryoverSpec;
 import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
+import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
+import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.PlayerView;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
 import static net.vekn.vtes.effects.StandardGameActions.addBloodToUncontrolledTarget;
@@ -123,8 +128,25 @@ final class StandardCardsActions {
         add(cards, CardBuilder.create("100046")
                 .name("Ambush")
                 .type("Action")
+                .combatEffect(CombatEffectDefinition.builder("100046:maneuver")
+                        .duration(CombatEffectDuration.UNTIL_USED)
+                        .initialUses(1)
+                        .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction)
+                                .combatCarryover(CombatCarryoverSpec.onEnterCombat(
+                                        CombatCarryoverSpec.Target.ACTING_MINION, "100046:maneuver")))
+                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) ->
+                                StandardGameActions.minionTargetValidator(isReady()).test(actionView, valueStr)
+                                        && !actionView.controllerId().equals(
+                                                actionView.game().getView(UUID.fromString(valueStr.trim()))
+                                                        .controllerId()))
                         .assignable(isMinion())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -198,9 +220,23 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("ani")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction(StandardGameActions::putPlayedActionCardInPlay))
                         .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                .trigger(TriggerDefinitionBuilder.create("100093:unlock_burn")
+                        .name("Army of Rats")
+                        .onPhaseBegin(Phase.UNLOCK)
+                        .subjectScope(TriggerSubjectScope.CONTROLLER)
+                        .matchSubject(true)
+                        .optional(false)
+                        .effect((game, trigger, context) -> trigger.subject(game)
+                                .map(v -> v.as(PlayerView.class))
+                                .map(PlayerView::prey)
+                                .ifPresent(prey -> StandardGameActions.payPool(game, prey, 1))))
+                .providedGameAction(StandardGameActions.burnInPlayCardAction("100093")));
 
         add(cards, CardBuilder.create("100094")
                 .name("Arson")
@@ -1543,13 +1579,37 @@ final class StandardCardsActions {
                 .disciplines("dom")
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .baseStealth(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> {
+                                    payActingMinionBlood(action, 2);
+                                    resolveBleedAction(game, action);
+                                }))
                         .assignable(allOf(isVampire(), hasDiscipline("dom")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(2))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .resolveAction((game, action) -> {
+                                    payActingMinionBlood(action, 2);
+                                    action.optionalId(Attributes.TARGET_CARD)
+                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .ifPresent(loc -> action.actingPlayer().ifPresent(player ->
+                                                    StandardGameActions.transferPermanentControl(game, loc, player)));
+                                }))
+                        .argumentValidator(Attributes.TARGET_CARD, StandardGameActions.stealLocationTargetValidator())
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(2)))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(2),
+                                (game, subject) -> game != null && subject != null
+                                        && existsViewMatching(allOf(
+                                                isLocationPermanent(),
+                                                (g, v) -> !subject.controllerId().equals(v.controllerId())))
+                                                .test(game, subject)))));
 
         add(cards, CardBuilder.create("100587")
                 .name("Dream World")

@@ -317,4 +317,14 @@ public interface Attributes {
     String LOG_DETAIL = "logDetail";
     /** Attribute key indicating whether the logged game action was cancelled in a cancel window. */
     String CANCELLED = "cancelled";
+    /** Comma-separated action keys that a minion cannot repeat for the remainder of the current turn (e.g. Change of Target). */
+    String PROHIBITED_ACTIONS_THIS_TURN = "prohibitedActionsThisTurn";
+    /** Attribute key marking that a blocked action has already completed its post-block reaction window. */
+    String POST_BLOCK_DONE = "postBlockDone";
+    /** Attribute key for generic card counters placed on an in-play card (e.g., Weighted Walking Stick). */
+    String COUNTERS = "counters";
+    /** Attribute key for stun counters on a locked minion that prevent its next unlock phase unlock (e.g., Coma). */
+    String STUN_COUNTERS = "stunCounters";
+    /** Attribute key on a player storing remaining +1 stealth charges for future declared actions (e.g., Veil the Legions). */
+    String FUTURE_ACTION_STEALTH_CHARGES = "futureActionStealthCharges";
 }

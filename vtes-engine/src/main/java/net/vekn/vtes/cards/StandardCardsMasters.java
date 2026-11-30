@@ -1,13 +1,26 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.OptionChoiceArgument;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
+import net.vekn.vtes.triggers.TriggerSubjectScope;
+import net.vekn.vtes.triggers.TriggerType;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
@@ -99,7 +112,13 @@ final class StandardCardsMasters {
                         .usable(allOf(
                                 inPhase(Phase.MASTER),
                                 canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Toreador")))))));
+                                controlsMinionMatching(allOf(isReady(), hasClan("Toreador")))))
+                        .argumentValidator(Attributes.TARGET_MINION, StandardGameActions.controlledVampireTargetValidator(
+                                allOf(isReady(), hasClan("Toreador"))))
+                        .evaluate((game, actionView) -> StandardGameActions.putPlayedMasterInPlay(
+                                game,
+                                actionView,
+                                game.getView(actionView.mandatoryId(Attributes.TARGET_MINION))))));
 
         add(cards, CardBuilder.create("100019")
                 .name("Acquired Ventrue Assets")
@@ -244,13 +263,45 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Tremere")
                 .poolCost(2)
+                .unique()
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 inPhase(Phase.MASTER),
                                 canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Tremere")))))));
+                                controlsMinionMatching(allOf(isReady(), hasClan("Tremere")))))
+                        .evaluate((game, actionView) -> Optional.ofNullable(actionView.controller())
+                                .ifPresent(player -> StandardGameActions.putPlayedMasterInPlay(
+                                        game, actionView, player))))
+                .providedGameAction(GameActionDefinitionBuilder.create("100081:use")
+                        .name("Arcane Library: Put Blood on Uncontrolled Tremere")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.INFLUENCE),
+                                isActivePlayer()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject instanceof PlayerView player
+                                && provider.controllerId().equals(player.id())
+                                && existsViewMatching(allOf(
+                                        isVampire(),
+                                        hasClan("Tremere"),
+                                        inRegion(Region.UNCONTROLLED),
+                                        (g, v) -> player.id().equals(v.controllerId())))
+                                                .test(game, subject))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.uncontrolledVampireTargetValidator(hasClan("Tremere")))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                            provider.set(Attributes.LOCKED, true);
+                            View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                            StandardGameActions.gainBloodCapped(target, 1);
+                        }))));
 
         add(cards, CardBuilder.create("100082")
                 .name("Arcanum Chapterhouse, Alexandria")
@@ -274,13 +325,45 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Toreador")
                 .poolCost(2)
+                .unique()
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 inPhase(Phase.MASTER),
                                 canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Toreador")))))));
+                                controlsMinionMatching(allOf(isReady(), hasClan("Toreador")))))
+                        .evaluate((game, actionView) -> Optional.ofNullable(actionView.controller())
+                                .ifPresent(player -> StandardGameActions.putPlayedMasterInPlay(
+                                        game, actionView, player))))
+                .providedGameAction(GameActionDefinitionBuilder.create("100095:use")
+                        .name("Art Museum: Put Blood on Uncontrolled Toreador")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.INFLUENCE),
+                                isActivePlayer()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject instanceof PlayerView player
+                                && provider.controllerId().equals(player.id())
+                                && existsViewMatching(allOf(
+                                        isVampire(),
+                                        hasClan("Toreador"),
+                                        inRegion(Region.UNCONTROLLED),
+                                        (g, v) -> player.id().equals(v.controllerId())))
+                                                .test(game, subject))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.uncontrolledVampireTargetValidator(hasClan("Toreador")))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                            provider.set(Attributes.LOCKED, true);
+                            View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                            StandardGameActions.gainBloodCapped(target, 1);
+                        }))));
 
         add(cards, CardBuilder.create("100101")
                 .name("Artistically Inept")
@@ -523,7 +606,60 @@ final class StandardCardsMasters {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable(allOf(
+                                inPhase(Phase.MASTER),
+                                controlsMinionMatching(allOf(isVampire(), isReady()))))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.controlledVampireTargetValidator(isReady()))
+                        .evaluate((game, actionView) -> StandardGameActions.putPlayedMasterInPlay(
+                                game,
+                                actionView,
+                                game.getView(actionView.mandatoryId(Attributes.TARGET_MINION)))))
+                .providedGameAction(GameActionDefinitionBuilder.create("100199:blood_to_pool")
+                        .name("Blood Doll: Move 1 Blood to Pool")
+                        .use()
+                        .assignable(isVampire())
+                        .usable(allOf(inPhase(Phase.MASTER), isActivePlayer()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject != null
+                                && provider.controllerId().equals(subject.controllerId())
+                                && subject.optionalInteger(Attributes.BLOOD, 0) >= 1)
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                            provider.set(Attributes.LOCKED, true);
+                            actionView.subject().ifPresent(host -> {
+                                StandardGameActions.payBlood(host, 1);
+                                if (host.controller() instanceof PlayerView ctrl) {
+                                    ctrl.set(Attributes.POOL, ctrl.pool() + 1);
+                                }
+                            });
+                        })))
+                .providedGameAction(GameActionDefinitionBuilder.create("100199:pool_to_blood")
+                        .name("Blood Doll: Move 1 Pool to Blood")
+                        .use()
+                        .assignable(isVampire())
+                        .usable(allOf(inPhase(Phase.MASTER), isActivePlayer()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject != null
+                                && provider.controllerId().equals(subject.controllerId())
+                                && subject.controller() instanceof PlayerView ctrl
+                                && ctrl.pool() >= 1
+                                && subject.optionalInteger(Attributes.BLOOD, 0) < subject
+                                        .optionalInteger(Attributes.CAPACITY, 0))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                            provider.set(Attributes.LOCKED, true);
+                            actionView.subject().ifPresent(host -> {
+                                if (host.controller() instanceof PlayerView ctrl && ctrl.pool() >= 1) {
+                                    StandardGameActions.payPool(game, ctrl, 1);
+                                    StandardGameActions.gainBloodCapped(host, 1);
+                                }
+                            });
+                        }))));
 
         add(cards, CardBuilder.create("100207")
                 .name("Blood Puppy")
@@ -814,12 +950,65 @@ final class StandardCardsMasters {
                 .name("Chantry")
                 .type("Master")
                 .clan("Tremere")
+                .unique()
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 inPhase(Phase.MASTER),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Tremere")))))));
+                                controlsMinionMatching(allOf(isReady(), hasClan("Tremere")))))
+                        .evaluate((game, actionView) -> Optional.ofNullable(actionView.controller())
+                                .ifPresent(player -> StandardGameActions.putPlayedMasterInPlay(
+                                        game, actionView, player))))
+                .providedGameAction(GameActionDefinitionBuilder.create("100329:use")
+                        .name("Chantry: Rescue Tremere from Torpor")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                inPhase(Phase.MASTER),
+                                isActivePlayer(),
+                                existsViewMatching(allOf(
+                                        isVampire(),
+                                        hasClan("Tremere"),
+                                        inRegion(Region.TORPOR))),
+                                anyOf(
+                                        canPayPool(1),
+                                        controlsMinionMatching(allOf(
+                                                isReady(),
+                                                hasClan("Tremere"),
+                                                canPayBlood(1))))))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false))
+                        .argumentValidator(Attributes.TARGET_MINION, StandardGameActions.minionTargetValidator(
+                                allOf(isVampire(), hasClan("Tremere"), inRegion(Region.TORPOR))))
+                        .evaluate((game, actionView) -> {
+                            actionView.provider().ifPresent(p -> p.set(Attributes.LOCKED, true));
+                            Optional.ofNullable(actionView.controller())
+                                    .filter(PlayerView.class::isInstance)
+                                    .map(PlayerView.class::cast)
+                                    .ifPresent(player -> {
+                                        if (player.pool() >= 1) {
+                                            StandardGameActions.payPool(game, player, 1);
+                                        } else {
+                                            player.controlledPermanents().stream()
+                                                    .filter(m -> isReady().test(game, m)
+                                                            && hasClan("Tremere").test(game, m)
+                                                            && canPayBlood(1).test(game, m))
+                                                    .findFirst()
+                                                    .ifPresent(m -> StandardGameActions.payBlood(m, 1));
+                                        }
+                                    });
+                            View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                            target.moveTo(Region.READY);
+                            target.optionalId(Attributes.CONTROLLER)
+                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                    .filter(PlayerView.class::isInstance)
+                                    .map(PlayerView.class::cast)
+                                    .ifPresent(PlayerView::reconcile);
+                        })));
 
         add(cards, CardBuilder.create("100332")
                 .name("Charisma")
@@ -1423,10 +1612,47 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100698")
                 .name("Fame")
                 .type("Master")
+                .unique()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable(allOf(
+                                inPhase(Phase.MASTER),
+                                existsViewMatching(allOf(isVampire(), isReady()))))
+                        .argumentValidator(Attributes.TARGET_MINION, StandardGameActions.readyVampireTargetValidator())
+                        .evaluate((game, actionView) -> StandardGameActions.putPlayedMasterInPlay(
+                                game,
+                                actionView,
+                                game.getView(actionView.mandatoryId(Attributes.TARGET_MINION)))))
+                .trigger(TriggerDefinitionBuilder.create("100698:torpor_burn")
+                        .name("Fame (Enter Torpor)")
+                        .type(TriggerType.MINION_ENTER_TORPOR)
+                        .subjectScope(TriggerSubjectScope.ATTACHED_HOST)
+                        .matchSubject(true)
+                        .optional(false)
+                        .effect((game, trigger, context) -> trigger.subject(game)
+                                .flatMap(host -> host.optionalId(Attributes.CONTROLLER))
+                                .flatMap(ctrlId -> game.views()
+                                        .filter(v -> ctrlId.equals(v.id()))
+                                        .filter(PlayerView.class::isInstance)
+                                        .map(PlayerView.class::cast)
+                                        .findFirst())
+                                .ifPresent(ctrl -> StandardGameActions.payPool(game, ctrl, 3))))
+                .trigger(TriggerDefinitionBuilder.create("100698:unlock_burn")
+                        .name("Fame (Unlock in Torpor)")
+                        .onPhaseBegin(Phase.UNLOCK)
+                        .subjectScope(TriggerSubjectScope.ATTACHED_HOST_CONTROLLER)
+                        .matchSubject(true)
+                        .optional(false)
+                        .condition((game, trigger) -> trigger.source(game)
+                                .flatMap(src -> src.optionalId(Attributes.ATTACHED_TO))
+                                .flatMap(hostId -> game.views().filter(v -> hostId.equals(v.id())).findFirst())
+                                .map(host -> host.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                                .orElse(false))
+                        .effect((game, trigger, context) -> trigger.subject(game)
+                                .filter(PlayerView.class::isInstance)
+                                .map(PlayerView.class::cast)
+                                .ifPresent(ctrl -> StandardGameActions.payPool(game, ctrl, 1)))));
 
         add(cards, CardBuilder.create("102289")
                 .name("Family Gathering")
@@ -3232,10 +3458,56 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101439")
                 .name("Powerbase: Montreal")
                 .type("Master")
+                .unique()
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable(inPhase(Phase.MASTER))
+                        .evaluate((game, actionView) -> Optional.ofNullable(actionView.controller())
+                                .ifPresent(player -> StandardGameActions.putPlayedMasterInPlay(
+                                        game, actionView, player))))
+                .providedGameAction(GameActionDefinitionBuilder.create("101439:use")
+                        .name("Powerbase: Montreal: Put Blood on Uncontrolled Vampire")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.INFLUENCE),
+                                isActivePlayer()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject instanceof PlayerView player
+                                && provider.controllerId().equals(player.id())
+                                && existsViewMatching(allOf(
+                                        isVampire(),
+                                        inRegion(Region.UNCONTROLLED),
+                                        (g, v) -> player.id().equals(v.controllerId())))
+                                                .test(game, subject))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.uncontrolledVampireTargetValidator((g, v) -> true))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                            provider.set(Attributes.LOCKED, true);
+                            View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                            StandardGameActions.gainBloodCapped(target, 1);
+                        })))
+                .providedGameAction(GameActionDefinitionBuilder.create("101439:steal")
+                        .name("Steal Powerbase: Montreal")
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .resolveAction((game, action) -> action.optionalId(Attributes.SOURCE_CARD)
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .ifPresent(loc -> action.actingPlayer().ifPresent(player ->
+                                                StandardGameActions.transferPermanentControl(game, loc, player)))))
+                        .assignable(isMinion())
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && !provider.controllerId().equals(subject.controllerId()))));
     }
 
     private static void registerPart9(Map<String, Card> cards) {
@@ -4104,10 +4376,38 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100135")
                 .name("The Barrens")
                 .type("Master")
+                .unique()
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable(inPhase(Phase.MASTER))
+                        .evaluate((game, actionView) -> Optional.ofNullable(actionView.controller())
+                                .ifPresent(player -> StandardGameActions.putPlayedMasterInPlay(
+                                        game, actionView, player))))
+                .providedGameAction(GameActionDefinitionBuilder.create("100135:use")
+                        .name("The Barrens: Discard and Draw")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isActivePlayer(),
+                                (game, subject) -> subject instanceof PlayerView pv && !pv.hand().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false))
+                        .argumentValidator(Attributes.TARGET_CARD, StandardGameActions.handCardArgumentValidator())
+                        .evaluate((game, actionView) -> {
+                            actionView.provider().ifPresent(p -> p.set(Attributes.LOCKED, true));
+                            Optional.ofNullable(actionView.controller())
+                                    .filter(PlayerView.class::isInstance)
+                                    .map(PlayerView.class::cast)
+                                    .ifPresent(player -> {
+                                        UUID targetCardId = actionView.mandatoryId(Attributes.TARGET_CARD);
+                                        player.discardCard(targetCardId);
+                                        player.drawCard();
+                                    });
+                        })));
 
         add(cards, CardBuilder.create("100172")
                 .name("The Black Throne")
@@ -4230,13 +4530,31 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Nosferatu")
                 .poolCost(1)
+                .unique()
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 inPhase(Phase.MASTER),
                                 canPayPool(1),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Nosferatu")))))));
+                                controlsMinionMatching(allOf(isReady(), hasClan("Nosferatu")))))
+                        .evaluate((game, actionView) -> Optional.ofNullable(actionView.controller())
+                                .ifPresent(player -> StandardGameActions.putPlayedMasterInPlay(
+                                        game, actionView, player))))
+                .providedGameAction(GameActionDefinitionBuilder.create("101070:use")
+                        .name("The Labyrinth: +1 Stealth")
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from The Labyrinth"))
+                        .assignable(allOf(isVampire(), hasClan("Nosferatu")))
+                        .usable(allOf(isActingMinion(), canGainStealth()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject != null
+                                && provider.controllerId().equals(subject.controllerId()))
+                        .evaluate(av -> av.provider().ifPresent(provider -> provider.set(Attributes.LOCKED, true)))));
 
         add(cards, CardBuilder.create("101110")
                 .name("The Line")
@@ -4971,7 +5289,25 @@ final class StandardCardsMasters {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable(inPhase(Phase.MASTER))
+                        .evaluate((game, actionView) -> Optional.ofNullable(actionView.controller())
+                                .ifPresent(player -> StandardGameActions.putPlayedMasterInPlay(
+                                        game, actionView, player))))
+                .providedGameAction(GameActionDefinitionBuilder.create("102092:equip")
+                        .name("Vast Wealth: Equip from Library")
+                        .action(ActionDefinition.builder()
+                                .actionKind(ActionKind.EQUIP)
+                                .resolveAction(StandardGameActions::resolveVastWealthEquip))
+                        .assignable(isMinion())
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject != null
+                                && provider.controllerId().equals(subject.controllerId()))
+                        .evaluate((game, av) -> av.provider()
+                                .ifPresent(provider -> provider.set(Attributes.LOCKED, true)))));
 
         add(cards, CardBuilder.create("102108")
                 .name("Ventrue Directorate Assembly")
@@ -4991,13 +5327,44 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Ventrue")
                 .poolCost(1)
+                .unique()
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 inPhase(Phase.MASTER),
                                 canPayPool(1),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Ventrue")))))));
+                                controlsMinionMatching(allOf(isReady(), hasClan("Ventrue")))))
+                        .evaluate((game, actionView) -> Optional.ofNullable(actionView.controller())
+                                .ifPresent(player -> StandardGameActions.putPlayedMasterInPlay(
+                                        game, actionView, player))))
+                .providedGameAction(GameActionDefinitionBuilder.create("102109:use")
+                        .name("Ventrue Headquarters: Cast 3 Votes")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.POLLING)))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject instanceof PlayerView player
+                                && provider.controllerId().equals(player.id()))
+                        .argument(OptionChoiceArgument.builder(Attributes.VOTE_SIDE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                                .options(List.of(
+                                        new ArgumentPromptSpec.OptionItem(VoteSide.FOR.name(), "For"),
+                                        new ArgumentPromptSpec.OptionItem(VoteSide.AGAINST.name(), "Against")))
+                                .build())
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                            provider.set(Attributes.LOCKED, true);
+                            VoteSide side = VoteSide.valueOf(
+                                    actionView.mandatoryString(Attributes.VOTE_SIDE).toUpperCase());
+                            game.view().currentReferendum().ifPresent(ref -> ref.castDirectVotes(
+                                    actionView.controller().id(), provider.id(), side, 3));
+                        }))));
 
         add(cards, CardBuilder.create("102110")
                 .name("Ventrue Investment")

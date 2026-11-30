@@ -49,6 +49,12 @@ public enum ActionState {
     IN_COMBAT,
 
     /**
+     * Blocked action has finished combat and awaits optional post-block unlock reactions (such as
+     * Cats' Guidance) from the blocking player before concluding.
+     */
+    POST_BLOCK,
+
+    /**
      * Action outcome has been decided and awaits resolution event execution.
      */
     RESOLVING,

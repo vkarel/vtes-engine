@@ -48,9 +48,23 @@ public final class StandardTriggers {
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.subject(game)
                         .map(v -> v.as(PlayerView.class))
-                        .ifPresent(player -> player.controlledPermanents().stream()
-                                .filter(v -> v.isInPlay() && v.optionalBoolean(Attributes.LOCKED, false))
-                                .forEach(v -> v.set(Attributes.LOCKED, false))))
+                        .ifPresent(player -> {
+                            player.controlledPermanents().stream()
+                                    .filter(v -> v.isInPlay() && v.optionalBoolean(Attributes.LOCKED, false))
+                                    .forEach(v -> {
+                                        int stuns = v.optionalInteger(Attributes.STUN_COUNTERS, 0);
+                                        if (stuns > 0) {
+                                            int remaining = stuns - 1;
+                                            v.set(Attributes.STUN_COUNTERS, remaining > 0 ? String.valueOf(remaining) : null);
+                                        } else {
+                                            v.set(Attributes.LOCKED, false);
+                                        }
+                                    });
+                            game.views()
+                                    .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> v.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN).isPresent())
+                                    .forEach(v -> v.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, (String) null));
+                        }))
                 .build();
     }
 

@@ -4,6 +4,7 @@ import java.util.Map;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.CombatCarryoverSpec;
 import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.DamagePreventionSpec;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.StandardGameActions;
@@ -12,6 +13,8 @@ import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRangeDirection;
+import net.vekn.vtes.enums.DamageSourceKind;
+import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Sect;
@@ -229,13 +232,17 @@ final class StandardCardsReactions {
                 .type("Reaction")
                 .disciplines("ani")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .usableAfterBlocking()
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(s -> s.set(Attributes.LOCKED, false))))
                         .assignable(allOf(isVampire(), hasDiscipline("ani")))
                         .usable(allOf(isReady(), isLocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Cats' Guidance"))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(isReadyToReact())));
+                        .usable(allOf(isReadyToReact(), canGainIntercept()))));
 
         add(cards, CardBuilder.create("100404")
                 .name("Conflict of Interests")
@@ -958,14 +965,27 @@ final class StandardCardsReactions {
                 .name("Guard Dogs")
                 .type("Reaction")
                 .disciplines("ani")
+                .combatEffect(CombatEffectDefinition.builder("100863:maneuver")
+                        .duration(CombatEffectDuration.UNTIL_USED)
+                        .initialUses(1)
+                        .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(s -> s.set(Attributes.LOCKED, false))))
                         .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(allOf(isReady(), isLocked())))
+                        .usable(allOf(isReady(), isLocked(), isBleedAction(), isDirectedAtController())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(s -> s.set(Attributes.LOCKED, false)))
+                                .combatCarryover(CombatCarryoverSpec.onBlocked(
+                                        CombatCarryoverSpec.Target.EFFECT_SUBJECT, "100863:maneuver")))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(allOf(isReady(), isLocked()))));
+                        .usable(allOf(isReady(), isLocked(), isBleedAction(), isDirectedAtController()))));
 
         add(cards, CardBuilder.create("100868")
                 .name("Guardian Vigil")
@@ -1075,14 +1095,25 @@ final class StandardCardsReactions {
                 .name("Instinctive Reaction")
                 .type("Reaction")
                 .disciplines("ani")
+                .combatEffect(CombatEffectDefinition.builder("100995:maneuver")
+                        .duration(CombatEffectDuration.UNTIL_USED)
+                        .initialUses(1)
+                        .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Instinctive Reaction"))
                         .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(isReadyToReact()))
+                        .usable(allOf(isReadyToReact(), isPredatorActing(), canGainIntercept())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Instinctive Reaction")
+                                .combatCarryover(CombatCarryoverSpec.onBlocked(
+                                        CombatCarryoverSpec.Target.EFFECT_SUBJECT, "100995:maneuver")))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(isReadyToReact())));
+                        .usable(allOf(isReadyToReact(), isPredatorActing(), canGainIntercept()))));
 
         add(cards, CardBuilder.create("100998")
                 .name("Internal Recursion")
@@ -1510,14 +1541,30 @@ final class StandardCardsReactions {
                 .name("Precognition")
                 .type("Reaction")
                 .disciplines("aus")
+                .combatEffect(CombatEffectDefinition.builder("101475:prevent")
+                        .duration(CombatEffectDuration.ROUND)
+                        .initialUses(1)
+                        .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                .amount(1)
+                                .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                .allowedSources(
+                                        DamageSourceKind.MINION,
+                                        DamageSourceKind.RETAINER,
+                                        DamageSourceKind.CARD)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Precognition"))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReadyToReact()))
+                        .usable(allOf(isReadyToReact(), canGainIntercept())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Precognition")
+                                .combatCarryover(CombatCarryoverSpec.onBlocked(
+                                        CombatCarryoverSpec.Target.EFFECT_SUBJECT, "101475:prevent")))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(isReadyToReact())));
+                        .usable(allOf(isReadyToReact(), canGainIntercept()))));
 
         add(cards, CardBuilder.create("101477")
                 .name("Predator's Communion")

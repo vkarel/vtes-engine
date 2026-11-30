@@ -24,6 +24,8 @@ public enum TriggerType {
     COMBAT_BEGIN,
     /** Trigger fired when combat ends. */
     COMBAT_END,
+    /** Trigger fired when a minion moves into the torpor region from another region. */
+    MINION_ENTER_TORPOR,
     /** Trigger fired when a Methuselah is ousted. */
     PLAYER_OUSTED
 }

@@ -163,6 +163,14 @@ public class CombatView extends View {
 
     private static void attachPermanentCombatEffects(Game game, CombatView combat, UUID combatantId) {
         View minion = game.getView(combatantId);
+        minion.optionalCard().ifPresent(card -> {
+            for (CombatEffectDefinition def : card.definedCombatEffectDefinitions()) {
+                if (def.usableSteps().isEmpty()) {
+                    promoteCarryover(game, combat, def.id(), combatantId,
+                            minion.id(), card.id(), minion.effectLevel().orElse(null));
+                }
+            }
+        });
         for (View attached : minion.attachedViews()) {
             if (attached.isInPlay() && !attached.isContested()) {
                 attached.optionalCard().ifPresent(card -> {

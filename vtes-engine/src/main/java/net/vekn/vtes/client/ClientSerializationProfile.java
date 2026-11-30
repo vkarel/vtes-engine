@@ -75,6 +75,8 @@ public final class ClientSerializationProfile {
                 .inPlayAttribute(Attributes.BLOOD)
                 .inPlayAttribute(Attributes.CAPACITY)
                 .inPlayAttribute(Attributes.LIFE)
+                .inPlayAttribute(Attributes.COUNTERS)
+                .inPlayAttribute(Attributes.STUN_COUNTERS)
                 .inPlayAttribute(Attributes.CLAN)
                 .inPlayAttribute(Attributes.SECT)
                 .inPlayAttribute(Attributes.TITLE)

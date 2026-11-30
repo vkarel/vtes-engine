@@ -28,6 +28,7 @@ import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.ReferendumState;
+import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.VoteSide;
@@ -3462,5 +3463,228 @@ public final class StandardGameActions {
     public static ActionEffectDefinitions actionEffectDefinitions(Cards cards) {
         Objects.requireNonNull(cards, "Cards is null");
         return new ActionEffectDefinitionsRepository(cards.actionEffectDefinitions());
+    }
+
+    /**
+     * Resolves a minion action that places its played action card into the acting player's
+     * {@link Region#IN_PLAY} region as an unlocked permanent (such as Army of Rats).
+     *
+     * @param game   the current game instance, may be {@code null}
+     * @param action the ongoing minion action view, may be {@code null}
+     */
+    public static void putPlayedActionCardInPlay(Game game, ActionView action) {
+        if (game == null || action == null) {
+            return;
+        }
+        action.sourceCard().ifPresent(card -> action.actingPlayer().ifPresent(player -> {
+            card.set(Attributes.LOCKED, false);
+            card.moveTo(Region.IN_PLAY);
+            player.attachView(card);
+            game.checkContest(card);
+            player.reconcile();
+        }));
+    }
+
+    /**
+     * Transfers control of an in-play permanent (such as a stolen location) to {@code newController},
+     * updating its {@link Attributes#CONTROLLER}, re-attaching it to {@code newController}, and
+     * reconciling both affected players so triggers and provided actions re-bind cleanly.
+     *
+     * @param game          the current game instance, may be {@code null}
+     * @param permanent     the in-play permanent view, may be {@code null}
+     * @param newController the player gaining control, may be {@code null}
+     */
+    public static void transferPermanentControl(Game game, View permanent, PlayerView newController) {
+        if (game == null || permanent == null || newController == null) {
+            return;
+        }
+        UUID previousControllerId = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
+        PlayerView previousController = previousControllerId != null
+                ? resolvePlayerView(game, previousControllerId)
+                : null;
+        if (previousController != null) {
+            previousController.detachView(permanent);
+        }
+        permanent.set(Attributes.CONTROLLER, newController.id());
+        permanent.moveTo(Region.IN_PLAY);
+        newController.attachView(permanent);
+        game.checkContest(permanent);
+        if (previousController != null) {
+            previousController.reconcile();
+        }
+        newController.reconcile();
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} provided by an in-play permanent (such as
+     * Army of Rats) that allows any ready, unlocked minion to take a {@code (D)} action directed at
+     * the permanent's controller to burn that permanent.
+     *
+     * @param cardId card identifier of the permanent providing this burn action, must not be null
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder burnInPlayCardAction(String cardId) {
+        Objects.requireNonNull(cardId, "CardId is null");
+        return GameActionDefinitionBuilder.create("burn_in_play:" + cardId)
+                .name("Burn In-Play Card")
+                .action(ActionDefinition.builder()
+                        .directed((game, action) -> true)
+                        .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
+                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                .ifPresent(target -> {
+                                    UUID ownerId = target.optionalId(Attributes.OWNER).orElse(null);
+                                    UUID ctrlId = target.optionalId(Attributes.CONTROLLER).orElse(null);
+                                    target.moveTo(Region.ASH_HEAP);
+                                    if (ownerId != null) {
+                                        PlayerView owner = resolvePlayerView(game, ownerId);
+                                        if (owner != null) {
+                                            owner.reconcile();
+                                        }
+                                    }
+                                    if (ctrlId != null && !ctrlId.equals(ownerId)) {
+                                        PlayerView ctrl = resolvePlayerView(game, ctrlId);
+                                        if (ctrl != null) {
+                                            ctrl.reconcile();
+                                        }
+                                    }
+                                })))
+                .argumentValidator(Attributes.TARGET_CARD, burnPermanentTargetValidator(cardId))
+                .assignable(isMinion())
+                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && Optional.of(cardId).equals(provider.optionalString(Attributes.CARD_ID)));
+    }
+
+    /**
+     * Validates that {@code targetCardIdStr} refers to an uncontested {@link Region#IN_PLAY} permanent
+     * matching {@code cardId}.
+     *
+     * @param cardId expected card identifier, must not be null
+     * @return argument validator predicate for {@link Attributes#TARGET_CARD}
+     */
+    public static BiPredicate<GameActionView, String> burnPermanentTargetValidator(String cardId) {
+        Objects.requireNonNull(cardId, "CardId is null");
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            UUID targetId;
+            try {
+                targetId = UUID.fromString(valueStr.trim());
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+            return actionView.game().views()
+                    .filter(v -> targetId.equals(v.id()))
+                    .anyMatch(v -> v.isInPlay()
+                            && !v.isContested()
+                            && Optional.of(cardId).equals(v.optionalString(Attributes.CARD_ID)));
+        };
+    }
+
+    /**
+     * Validates that {@code TARGET_CARD} refers to an {@link Region#IN_PLAY} {@code location}
+     * permanent controlled by a Methuselah other than the acting player (used by Dominate Kine).
+     *
+     * @return argument validator predicate for {@link Attributes#TARGET_CARD}
+     */
+    public static BiPredicate<GameActionView, String> stealLocationTargetValidator() {
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            UUID targetId;
+            try {
+                targetId = UUID.fromString(valueStr.trim());
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+            UUID actingControllerId = actionView.controllerId();
+            return actionView.game().views()
+                    .filter(v -> targetId.equals(v.id()))
+                    .anyMatch(v -> CardRequirements.isLocationPermanent().test(actionView.game(), v)
+                            && !actingControllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)));
+        };
+    }
+
+    /**
+     * Resolves {@code Vast Wealth}: scans the acting player's library top-down for the first
+     * {@code Equipment} card, pays its blood/pool cost if affordable, equips it onto the acting
+     * minion, and shuffles the remaining library.
+     *
+     * @param game   the current game instance, may be {@code null}
+     * @param action the ongoing Vast Wealth equip action, may be {@code null}
+     */
+    public static void resolveVastWealthEquip(Game game, ActionView action) {
+        if (game == null || action == null) {
+            return;
+        }
+        Optional<PlayerView> playerOpt = action.actingPlayer();
+        Optional<View> actorOpt = action.actingMinion();
+        if (playerOpt.isEmpty() || actorOpt.isEmpty()) {
+            return;
+        }
+        PlayerView player = playerOpt.get();
+        View actor = actorOpt.get();
+        List<CardView> library = player.library();
+        CardView foundEquipment = null;
+        for (CardView cardView : library) {
+            Card card = cardView.card();
+            if ("Equipment".equalsIgnoreCase(card.get(Card.TYPE))) {
+                foundEquipment = cardView;
+                break;
+            }
+        }
+        if (foundEquipment != null) {
+            Card card = foundEquipment.card();
+            int bloodCost = parseCardStat(card, Card.BLOOD_COST, 0);
+            int poolCost = parseCardStat(card, Card.POOL_COST, 0);
+            boolean canPayBlood = bloodCost <= 0 || actor.optionalInteger(Attributes.BLOOD, 0) >= bloodCost;
+            boolean canPayPool = poolCost <= 0 || player.pool() >= poolCost;
+            if (canPayBlood && canPayPool) {
+                if (bloodCost > 0) {
+                    payBlood(actor, bloodCost);
+                }
+                if (poolCost > 0) {
+                    payPool(game, player, poolCost);
+                }
+                foundEquipment.moveTo(Region.IN_PLAY);
+                actor.attachView(foundEquipment);
+                game.checkContest(foundEquipment);
+            }
+        }
+        List<CardView> remaining = new ArrayList<>(player.library());
+        java.util.Collections.shuffle(remaining);
+        for (int i = 0; i < remaining.size(); i++) {
+            remaining.get(i).set(Attributes.INDEX, i);
+        }
+        player.reconcile();
+    }
+
+    /**
+     * Applies {@code amount} points of non-combat aggravated damage to {@code vampire} (e.g.
+     * Daring the Dawn): burns 1 blood per point while blood remains (or burns the vampire if a point
+     * cannot be paid from blood), and sends a surviving vampire to {@link Region#TORPOR}.
+     *
+     * @param game    the current game instance, may be {@code null}
+     * @param vampire the vampire taking aggravated damage, may be {@code null}
+     * @param amount  positive points of aggravated damage
+     */
+    public static void applyNonCombatAggravatedDamage(Game game, View vampire, int amount) {
+        if (game == null || vampire == null || amount <= 0) {
+            return;
+        }
+        int blood = vampire.optionalInteger(Attributes.BLOOD, 0);
+        if (amount > blood) {
+            vampire.set(Attributes.BLOOD, 0);
+            game.queue().push(Events.changeMinionRegion(
+                    vampire.id(), Region.ASH_HEAP, RegionChangeCause.AGGRAVATED_DAMAGE));
+            return;
+        }
+        payBlood(vampire, amount);
+        game.queue().push(Events.changeMinionRegion(
+                vampire.id(), Region.TORPOR, RegionChangeCause.AGGRAVATED_DAMAGE));
     }
 }

@@ -4,10 +4,12 @@ import java.util.Map;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.PlayerView;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
 
@@ -256,7 +258,39 @@ final class StandardCardsPoliticalActions {
                 .name("Consanguineous Boon")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(ReferendumDefinition.builder()
+                                .termValidator(Attributes.CLAN, (actionView, clanStr) -> {
+                                    if (clanStr == null || clanStr.isBlank()) {
+                                        return false;
+                                    }
+                                    String trimmed = clanStr.trim();
+                                    for (Clan c : Clan.values()) {
+                                        if (c.getDisplayName().equalsIgnoreCase(trimmed)
+                                                || c.name().equalsIgnoreCase(trimmed)) {
+                                            return true;
+                                        }
+                                    }
+                                    return false;
+                                })
+                                .resolvePassed((game, referendum) -> {
+                                    String chosen = referendum.optionalString(Attributes.CLAN).orElse("").trim();
+                                    if (chosen.isEmpty()) {
+                                        return;
+                                    }
+                                    game.views()
+                                            .filter(PlayerView.class::isInstance)
+                                            .map(PlayerView.class::cast)
+                                            .filter(p -> !p.isOusted())
+                                            .forEach(player -> {
+                                                long count = player.controlledPermanents().stream()
+                                                        .filter(v -> isReady().test(game, v)
+                                                                && hasClan(chosen).test(game, v))
+                                                        .count();
+                                                if (count > 0) {
+                                                    player.set(Attributes.POOL, player.pool() + (int) count);
+                                                }
+                                            });
+                                }))
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 

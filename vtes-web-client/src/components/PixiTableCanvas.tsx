@@ -207,6 +207,7 @@ export function PixiTableCanvas() {
   const hoveredCard =
     hoveredEntity?.cardId ? (cardsById[hoveredEntity.cardId] ?? null) : null;
   const hoveredBlood = hoveredEntity ? readEntityAttr(hoveredEntity, 'blood') : null;
+  const hoveredCounters = hoveredEntity ? readEntityAttr(hoveredEntity, 'counters') : null;
 
   useEffect(() => {
     if (!hoveredEntityId) {
@@ -465,6 +466,8 @@ export function PixiTableCanvas() {
       const capacityVal = capacity !== null ? Number.parseInt(capacity, 10) : Number.NaN;
       const life = readEntityAttr(entity, 'life');
       const lifeVal = life !== null ? Number.parseInt(life, 10) : Number.NaN;
+      const counters = readEntityAttr(entity, 'counters');
+      const countersVal = counters !== null ? Number.parseInt(counters, 10) : Number.NaN;
 
       const isOwnUncontrolled =
         entity.region === 'UNCONTROLLED' &&
@@ -523,6 +526,19 @@ export function PixiTableCanvas() {
         lifeText.x = centerX;
         lifeText.y = centerY;
         tile.addChild(lifeText);
+      } else if (!Number.isNaN(countersVal) && countersVal > 0) {
+        const badge = new Graphics();
+        badge.circle(centerX, centerY, radius).fill(0xb47d24).stroke({ width: 1, color: 0xfef3c7 });
+        tile.addChild(badge);
+
+        const countersText = new Text({
+          text: String(countersVal),
+          style: { fill: '#ffffff', fontSize: 11, fontWeight: 'bold', fontFamily: 'sans-serif' },
+        });
+        countersText.anchor.set(0.5);
+        countersText.x = centerX;
+        countersText.y = centerY;
+        tile.addChild(countersText);
       }
 
       parent.addChild(tile);
@@ -996,6 +1012,7 @@ export function PixiTableCanvas() {
           <div className="card-hover-caption">
             {hoveredEntity.region}
             {hoveredBlood !== null ? ` · Blood ${hoveredBlood}` : ''}
+            {hoveredCounters !== null ? ` · Counters ${hoveredCounters}` : ''}
           </div>
         </div>
       )}

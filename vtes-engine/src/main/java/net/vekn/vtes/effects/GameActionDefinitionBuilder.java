@@ -957,7 +957,8 @@ public class GameActionDefinitionBuilder {
         final BiPredicate<Game, View> actionMandatory = this.mandatoryPredicate;
         final ProviderPredicate actionProviderUsability = this.providerUsability;
         final BiPredicate<Game, View> baselineUsability = buildBaselineUsability(
-                actionType, this.outOfTurn, actionCardId.orElse(null), effectiveLimitedBleed, resolvedCombatEffectDef);
+                actionType, this.outOfTurn, actionId, actionCardId.orElse(null),
+                effectiveLimitedBleed, resolvedEffectDef, resolvedCombatEffectDef);
         final BiPredicate<Game, View> actionUsability;
         if (baselineUsability != null && this.usability != null) {
             actionUsability = baselineUsability.and(this.usability);
@@ -1089,8 +1090,10 @@ public class GameActionDefinitionBuilder {
     private static BiPredicate<Game, View> buildBaselineUsability(
             GameActionType actionType,
             boolean outOfTurn,
+            String actionId,
             String cardId,
             boolean limitedBleed,
+            ActionEffectDefinition effectDef,
             CombatEffectDefinition combatEffectDef) {
         return switch (actionType) {
             case MASTER -> outOfTurn
@@ -1105,14 +1108,19 @@ public class GameActionDefinitionBuilder {
                             (game, subject) -> game != null
                                     && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
                                     && game.view().currentGameAction().isEmpty());
-            case ACTION -> CardRequirements.allOf(
-                    CardRequirements.inPhase(Phase.MINION),
-                    CardRequirements.inWindow(GameWindow.MINION_PHASE_ACTION),
-                    CardRequirements.isActivePlayer(),
-                    CardRequirements.not(CardRequirements.hasActiveAction()),
-                    CardRequirements.not(CardRequirements.hasActiveCombat()),
-                    (game, subject) -> game != null && game.view().currentGameAction().isEmpty());
+            case ACTION -> {
+                String actionKey = cardId != null && !cardId.isBlank() ? cardId : actionId;
+                yield CardRequirements.allOf(
+                        CardRequirements.inPhase(Phase.MINION),
+                        CardRequirements.inWindow(GameWindow.MINION_PHASE_ACTION),
+                        CardRequirements.isActivePlayer(),
+                        CardRequirements.not(CardRequirements.hasActiveAction()),
+                        CardRequirements.not(CardRequirements.hasActiveCombat()),
+                        (game, subject) -> game != null && game.view().currentGameAction().isEmpty(),
+                        (game, subject) -> !isActionProhibitedThisTurn(subject, actionKey));
+            }
             case MODIFIER -> {
+                boolean nonActing = effectDef != null && effectDef.isUsableByNonActingMinion();
                 BiPredicate<Game, View> base = CardRequirements.allOf(
                         CardRequirements.hasActiveAction(),
                         CardRequirements.inActionState(
@@ -1124,7 +1132,9 @@ public class GameActionDefinitionBuilder {
                                 ActionState.REFERENDUM),
                         CardRequirements.hasImpulse(),
                         CardRequirements.isActingPlayer(),
-                        CardRequirements.isActingMinion());
+                        nonActing
+                                ? CardRequirements.not(CardRequirements.isActingMinion())
+                                : CardRequirements.isActingMinion());
                 if (cardId != null && !cardId.isBlank()) {
                     base = base.and(CardRequirements.notPlayedModifierInAction(cardId));
                 }
@@ -1134,16 +1144,24 @@ public class GameActionDefinitionBuilder {
                 yield base;
             }
             case REACTION -> {
-                BiPredicate<Game, View> base = CardRequirements.allOf(
-                        CardRequirements.hasActiveAction(),
-                        CardRequirements.inActionState(
-                                ActionState.SELECT_BLOCKERS,
-                                ActionState.BLOCK_ATTEMPT,
-                                ActionState.BLOCKS_DECLINED,
-                                ActionState.REFERENDUM),
-                        CardRequirements.hasImpulse(),
-                        CardRequirements.not(CardRequirements.isActingMinion()),
-                        CardRequirements.not(CardRequirements.isActingPlayer()));
+                boolean postBlock = effectDef != null && effectDef.isUsableAfterBlocking();
+                BiPredicate<Game, View> base = postBlock
+                        ? CardRequirements.allOf(
+                                CardRequirements.hasActiveAction(),
+                                CardRequirements.inActionState(ActionState.POST_BLOCK),
+                                CardRequirements.hasImpulse(),
+                                CardRequirements.isBlockingMinion(),
+                                CardRequirements.not(CardRequirements.isActingPlayer()))
+                        : CardRequirements.allOf(
+                                CardRequirements.hasActiveAction(),
+                                CardRequirements.inActionState(
+                                        ActionState.SELECT_BLOCKERS,
+                                        ActionState.BLOCK_ATTEMPT,
+                                        ActionState.BLOCKS_DECLINED,
+                                        ActionState.REFERENDUM),
+                                CardRequirements.hasImpulse(),
+                                CardRequirements.not(CardRequirements.isActingMinion()),
+                                CardRequirements.not(CardRequirements.isActingPlayer()));
                 yield cardId != null && !cardId.isBlank()
                         ? base.and(CardRequirements.notPlayedReactionInAction(cardId))
                         : base;
@@ -1163,5 +1181,21 @@ public class GameActionDefinitionBuilder {
             }
             default -> null;
         };
+    }
+
+    private static boolean isActionProhibitedThisTurn(View subject, String actionKey) {
+        if (subject == null || actionKey == null || actionKey.isBlank()) {
+            return false;
+        }
+        String raw = subject.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN).orElse("");
+        if (raw.isBlank()) {
+            return false;
+        }
+        for (String token : raw.split(",")) {
+            if (actionKey.equals(token.trim())) {
+                return true;
+            }
+        }
+        return false;
     }
 }
