@@ -217,12 +217,17 @@ export function ScenarioBuilderPanel() {
     createDefaultPlayer(1),
   ]);
 
+  const hasImplementedMetadata = useMemo(
+    () => Object.values(cardsById).some((c) => typeof c.implemented === 'boolean'),
+    [cardsById],
+  );
+
   const allCards = useMemo(
     () =>
       Object.values(cardsById)
-        .filter((c) => !showImplementedOnly || c.implemented !== false)
+        .filter((c) => !showImplementedOnly || (hasImplementedMetadata ? c.implemented === true : c.implemented !== false))
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [cardsById, showImplementedOnly],
+    [cardsById, showImplementedOnly, hasImplementedMetadata],
   );
 
   const allPlacedTargets = useMemo(() => {

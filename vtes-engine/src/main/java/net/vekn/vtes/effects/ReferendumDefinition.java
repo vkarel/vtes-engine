@@ -76,6 +76,16 @@ public interface ReferendumDefinition {
     }
 
     /**
+     * Returns {@code true} if this referendum definition configures at least one passed or failed
+     * outcome resolver rather than being a bare political stub.
+     *
+     * @return {@code true} when meaningful resolution behavior is configured
+     */
+    default boolean hasMeaningfulBehavior() {
+        return hasPassedResolver() || hasFailedResolver();
+    }
+
+    /**
      * Executes the referendum effect when the referendum resolves as
      * {@link net.vekn.vtes.enums.ReferendumOutcome#PASSED}.
      *
@@ -285,6 +295,16 @@ public interface ReferendumDefinition {
             Objects.requireNonNull(resolver, "Failed resolver is null");
             this.failedResolver = (game, referendum) -> resolver.accept(referendum);
             return this;
+        }
+
+        /**
+         * Returns {@code true} if this builder configures at least one passed or failed outcome
+         * resolver rather than being a bare political stub.
+         *
+         * @return {@code true} when meaningful resolution behavior is configured
+         */
+        public boolean hasMeaningfulBehavior() {
+            return passedResolver != null || failedResolver != null;
         }
 
         /**

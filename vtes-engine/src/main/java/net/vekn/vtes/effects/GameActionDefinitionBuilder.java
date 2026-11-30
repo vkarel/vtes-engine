@@ -127,13 +127,23 @@ public class GameActionDefinitionBuilder {
      * @return {@code true} when meaningful runtime behavior is configured
      */
     public boolean hasMeaningfulBehavior() {
-        return evaluator != null
-                || actionDefinition != null
-                || actionDefinitionBuilder != null
-                || actionEffectDefinition != null
+        if (evaluator != null) {
+            return true;
+        }
+        if (referendumDefinition != null) {
+            return referendumDefinition.hasMeaningfulBehavior();
+        }
+        if (referendumDefinitionBuilder != null) {
+            return referendumDefinitionBuilder.hasMeaningfulBehavior();
+        }
+        if (actionDefinition != null) {
+            return actionDefinition.hasMeaningfulBehavior();
+        }
+        if (actionDefinitionBuilder != null) {
+            return actionDefinitionBuilder.hasMeaningfulBehavior();
+        }
+        return actionEffectDefinition != null
                 || actionEffectDefinitionBuilder != null
-                || referendumDefinition != null
-                || referendumDefinitionBuilder != null
                 || combatEffectDefinition != null
                 || combatEffectDefinitionBuilder != null;
     }

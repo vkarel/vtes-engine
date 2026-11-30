@@ -1784,9 +1784,9 @@ public final class CardBuilder {
                 ? implementedOverride
                 : isCrypt
                         || !definedGameActions.isEmpty()
-                        || !definedActionDefinitions.isEmpty()
+                        || definedActionDefinitions.stream().anyMatch(ActionDefinition::hasMeaningfulBehavior)
                         || !definedActionEffectDefinitions.isEmpty()
-                        || !definedReferendumDefinitions.isEmpty()
+                        || definedReferendumDefinitions.stream().anyMatch(ReferendumDefinition::hasMeaningfulBehavior)
                         || !definedCombatEffectDefinitions.isEmpty()
                         || weaponDefinition != null
                         || !attributeEffects.isEmpty()

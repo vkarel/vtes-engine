@@ -1,6 +1,9 @@
 FROM eclipse-temurin:24-jre
 WORKDIR /deployments
-RUN mkdir -p /var/lib/vtes/games \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /var/lib/vtes/games \
     && chown 1001:root /deployments /var/lib/vtes/games \
     && chmod "g+rwX" /deployments /var/lib/vtes/games
 

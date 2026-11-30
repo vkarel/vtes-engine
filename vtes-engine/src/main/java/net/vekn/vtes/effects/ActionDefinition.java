@@ -81,6 +81,25 @@ public interface ActionDefinition {
     }
 
     /**
+     * Returns {@code true} if this action definition implements meaningful rules behavior
+     * (has a resolver, combat carryovers, or a built-in semantic action kind such as
+     * {@code BLEED}, {@code HUNT}, {@code RESCUE}, {@code DIABLERIE}, or {@code ENTER_COMBAT})
+     * rather than being a bare usability/requirement stub.
+     *
+     * @return {@code true} when meaningful runtime behavior is configured
+     */
+    default boolean hasMeaningfulBehavior() {
+        ActionKind kind = actionKind();
+        return hasResolver()
+                || !combatCarryovers().isEmpty()
+                || kind == ActionKind.BLEED
+                || kind == ActionKind.HUNT
+                || kind == ActionKind.RESCUE
+                || kind == ActionKind.DIABLERIE
+                || kind == ActionKind.ENTER_COMBAT;
+    }
+
+    /**
      * Determines whether an instance of this minion action is directed at another Methuselah.
      * Defaults to {@code true} for {@link ActionKind#BLEED} and {@link ActionKind#ENTER_COMBAT},
      * or when any captured target belongs to a player other than {@link ActionView#actingPlayerId()}.
@@ -229,6 +248,22 @@ public interface ActionDefinition {
          */
         public String id() {
             return id;
+        }
+
+        /**
+         * Returns {@code true} if this builder configures meaningful runtime behavior rather than
+         * being a bare usability/requirement stub.
+         *
+         * @return {@code true} when meaningful runtime behavior is configured
+         */
+        public boolean hasMeaningfulBehavior() {
+            return resolver != null
+                    || !combatCarryovers.isEmpty()
+                    || actionKind == ActionKind.BLEED
+                    || actionKind == ActionKind.HUNT
+                    || actionKind == ActionKind.RESCUE
+                    || actionKind == ActionKind.DIABLERIE
+                    || actionKind == ActionKind.ENTER_COMBAT;
         }
 
         /**

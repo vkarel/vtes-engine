@@ -1,6 +1,9 @@
 FROM eclipse-temurin:24-jre
 WORKDIR /deployments
-RUN chown 1001:root /deployments && chmod "g+rwX" /deployments
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && chown 1001:root /deployments && chmod "g+rwX" /deployments
 
 COPY --chown=1001:root target/quarkus-app/lib/ /deployments/lib/
 COPY --chown=1001:root target/quarkus-app/*.jar /deployments/
