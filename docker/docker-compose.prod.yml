@@ -129,8 +129,11 @@ services:
   vtes-web-client:
     image: "${CI_REGISTRY_IMAGE}/vtes-web-client:${WEB_CLIENT_IMAGE_TAG:-latest}"
     container_name: vtes-web-client
+    depends_on:
+      vtes-frontend-1:
+        condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:80/healthz"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/healthz"]
       interval: 10s
       timeout: 3s
       retries: 5
