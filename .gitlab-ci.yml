@@ -194,7 +194,7 @@ deploy-gce:
     - scp ${SSH_OPTS} docker/docker-compose.prod.yml docker/Caddyfile "${GCE_USER}@${GCE_HOST}:${DEPLOY_DIR}/"
     - |
       ssh ${SSH_OPTS} "${GCE_USER}@${GCE_HOST}" \
-        "printf '%s' '${REGISTRY_DEPLOY_TOKEN}' | docker login '${CI_REGISTRY}' -u '${REGISTRY_DEPLOY_USER}' --password-stdin && \
+        "printf '%s' '${CI_REGISTRY_PASSWORD}' | docker login '${CI_REGISTRY}' -u '${CI_REGISTRY_USER}' --password-stdin && \
          cd '${DEPLOY_DIR}' && \
          VTES_DOMAIN='${VTES_DOMAIN}' CI_REGISTRY_IMAGE='${CI_REGISTRY_IMAGE}' IMAGE_TAG='${CI_COMMIT_SHORT_SHA}-native' WEB_CLIENT_IMAGE_TAG='${CI_COMMIT_SHORT_SHA}' \
          docker compose -f docker-compose.prod.yml pull && \
