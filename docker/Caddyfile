@@ -1,6 +1,23 @@
 {$VTES_DOMAIN} {
     encode gzip
 
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https://static.krcg.org data: blob:; connect-src 'self' wss://{$VTES_DOMAIN} https://static.krcg.org; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        -Server
+    }
+
+    # Block internal cluster/actuator endpoints from the public internet
+    # (also add /api/v1/frontend/scenarios here if you want Scenario Builder disabled in prod)
+    @internal {
+        path /api/v1/frontend/deliver /api/v1/frontend/sessions/* /q/*
+    }
+    respond @internal 404
+
     handle /api/* {
         reverse_proxy vtes-frontend-1:8080 vtes-frontend-2:8080 {
             lb_policy least_conn
@@ -10,6 +27,12 @@
             fail_duration 15s
         }
     }
+
+    @ws_cross_origin {
+        path /ws
+        not header Origin "https://{$VTES_DOMAIN}"
+    }
+    respond @ws_cross_origin 403
 
     handle /ws {
         reverse_proxy vtes-frontend-1:8080 vtes-frontend-2:8080 {
