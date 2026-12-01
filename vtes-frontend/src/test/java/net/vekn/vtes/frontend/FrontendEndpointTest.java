@@ -569,6 +569,43 @@ class FrontendEndpointTest {
                 .body("code", is("NO_HEALTHY_BACKEND"));
     }
 
+    @Test
+    void shouldRedactOtherPlayersExternalIdsAndBackendUrlFromLobbyResponses() throws Exception {
+        UUID gameId = UUID.randomUUID();
+        UUID hostId = UUID.randomUUID();
+        UUID guestId = UUID.randomUUID();
+        GameLobby.LobbyState rawLobby = new GameLobby.LobbyState(
+                gameId,
+                GameLobby.LobbyStatus.OPEN,
+                hostId,
+                GameLobby.GameMode.NORMAL,
+                GameLobby.DeckValidatorType.STANDARD,
+                5,
+                "backend-1",
+                "http://vtes-backend-1:8080",
+                1L,
+                List.of(
+                        new GameLobby.SeatState(hostId, "Alice", true, null, null, null, 0, 0, false),
+                        new GameLobby.SeatState(guestId, "Bob", false, null, null, null, 0, 0, false)),
+                false);
+        String rawJson = objectMapper.writeValueAsString(rawLobby);
+
+        String anonRedacted = FrontendResource.redactLobbyJson(objectMapper, rawJson, null);
+        assertThat(anonRedacted).doesNotContain(hostId.toString());
+        assertThat(anonRedacted).doesNotContain(guestId.toString());
+        assertThat(anonRedacted).doesNotContain("http://vtes-backend-1:8080");
+
+        String hostRedacted = FrontendResource.redactLobbyJson(objectMapper, rawJson, hostId);
+        assertThat(hostRedacted).contains(hostId.toString());
+        assertThat(hostRedacted).doesNotContain(guestId.toString());
+        assertThat(hostRedacted).doesNotContain("http://vtes-backend-1:8080");
+
+        String guestRedacted = FrontendResource.redactLobbyJson(objectMapper, rawJson, guestId);
+        assertThat(guestRedacted).doesNotContain(hostId.toString());
+        assertThat(guestRedacted).contains(guestId.toString());
+        assertThat(guestRedacted).doesNotContain("http://vtes-backend-1:8080");
+    }
+
     private static void waitUntil(java.util.function.BooleanSupplier condition) throws InterruptedException {
         long deadline = System.currentTimeMillis() + 5_000L;
         while (!condition.getAsBoolean()) {

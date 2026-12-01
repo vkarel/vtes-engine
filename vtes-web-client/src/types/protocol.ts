@@ -674,7 +674,7 @@ export type GameMode = 'NORMAL' | 'TWO_PLAYER';
 export type DeckValidatorType = 'STANDARD' | 'TEACHING' | 'TWO_PLAYER';
 
 export interface LobbySeatState {
-  playerExternalId: string;
+  playerExternalId?: string | null;
   name: string;
   host: boolean;
   deckUrl?: string | null;
@@ -688,12 +688,12 @@ export interface LobbySeatState {
 export interface LobbyState {
   gameId: string;
   status: LobbyStatus;
-  hostExternalId: string;
+  hostExternalId?: string | null;
   gameMode: GameMode;
   deckValidator: DeckValidatorType;
   maxPlayers: number;
   backendInstanceId: string;
-  backendBaseUrl: string;
+  backendBaseUrl?: string | null;
   leaseEpoch: number;
   seats: LobbySeatState[];
   canStart: boolean;

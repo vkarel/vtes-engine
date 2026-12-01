@@ -25,6 +25,11 @@ import jakarta.ws.rs.core.Response;
 
 import org.slf4j.MDC;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.CreateScenarioRequest;
 import net.vekn.vtes.protocol.ErrorResponse;
@@ -44,17 +49,33 @@ public class FrontendResource {
 
     private final FrontendSessionManager sessionManager;
     private final FrontendClusterClient clusterClient;
+    private final ObjectMapper objectMapper;
 
     /**
      * Constructs the frontend REST resource.
      *
      * @param sessionManager active WebSocket session manager, must not be null
      * @param clusterClient  registry and backend HTTP cluster client, must not be null
+     * @param objectMapper   Jackson mapper for redacting sensitive lobby fields, must not be null
      */
     @Inject
-    public FrontendResource(FrontendSessionManager sessionManager, FrontendClusterClient clusterClient) {
+    public FrontendResource(
+            FrontendSessionManager sessionManager,
+            FrontendClusterClient clusterClient,
+            ObjectMapper objectMapper) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager is null");
         this.clusterClient = Objects.requireNonNull(clusterClient, "clusterClient is null");
+        this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper is null");
+    }
+
+    /**
+     * Constructs the frontend REST resource with a default {@link ObjectMapper} (intended for unit tests).
+     *
+     * @param sessionManager active WebSocket session manager, must not be null
+     * @param clusterClient  registry and backend HTTP cluster client, must not be null
+     */
+    public FrontendResource(FrontendSessionManager sessionManager, FrontendClusterClient clusterClient) {
+        this(sessionManager, clusterClient, new ObjectMapper());
     }
 
     /**
@@ -167,7 +188,11 @@ public class FrontendResource {
             openLobbies.addAll(clusterClient.listOpenLobbies(backend.baseUrl()));
         }
         openLobbies.sort(Comparator.comparing(lobby -> lobby.gameId().toString()));
-        return Response.ok(openLobbies).build();
+        List<ObjectNode> redacted = new ArrayList<>(openLobbies.size());
+        for (GameLobby.LobbyState lobby : openLobbies) {
+            redacted.add(redactLobbyNode(objectMapper.valueToTree(lobby), null));
+        }
+        return Response.ok(redacted).build();
     }
 
     /**
@@ -207,18 +232,23 @@ public class FrontendResource {
                         request.hostDeckUrl(),
                         request.gameMode(),
                         request.deckValidator());
-        return proxyResponse(clusterClient.createLobby(route.get().backendBaseUrl(), normalized));
+        return proxyRedactedLobbyResponse(
+                clusterClient.createLobby(route.get().backendBaseUrl(), normalized),
+                request.hostExternalId());
     }
 
     /**
      * Retrieves the current state snapshot of a pre-game lobby from its owning backend.
      *
-     * @param gameId target lobby UUID
+     * @param gameId      target lobby UUID
+     * @param rawViewerId optional {@code X-Player-Id} header identifying the requesting player
      * @return backend response containing {@link GameLobby.LobbyState} or {@code 404 LOBBY_NOT_FOUND}
      */
     @GET
     @Path("/lobbies/{gameId}")
-    public Response getLobby(@PathParam("gameId") UUID gameId) {
+    public Response getLobby(
+            @PathParam("gameId") UUID gameId,
+            @HeaderParam("X-Player-Id") String rawViewerId) {
         if (gameId == null) {
             return errorResponse(
                     Response.Status.BAD_REQUEST,
@@ -235,7 +265,9 @@ public class FrontendResource {
                     "Lobby " + gameId + " was not found",
                     gameId);
         }
-        return proxyResponse(clusterClient.getLobby(route.get().backendBaseUrl(), gameId));
+        return proxyRedactedLobbyResponse(
+                clusterClient.getLobby(route.get().backendBaseUrl(), gameId),
+                parseOptionalUuid(rawViewerId));
     }
 
     /**
@@ -267,7 +299,9 @@ public class FrontendResource {
                     "Lobby " + gameId + " was not found",
                     gameId);
         }
-        return proxyResponse(clusterClient.joinLobby(route.get().backendBaseUrl(), gameId, request));
+        return proxyRedactedLobbyResponse(
+                clusterClient.joinLobby(route.get().backendBaseUrl(), gameId, request),
+                request.playerExternalId());
     }
 
     /**
@@ -299,7 +333,9 @@ public class FrontendResource {
                     "Lobby " + gameId + " was not found",
                     gameId);
         }
-        return proxyResponse(clusterClient.selectLobbyDeck(route.get().backendBaseUrl(), gameId, request));
+        return proxyRedactedLobbyResponse(
+                clusterClient.selectLobbyDeck(route.get().backendBaseUrl(), gameId, request),
+                request.playerExternalId());
     }
 
     /**
@@ -331,7 +367,9 @@ public class FrontendResource {
                     "Lobby " + gameId + " was not found",
                     gameId);
         }
-        return proxyResponse(clusterClient.startLobby(route.get().backendBaseUrl(), gameId, request));
+        return proxyRedactedLobbyResponse(
+                clusterClient.startLobby(route.get().backendBaseUrl(), gameId, request),
+                request.hostExternalId());
     }
 
     /**
@@ -406,6 +444,68 @@ public class FrontendResource {
                     null);
         }
         return Response.noContent().build();
+    }
+
+    private Response proxyRedactedLobbyResponse(
+            FrontendClusterClient.ProxyHttpResponse response,
+            UUID viewerExternalId) {
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            return proxyResponse(response);
+        }
+        String redactedBody = redactLobbyJson(objectMapper, response.bodyJson(), viewerExternalId);
+        return Response.status(response.statusCode())
+                .type(MediaType.APPLICATION_JSON)
+                .entity(redactedBody)
+                .build();
+    }
+
+    static String redactLobbyJson(ObjectMapper mapper, String bodyJson, UUID viewerExternalId) {
+        if (bodyJson == null || bodyJson.isBlank()) {
+            return bodyJson;
+        }
+        try {
+            JsonNode tree = mapper.readTree(bodyJson);
+            if (tree instanceof ObjectNode obj) {
+                redactLobbyNode(obj, viewerExternalId);
+                return mapper.writeValueAsString(obj);
+            }
+            return bodyJson;
+        } catch (Exception e) {
+            return bodyJson;
+        }
+    }
+
+    private static ObjectNode redactLobbyNode(ObjectNode lobbyNode, UUID viewerExternalId) {
+        String viewerIdStr = viewerExternalId != null ? viewerExternalId.toString() : null;
+        lobbyNode.remove("backendBaseUrl");
+        JsonNode hostNode = lobbyNode.get("hostExternalId");
+        if (hostNode != null && (viewerIdStr == null || !viewerIdStr.equals(hostNode.asText()))) {
+            lobbyNode.remove("hostExternalId");
+        }
+        JsonNode seatsNode = lobbyNode.get("seats");
+        if (seatsNode instanceof ArrayNode seats) {
+            for (JsonNode seatElement : seats) {
+                if (seatElement instanceof ObjectNode seatObj) {
+                    JsonNode playerNode = seatObj.get("playerExternalId");
+                    if (playerNode != null
+                            && (viewerIdStr == null || !viewerIdStr.equals(playerNode.asText()))) {
+                        seatObj.remove("playerExternalId");
+                    }
+                }
+            }
+        }
+        return lobbyNode;
+    }
+
+    private static UUID parseOptionalUuid(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(raw.trim());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static Response proxyResponse(FrontendClusterClient.ProxyHttpResponse response) {

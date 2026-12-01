@@ -487,4 +487,86 @@ class VdbDeckAndLobbyTest {
                                 .isInstanceOf(IllegalArgumentException.class)
                                 .hasMessageContaining("not allowed in this format");
         }
+
+        @Test
+        void shouldCapOpenLobbiesEvictExpiredIdleLobbiesAndGateScenarios() {
+                InMemoryGameStore store = new InMemoryGameStore();
+                StubClusterClient cluster = new StubClusterClient();
+                VdbDeckResolver resolver = new VdbDeckResolver(MAPPER, uri -> "{}", new SimpleMeterRegistry());
+                java.util.concurrent.atomic.AtomicLong nowMs = new java.util.concurrent.atomic.AtomicLong(
+                                1_700_000_000_000L);
+                Clock mutableClock = new Clock() {
+                        @Override
+                        public ZoneOffset getZone() {
+                                return ZoneOffset.UTC;
+                        }
+
+                        @Override
+                        public Clock withZone(java.time.ZoneId zone) {
+                                return this;
+                        }
+
+                        @Override
+                        public Instant instant() {
+                                return Instant.ofEpochMilli(nowMs.get());
+                        }
+                };
+                GameManager gameManager = new GameManager(
+                                store,
+                                cluster,
+                                resolver,
+                                "backend-1",
+                                "http://backend-1:8082",
+                                30_000L,
+                                mutableClock);
+                GameLobbyManager lobbyManager = new GameLobbyManager(
+                                gameManager,
+                                cluster,
+                                resolver,
+                                new PreconstructedDeckCatalog(),
+                                new SimpleMeterRegistry(),
+                                "backend-1",
+                                30_000L,
+                                2,
+                                5_000L,
+                                mutableClock);
+
+                UUID alice = UUID.randomUUID();
+                UUID bob = UUID.randomUUID();
+                GameLobby.LobbyState first = lobbyManager.createLobby(new GameLobby.CreateLobbyRequest(
+                                null, alice, "Alice", null, GameLobby.GameMode.NORMAL,
+                                GameLobby.DeckValidatorType.STANDARD));
+                GameLobby.LobbyState second = lobbyManager.createLobby(new GameLobby.CreateLobbyRequest(
+                                null, bob, "Bob", null, GameLobby.GameMode.NORMAL,
+                                GameLobby.DeckValidatorType.STANDARD));
+
+                // Cap reached -> 3rd lobby rejected
+                assertThatThrownBy(() -> lobbyManager.createLobby(new GameLobby.CreateLobbyRequest(
+                                null, alice, "Alice", null, GameLobby.GameMode.NORMAL,
+                                GameLobby.DeckValidatorType.STANDARD)))
+                                .isInstanceOf(GameLobbyManager.LobbyConflictException.class)
+                                .hasMessageContaining("Maximum number of open lobbies");
+
+                // Refresh second lobby at +3s, then advance past +5s -> first expires, second stays
+                nowMs.addAndGet(3_000L);
+                lobbyManager.joinLobby(second.gameId(), new GameLobby.JoinLobbyRequest(alice, "Alice", null));
+                nowMs.addAndGet(3_000L); // total +6s: first idle 6s (>5s), second idle 3s (<=5s)
+
+                assertThat(lobbyManager.listOpenLobbies())
+                                .extracting(GameLobby.LobbyState::gameId)
+                                .containsExactly(second.gameId());
+                assertThat(first.gameId()).isNotEqualTo(second.gameId());
+
+                // Capacity freed -> creating a 3rd lobby now succeeds
+                GameLobby.LobbyState third = lobbyManager.createLobby(new GameLobby.CreateLobbyRequest(
+                                null, alice, "Alice", null, GameLobby.GameMode.NORMAL,
+                                GameLobby.DeckValidatorType.STANDARD));
+                assertThat(lobbyManager.activeLobbyCount()).isEqualTo(2);
+                assertThat(third.gameId()).isNotNull();
+
+                // Scenarios disabled -> 403 Forbidden
+                BackendResource disabledResource = new BackendResource(gameManager, lobbyManager, false);
+                jakarta.ws.rs.core.Response scenarioResp = disabledResource.createScenario(null);
+                assertThat(scenarioResp.getStatus()).isEqualTo(403);
+        }
 }
