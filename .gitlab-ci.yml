@@ -165,7 +165,17 @@ deploy-gce:
     - mkdir -p ~/.ssh && chmod 700 ~/.ssh
     - |
       if [ -n "${GCE_SSH_KEY_B64:-}" ]; then
-        printf '%s' "${GCE_SSH_KEY_B64}" | base64 -d > ~/.ssh/id_deploy
+        if [ -f "${GCE_SSH_KEY_B64}" ]; then
+          B64_CLEAN="$(tr -d ' \t\r\n' < "${GCE_SSH_KEY_B64}")"
+        else
+          B64_CLEAN="$(printf '%s' "${GCE_SSH_KEY_B64}" | tr -d ' \t\r\n')"
+        fi
+        B64_LEN="${#B64_CLEAN}"
+        if [ $((B64_LEN % 4)) -ne 0 ]; then
+          echo "ERROR: GCE_SSH_KEY_B64 length (${B64_LEN}) is not a multiple of 4 (likely truncated or missing '=' padding when pasted)."
+          exit 1
+        fi
+        printf '%s' "${B64_CLEAN}" | base64 -d > ~/.ssh/id_deploy
       elif [ -f "${GCE_SSH_KEY:-}" ]; then
         cp "${GCE_SSH_KEY}" ~/.ssh/id_deploy
       else
