@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { translatePhase, translateRegion } from '../i18n';
@@ -12,6 +12,12 @@ import {
   attributesForScope,
   findAttributeMetadata,
 } from './scenarioAttributes';
+import {
+  type AttributeEntry,
+  type DraftPlayer,
+  parseScenarioFile,
+  serializeScenarioDraft,
+} from './scenarioSerialization';
 
 const DEFAULT_WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8080/ws';
 const KRCG_URL = import.meta.env.VITE_KRCG_DATA_URL;
@@ -29,33 +35,6 @@ const REGIONS = [
 ] as const;
 
 const CUSTOM_ATTR_KEY = '__custom__';
-
-interface AttributeEntry {
-  uid: string;
-  key: string;
-  value: string;
-  isCustom?: boolean;
-}
-
-interface DraftCard {
-  uid: string;
-  cardId: string;
-  region: string;
-  attachedToUid: string;
-  attributes: AttributeEntry[];
-}
-
-interface DraftPlayer {
-  uid: string;
-  playerExternalId: string;
-  name: string;
-  attributes: AttributeEntry[];
-  cards: DraftCard[];
-  cardSearch: string;
-  selectedCardId: string;
-  selectedRegion: string;
-  selectedAttachedToUid: string;
-}
 
 function newUid(): string {
   return globalThis.crypto.randomUUID();
@@ -221,6 +200,9 @@ export function ScenarioBuilderPanel() {
   const [gameAttributes, setGameAttributes] = useState<AttributeEntry[]>([]);
   const [showAttrGuide, setShowAttrGuide] = useState<boolean>(false);
   const [showImplementedOnly, setShowImplementedOnly] = useState<boolean>(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [players, setPlayers] = useState<DraftPlayer[]>(() => [
     createDefaultPlayer(0),
     createDefaultPlayer(1),
@@ -320,6 +302,52 @@ export function ScenarioBuilderPanel() {
     }
   };
 
+  const handleSaveScenarioFile = () => {
+    setImportError(null);
+    const payload = serializeScenarioDraft({
+      phase,
+      round,
+      activePlayerIndex,
+      gameAttributes,
+      players,
+    });
+    const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'vtes-scenario.json';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleLoadScenarioFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
+      return;
+    }
+    setImportError(null);
+    setImportNotice(null);
+    try {
+      const text = await file.text();
+      const loaded = parseScenarioFile(text);
+      setPhase(loaded.phase);
+      setRound(loaded.round);
+      setActivePlayerIndex(loaded.activePlayerIndex);
+      setGameAttributes(loaded.gameAttributes);
+      setPlayers(loaded.players);
+      setImportNotice(t('scenario.importLoaded', { players: loaded.players.length }));
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      setImportError(t('scenario.importError', { reason }));
+    }
+  };
+
   return (
     <main className="lobby-shell">
       {error && (
@@ -328,6 +356,21 @@ export function ScenarioBuilderPanel() {
           <button type="button" className="secondary-btn" onClick={() => dispatch(clearLobbyError())}>
             {t('lobby.dismiss')}
           </button>
+        </div>
+      )}
+
+      {importError && (
+        <div className="lobby-error" role="alert">
+          <span>{importError}</span>
+          <button type="button" className="secondary-btn" onClick={() => setImportError(null)}>
+            {t('lobby.dismiss')}
+          </button>
+        </div>
+      )}
+
+      {importNotice && (
+        <div className="panel-card hint">
+          <span>{importNotice}</span>
         </div>
       )}
 
@@ -375,6 +418,23 @@ export function ScenarioBuilderPanel() {
             <button type="button" className="secondary-btn" onClick={addPlayer}>
               {t('scenario.addPlayer')}
             </button>
+            <button type="button" className="secondary-btn" onClick={handleSaveScenarioFile}>
+              {t('scenario.saveScenario')}
+            </button>
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {t('scenario.loadScenario')}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              style={{ display: 'none' }}
+              onChange={(e) => void handleLoadScenarioFile(e)}
+            />
             <button type="button" disabled={busy || players.length < 2} onClick={() => void handleStartScenario()}>
               {busy ? t('scenario.starting') : t('scenario.startScenario')}
             </button>
