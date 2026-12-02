@@ -272,6 +272,7 @@ public final class CardCostCalculator {
         PlayerView payingPlayer = targetActionView.controller() instanceof PlayerView pv ? pv : null;
         String effectLevel = targetActionView.optionalString(Attributes.EFFECT_LEVEL).orElse(null);
 
+        boolean fromInPlayPermanent = sourceCardView != null && isInPlayRegion(sourceCardView);
         CostContext context = new CostContext(
                 game,
                 card,
@@ -280,8 +281,8 @@ public final class CardCostCalculator {
                 payingMinion,
                 payingPlayer,
                 effectLevel,
-                parsePrintedCost(card, Card.BLOOD_COST),
-                parsePrintedCost(card, Card.POOL_COST),
+                fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.BLOOD_COST),
+                fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.POOL_COST),
                 targetActionView.definition().variableBloodCost(game, targetActionView),
                 targetActionView.definition().variablePoolCost(game, targetActionView));
 
@@ -305,6 +306,7 @@ public final class CardCostCalculator {
         PlayerView payingPlayer = targetAction.actingPlayer().orElse(null);
         String effectLevel = targetAction.optionalString(Attributes.EFFECT_LEVEL).orElse(null);
 
+        boolean fromInPlayPermanent = sourceCardView != null && isInPlayRegion(sourceCardView);
         CostContext context = new CostContext(
                 game,
                 card,
@@ -313,8 +315,8 @@ public final class CardCostCalculator {
                 payingMinion,
                 payingPlayer,
                 effectLevel,
-                parsePrintedCost(card, Card.BLOOD_COST),
-                parsePrintedCost(card, Card.POOL_COST),
+                fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.BLOOD_COST),
+                fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.POOL_COST),
                 targetAction.definition().variableBloodCost(game, targetAction),
                 targetAction.definition().variablePoolCost(game, targetAction));
 
@@ -572,6 +574,9 @@ public final class CardCostCalculator {
     }
 
     private static boolean isInPlayRegion(View view) {
+        if (view.isContested()) {
+            return false;
+        }
         Region region = view.optionalEnum(Attributes.REGION, Region.class, null);
         return region == Region.IN_PLAY || region == Region.READY || region == Region.TORPOR;
     }

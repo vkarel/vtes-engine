@@ -763,6 +763,41 @@ public final class CardRequirements {
     }
 
     /**
+     * Requires the player (or controlling Methuselah of the subject) to have at least
+     * {@code cost} pool counters when playing {@code provider} card, accounting for
+     * card-specific cost modifiers (such as {@code Therbold Realty}) and alternate cost sources.
+     *
+     * @param cost printed pool cost of the provider card
+     * @return card-aware pool cost requirement predicate
+     */
+    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate canPayCardPool(int cost) {
+        return (game, provider, subject) -> {
+            if (subject == null) {
+                return false;
+            }
+            PlayerView payingPlayer;
+            if (subject.type() == EntityType.PLAYER) {
+                payingPlayer = subject.as(PlayerView.class);
+            } else if (subject.optionalId(Attributes.CONTROLLER).isEmpty()) {
+                return false;
+            } else {
+                payingPlayer = subject.controller().as(PlayerView.class);
+            }
+            if (game == null) {
+                return payingPlayer.pool() >= cost;
+            }
+            Card card = provider != null
+                    ? provider.optionalCard().orElse(null)
+                    : subject.optionalCard().orElse(null);
+            View sourceView = provider != null ? provider : subject;
+            CostContext ctx = new CostContext(
+                    game, card, sourceView, null, null, payingPlayer, null,
+                    0, cost, 0, 0);
+            return CardCostCalculator.canPayEffectiveCost(ctx);
+        };
+    }
+
+    /**
      * Requires the subject Imbued minion to have at least {@code cost} conviction counters.
      *
      * @param cost required conviction cost

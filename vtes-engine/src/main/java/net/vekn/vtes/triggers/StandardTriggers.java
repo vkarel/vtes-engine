@@ -50,6 +50,18 @@ public final class StandardTriggers {
                 .effect((game, trigger, context) -> trigger.subject(game)
                         .map(v -> v.as(PlayerView.class))
                         .ifPresent(player -> {
+                            game.view().set(Attributes.ACTIONS_THIS_MINION_PHASE, (String) null);
+                            player.controlledPermanents().stream()
+                                    .filter(v -> v.isInPlay()
+                                            && net.vekn.vtes.effects.StandardGameActions.CARD_CLUB_ZOMBIE
+                                                    .equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                    .forEach(v -> {
+                                        if (!v.isContested() && !v.optionalBoolean(Attributes.LOCKED, false)) {
+                                            v.set(Attributes.CLUB_ZOMBIE_ELIGIBLE_THIS_TURN, true);
+                                        } else {
+                                            v.set(Attributes.CLUB_ZOMBIE_ELIGIBLE_THIS_TURN, (String) null);
+                                        }
+                                    });
                             player.controlledPermanents().stream()
                                     .filter(v -> v.isInPlay() && v.optionalBoolean(Attributes.LOCKED, false))
                                     .forEach(v -> {
@@ -93,6 +105,18 @@ public final class StandardTriggers {
                                     .filter(v -> v.optionalString(Attributes.VESSEL_USED_THIS_TURN).isPresent())
                                     .toList()
                                     .forEach(v -> v.set(Attributes.VESSEL_USED_THIS_TURN, (String) null));
+                            game.views()
+                                    .filter(v -> v.optionalString(Attributes.RACK_USED_THIS_TURN).isPresent())
+                                    .toList()
+                                    .forEach(v -> v.set(Attributes.RACK_USED_THIS_TURN, (String) null));
+                            game.views()
+                                    .filter(v -> v.optionalString(Attributes.WEEPING_STONE_USED_THIS_TURN).isPresent())
+                                    .toList()
+                                    .forEach(v -> v.set(Attributes.WEEPING_STONE_USED_THIS_TURN, (String) null));
+                            game.views()
+                                    .filter(v -> v.optionalString(Attributes.STORAGE_ANNEX_USED_THIS_TURN).isPresent())
+                                    .toList()
+                                    .forEach(v -> v.set(Attributes.STORAGE_ANNEX_USED_THIS_TURN, (String) null));
                             int bonusMasters = player.optionalInteger(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, 0);
                             if (bonusMasters > 0) {
                                 player.set(Attributes.MASTER_ACTIONS, player.masterActions() + bonusMasters);

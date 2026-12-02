@@ -443,6 +443,16 @@ public interface Attributes {
     String TRIFLE_USED_THIS_TURN = "trifleUsedThisTurn";
     /** Attribute key on {@code Vessel} marking that its once-per-unlock-phase blood/pool transfer was used this turn. */
     String VESSEL_USED_THIS_TURN = "vesselUsedThisTurn";
+    /** Attribute key on {@code The Rack} tracking whether its unlock-phase blood gain was already used this turn. */
+    String RACK_USED_THIS_TURN = "rackUsedThisTurn";
+    /** Attribute key on {@code GameView} counting minion actions declared in the current minion phase (e.g. {@code Channel 10}). */
+    String ACTIONS_THIS_MINION_PHASE = "actionsThisMinionPhase";
+    /** Attribute key on {@code Club Zombie} marking that it was unlocked at the start of its controller's turn and may grant +1 blood in unlock phase. */
+    String CLUB_ZOMBIE_ELIGIBLE_THIS_TURN = "clubZombieEligibleThisTurn";
+    /** Attribute key on {@code Weeping Stone} tracking whether its unlock-phase blood gain was already used this turn. */
+    String WEEPING_STONE_USED_THIS_TURN = "weepingStoneUsedThisTurn";
+    /** Attribute key on {@code Storage Annex} tracking whether its master-phase exchange was already used this turn. */
+    String STORAGE_ANNEX_USED_THIS_TURN = "storageAnnexUsedThisTurn";
     /** Attribute key on a {@code PlayerView} storing bonus master phase actions granted for the next turn (e.g. {@code Wash}). */
     String BONUS_MASTER_ACTIONS_NEXT_TURN = "bonusMasterActionsNextTurn";
 }

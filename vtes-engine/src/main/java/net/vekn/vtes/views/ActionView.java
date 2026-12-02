@@ -213,6 +213,10 @@ public class ActionView extends View {
         List<UUID> order = computeBlockingOrder(game, actingPlayerId, directed, targetPlayerId);
         actionView.setUuidCsv(Attributes.BLOCKING_ORDER, order);
         game.view().set(Attributes.CURRENT_ACTION, actionView.id());
+        if (game.view().phase() == net.vekn.vtes.enums.Phase.MINION) {
+            int count = game.view().optionalInteger(Attributes.ACTIONS_THIS_MINION_PHASE, 0) + 1;
+            game.view().set(Attributes.ACTIONS_THIS_MINION_PHASE, count);
+        }
 
         if (!order.isEmpty()) {
             actionView.set(Attributes.CURRENT_BLOCKING_PLAYER, order.getFirst());
@@ -885,7 +889,25 @@ public class ActionView extends View {
                 .filter(ignored -> "Tzimisce".equals(blocker.get().get(Card.CLAN)))
                 .map(ignored -> -1)
                 .orElse(0);
-        return Math.max(0, blockerIntercept + actionIntercept + rutorPenalty);
+        int templeBonus = 0;
+        View blockerView = blocker.get();
+        if (CardRequirements.isVampire().test(game(), blockerView)
+                && CardRequirements.hasSect(net.vekn.vtes.enums.Sect.SABBAT).test(game(), blockerView)) {
+            UUID blockerControllerId = blockerView.controllerId();
+            boolean directedAtOwnSabbatVampire = targetMinion()
+                    .filter(t -> blockerControllerId.equals(t.controllerId()))
+                    .filter(t -> CardRequirements.isVampire().test(game(), t))
+                    .filter(t -> CardRequirements.hasSect(net.vekn.vtes.enums.Sect.SABBAT).test(game(), t))
+                    .isPresent();
+            if (directedAtOwnSabbatVampire && game().views().anyMatch(v -> v.isInPlay()
+                    && !v.isContested()
+                    && blockerControllerId.equals(v.controllerId())
+                    && StandardGameActions.CARD_COMMUNAL_HAVEN_TEMPLE
+                            .equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                templeBonus = 1;
+            }
+        }
+        return Math.max(0, blockerIntercept + actionIntercept + rutorPenalty + templeBonus);
     }
 
     /**
@@ -916,8 +938,20 @@ public class ActionView extends View {
         int baseHunt = actingMinion()
                 .map(minion -> minion.integerValue(Attributes.HUNT_AMOUNT, 1).value())
                 .orElse(1);
+        int coyoteBonus = actingMinion()
+                .filter(minion -> CardRequirements.hasSect(net.vekn.vtes.enums.Sect.SABBAT).test(game(), minion))
+                .map(minion -> {
+                    UUID controllerId = minion.controllerId();
+                    boolean hasCoyote = game().views().anyMatch(v -> v.isInPlay()
+                            && !v.isContested()
+                            && controllerId.equals(v.controllerId())
+                            && StandardGameActions.CARD_THE_HUNGRY_COYOTE
+                                    .equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                    return hasCoyote ? 1 : 0;
+                })
+                .orElse(0);
         int deltaHunt = integerValue(Attributes.HUNT_AMOUNT, 0).value();
-        return Math.max(0, baseHunt + deltaHunt);
+        return Math.max(0, baseHunt + coyoteBonus + deltaHunt);
     }
 
     /**

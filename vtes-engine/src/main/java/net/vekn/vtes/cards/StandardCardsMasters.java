@@ -155,6 +155,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100035")
                 .name("Al's Army Apparatus")
                 .type("Master")
+                .location()
                 .clan("Brujah")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -166,6 +167,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100037")
                 .name("Alamut")
                 .type("Master")
+                .location()
                 .clan("Banu Haqim")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -210,11 +212,15 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100054")
                 .name("Anarch Railroad")
                 .type("Master")
+                .unique()
+                .location()
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                .gameAction(StandardGameActions.locationPlay(2, null))
+                .providedGameAction(StandardGameActions.locationStealthUse(
+                        StandardGameActions.ANARCH_RAILROAD_STEALTH,
+                        "Anarch Railroad",
+                        hasSect(Sect.ANARCH),
+                        false)));
 
         add(cards, CardBuilder.create("100055")
                 .name("Anarch Revolt")
@@ -310,6 +316,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100082")
                 .name("Arcanum Chapterhouse, Alexandria")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -432,15 +439,17 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100126")
                 .name("Backways")
                 .type("Master")
+                .unique()
+                .location()
                 .clan("Gangrel")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Gangrel")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        2, controlsMinionMatching(allOf(isReady(), hasClan("Gangrel")))))
+                .providedGameAction(StandardGameActions.locationStealthUse(
+                        StandardGameActions.BACKWAYS_STEALTH,
+                        "Backways",
+                        hasClan("Gangrel"),
+                        true)));
 
         add(cards, CardBuilder.create("100136")
                 .name("Base Hunting Ground")
@@ -456,6 +465,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100140")
                 .name("Bastille Opera House")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -524,6 +534,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100165")
                 .name("Black Forest Base")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -535,6 +546,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102351")
                 .name("Black Market Cache")
                 .type("Master")
+                .location()
                 .clan("Ravnos")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -793,6 +805,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100277")
                 .name("Cairo Int'l Airport")
                 .type("Master")
+                .location()
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -833,6 +846,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102298")
                 .name("Cappadocian Crypt")
                 .type("Master")
+                .location()
                 .clan("Hecata")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -878,6 +892,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100303")
                 .name("Carver's Meat Packing and Storage")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -893,6 +908,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100311")
                 .name("Cave of Apples")
                 .type("Master")
+                .location()
                 .clan("Ministry")
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -921,10 +937,10 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100315")
                 .name("Centralized Background Check")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .unique()
+                .location()
+                .costModifier(StandardGameActions.centralizedBackgroundCheckCostModifier())
+                .gameAction(StandardGameActions.locationPlay(0, null)));
 
         add(cards, CardBuilder.create("100326")
                 .name("Chanjelin Ward")
@@ -941,11 +957,11 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100327")
                 .name("Channel 10")
                 .type("Master")
+                .unique()
+                .location()
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                .gameAction(StandardGameActions.locationPlay(2, null))
+                .providedGameAction(StandardGameActions.channel10Intercept()));
 
         add(cards, CardBuilder.create("100329")
                 .name("Chantry")
@@ -1039,6 +1055,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100347")
                 .name("Church of the Order of St. Blaise")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1050,18 +1067,17 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100351")
                 .name("City Gangrel Connections")
                 .type("Master")
+                .unique()
+                .location()
                 .clan("Gangrel antitribu")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                controlsMinionMatching(
-                                        allOf(isReady(), hasClan("Gangrel antitribu")))))));
+                .attributeEffect(Attributes.VOTES, 1)
+                .gameAction(StandardGameActions.locationPlay(
+                        0, controlsMinionMatching(allOf(isReady(), hasClan("Gangrel antitribu"))))));
 
         add(cards, CardBuilder.create("100366")
                 .name("Club Illusion")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1071,11 +1087,12 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100367")
                 .name("Club Zombie")
                 .type("Master")
+                .unique()
+                .location()
                 .poolCost(4)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(4)))));
+                .gameAction(StandardGameActions.locationPlay(4, null))
+                .providedGameAction(StandardGameActions.clubZombieIntercept())
+                .providedGameAction(StandardGameActions.clubZombieGainBlood()));
 
         add(cards, CardBuilder.create("100372")
                 .name("Code of Samiel")
@@ -1110,6 +1127,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100385")
                 .name("Communal Haven: Cathedral")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1119,11 +1137,13 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100386")
                 .name("Communal Haven: Temple")
                 .type("Master")
+                .location()
                 .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                .gameAction(StandardGameActions.locationPlay(
+                        1,
+                        (g, s) -> s instanceof PlayerView p
+                                && StandardGameActions.countControlledCardsInPlay(
+                                        g, p.id(), StandardGameActions.CARD_COMMUNAL_HAVEN_TEMPLE) == 0)));
 
         add(cards, CardBuilder.create("100402")
                 .name("Conductor")
@@ -1226,25 +1246,22 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100444")
                 .name("Creepshow Casino")
                 .type("Master")
+                .unique()
+                .location()
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                .gameAction(StandardGameActions.locationPlay(2, null))
+                .providedGameAction(StandardGameActions.creepshowCasinoStealth()));
 
         add(cards, CardBuilder.create("100445")
                 .name("Crematorium")
                 .type("Master")
+                .unique()
+                .location()
                 .clan("Harbinger of Skulls")
                 .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(1),
-                                controlsMinionMatching(
-                                        allOf(isReady(), hasClan("Harbinger of Skulls")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        1, controlsMinionMatching(allOf(isReady(), hasClan("Harbinger of Skulls")))))
+                .providedGameAction(StandardGameActions.crematoriumBurnVampire()));
 
         add(cards, CardBuilder.create("100480")
                 .name("Cultivated Blood Shortage")
@@ -1273,6 +1290,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102313")
                 .name("Cursed Abattoir")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1449,10 +1467,10 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100594")
                 .name("Dummy Corporation")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .unique()
+                .location()
+                .gameAction(StandardGameActions.locationPlay(0, null))
+                .providedGameAction(StandardGameActions.dummyCorporationReduceBleed()));
 
         add(cards, CardBuilder.create("100541")
                 .name("D\u00eda de los Muertos")
@@ -1475,15 +1493,13 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100609")
                 .name("Ecoterrorists")
                 .type("Master")
+                .unique()
+                .location()
                 .clan("Gangrel")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Gangrel")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        2, controlsMinionMatching(allOf(isReady(), hasClan("Gangrel")))))
+                .providedGameAction(StandardGameActions.ecoterroristsAddBlood()));
 
         add(cards, CardBuilder.create("100616")
                 .name("Effective Management")
@@ -1500,6 +1516,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100620")
                 .name("Elder Library")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .unique()
                 .attributeEffect(Attributes.HAND_SIZE, 1)
@@ -1515,19 +1532,22 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100629")
                 .name("Elysian Fields")
                 .type("Master")
+                .unique()
+                .location()
                 .clan("Lasombra")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Lasombra")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        2, controlsMinionMatching(allOf(isReady(), hasClan("Lasombra")))))
+                .providedGameAction(StandardGameActions.locationStealthUse(
+                        StandardGameActions.ELYSIAN_FIELDS_STEALTH,
+                        "Elysian Fields",
+                        hasClan("Lasombra"),
+                        true)));
 
         add(cards, CardBuilder.create("100630")
                 .name("Elysium: Sforzesco Castle")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1537,6 +1557,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100631")
                 .name("Elysium: The Arboretum")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1545,6 +1566,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100632")
                 .name("Elysium: The Palace of Versailles")
                 .type("Master")
+                .location()
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1561,6 +1583,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100646")
                 .name("Ennoia's Theater")
                 .type("Master")
+                .location()
                 .clan("Gangrel / Gangrel antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1726,6 +1749,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100728")
                 .name("Filchware's Pawn Shop")
                 .type("Master")
+                .location()
                 .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1746,6 +1770,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102354")
                 .name("Fleshforge Chamber")
                 .type("Master")
+                .location()
                 .clan("Tzimisce")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1757,6 +1782,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100766")
                 .name("Forest of Shadows")
                 .type("Master")
+                .location()
                 .clan("Malkavian")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1784,6 +1810,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100777")
                 .name("Fortune Teller Shop")
                 .type("Master")
+                .location()
                 .clan("Ravnos")
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1808,6 +1835,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100779")
                 .name("Foundation Exhibit")
                 .type("Master")
+                .location()
                 .clan("Toreador antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1893,6 +1921,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100803")
                 .name("Gang Territory")
                 .type("Master")
+                .location()
                 .clan("Brujah antitribu")
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1950,6 +1979,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100809")
                 .name("Garibaldi-Meucci Museum")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -2037,6 +2067,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100848")
                 .name("Grand Temple of Set")
                 .type("Master")
+                .location()
                 .clan("Ministry")
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2094,6 +2125,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100871")
                 .name("Gurchon Hall")
                 .type("Master")
+                .location()
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -2116,6 +2148,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100876")
                 .name("Hackerspace")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -2187,6 +2220,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100906")
                 .name("Heartblood of the Clan")
                 .type("Master")
+                .location()
                 .clan("Banu Haqim")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2200,6 +2234,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100908")
                 .name("Heidelberg Castle, Germany")
                 .type("Master")
+                .location()
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -2209,6 +2244,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100926")
                 .name("High Museum of Art, Atlanta")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -2217,6 +2253,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100938")
                 .name("Hospital Food")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -2254,6 +2291,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100942")
                 .name("House of Sorrow")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -2287,6 +2325,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100968")
                 .name("Inbase Discotek, Frankfurt")
                 .type("Master")
+                .location()
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -2336,6 +2375,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100984")
                 .name("Information Highway")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -2407,6 +2447,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101013")
                 .name("Island of Yiaros")
                 .type("Master")
+                .location()
                 .clan("Ventrue")
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2451,11 +2492,12 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101067")
                 .name("KRCG News Radio")
                 .type("Master")
+                .unique()
+                .location()
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                .gameAction(StandardGameActions.locationPlay(2, null))
+                .providedGameAction(StandardGameActions.krcgIntercept())
+                .providedGameAction(StandardGameActions.krcgInterceptOther()));
 
         add(cards, CardBuilder.create("101036")
                 .name("Kaymakli Nightmares")
@@ -2468,6 +2510,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101048")
                 .name("Khobar Towers, Al-Khubar")
                 .type("Master")
+                .location()
                 .clan("Ministry")
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2500,6 +2543,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101060")
                 .name("Kingston Penitentiary, Ontario")
                 .type("Master")
+                .location()
+                .huntingGround()
                 .poolCost(4)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -2645,6 +2690,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101120")
                 .name("London Evening Star, Tabloid Newspaper")
                 .type("Master")
+                .location()
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -2669,6 +2715,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101136")
                 .name("Maabara")
                 .type("Master")
+                .location()
                 .clan("Harbinger of Skulls")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -2792,6 +2839,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101171")
                 .name("Market Square")
                 .type("Master")
+                .location()
                 .clan("Banu Haqim")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2812,6 +2860,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101189")
                 .name("Mbare Market, Harare")
                 .type("Master")
+                .location()
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -2821,6 +2870,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102252")
                 .name("Meditative Grove")
                 .type("Master")
+                .location()
+                .huntingGround()
                 .clan("Salubri")
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2844,6 +2895,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101207")
                 .name("Metro Underground")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -2946,6 +2998,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102242")
                 .name("Mobile HQ, Operation Antigen")
                 .type("Master")
+                .location()
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -2963,6 +3016,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101238")
                 .name("Monastery of Shadows")
                 .type("Master")
+                .location()
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3002,6 +3056,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101277")
                 .name("New Carthage")
                 .type("Master")
+                .location()
                 .clan("Brujah")
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -3023,6 +3078,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101294")
                 .name("Nocturn Theater")
                 .type("Master")
+                .location()
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3054,6 +3110,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101300")
                 .name("Nosferatu Kingdom")
                 .type("Master")
+                .location()
                 .clan("Nosferatu antitribu")
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -3114,6 +3171,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101326")
                 .name("Opium Den")
                 .type("Master")
+                .location()
                 .clan("Ministry")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -3154,6 +3212,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101341")
                 .name("Oxford University, England")
                 .type("Master")
+                .location()
                 .clan("Brujah")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3196,6 +3255,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101350")
                 .name("Papillon")
                 .type("Master")
+                .location()
+                .huntingGround()
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3223,6 +3284,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101352")
                 .name("Paris Opera House")
                 .type("Master")
+                .location()
                 .clan("Daughter of Cacophony")
                 .poolCost(2)
                 .burnOption()
@@ -3274,6 +3336,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101383")
                 .name("Pentex\u2122 Loves You!")
                 .type("Master")
+                .location()
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3337,6 +3400,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101410")
                 .name("Police Department")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -3356,6 +3420,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101416")
                 .name("Political Seizure")
                 .type("Master")
+                .location()
                 .clan("Lasombra")
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -3397,6 +3462,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101431")
                 .name("Powerbase: Barranquilla")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3406,6 +3472,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101432")
                 .name("Powerbase: Berlin")
                 .type("Master")
+                .location()
                 .clan("Ventrue")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3417,6 +3484,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101433")
                 .name("Powerbase: Cape Verde")
                 .type("Master")
+                .location()
                 .clan("Giovanni")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3428,6 +3496,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101434")
                 .name("Powerbase: Chicago")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3437,6 +3506,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101435")
                 .name("Powerbase: Los Angeles")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -3445,6 +3515,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101436")
                 .name("Powerbase: Luanda")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -3456,6 +3527,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101437")
                 .name("Powerbase: Madrid")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3465,6 +3537,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101438")
                 .name("Powerbase: Mexico City")
                 .type("Master")
+                .location()
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3530,6 +3603,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102301")
                 .name("Powerbase: Munich")
                 .type("Master")
+                .location()
                 .clan("Hecata")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3541,6 +3615,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101440")
                 .name("Powerbase: New York")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3550,6 +3625,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101441")
                 .name("Powerbase: Rome")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -3558,6 +3634,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101442")
                 .name("Powerbase: Savannah")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -3566,6 +3643,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101443")
                 .name("Powerbase: Tshwane")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -3577,6 +3655,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101444")
                 .name("Powerbase: Washington, D.C.")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3586,6 +3665,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101445")
                 .name("Powerbase: Z\u00fcrich")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -3681,6 +3761,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101385")
                 .name("P\u00e8re Lachaise, France")
                 .type("Master")
+                .location()
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3707,6 +3788,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101552")
                 .name("Ravnos Cache")
                 .type("Master")
+                .location()
                 .clan("Ravnos")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3718,6 +3800,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101553")
                 .name("Ravnos Carnival")
                 .type("Master")
+                .location()
                 .clan("Ravnos")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -3827,6 +3910,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101659")
                 .name("Ruins of Charizel")
                 .type("Master")
+                .location()
                 .clan("Baali")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3904,6 +3988,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101711")
                 .name("Secure Haven")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -4108,6 +4193,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101849")
                 .name("Spirit Summoning Chamber")
                 .type("Master")
+                .location()
                 .clan("Tremere antitribu")
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -4142,6 +4228,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101868")
                 .name("Steam Tunnels")
                 .type("Master")
+                .location()
                 .clan("Nosferatu antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -4154,14 +4241,14 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101877")
                 .name("Storage Annex")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .location()
+                .gameAction(StandardGameActions.storageAnnexPlay())
+                .providedGameAction(StandardGameActions.storageAnnexExchange()));
 
         add(cards, CardBuilder.create("101878")
                 .name("Storm Sewers")
                 .type("Master")
+                .location()
                 .clan("Nosferatu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -4196,6 +4283,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101893")
                 .name("Succubus Club")
                 .type("Master")
+                .location()
                 .banned()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -4210,6 +4298,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101904")
                 .name("Sunset Strip, Hollywood")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -4426,6 +4515,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100172")
                 .name("The Black Throne")
                 .type("Master")
+                .location()
                 .clan("Banu Haqim")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -4439,6 +4529,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102236")
                 .name("The British Museum, London")
                 .type("Master")
+                .location()
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -4448,6 +4539,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100348")
                 .name("The Church of Vindicated Faith")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -4502,6 +4594,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100449")
                 .name("The Crocodile Temple")
                 .type("Master")
+                .location()
                 .clan("Ministry")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -4546,11 +4639,10 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100945")
                 .name("The Hungry Coyote")
                 .type("Master")
+                .unique()
+                .location()
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                .gameAction(StandardGameActions.locationPlay(2, null)));
 
         add(cards, CardBuilder.create("100946")
                 .name("The Hunt Club")
@@ -4607,14 +4699,21 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101110")
                 .name("The Line")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .unique()
+                .location()
+                .alternateCostSource(StandardGameActions.theLineAlternateCostSource())
+                .gameAction(StandardGameActions.locationPlay(0, null))
+                .providedGameAction(StandardGameActions.theLinePayBlood())
+                .providedGameAction(StandardGameActions.stealLocationAction(
+                        StandardGameActions.THE_LINE_STEAL,
+                        "Steal The Line",
+                        isVampire(),
+                        null)));
 
         add(cards, CardBuilder.create("101127")
                 .name("The Louvre, Paris")
                 .type("Master")
+                .location()
                 .clan("Toreador")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -4647,19 +4746,18 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101187")
                 .name("The Mausoleum, Venice")
                 .type("Master")
+                .unique()
+                .location()
                 .clan("Giovanni")
                 .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(1),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Giovanni")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        1, controlsMinionMatching(allOf(isReady(), hasClan("Giovanni")))))
+                .providedGameAction(StandardGameActions.mausoleumVeniceVotes()));
 
         add(cards, CardBuilder.create("102240")
                 .name("The Mithraeum, London")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -4669,11 +4767,11 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101355")
                 .name("The Parthenon")
                 .type("Master")
+                .unique()
+                .location()
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                .gameAction(StandardGameActions.locationPlay(2, null))
+                .providedGameAction(StandardGameActions.parthenonExtraMaster()));
 
         add(cards, CardBuilder.create("101358")
                 .name("The Path of Blood")
@@ -4832,10 +4930,11 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101536")
                 .name("The Rack")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .unique()
+                .location()
+                .gameAction(StandardGameActions.rackPlay())
+                .providedGameAction(StandardGameActions.rackGainBlood())
+                .providedGameAction(StandardGameActions.rackSteal()));
 
         add(cards, CardBuilder.create("101562")
                 .name("The Realm of the Black Sun")
@@ -4851,6 +4950,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101653")
                 .name("The Rose Foundation")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -4860,6 +4960,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101662")
                 .name("The Rumor Mill, Tabloid Newspaper")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -4869,6 +4970,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101708")
                 .name("The Secret Library of Alexandria")
                 .type("Master")
+                .location()
                 .clan("Nosferatu")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -4882,30 +4984,36 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102244")
                 .name("The Shard, London")
                 .type("Master")
+                .unique()
+                .location()
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                .alternateCostSource(StandardGameActions.theShardAlternateCostSource())
+                .gameAction(StandardGameActions.locationPlay(2, null))
+                .providedGameAction(StandardGameActions.theShardPayPool())
+                .providedGameAction(StandardGameActions.theShardPayBlood())
+                .providedGameAction(StandardGameActions.stealLocationAction(
+                        StandardGameActions.THE_SHARD_STEAL,
+                        "Steal The Shard, London",
+                        isVampire(),
+                        (g, a) -> a.actingMinion()
+                                .filter(m -> hasClan("Ventrue").test(g, m))
+                                .isPresent() ? 1 : 0)));
 
         add(cards, CardBuilder.create("101800")
                 .name("The Slaughterhouse")
                 .type("Master")
+                .location()
                 .clan("Harbinger of Skulls")
                 .poolCost(1)
                 .burnOption()
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(1),
-                                controlsMinionMatching(
-                                        allOf(isReady(), hasClan("Harbinger of Skulls")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        1, controlsMinionMatching(allOf(isReady(), hasClan("Harbinger of Skulls")))))
+                .providedGameAction(StandardGameActions.slaughterhouseBurnLibrary()));
 
         add(cards, CardBuilder.create("101839")
                 .name("The Spawning Pool")
                 .type("Master")
+                .location()
                 .clan("Nosferatu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -4939,10 +5047,10 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101968")
                 .name("Therbold Realty")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .unique()
+                .location()
+                .costModifier(StandardGameActions.therboldRealtyCostModifier())
+                .gameAction(StandardGameActions.locationPlay(0, null)));
 
         add(cards, CardBuilder.create("101969")
                 .name("Thicker than Blood")
@@ -4960,15 +5068,19 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101980")
                 .name("Threestar Cab Company")
                 .type("Master")
+                .unique()
+                .location()
+                .huntingGround()
                 .poolCost(3)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(3)))));
+                .gameAction(StandardGameActions.locationPlay(3, null))
+                .providedGameAction(StandardGameActions.threestarAddBlood())
+                .providedGameAction(StandardGameActions.threestarToPool())
+                .providedGameAction(StandardGameActions.threestarToVampire()));
 
         add(cards, CardBuilder.create("101987")
                 .name("Tomb of Rameses III")
                 .type("Master")
+                .location()
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -4991,6 +5103,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102001")
                 .name("Tower of London")
                 .type("Master")
+                .location()
                 .clan("Giovanni")
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -5217,16 +5330,17 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102050")
                 .name("Twisted Forest")
                 .type("Master")
+                .unique()
+                .location()
                 .clan("Gangrel antitribu")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(
-                                        allOf(isReady(), hasClan("Gangrel antitribu")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        2, controlsMinionMatching(allOf(isReady(), hasClan("Gangrel antitribu")))))
+                .providedGameAction(StandardGameActions.locationStealthUse(
+                        StandardGameActions.TWISTED_FOREST_STEALTH,
+                        "Twisted Forest",
+                        hasClan("Gangrel antitribu"),
+                        true)));
     }
 
     private static void registerPart13(Map<String, Card> cards) {
@@ -5470,6 +5584,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102123")
                 .name("Virolax Facility")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -5511,15 +5626,16 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102189")
                 .name("WMRH Talk Radio")
                 .type("Master")
+                .unique()
+                .location()
                 .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                .gameAction(StandardGameActions.locationPlay(1, null))
+                .providedGameAction(StandardGameActions.wmrhIntercept()));
 
         add(cards, CardBuilder.create("102142")
                 .name("Wall Street Night, Financial Newspaper")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -5536,6 +5652,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102149")
                 .name("Warsaw Station")
                 .type("Master")
+                .location()
                 .clan("Nosferatu")
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -5566,6 +5683,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102152")
                 .name("Wasserschloss Anif, Austria")
                 .type("Master")
+                .location()
                 .clan("Tremere")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -5577,16 +5695,13 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102153")
                 .name("Waste Management Operation")
                 .type("Master")
+                .unique()
+                .location()
                 .clan("Brujah antitribu")
                 .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(1),
-                                controlsMinionMatching(
-                                        allOf(isReady(), hasClan("Brujah antitribu")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        1, controlsMinionMatching(allOf(isReady(), hasClan("Brujah antitribu")))))
+                .providedGameAction(StandardGameActions.wasteManagementReturn()));
 
         add(cards, CardBuilder.create("102155")
                 .name("Watchtower: Chosen are Called")
@@ -5641,11 +5756,13 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102167")
                 .name("Weeping Stone")
                 .type("Master")
+                .unique()
+                .location()
                 .poolCost(3)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(3)))));
+                .attributeEffect(Attributes.HAND_SIZE, 1)
+                .gameAction(StandardGameActions.locationPlay(3, null))
+                .providedGameAction(StandardGameActions.weepingStoneGainBlood())
+                .providedGameAction(StandardGameActions.weepingStoneBurn()));
 
         add(cards, CardBuilder.create("102176")
                 .name("Whispers of the Nictuku")
@@ -5684,6 +5801,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102199")
                 .name("Yawp Court")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -5695,6 +5813,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102201")
                 .name("Yoruba Shrine")
                 .type("Master")
+                .location()
                 .clan("Banu Haqim")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -5760,6 +5879,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102368")
                 .name("Academia de Campe\u00f5es, S\u00e3o Paulo")
                 .type("Master")
+                .location()
                 .clan("Brujah")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -5771,6 +5891,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102371")
                 .name("Bar \u00daltimo Trago, Campina Grande")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -5779,14 +5900,22 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102374")
                 .name("Circulatory System Outlet")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .unique()
+                .location()
+                .huntingGround()
+                .gameAction(StandardGameActions.locationPlay(0, null))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood(
+                        (g, v) -> v.optionalInteger(Attributes.BLOOD, 0) == 0))
+                .providedGameAction(StandardGameActions.stealLocationAction(
+                        StandardGameActions.CIRCULATORY_SYSTEM_STEAL,
+                        "Steal Circulatory System Outlet",
+                        isVampire(),
+                        null)));
 
         add(cards, CardBuilder.create("102375")
                 .name("Convento da Penha, Vila Velha")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -5796,6 +5925,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102377")
                 .name("Destilaria Estrela da Para\u00edba")
                 .type("Master")
+                .location()
                 .clan("Nosferatu")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -5809,6 +5939,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102378")
                 .name("Double Spiral Corporation")
                 .type("Master")
+                .location()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -5817,6 +5948,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102387")
                 .name("Palavra Sagrada, Rio de Janeiro")
                 .type("Master")
+                .location()
                 .clan("Caitiff")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -5846,6 +5978,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102390")
                 .name("St. Patrick's Cathedral, New York")
                 .type("Master")
+                .location()
                 .clan("Lasombra")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -5859,6 +5992,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102369")
                 .name("The Art Hole, New York")
                 .type("Master")
+                .location()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()

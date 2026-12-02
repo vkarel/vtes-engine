@@ -1004,7 +1004,13 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             return;
         }
         Optional<UUID> hostId = attachedToId();
-        if (hostId.isPresent()) {
+        boolean attachedToNonPlayer = hostId.isPresent()
+                && game.views()
+                        .filter(target -> target.id().equals(hostId.get()))
+                        .findFirst()
+                        .map(target -> target.type() != EntityType.PLAYER)
+                        .orElse(true);
+        if (attachedToNonPlayer) {
             game.views()
                     .filter(target -> target.id().equals(hostId.get()))
                     .filter(View::canReceiveProvidedGameActions)
@@ -1036,7 +1042,13 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 continue;
             }
             Optional<UUID> attachedTarget = provider.attachedToId();
-            boolean applies = attachedTarget.isPresent()
+            boolean attachedToNonPlayer = attachedTarget.isPresent()
+                    && game.views()
+                            .filter(target -> target.id().equals(attachedTarget.get()))
+                            .findFirst()
+                            .map(target -> target.type() != EntityType.PLAYER)
+                            .orElse(true);
+            boolean applies = attachedToNonPlayer
                     ? entityId.equals(attachedTarget.get())
                     : !provider.requiresAttachment();
             if (applies) {

@@ -64,12 +64,16 @@ import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
 
 import static net.vekn.vtes.cards.CardRequirements.allOf;
+import static net.vekn.vtes.cards.CardRequirements.canGainIntercept;
+import static net.vekn.vtes.cards.CardRequirements.canGainStealth;
 import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
+import static net.vekn.vtes.cards.CardRequirements.canPayCardPool;
 import static net.vekn.vtes.cards.CardRequirements.canPayPool;
 import static net.vekn.vtes.cards.CardRequirements.controlsEdge;
 import static net.vekn.vtes.cards.CardRequirements.controlsMinionMatching;
 import static net.vekn.vtes.cards.CardRequirements.currentActionByOtherPlayer;
 import static net.vekn.vtes.cards.CardRequirements.currentActionType;
+import static net.vekn.vtes.cards.CardRequirements.hasActiveReferendum;
 import static net.vekn.vtes.cards.CardRequirements.hasCardsInLibrary;
 import static net.vekn.vtes.cards.CardRequirements.hasClan;
 import static net.vekn.vtes.cards.CardRequirements.hasNoArchetype;
@@ -77,11 +81,17 @@ import static net.vekn.vtes.cards.CardRequirements.hasPriority;
 import static net.vekn.vtes.cards.CardRequirements.hasSect;
 import static net.vekn.vtes.cards.CardRequirements.hasSuperiorDiscipline;
 import static net.vekn.vtes.cards.CardRequirements.inPhase;
+import static net.vekn.vtes.cards.CardRequirements.inReferendumState;
 import static net.vekn.vtes.cards.CardRequirements.inRegion;
 import static net.vekn.vtes.cards.CardRequirements.inWindow;
+import static net.vekn.vtes.cards.CardRequirements.isActingMinion;
 import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
 import static net.vekn.vtes.cards.CardRequirements.isAlly;
+import static net.vekn.vtes.cards.CardRequirements.isBleedAction;
+import static net.vekn.vtes.cards.CardRequirements.isBlockingMinion;
 import static net.vekn.vtes.cards.CardRequirements.isCrypt;
+import static net.vekn.vtes.cards.CardRequirements.isDirectedAction;
+import static net.vekn.vtes.cards.CardRequirements.isDirectedAtController;
 import static net.vekn.vtes.cards.CardRequirements.isMinion;
 import static net.vekn.vtes.cards.CardRequirements.isPlayer;
 import static net.vekn.vtes.cards.CardRequirements.isReady;
@@ -365,6 +375,89 @@ public final class StandardGameActions {
     public static final String WIDER_VIEW_CYCLE_CRYPT = "102180:cycle_crypt";
     /** Provided game action ID for {@code Wider View} (4 transfers to burn for +2 pool). */
     public static final String WIDER_VIEW_BURN_FOR_POOL = "102180:burn_for_pool";
+
+    /** Card ID for {@code Therbold Realty}. */
+    public static final String CARD_THERBOLD_REALTY = "101968";
+    /** Provided game action ID for {@code The Parthenon} (+1 master phase action). */
+    public static final String PARTHENON_EXTRA_MASTER = "101355:use";
+    /** Provided game action ID for {@code The Slaughterhouse} (burn 2 cards from prey's library). */
+    public static final String SLAUGHTERHOUSE_BURN_LIBRARY = "101800:use";
+    /** Provided game action ID for {@code Waste Management Operation} (ash heap card to bottom of library). */
+    public static final String WASTE_MANAGEMENT_RETURN = "102153:use";
+    /** Provided game action ID for {@code Dummy Corporation} (burn to reduce bleed by 2). */
+    public static final String DUMMY_CORPORATION_REDUCE_BLEED = "100594:use";
+    /** Provided game action ID for {@code Anarch Railroad} (+1 stealth to an Anarch). */
+    public static final String ANARCH_RAILROAD_STEALTH = "100054:use";
+    /** Provided game action ID for {@code Backways} (+1 stealth to a Gangrel you control). */
+    public static final String BACKWAYS_STEALTH = "100126:use";
+    /** Provided game action ID for {@code Elysian Fields} (+1 stealth to a Lasombra you control). */
+    public static final String ELYSIAN_FIELDS_STEALTH = "100629:use";
+    /** Provided game action ID for {@code Twisted Forest} (+1 stealth to a Gangrel antitribu you control). */
+    public static final String TWISTED_FOREST_STEALTH = "102050:use";
+    /** Provided game action ID for {@code The Rack} (+2 blood in unlock phase). */
+    public static final String RACK_GAIN_BLOOD = "101536:use";
+    /** Provided game action ID for {@code The Rack} (steal location). */
+    public static final String RACK_STEAL = "101536:steal";
+
+    /** Card ID for {@code Club Zombie}. */
+    public static final String CARD_CLUB_ZOMBIE = "100367";
+    /** Card ID for {@code The Hungry Coyote}. */
+    public static final String CARD_THE_HUNGRY_COYOTE = "100945";
+    /** Card ID for {@code Ventrue Headquarters}. */
+    public static final String CARD_VENTRUE_HEADQUARTERS = "102109";
+    /** Provided game action ID for {@code Channel 10} (+2 intercept). */
+    public static final String CHANNEL_10_INTERCEPT = "100327:use";
+    /** Provided game action ID for {@code Club Zombie} (+1 intercept). */
+    public static final String CLUB_ZOMBIE_INTERCEPT = "100367:use";
+    /** Provided game action ID for {@code Club Zombie} (+1 blood in unlock phase). */
+    public static final String CLUB_ZOMBIE_GAIN_BLOOD = "100367:gain_blood";
+    /** Provided game action ID for {@code Creepshow Casino} (+1 stealth on undirected action). */
+    public static final String CREEPSHOW_CASINO_STEALTH = "100444:use";
+    /** Provided game action ID for {@code Crematorium} (burn 0-blood vampire in torpor). */
+    public static final String CREMATORIUM_BURN_VAMPIRE = "100445:use";
+    /** Provided game action ID for {@code Ecoterrorists} (+1 blood to uncontrolled Gangrel). */
+    public static final String ECOTERRORISTS_ADD_BLOOD = "100609:use";
+    /** Provided game action ID for {@code KRCG News Radio} (+1 intercept for your minion). */
+    public static final String KRCG_INTERCEPT = "101067:use";
+    /** Provided game action ID for {@code KRCG News Radio} (+1 intercept for another player's minion). */
+    public static final String KRCG_INTERCEPT_OTHER = "101067:use_other";
+    /** Provided game action ID for {@code The Mausoleum, Venice} (cast votes). */
+    public static final String MAUSOLEUM_VENICE_VOTES = "101187:use";
+    /** Provided game action ID for {@code WMRH Talk Radio} (+1 intercept). */
+    public static final String WMRH_INTERCEPT = "102189:use";
+
+    /** Card ID for {@code Centralized Background Check}. */
+    public static final String CARD_CENTRALIZED_BACKGROUND_CHECK = "100315";
+    /** Card ID for {@code Communal Haven: Temple}. */
+    public static final String CARD_COMMUNAL_HAVEN_TEMPLE = "100386";
+    /** Card ID for {@code The Line}. */
+    public static final String CARD_THE_LINE = "101110";
+    /** Card ID for {@code The Shard, London}. */
+    public static final String CARD_THE_SHARD_LONDON = "102244";
+    /** Provided game action ID for {@code Circulatory System Outlet} (steal location). */
+    public static final String CIRCULATORY_SYSTEM_STEAL = "102374:steal";
+    /** Provided game action ID for {@code The Line} (reduce action card blood cost by 1). */
+    public static final String THE_LINE_PAY_BLOOD = "101110:pay_blood";
+    /** Provided game action ID for {@code The Line} (steal location). */
+    public static final String THE_LINE_STEAL = "101110:steal";
+    /** Provided game action ID for {@code The Shard, London} (reduce pool cost by 2). */
+    public static final String THE_SHARD_PAY_POOL = "102244:pay_pool";
+    /** Provided game action ID for {@code The Shard, London} (reduce blood cost by 2). */
+    public static final String THE_SHARD_PAY_BLOOD = "102244:pay_blood";
+    /** Provided game action ID for {@code The Shard, London} (steal location). */
+    public static final String THE_SHARD_STEAL = "102244:steal";
+    /** Provided game action ID for {@code Storage Annex} (exchange hand card with stored card). */
+    public static final String STORAGE_ANNEX_EXCHANGE = "101877:exchange";
+    /** Provided game action ID for {@code Threestar Cab Company} (add 1 blood to card). */
+    public static final String THREESTAR_ADD_BLOOD = "101980:add_blood";
+    /** Provided game action ID for {@code Threestar Cab Company} (move 1 blood to pool). */
+    public static final String THREESTAR_TO_POOL = "101980:to_pool";
+    /** Provided game action ID for {@code Threestar Cab Company} (move 1 blood to ready vampire). */
+    public static final String THREESTAR_TO_VAMPIRE = "101980:to_vampire";
+    /** Provided game action ID for {@code Weeping Stone} (+1 blood to Black Hand vampire). */
+    public static final String WEEPING_STONE_GAIN_BLOOD = "102167:use";
+    /** Provided game action ID for {@code Weeping Stone} (Banu Haqim burn for 1 pool). */
+    public static final String WEEPING_STONE_BURN = "102167:burn";
 
     private static final BiPredicate<Game, View> READY_MINION_ACTION = allOf(
             inPhase(Phase.MINION),
@@ -6193,5 +6286,1171 @@ public final class StandardGameActions {
             }
         }
         return result;
+    }
+
+    /**
+     * Creates a standard Master play {@link GameActionDefinitionBuilder} for a location card
+     * that puts the played card into play under the acting player's control, checking card-aware
+     * pool cost (e.g. {@code Therbold Realty}) and optional extra playability requirements.
+     *
+     * @param poolCost    printed pool cost of the location (0 if free)
+     * @param extraUsable optional additional playability predicate, may be null
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder locationPlay(int poolCost, BiPredicate<Game, View> extraUsable) {
+        GameActionDefinitionBuilder builder = GameActionDefinitionBuilder.create()
+                .master()
+                .assignable(isPlayer())
+                .usable(inPhase(Phase.MASTER));
+        if (poolCost > 0) {
+            builder.usable(canPayCardPool(poolCost));
+        }
+        if (extraUsable != null) {
+            builder.usable(extraUsable);
+        }
+        return builder.evaluate((game, actionView) -> Optional.ofNullable(actionView.controller())
+                .ifPresent(player -> putPlayedMasterInPlay(game, actionView, player)));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for a location that locks during an
+     * action to grant {@code +1} stealth to a matching acting vampire.
+     *
+     * @param actionId              unique provided game action ID
+     * @param name                  human-readable action name
+     * @param minionFilter          predicate matching eligible vampires
+     * @param requireSameController {@code true} if the vampire must be controlled by the location's controller
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder locationStealthUse(
+            String actionId,
+            String name,
+            BiPredicate<Game, View> minionFilter,
+            boolean requireSameController) {
+        return GameActionDefinitionBuilder.create(actionId)
+                .name(name + ": +1 Stealth")
+                .modifier(ActionEffectDefinition.modifier()
+                        .delta(Attributes.STEALTH, 1, "+1 stealth from " + name))
+                .assignable(allOf(isVampire(), minionFilter))
+                .usable(allOf(isActingMinion(), canGainStealth()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject != null
+                        && (!requireSameController || provider.controllerId().equals(subject.controllerId())))
+                .evaluate(av -> av.provider().ifPresent(provider -> provider.set(Attributes.LOCKED, true)));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code The Parthenon}:
+     * lock during your master phase to get {@code +1} master phase action.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder parthenonExtraMaster() {
+        return GameActionDefinitionBuilder.create(PARTHENON_EXTRA_MASTER)
+                .name("The Parthenon: +1 Master Phase Action")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(isPlayer(), inPhase(Phase.MASTER), inWindow(GameWindow.MASTER_PHASE), isActivePlayer()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject != null
+                        && provider.controllerId().equals(subject.id()))
+                .evaluate((game, actionView) -> {
+                    actionView.provider().ifPresent(p -> p.set(Attributes.LOCKED, true));
+                    if (actionView.controller() instanceof PlayerView player) {
+                        player.set(Attributes.MASTER_ACTIONS, player.masterActions() + 1);
+                    }
+                });
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code The Slaughterhouse}:
+     * lock to burn two cards from the top of your prey's library.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder slaughterhouseBurnLibrary() {
+        return GameActionDefinitionBuilder.create(SLAUGHTERHOUSE_BURN_LIBRARY)
+                .name("The Slaughterhouse: Burn 2 Cards from Prey's Library")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(isPlayer(), isActivePlayer()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject instanceof PlayerView player
+                        && provider.controllerId().equals(player.id())
+                        && player.prey() != null
+                        && !player.prey().library().isEmpty())
+                .evaluate((game, actionView) -> {
+                    actionView.provider().ifPresent(p -> p.set(Attributes.LOCKED, true));
+                    if (actionView.controller() instanceof PlayerView player) {
+                        PlayerView prey = player.prey();
+                        if (prey != null) {
+                            List<CardView> lib = new ArrayList<>(prey.library());
+                            int burnCount = Math.min(2, lib.size());
+                            int nextAshIdx = prey.ashHeap().size();
+                            for (int i = 0; i < burnCount; i++) {
+                                CardView top = lib.get(i);
+                                top.set(Attributes.INDEX, nextAshIdx++);
+                                top.moveTo(Region.ASH_HEAP);
+                            }
+                            List<CardView> remaining = prey.library();
+                            for (int i = 0; i < remaining.size(); i++) {
+                                remaining.get(i).set(Attributes.INDEX, i);
+                            }
+                            prey.reconcile();
+                        }
+                    }
+                });
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Waste Management Operation}:
+     * during your discard phase, lock to move a card from your ash heap to the bottom of your library.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder wasteManagementReturn() {
+        return GameActionDefinitionBuilder.create(WASTE_MANAGEMENT_RETURN)
+                .name("Waste Management Operation: Return Card to Bottom of Library")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.DISCARD),
+                        inWindow(GameWindow.DISCARD_PHASE),
+                        isActivePlayer(),
+                        (g, s) -> s instanceof PlayerView pv && !pv.ashHeap().isEmpty()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject instanceof PlayerView player
+                        && provider.controllerId().equals(player.id()))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.ASH_HEAP)
+                        .selections(1, 1)
+                        .candidates(actionView -> actionView.controller() instanceof PlayerView player
+                                ? player.ashHeap().stream().map(View::id).toList()
+                                : List.of())
+                        .build())
+                .evaluate((game, actionView) -> {
+                    actionView.provider().ifPresent(p -> p.set(Attributes.LOCKED, true));
+                    if (actionView.controller() instanceof PlayerView player) {
+                        UUID cardId = actionView.mandatoryId(Attributes.TARGET_CARD);
+                        CardView card = game.getView(cardId, CardView.class);
+                        int bottomIndex = player.library().size();
+                        card.moveTo(Region.LIBRARY);
+                        card.set(Attributes.INDEX, bottomIndex);
+                        player.reconcile();
+                        List<CardView> remainingAsh = player.ashHeap();
+                        for (int i = 0; i < remainingAsh.size(); i++) {
+                            remainingAsh.get(i).set(Attributes.INDEX, i);
+                        }
+                        player.reconcile();
+                    }
+                });
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Dummy Corporation}:
+     * burn this card if a minion is bleeding you to reduce the bleed amount by 2.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder dummyCorporationReduceBleed() {
+        return GameActionDefinitionBuilder.create(DUMMY_CORPORATION_REDUCE_BLEED)
+                .name("Dummy Corporation: Burn to Reduce Bleed by 2")
+                .reaction(ActionEffectDefinition.reaction()
+                        .delta(Attributes.BLEED_AMOUNT, -2, "-2 bleed from Dummy Corporation"))
+                .assignable(isPlayer())
+                .usable(allOf(isPlayer(), isBleedAction(), isDirectedAtController()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && subject != null
+                        && provider.controllerId().equals(subject.id()))
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(card -> {
+                    card.moveTo(Region.ASH_HEAP);
+                    game.reconcile();
+                }));
+    }
+
+    /**
+     * Creates the {@link CostModifier} for {@code Therbold Realty}:
+     * locations cost the controller 1 less blood or pool.
+     *
+     * @return configured {@link CostModifier}
+     */
+    public static CostModifier therboldRealtyCostModifier() {
+        return ctx -> {
+            if (ctx == null
+                    || ctx.game() == null
+                    || ctx.card() == null
+                    || !ctx.card().isLocation()
+                    || ctx.payingPlayer() == null) {
+                return CostModifier.CostDelta.ZERO;
+            }
+            UUID playerId = ctx.payingPlayer().id();
+            boolean controlsActiveTherbold = ctx.game().views()
+                    .anyMatch(v -> v.isInPlay()
+                            && !v.isContested()
+                            && playerId.equals(v.controllerId())
+                            && CARD_THERBOLD_REALTY.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+            if (!controlsActiveTherbold) {
+                return CostModifier.CostDelta.ZERO;
+            }
+            if (ctx.basePoolCost() + ctx.variablePoolCost() > 0) {
+                return CostModifier.CostDelta.pool(-1);
+            }
+            if (ctx.baseBloodCost() + ctx.variableBloodCost() > 0) {
+                return CostModifier.CostDelta.blood(-1);
+            }
+            return CostModifier.CostDelta.ZERO;
+        };
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for playing {@code The Rack}:
+     * chooses a ready vampire you control when played.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder rackPlay() {
+        return GameActionDefinitionBuilder.create()
+                .master()
+                .assignable(isPlayer())
+                .usable(allOf(inPhase(Phase.MASTER), controlsMinionMatching(allOf(isReady(), isVampire()))))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.READY)
+                        .selections(1, 1)
+                        .candidates(actionView -> {
+                            UUID controllerId = actionView.controllerId();
+                            return actionView.game().views()
+                                    .filter(v -> isReady().test(actionView.game(), v)
+                                            && isVampire().test(actionView.game(), v)
+                                            && controllerId.equals(v.controllerId()))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, actionView) -> {
+                    if (actionView.controller() instanceof PlayerView player) {
+                        UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
+                        putPlayedMasterInPlay(game, actionView, player);
+                        actionView.subject().ifPresent(p -> p.set(Attributes.TARGET_MINION, targetId));
+                    }
+                });
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code The Rack}:
+     * during its controller's unlock phase, the chosen vampire can gain 2 blood once per turn.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder rackGainBlood() {
+        return GameActionDefinitionBuilder.create(RACK_GAIN_BLOOD)
+                .name("The Rack: Gain 2 Blood")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(isPlayer(), inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE), isActivePlayer()))
+                .usable((game, provider, subject) -> {
+                    if (provider == null
+                            || !provider.isInPlay()
+                            || provider.isContested()
+                            || provider.optionalBoolean(Attributes.RACK_USED_THIS_TURN, false)
+                            || subject == null
+                            || !provider.controllerId().equals(subject.id())) {
+                        return false;
+                    }
+                    return provider.optionalId(Attributes.TARGET_MINION)
+                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .filter(v -> isReady().test(game, v) && subject.id().equals(v.controllerId()))
+                            .isPresent();
+                })
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                    provider.set(Attributes.RACK_USED_THIS_TURN, true);
+                    provider.optionalId(Attributes.TARGET_MINION)
+                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .ifPresent(v -> gainBloodCapped(v, 2));
+                }));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for stealing {@code The Rack} as a
+     * directed action, transferring control and binding the acting vampire as the new target.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder rackSteal() {
+        return GameActionDefinitionBuilder.create(RACK_STEAL)
+                .name("Steal The Rack")
+                .action(ActionDefinition.builder()
+                        .directed(true)
+                        .resolveAction((game, action) -> action.optionalId(Attributes.SOURCE_CARD)
+                                .or(() -> action.optionalId(Attributes.PROVIDER))
+                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                .ifPresent(loc -> action.actingPlayer().ifPresent(player -> {
+                                    transferPermanentControl(game, loc, player);
+                                    loc.set(Attributes.TARGET_MINION, action.actingMinionId());
+                                    loc.set(Attributes.RACK_USED_THIS_TURN, (String) null);
+                                }))))
+                .assignable(isVampire())
+                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && subject != null
+                        && !provider.controllerId().equals(subject.controllerId()));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Channel 10}:
+     * lock to give a minion you control {@code +2} intercept (not usable during the first action in a minion phase).
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder channel10Intercept() {
+        return GameActionDefinitionBuilder.create(CHANNEL_10_INTERCEPT)
+                .name("Channel 10: +2 Intercept")
+                .reaction(ActionEffectDefinition.reaction()
+                        .delta(Attributes.INTERCEPT, 2, "+2 intercept from Channel 10"))
+                .assignable(isMinion())
+                .usable(allOf(isBlockingMinion(), canGainIntercept()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject != null
+                        && provider.controllerId().equals(subject.controllerId())
+                        && game.view().optionalInteger(Attributes.ACTIONS_THIS_MINION_PHASE, 0) >= 2)
+                .evaluate(av -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true)));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Club Zombie}:
+     * lock to give a vampire you control {@code +1} intercept for the current action.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder clubZombieIntercept() {
+        return GameActionDefinitionBuilder.create(CLUB_ZOMBIE_INTERCEPT)
+                .name("Club Zombie: +1 Intercept")
+                .reaction(ActionEffectDefinition.reaction()
+                        .delta(Attributes.INTERCEPT, 1, "+1 intercept from Club Zombie"))
+                .assignable(isVampire())
+                .usable(allOf(isBlockingMinion(), canGainIntercept()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject != null
+                        && provider.controllerId().equals(subject.controllerId()))
+                .evaluate(av -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true)));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Club Zombie}:
+     * if unlocked at the start of your turn, a ready vampire you control gains 1 blood during your unlock phase.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder clubZombieGainBlood() {
+        return GameActionDefinitionBuilder.create(CLUB_ZOMBIE_GAIN_BLOOD)
+                .name("Club Zombie: Gain 1 Blood")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        controlsMinionMatching(allOf(isReady(), isVampire()))))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && provider.optionalBoolean(Attributes.CLUB_ZOMBIE_ELIGIBLE_THIS_TURN, false)
+                        && subject != null
+                        && provider.controllerId().equals(subject.id()))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.READY)
+                        .selections(1, 1)
+                        .candidates(actionView -> {
+                            UUID controllerId = actionView.controllerId();
+                            return actionView.game().views()
+                                    .filter(v -> isReady().test(actionView.game(), v)
+                                            && isVampire().test(actionView.game(), v)
+                                            && controllerId.equals(v.controllerId()))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                    provider.set(Attributes.CLUB_ZOMBIE_ELIGIBLE_THIS_TURN, (String) null);
+                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    gainBloodCapped(target, 1);
+                }));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Creepshow Casino}:
+     * lock as a vampire you control announces an undirected action to give {@code +1} stealth,
+     * even if stealth is not yet needed.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder creepshowCasinoStealth() {
+        return GameActionDefinitionBuilder.create(CREEPSHOW_CASINO_STEALTH)
+                .name("Creepshow Casino: +1 Stealth")
+                .modifier(ActionEffectDefinition.modifier()
+                        .delta(Attributes.STEALTH, 1, "+1 stealth from Creepshow Casino"))
+                .assignable(isVampire())
+                .usable(allOf(isActingMinion(), not(isDirectedAction())))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject != null
+                        && provider.controllerId().equals(subject.controllerId()))
+                .evaluate(av -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true)));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Crematorium}:
+     * lock during your unlock phase to burn a vampire in torpor with no blood.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder crematoriumBurnVampire() {
+        return GameActionDefinitionBuilder.create(CREMATORIUM_BURN_VAMPIRE)
+                .name("Crematorium: Burn Vampire in Torpor")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(isPlayer(), inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE), isActivePlayer()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject != null
+                        && provider.controllerId().equals(subject.id())
+                        && game.views().anyMatch(v -> isVampire().test(game, v)
+                                && inRegion(Region.TORPOR).test(game, v)
+                                && v.optionalInteger(Attributes.BLOOD, 0) == 0))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.TORPOR)
+                        .selections(1, 1)
+                        .candidates(actionView -> actionView.game().views()
+                                .filter(v -> isVampire().test(actionView.game(), v)
+                                        && inRegion(Region.TORPOR).test(actionView.game(), v)
+                                        && v.optionalInteger(Attributes.BLOOD, 0) == 0)
+                                .map(View::id)
+                                .toList())
+                        .build())
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                    provider.set(Attributes.LOCKED, true);
+                    UUID victimId = actionView.mandatoryId(Attributes.TARGET_MINION);
+                    View victim = game.getView(victimId);
+                    game.views()
+                            .filter(v -> victimId.equals(v.attachedToId().orElse(null)))
+                            .toList()
+                            .forEach(att -> att.moveTo(Region.ASH_HEAP));
+                    victim.moveTo(Region.ASH_HEAP);
+                    game.reconcile();
+                }));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Ecoterrorists}:
+     * lock during your influence phase to add 1 blood to a Gangrel in your uncontrolled region.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder ecoterroristsAddBlood() {
+        return GameActionDefinitionBuilder.create(ECOTERRORISTS_ADD_BLOOD)
+                .name("Ecoterrorists: Put Blood on Uncontrolled Gangrel")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(isPlayer(), inPhase(Phase.INFLUENCE), isActivePlayer()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject instanceof PlayerView player
+                        && provider.controllerId().equals(player.id())
+                        && game.views().anyMatch(v -> isVampire().test(game, v)
+                                && hasClan("Gangrel").test(game, v)
+                                && inRegion(Region.UNCONTROLLED).test(game, v)
+                                && player.id().equals(v.controllerId())))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.UNCONTROLLED)
+                        .selections(1, 1)
+                        .candidates(actionView -> {
+                            UUID controllerId = actionView.controllerId();
+                            return actionView.game().views()
+                                    .filter(v -> isVampire().test(actionView.game(), v)
+                                            && hasClan("Gangrel").test(actionView.game(), v)
+                                            && inRegion(Region.UNCONTROLLED).test(actionView.game(), v)
+                                            && controllerId.equals(v.controllerId()))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                    provider.set(Attributes.LOCKED, true);
+                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    gainBloodCapped(target, 1);
+                }));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code KRCG News Radio}:
+     * lock to give a minion you control {@code +1} intercept.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder krcgIntercept() {
+        return GameActionDefinitionBuilder.create(KRCG_INTERCEPT)
+                .name("KRCG News Radio: +1 Intercept")
+                .reaction(ActionEffectDefinition.reaction()
+                        .delta(Attributes.INTERCEPT, 1, "+1 intercept from KRCG News Radio"))
+                .assignable(isMinion())
+                .usable(allOf(isBlockingMinion(), canGainIntercept()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject != null
+                        && provider.controllerId().equals(subject.controllerId()))
+                .evaluate(av -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true)));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code KRCG News Radio}:
+     * lock and burn 1 pool from KRCG's controller to give a minion controlled by another Methuselah {@code +1} intercept.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder krcgInterceptOther() {
+        return GameActionDefinitionBuilder.create(KRCG_INTERCEPT_OTHER)
+                .name("KRCG News Radio: +1 Intercept (Burn 1 Pool)")
+                .reaction(ActionEffectDefinition.reaction()
+                        .delta(Attributes.INTERCEPT, 1, "+1 intercept from KRCG News Radio"))
+                .assignable(isMinion())
+                .usable(allOf(isBlockingMinion(), canGainIntercept()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject != null
+                        && !provider.controllerId().equals(subject.controllerId())
+                        && provider.controller() instanceof PlayerView owner
+                        && owner.pool() >= 1)
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                    provider.set(Attributes.LOCKED, true);
+                    if (provider.controller() instanceof PlayerView owner) {
+                        owner.set(Attributes.POOL, Math.max(0, owner.pool() - 1));
+                    }
+                }));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code The Mausoleum, Venice}:
+     * lock during the polling step of a political action to get {@code +1} vote,
+     * with an additional {@code +1} vote if {@code Ventrue Headquarters} is not in play.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder mausoleumVeniceVotes() {
+        return GameActionDefinitionBuilder.create(MAUSOLEUM_VENICE_VOTES)
+                .name("The Mausoleum, Venice: Cast Votes")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        hasActiveReferendum(),
+                        inReferendumState(ReferendumState.POLLING)))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject instanceof PlayerView player
+                        && provider.controllerId().equals(player.id()))
+                .argument(OptionChoiceArgument.builder(Attributes.VOTE_SIDE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem(VoteSide.FOR.name(), "For"),
+                                new ArgumentPromptSpec.OptionItem(VoteSide.AGAINST.name(), "Against")))
+                        .build())
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                    provider.set(Attributes.LOCKED, true);
+                    boolean ventrueHqInPlay = game.views()
+                            .anyMatch(v -> v.isInPlay()
+                                    && !v.isContested()
+                                    && CARD_VENTRUE_HEADQUARTERS
+                                            .equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                    int votes = ventrueHqInPlay ? 1 : 2;
+                    VoteSide side = VoteSide.valueOf(
+                            actionView.mandatoryString(Attributes.VOTE_SIDE).toUpperCase());
+                    game.view().currentReferendum().ifPresent(ref -> ref.castDirectVotes(
+                            actionView.controller().id(), provider.id(), side, votes));
+                }));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code WMRH Talk Radio}:
+     * lock to give a minion {@code +1} intercept; if that minion does not block the action,
+     * burn 1 pool from WMRH's controller after action resolution.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder wmrhIntercept() {
+        return GameActionDefinitionBuilder.create(WMRH_INTERCEPT)
+                .name("WMRH Talk Radio: +1 Intercept")
+                .reaction(ActionEffectDefinition.reaction()
+                        .delta(Attributes.INTERCEPT, 1, "+1 intercept from WMRH Talk Radio")
+                        .onResolution((game, action, effectView) -> {
+                            boolean blockedByTarget = action.outcome().orElse(null) == ActionOutcome.BLOCKED
+                                    && effectView.subjectId().equals(action.blockingMinionId());
+                            if (!blockedByTarget) {
+                                effectView.optionalId(Attributes.SOURCE_CARD)
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .ifPresent(wmrh -> {
+                                            if (wmrh.controller() instanceof PlayerView owner) {
+                                                owner.set(Attributes.POOL, Math.max(0, owner.pool() - 1));
+                                            }
+                                        });
+                            }
+                        }))
+                .assignable(isMinion())
+                .usable(allOf(isBlockingMinion(), canGainIntercept()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject != null)
+                .evaluate(av -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true)));
+    }
+
+    /**
+     * Creates the {@link CostModifier} for {@code Centralized Background Check}:
+     * weapons cost an additional {@code 1} pool.
+     *
+     * @return configured {@link CostModifier}
+     */
+    public static CostModifier centralizedBackgroundCheckCostModifier() {
+        return ctx -> {
+            if (ctx == null || ctx.game() == null || ctx.card() == null || ctx.card().weaponDefinition().isEmpty()) {
+                return CostModifier.CostDelta.ZERO;
+            }
+            boolean active = ctx.game().views()
+                    .anyMatch(v -> v.isInPlay()
+                            && !v.isContested()
+                            && CARD_CENTRALIZED_BACKGROUND_CHECK
+                                    .equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+            return active ? CostModifier.CostDelta.pool(1) : CostModifier.CostDelta.ZERO;
+        };
+    }
+
+    /**
+     * Creates a reusable directed steal-location {@link GameActionDefinitionBuilder}.
+     *
+     * @param actionId       unique provided game action ID
+     * @param name           human-readable action name
+     * @param actingFilter   predicate matching eligible acting minions
+     * @param dynamicStealth optional dynamic stealth function, may be null
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder stealLocationAction(
+            String actionId,
+            String name,
+            BiPredicate<Game, View> actingFilter,
+            java.util.function.ToIntBiFunction<Game, ActionView> dynamicStealth) {
+        ActionDefinition.Builder actionBuilder = ActionDefinition.builder()
+                .directed(true)
+                .resolveAction((game, action) -> action.optionalId(Attributes.SOURCE_CARD)
+                        .or(() -> action.optionalId(Attributes.PROVIDER))
+                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                        .ifPresent(loc -> action.actingPlayer().ifPresent(player ->
+                                transferPermanentControl(game, loc, player))));
+        if (dynamicStealth != null) {
+            actionBuilder.baseStealth(dynamicStealth);
+        }
+        return GameActionDefinitionBuilder.create(actionId)
+                .name(name)
+                .action(actionBuilder)
+                .assignable(actingFilter)
+                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && subject != null
+                        && !provider.controllerId().equals(subject.controllerId()));
+    }
+
+    /**
+     * Creates the {@link CostModifier.AlternateCostSource} for {@code The Line}:
+     * lock to reduce the cost of an action card a vampire you control plays by {@code 1} blood.
+     *
+     * @return configured {@link CostModifier.AlternateCostSource}
+     */
+    public static CostModifier.AlternateCostSource theLineAlternateCostSource() {
+        return new CostModifier.AlternateCostSource() {
+            @Override
+            public int availableBloodContribution(CostModifier.CostContext context, int effectivePoolCost) {
+                if (!isEligibleForLine(context)) {
+                    return 0;
+                }
+                return hasActiveUnlockedLocation(context.game(), context.payingPlayer().id(), CARD_THE_LINE) ? 1 : 0;
+            }
+
+            @Override
+            public int availablePoolContribution(CostModifier.CostContext context, int effectiveBloodCost) {
+                return 0;
+            }
+        };
+    }
+
+    private static boolean isCardBeingPlayed(View sourceCard) {
+        return sourceCard != null && !sourceCard.isInPlay();
+    }
+
+    private static boolean isActionCard(Card card) {
+        if (card == null) {
+            return false;
+        }
+        String type = card.get(Card.TYPE);
+        return type != null && List.of(type.split("/")).contains("Action");
+    }
+
+    private static boolean isEligibleForLine(CostModifier.CostContext context) {
+        return context != null
+                && context.game() != null
+                && context.payingPlayer() != null
+                && context.payingMinion() != null
+                && isVampire().test(context.game(), context.payingMinion())
+                && isCardBeingPlayed(context.sourceCardView())
+                && isActionCard(context.card())
+                && context.actionType() == GameActionType.ACTION;
+    }
+
+    private static boolean hasActiveUnlockedLocation(Game game, UUID playerId, String cardId) {
+        return game.views().anyMatch(v -> v.isInPlay()
+                && !v.isContested()
+                && !v.optionalBoolean(Attributes.LOCKED, false)
+                && playerId.equals(v.controllerId())
+                && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code The Line}'s {@code PAY_COST} action:
+     * lock to reduce the blood cost of an action card by {@code 1}.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder theLinePayBlood() {
+        return GameActionDefinitionBuilder.create(THE_LINE_PAY_BLOOD)
+                .name("The Line: Reduce Blood Cost by 1")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(isPlayer(), inWindow(GameWindow.PAY_COST)))
+                .usable((game, provider, subject) -> {
+                    if (provider == null
+                            || !provider.isInPlay()
+                            || provider.isContested()
+                            || provider.optionalBoolean(Attributes.LOCKED, false)
+                            || subject == null
+                            || !provider.controllerId().equals(subject.id())) {
+                        return false;
+                    }
+                    return CardCostCalculator.findActivePayCostView(game)
+                            .filter(pay -> subject.id().equals(pay.optionalId(Attributes.COST_PAYING_PLAYER).orElse(null)))
+                            .filter(pay -> pay.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0) > 0)
+                            .filter(pay -> pay.optionalId(Attributes.COST_TARGET_ACTION).isPresent())
+                            .filter(pay -> pay.optionalId(Attributes.COST_PAYING_MINION)
+                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                    .filter(minion -> isVampire().test(game, minion))
+                                    .isPresent())
+                            .flatMap(pay -> pay.optionalId(Attributes.COST_SOURCE_CARD))
+                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .filter(StandardGameActions::isCardBeingPlayed)
+                            .flatMap(View::optionalCard)
+                            .filter(StandardGameActions::isActionCard)
+                            .isPresent();
+                })
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                    // TODO: Revisit when card cancellation integrates with PAY_COST — "this location is not locked if that card is canceled as it is played".
+                    provider.set(Attributes.LOCKED, true);
+                    CardCostCalculator.reduceRemainingCost(game, 1, 0);
+                }));
+    }
+
+    /**
+     * Creates the {@link CostModifier.AlternateCostSource} for {@code The Shard, London}:
+     * if you have the Edge, lock to reduce the cost of a card you play by {@code 2} pool or blood.
+     *
+     * @return configured {@link CostModifier.AlternateCostSource}
+     */
+    public static CostModifier.AlternateCostSource theShardAlternateCostSource() {
+        return new CostModifier.AlternateCostSource() {
+            @Override
+            public int availableBloodContribution(CostModifier.CostContext context, int effectivePoolCost) {
+                return canUseShard(context) ? 2 : 0;
+            }
+
+            @Override
+            public int availablePoolContribution(CostModifier.CostContext context, int effectiveBloodCost) {
+                return canUseShard(context) ? 2 : 0;
+            }
+
+            private boolean canUseShard(CostModifier.CostContext context) {
+                return context != null
+                        && context.game() != null
+                        && context.payingPlayer() != null
+                        && isCardBeingPlayed(context.sourceCardView())
+                        && controlsEdge().test(context.game(), context.payingPlayer())
+                        && hasActiveUnlockedLocation(context.game(), context.payingPlayer().id(), CARD_THE_SHARD_LONDON);
+            }
+        };
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code The Shard, London}'s {@code PAY_COST} pool reduction.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder theShardPayPool() {
+        return theShardPayAction(THE_SHARD_PAY_POOL, "The Shard, London: Reduce Pool Cost by 2", false);
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code The Shard, London}'s {@code PAY_COST} blood reduction.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder theShardPayBlood() {
+        return theShardPayAction(THE_SHARD_PAY_BLOOD, "The Shard, London: Reduce Blood Cost by 2", true);
+    }
+
+    private static GameActionDefinitionBuilder theShardPayAction(String actionId, String name, boolean blood) {
+        String remAttr = blood ? Attributes.BLOOD_COST_REMAINING : Attributes.POOL_COST_REMAINING;
+        return GameActionDefinitionBuilder.create(actionId)
+                .name(name)
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(isPlayer(), inWindow(GameWindow.PAY_COST), controlsEdge()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject != null
+                        && provider.controllerId().equals(subject.id())
+                        && CardCostCalculator.findActivePayCostView(game)
+                                .filter(pay -> subject.id().equals(pay.optionalId(Attributes.COST_PAYING_PLAYER).orElse(null)))
+                                .filter(pay -> pay.optionalInteger(remAttr, 0) > 0)
+                                .flatMap(pay -> pay.optionalId(Attributes.COST_SOURCE_CARD))
+                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                .filter(StandardGameActions::isCardBeingPlayed)
+                                .isPresent())
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                    provider.set(Attributes.LOCKED, true);
+                    CardCostCalculator.reduceRemainingCost(game, blood ? 2 : 0, blood ? 0 : 2);
+                }));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for playing {@code Storage Annex}:
+     * puts a card from hand face down (in {@link Region#REMOVED}) attached to this location.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder storageAnnexPlay() {
+        return GameActionDefinitionBuilder.create()
+                .master()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        inPhase(Phase.MASTER),
+                        (game, subject) -> subject instanceof PlayerView pv && pv.hand().size() >= 2))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.HAND)
+                        .selections(1, 1)
+                        .candidates(actionView -> {
+                            UUID selfId = actionView.subjectId().orElse(null);
+                            return actionView.controller() instanceof PlayerView player
+                                    ? player.hand().stream()
+                                            .map(View::id)
+                                            .filter(id -> !id.equals(selfId))
+                                            .toList()
+                                    : List.of();
+                        })
+                        .build())
+                .evaluate((game, actionView) -> {
+                    if (actionView.controller() instanceof PlayerView player) {
+                        UUID targetId = actionView.mandatoryId(Attributes.TARGET_CARD);
+                        putPlayedMasterInPlay(game, actionView, player);
+                        actionView.subject().ifPresent(annex -> {
+                            CardView stored = game.getView(targetId, CardView.class);
+                            stored.moveTo(Region.REMOVED);
+                            stored.set(Attributes.ATTACHED_TO, annex.id());
+                            List<CardView> remaining = player.hand().stream()
+                                    .filter(c -> !c.id().equals(targetId))
+                                    .toList();
+                            for (int i = 0; i < remaining.size(); i++) {
+                                remaining.get(i).set(Attributes.INDEX, i);
+                            }
+                            player.reconcile();
+                        });
+                    }
+                });
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Storage Annex}:
+     * during your master phase, exchange a card in your hand for the card on this Storage Annex.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder storageAnnexExchange() {
+        return GameActionDefinitionBuilder.create(STORAGE_ANNEX_EXCHANGE)
+                .name("Storage Annex: Exchange Card with Hand")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.MASTER),
+                        inWindow(GameWindow.MASTER_PHASE),
+                        isActivePlayer(),
+                        (game, subject) -> subject instanceof PlayerView pv && !pv.hand().isEmpty()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.STORAGE_ANNEX_USED_THIS_TURN, false)
+                        && subject != null
+                        && provider.controllerId().equals(subject.id())
+                        && game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED
+                                && provider.id().equals(v.attachedToId().orElse(null))))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.HAND)
+                        .selections(1, 1)
+                        .candidates(actionView -> actionView.controller() instanceof PlayerView player
+                                ? player.hand().stream().map(View::id).toList()
+                                : List.of())
+                        .build())
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(annex -> {
+                    if (actionView.controller() instanceof PlayerView player) {
+                        UUID handCardId = actionView.mandatoryId(Attributes.TARGET_CARD);
+                        CardView fromHand = game.getView(handCardId, CardView.class);
+                        int handIdx = fromHand.index();
+                        game.views()
+                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED
+                                        && annex.id().equals(v.attachedToId().orElse(null)))
+                                .findFirst()
+                                .ifPresent(stored -> {
+                                    stored.set(Attributes.ATTACHED_TO, (UUID) null);
+                                    stored.moveTo(Region.HAND);
+                                    stored.set(Attributes.INDEX, handIdx);
+                                });
+                        fromHand.moveTo(Region.REMOVED);
+                        fromHand.set(Attributes.ATTACHED_TO, annex.id());
+                        annex.set(Attributes.STORAGE_ANNEX_USED_THIS_TURN, true);
+                        player.reconcile();
+                    }
+                }));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Threestar Cab Company}:
+     * lock during your master phase to move 1 blood from the blood bank to this card.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder threestarAddBlood() {
+        return GameActionDefinitionBuilder.create(THREESTAR_ADD_BLOOD)
+                .name("Threestar Cab Company: Add 1 Blood")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(isPlayer(), inPhase(Phase.MASTER), inWindow(GameWindow.MASTER_PHASE), isActivePlayer()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject != null
+                        && provider.controllerId().equals(subject.id()))
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                    provider.set(Attributes.LOCKED, true);
+                    provider.set(Attributes.BLOOD, provider.optionalInteger(Attributes.BLOOD, 0) + 1);
+                }));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Threestar Cab Company}:
+     * lock during your unlock phase to move 1 blood from this card to your pool.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder threestarToPool() {
+        return GameActionDefinitionBuilder.create(THREESTAR_TO_POOL)
+                .name("Threestar Cab Company: Move 1 Blood to Pool")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(isPlayer(), inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE), isActivePlayer()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && provider.optionalInteger(Attributes.BLOOD, 0) >= 1
+                        && subject != null
+                        && provider.controllerId().equals(subject.id()))
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                    provider.set(Attributes.LOCKED, true);
+                    provider.set(Attributes.BLOOD, Math.max(0, provider.optionalInteger(Attributes.BLOOD, 0) - 1));
+                    if (actionView.controller() instanceof PlayerView player) {
+                        player.set(Attributes.POOL, player.pool() + 1);
+                    }
+                }));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Threestar Cab Company}:
+     * lock during your unlock phase to move 1 blood from this card to a ready vampire you control
+     * (respecting the once-per-turn hunting ground limit).
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder threestarToVampire() {
+        return GameActionDefinitionBuilder.create(THREESTAR_TO_VAMPIRE)
+                .name("Threestar Cab Company: Move 1 Blood to Vampire")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(isPlayer(), inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE), isActivePlayer()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) == 0
+                        && provider.optionalInteger(Attributes.BLOOD, 0) >= 1
+                        && subject instanceof PlayerView player
+                        && provider.controllerId().equals(player.id())
+                        && !eligibleHuntingGroundTargets(game, player, null).isEmpty())
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .selections(1, 1)
+                        .candidates(actionView -> eligibleHuntingGroundTargets(
+                                actionView.game(),
+                                actionView.controller().as(PlayerView.class),
+                                null))
+                        .build())
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                    if (provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) != 0) {
+                        return;
+                    }
+                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    if (target.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) != 0) {
+                        return;
+                    }
+                    provider.set(Attributes.LOCKED, true);
+                    provider.set(Attributes.HUNTING_GROUND_USED, 1);
+                    provider.set(Attributes.BLOOD, Math.max(0, provider.optionalInteger(Attributes.BLOOD, 0) - 1));
+                    target.set(Attributes.HUNTING_GROUND_BLOOD_GAINED, 1);
+                    gainBloodCapped(target, 1);
+                }));
+    }
+
+    private static boolean isBlackHandVampire(View view) {
+        return view != null
+                && view.optionalCard()
+                        .map(c -> Boolean.parseBoolean(c.get(Card.BLACK_HAND)))
+                        .orElse(false);
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Weeping Stone}:
+     * during your unlock phase, a ready Black Hand vampire you control can gain 1 blood.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder weepingStoneGainBlood() {
+        return GameActionDefinitionBuilder.create(WEEPING_STONE_GAIN_BLOOD)
+                .name("Weeping Stone: Gain 1 Blood")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(isPlayer(), inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE), isActivePlayer()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.WEEPING_STONE_USED_THIS_TURN, false)
+                        && subject != null
+                        && provider.controllerId().equals(subject.id())
+                        && game.views().anyMatch(v -> isReady().test(game, v)
+                                && isVampire().test(game, v)
+                                && isBlackHandVampire(v)
+                                && subject.id().equals(v.controllerId())))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.READY)
+                        .selections(1, 1)
+                        .candidates(actionView -> {
+                            UUID controllerId = actionView.controllerId();
+                            return actionView.game().views()
+                                    .filter(v -> isReady().test(actionView.game(), v)
+                                            && isVampire().test(actionView.game(), v)
+                                            && isBlackHandVampire(v)
+                                            && controllerId.equals(v.controllerId()))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                    provider.set(Attributes.WEEPING_STONE_USED_THIS_TURN, true);
+                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    gainBloodCapped(target, 1);
+                }));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Weeping Stone}:
+     * any Banu Haqim can burn this card as a directed action that costs 1 pool.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder weepingStoneBurn() {
+        return GameActionDefinitionBuilder.create(WEEPING_STONE_BURN)
+                .name("Burn Weeping Stone")
+                .action(ActionDefinition.builder()
+                        .directed(true)
+                        .resolveAction((game, action) -> {
+                            action.actingPlayer().ifPresent(player -> {
+                                if (player.pool() >= 1) {
+                                    player.set(Attributes.POOL, player.pool() - 1);
+                                }
+                            });
+                            action.optionalId(Attributes.SOURCE_CARD)
+                                    .or(() -> action.optionalId(Attributes.PROVIDER))
+                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                    .ifPresent(stone -> {
+                                        stone.moveTo(Region.ASH_HEAP);
+                                        game.reconcile();
+                                    });
+                        }))
+                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
+                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && subject != null);
     }
 }
