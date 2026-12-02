@@ -3,10 +3,12 @@ package net.vekn.vtes.effects;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 import java.util.function.ToIntFunction;
@@ -20,6 +22,8 @@ import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.DrawActionRole;
@@ -33,6 +37,7 @@ import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.VoteSide;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.TraceContext;
@@ -61,10 +66,12 @@ import static net.vekn.vtes.cards.CardRequirements.allOf;
 import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
 import static net.vekn.vtes.cards.CardRequirements.canPayPool;
 import static net.vekn.vtes.cards.CardRequirements.controlsEdge;
+import static net.vekn.vtes.cards.CardRequirements.controlsMinionMatching;
 import static net.vekn.vtes.cards.CardRequirements.currentActionByOtherPlayer;
 import static net.vekn.vtes.cards.CardRequirements.currentActionType;
 import static net.vekn.vtes.cards.CardRequirements.hasCardsInLibrary;
 import static net.vekn.vtes.cards.CardRequirements.hasClan;
+import static net.vekn.vtes.cards.CardRequirements.hasNoArchetype;
 import static net.vekn.vtes.cards.CardRequirements.hasPriority;
 import static net.vekn.vtes.cards.CardRequirements.hasSect;
 import static net.vekn.vtes.cards.CardRequirements.hasSuperiorDiscipline;
@@ -272,6 +279,44 @@ public final class StandardGameActions {
      * active referendum's {@link ReferendumState#POLLING} step.
      */
     public static final String CAST_BALLOT = "standard_cast_ballot";
+
+    /** Card ID for {@code Bravo} archetype master card. */
+    public static final String ARCHETYPE_BRAVO = "100247";
+    /** Card ID for {@code Capitalist} archetype master card. */
+    public static final String ARCHETYPE_CAPITALIST = "100292";
+    /** Card ID for {@code Cavalier} archetype master card. */
+    public static final String ARCHETYPE_CAVALIER = "100310";
+    /** Card ID for {@code Conniver} archetype master card. */
+    public static final String ARCHETYPE_CONNIVER = "100407";
+    /** Card ID for {@code Creep Show} archetype master card. */
+    public static final String ARCHETYPE_CREEP_SHOW = "100442";
+    /** Card ID for {@code Curmudgeon} archetype master card. */
+    public static final String ARCHETYPE_CURMUDGEON = "100482";
+    /** Card ID for {@code Dabbler} archetype master card. */
+    public static final String ARCHETYPE_DABBLER = "100485";
+    /** Card ID for {@code Guru} archetype master card. */
+    public static final String ARCHETYPE_GURU = "100872";
+    /** Card ID for {@code Loner} archetype master card. */
+    public static final String ARCHETYPE_LONER = "101121";
+    /** Card ID for {@code Monster} archetype master card. */
+    public static final String ARCHETYPE_MONSTER = "101242";
+    /** Card ID for {@code Perfectionist} archetype master card. */
+    public static final String ARCHETYPE_PERFECTIONIST = "101388";
+    /** Card ID for {@code Rebel} archetype master card. */
+    public static final String ARCHETYPE_REBEL = "101564";
+    /** Card ID for {@code Sociopath} archetype master card. */
+    public static final String ARCHETYPE_SOCIOPATH = "101823";
+    /** Card ID for {@code Traditionalist} archetype master card. */
+    public static final String ARCHETYPE_TRADITIONALIST = "102005";
+
+    /** Standard provided game action ID for choosing a {@code Curmudgeon} target during the prey's unlock phase. */
+    public static final String CURMUDGEON_CHOOSE_TARGET = "standard_curmudgeon_choose_target";
+    /** Standard game action ID for the {@code Dabbler} post-action choice prompt. */
+    public static final String DABBLER_CHOICE_ACTION = "standard_dabbler_choice";
+    /** Choice option on {@link #DABBLER_CHOICE_ACTION} to gain 1 blood from the blood bank. */
+    public static final String DABBLER_OPTION_GAIN_BLOOD = "Gain 1 blood";
+    /** Choice option on {@link #DABBLER_CHOICE_ACTION} to burn 1 blood and unlock the acting vampire. */
+    public static final String DABBLER_OPTION_BURN_TO_UNLOCK = "Burn 1 blood to unlock";
 
     private static final BiPredicate<Game, View> READY_MINION_ACTION = allOf(
             inPhase(Phase.MINION),
@@ -1789,6 +1834,588 @@ public final class StandardGameActions {
     }
 
     /**
+     * Creates a {@link GameActionDefinitionBuilder} for an {@code Archetype} Master card
+     * placed on any controlled vampire (ready or in torpor) that does not already have an archetype.
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder archetypeMaster() {
+        return archetypeMaster(false, false);
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for an {@code Archetype} Master card
+     * placed on a controlled vampire without an existing archetype.
+     *
+     * @param readyOnly {@code true} if the target vampire must be in {@link Region#READY}
+     * @param trifle    {@code true} if the card is a Trifle (refunds 1 master action on play)
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder archetypeMaster(boolean readyOnly, boolean trifle) {
+        return archetypeMaster(readyOnly, trifle, false);
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for an {@code Archetype} Master card
+     * placed on a controlled vampire without an existing archetype.
+     *
+     * @param readyOnly  {@code true} if the target vampire must be in {@link Region#READY}
+     * @param trifle     {@code true} if the card is a Trifle (refunds 1 master action on play)
+     * @param sabbatOnly {@code true} if the target vampire must belong to {@link Sect#SABBAT}
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder archetypeMaster(boolean readyOnly, boolean trifle, boolean sabbatOnly) {
+        BiPredicate<Game, View> baseTarget = readyOnly
+                ? allOf(isVampire(), isReady(), hasNoArchetype())
+                : allOf(isVampire(), hasNoArchetype());
+        BiPredicate<Game, View> validTarget = sabbatOnly
+                ? allOf(baseTarget, hasSect(Sect.SABBAT))
+                : baseTarget;
+        Region[] regions = readyOnly
+                ? new Region[] { Region.READY }
+                : new Region[] { Region.READY, Region.TORPOR };
+        return GameActionDefinitionBuilder.create()
+                .master()
+                .assignable(isPlayer())
+                .usable(allOf(inPhase(Phase.MASTER), controlsMinionMatching(validTarget)))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION)
+                        .regions(regions)
+                        .candidates(actionView -> {
+                            Game game = actionView.game();
+                            UUID controllerId = actionView.controllerId();
+                            return game.views()
+                                    .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> validTarget.test(game, v))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, actionView) -> {
+                    View card = actionView.subject()
+                            .orElseThrow(() -> TraceContext.of(actionView, "archetypeMaster")
+                                    .noSuchElement("Subject is missing for archetype master action")
+                                    .build());
+                    View targetMinion = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    card.moveTo(Region.IN_PLAY);
+                    targetMinion.attachView(card);
+                    card.syncProvidedGameActions();
+                    if (trifle && actionView.controller() instanceof PlayerView player) {
+                        player.set(Attributes.MASTER_ACTIONS, player.masterActions() + 1);
+                    }
+                    if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
+                        card.controller().reconcile();
+                    }
+                });
+    }
+
+    /**
+     * Creates the provided game action definition for {@code Curmudgeon} allowing its
+     * controller to choose a minion controlled by their prey during the prey's unlock phase.
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder curmudgeonChooseTarget() {
+        return GameActionDefinitionBuilder.create(CURMUDGEON_CHOOSE_TARGET)
+                .name("Choose Curmudgeon Target")
+                .use()
+                .assignable(isVampire())
+                .usable(allOf(isVampire(), inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE)))
+                .usable((game, provider, subject) -> {
+                    if (game == null || provider == null || subject == null
+                            || !provider.isInPlay()
+                            || provider.isContested()
+                            || provider.optionalBoolean(Attributes.LOCKED, false)
+                            || provider.optionalId(Attributes.CURMUDGEON_TARGET).isPresent()) {
+                        return false;
+                    }
+                    UUID controllerId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+                    if (controllerId == null || !isControlledBy(provider, controllerId)) {
+                        return false;
+                    }
+                    PlayerView controller = game.view().player(controllerId);
+                    UUID preyId = controller.optionalId(Attributes.PREY).orElse(null);
+                    if (preyId == null || !preyId.equals(game.view().activePlayerId())) {
+                        return false;
+                    }
+                    return game.views().anyMatch(v -> preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && isMinion().test(game, v)
+                            && v.isInPlay());
+                })
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY, Region.TORPOR)
+                        .candidates(actionView -> {
+                            Game game = actionView.game();
+                            PlayerView controller = game.view().player(actionView.controllerId());
+                            UUID preyId = controller.optionalId(Attributes.PREY).orElse(null);
+                            if (preyId == null) {
+                                return List.of();
+                            }
+                            return game.views()
+                                    .filter(v -> preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> isMinion().test(game, v))
+                                    .filter(View::isInPlay)
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, actionView) -> {
+                    View card = actionView.provider()
+                            .orElseThrow(() -> TraceContext.of(actionView, "curmudgeonChooseTarget")
+                                    .noSuchElement("Provider is missing for Curmudgeon target choice")
+                                    .build());
+                    UUID targetMinionId = actionView.mandatoryId(Attributes.TARGET_MINION);
+                    card.set(Attributes.CURMUDGEON_TARGET, targetMinionId);
+                });
+    }
+
+    /**
+     * Creates the standard game action definition for the {@code Dabbler} post-action prompt
+     * letting the controller choose between gaining 1 blood or burning 1 blood to unlock.
+     *
+     * @return the {@link GameActionDefinition} for the Dabbler choice prompt
+     */
+    public static GameActionDefinition dabblerChoice() {
+        return GameActionDefinitionBuilder.create(DABBLER_CHOICE_ACTION)
+                .name("Dabbler")
+                .use()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument
+                        .builder(Attributes.DABBLER_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem(DABBLER_OPTION_GAIN_BLOOD, DABBLER_OPTION_GAIN_BLOOD),
+                                new ArgumentPromptSpec.OptionItem(DABBLER_OPTION_BURN_TO_UNLOCK, DABBLER_OPTION_BURN_TO_UNLOCK)))
+                        .build())
+                .evaluate((game, actionView) -> {
+                    View actor = actionView.subject()
+                            .orElseThrow(() -> TraceContext.of(actionView, "dabblerChoice")
+                                    .noSuchElement("Subject is missing for Dabbler choice")
+                                    .build());
+                    String choice = actionView.optionalString(Attributes.DABBLER_CHOICE)
+                            .orElse(DABBLER_OPTION_GAIN_BLOOD);
+                    if (DABBLER_OPTION_BURN_TO_UNLOCK.equals(choice)
+                            && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && actor.optionalBoolean(Attributes.LOCKED, false)
+                            && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                        payBlood(actor, 1);
+                        actor.set(Attributes.LOCKED, false);
+                    } else {
+                        gainBloodCapped(actor, 1);
+                    }
+                })
+                .build();
+    }
+
+    /**
+     * Records any card disciplines printed on {@code sourceCard} onto {@code action}
+     * in {@link Attributes#ACTION_DISCIPLINES_USED} for {@code Dabbler}.
+     *
+     * @param action     the active {@link ActionView}, may be {@code null}
+     * @param sourceCard the card view played during the action, may be {@code null}
+     */
+    public static void recordActionDisciplines(ActionView action, View sourceCard) {
+        if (action == null || sourceCard == null) {
+            return;
+        }
+        Optional<Card> cardOpt = sourceCard.optionalCard();
+        if (cardOpt.isEmpty()) {
+            return;
+        }
+        Card card = cardOpt.get();
+        Set<String> disciplines = new LinkedHashSet<>();
+        String existing = action.optionalString(Attributes.ACTION_DISCIPLINES_USED).orElse("");
+        if (!existing.isBlank()) {
+            for (String token : existing.split(",")) {
+                String trimmed = token.trim();
+                if (!trimmed.isEmpty()) {
+                    disciplines.add(trimmed);
+                }
+            }
+        }
+        boolean added = false;
+        for (String discipline : Disciplines.ALL) {
+            if (card.get(discipline) != null && disciplines.add(discipline)) {
+                added = true;
+            }
+        }
+        if (added) {
+            action.set(Attributes.ACTION_DISCIPLINES_USED, String.join(",", disciplines));
+        }
+    }
+
+    private static Optional<View> findUnusedAttachedArchetype(View minion, String cardId) {
+        if (minion == null || cardId == null || !minion.isInPlay()) {
+            return Optional.empty();
+        }
+        return minion.attachedViews().stream()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> !v.optionalBoolean(Attributes.ARCHETYPE_USED_THIS_TURN, false))
+                .findFirst();
+    }
+
+    /**
+     * Applies once-per-turn {@code Archetype} triggers fired when a minion action resolves
+     * successfully ({@code Perfectionist}, {@code Cavalier}, and {@code Capitalist}), and marks
+     * {@link Attributes#SUCCEEDED_ACTION_THIS_TURN} for {@code Loner}.
+     *
+     * @param game    the current game instance
+     * @param action  the successfully resolved minion action
+     * @param effects attached action effects from {@code action}
+     */
+    public static void applySuccessfulActionArchetypes(
+            Game game, ActionView action, List<ActionEffectView> effects) {
+        if (game == null || action == null) {
+            return;
+        }
+        Optional<View> actorOpt = action.actingMinion();
+        if (actorOpt.isEmpty()) {
+            return;
+        }
+        View actor = actorOpt.get();
+        if (!actor.isInPlay() || actor.isContested()) {
+            return;
+        }
+        actor.set(Attributes.SUCCEEDED_ACTION_THIS_TURN, true);
+
+        boolean reactionCardPlayed = effects != null && effects.stream()
+                .anyMatch(e -> e.definition().effectKind() == GameActionType.REACTION
+                        && e.optionalId(Attributes.SOURCE_CARD).isPresent());
+        if (!reactionCardPlayed) {
+            findUnusedAttachedArchetype(actor, ARCHETYPE_PERFECTIONIST).ifPresent(arch -> {
+                arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+                gainBloodCapped(actor, 1);
+            });
+        }
+
+        if (action.optionalInteger(Attributes.PAID_BLOOD_COST, 0) >= 1) {
+            findUnusedAttachedArchetype(actor, ARCHETYPE_CAVALIER).ifPresent(arch -> {
+                if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && actor.optionalBoolean(Attributes.LOCKED, false)
+                        && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                    payBlood(actor, 1);
+                    actor.set(Attributes.LOCKED, false);
+                    arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+                }
+            });
+        }
+
+        if (action.actionKind() == ActionKind.BLEED) {
+            UUID actingPlayerId = action.actingPlayerId();
+            UUID preyId = game.view().player(actingPlayerId).optionalId(Attributes.PREY).orElse(null);
+            if (preyId != null && preyId.equals(action.targetPlayerId().orElse(null))) {
+                findUnusedAttachedArchetype(actor, ARCHETYPE_CAPITALIST).ifPresent(arch -> {
+                    arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+                    gainBloodCapped(actor, 1);
+                });
+            }
+        }
+    }
+
+    /**
+     * Applies {@code Archetype} triggers fired when a minion action is blocked before combat
+     * begins ({@code Rebel} and {@code Curmudgeon}).
+     *
+     * @param game    the current game instance
+     * @param action  the blocked minion action
+     * @param blocker the blocking minion view, may be {@code null}
+     */
+    public static void applyBlockedActionArchetypes(Game game, ActionView action, View blocker) {
+        if (game == null || action == null) {
+            return;
+        }
+        UUID actingMinionId = action.actingMinionId();
+        game.views()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
+                .filter(v -> ARCHETYPE_CURMUDGEON.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> actingMinionId.equals(v.optionalId(Attributes.CURMUDGEON_TARGET).orElse(null)))
+                .toList()
+                .forEach(arch -> arch.optionalId(Attributes.ATTACHED_TO)
+                        .flatMap(hostId -> game.views().filter(v -> hostId.equals(v.id())).findFirst())
+                        .filter(host -> host.isInPlay() && !host.isContested())
+                        .ifPresent(host -> {
+                            arch.set(Attributes.LOCKED, true);
+                            gainBloodCapped(host, 1);
+                        }));
+
+        if (blocker == null || !blocker.isInPlay() || blocker.isContested()) {
+            return;
+        }
+        boolean politicalOrTitled = action.actionKind() == ActionKind.POLITICAL
+                || action.actingMinion().map(m -> isTitled().test(game, m)).orElse(false);
+        if (!politicalOrTitled) {
+            return;
+        }
+        findUnusedAttachedArchetype(blocker, ARCHETYPE_REBEL).ifPresent(arch -> {
+            arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+            gainBloodCapped(blocker, 1);
+        });
+    }
+
+    /**
+     * Applies once-per-turn {@code Archetype} triggers fired when combat ends
+     * ({@code Bravo}, {@code Monster}, and {@code Sociopath}).
+     *
+     * @param game              the current game instance
+     * @param actingMinionId    UUID of the acting combatant
+     * @param defendingMinionId UUID of the defending combatant
+     * @param action            optional parent action (still {@link ActionState#IN_COMBAT} or null)
+     */
+    public static void applyPostCombatArchetypes(
+            Game game, UUID actingMinionId, UUID defendingMinionId, ActionView action) {
+        if (game == null) {
+            return;
+        }
+        View acting = actingMinionId != null
+                ? game.views().filter(v -> actingMinionId.equals(v.id())).findFirst().orElse(null)
+                : null;
+        View defending = defendingMinionId != null
+                ? game.views().filter(v -> defendingMinionId.equals(v.id())).findFirst().orElse(null)
+                : null;
+
+        if (action != null
+                && action.actionKind() == ActionKind.ENTER_COMBAT
+                && action.outcome().orElse(null) == ActionOutcome.SUCCESSFUL
+                && acting != null
+                && acting.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !acting.isContested()) {
+            findUnusedAttachedArchetype(acting, ARCHETYPE_BRAVO).ifPresent(arch -> {
+                arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+                gainBloodCapped(acting, 1);
+            });
+        }
+
+        applyMonsterAfterCombat(acting, defending);
+        applyMonsterAfterCombat(defending, acting);
+        applySociopathAfterCombat(acting, defending);
+        applySociopathAfterCombat(defending, acting);
+    }
+
+    private static void applyMonsterAfterCombat(View self, View opponent) {
+        if (self == null
+                || self.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || self.isContested()
+                || !self.optionalBoolean(Attributes.LOCKED, false)
+                || self.optionalInteger(Attributes.BLOOD, 0) < 1) {
+            return;
+        }
+        boolean opponentNotReady = opponent == null
+                || opponent.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY;
+        if (!opponentNotReady) {
+            return;
+        }
+        findUnusedAttachedArchetype(self, ARCHETYPE_MONSTER).ifPresent(arch -> {
+            payBlood(self, 1);
+            self.set(Attributes.LOCKED, false);
+            arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+        });
+    }
+
+    private static void applySociopathAfterCombat(View self, View opponent) {
+        if (self == null
+                || self.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || self.isContested()) {
+            return;
+        }
+        Region opponentRegion = opponent == null
+                ? Region.ASH_HEAP
+                : opponent.optionalEnum(Attributes.REGION, Region.class, null);
+        boolean opponentTorporOrBurned = opponentRegion == Region.TORPOR || opponentRegion == Region.ASH_HEAP;
+        if (!opponentTorporOrBurned) {
+            return;
+        }
+        findUnusedAttachedArchetype(self, ARCHETYPE_SOCIOPATH).ifPresent(arch -> {
+            arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+            gainBloodCapped(self, 1);
+        });
+    }
+
+    /**
+     * Applies once-per-turn {@code Creep Show} archetype triggers when an opposing minion in combat
+     * plays a {@link StrikeKind#DODGE} or {@link StrikeKind#COMBAT_ENDS} strike.
+     *
+     * @param game                the current game instance
+     * @param self                the minion opposing the strike
+     * @param opponent            the minion playing the strike
+     * @param opponentStrikeKind  the resolved strike kind of {@code opponent}
+     */
+    public static void applyStrikeArchetypes(
+            Game game, View self, View opponent, StrikeKind opponentStrikeKind) {
+        if (game == null || self == null || !self.isInPlay() || self.isContested()) {
+            return;
+        }
+        if (opponentStrikeKind != StrikeKind.DODGE && opponentStrikeKind != StrikeKind.COMBAT_ENDS) {
+            return;
+        }
+        findUnusedAttachedArchetype(self, ARCHETYPE_CREEP_SHOW).ifPresent(arch -> {
+            arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+            gainBloodCapped(self, 1);
+        });
+    }
+
+    /**
+     * Applies once-per-turn {@code Archetype} triggers fired when a referendum resolves
+     * ({@code Guru} when the calling vampire's referendum passes, and {@code Traditionalist}
+     * when a vampire casts votes or ballots against a referendum that fails).
+     *
+     * @param game       the current game instance
+     * @param referendum the resolved referendum
+     * @param outcome    the referendum outcome ({@link ReferendumOutcome#PASSED} or {@link ReferendumOutcome#FAILED})
+     */
+    public static void applyReferendumArchetypes(
+            Game game, ReferendumView referendum, ReferendumOutcome outcome) {
+        if (game == null || referendum == null || outcome == null) {
+            return;
+        }
+        if (outcome == ReferendumOutcome.PASSED) {
+            referendum.callingMinion()
+                    .filter(caller -> caller.isInPlay() && !caller.isContested())
+                    .ifPresent(caller -> findUnusedAttachedArchetype(caller, ARCHETYPE_GURU).ifPresent(arch -> {
+                        arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+                        gainBloodCapped(caller, 1);
+                    }));
+        } else if (outcome == ReferendumOutcome.FAILED) {
+            for (UUID minionId : referendum.minionsWhoVotedAgainst()) {
+                game.views()
+                        .filter(v -> minionId.equals(v.id()))
+                        .findFirst()
+                        .filter(minion -> minion.isInPlay() && !minion.isContested())
+                        .ifPresent(minion -> findUnusedAttachedArchetype(minion, ARCHETYPE_TRADITIONALIST)
+                                .ifPresent(arch -> {
+                                    arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+                                    gainBloodCapped(minion, 1);
+                                }));
+            }
+        }
+    }
+
+    /**
+     * Applies the {@code Loner} archetype trigger at the start of {@code activePlayer}'s
+     * {@link Phase#INFLUENCE} if exactly one controlled minion attempted an action this turn,
+     * succeeded, and is ready.
+     *
+     * @param game         the current game instance
+     * @param activePlayer the active Methuselah entering {@link Phase#INFLUENCE}
+     */
+    public static void applyInfluencePhaseArchetypes(Game game, PlayerView activePlayer) {
+        if (game == null || activePlayer == null) {
+            return;
+        }
+        UUID playerId = activePlayer.id();
+        List<View> attempted = game.views()
+                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> v.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false))
+                .toList();
+        if (attempted.size() != 1) {
+            return;
+        }
+        View loneMinion = attempted.getFirst();
+        if (loneMinion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || loneMinion.isContested()
+                || !loneMinion.optionalBoolean(Attributes.SUCCEEDED_ACTION_THIS_TURN, false)) {
+            return;
+        }
+        findUnusedAttachedArchetype(loneMinion, ARCHETYPE_LONER).ifPresent(arch -> {
+            arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+            gainBloodCapped(loneMinion, 1);
+        });
+    }
+
+    /**
+     * Applies the once-per-turn {@code Dabbler} archetype trigger after an action resolves
+     * (successful or not) during which the acting vampire used 3 or more distinct disciplines
+     * to play cards.
+     *
+     * @param game   the current game instance
+     * @param action the resolved action
+     */
+    public static void applyPostActionArchetypes(Game game, ActionView action) {
+        if (game == null || action == null) {
+            return;
+        }
+        String raw = action.optionalString(Attributes.ACTION_DISCIPLINES_USED).orElse("");
+        if (raw.isBlank()) {
+            return;
+        }
+        long distinctCount = java.util.Arrays.stream(raw.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .distinct()
+                .count();
+        if (distinctCount < 3) {
+            return;
+        }
+        action.actingMinion()
+                .filter(actor -> actor.isInPlay() && !actor.isContested())
+                .ifPresent(actor -> findUnusedAttachedArchetype(actor, ARCHETYPE_DABBLER).ifPresent(arch -> {
+                    arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+                    if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && actor.optionalBoolean(Attributes.LOCKED, false)
+                            && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                        UUID promptId = UUID.randomUUID();
+                        Entity.Builder promptBuilder = Entity.builder()
+                                .id(promptId)
+                                .type(EntityType.GAME_ACTION)
+                                .attribute(Attributes.OWNER, action.actingPlayerId())
+                                .attribute(Attributes.CONTROLLER, action.actingPlayerId())
+                                .attribute(Attributes.GAME_ACTION_ID, DABBLER_CHOICE_ACTION)
+                                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                                .attribute(Attributes.CURRENT_ARGUMENT_INDEX, 0)
+                                .attribute(Attributes.SUBJECT, actor.id());
+                        game.view().optionalId(Attributes.GAME_ACTION)
+                                .ifPresent(parentId -> promptBuilder.attribute(Attributes.PARENT, parentId));
+                        game.registerEntity(promptBuilder.build());
+                        game.view().set(Attributes.GAME_ACTION, promptId);
+                        game.getView(promptId, GameActionView.class).initGameAction();
+                    } else {
+                        gainBloodCapped(actor, 1);
+                    }
+                }));
+    }
+
+    /**
+     * Applies {@code Conniver} archetype triggers when {@code victim} loses pool during a turn
+     * that is neither the {@code Conniver} controller's turn nor {@code victim}'s turn.
+     *
+     * @param game   the current game instance
+     * @param victim the Methuselah who lost pool
+     */
+    public static void applyPreyPoolLossArchetypes(Game game, PlayerView victim) {
+        if (game == null || victim == null || game.views().noneMatch(GameView.class::isInstance)) {
+            return;
+        }
+        UUID activePlayerId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
+        if (activePlayerId == null || activePlayerId.equals(victim.id())) {
+            return;
+        }
+        game.views()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
+                .filter(v -> ARCHETYPE_CONNIVER.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .toList()
+                .forEach(arch -> {
+                    UUID controllerId = arch.optionalId(Attributes.CONTROLLER).orElse(null);
+                    if (controllerId == null || activePlayerId.equals(controllerId)) {
+                        return;
+                    }
+                    PlayerView controller = game.view().player(controllerId);
+                    if (!victim.id().equals(controller.optionalId(Attributes.PREY).orElse(null))) {
+                        return;
+                    }
+                    arch.optionalId(Attributes.ATTACHED_TO)
+                            .flatMap(hostId -> game.views().filter(v -> hostId.equals(v.id())).findFirst())
+                            .filter(host -> host.isInPlay() && !host.isContested())
+                            .ifPresent(host -> {
+                                arch.set(Attributes.LOCKED, true);
+                                gainBloodCapped(host, 1);
+                            });
+                });
+    }
+
+    /**
      * Creates a {@link GameActionDefinitionBuilder} for the Sudden Reversal Master
      * card
      * (out-of-turn cancellation of another player's Master card).
@@ -3240,6 +3867,7 @@ public final class StandardGameActions {
                 castVotes(),
                 castBallot(),
                 gameOfMalkavChoose(),
+                dabblerChoice(),
                 payCostDefinition(),
                 payRemainingCostDefinition()));
         definitions.addAll(cards.gameActionDefinitions());

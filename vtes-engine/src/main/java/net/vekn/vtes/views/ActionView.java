@@ -184,6 +184,10 @@ public class ActionView extends View {
         }
 
         ActionView actionView = builder.build();
+        actingMinion.set(Attributes.ATTEMPTED_ACTION_THIS_TURN, true);
+        if (sourceCard != null) {
+            net.vekn.vtes.effects.StandardGameActions.recordActionDisciplines(actionView, sourceCard);
+        }
         if (actionDef.actionKind() == ActionKind.DIABLERIE) {
             actionView.targetMinionId()
                     .ifPresent(targetId -> net.vekn.vtes.effects.StandardGameActions
@@ -1420,6 +1424,12 @@ public class ActionView extends View {
         set(Attributes.CONSECUTIVE_PASSES, 0);
         ActionEffectDefinition def = effectView.definition();
         def.onAttach(game(), this, effectView);
+        if (effectView.effectKind() == GameActionType.MODIFIER) {
+            effectView.optionalId(Attributes.SOURCE_CARD)
+                    .flatMap(id -> findView(game(), id))
+                    .ifPresent(card -> net.vekn.vtes.effects.StandardGameActions
+                            .recordActionDisciplines(this, card));
+        }
         if (def.requiresBlockDeclaration() && blockingMinionId().isEmpty()) {
             effectView.optionalId(Attributes.TARGET_MINION)
                     .flatMap(id -> findView(game(), id))

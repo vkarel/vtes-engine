@@ -1242,6 +1242,36 @@ public final class CardBuilder {
     }
 
     /**
+     * Sets whether this card is an archetype master card.
+     *
+     * @param archetype whether card is an archetype
+     * @return this builder
+     */
+    public CardBuilder withArchetype(boolean archetype) {
+        this.attributes.put(Card.ARCHETYPE, Boolean.toString(archetype));
+        return this;
+    }
+
+    /**
+     * Sets whether this card is an archetype master card.
+     *
+     * @param archetype whether card is an archetype
+     * @return this builder
+     */
+    public CardBuilder archetype(boolean archetype) {
+        return withArchetype(archetype);
+    }
+
+    /**
+     * Marks this card as an archetype master card.
+     *
+     * @return this builder
+     */
+    public CardBuilder archetype() {
+        return withArchetype(true);
+    }
+
+    /**
      * Sets whether this card cannot act.
      *
      * @param cannotAct whether card cannot act

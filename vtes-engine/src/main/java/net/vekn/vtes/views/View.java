@@ -133,6 +133,18 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             getEntity().set(attribute, value);
             markDirty();
             onAttributeChanged(attribute, value);
+            if (this instanceof PlayerView pv && Attributes.POOL.equals(attribute)
+                    && current != null && value != null) {
+                try {
+                    int oldPool = Integer.parseInt(current);
+                    int newPool = Integer.parseInt(value);
+                    if (newPool < oldPool) {
+                        net.vekn.vtes.effects.StandardGameActions.applyPreyPoolLossArchetypes(game, pv);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // Non-numeric pool values are ignored.
+                }
+            }
         }
     }
 

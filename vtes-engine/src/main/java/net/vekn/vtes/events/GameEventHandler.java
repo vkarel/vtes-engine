@@ -929,6 +929,7 @@ public class GameEventHandler {
                     context.leave();
                     return;
                 }
+                StandardGameActions.applySuccessfulActionArchetypes(game, action, effects);
             } else {
                 action.actingMinion().ifPresent(actor -> {
                     String actionKey = action.optionalString(Attributes.CARD_ID)
@@ -953,6 +954,7 @@ public class GameEventHandler {
             if (blocker != null) {
                 blocker.set(Attributes.LOCKED, true);
             }
+            StandardGameActions.applyBlockedActionArchetypes(game, action, blocker);
             if (action.definition().skipsCombatOnBlock()) {
                 if (StandardGameActions.handleBlockedSelfRescue(game, action, blocker)) {
                     context.leave();
@@ -1003,6 +1005,7 @@ public class GameEventHandler {
                 game.removeEntity(effectId);
             }
         }
+        StandardGameActions.applyPostActionArchetypes(game, action);
         if (game.views().anyMatch(v -> actionId.equals(v.id()))) {
             action.set(Attributes.ACTION_STEP, ActionState.RESOLVED);
             game.removeEntity(actionId);
@@ -1100,6 +1103,7 @@ public class GameEventHandler {
                 consumer.accept(game, referendum, effectView);
             }
         }
+        StandardGameActions.applyReferendumArchetypes(game, referendum, outcome);
 
         boolean callerActive = referendum.callingPlayer()
                 .map(p -> !p.isOusted())
@@ -1303,9 +1307,29 @@ public class GameEventHandler {
         CombatView combat = optionalCombat.get();
         boolean continueAction = combat.continueActionAfterCombat();
         UUID actingMinionId = combat.actingMinionId();
+        UUID defendingMinionId = combat.defendingMinionId();
         UUID parentActionId = event.actionId() != null
                 ? event.actionId()
                 : combat.parentActionId().orElse(null);
+
+        if (parentActionId != null) {
+            game.views()
+                    .filter(v -> parentActionId.equals(v.id()))
+                    .filter(ActionView.class::isInstance)
+                    .map(ActionView.class::cast)
+                    .findFirst()
+                    .ifPresent(parentAction -> {
+                        UUID parentActorId = parentAction.actingMinionId();
+                        for (CombatEffectView effectView : combat.attachedEffects()) {
+                            if (Optional.of(parentActorId).equals(effectView.subjectId())) {
+                                effectView.sourceCardId()
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .ifPresent(card -> StandardGameActions
+                                                .recordActionDisciplines(parentAction, card));
+                            }
+                        }
+                    });
+        }
 
         for (CombatEffectView effectView : List.copyOf(combat.attachedEffects())) {
             if (game.views().anyMatch(v -> effectView.id().equals(v.id()))) {
@@ -1330,6 +1354,7 @@ public class GameEventHandler {
                         .findFirst();
 
         if (optionalAction.isEmpty()) {
+            StandardGameActions.applyPostCombatArchetypes(game, actingMinionId, defendingMinionId, null);
             if (gameView.currentWindow().isCombatWindow()) {
                 gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
             }
@@ -1339,6 +1364,7 @@ public class GameEventHandler {
         }
 
         ActionView action = optionalAction.get();
+        StandardGameActions.applyPostCombatArchetypes(game, actingMinionId, defendingMinionId, action);
         Optional<View> actingMinion = game.views().filter(v -> actingMinionId.equals(v.id())).findFirst();
         boolean actingReadyAndUncontested = actingMinion
                 .map(m -> m.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY

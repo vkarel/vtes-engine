@@ -69,6 +69,22 @@ public final class StandardTriggers {
                                     .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                     .filter(v -> v.optionalString(Attributes.DIABLERIE_TARGETS_THIS_TURN).isPresent())
                                     .forEach(v -> v.set(Attributes.DIABLERIE_TARGETS_THIS_TURN, (String) null));
+                            game.views()
+                                    .filter(v -> v.optionalString(Attributes.ARCHETYPE_USED_THIS_TURN).isPresent())
+                                    .toList()
+                                    .forEach(v -> v.set(Attributes.ARCHETYPE_USED_THIS_TURN, (String) null));
+                            game.views()
+                                    .filter(v -> v.optionalString(Attributes.ATTEMPTED_ACTION_THIS_TURN).isPresent())
+                                    .toList()
+                                    .forEach(v -> v.set(Attributes.ATTEMPTED_ACTION_THIS_TURN, (String) null));
+                            game.views()
+                                    .filter(v -> v.optionalString(Attributes.SUCCEEDED_ACTION_THIS_TURN).isPresent())
+                                    .toList()
+                                    .forEach(v -> v.set(Attributes.SUCCEEDED_ACTION_THIS_TURN, (String) null));
+                            game.views()
+                                    .filter(v -> v.optionalString(Attributes.CURMUDGEON_TARGET).isPresent())
+                                    .toList()
+                                    .forEach(v -> v.set(Attributes.CURMUDGEON_TARGET, (String) null));
                             player.controlledPermanents().stream()
                                     .filter(v -> v.optionalString(Attributes.TITLE_CONTEST_RESOLVED_THIS_TURN).isPresent())
                                     .forEach(v -> v.set(Attributes.TITLE_CONTEST_RESOLVED_THIS_TURN, (String) null));
@@ -191,9 +207,13 @@ public final class StandardTriggers {
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.subject(game)
                         .map(v -> v.as(PlayerView.class))
-                        .ifPresent(player -> player.set(
-                                Attributes.TRANSFERS,
-                                game.view().consumeNextInfluenceTransfers())))
+                        .ifPresent(player -> {
+                            player.set(
+                                    Attributes.TRANSFERS,
+                                    game.view().consumeNextInfluenceTransfers());
+                            net.vekn.vtes.effects.StandardGameActions
+                                    .applyInfluencePhaseArchetypes(game, player);
+                        }))
                 .build();
     }
 

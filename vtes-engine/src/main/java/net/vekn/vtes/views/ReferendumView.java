@@ -805,6 +805,27 @@ public class ReferendumView extends View {
     }
 
     /**
+     * Returns distinct minion UUIDs that cast at least one vote or ballot {@link VoteSide#AGAINST}
+     * this referendum (used by {@code Traditionalist}).
+     *
+     * @return unmodifiable list of minion UUIDs in cast order
+     */
+    public List<UUID> minionsWhoVotedAgainst() {
+        Set<UUID> result = new LinkedHashSet<>();
+        for (VoteEntry entry : parseCastVotes()) {
+            if (entry.kind() == VoteKind.MINION && entry.side() == VoteSide.AGAINST && entry.sourceId() != null) {
+                result.add(entry.sourceId());
+            }
+        }
+        for (BallotEntry entry : parseCastBallots()) {
+            if (entry.side() == VoteSide.AGAINST && entry.minionId() != null) {
+                result.add(entry.minionId());
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /**
      * Read-only view projection of a standard or Edge vote entry cast during this referendum.
      *
      * @param kind     vote source category ({@code MINION}, {@code PLAYER}, or {@code EDGE})

@@ -77,6 +77,8 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     String LOCATION = "location";
     /** Hunting ground trait attribute key. */
     String HUNTING_GROUND = "huntingGround";
+    /** Archetype trait attribute key. */
+    String ARCHETYPE = "archetype";
     /** Cannot-act trait attribute key (prevents the ally from taking actions). */
     String CANNOT_ACT = "cannotAct";
     /** Card implementation completeness flag attribute key. */
@@ -192,6 +194,15 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     default boolean isHuntingGround() {
         return Boolean.parseBoolean(get(HUNTING_GROUND));
+    }
+
+    /**
+     * Checks whether this card is an archetype master card.
+     *
+     * @return {@code true} if archetype, {@code false} otherwise
+     */
+    default boolean isArchetype() {
+        return Boolean.parseBoolean(get(ARCHETYPE));
     }
 
     @Override

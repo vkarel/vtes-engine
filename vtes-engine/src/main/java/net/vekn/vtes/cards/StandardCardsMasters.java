@@ -715,10 +715,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100247")
                 .name("Bravo")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .archetype()
+                .gameAction(StandardGameActions.archetypeMaster()));
 
         add(cards, CardBuilder.create("100258")
                 .name("Brothers Grimm")
@@ -822,10 +820,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100292")
                 .name("Capitalist")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .archetype()
+                .gameAction(StandardGameActions.archetypeMaster(false, false, true)));
 
         add(cards, CardBuilder.create("102298")
                 .name("Cappadocian Crypt")
@@ -884,10 +880,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100310")
                 .name("Cavalier")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .archetype()
+                .gameAction(StandardGameActions.archetypeMaster()));
 
         add(cards, CardBuilder.create("100311")
                 .name("Cave of Apples")
@@ -1141,10 +1135,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100407")
                 .name("Conniver")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .archetype()
+                .gameAction(StandardGameActions.archetypeMaster(false, false, false)));
 
         add(cards, CardBuilder.create("100419")
                 .name("Contingency Planning")
@@ -1219,10 +1211,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100442")
                 .name("Creep Show")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .archetype()
+                .gameAction(StandardGameActions.archetypeMaster(false, true, true)));
 
         add(cards, CardBuilder.create("100444")
                 .name("Creepshow Casino")
@@ -1258,10 +1248,9 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100482")
                 .name("Curmudgeon")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .archetype()
+                .gameAction(StandardGameActions.archetypeMaster(false, true, false))
+                .providedGameAction(StandardGameActions.curmudgeonChooseTarget()));
 
         add(cards, CardBuilder.create("100483")
                 .name("Curse of Nitocris")
@@ -1285,10 +1274,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100485")
                 .name("Dabbler")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .archetype()
+                .gameAction(StandardGameActions.archetypeMaster(false, true, false)));
 
         add(cards, CardBuilder.create("100491")
                 .name("Danse Macabre")
@@ -2098,10 +2085,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100872")
                 .name("Guru")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .archetype()
+                .gameAction(StandardGameActions.archetypeMaster(false, false, true)));
 
         add(cards, CardBuilder.create("100876")
                 .name("Hackerspace")
@@ -2643,10 +2628,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101121")
                 .name("Loner")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .archetype()
+                .gameAction(StandardGameActions.archetypeMaster(false, false, false)));
 
         add(cards, CardBuilder.create("101133")
                 .name("Lupine Assault")
@@ -2953,10 +2936,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101242")
                 .name("Monster")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .archetype()
+                .gameAction(StandardGameActions.archetypeMaster(true, false)));
 
         add(cards, CardBuilder.create("101243")
                 .name("Morgue Hunting Ground")
@@ -3272,10 +3253,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101388")
                 .name("Perfectionist")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .archetype()
+                .gameAction(StandardGameActions.archetypeMaster()));
 
         add(cards, CardBuilder.create("101394")
                 .name("Personal Involvement")
@@ -3712,10 +3691,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101564")
                 .name("Rebel")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .archetype()
+                .gameAction(StandardGameActions.archetypeMaster(false, true)));
 
         add(cards, CardBuilder.create("101569")
                 .name("Recruitment")
@@ -4071,10 +4048,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101823")
                 .name("Sociopath")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .archetype()
+                .gameAction(StandardGameActions.archetypeMaster(false, false, true)));
 
         add(cards, CardBuilder.create("101841")
                 .name("Special Report")
@@ -4971,10 +4946,8 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102005")
                 .name("Traditionalist")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .archetype()
+                .gameAction(StandardGameActions.archetypeMaster(false, true, false)));
 
         add(cards, CardBuilder.create("102006")
                 .name("Tragic Love Affair")

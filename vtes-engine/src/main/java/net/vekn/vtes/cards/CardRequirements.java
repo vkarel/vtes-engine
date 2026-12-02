@@ -1951,6 +1951,26 @@ public final class CardRequirements {
                 && view.optionalCard().map(Card::isLocation).orElse(false);
     }
 
+    /**
+     * Requires {@code subject} to have an attached {@link Card#isArchetype() archetype} card.
+     *
+     * @return archetype-attached requirement predicate
+     */
+    public static BiPredicate<Game, View> hasArchetype() {
+        return (game, subject) -> subject != null
+                && subject.attachedViews().stream()
+                        .anyMatch(v -> v.optionalCard().map(Card::isArchetype).orElse(false));
+    }
+
+    /**
+     * Requires {@code subject} not to currently have an attached {@link Card#isArchetype() archetype} card.
+     *
+     * @return no-archetype-attached requirement predicate
+     */
+    public static BiPredicate<Game, View> hasNoArchetype() {
+        return not(hasArchetype());
+    }
+
     private static UUID resolvePlayerId(View subject) {
         if (subject == null) {
             return null;

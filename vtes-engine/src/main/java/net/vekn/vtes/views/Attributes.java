@@ -425,4 +425,18 @@ public interface Attributes {
     String DIABLERIE_DISCIPLINE_RESOLVED = "diablerieDisciplineResolved";
     /** Comma-separated UUIDs of torpor vampires on which this vampire has attempted diablerie during the current turn. */
     String DIABLERIE_TARGETS_THIS_TURN = "diablerieTargetsThisTurn";
+    /** Attribute key on an attached archetype card marking that its once-per-turn effect has been used this turn. */
+    String ARCHETYPE_USED_THIS_TURN = "archetypeUsedThisTurn";
+    /** Attribute key on an {@code ActionView} recording the positive blood cost paid for that action. */
+    String PAID_BLOOD_COST = "paidBloodCost";
+    /** Attribute key on a minion marking that it has attempted at least one action during the current turn. */
+    String ATTEMPTED_ACTION_THIS_TURN = "attemptedActionThisTurn";
+    /** Attribute key on a minion marking that it has succeeded at an action during the current turn. */
+    String SUCCEEDED_ACTION_THIS_TURN = "succeededActionThisTurn";
+    /** Attribute key on {@code Curmudgeon} storing the UUID of the prey's chosen minion for the turn. */
+    String CURMUDGEON_TARGET = "curmudgeonTarget";
+    /** Comma-separated distinct discipline names used by the acting minion to play cards during an {@code ActionView}. */
+    String ACTION_DISCIPLINES_USED = "actionDisciplinesUsed";
+    /** Choice argument key for the {@code Dabbler} archetype post-action prompt. */
+    String DABBLER_CHOICE = "dabblerChoice";
 }

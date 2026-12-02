@@ -1918,13 +1918,26 @@ public class CombatView extends View {
             }
             if (acting.kind() == StrikeKind.COMBAT_ENDS) {
                 resolveSingleStrike(actingMinionId(), acting, defending);
+                net.vekn.vtes.effects.StandardGameActions.applyStrikeArchetypes(
+                        game(), defendingMinion(), actingMinion(), StrikeKind.COMBAT_ENDS);
             }
             if (defending.kind() == StrikeKind.COMBAT_ENDS) {
                 resolveSingleStrike(defendingMinionId(), defending, acting);
+                net.vekn.vtes.effects.StandardGameActions.applyStrikeArchetypes(
+                        game(), actingMinion(), defendingMinion(), StrikeKind.COMBAT_ENDS);
             }
             cleanupStrikePassState();
             enterEndOfCombat();
             return;
+        }
+
+        if (acting.kind() == StrikeKind.DODGE) {
+            net.vekn.vtes.effects.StandardGameActions.applyStrikeArchetypes(
+                    game(), defendingMinion(), actingMinion(), StrikeKind.DODGE);
+        }
+        if (defending.kind() == StrikeKind.DODGE) {
+            net.vekn.vtes.effects.StandardGameActions.applyStrikeArchetypes(
+                    game(), actingMinion(), defendingMinion(), StrikeKind.DODGE);
         }
 
         // Priority 2: First Strike sub-phase

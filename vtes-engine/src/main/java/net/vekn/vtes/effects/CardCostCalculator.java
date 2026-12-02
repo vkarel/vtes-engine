@@ -328,6 +328,9 @@ public final class CardCostCalculator {
             ActionView targetAction) {
         View targetView = targetGameAction != null ? targetGameAction : targetAction;
         EffectiveCost effective = effectiveCost(context);
+        if (targetAction != null && effective.bloodCost() > 0) {
+            targetAction.set(Attributes.PAID_BLOOD_COST, effective.bloodCost());
+        }
         if (effective.isZero()) {
             targetView.set(Attributes.COST_PAID, true);
             return PaymentStatus.PAID_IMMEDIATELY;
