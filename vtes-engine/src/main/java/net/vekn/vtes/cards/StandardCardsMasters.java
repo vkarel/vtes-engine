@@ -625,7 +625,7 @@ final class StandardCardsMasters {
                         .name("Blood Doll: Move 1 Blood to Pool")
                         .use()
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MASTER), isActivePlayer()))
+                        .usable(allOf(inPhase(Phase.MASTER), inWindow(GameWindow.MASTER_PHASE), isActivePlayer()))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
                                 && !provider.isContested()
@@ -646,7 +646,7 @@ final class StandardCardsMasters {
                         .name("Blood Doll: Move 1 Pool to Blood")
                         .use()
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MASTER), isActivePlayer()))
+                        .usable(allOf(inPhase(Phase.MASTER), inWindow(GameWindow.MASTER_PHASE), isActivePlayer()))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
                                 && !provider.isContested()
@@ -1602,11 +1602,21 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100691")
                 .name("Failsafe")
                 .type("Master")
+                .unique()
                 .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable(inPhase(Phase.MASTER))
+                        .evaluate((game, actionView) -> {
+                            PlayerView player = actionView.controller().as(PlayerView.class);
+                            StandardGameActions.putPlayedMasterInPlay(game, actionView, player);
+                            actionView.subject().ifPresent(card -> {
+                                game.checkContest(card);
+                                card.syncProvidedGameActions();
+                            });
+                        }))
+                .providedGameAction(StandardGameActions.failsafeBurnForPool()));
 
         add(cards, CardBuilder.create("100698")
                 .name("Fame")
@@ -1855,10 +1865,8 @@ final class StandardCardsMasters {
                 .name("Galaric's Legacy")
                 .type("Master")
                 .trifle()
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .attributeEffect(Attributes.SECT, Sect.ANARCH)
+                .gameAction(StandardGameActions.galaricsLegacyMaster()));
 
         add(cards, CardBuilder.create("100799")
                 .name("Gambit Accepted")
@@ -2614,10 +2622,7 @@ final class StandardCardsMasters {
                 .name("Life in the City")
                 .type("Master")
                 .trifle()
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .gameAction(StandardGameActions.lifeInTheCityMaster()));
 
         add(cards, CardBuilder.create("101108")
                 .name("Lilith's Blessing")
@@ -2860,6 +2865,9 @@ final class StandardCardsMasters {
                         .assignable(isPlayer())
                         .usable(allOf(
                                 inPhase(Phase.MASTER),
+                                (game, subject) -> subject instanceof PlayerView player
+                                        && player.pool() >= StandardGameActions.countControlledCardsInPlay(
+                                                game, player.id(), StandardGameActions.CARD_VILLEIN),
                                 controlsMinionMatching(allOf(
                                         isVampire(),
                                         anyOf(isReady(), isInTorpor()),
@@ -2869,6 +2877,11 @@ final class StandardCardsMasters {
                         .argumentValidator(Attributes.AMOUNT, StandardGameActions.minionTapAmountValidator())
                         .evaluate((game, actionView) -> {
                             PlayerView player = actionView.controller().as(PlayerView.class);
+                            int villeinSurcharge = StandardGameActions.countControlledCardsInPlay(
+                                    game, player.id(), StandardGameActions.CARD_VILLEIN);
+                            if (villeinSurcharge > 0) {
+                                StandardGameActions.payPool(game, player, villeinSurcharge);
+                            }
                             View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
                             int requested = actionView.optionalInteger(Attributes.AMOUNT, 0);
                             int moved = Math.min(Math.max(0, requested), target.optionalInteger(Attributes.BLOOD, 0));
@@ -4447,11 +4460,44 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100435")
                 .name("The Coven")
                 .type("Master")
+                .unique()
                 .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable(inPhase(Phase.MASTER))
+                        .evaluate((game, actionView) -> {
+                            PlayerView player = actionView.controller().as(PlayerView.class);
+                            StandardGameActions.putPlayedMasterInPlay(game, actionView, player);
+                            actionView.subject().ifPresent(card -> {
+                                game.checkContest(card);
+                                card.syncProvidedGameActions();
+                            });
+                        }))
+                .providedGameAction(StandardGameActions.theCovenAddBlood())
+                .trigger(TriggerDefinitionBuilder.create("100435:handoff")
+                        .name("The Coven (Discard Handoff)")
+                        .onPhaseBegin(Phase.DISCARD)
+                        .subjectScope(TriggerSubjectScope.CONTROLLER)
+                        .matchSubject(true)
+                        .optional(false)
+                        .effect((game, trigger, context) -> trigger.subject(game)
+                                .map(v -> v.as(PlayerView.class))
+                                .ifPresent(ctrl -> trigger.source(game)
+                                        .filter(coven -> coven.isInPlay() && !coven.isContested())
+                                        .ifPresent(coven -> ctrl.optionalId(Attributes.PREDATOR)
+                                                .flatMap(predId -> game.views()
+                                                        .filter(v -> predId.equals(v.id()))
+                                                        .filter(PlayerView.class::isInstance)
+                                                        .map(PlayerView.class::cast)
+                                                        .findFirst())
+                                                .ifPresent(predator -> {
+                                                    coven.set(Attributes.CONTROLLER, predator.id());
+                                                    coven.set(Attributes.ATTACHED_TO, predator.id());
+                                                    coven.syncProvidedGameActions();
+                                                    ctrl.reconcile();
+                                                    predator.reconcile();
+                                                }))))));
 
         add(cards, CardBuilder.create("100449")
                 .name("The Crocodile Temple")
@@ -5385,10 +5431,9 @@ final class StandardCardsMasters {
                 .type("Master")
                 .trifle()
                 .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                .gameAction(StandardGameActions.vesselMaster())
+                .providedGameAction(StandardGameActions.vesselBloodToPool())
+                .providedGameAction(StandardGameActions.vesselPoolToBlood()));
 
         add(cards, CardBuilder.create("102116")
                 .name("Vicissitude")
@@ -5420,10 +5465,7 @@ final class StandardCardsMasters {
                 .name("Villein")
                 .type("Master")
                 .trifle()
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .gameAction(StandardGameActions.villeinMaster()));
 
         add(cards, CardBuilder.create("102123")
                 .name("Virolax Facility")
@@ -5519,9 +5561,7 @@ final class StandardCardsMasters {
                 .name("Wash")
                 .type("Master")
                 .trifle()
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .masterOutOfTurn()
-                        .assignable(isPlayer())));
+                .gameAction(StandardGameActions.wash()));
 
         add(cards, CardBuilder.create("102152")
                 .name("Wasserschloss Anif, Austria")
@@ -5623,7 +5663,14 @@ final class StandardCardsMasters {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))
+                        .evaluate((game, actionView) -> {
+                            PlayerView player = actionView.controller().as(PlayerView.class);
+                            StandardGameActions.putPlayedMasterInPlay(game, actionView, player);
+                            actionView.subject().ifPresent(View::syncProvidedGameActions);
+                        }))
+                .providedGameAction(StandardGameActions.widerViewCycleCrypt())
+                .providedGameAction(StandardGameActions.widerViewBurnForPool()));
 
         add(cards, CardBuilder.create("102198")
                 .name("XTC-Laced Blood")

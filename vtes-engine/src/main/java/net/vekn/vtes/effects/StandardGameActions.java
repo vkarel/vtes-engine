@@ -334,6 +334,38 @@ public final class StandardGameActions {
     /** Choice option on {@link #DABBLER_CHOICE_ACTION} to burn 1 blood and unlock the acting vampire. */
     public static final String DABBLER_OPTION_BURN_TO_UNLOCK = "Burn 1 blood to unlock";
 
+    /** Card ID for {@code Blood Doll}. */
+    public static final String CARD_BLOOD_DOLL = "100199";
+    /** Card ID for {@code The Coven}. */
+    public static final String CARD_THE_COVEN = "100435";
+    /** Card ID for {@code Failsafe}. */
+    public static final String CARD_FAILSAFE = "100691";
+    /** Card ID for {@code Galaric's Legacy}. */
+    public static final String CARD_GALARICS_LEGACY = "100798";
+    /** Card ID for {@code Life in the City}. */
+    public static final String CARD_LIFE_IN_THE_CITY = "101104";
+    /** Card ID for {@code Vessel}. */
+    public static final String CARD_VESSEL = "102113";
+    /** Card ID for {@code Villein}. */
+    public static final String CARD_VILLEIN = "102121";
+    /** Card ID for {@code Wash}. */
+    public static final String CARD_WASH = "102151";
+    /** Card ID for {@code Wider View}. */
+    public static final String CARD_WIDER_VIEW = "102180";
+
+    /** Provided game action ID for {@code The Coven} (+2 blood). */
+    public static final String THE_COVEN_ADD_BLOOD = "100435:add_blood";
+    /** Provided game action ID for {@code Failsafe} (burn for +4 pool). */
+    public static final String FAILSAFE_BURN_FOR_POOL = "100691:burn_for_pool";
+    /** Provided game action ID for {@code Vessel} (move 1 blood to pool). */
+    public static final String VESSEL_BLOOD_TO_POOL = "102113:blood_to_pool";
+    /** Provided game action ID for {@code Vessel} (move 1 pool to blood). */
+    public static final String VESSEL_POOL_TO_BLOOD = "102113:pool_to_blood";
+    /** Provided game action ID for {@code Wider View} (1 transfer to cycle crypt). */
+    public static final String WIDER_VIEW_CYCLE_CRYPT = "102180:cycle_crypt";
+    /** Provided game action ID for {@code Wider View} (4 transfers to burn for +2 pool). */
+    public static final String WIDER_VIEW_BURN_FOR_POOL = "102180:burn_for_pool";
+
     private static final BiPredicate<Game, View> READY_MINION_ACTION = allOf(
             inPhase(Phase.MINION),
             isActivePlayer(),
@@ -2739,6 +2771,493 @@ public final class StandardGameActions {
                         if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
                             card.controller().reconcile();
                         }
+                    });
+                });
+    }
+
+    /**
+     * Counts in-play, uncontested cards with {@code cardId} currently attached to {@code host}.
+     *
+     * @param host   the host view, may be {@code null}
+     * @param cardId card ID to match, may be {@code null}
+     * @return count of matching attached cards
+     */
+    public static int countAttachedCards(View host, String cardId) {
+        if (host == null || cardId == null || !host.isInPlay()) {
+            return 0;
+        }
+        return (int) host.attachedViews().stream()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count();
+    }
+
+    /**
+     * Counts all in-play, uncontested cards with {@code cardId} controlled by {@code playerId}.
+     *
+     * @param game     the current game instance, may be {@code null}
+     * @param playerId controller player UUID, may be {@code null}
+     * @param cardId   card ID to match, may be {@code null}
+     * @return count of matching controlled cards in play
+     */
+    public static int countControlledCardsInPlay(Game game, UUID playerId, String cardId) {
+        if (game == null || playerId == null || cardId == null) {
+            return 0;
+        }
+        return (int) game.views()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count();
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Life in the City}
+     * (Trifle Master adding 1 blood to any ready vampire).
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder lifeInTheCityMaster() {
+        return GameActionDefinitionBuilder.create()
+                .master()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        inPhase(Phase.MASTER),
+                        CardRequirements.existsViewMatching(allOf(isVampire(), isReady()))))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(actionView -> {
+                            Game game = actionView.game();
+                            return game.views()
+                                    .filter(v -> isVampire().test(game, v))
+                                    .filter(v -> isReady().test(game, v))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, actionView) -> {
+                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    if (target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                        gainBloodCapped(target, 1);
+                    }
+                    discardPlayedMasterCard(game, actionView);
+                });
+    }
+
+    /**
+     * Creates the provided game action definition for {@code Failsafe}
+     * (if controller has fewer than 3 pool, use a master phase action to burn this card and gain 4 pool).
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder failsafeBurnForPool() {
+        return GameActionDefinitionBuilder.create(FAILSAFE_BURN_FOR_POOL)
+                .name("Failsafe: Burn for 4 Pool")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(isPlayer(), inPhase(Phase.MASTER), isActivePlayer()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && subject instanceof PlayerView player
+                        && isControlledBy(provider, player.id())
+                        && player.masterActions() >= 1
+                        && player.pool() < 3)
+                .evaluate((game, actionView) -> {
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    player.set(Attributes.MASTER_ACTIONS, Math.max(0, player.masterActions() - 1));
+                    player.set(Attributes.POOL, player.pool() + 4);
+                    actionView.provider().ifPresent(card -> {
+                        card.moveTo(Region.ASH_HEAP);
+                        player.reconcile();
+                    });
+                });
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Galaric's Legacy}
+     * (Trifle Master placed on a ready non-titled, non-Anarch vampire you control to make them Anarch).
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder galaricsLegacyMaster() {
+        BiPredicate<Game, View> validTarget = allOf(
+                isVampire(),
+                isReady(),
+                not(isTitled()),
+                not(hasSect(Sect.ANARCH)));
+        return GameActionDefinitionBuilder.create()
+                .master()
+                .assignable(isPlayer())
+                .usable(allOf(inPhase(Phase.MASTER), controlsMinionMatching(validTarget)))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(actionView -> {
+                            Game game = actionView.game();
+                            UUID controllerId = actionView.controllerId();
+                            return game.views()
+                                    .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> validTarget.test(game, v))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, actionView) -> {
+                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    putPlayedMasterInPlay(game, actionView, target);
+                });
+    }
+
+    /**
+     * Creates the provided game action definition for {@code The Coven}
+     * (lock to add 2 blood to a ready vampire you control).
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder theCovenAddBlood() {
+        return GameActionDefinitionBuilder.create(THE_COVEN_ADD_BLOOD)
+                .name("The Coven: Add 2 Blood")
+                .use()
+                .assignable(isPlayer())
+                .usable(isPlayer())
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.LOCKED, false)
+                        && subject instanceof PlayerView player
+                        && isControlledBy(provider, player.id())
+                        && controlsMinionMatching(allOf(isVampire(), isReady())).test(game, player))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(actionView -> {
+                            Game game = actionView.game();
+                            UUID controllerId = actionView.controllerId();
+                            return game.views()
+                                    .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> isVampire().test(game, v) && isReady().test(game, v))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, actionView) -> {
+                    actionView.provider().ifPresent(coven -> coven.set(Attributes.LOCKED, true));
+                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    gainBloodCapped(target, 2);
+                });
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Vessel}
+     * (1 pool Trifle Master placed on a vampire, optionally burning a {@code Blood Doll}).
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder vesselMaster() {
+        return GameActionDefinitionBuilder.create()
+                .master()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        inPhase(Phase.MASTER),
+                        canPayPool(1),
+                        CardRequirements.existsViewMatching(allOf(isVampire(), CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR))))))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY, Region.TORPOR)
+                        .candidates(actionView -> {
+                            Game game = actionView.game();
+                            return game.views()
+                                    .filter(v -> isVampire().test(game, v))
+                                    .filter(v -> v.isInPlay() && !v.isContested())
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD, EntityType.PERMANENT)
+                        .regions(Region.IN_PLAY)
+                        .selections(0, 1)
+                        .candidates(actionView -> actionView.game().views()
+                                .filter(v -> v.isInPlay() && !v.isContested())
+                                .filter(v -> CARD_BLOOD_DOLL.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                .map(View::id)
+                                .toList())
+                        .build())
+                .evaluate((game, actionView) -> {
+                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    putPlayedMasterInPlay(game, actionView, target);
+                    actionView.optionalId(Attributes.TARGET_CARD)
+                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .filter(v -> CARD_BLOOD_DOLL.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                            .ifPresent(doll -> {
+                                doll.moveTo(Region.ASH_HEAP);
+                                if (doll.optionalId(Attributes.CONTROLLER).isPresent()) {
+                                    doll.controller().reconcile();
+                                }
+                            });
+                });
+    }
+
+    /**
+     * Creates the provided game action definition for {@code Vessel} moving 1 blood from the
+     * attached vampire to its controller's pool during that controller's unlock phase.
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder vesselBloodToPool() {
+        return GameActionDefinitionBuilder.create(VESSEL_BLOOD_TO_POOL)
+                .name("Vessel: Move 1 Blood to Pool")
+                .use()
+                .assignable(isVampire())
+                .usable(allOf(inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE), isActivePlayer()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.VESSEL_USED_THIS_TURN, false)
+                        && subject != null
+                        && subject.isInPlay()
+                        && provider.controllerId().equals(subject.controllerId())
+                        && subject.optionalInteger(Attributes.BLOOD, 0) >= 1)
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                    provider.set(Attributes.VESSEL_USED_THIS_TURN, true);
+                    actionView.subject().ifPresent(host -> {
+                        payBlood(host, 1);
+                        if (host.controller() instanceof PlayerView ctrl) {
+                            ctrl.set(Attributes.POOL, ctrl.pool() + 1);
+                        }
+                    });
+                }));
+    }
+
+    /**
+     * Creates the provided game action definition for {@code Vessel} moving 1 pool from the
+     * attached vampire's controller to the vampire during that controller's unlock phase.
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder vesselPoolToBlood() {
+        return GameActionDefinitionBuilder.create(VESSEL_POOL_TO_BLOOD)
+                .name("Vessel: Move 1 Pool to Blood")
+                .use()
+                .assignable(isVampire())
+                .usable(allOf(inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE), isActivePlayer()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.VESSEL_USED_THIS_TURN, false)
+                        && subject != null
+                        && subject.isInPlay()
+                        && provider.controllerId().equals(subject.controllerId())
+                        && subject.controller() instanceof PlayerView ctrl
+                        && ctrl.pool() >= 1
+                        && subject.optionalInteger(Attributes.BLOOD, 0) < subject
+                                .optionalInteger(Attributes.CAPACITY, 0))
+                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                    provider.set(Attributes.VESSEL_USED_THIS_TURN, true);
+                    actionView.subject().ifPresent(host -> {
+                        if (host.controller() instanceof PlayerView ctrl && ctrl.pool() >= 1) {
+                            payPool(game, ctrl, 1);
+                            gainBloodCapped(host, 1);
+                        }
+                    });
+                }));
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Villein}
+     * (Trifle Master placed on a controlled vampire to move 2 to 5 blood to pool,
+     * costing +1 pool per existing {@code Villein} on that vampire and surcharging
+     * future {@code Minion Tap}s).
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder villeinMaster() {
+        return GameActionDefinitionBuilder.create()
+                .master()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        inPhase(Phase.MASTER),
+                        (game, subject) -> subject instanceof PlayerView player
+                                && game.views().anyMatch(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && isVampire().test(game, v)
+                                        && CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR)).test(game, v)
+                                        && canPayBlood(1).test(game, v)
+                                        && player.pool() >= countAttachedCards(v, CARD_VILLEIN))))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY, Region.TORPOR)
+                        .candidates(actionView -> {
+                            Game game = actionView.game();
+                            PlayerView player = actionView.controller().as(PlayerView.class);
+                            UUID controllerId = player.id();
+                            return game.views()
+                                    .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> isVampire().test(game, v))
+                                    .filter(v -> CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR)).test(game, v))
+                                    .filter(v -> canPayBlood(1).test(game, v))
+                                    .filter(v -> player.pool() >= countAttachedCards(v, CARD_VILLEIN))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                        .min(actionView -> {
+                            int blood = actionView.optionalId(Attributes.TARGET_MINION)
+                                    .map(id -> actionView.game().getView(id))
+                                    .map(v -> v.optionalInteger(Attributes.BLOOD, 0))
+                                    .orElse(0);
+                            return Math.min(2, blood);
+                        })
+                        .max(actionView -> {
+                            int blood = actionView.optionalId(Attributes.TARGET_MINION)
+                                    .map(id -> actionView.game().getView(id))
+                                    .map(v -> v.optionalInteger(Attributes.BLOOD, 0))
+                                    .orElse(0);
+                            return Math.min(5, blood);
+                        })
+                        .unit("blood")
+                        .build())
+                .evaluate((game, actionView) -> {
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    int surcharge = countAttachedCards(target, CARD_VILLEIN);
+                    if (surcharge > 0) {
+                        payPool(game, player, surcharge);
+                    }
+                    int requested = actionView.optionalInteger(Attributes.AMOUNT, 0);
+                    int moved = Math.min(Math.min(5, Math.max(0, requested)), target.optionalInteger(Attributes.BLOOD, 0));
+                    if (moved > 0) {
+                        payBlood(target, moved);
+                        player.set(Attributes.POOL, player.pool() + moved);
+                    }
+                    putPlayedMasterInPlay(game, actionView, target);
+                });
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for {@code Wash}
+     * (out-of-turn Trifle cancelling a predator or prey's Master card and refunding
+     * their master phase action immediately or at their next master phase).
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder wash() {
+        return GameActionDefinitionBuilder.create()
+                .masterOutOfTurn()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        inWindow(GameWindow.CANCEL_WINDOW),
+                        currentActionType(GameActionType.MASTER),
+                        (game, subject) -> {
+                            if (game == null || !(subject instanceof PlayerView self)) {
+                                return false;
+                            }
+                            UUID parentControllerId = game.view().currentGameAction()
+                                    .map(GameActionView::controllerId)
+                                    .orElse(null);
+                            if (parentControllerId == null) {
+                                return false;
+                            }
+                            UUID predId = self.optionalId(Attributes.PREDATOR).orElse(null);
+                            UUID preyId = self.optionalId(Attributes.PREY).orElse(null);
+                            return parentControllerId.equals(predId) || parentControllerId.equals(preyId);
+                        }))
+                .evaluate((game, actionView) -> {
+                    Optional<GameActionView> parentOpt = actionView.parent() != null
+                            ? Optional.of(actionView.parent())
+                            : game.view().currentGameAction().filter(ga -> !ga.id().equals(actionView.id()));
+                    actionView.cancelParent();
+                    parentOpt.ifPresent(parent -> {
+                        if (parent.controller() instanceof PlayerView targetPlayer) {
+                            boolean inTheirMasterPhase = game.view().phase() == Phase.MASTER
+                                    && targetPlayer.id().equals(game.view().activePlayerId());
+                            if (inTheirMasterPhase) {
+                                targetPlayer.set(Attributes.MASTER_ACTIONS, targetPlayer.masterActions() + 1);
+                            } else {
+                                int existing = targetPlayer.optionalInteger(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, 0);
+                                targetPlayer.set(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, existing + 1);
+                            }
+                        }
+                    });
+                    actionView.subject().ifPresent(card -> {
+                        card.moveTo(Region.ASH_HEAP);
+                        if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
+                            card.controller().reconcile();
+                        }
+                    });
+                });
+    }
+
+    /**
+     * Creates the provided game action definition for {@code Wider View}
+     * (spend 1 transfer during Influence phase to draw 1 crypt card and remove an uncontrolled
+     * crypt card from the game).
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder widerViewCycleCrypt() {
+        return GameActionDefinitionBuilder.create(WIDER_VIEW_CYCLE_CRYPT)
+                .name("Wider View: Cycle Crypt (1 Transfer)")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(inPhase(Phase.INFLUENCE), isActivePlayer(), hasTransfers(1)))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && subject instanceof PlayerView player
+                        && isControlledBy(provider, player.id())
+                        && !player.crypt().isEmpty())
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD, EntityType.MINION)
+                        .regions(Region.UNCONTROLLED)
+                        .selections(0, 1)
+                        .candidates(actionView -> {
+                            UUID controllerId = actionView.controllerId();
+                            return actionView.game().views()
+                                    .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, actionView) -> {
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    player.set(Attributes.TRANSFERS, Math.max(0, player.transfers() - 1));
+                    player.drawCryptCards(1);
+                    actionView.optionalId(Attributes.TARGET_CARD)
+                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
+                            .ifPresent(card -> card.moveTo(Region.REMOVED));
+                    player.reconcile();
+                });
+    }
+
+    /**
+     * Creates the provided game action definition for {@code Wider View}
+     * (spend 4 transfers during Influence phase to burn this card and gain 2 pool).
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder widerViewBurnForPool() {
+        return GameActionDefinitionBuilder.create(WIDER_VIEW_BURN_FOR_POOL)
+                .name("Wider View: Burn for 2 Pool (4 Transfers)")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(inPhase(Phase.INFLUENCE), isActivePlayer(), hasTransfers(4)))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && subject instanceof PlayerView player
+                        && isControlledBy(provider, player.id()))
+                .evaluate((game, actionView) -> {
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    player.set(Attributes.TRANSFERS, Math.max(0, player.transfers() - 4));
+                    player.set(Attributes.POOL, player.pool() + 2);
+                    actionView.provider().ifPresent(card -> {
+                        card.moveTo(Region.ASH_HEAP);
+                        player.reconcile();
                     });
                 });
     }

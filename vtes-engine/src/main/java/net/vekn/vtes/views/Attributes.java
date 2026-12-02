@@ -441,4 +441,8 @@ public interface Attributes {
     String DABBLER_CHOICE = "dabblerChoice";
     /** Attribute key on a {@code PlayerView} marking that a Trifle Master card has already granted +1 master action this turn. */
     String TRIFLE_USED_THIS_TURN = "trifleUsedThisTurn";
+    /** Attribute key on {@code Vessel} marking that its once-per-unlock-phase blood/pool transfer was used this turn. */
+    String VESSEL_USED_THIS_TURN = "vesselUsedThisTurn";
+    /** Attribute key on a {@code PlayerView} storing bonus master phase actions granted for the next turn (e.g. {@code Wash}). */
+    String BONUS_MASTER_ACTIONS_NEXT_TURN = "bonusMasterActionsNextTurn";
 }

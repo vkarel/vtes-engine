@@ -89,6 +89,15 @@ public final class StandardTriggers {
                                     .filter(v -> v.optionalString(Attributes.TRIFLE_USED_THIS_TURN).isPresent())
                                     .toList()
                                     .forEach(v -> v.set(Attributes.TRIFLE_USED_THIS_TURN, (String) null));
+                            game.views()
+                                    .filter(v -> v.optionalString(Attributes.VESSEL_USED_THIS_TURN).isPresent())
+                                    .toList()
+                                    .forEach(v -> v.set(Attributes.VESSEL_USED_THIS_TURN, (String) null));
+                            int bonusMasters = player.optionalInteger(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, 0);
+                            if (bonusMasters > 0) {
+                                player.set(Attributes.MASTER_ACTIONS, player.masterActions() + bonusMasters);
+                                player.set(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, (String) null);
+                            }
                             player.controlledPermanents().stream()
                                     .filter(v -> v.optionalString(Attributes.TITLE_CONTEST_RESOLVED_THIS_TURN).isPresent())
                                     .forEach(v -> v.set(Attributes.TITLE_CONTEST_RESOLVED_THIS_TURN, (String) null));
