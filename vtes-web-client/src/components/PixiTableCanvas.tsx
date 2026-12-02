@@ -18,6 +18,7 @@ import type {
   ClientEntity,
   KrcgCard,
 } from '../types/protocol';
+import { formatActionChoiceLabel } from './ActionPanel';
 import {
   buildProvideArgumentCommand,
   canConfirmSingleEntityTarget,
@@ -29,6 +30,9 @@ import {
   computeActionableHighlights,
   findPairedActions,
   formatPairedActionOptionLabel,
+  getUncontrolledEntityActions,
+  shouldReopenUncontrolledMenu,
+  type PendingUncontrolledMenu,
 } from './cardInteractionUtils';
 import { getCachedCardTexture, loadCardTexture } from './cardTextureCache';
 import { ContextOverlay } from './ContextOverlay';
@@ -279,6 +283,13 @@ type TableContextMenu =
       title: string;
       entityId: string;
       prompt: ClientArgumentPrompt;
+    }
+  | {
+      kind: 'UNCONTROLLED';
+      x: number;
+      y: number;
+      title: string;
+      entityId: string;
     };
 
 export function PixiTableCanvas() {
@@ -296,9 +307,12 @@ export function PixiTableCanvas() {
   const [hoveredEntityId, setHoveredEntityId] = useState<string | null>(null);
   const [ashHeapModalPlayerId, setAshHeapModalPlayerId] = useState<string | null>(null);
   const [actionMenu, setActionMenu] = useState<TableContextMenu | null>(null);
+  const [pendingUncontrolledMenu, setPendingUncontrolledMenu] =
+    useState<PendingUncontrolledMenu | null>(null);
   const hoveredRegionRef = useRef<{ id: string; region: string } | null>(null);
 
   const game = useAppSelector((state) => state.game.game);
+  const lastSequence = useAppSelector((state) => state.game.lastSequence);
   const playerOrder = useAppSelector((state) => state.game.playerOrder);
   const playersById = useAppSelector((state) => state.game.playersById);
   const entitiesById = useAppSelector((state) => state.game.entitiesById);
@@ -327,8 +341,53 @@ export function PixiTableCanvas() {
   );
 
   useEffect(() => {
+    if (argumentPrompt) {
+      setActionMenu(null);
+      return;
+    }
+    setActionMenu((prev) =>
+      prev?.kind === 'UNCONTROLLED' && prev.entityId === selectedEntityId ? prev : null,
+    );
+  }, [selectedEntityId, argumentPrompt]);
+
+  useEffect(() => {
     setActionMenu(null);
-  }, [selectedEntityId, game?.id, argumentPrompt?.gameActionId, argumentPrompt?.argumentName]);
+    setPendingUncontrolledMenu(null);
+  }, [game?.id]);
+
+  useEffect(() => {
+    setPendingUncontrolledMenu((prev) =>
+      prev && prev.entityId !== selectedEntityId ? null : prev,
+    );
+  }, [selectedEntityId]);
+
+  useEffect(() => {
+    if (!pendingUncontrolledMenu) {
+      return;
+    }
+    const decision = shouldReopenUncontrolledMenu(
+      pendingUncontrolledMenu,
+      lastSequence,
+      Boolean(argumentPrompt),
+      entitiesById,
+    );
+    if (decision === 'WAIT') {
+      return;
+    }
+    if (decision === 'REOPEN') {
+      setActionMenu({
+        kind: 'UNCONTROLLED',
+        x: pendingUncontrolledMenu.x,
+        y: pendingUncontrolledMenu.y,
+        title: pendingUncontrolledMenu.title,
+        entityId: pendingUncontrolledMenu.entityId,
+      });
+      setPendingUncontrolledMenu(null);
+      return;
+    }
+    setPendingUncontrolledMenu(null);
+    dispatch(selectEntity(null));
+  }, [pendingUncontrolledMenu, lastSequence, argumentPrompt, entitiesById, dispatch]);
 
   useEffect(() => {
     if (!actionMenu) {
@@ -337,6 +396,7 @@ export function PixiTableCanvas() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setActionMenu(null);
+        setPendingUncontrolledMenu(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -483,6 +543,7 @@ export function PixiTableCanvas() {
       tile.on('pointertap', (event) => {
         event.stopPropagation();
         setActionMenu(null);
+        setPendingUncontrolledMenu(null);
 
         if (candidateIds.has(entity.id)) {
           if (
@@ -540,6 +601,19 @@ export function PixiTableCanvas() {
               });
               return;
             }
+          }
+          if (game && viewerPlayerId && getUncontrolledEntityActions(entity).length > 0) {
+            const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 230));
+            const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 160));
+            dispatch(selectEntity(entity.id));
+            setActionMenu({
+              kind: 'UNCONTROLLED',
+              x: menuX,
+              y: menuY,
+              title: krcgCard?.name ?? entity.cardId ?? entity.type,
+              entityId: entity.id,
+            });
+            return;
           }
         }
 
@@ -1475,10 +1549,17 @@ export function PixiTableCanvas() {
         />
       )}
 
-      {actionMenu && game && viewerPlayerId && (
+      {actionMenu &&
+        game &&
+        viewerPlayerId &&
+        (actionMenu.kind !== 'UNCONTROLLED' ||
+          getUncontrolledEntityActions(entitiesById[actionMenu.entityId]).length > 0) && (
         <div
           className="card-action-menu-backdrop"
-          onClick={() => setActionMenu(null)}
+          onClick={() => {
+            setActionMenu(null);
+            setPendingUncontrolledMenu(null);
+          }}
         >
           <div
             className="card-action-menu"
@@ -1516,6 +1597,43 @@ export function PixiTableCanvas() {
                       idx,
                       actionMenu.choices,
                       actionMenu.card,
+                      t,
+                    )}
+                  </button>
+                ))
+              ) : actionMenu.kind === 'UNCONTROLLED' ? (
+                getUncontrolledEntityActions(entitiesById[actionMenu.entityId]).map((choice, idx) => (
+                  <button
+                    key={`${choice.actionId}-${choice.subjectId ?? ''}-${choice.providerId ?? ''}-${idx}`}
+                    type="button"
+                    role="menuitem"
+                    className="card-action-menu-item"
+                    onClick={() => {
+                      setPendingUncontrolledMenu({
+                        entityId: actionMenu.entityId,
+                        x: actionMenu.x,
+                        y: actionMenu.y,
+                        title: actionMenu.title,
+                        dispatchedSequence: lastSequence,
+                      });
+                      setActionMenu(null);
+                      dispatch(
+                        sendGameMessage({
+                          type: 'CHOOSE_GAME_ACTION',
+                          gameId: game.id,
+                          playerId: viewerPlayerId,
+                          actionId: choice.actionId,
+                          ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
+                          ...(choice.providerId ? { providerId: choice.providerId } : {}),
+                        }),
+                      );
+                    }}
+                  >
+                    {formatActionChoiceLabel(
+                      choice,
+                      game.attributes?.phase,
+                      entitiesById,
+                      cardsById,
                       t,
                     )}
                   </button>

@@ -5,6 +5,9 @@ import {
   computeActionableHighlights,
   findPairedActions,
   formatPairedActionOptionLabel,
+  getUncontrolledEntityActions,
+  shouldReopenUncontrolledMenu,
+  type PendingUncontrolledMenu,
 } from './cardInteractionUtils';
 
 const GOVERN_CARD: KrcgCard = {
@@ -157,5 +160,78 @@ describe('cardInteractionUtils', () => {
     expect(
       formatPairedActionOptionLabel(specialChoice[0], 0, specialChoice, HEART_OF_CITY_CARD),
     ).toBe('add_blood');
+  });
+
+  it('returns usable actions only for UNCONTROLLED entities with at least one action', () => {
+    const uncontrolledWithActions: ClientEntity = {
+      id: 'unc1',
+      type: 'CARD',
+      cardId: '200040',
+      region: 'UNCONTROLLED',
+      controllerId: 'p1',
+      usableGameActions: [
+        { actionId: 'standard_influence_to', subjectId: 'unc1', providerId: null },
+        { actionId: 'standard_influence_out', subjectId: 'unc1', providerId: null },
+      ],
+    };
+    const uncontrolledEmpty: ClientEntity = {
+      id: 'unc2',
+      type: 'CARD',
+      cardId: '200041',
+      region: 'UNCONTROLLED',
+      controllerId: 'p1',
+      usableGameActions: [],
+    };
+
+    expect(getUncontrolledEntityActions(uncontrolledWithActions)).toHaveLength(2);
+    expect(getUncontrolledEntityActions(uncontrolledEmpty)).toEqual([]);
+    expect(getUncontrolledEntityActions(entitiesById.vamp1)).toEqual([]);
+    expect(getUncontrolledEntityActions(null)).toEqual([]);
+    expect(getUncontrolledEntityActions(undefined)).toEqual([]);
+  });
+
+  it('decides whether to wait, reopen, or close the uncontrolled context menu after action execution', () => {
+    const pending: PendingUncontrolledMenu = {
+      entityId: 'unc1',
+      x: 120,
+      y: 200,
+      title: 'Anson',
+      dispatchedSequence: 10,
+    };
+
+    const withActions: Record<string, ClientEntity> = {
+      unc1: {
+        id: 'unc1',
+        type: 'CARD',
+        cardId: '200040',
+        region: 'UNCONTROLLED',
+        controllerId: 'p1',
+        usableGameActions: [
+          { actionId: 'standard_influence_to', subjectId: 'unc1', providerId: null },
+        ],
+      },
+    };
+
+    expect(shouldReopenUncontrolledMenu(null, 11, false, withActions)).toBe('CLOSE');
+    expect(shouldReopenUncontrolledMenu(pending, 10, false, withActions)).toBe('WAIT');
+    expect(shouldReopenUncontrolledMenu(pending, 11, true, withActions)).toBe('WAIT');
+    expect(shouldReopenUncontrolledMenu(pending, 11, false, withActions)).toBe('REOPEN');
+
+    const noActionsLeft: Record<string, ClientEntity> = {
+      unc1: {
+        ...withActions.unc1,
+        usableGameActions: [],
+      },
+    };
+    expect(shouldReopenUncontrolledMenu(pending, 11, false, noActionsLeft)).toBe('CLOSE');
+
+    const movedToReady: Record<string, ClientEntity> = {
+      unc1: {
+        ...withActions.unc1,
+        region: 'READY',
+      },
+    };
+    expect(shouldReopenUncontrolledMenu(pending, 11, false, movedToReady)).toBe('CLOSE');
+    expect(shouldReopenUncontrolledMenu(pending, 11, false, {})).toBe('CLOSE');
   });
 });

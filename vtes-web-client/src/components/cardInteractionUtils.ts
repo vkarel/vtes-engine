@@ -134,3 +134,45 @@ export function formatPairedActionOptionLabel(
   }
   return t('cardInteraction.optionFallback', { index: index + 1, actionId: choice.actionId });
 }
+
+export interface PendingUncontrolledMenu {
+  entityId: string;
+  x: number;
+  y: number;
+  title: string;
+  dispatchedSequence: number | null;
+}
+
+/**
+ * Returns usable game actions for an entity in the {@code UNCONTROLLED} region, or an empty
+ * array when the entity is missing, in another region, or has no usable actions.
+ */
+export function getUncontrolledEntityActions(
+  entity: ClientEntity | null | undefined,
+): ClientChooseAction[] {
+  if (!entity || entity.region !== 'UNCONTROLLED') {
+    return [];
+  }
+  const actions = entity.usableGameActions ?? [];
+  return actions.length > 0 ? actions : [];
+}
+
+/**
+ * Decides whether a previously opened uncontrolled-minion context menu should wait for the
+ * server response / argument prompt, reopen with updated actions, or close.
+ */
+export function shouldReopenUncontrolledMenu(
+  pending: PendingUncontrolledMenu | null,
+  currentSequence: number | null,
+  hasArgumentPrompt: boolean,
+  entitiesById: Record<string, ClientEntity>,
+): 'WAIT' | 'REOPEN' | 'CLOSE' {
+  if (!pending) {
+    return 'CLOSE';
+  }
+  if (hasArgumentPrompt || currentSequence === pending.dispatchedSequence) {
+    return 'WAIT';
+  }
+  const entity = entitiesById[pending.entityId];
+  return getUncontrolledEntityActions(entity).length > 0 ? 'REOPEN' : 'CLOSE';
+}
