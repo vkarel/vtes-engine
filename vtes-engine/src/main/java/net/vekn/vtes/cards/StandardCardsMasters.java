@@ -3805,37 +3805,32 @@ final class StandardCardsMasters {
                 .type("Master")
                 .clan("Salubri")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Salubri")))))));
+                .unique()
+                .archetype()
+                .attributeEffect(Attributes.STRENGTH, 1)
+                .gameAction(StandardGameActions.salubriArchetypeMaster(2, false))
+                .providedGameAction(StandardGameActions.saulotsAvengingFistRush()));
 
         add(cards, CardBuilder.create("102258")
                 .name("Saulot's Guiding Wisdom")
                 .type("Master")
                 .clan("Salubri")
                 .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(1),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Salubri")))))));
+                .unique()
+                .archetype()
+                .attributeEffect(Attributes.TITLE, Title.VOTES_2)
+                .gameAction(StandardGameActions.salubriArchetypeMaster(1, true))
+                .providedGameAction(StandardGameActions.saulotsGuidingWisdomAbstain())
+                .providedGameAction(StandardGameActions.saulotsGuidingWisdomEndCombat()));
 
         add(cards, CardBuilder.create("102259")
                 .name("Saulot's Healing Touch")
                 .type("Master")
                 .clan("Salubri")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Salubri")))))));
+                .unique()
+                .archetype()
+                .gameAction(StandardGameActions.salubriArchetypeMaster(0, false))
+                .providedGameAction(StandardGameActions.saulotsHealingTouchHeal()));
 
         add(cards, CardBuilder.create("101704")
                 .name("Seattle Committee")

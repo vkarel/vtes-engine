@@ -25,6 +25,7 @@ import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
@@ -308,6 +309,21 @@ public final class StandardGameActions {
     public static final String ARCHETYPE_SOCIOPATH = "101823";
     /** Card ID for {@code Traditionalist} archetype master card. */
     public static final String ARCHETYPE_TRADITIONALIST = "102005";
+    /** Card ID for {@code Saulot's Avenging Fist} unique Salubri archetype master card. */
+    public static final String ARCHETYPE_SAULOTS_AVENGING_FIST = "102257";
+    /** Card ID for {@code Saulot's Guiding Wisdom} unique Salubri archetype master card. */
+    public static final String ARCHETYPE_SAULOTS_GUIDING_WISDOM = "102258";
+    /** Card ID for {@code Saulot's Healing Touch} unique Salubri archetype master card. */
+    public static final String ARCHETYPE_SAULOTS_HEALING_TOUCH = "102259";
+
+    /** Standard provided action ID for entering combat via {@code Saulot's Avenging Fist}. */
+    public static final String SAULOTS_AVENGING_FIST_RUSH = "standard_saulots_avenging_fist_rush";
+    /** Standard provided game action ID for forcing a vampire to abstain via {@code Saulot's Guiding Wisdom}. */
+    public static final String SAULOTS_GUIDING_WISDOM_ABSTAIN = "standard_saulots_guiding_wisdom_abstain";
+    /** Standard provided game action ID for ending combat before range via {@code Saulot's Guiding Wisdom}. */
+    public static final String SAULOTS_GUIDING_WISDOM_END_COMBAT = "standard_saulots_guiding_wisdom_end_combat";
+    /** Standard provided action ID for healing another minion via {@code Saulot's Healing Touch}. */
+    public static final String SAULOTS_HEALING_TOUCH_HEAL = "standard_saulots_healing_touch_heal";
 
     /** Standard provided game action ID for choosing a {@code Curmudgeon} target during the prey's unlock phase. */
     public static final String CURMUDGEON_CHOOSE_TARGET = "standard_curmudgeon_choose_target";
@@ -737,11 +753,25 @@ public final class StandardGameActions {
         int cost = DEFAULT_RESCUE_BLOOD_COST;
         if (actor != null) {
             cost += actor.integerValue(Attributes.RESCUE_COST_MODIFIER, 0).value();
+            if (target != null
+                    && hasAttachedCard(actor, ARCHETYPE_SAULOTS_HEALING_TOUCH)
+                    && !hasClan("Tremere").test(game, target)) {
+                cost -= 2;
+            }
         }
         if (target != null && (actor == null || !target.id().equals(actor.id()))) {
             cost += target.integerValue(Attributes.RESCUE_COST_MODIFIER, 0).value();
         }
         return Math.max(0, cost);
+    }
+
+    private static boolean hasAttachedCard(View minion, String cardId) {
+        if (minion == null || cardId == null || !minion.isInPlay()) {
+            return false;
+        }
+        return minion.attachedViews().stream()
+                .anyMatch(v -> v.isInPlay() && !v.isContested()
+                        && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
     private static void moveRescuedVampireToReady(Game game, View target) {
@@ -751,6 +781,15 @@ public final class StandardGameActions {
                 .filter(PlayerView.class::isInstance)
                 .findFirst()
                 .ifPresent(View::reconcile));
+    }
+
+    private static void completeRescueToReady(Game game, View actor, View target) {
+        moveRescuedVampireToReady(game, target);
+        if (actor != null
+                && hasAttachedCard(actor, ARCHETYPE_SAULOTS_HEALING_TOUCH)
+                && !hasClan("Tremere").test(game, target)) {
+            gainBloodCapped(target, 1);
+        }
     }
 
     private static void resolveRescueAction(Game game, ActionView action) {
@@ -766,7 +805,7 @@ public final class StandardGameActions {
         }
         int cost = effectiveRescueCost(game, actor, target);
         if (cost == 0) {
-            moveRescuedVampireToReady(game, target);
+            completeRescueToReady(game, actor, target);
             return;
         }
         int actorBlood = actor.optionalInteger(Attributes.BLOOD, 0);
@@ -786,7 +825,7 @@ public final class StandardGameActions {
             if (targetPay > 0) {
                 target.set(Attributes.BLOOD, targetBlood - targetPay);
             }
-            moveRescuedVampireToReady(game, target);
+            completeRescueToReady(game, actor, target);
             return;
         }
         if (minActorPay == maxActorPay) {
@@ -798,7 +837,7 @@ public final class StandardGameActions {
             if (targetPay > 0) {
                 target.set(Attributes.BLOOD, targetBlood - targetPay);
             }
-            moveRescuedVampireToReady(game, target);
+            completeRescueToReady(game, actor, target);
             return;
         }
 
@@ -1907,6 +1946,265 @@ public final class StandardGameActions {
                         card.controller().reconcile();
                     }
                 });
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for a unique Salubri {@code Archetype}
+     * Master card placed on a controlled Salubri vampire without an existing archetype.
+     *
+     * @param poolCost        pool cost to play the card (0 if free)
+     * @param independentOnly {@code true} if the target Salubri must be {@link Sect#INDEPENDENT}
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder salubriArchetypeMaster(int poolCost, boolean independentOnly) {
+        BiPredicate<Game, View> validTarget = independentOnly
+                ? allOf(isVampire(), hasClan("Salubri"), hasSect(Sect.INDEPENDENT), hasNoArchetype())
+                : allOf(isVampire(), hasClan("Salubri"), hasNoArchetype());
+        BiPredicate<Game, View> baseUsable = allOf(
+                inPhase(Phase.MASTER),
+                controlsMinionMatching(allOf(isReady(), hasClan("Salubri"))),
+                controlsMinionMatching(validTarget));
+        BiPredicate<Game, View> usable = poolCost > 0
+                ? allOf(baseUsable, canPayPool(poolCost))
+                : baseUsable;
+        return GameActionDefinitionBuilder.create()
+                .master()
+                .assignable(isPlayer())
+                .usable(usable)
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY, Region.TORPOR)
+                        .candidates(actionView -> {
+                            Game game = actionView.game();
+                            UUID controllerId = actionView.controllerId();
+                            return game.views()
+                                    .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> validTarget.test(game, v))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, actionView) -> {
+                    View card = actionView.subject()
+                            .orElseThrow(() -> TraceContext.of(actionView, "salubriArchetypeMaster")
+                                    .noSuchElement("Subject is missing for Salubri archetype master action")
+                                    .build());
+                    View targetMinion = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    card.moveTo(Region.IN_PLAY);
+                    targetMinion.attachView(card);
+                    game.checkContest(card);
+                    card.syncProvidedGameActions();
+                    if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
+                        card.controller().reconcile();
+                    }
+                });
+    }
+
+    /**
+     * Creates the provided action definition for {@code Saulot's Avenging Fist}, allowing the
+     * attached Salubri to enter combat with a non-Salubri vampire as a directed action (+1 stealth
+     * if targeting a Tremere).
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder saulotsAvengingFistRush() {
+        return GameActionDefinitionBuilder.create(SAULOTS_AVENGING_FIST_RUSH)
+                .name("Enter Combat (Saulot's Avenging Fist)")
+                .action(ActionDefinition.builder(SAULOTS_AVENGING_FIST_RUSH)
+                        .enterCombat()
+                        .directed(true)
+                        .baseStealth((game, action) -> action.targetMinion()
+                                .map(t -> hasClan("Tremere").test(game, t) ? 1 : 0)
+                                .orElse(0))
+                        .resolveAction((game, action) -> action.targetMinionId()
+                                .ifPresent(tId -> CombatView.createFromAction(game, action, tId, false)))
+                        .build())
+                .assignable(allOf(isVampire(), hasClan("Salubri")))
+                .usable(READY_MINION_ACTION)
+                .usable((game, provider, subject) -> game != null
+                        && provider != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && game.views().anyMatch(v -> isVampire().test(game, v)
+                                && isReady().test(game, v)
+                                && !hasClan("Salubri").test(game, v)))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(actionView -> {
+                            Game game = actionView.game();
+                            return game.views()
+                                    .filter(v -> isVampire().test(game, v))
+                                    .filter(v -> isReady().test(game, v))
+                                    .filter(v -> !hasClan("Salubri").test(game, v))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build());
+    }
+
+    /**
+     * Creates the provided game action definition for {@code Saulot's Guiding Wisdom}, allowing
+     * the attached Salubri to lock during any referendum to force a vampire to abstain.
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder saulotsGuidingWisdomAbstain() {
+        return GameActionDefinitionBuilder.create(SAULOTS_GUIDING_WISDOM_ABSTAIN)
+                .name("Force Abstain (Saulot's Guiding Wisdom)")
+                .use()
+                .assignable(allOf(isVampire(), hasClan("Salubri")))
+                .usable((game, provider, subject) -> {
+                    if (game == null || provider == null || subject == null
+                            || !provider.isInPlay()
+                            || provider.isContested()
+                            || !isReadyAndUnlocked().test(game, subject)
+                            || subject.isContested()) {
+                        return false;
+                    }
+                    Optional<ReferendumView> refOpt = game.view().currentReferendum();
+                    if (refOpt.isEmpty()) {
+                        return false;
+                    }
+                    ReferendumView ref = refOpt.get();
+                    return game.views().anyMatch(v -> isVampire().test(game, v)
+                            && isReady().test(game, v)
+                            && !ref.isMinionAbstaining(v.id()));
+                })
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(actionView -> {
+                            Game game = actionView.game();
+                            Optional<ReferendumView> refOpt = game.view().currentReferendum();
+                            if (refOpt.isEmpty()) {
+                                return List.of();
+                            }
+                            ReferendumView ref = refOpt.get();
+                            return game.views()
+                                    .filter(v -> isVampire().test(game, v))
+                                    .filter(v -> isReady().test(game, v))
+                                    .filter(v -> !ref.isMinionAbstaining(v.id()))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, actionView) -> {
+                    View actor = actionView.subject()
+                            .orElseThrow(() -> TraceContext.of(actionView, "saulotsGuidingWisdomAbstain")
+                                    .noSuchElement("Subject is missing for Guiding Wisdom abstain")
+                                    .build());
+                    UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
+                    actor.set(Attributes.LOCKED, true);
+                    game.view().currentReferendum().ifPresent(ref -> ref.cancelMinionVotesAndAbstain(targetId));
+                });
+    }
+
+    /**
+     * Creates the provided game action definition for {@code Saulot's Guiding Wisdom}, allowing
+     * the attached Salubri to lock once per turn before range is determined to end a combat
+     * involving another minion controlled by its Methuselah.
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder saulotsGuidingWisdomEndCombat() {
+        return GameActionDefinitionBuilder.create(SAULOTS_GUIDING_WISDOM_END_COMBAT)
+                .name("End Combat (Saulot's Guiding Wisdom)")
+                .use()
+                .assignable(allOf(isVampire(), hasClan("Salubri")))
+                .usable((game, provider, subject) -> {
+                    if (game == null || provider == null || subject == null
+                            || !provider.isInPlay()
+                            || provider.isContested()
+                            || provider.optionalBoolean(Attributes.ARCHETYPE_USED_THIS_TURN, false)
+                            || !isReadyAndUnlocked().test(game, subject)
+                            || subject.isContested()) {
+                        return false;
+                    }
+                    Optional<CombatView> combatOpt = game.view().currentCombat();
+                    if (combatOpt.isEmpty()) {
+                        return false;
+                    }
+                    CombatView combat = combatOpt.get();
+                    if (combat.step() != CombatStep.BEFORE_RANGE) {
+                        return false;
+                    }
+                    UUID selfId = subject.id();
+                    if (selfId.equals(combat.actingMinionId()) || selfId.equals(combat.defendingMinionId())) {
+                        return false;
+                    }
+                    UUID controllerId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+                    return controllerId != null
+                            && (controllerId.equals(combat.actingPlayerId())
+                                    || controllerId.equals(combat.defendingPlayerId()));
+                })
+                .evaluate((game, actionView) -> {
+                    View provider = actionView.provider()
+                            .orElseThrow(() -> TraceContext.of(actionView, "saulotsGuidingWisdomEndCombat")
+                                    .noSuchElement("Provider is missing for Guiding Wisdom end combat")
+                                    .build());
+                    View actor = actionView.subject()
+                            .orElseThrow(() -> TraceContext.of(actionView, "saulotsGuidingWisdomEndCombat")
+                                    .noSuchElement("Subject is missing for Guiding Wisdom end combat")
+                                    .build());
+                    provider.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+                    actor.set(Attributes.LOCKED, true);
+                    game.view().currentCombat().ifPresent(CombatView::enterEndOfCombat);
+                });
+    }
+
+    /**
+     * Creates the provided action definition for {@code Saulot's Healing Touch}, allowing the
+     * attached Salubri to add 1 blood or life to another ready minion (not to exceed starting life)
+     * as a +1 stealth undirected action.
+     *
+     * @return the configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder saulotsHealingTouchHeal() {
+        return GameActionDefinitionBuilder.create(SAULOTS_HEALING_TOUCH_HEAL)
+                .name("Heal Minion (Saulot's Healing Touch)")
+                .action(ActionDefinition.builder(SAULOTS_HEALING_TOUCH_HEAL)
+                        .directed(false)
+                        .baseStealth(1)
+                        .resolveAction((game, action) -> action.targetMinion().ifPresent(target -> {
+                            if (isVampire().test(game, target)) {
+                                gainBloodCapped(target, 1);
+                            } else {
+                                int startingLife = target.optionalCard()
+                                        .map(c -> c.get(Card.LIFE))
+                                        .map(Conversions::toInteger)
+                                        .orElse(0);
+                                int currentLife = target.optionalInteger(Attributes.LIFE, 0);
+                                if (startingLife > 0 && currentLife < startingLife) {
+                                    target.set(Attributes.LIFE, currentLife + 1);
+                                }
+                            }
+                        }))
+                        .build())
+                .assignable(allOf(isVampire(), hasClan("Salubri")))
+                .usable(READY_MINION_ACTION)
+                .usable((game, provider, subject) -> game != null
+                        && provider != null
+                        && subject != null
+                        && provider.isInPlay()
+                        && !provider.isContested()
+                        && game.views().anyMatch(v -> !v.id().equals(subject.id())
+                                && isMinion().test(game, v)
+                                && isReady().test(game, v)))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(actionView -> {
+                            Game game = actionView.game();
+                            UUID selfId = actionView.subjectId().orElse(null);
+                            return game.views()
+                                    .filter(v -> !v.id().equals(selfId))
+                                    .filter(v -> isMinion().test(game, v))
+                                    .filter(v -> isReady().test(game, v))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build());
     }
 
     /**
