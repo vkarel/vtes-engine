@@ -16,6 +16,7 @@ import net.vekn.vtes.effects.ActionResolutionEffect;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.ReferendumEffectConsumer;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.DrawActionRole;
@@ -923,7 +924,8 @@ public class GameEventHandler {
             }
             if (!action.optionalBoolean(Attributes.COST_FIZZLED, false)) {
                 action.definition().resolve(game, action);
-                if (action.state() == ActionState.IN_COMBAT) {
+                if (action.state() == ActionState.IN_COMBAT
+                        || game.view().currentGameAction().isPresent()) {
                     context.leave();
                     return;
                 }
@@ -944,17 +946,28 @@ public class GameEventHandler {
         if (outcome == ActionOutcome.BLOCKED
                 && blockingMinionId != null
                 && !action.optionalBoolean(Attributes.POST_BLOCK_DONE, false)) {
-            game.views()
+            View blocker = game.views()
                     .filter(v -> blockingMinionId.equals(v.id()))
                     .findFirst()
-                    .ifPresent(blocker -> blocker.set(Attributes.LOCKED, true));
-            context.info("Action blocked; combat begins between "
-                    + actingMinionId
-                    + " and "
-                    + blockingMinionId);
-            CombatView.createFromAction(game, action, blockingMinionId, true);
-            context.leave();
-            return;
+                    .orElse(null);
+            if (blocker != null) {
+                blocker.set(Attributes.LOCKED, true);
+            }
+            if (action.definition().skipsCombatOnBlock()) {
+                if (StandardGameActions.handleBlockedSelfRescue(game, action, blocker)) {
+                    context.leave();
+                    return;
+                }
+                action.set(Attributes.POST_BLOCK_DONE, true);
+            } else {
+                context.info("Action blocked; combat begins between "
+                        + actingMinionId
+                        + " and "
+                        + blockingMinionId);
+                CombatView.createFromAction(game, action, blockingMinionId, true);
+                context.leave();
+                return;
+            }
         }
 
         for (ActionEffectView effectView : effects) {
@@ -1000,12 +1013,13 @@ public class GameEventHandler {
             gameView.clearCurrentAction();
         }
         GameWindow currentWindow = gameView.currentWindow();
-        if (currentWindow == GameWindow.ACTION_DECLARATION
-                || currentWindow == GameWindow.REACTION_WINDOW
-                || currentWindow == GameWindow.REFERENDUM_TERMS
-                || currentWindow == GameWindow.REFERENDUM_PRE_POLLING
-                || currentWindow == GameWindow.REFERENDUM_POLLING
-                || currentWindow == GameWindow.REFERENDUM_POST) {
+        if (gameView.currentReferendumId().isEmpty()
+                && (currentWindow == GameWindow.ACTION_DECLARATION
+                        || currentWindow == GameWindow.REACTION_WINDOW
+                        || currentWindow == GameWindow.REFERENDUM_TERMS
+                        || currentWindow == GameWindow.REFERENDUM_PRE_POLLING
+                        || currentWindow == GameWindow.REFERENDUM_POLLING
+                        || currentWindow == GameWindow.REFERENDUM_POST)) {
             gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
         }
         enqueueCheckGameState(game);

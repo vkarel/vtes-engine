@@ -119,7 +119,7 @@ public class GameActionView extends View {
      * @throws EngineNoSuchElementException   if {@code gameActionId} or its
      *                                        definition cannot be resolved
      */
-    void initGameAction() {
+    public void initGameAction() {
         TraceContext context = TraceContext.of(this, "initGameAction").enter();
         context.require(() -> this.definition == null && state() == GameActionState.INITIALIZING,
                 "GameAction is already initialized");

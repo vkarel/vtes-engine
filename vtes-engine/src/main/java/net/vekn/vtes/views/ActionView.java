@@ -184,6 +184,11 @@ public class ActionView extends View {
         }
 
         ActionView actionView = builder.build();
+        if (actionDef.actionKind() == ActionKind.DIABLERIE) {
+            actionView.targetMinionId()
+                    .ifPresent(targetId -> net.vekn.vtes.effects.StandardGameActions
+                            .recordDiablerieTargetThisTurn(actingMinion, targetId));
+        }
         findPlayerView(game, actingPlayerId).ifPresent(player -> {
             int charges = player.optionalInteger(Attributes.FUTURE_ACTION_STEALTH_CHARGES, 0);
             if (charges > 0) {
@@ -195,6 +200,10 @@ public class ActionView extends View {
         });
         boolean directed = actionDef.isDirected(game, actionView);
         actionView.set(Attributes.DIRECTED, directed);
+        int dynamicStealthDelta = actionDef.baseStealth(game, actionView) - actionDef.baseStealth();
+        if (dynamicStealthDelta != 0) {
+            actionView.set(Attributes.STEALTH, actionView.optionalInteger(Attributes.STEALTH, 0) + dynamicStealthDelta);
+        }
 
         UUID targetPlayerId = actionView.effectiveTargetPlayerId().orElse(null);
         List<UUID> order = computeBlockingOrder(game, actingPlayerId, directed, targetPlayerId);
@@ -1547,8 +1556,9 @@ public class ActionView extends View {
             return;
         }
         Optional<View> actorOpt = actingMinion();
+        Region requiredRegion = definition().requiredActorRegion();
         if (actorOpt.isEmpty()
-                || actorOpt.get().optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+                || actorOpt.get().optionalEnum(Attributes.REGION, Region.class, null) != requiredRegion) {
             enterResolving(ActionOutcome.FAILED);
             return;
         }

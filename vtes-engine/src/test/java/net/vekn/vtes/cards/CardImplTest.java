@@ -177,6 +177,7 @@ class CardImplTest {
                 StandardGameActions.BLEED,
                 StandardGameActions.HUNT,
                 StandardGameActions.RESCUE,
+                StandardGameActions.RESCUE_SELF,
                 StandardGameActions.DIABLERIE,
                 StandardGameActions.CAST_VOTES,
                 StandardGameActions.CAST_BALLOT,

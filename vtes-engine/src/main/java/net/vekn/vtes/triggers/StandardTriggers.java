@@ -65,6 +65,10 @@ public final class StandardTriggers {
                                     .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                     .filter(v -> v.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN).isPresent())
                                     .forEach(v -> v.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, (String) null));
+                            game.views()
+                                    .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> v.optionalString(Attributes.DIABLERIE_TARGETS_THIS_TURN).isPresent())
+                                    .forEach(v -> v.set(Attributes.DIABLERIE_TARGETS_THIS_TURN, (String) null));
                             player.controlledPermanents().stream()
                                     .filter(v -> v.optionalString(Attributes.TITLE_CONTEST_RESOLVED_THIS_TURN).isPresent())
                                     .forEach(v -> v.set(Attributes.TITLE_CONTEST_RESOLVED_THIS_TURN, (String) null));

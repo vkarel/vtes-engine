@@ -575,6 +575,7 @@ class ViewTest {
                                                 StandardGameActions.BLEED,
                                                 StandardGameActions.HUNT,
                                                 StandardGameActions.RESCUE,
+                                                StandardGameActions.RESCUE_SELF,
                                                 StandardGameActions.DIABLERIE,
                                                 StandardGameActions.CAST_VOTES,
                                                 StandardGameActions.CAST_BALLOT,
@@ -622,7 +623,7 @@ class ViewTest {
                 // Locking prevents usability while assigned actions remain
                 vampView.set(Attributes.LOCKED, true);
                 assertThat(vampView.usableGameActions()).isEmpty();
-                assertThat(vampView.gameActions()).hasSize(11);
+                assertThat(vampView.gameActions()).hasSize(12);
         }
 
         @Test

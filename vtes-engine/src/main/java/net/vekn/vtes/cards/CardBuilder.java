@@ -1123,6 +1123,7 @@ public final class CardBuilder {
      */
     public CardBuilder withDisciplineMasterEffects(String discipline) {
         Objects.requireNonNull(discipline, "discipline is null");
+        this.attributes.put(net.vekn.vtes.views.Attributes.DISCIPLINE_CARD, "true");
         for (AttributeEffect effect : StandardGameActions.disciplineMasterEffects(discipline, attributes.get(Card.NAME))) {
             withAttributeEffect(effect);
         }
@@ -1377,6 +1378,16 @@ public final class CardBuilder {
      */
     public CardBuilder cannotVoteAgainstBloodHunt() {
         this.attributes.put(net.vekn.vtes.views.Attributes.CANNOT_VOTE_AGAINST_BLOOD_HUNT, "true");
+        return this;
+    }
+
+    /**
+     * Marks this vampire so a Blood Hunt referendum cannot be called on it after committing diablerie.
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotCallBloodHunt() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.CANNOT_CALL_BLOOD_HUNT, "true");
         return this;
     }
 
@@ -1774,6 +1785,7 @@ public final class CardBuilder {
         if (isVampire) {
             addUnique(resolvedGameActions, StandardGameActions.HUNT);
             addUnique(resolvedGameActions, StandardGameActions.RESCUE);
+            addUnique(resolvedGameActions, StandardGameActions.RESCUE_SELF);
             addUnique(resolvedGameActions, StandardGameActions.DIABLERIE);
             addUnique(resolvedGameActions, StandardGameActions.CAST_VOTES);
             addUnique(resolvedGameActions, StandardGameActions.CAST_BALLOT);

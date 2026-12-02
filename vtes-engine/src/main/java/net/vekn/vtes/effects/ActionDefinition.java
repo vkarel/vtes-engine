@@ -12,6 +12,7 @@ import java.util.function.ToIntBiFunction;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 
@@ -48,6 +49,18 @@ public interface ActionDefinition {
      */
     default int baseStealth() {
         return 0;
+    }
+
+    /**
+     * Computes the dynamic base stealth for a specific {@link ActionView} instance.
+     * Defaults to {@link #baseStealth()}.
+     *
+     * @param game   the current game instance
+     * @param action the active minion action view
+     * @return base stealth for {@code action}
+     */
+    default int baseStealth(Game game, ActionView action) {
+        return baseStealth();
     }
 
     /**
@@ -202,6 +215,26 @@ public interface ActionDefinition {
     }
 
     /**
+     * Returns the {@link Region} in which the acting minion must remain for this action
+     * to stay valid during asynchronous participant validation. Defaults to {@link Region#READY}.
+     *
+     * @return required actor region
+     */
+    default Region requiredActorRegion() {
+        return Region.READY;
+    }
+
+    /**
+     * Returns {@code true} if blocking this action skips normal combat and delegates
+     * to special post-block handling (such as self-rescue from torpor).
+     *
+     * @return {@code true} when combat is skipped on block
+     */
+    default boolean skipsCombatOnBlock() {
+        return false;
+    }
+
+    /**
      * Creates a new empty {@link Builder} for constructing an {@link ActionDefinition}.
      *
      * @return a new builder
@@ -231,8 +264,11 @@ public interface ActionDefinition {
         private int baseBleed;
         private boolean locksActingMinion = true;
         private boolean putsVampireInPlay;
+        private Region requiredActorRegion = Region.READY;
+        private boolean skipsCombatOnBlock;
         private String referendumDefinitionId;
         private BiPredicate<Game, ActionView> directedPredicate;
+        private ToIntBiFunction<Game, ActionView> baseStealthFn;
         private BiConsumer<Game, ActionView> resolver;
         private ToIntBiFunction<Game, ActionView> variableBloodCostFn;
         private ToIntBiFunction<Game, ActionView> variablePoolCostFn;
@@ -404,6 +440,18 @@ public interface ActionDefinition {
         }
 
         /**
+         * Configures a dynamic base stealth supplier for this action.
+         *
+         * @param fn function returning base stealth for the action instance, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code fn} is null
+         */
+        public Builder baseStealth(ToIntBiFunction<Game, ActionView> fn) {
+            this.baseStealthFn = Objects.requireNonNull(fn, "baseStealth function is null");
+            return this;
+        }
+
+        /**
          * Sets the innate base bleed bonus granted by this action on declaration.
          *
          * @param baseBleed base bleed bonus value
@@ -518,6 +566,29 @@ public interface ActionDefinition {
         }
 
         /**
+         * Configures the {@link Region} in which the acting minion must remain during the action.
+         *
+         * @param region required actor region, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code region} is null
+         */
+        public Builder requiredActorRegion(Region region) {
+            this.requiredActorRegion = Objects.requireNonNull(region, "RequiredActorRegion is null");
+            return this;
+        }
+
+        /**
+         * Configures whether blocking this action skips combat.
+         *
+         * @param skipsCombatOnBlock {@code true} to skip combat when blocked
+         * @return this builder
+         */
+        public Builder skipsCombatOnBlock(boolean skipsCombatOnBlock) {
+            this.skipsCombatOnBlock = skipsCombatOnBlock;
+            return this;
+        }
+
+        /**
          * Builds and returns a new immutable {@link ActionDefinition} instance.
          *
          * @return the constructed action definition
@@ -535,9 +606,12 @@ public interface ActionDefinition {
             final boolean putsVampire = this.putsVampireInPlay;
             final String refDefId = this.referendumDefinitionId;
             final BiPredicate<Game, ActionView> directed = this.directedPredicate;
+            final ToIntBiFunction<Game, ActionView> dynamicStealth = this.baseStealthFn;
             final BiConsumer<Game, ActionView> actionResolver = this.resolver;
             final ToIntBiFunction<Game, ActionView> varBlood = this.variableBloodCostFn;
             final ToIntBiFunction<Game, ActionView> varPool = this.variablePoolCostFn;
+            final Region actorRegion = this.requiredActorRegion;
+            final boolean skipCombat = this.skipsCombatOnBlock;
             final List<CombatCarryoverSpec> carryovers = List.copyOf(this.combatCarryovers);
 
             return new ActionDefinition() {
@@ -554,6 +628,11 @@ public interface ActionDefinition {
                 @Override
                 public int baseStealth() {
                     return stealth;
+                }
+
+                @Override
+                public int baseStealth(Game game, ActionView action) {
+                    return dynamicStealth != null ? dynamicStealth.applyAsInt(game, action) : stealth;
                 }
 
                 @Override
@@ -609,6 +688,16 @@ public interface ActionDefinition {
                 @Override
                 public int variablePoolCost(Game game, ActionView action) {
                     return varPool != null ? Math.max(0, varPool.applyAsInt(game, action)) : 0;
+                }
+
+                @Override
+                public Region requiredActorRegion() {
+                    return actorRegion;
+                }
+
+                @Override
+                public boolean skipsCombatOnBlock() {
+                    return skipCombat;
                 }
             };
         }

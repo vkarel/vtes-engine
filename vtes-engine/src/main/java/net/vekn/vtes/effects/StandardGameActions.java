@@ -12,6 +12,7 @@ import java.util.function.BiPredicate;
 import java.util.function.ToIntFunction;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.DisciplineHelper;
@@ -23,6 +24,7 @@ import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
@@ -158,10 +160,56 @@ public final class StandardGameActions {
     public static final String RESCUE = "standard_rescue";
 
     /**
+     * Default blood cost for rescuing a vampire from torpor.
+     */
+    public static final int DEFAULT_RESCUE_BLOOD_COST = 2;
+
+    /**
+     * Standard game action identifier for a vampire in torpor rescuing itself.
+     */
+    public static final String RESCUE_SELF = "standard_rescue_self";
+
+    /**
+     * Internal game action identifier for choosing how rescue blood cost is split
+     * between
+     * the acting vampire and the rescued vampire.
+     */
+    public static final String RESCUE_PAY_SPLIT = "standard_rescue_pay_split";
+
+    /**
+     * Internal game action identifier for choosing whether to commit diablerie
+     * after blocking
+     * a self-rescue action from torpor.
+     */
+    public static final String SELF_RESCUE_BLOCKED_DIABLERIE = "standard_self_rescue_blocked_diablerie";
+
+    /**
+     * Referendum definition identifier for a Blood Hunt referendum triggered by
+     * diablerie.
+     */
+    public static final String BLOOD_HUNT_REFERENDUM = "standard_blood_hunt";
+
+    /**
+     * Option value representing committing diablerie on a blocked self-rescue.
+     */
+    public static final String CHOICE_DIABLERIE = "DIABLERIE";
+
+    /**
+     * Option value representing declining diablerie on a blocked self-rescue.
+     */
+    public static final String CHOICE_DECLINE = "DECLINE";
+
+    /**
      * Standard game action identifier for committing diablerie on a vampire in
      * torpor.
      */
     public static final String DIABLERIE = "standard_diablerie";
+
+    /**
+     * Internal game action identifier for optionally searching the acting player's library
+     * for a Master: Discipline card when diablerizing an older vampire.
+     */
+    public static final String DIABLERIE_SEARCH_DISCIPLINE = "standard_diablerie_search_discipline";
 
     /**
      * Standard game action identifier for paying blood during the unlock phase to
@@ -233,6 +281,71 @@ public final class StandardGameActions {
     private static BiPredicate<Game, View> hasAnyVampireInTorpor() {
         return (game, subject) -> game != null && game.views()
                 .anyMatch(v -> isVampire().test(game, v) && inRegion(Region.TORPOR).test(game, v));
+    }
+
+    /**
+     * Returns {@code true} if {@code actor} has already attempted a {@link #DIABLERIE} action
+     * targeting {@code targetId} during the current turn.
+     *
+     * @param actor    the acting vampire view, may be {@code null}
+     * @param targetId the target torpor vampire UUID, may be {@code null}
+     * @return {@code true} if {@code actor} already targeted {@code targetId} this turn
+     */
+    public static boolean hasAttemptedDiablerieOnTargetThisTurn(View actor, UUID targetId) {
+        if (actor == null || targetId == null) {
+            return false;
+        }
+        String raw = actor.optionalString(Attributes.DIABLERIE_TARGETS_THIS_TURN).orElse("");
+        if (raw.isBlank()) {
+            return false;
+        }
+        String needle = targetId.toString();
+        for (String token : raw.split(",")) {
+            if (needle.equals(token.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Records that {@code actor} has attempted a {@link #DIABLERIE} action targeting
+     * {@code targetId} during the current turn.
+     *
+     * @param actor    the acting vampire view, may be {@code null}
+     * @param targetId the target torpor vampire UUID, may be {@code null}
+     */
+    public static void recordDiablerieTargetThisTurn(View actor, UUID targetId) {
+        if (actor == null || targetId == null || hasAttemptedDiablerieOnTargetThisTurn(actor, targetId)) {
+            return;
+        }
+        String existing = actor.optionalString(Attributes.DIABLERIE_TARGETS_THIS_TURN).orElse("");
+        String updated = existing.isBlank() ? targetId.toString() : existing + "," + targetId;
+        actor.set(Attributes.DIABLERIE_TARGETS_THIS_TURN, updated);
+    }
+
+    private static BiPredicate<Game, View> hasEligibleDiablerieTargetInTorpor() {
+        return (game, subject) -> game != null && game.views()
+                .anyMatch(v -> isVampire().test(game, v)
+                        && inRegion(Region.TORPOR).test(game, v)
+                        && !hasAttemptedDiablerieOnTargetThisTurn(subject, v.id()));
+    }
+
+    private static GameActionArgument diablerieTargetArgument(String argumentName) {
+        return EntityChoiceArgument.builder(argumentName)
+                .entityTypes(EntityType.MINION)
+                .regions(Region.TORPOR)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    View actor = actionView.subject().orElse(null);
+                    return game.views()
+                            .filter(v -> isVampire().test(game, v)
+                                    && inRegion(Region.TORPOR).test(game, v)
+                                    && !hasAttemptedDiablerieOnTargetThisTurn(actor, v.id()))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
     }
 
     private StandardGameActions() {
@@ -563,42 +676,321 @@ public final class StandardGameActions {
         });
     }
 
-    private static void resolveRescueAction(Game game, ActionView action) {
-        action.targetMinion().ifPresent(target -> {
-            if (target.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR) {
-                target.moveTo(Region.READY);
-                target.optionalId(Attributes.CONTROLLER).ifPresent(ctrlId -> game.views()
-                        .filter(v -> ctrlId.equals(v.id()))
-                        .filter(PlayerView.class::isInstance)
-                        .findFirst()
-                        .ifPresent(View::reconcile));
-            }
-        });
+    /**
+     * Computes the effective blood cost to rescue {@code target} (performed by
+     * {@code actor}),
+     * starting from {@link #DEFAULT_RESCUE_BLOOD_COST} (2) and applying
+     * {@link Attributes#RESCUE_COST_MODIFIER}
+     * on {@code actor} and (if distinct) {@code target}, floored at {@code 0}.
+     *
+     * @param game   the current game instance
+     * @param actor  the acting vampire view, may be {@code null}
+     * @param target the rescued vampire view, may be {@code null}
+     * @return non-negative effective blood cost
+     */
+    public static int effectiveRescueCost(Game game, View actor, View target) {
+        int cost = DEFAULT_RESCUE_BLOOD_COST;
+        if (actor != null) {
+            cost += actor.integerValue(Attributes.RESCUE_COST_MODIFIER, 0).value();
+        }
+        if (target != null && (actor == null || !target.id().equals(actor.id()))) {
+            cost += target.integerValue(Attributes.RESCUE_COST_MODIFIER, 0).value();
+        }
+        return Math.max(0, cost);
     }
 
-    private static void resolveDiablerieAction(ActionView action) {
-        action.targetMinion().ifPresent(target -> {
-            if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+    private static void moveRescuedVampireToReady(Game game, View target) {
+        target.moveTo(Region.READY);
+        target.optionalId(Attributes.CONTROLLER).ifPresent(ctrlId -> game.views()
+                .filter(v -> ctrlId.equals(v.id()))
+                .filter(PlayerView.class::isInstance)
+                .findFirst()
+                .ifPresent(View::reconcile));
+    }
+
+    private static void resolveRescueAction(Game game, ActionView action) {
+        Optional<View> actorOpt = action.actingMinion();
+        Optional<View> targetOpt = action.targetMinion();
+        if (actorOpt.isEmpty() || targetOpt.isEmpty()) {
+            return;
+        }
+        View actor = actorOpt.get();
+        View target = targetOpt.get();
+        if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+            return;
+        }
+        int cost = effectiveRescueCost(game, actor, target);
+        if (cost == 0) {
+            moveRescuedVampireToReady(game, target);
+            return;
+        }
+        int actorBlood = actor.optionalInteger(Attributes.BLOOD, 0);
+        int targetBlood = target.optionalInteger(Attributes.BLOOD, 0);
+        if (actorBlood + targetBlood < cost) {
+            return;
+        }
+        int minActorPay = Math.max(0, cost - targetBlood);
+        int maxActorPay = Math.min(cost, actorBlood);
+        Optional<Integer> chosenActorPay = action.optionalInteger(Attributes.RESCUE_ACTOR_BLOOD);
+        if (chosenActorPay.isPresent()) {
+            int actorPay = Math.max(minActorPay, Math.min(maxActorPay, chosenActorPay.get()));
+            int targetPay = cost - actorPay;
+            if (actorPay > 0) {
+                actor.set(Attributes.BLOOD, actorBlood - actorPay);
+            }
+            if (targetPay > 0) {
+                target.set(Attributes.BLOOD, targetBlood - targetPay);
+            }
+            moveRescuedVampireToReady(game, target);
+            return;
+        }
+        if (minActorPay == maxActorPay) {
+            int actorPay = minActorPay;
+            int targetPay = cost - actorPay;
+            if (actorPay > 0) {
+                actor.set(Attributes.BLOOD, actorBlood - actorPay);
+            }
+            if (targetPay > 0) {
+                target.set(Attributes.BLOOD, targetBlood - targetPay);
+            }
+            moveRescuedVampireToReady(game, target);
+            return;
+        }
+
+        UUID promptId = UUID.randomUUID();
+        UUID actingPlayerId = action.actingPlayerId();
+        Entity.Builder builder = Entity.builder()
+                .id(promptId)
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, actingPlayerId)
+                .attribute(Attributes.CONTROLLER, actingPlayerId)
+                .attribute(Attributes.GAME_ACTION_ID, RESCUE_PAY_SPLIT)
+                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                .attribute(Attributes.CURRENT_ARGUMENT_INDEX, 0)
+                .attribute(Attributes.ACTION, action.id())
+                .attribute(Attributes.ACTING_MINION, actor.id())
+                .attribute(Attributes.TARGET_MINION, target.id())
+                .attribute(Attributes.AMOUNT, Integer.toString(cost));
+        game.view().optionalId(Attributes.GAME_ACTION)
+                .ifPresent(parentId -> builder.attribute(Attributes.PARENT, parentId));
+        game.registerEntity(builder.build());
+        game.view().set(Attributes.GAME_ACTION, promptId);
+        GameActionView promptView = game.getView(promptId, GameActionView.class);
+        promptView.initGameAction();
+    }
+
+    private static void resolveRescueSelfAction(Game game, ActionView action) {
+        Optional<View> actorOpt = action.actingMinion();
+        if (actorOpt.isEmpty()) {
+            return;
+        }
+        View actor = actorOpt.get();
+        if (actor.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+            return;
+        }
+        int cost = effectiveRescueCost(game, actor, actor);
+        int blood = actor.optionalInteger(Attributes.BLOOD, 0);
+        if (blood < cost) {
+            return;
+        }
+        if (cost > 0) {
+            actor.set(Attributes.BLOOD, blood - cost);
+        }
+        moveRescuedVampireToReady(game, actor);
+    }
+
+    /**
+     * Handles post-block diablerie choice when a self-rescue from torpor is
+     * blocked.
+     *
+     * @param game    the current game instance
+     * @param action  the blocked self-rescue action
+     * @param blocker the blocking minion view, may be {@code null}
+     * @return {@code true} if an interactive diablerie choice prompt was opened for
+     *         the blocker's controller
+     */
+    public static boolean handleBlockedSelfRescue(Game game, ActionView action, View blocker) {
+        if (game == null || action == null || blocker == null || !isVampire().test(game, blocker)) {
+            return false;
+        }
+        Optional<View> actorOpt = action.actingMinion();
+        if (actorOpt.isEmpty()) {
+            return false;
+        }
+        View victim = actorOpt.get();
+        if (!isVampire().test(game, victim)
+                || victim.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+            return false;
+        }
+        UUID blockerControllerId = blocker.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (blockerControllerId == null) {
+            return false;
+        }
+        UUID promptId = UUID.randomUUID();
+        Entity.Builder builder = Entity.builder()
+                .id(promptId)
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, blockerControllerId)
+                .attribute(Attributes.CONTROLLER, blockerControllerId)
+                .attribute(Attributes.GAME_ACTION_ID, SELF_RESCUE_BLOCKED_DIABLERIE)
+                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                .attribute(Attributes.CURRENT_ARGUMENT_INDEX, 0)
+                .attribute(Attributes.ACTION, action.id())
+                .attribute(Attributes.ACTING_MINION, blocker.id())
+                .attribute(Attributes.TARGET_MINION, victim.id());
+        game.view().optionalId(Attributes.GAME_ACTION)
+                .ifPresent(parentId -> builder.attribute(Attributes.PARENT, parentId));
+        game.registerEntity(builder.build());
+        game.view().set(Attributes.GAME_ACTION, promptId);
+        GameActionView promptView = game.getView(promptId, GameActionView.class);
+        promptView.initGameAction();
+        return true;
+    }
+
+    /**
+     * Starts a standalone Blood Hunt referendum targeting {@code diablerist}.
+     *
+     * @param game            the current game instance
+     * @param diablerist      the vampire who committed diablerie
+     * @param callingPlayerId the controller of {@code diablerist} who holds initial
+     *                        referendum impulse
+     * @return the created {@link ReferendumView}
+     */
+    public static ReferendumView startBloodHuntReferendum(Game game, View diablerist, UUID callingPlayerId) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(diablerist, "Diablerist is null");
+        Objects.requireNonNull(callingPlayerId, "CallingPlayerId is null");
+        ReferendumView referendum = ReferendumView.builder(game)
+                .referendumDefinitionId(BLOOD_HUNT_REFERENDUM)
+                .callingPlayerId(callingPlayerId)
+                .callingMinionId(diablerist.id())
+                .argument(Attributes.TARGET_MINION, diablerist.id().toString())
+                .build();
+        referendum.setBloodHunt(true);
+        game.view().set(Attributes.CURRENT_REFERENDUM, referendum.id());
+        referendum.set(Attributes.REFERENDUM_STATE, ReferendumState.PRE_POLLING);
+        referendum.set(Attributes.IMPULSE_PLAYER, callingPlayerId);
+        referendum.set(Attributes.CONSECUTIVE_PASSES, 0);
+        game.view().setWindow(GameWindow.REFERENDUM_PRE_POLLING);
+        return referendum;
+    }
+
+    /**
+     * Creates the {@link ReferendumDefinition} for a Blood Hunt referendum
+     * triggered by diablerie.
+     *
+     * @return the Blood Hunt {@link ReferendumDefinition}
+     */
+    public static ReferendumDefinition bloodHuntReferendumDefinition() {
+        return ReferendumDefinition.builder(BLOOD_HUNT_REFERENDUM)
+                .resolvePassed((game, referendum) -> referendum.targetMinion()
+                        .filter(View::isInPlay)
+                        .ifPresent(diablerist -> diablerist.burn(Region.ASH_HEAP)))
+                .build();
+    }
+
+    private static boolean isDisciplineCard(View cardView) {
+        return cardView != null
+                && cardView.optionalCard()
+                        .map(c -> Boolean.parseBoolean(c.get(Attributes.DISCIPLINE_CARD)))
+                        .orElse(false);
+    }
+
+    private static void shuffleLibrary(PlayerView player) {
+        if (player == null) {
+            return;
+        }
+        List<CardView> remaining = new ArrayList<>(player.library());
+        java.util.Collections.shuffle(remaining);
+        for (int i = 0; i < remaining.size(); i++) {
+            remaining.get(i).set(Attributes.INDEX, i);
+        }
+        player.reconcile();
+    }
+
+    private static void completeDiablerie(Game game, View diablerist, View victim) {
+        if (game == null || diablerist == null || victim == null) {
+            return;
+        }
+        if (victim.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+            return;
+        }
+        int victimBlood = victim.optionalInteger(Attributes.BLOOD, 0);
+        if (victimBlood > 0) {
+            diablerist.set(Attributes.BLOOD, diablerist.optionalInteger(Attributes.BLOOD, 0) + victimBlood);
+            victim.set(Attributes.BLOOD, 0);
+        }
+        UUID diableristCtrlId = diablerist.optionalId(Attributes.CONTROLLER).orElse(null);
+        for (View attached : List.copyOf(victim.attachedViews())) {
+            boolean isEquipment = attached.optionalCard()
+                    .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
+                    .orElse(false);
+            if (isEquipment) {
+                victim.detachView(attached);
+                if (diableristCtrlId != null) {
+                    attached.set(Attributes.CONTROLLER, diableristCtrlId);
+                }
+                diablerist.attachView(attached);
+                game.checkContest(attached);
+            }
+        }
+        victim.burn(Region.ASH_HEAP);
+        diablerist.reconcile();
+        if (diableristCtrlId != null) {
+            PlayerView ctrlPlayer = resolvePlayerView(game, diableristCtrlId);
+            if (ctrlPlayer != null) {
+                ctrlPlayer.reconcile();
+            }
+        }
+        if (!diablerist.booleanValue(Attributes.CANNOT_CALL_BLOOD_HUNT, false).value()
+                && diablerist.isInPlay()
+                && diableristCtrlId != null) {
+            startBloodHuntReferendum(game, diablerist, diableristCtrlId);
+        }
+    }
+
+    private static void resolveDiablerieAction(Game game, ActionView action) {
+        Optional<View> targetOpt = action.targetMinion();
+        Optional<View> actorOpt = action.actingMinion();
+        if (targetOpt.isEmpty() || actorOpt.isEmpty()) {
+            return;
+        }
+        View target = targetOpt.get();
+        View actor = actorOpt.get();
+        if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+            return;
+        }
+        int victimCapacity = target.integerValue(Attributes.CAPACITY, 0).value();
+        int actorCapacity = actor.integerValue(Attributes.CAPACITY, 0).value();
+        if (victimCapacity > actorCapacity
+                && !action.optionalBoolean(Attributes.DIABLERIE_DISCIPLINE_RESOLVED, false)) {
+            boolean hasDisciplineInLibrary = action.actingPlayer()
+                    .map(player -> player.library().stream().anyMatch(StandardGameActions::isDisciplineCard))
+                    .orElse(false);
+            if (hasDisciplineInLibrary) {
+                UUID promptId = UUID.randomUUID();
+                UUID actingPlayerId = action.actingPlayerId();
+                Entity.Builder builder = Entity.builder()
+                        .id(promptId)
+                        .type(EntityType.GAME_ACTION)
+                        .attribute(Attributes.OWNER, actingPlayerId)
+                        .attribute(Attributes.CONTROLLER, actingPlayerId)
+                        .attribute(Attributes.GAME_ACTION_ID, DIABLERIE_SEARCH_DISCIPLINE)
+                        .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                        .attribute(Attributes.CURRENT_ARGUMENT_INDEX, 0)
+                        .attribute(Attributes.ACTION, action.id())
+                        .attribute(Attributes.ACTING_MINION, actor.id())
+                        .attribute(Attributes.TARGET_MINION, target.id());
+                game.view().optionalId(Attributes.GAME_ACTION)
+                        .ifPresent(parentId -> builder.attribute(Attributes.PARENT, parentId));
+                game.registerEntity(builder.build());
+                game.view().set(Attributes.GAME_ACTION, promptId);
+                GameActionView promptView = game.getView(promptId, GameActionView.class);
+                promptView.initGameAction();
                 return;
             }
-            Optional<View> actorOpt = action.actingMinion();
-            if (actorOpt.isPresent()) {
-                View actor = actorOpt.get();
-                int victimCapacity = target.integerValue(Attributes.CAPACITY, 0).value();
-                int actorCapacity = actor.integerValue(Attributes.CAPACITY, 0).value();
-                if (victimCapacity > actorCapacity) {
-                    TraceContext.of(action, "diablerie")
-                            .info("Blood Hunt triggered: victim capacity " + victimCapacity
-                                    + " exceeds diablerist capacity " + actorCapacity);
-                }
-                int victimBlood = target.optionalInteger(Attributes.BLOOD, 0);
-                if (victimBlood > 0) {
-                    actor.set(Attributes.BLOOD, actor.optionalInteger(Attributes.BLOOD, 0) + victimBlood);
-                    target.set(Attributes.BLOOD, 0);
-                }
-            }
-            target.burn(Region.ASH_HEAP);
-        });
+        }
+        completeDiablerie(game, actor, target);
     }
 
     /**
@@ -642,6 +1034,22 @@ public final class StandardGameActions {
     }
 
     /**
+     * Creates the ongoing {@link ActionDefinition} for rescuing oneself from
+     * torpor.
+     *
+     * @return the {@link ActionDefinition} for self-rescue from torpor
+     */
+    public static ActionDefinition rescueSelfActionDefinition() {
+        return ActionDefinition.builder(RESCUE_SELF)
+                .rescue()
+                .directed(false)
+                .requiredActorRegion(Region.TORPOR)
+                .skipsCombatOnBlock(true)
+                .resolveAction(StandardGameActions::resolveRescueSelfAction)
+                .build();
+    }
+
+    /**
      * Creates the ongoing {@link ActionDefinition} for the standard diablerie
      * action in torpor.
      *
@@ -651,7 +1059,8 @@ public final class StandardGameActions {
         return ActionDefinition.builder(DIABLERIE)
                 .diablerie()
                 .directed((game, action) -> isTargetControlledByOtherPlayer(game, action, Attributes.TARGET_MINION))
-                .resolveAction((game, action) -> resolveDiablerieAction(action))
+                .baseStealth((game, action) -> isTargetControlledByOtherPlayer(game, action, Attributes.TARGET_MINION) ? 0 : 1)
+                .resolveAction(StandardGameActions::resolveDiablerieAction)
                 .build();
     }
 
@@ -741,7 +1150,8 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates the mandatory unlock-phase game action allowing a vampire to pay the required
+     * Creates the mandatory unlock-phase game action allowing a vampire to pay the
+     * required
      * blood cost to continue contesting its title against another contender.
      *
      * @return the {@link GameActionDefinition} for paying a title contest
@@ -764,7 +1174,8 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates the mandatory unlock-phase game action allowing a vampire to yield a contested
+     * Creates the mandatory unlock-phase game action allowing a vampire to yield a
+     * contested
      * title, permanently losing the title and its benefits.
      *
      * @return the {@link GameActionDefinition} for yielding a contested title
@@ -798,7 +1209,8 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates the mandatory unlock-phase game action allowing a controller to pay 1 pool
+     * Creates the mandatory unlock-phase game action allowing a controller to pay 1
+     * pool
      * to continue contesting a unique permanent against another contender.
      *
      * @return the {@link GameActionDefinition} for paying a permanent contest
@@ -820,7 +1232,8 @@ public final class StandardGameActions {
     }
 
     /**
-     * Creates the mandatory unlock-phase game action allowing a controller to yield a
+     * Creates the mandatory unlock-phase game action allowing a controller to yield
+     * a
      * contested unique permanent, moving it directly to its owner's ash heap.
      *
      * @return the {@link GameActionDefinition} for yielding a permanent contest
@@ -1101,6 +1514,159 @@ public final class StandardGameActions {
     }
 
     /**
+     * Creates the definition for a vampire in {@link Region#TORPOR} rescuing
+     * itself.
+     *
+     * @return the {@link GameActionDefinition} for self-rescue from torpor
+     */
+    public static GameActionDefinition rescueSelf() {
+        return GameActionDefinitionBuilder.create(RESCUE_SELF)
+                .name("Rescue Self from Torpor")
+                .action(rescueSelfActionDefinition())
+                .assignable(isVampire())
+                .usable(allOf(
+                        inPhase(Phase.MINION),
+                        inWindow(GameWindow.MINION_PHASE_ACTION),
+                        isActivePlayer(),
+                        inRegion(Region.TORPOR),
+                        (game, subject) -> subject != null && !subject.isContested(),
+                        (game, subject) -> subject.optionalInteger(Attributes.BLOOD, 0) >= effectiveRescueCost(game,
+                                subject, subject)))
+                .build();
+    }
+
+    /**
+     * Internal game action prompting the acting Methuselah to split the rescue
+     * blood cost
+     * between the acting vampire and the rescued vampire.
+     *
+     * @return the {@link GameActionDefinition} for rescue blood split
+     */
+    public static GameActionDefinition rescuePaySplit() {
+        return GameActionDefinitionBuilder.create(RESCUE_PAY_SPLIT)
+                .name("Rescue Blood Split")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(NumberRangeArgument.builder(Attributes.RESCUE_ACTOR_BLOOD)
+                        .min(actionView -> {
+                            int cost = actionView.optionalInteger(Attributes.AMOUNT, DEFAULT_RESCUE_BLOOD_COST);
+                            int targetBlood = actionView.optionalId(Attributes.TARGET_MINION)
+                                    .map(id -> actionView.game().getView(id))
+                                    .map(v -> v.optionalInteger(Attributes.BLOOD, 0))
+                                    .orElse(0);
+                            return Math.max(0, cost - targetBlood);
+                        })
+                        .max(actionView -> {
+                            int cost = actionView.optionalInteger(Attributes.AMOUNT, DEFAULT_RESCUE_BLOOD_COST);
+                            int actorBlood = actionView.optionalId(Attributes.ACTING_MINION)
+                                    .map(id -> actionView.game().getView(id))
+                                    .map(v -> v.optionalInteger(Attributes.BLOOD, 0))
+                                    .orElse(0);
+                            return Math.min(cost, actorBlood);
+                        })
+                        .unit("blood")
+                        .build())
+                .evaluate((game, promptView) -> promptView.optionalId(Attributes.ACTION)
+                        .map(id -> game.getView(id, ActionView.class))
+                        .ifPresent(action -> {
+                            action.set(Attributes.RESCUE_ACTOR_BLOOD,
+                                    promptView.optionalInteger(Attributes.RESCUE_ACTOR_BLOOD, 0));
+                            game.queue().pushFirst(Events.resolveAction(action.id()));
+                        }))
+                .build();
+    }
+
+    /**
+     * Internal game action prompting the blocking vampire's controller whether to
+     * commit
+     * diablerie (and trigger a Blood Hunt) after blocking a self-rescue from
+     * torpor.
+     *
+     * @return the {@link GameActionDefinition} for blocked self-rescue diablerie
+     *         choice
+     */
+    public static GameActionDefinition selfRescueBlockedDiablerie() {
+        return GameActionDefinitionBuilder.create(SELF_RESCUE_BLOCKED_DIABLERIE)
+                .name("Diablerie After Blocking Self-Rescue")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument
+                        .builder(Attributes.DIABLERIE_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem(CHOICE_DIABLERIE, "Commit Diablerie"),
+                                new ArgumentPromptSpec.OptionItem(CHOICE_DECLINE, "Decline")))
+                        .build())
+                .evaluate((game, promptView) -> promptView.optionalId(Attributes.ACTION)
+                        .map(id -> game.getView(id, ActionView.class))
+                        .ifPresent(action -> {
+                            action.set(Attributes.POST_BLOCK_DONE, true);
+                            String choice = promptView.optionalString(Attributes.DIABLERIE_CHOICE)
+                                    .orElse(CHOICE_DECLINE);
+                            if (CHOICE_DIABLERIE.equals(choice)) {
+                                Optional<View> blockerOpt = promptView.optionalId(Attributes.ACTING_MINION)
+                                        .map(game::getView);
+                                Optional<View> victimOpt = promptView.optionalId(Attributes.TARGET_MINION)
+                                        .map(game::getView);
+                                if (blockerOpt.isPresent() && victimOpt.isPresent()) {
+                                    completeDiablerie(game, blockerOpt.get(), victimOpt.get());
+                                }
+                            }
+                            game.queue().pushFirst(Events.resolveAction(action.id()));
+                        }))
+                .build();
+    }
+
+    /**
+     * Internal game action prompting the acting Methuselah to optionally search their
+     * library for a Master: Discipline card to put on the diablerist when the victim's
+     * capacity is greater than the diablerist's capacity.
+     *
+     * @return the {@link GameActionDefinition} for diablerie discipline library search
+     */
+    public static GameActionDefinition diablerieSearchDiscipline() {
+        return GameActionDefinitionBuilder.create(DIABLERIE_SEARCH_DISCIPLINE)
+                .name("Diablerie: Search Discipline Card")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.LIBRARY)
+                        .selections(0, 1)
+                        .candidates(actionView -> {
+                            View controller = actionView.controller();
+                            if (!(controller instanceof PlayerView player)) {
+                                return List.of();
+                            }
+                            return player.library().stream()
+                                    .filter(StandardGameActions::isDisciplineCard)
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, promptView) -> promptView.optionalId(Attributes.ACTION)
+                        .map(id -> game.getView(id, ActionView.class))
+                        .ifPresent(action -> {
+                            Optional<View> actorOpt = promptView.optionalId(Attributes.ACTING_MINION)
+                                    .map(game::getView);
+                            promptView.optionalId(Attributes.TARGET_CARD)
+                                    .map(game::getView)
+                                    .filter(StandardGameActions::isDisciplineCard)
+                                    .filter(card -> card.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY)
+                                    .ifPresent(card -> actorOpt.ifPresent(actor -> {
+                                        card.moveTo(Region.IN_PLAY);
+                                        actor.attachView(card);
+                                        game.checkContest(card);
+                                    }));
+                            if (promptView.controller() instanceof PlayerView player) {
+                                shuffleLibrary(player);
+                            }
+                            action.set(Attributes.DIABLERIE_DISCIPLINE_RESOLVED, true);
+                            game.queue().pushFirst(Events.resolveAction(action.id()));
+                        }))
+                .build();
+    }
+
+    /**
      * Creates the definition for the standard diablerie action performed by a
      * vampire
      * against a vampire in {@link Region#TORPOR}.
@@ -1111,9 +1677,9 @@ public final class StandardGameActions {
         return GameActionDefinitionBuilder.create(DIABLERIE)
                 .name("Diablerie")
                 .action(diablerieActionDefinition())
-                .argument(torporVampireArgument(Attributes.TARGET_MINION))
+                .argument(diablerieTargetArgument(Attributes.TARGET_MINION))
                 .assignable(isVampire())
-                .usable(allOf(READY_MINION_ACTION, hasAnyVampireInTorpor()))
+                .usable(allOf(READY_MINION_ACTION, hasEligibleDiablerieTargetInTorpor()))
                 .build();
     }
 
@@ -2659,7 +3225,11 @@ public final class StandardGameActions {
                 bleed(),
                 hunt(),
                 rescue(),
+                rescueSelf(),
+                rescuePaySplit(),
+                selfRescueBlockedDiablerie(),
                 diablerie(),
+                diablerieSearchDiscipline(),
                 payTitleContest(),
                 yieldTitleContest(),
                 payPermanentContest(),
@@ -2733,7 +3303,10 @@ public final class StandardGameActions {
      */
     public static ReferendumDefinitions referendumDefinitions(Cards cards) {
         Objects.requireNonNull(cards, "Cards is null");
-        return new ReferendumDefinitionsRepository(cards.referendumDefinitions());
+        List<ReferendumDefinition> definitions = new ArrayList<>();
+        definitions.add(bloodHuntReferendumDefinition());
+        definitions.addAll(cards.referendumDefinitions());
+        return new ReferendumDefinitionsRepository(definitions);
     }
 
     /**
@@ -3740,6 +4313,7 @@ public final class StandardGameActions {
                 bleedActionDefinition(),
                 huntActionDefinition(),
                 rescueActionDefinition(),
+                rescueSelfActionDefinition(),
                 diablerieActionDefinition()));
         definitions.addAll(cards.actionDefinitions());
         return new ActionDefinitionsRepository(definitions);

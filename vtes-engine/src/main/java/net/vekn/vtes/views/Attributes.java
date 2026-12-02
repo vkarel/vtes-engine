@@ -411,4 +411,18 @@ public interface Attributes {
     String CONTESTED_IN_PLAY = "contestedInPlay";
     /** Attribute key on a contested permanent marking that its unlock-phase contest decision was resolved this turn. */
     String PERMANENT_CONTEST_RESOLVED_THIS_TURN = "permanentContestResolvedThisTurn";
+    /** Attribute key on a vampire or equipment modifying the base 2-blood rescue cost. */
+    String RESCUE_COST_MODIFIER = "rescueCostModifier";
+    /** Attribute key storing the blood amount chosen by the acting Methuselah to be paid by the acting vampire on rescue. */
+    String RESCUE_ACTOR_BLOOD = "rescueActorBlood";
+    /** Attribute key storing the blocking vampire's diablerie choice when blocking a self-rescue action. */
+    String DIABLERIE_CHOICE = "diablerieChoice";
+    /** Attribute key on a vampire marking that a Blood Hunt referendum cannot be called on it after diablerie. */
+    String CANNOT_CALL_BLOOD_HUNT = "cannotCallBloodHunt";
+    /** Attribute key on a card marking it as a Master: Discipline card eligible for diablerie library search. */
+    String DISCIPLINE_CARD = "disciplineCard";
+    /** Attribute key on an {@code ActionView} marking that the optional diablerie discipline search step finished. */
+    String DIABLERIE_DISCIPLINE_RESOLVED = "diablerieDisciplineResolved";
+    /** Comma-separated UUIDs of torpor vampires on which this vampire has attempted diablerie during the current turn. */
+    String DIABLERIE_TARGETS_THIS_TURN = "diablerieTargetsThisTurn";
 }
