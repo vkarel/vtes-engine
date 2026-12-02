@@ -18,6 +18,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.MDC;
 
 import net.vekn.vtes.exceptions.EngineException;
@@ -42,17 +43,33 @@ public class BackendResource {
 
     private final GameManager gameManager;
     private final GameLobbyManager lobbyManager;
+    private final boolean scenariosEnabled;
 
     /**
      * Constructs the backend REST resource.
      *
+     * @param gameManager      coordinator managing live games, leases, and snapshots, must not be null
+     * @param lobbyManager     coordinator managing pre-game setup lobbies, must not be null
+     * @param scenariosEnabled whether {@code POST /api/v1/backend/scenarios} is enabled
+     */
+    @Inject
+    public BackendResource(
+            GameManager gameManager,
+            GameLobbyManager lobbyManager,
+            @ConfigProperty(name = "vtes.backend.scenarios-enabled", defaultValue = "true") boolean scenariosEnabled) {
+        this.gameManager = Objects.requireNonNull(gameManager, "gameManager is null");
+        this.lobbyManager = Objects.requireNonNull(lobbyManager, "lobbyManager is null");
+        this.scenariosEnabled = scenariosEnabled;
+    }
+
+    /**
+     * Constructs the backend REST resource with scenario creation enabled (intended for unit tests).
+     *
      * @param gameManager  coordinator managing live games, leases, and snapshots, must not be null
      * @param lobbyManager coordinator managing pre-game setup lobbies, must not be null
      */
-    @Inject
     public BackendResource(GameManager gameManager, GameLobbyManager lobbyManager) {
-        this.gameManager = Objects.requireNonNull(gameManager, "gameManager is null");
-        this.lobbyManager = Objects.requireNonNull(lobbyManager, "lobbyManager is null");
+        this(gameManager, lobbyManager, true);
     }
 
     /**
@@ -118,6 +135,13 @@ public class BackendResource {
     @POST
     @Path("/scenarios")
     public Response createScenario(CreateScenarioRequest request) {
+        if (!scenariosEnabled) {
+            return errorResponse(
+                    Response.Status.FORBIDDEN,
+                    "SCENARIOS_DISABLED",
+                    "Scenario creation is disabled on this server",
+                    request != null ? request.gameId() : null);
+        }
         if (request == null) {
             return errorResponse(
                     Response.Status.BAD_REQUEST,

@@ -1,5 +1,6 @@
 package net.vekn.vtes.backend;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -127,6 +128,7 @@ public class GameLobbyManager {
         private final String backendBaseUrl;
         private final long leaseEpoch;
         private LobbyStatus status = LobbyStatus.OPEN;
+        private volatile long lastActivityMs;
         private final List<LobbySeat> seats = new ArrayList<>();
 
         private ManagedLobby(
@@ -137,7 +139,8 @@ public class GameLobbyManager {
                 int maxPlayers,
                 String backendInstanceId,
                 String backendBaseUrl,
-                long leaseEpoch) {
+                long leaseEpoch,
+                long createdAtMs) {
             this.gameId = gameId;
             this.hostExternalId = hostExternalId;
             this.gameMode = gameMode;
@@ -146,6 +149,7 @@ public class GameLobbyManager {
             this.backendInstanceId = backendInstanceId;
             this.backendBaseUrl = backendBaseUrl;
             this.leaseEpoch = leaseEpoch;
+            this.lastActivityMs = createdAtMs;
         }
 
         private LobbySeat findSeat(UUID playerExternalId) {
@@ -177,12 +181,18 @@ public class GameLobbyManager {
         }
     }
 
+    private static final int DEFAULT_MAX_OPEN_LOBBIES = 50;
+    private static final long DEFAULT_LOBBY_TTL_MS = 1_800_000L;
+
     private final GameManager gameManager;
     private final BackendClusterClient clusterClient;
     private final VdbDeckResolver deckResolver;
     private final PreconstructedDeckCatalog preconCatalog;
     private final String instanceId;
     private final long leaseTtlMs;
+    private final int maxOpenLobbies;
+    private final long lobbyTtlMs;
+    private final Clock clock;
     private final ConcurrentHashMap<UUID, ManagedLobby> lobbies = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, ReentrantLock> lobbyLocks = new ConcurrentHashMap<>();
     private final Counter lobbiesCreatedCounter;
@@ -191,13 +201,15 @@ public class GameLobbyManager {
     /**
      * Constructs the CDI-managed lobby coordinator.
      *
-     * @param gameManager   live game manager owning engine initialization, must not be null
-     * @param clusterClient registry cluster client, must not be null
-     * @param deckResolver  VDB deck resolver, must not be null
-     * @param preconCatalog bundled preconstructed deck catalog, must not be null
-     * @param meterRegistry Micrometer registry, must not be null
-     * @param instanceId    backend instance ID
-     * @param leaseTtlMs    default registry lease TTL in milliseconds
+     * @param gameManager    live game manager owning engine initialization, must not be null
+     * @param clusterClient  registry cluster client, must not be null
+     * @param deckResolver   VDB deck resolver, must not be null
+     * @param preconCatalog  bundled preconstructed deck catalog, must not be null
+     * @param meterRegistry  Micrometer registry, must not be null
+     * @param instanceId     backend instance ID
+     * @param leaseTtlMs     default registry lease TTL in milliseconds
+     * @param maxOpenLobbies maximum number of concurrent open lobbies
+     * @param lobbyTtlMs     idle TTL in milliseconds after which open lobbies are evicted
      */
     @Inject
     public GameLobbyManager(
@@ -207,7 +219,33 @@ public class GameLobbyManager {
             PreconstructedDeckCatalog preconCatalog,
             MeterRegistry meterRegistry,
             @ConfigProperty(name = "vtes.backend.instance-id", defaultValue = "backend-1") String instanceId,
-            @ConfigProperty(name = "vtes.backend.lease-ttl-ms", defaultValue = "30000") long leaseTtlMs) {
+            @ConfigProperty(name = "vtes.backend.lease-ttl-ms", defaultValue = "30000") long leaseTtlMs,
+            @ConfigProperty(name = "vtes.backend.max-open-lobbies", defaultValue = "50") int maxOpenLobbies,
+            @ConfigProperty(name = "vtes.backend.lobby-ttl-ms", defaultValue = "1800000") long lobbyTtlMs) {
+        this(
+                gameManager,
+                clusterClient,
+                deckResolver,
+                preconCatalog,
+                meterRegistry,
+                instanceId,
+                leaseTtlMs,
+                maxOpenLobbies,
+                lobbyTtlMs,
+                Clock.systemUTC());
+    }
+
+    GameLobbyManager(
+            GameManager gameManager,
+            BackendClusterClient clusterClient,
+            VdbDeckResolver deckResolver,
+            PreconstructedDeckCatalog preconCatalog,
+            MeterRegistry meterRegistry,
+            String instanceId,
+            long leaseTtlMs,
+            int maxOpenLobbies,
+            long lobbyTtlMs,
+            Clock clock) {
         this.gameManager = Objects.requireNonNull(gameManager, "gameManager is null");
         this.clusterClient = Objects.requireNonNull(clusterClient, "clusterClient is null");
         this.deckResolver = Objects.requireNonNull(deckResolver, "deckResolver is null");
@@ -215,6 +253,9 @@ public class GameLobbyManager {
         Objects.requireNonNull(meterRegistry, "meterRegistry is null");
         this.instanceId = Objects.requireNonNull(instanceId, "instanceId is null");
         this.leaseTtlMs = leaseTtlMs;
+        this.maxOpenLobbies = Math.max(1, maxOpenLobbies);
+        this.lobbyTtlMs = Math.max(1_000L, lobbyTtlMs);
+        this.clock = Objects.requireNonNull(clock, "clock is null");
 
         Gauge.builder(
                         "vtes.backend.lobbies.active",
@@ -250,7 +291,10 @@ public class GameLobbyManager {
                 new PreconstructedDeckCatalog(),
                 new SimpleMeterRegistry(),
                 instanceId,
-                leaseTtlMs);
+                leaseTtlMs,
+                DEFAULT_MAX_OPEN_LOBBIES,
+                DEFAULT_LOBBY_TTL_MS,
+                Clock.systemUTC());
     }
 
     /**
@@ -262,6 +306,7 @@ public class GameLobbyManager {
      */
     public LobbyState createLobby(CreateLobbyRequest request) {
         Objects.requireNonNull(request, "request is null");
+        evictExpiredOpenLobbies();
         VdbDeckResolver.ResolvedDeck hostDeck = request.hostDeckUrl() != null
                 ? resolveDeck(request.hostDeckUrl(), request.deckValidator())
                 : null;
@@ -277,6 +322,10 @@ public class GameLobbyManager {
             if (lobbies.containsKey(gameId)) {
                 throw new LobbyConflictException("Lobby " + gameId + " already exists");
             }
+            if (activeLobbyCount() >= maxOpenLobbies) {
+                throw new LobbyConflictException(
+                        "Maximum number of open lobbies (" + maxOpenLobbies + ") reached");
+            }
             GameRoute route = clusterClient.claimGame(gameId, instanceId, leaseTtlMs)
                     .orElseThrow(() -> new IllegalStateException("Failed to claim registry lease for lobby " + gameId));
 
@@ -288,7 +337,8 @@ public class GameLobbyManager {
                     request.maxPlayers(),
                     route.backendInstanceId(),
                     route.backendBaseUrl(),
-                    route.leaseEpoch());
+                    route.leaseEpoch(),
+                    clock.millis());
             lobby.seats.add(new LobbySeat(request.hostExternalId(), request.hostName().trim(), true, hostDeck));
             lobbies.put(gameId, lobby);
             lobbiesCreatedCounter.increment();
@@ -310,6 +360,7 @@ public class GameLobbyManager {
      * @return immutable list of open {@link LobbyState} snapshots
      */
     public List<LobbyState> listOpenLobbies() {
+        evictExpiredOpenLobbies();
         List<LobbyState> open = new ArrayList<>();
         for (ManagedLobby candidate : lobbies.values()) {
             ReentrantLock lock = lockFor(candidate.gameId);
@@ -389,6 +440,7 @@ public class GameLobbyManager {
                 }
                 lobby.seats.add(new LobbySeat(request.playerExternalId(), request.name().trim(), false, deck));
             }
+            lobby.lastActivityMs = clock.millis();
             renewLeaseSafe(lobby);
             LOG.info("Player joined lobby game={} player={} seats={}/{}",
                     gameId, request.playerExternalId(), lobby.seats.size(), lobby.maxPlayers);
@@ -433,6 +485,7 @@ public class GameLobbyManager {
                         "Player " + request.playerExternalId() + " is not seated in lobby " + gameId);
             }
             seat.deck = deck;
+            lobby.lastActivityMs = clock.millis();
             renewLeaseSafe(lobby);
             LOG.info("Selected deck in lobby game={} player={} deckName={} crypt={} library={}",
                     gameId, request.playerExternalId(), deck.name(), deck.cryptCount(), deck.libraryCount());
@@ -489,6 +542,7 @@ public class GameLobbyManager {
                     resolveValidator(lobby.deckValidator),
                     seatedDecks);
             lobby.status = LobbyStatus.STARTED;
+            lobby.lastActivityMs = clock.millis();
             lobbiesStartedCounter.increment();
             LOG.info("Started lobby match game={} players={}", gameId, seatedDecks.size());
             return lobby.toState();
@@ -549,6 +603,37 @@ public class GameLobbyManager {
             case NORMAL -> net.vekn.vtes.enums.GameMode.NORMAL;
             case TWO_PLAYER -> net.vekn.vtes.enums.GameMode.TWO_PLAYER;
         };
+    }
+
+    private void evictExpiredOpenLobbies() {
+        long now = clock.millis();
+        for (ManagedLobby candidate : List.copyOf(lobbies.values())) {
+            if (candidate.status != LobbyStatus.OPEN || now - candidate.lastActivityMs <= lobbyTtlMs) {
+                continue;
+            }
+            ReentrantLock lock = lockFor(candidate.gameId);
+            lock.lock();
+            try {
+                if (candidate.status == LobbyStatus.OPEN && now - candidate.lastActivityMs > lobbyTtlMs) {
+                    if (lobbies.remove(candidate.gameId, candidate)) {
+                        lobbyLocks.remove(candidate.gameId);
+                        releaseGameSafe(candidate);
+                        LOG.info("Evicted idle open lobby game={}", candidate.gameId);
+                    }
+                }
+            } finally {
+                lock.unlock();
+            }
+        }
+    }
+
+    private void releaseGameSafe(ManagedLobby lobby) {
+        try {
+            clusterClient.releaseGame(lobby.gameId, instanceId, lobby.leaseEpoch);
+        } catch (RuntimeException e) {
+            LOG.debug("Ignoring registry release failure for evicted lobby {}: {}",
+                    lobby.gameId, e.getMessage());
+        }
     }
 
     private void renewLeaseSafe(ManagedLobby lobby) {

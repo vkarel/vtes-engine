@@ -213,8 +213,12 @@ export function LobbyPanel() {
     }
   };
 
-  const mySeat = activeLobby?.seats.find((s) => s.playerExternalId === playerExternalId);
-  const isHost = Boolean(activeLobby && playerExternalId === activeLobby.hostExternalId);
+  const mySeat = activeLobby?.seats.find(
+    (s) => Boolean(playerExternalId) && s.playerExternalId === playerExternalId,
+  );
+  const isHost = Boolean(
+    activeLobby && playerExternalId && playerExternalId === activeLobby.hostExternalId,
+  );
   const startHint = !activeLobby
     ? ''
     : activeLobby.seats.length < 2
@@ -538,10 +542,10 @@ export function LobbyPanel() {
           )}
 
           <div className="seat-list">
-            {activeLobby.seats.map((seat) => {
-              const isMe = seat.playerExternalId === playerExternalId;
+            {activeLobby.seats.map((seat, idx) => {
+              const isMe = Boolean(playerExternalId && seat.playerExternalId === playerExternalId);
               return (
-                <div key={seat.playerExternalId} className="seat-row">
+                <div key={seat.playerExternalId ?? `${seat.name}-${idx}`} className="seat-row">
                   <div>
                     <div className="seat-title">
                       <strong>{seat.name}</strong>

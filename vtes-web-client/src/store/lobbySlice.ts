@@ -54,11 +54,12 @@ function apiUrl(path: string, apiBaseUrl?: string): string {
 
 async function lobbyApiRequest<T>(
   url: string,
-  options: { method: string; body?: unknown },
+  options: { method: string; body?: unknown; headers?: Record<string, string> },
 ): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-Correlation-Id': newCorrelationId(),
+    ...options.headers,
   };
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -128,11 +129,16 @@ export const createLobby = createAsyncThunk<
 
 export const refreshLobby = createAsyncThunk<
   LobbyState,
-  { gameId: string; apiBaseUrl?: string }
->('lobby/refresh', async ({ gameId, apiBaseUrl }) => {
+  { gameId: string; apiBaseUrl?: string },
+  { state: { lobby: LobbyUiState } }
+>('lobby/refresh', async ({ gameId, apiBaseUrl }, thunkApi) => {
+  const playerExternalId = thunkApi.getState().lobby.playerExternalId.trim();
   return lobbyApiRequest<LobbyState>(
     apiUrl(`/api/v1/frontend/lobbies/${encodeURIComponent(gameId)}`, apiBaseUrl),
-    { method: 'GET' },
+    {
+      method: 'GET',
+      ...(playerExternalId ? { headers: { 'X-Player-Id': playerExternalId } } : {}),
+    },
   );
 });
 
