@@ -1272,6 +1272,36 @@ public final class CardBuilder {
     }
 
     /**
+     * Sets whether this card has the {@code Trifle} keyword.
+     *
+     * @param trifle whether card is a trifle
+     * @return this builder
+     */
+    public CardBuilder withTrifle(boolean trifle) {
+        this.attributes.put(Card.TRIFLE, Boolean.toString(trifle));
+        return this;
+    }
+
+    /**
+     * Sets whether this card has the {@code Trifle} keyword.
+     *
+     * @param trifle whether card is a trifle
+     * @return this builder
+     */
+    public CardBuilder trifle(boolean trifle) {
+        return withTrifle(trifle);
+    }
+
+    /**
+     * Marks this card with the {@code Trifle} keyword.
+     *
+     * @return this builder
+     */
+    public CardBuilder trifle() {
+        return withTrifle(true);
+    }
+
+    /**
      * Sets whether this card cannot act.
      *
      * @param cannotAct whether card cannot act

@@ -85,6 +85,10 @@ public final class StandardTriggers {
                                     .filter(v -> v.optionalString(Attributes.CURMUDGEON_TARGET).isPresent())
                                     .toList()
                                     .forEach(v -> v.set(Attributes.CURMUDGEON_TARGET, (String) null));
+                            game.views()
+                                    .filter(v -> v.optionalString(Attributes.TRIFLE_USED_THIS_TURN).isPresent())
+                                    .toList()
+                                    .forEach(v -> v.set(Attributes.TRIFLE_USED_THIS_TURN, (String) null));
                             player.controlledPermanents().stream()
                                     .filter(v -> v.optionalString(Attributes.TITLE_CONTEST_RESOLVED_THIS_TURN).isPresent())
                                     .forEach(v -> v.set(Attributes.TITLE_CONTEST_RESOLVED_THIS_TURN, (String) null));
@@ -188,7 +192,10 @@ public final class StandardTriggers {
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.subject(game)
                         .map(v -> v.as(PlayerView.class))
-                        .ifPresent(player -> player.set(Attributes.MASTER_ACTIONS, Constants.MASTER_PHASE_ACTIONS)))
+                        .ifPresent(player -> {
+                            player.set(Attributes.MASTER_ACTIONS, Constants.MASTER_PHASE_ACTIONS);
+                            player.set(Attributes.TRIFLE_USED_THIS_TURN, (String) null);
+                        }))
                 .build();
     }
 

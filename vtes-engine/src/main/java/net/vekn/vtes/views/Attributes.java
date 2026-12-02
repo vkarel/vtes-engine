@@ -439,4 +439,6 @@ public interface Attributes {
     String ACTION_DISCIPLINES_USED = "actionDisciplinesUsed";
     /** Choice argument key for the {@code Dabbler} archetype post-action prompt. */
     String DABBLER_CHOICE = "dabblerChoice";
+    /** Attribute key on a {@code PlayerView} marking that a Trifle Master card has already granted +1 master action this turn. */
+    String TRIFLE_USED_THIS_TURN = "trifleUsedThisTurn";
 }

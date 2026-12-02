@@ -79,6 +79,8 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     String HUNTING_GROUND = "huntingGround";
     /** Archetype trait attribute key. */
     String ARCHETYPE = "archetype";
+    /** Trifle trait attribute key on Master cards. */
+    String TRIFLE = "trifle";
     /** Cannot-act trait attribute key (prevents the ally from taking actions). */
     String CANNOT_ACT = "cannotAct";
     /** Card implementation completeness flag attribute key. */
@@ -203,6 +205,15 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     default boolean isArchetype() {
         return Boolean.parseBoolean(get(ARCHETYPE));
+    }
+
+    /**
+     * Checks whether this card has the {@code Trifle} keyword.
+     *
+     * @return {@code true} if trifle, {@code false} otherwise
+     */
+    default boolean isTrifle() {
+        return Boolean.parseBoolean(get(TRIFLE));
     }
 
     @Override

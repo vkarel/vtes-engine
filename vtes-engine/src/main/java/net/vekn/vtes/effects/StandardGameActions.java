@@ -1939,9 +1939,6 @@ public final class StandardGameActions {
                     card.moveTo(Region.IN_PLAY);
                     targetMinion.attachView(card);
                     card.syncProvidedGameActions();
-                    if (trifle && actionView.controller() instanceof PlayerView player) {
-                        player.set(Attributes.MASTER_ACTIONS, player.masterActions() + 1);
-                    }
                     if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
                         card.controller().reconcile();
                     }

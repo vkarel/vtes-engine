@@ -7,10 +7,12 @@ import java.util.UUID;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.OptionChoiceArgument;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumState;
@@ -61,6 +63,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100009")
                 .name("Abombwe")
                 .type("Master")
+                .trifle()
                 .disciplineMasterEffects("abo")
                 .gameAction(StandardGameActions.disciplineMaster("abo")));
 
@@ -134,6 +137,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100025")
                 .name("Agent of Power")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -419,6 +423,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100120")
                 .name("Aye")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -592,6 +597,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100196")
                 .name("Blood Buff")
                 .type("Master")
+                .trifle()
                 .clan("Blood Brother")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -778,6 +784,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100275")
                 .name("Cadet")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1178,6 +1185,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100425")
                 .name("Corporal Reservoir")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1211,6 +1219,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100442")
                 .name("Creep Show")
                 .type("Master")
+                .trifle()
                 .archetype()
                 .gameAction(StandardGameActions.archetypeMaster(false, true, true)));
 
@@ -1248,6 +1257,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100482")
                 .name("Curmudgeon")
                 .type("Master")
+                .trifle()
                 .archetype()
                 .gameAction(StandardGameActions.archetypeMaster(false, true, false))
                 .providedGameAction(StandardGameActions.curmudgeonChooseTarget()));
@@ -1274,6 +1284,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100485")
                 .name("Dabbler")
                 .type("Master")
+                .trifle()
                 .archetype()
                 .gameAction(StandardGameActions.archetypeMaster(false, true, false)));
 
@@ -1353,6 +1364,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100535")
                 .name("Development")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1574,6 +1586,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100662")
                 .name("Esgrima")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1589,6 +1602,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100691")
                 .name("Failsafe")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1642,6 +1656,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102289")
                 .name("Family Gathering")
                 .type("Master")
+                .trifle()
                 .clan("Hecata")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1701,6 +1716,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100728")
                 .name("Filchware's Pawn Shop")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1838,6 +1854,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100798")
                 .name("Galaric's Legacy")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -2099,6 +2116,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100880")
                 .name("Hand Contract")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -2117,6 +2135,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100884")
                 .name("Haqim's Law: Judgment")
                 .type("Master")
+                .trifle()
                 .clan("Banu Haqim")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -2358,6 +2377,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101000")
                 .name("Into the Fire")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -2593,6 +2613,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101104")
                 .name("Life in the City")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -2689,6 +2710,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101149")
                 .name("Maleficia")
                 .type("Master")
+                .trifle()
                 .disciplineMasterEffects("mal")
                 .gameAction(StandardGameActions.disciplineMaster("mal")));
 
@@ -2894,6 +2916,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102241")
                 .name("Mithraic Cultist")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -2996,6 +3019,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101295")
                 .name("Nod")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -3090,6 +3114,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101331")
                 .name("Orun")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -3107,6 +3132,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101336")
                 .name("Out of the Frying Pan")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -3561,6 +3587,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101487")
                 .name("Priority Contract")
                 .type("Master")
+                .trifle()
                 .clan("Banu Haqim")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -3691,6 +3718,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101564")
                 .name("Rebel")
                 .type("Master")
+                .trifle()
                 .archetype()
                 .gameAction(StandardGameActions.archetypeMaster(false, true)));
 
@@ -3777,6 +3805,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101647")
                 .name("Rogue")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -3871,6 +3900,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101719")
                 .name("Sense Vibrations")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -3910,6 +3940,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101749")
                 .name("Shakar: the Hunt")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -4137,12 +4168,14 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101884")
                 .name("Striga")
                 .type("Master")
+                .trifle()
                 .disciplineMasterEffects("str")
                 .gameAction(StandardGameActions.disciplineMaster("str")));
 
         add(cards, CardBuilder.create("101890")
                 .name("Subdued by the Blood")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurn()
                         .assignable(isPlayer())));
@@ -4414,6 +4447,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100435")
                 .name("The Coven")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -4941,6 +4975,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102005")
                 .name("Traditionalist")
                 .type("Master")
+                .trifle()
                 .archetype()
                 .gameAction(StandardGameActions.archetypeMaster(false, true, false)));
 
@@ -5152,6 +5187,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102052")
                 .name("Two Wrongs")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurn()
                         .assignable(isPlayer())));
@@ -5347,6 +5383,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102113")
                 .name("Vessel")
                 .type("Master")
+                .trifle()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -5382,6 +5419,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102121")
                 .name("Villein")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -5480,6 +5518,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102151")
                 .name("Wash")
                 .type("Master")
+                .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurn()
                         .assignable(isPlayer())));
@@ -5579,6 +5618,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102180")
                 .name("Wider View")
                 .type("Master")
+                .trifle()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -5629,8 +5669,19 @@ final class StandardCardsMasters {
                                 inPhase(Phase.MASTER),
                                 canPayPool(5),
                                 hasUncontrolledVampireMatching(hasMinCapacity(8))))
-                        .argumentValidator(Attributes.TARGET_CARD,
-                                StandardGameActions.uncontrolledVampireTargetValidator(hasMinCapacity(8)))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.UNCONTROLLED)
+                                .candidates(actionView -> actionView.game().views()
+                                        .filter(v -> actionView.controllerId()
+                                                .equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null)
+                                                == Region.UNCONTROLLED)
+                                        .filter(v -> isVampire().test(actionView.game(), v))
+                                        .filter(v -> hasMinCapacity(8).test(actionView.game(), v))
+                                        .map(View::id)
+                                        .toList())
+                                .build())
                         .evaluate((game, actionView) -> {
                             View target = game.getView(actionView.mandatoryId(Attributes.TARGET_CARD));
                             if (target.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED) {

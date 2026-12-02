@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.ActionResolutionEffect;
@@ -392,6 +393,21 @@ public class GameEventHandler {
             }
             if (!actionView.optionalBoolean(Attributes.COST_FIZZLED, false)) {
                 actionView.definition().evaluate(game, actionView);
+                if (actionType == GameActionType.MASTER
+                        && game.view().phase() == Phase.MASTER
+                        && controllerView instanceof PlayerView player
+                        && controllerId.equals(game.view().activePlayerId())
+                        && !player.optionalBoolean(Attributes.TRIFLE_USED_THIS_TURN, false)) {
+                    boolean isTrifle = actionView.subject()
+                            .flatMap(View::optionalCard)
+                            .or(() -> actionView.provider().flatMap(View::optionalCard))
+                            .map(Card::isTrifle)
+                            .orElse(false);
+                    if (isTrifle) {
+                        player.set(Attributes.TRIFLE_USED_THIS_TURN, true);
+                        player.set(Attributes.MASTER_ACTIONS, player.masterActions() + 1);
+                    }
+                }
             }
             actionView.setState(GameActionState.RESOLVED);
             if (requiresCardPlayCost) {

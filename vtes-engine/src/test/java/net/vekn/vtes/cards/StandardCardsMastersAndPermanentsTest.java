@@ -352,6 +352,13 @@ class StandardCardsMastersAndPermanentsTest {
         t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .actionId("102207").subjectId(zillah.id()).build());
+        drainQueue(t.game());
+        var zillahPrompt = (net.vekn.vtes.client.ArgumentPromptSpec.EntityChoiceSpec) t.game().view()
+                .currentGameAction().orElseThrow()
+                .argumentPromptSpec().orElseThrow();
+        assertThat(zillahPrompt.candidateIds())
+                .containsExactly(cap8Unc.id())
+                .doesNotContain(cap7Unc.id());
         t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .argumentName(Attributes.TARGET_CARD).value(cap7Unc.id().toString()).build());
