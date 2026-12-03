@@ -38,6 +38,8 @@ public class GameActionDefinitionBuilder {
     private String id;
     private String cardId;
     private String name;
+    private String description;
+    private List<String> requiredDisciplines;
     private GameActionType type = GameActionType.ACTION;
     private DrawActionRole drawRole = DrawActionRole.NONE;
     private boolean outOfTurn;
@@ -1028,6 +1030,12 @@ public class GameActionDefinitionBuilder {
         }
 
         final Phase delayedReplacement = this.delayedReplacementUntil;
+        final List<String> resolvedDisciplines = this.requiredDisciplines != null
+                ? List.copyOf(this.requiredDisciplines)
+                : CardRequirements.extractDisciplines(actionAssignability);
+        final String resolvedDescription = (this.description != null && !this.description.isBlank())
+                ? this.description
+                : deriveDefaultDescription(actionType, resolvedActionDef, resolvedEffectDef, resolvedCombatEffectDef);
 
         return new GameActionDefinition() {
             @Override
@@ -1043,6 +1051,16 @@ public class GameActionDefinitionBuilder {
             @Override
             public String name() {
                 return actionName;
+            }
+
+            @Override
+            public String description() {
+                return resolvedDescription;
+            }
+
+            @Override
+            public List<String> requiredDisciplines() {
+                return resolvedDisciplines;
             }
 
             @Override
@@ -1292,5 +1310,94 @@ public class GameActionDefinitionBuilder {
             }
         }
         return false;
+    }
+
+    /**
+     * Sets a human-readable summary describing what this game action does.
+     *
+     * @param description human-readable description, may be {@code null}
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder description(String description) {
+        this.description = description;
+        return this;
+    }
+
+    /**
+     * Explicitly sets the required discipline codes for this mode (e.g. {@code ["ani"]} or {@code ["DOM"]}).
+     *
+     * @param disciplines discipline codes, may be {@code null}
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder disciplines(List<String> disciplines) {
+        this.requiredDisciplines = disciplines != null ? List.copyOf(disciplines) : null;
+        return this;
+    }
+
+    private static String deriveDefaultDescription(
+            GameActionType actionType,
+            ActionDefinition actionDef,
+            ActionEffectDefinition effectDef,
+            CombatEffectDefinition combatEffectDef) {
+        if (combatEffectDef != null) {
+            List<String> parts = new ArrayList<>();
+            combatEffectDef.strikeDefinition().ifPresent(strike -> {
+                String strikeDesc = switch (strike.kind()) {
+                    case DODGE -> "Dodge";
+                    case HAND_STRIKE -> "Hand strike";
+                    case WEAPON_STRIKE -> "Weapon strike";
+                    default -> "Strike";
+                };
+                if (strike.firstStrike()) {
+                    strikeDesc += " (first strike)";
+                }
+                parts.add(strikeDesc);
+            });
+            if (!combatEffectDef.maneuverGrants().isEmpty()) {
+                parts.add("Maneuver");
+            }
+            if (!combatEffectDef.pressGrants().isEmpty()) {
+                parts.add("Press");
+            }
+            if (!combatEffectDef.preventionSpecs().isEmpty()) {
+                parts.add("Prevent damage");
+            }
+            if (parts.isEmpty() && combatEffectDef.usableSteps().contains(CombatStep.GAIN_ADDITIONAL_STRIKE)) {
+                parts.add("Additional strike");
+            }
+            return parts.isEmpty() ? "Combat effect" : String.join(", ", parts);
+        }
+        if (effectDef != null) {
+            List<String> parts = new ArrayList<>();
+            for (AttributeEffect ae : effectDef.attributeEffects()) {
+                var altered = ae.alter(net.vekn.vtes.views.Value.of("0", "0"));
+                List<String> descs = altered.description();
+                if (descs.size() > 1) {
+                    parts.addAll(descs.subList(1, descs.size()));
+                } else if (ae.attribute() != null) {
+                    parts.add(ae.attribute());
+                }
+            }
+            if (!parts.isEmpty()) {
+                return String.join(", ", parts);
+            }
+            return actionType == GameActionType.REACTION ? "Reaction" : "Action modifier";
+        }
+        if (actionDef != null) {
+            String base = switch (actionDef.actionKind()) {
+                case BLEED -> "Bleed";
+                case HUNT -> "Hunt";
+                case POLITICAL -> "Political action";
+                case ENTER_COMBAT -> "Enter combat";
+                case RESCUE -> "Rescue";
+                case EQUIP -> "Equip";
+                case EMPLOY -> "Employ retainer";
+                case RECRUIT -> "Recruit ally";
+                default -> actionDef.isDirected(null, null) ? "Directed action" : "Undirected action";
+            };
+            int stealth = actionDef.baseStealth();
+            return stealth > 0 ? base + " (+" + stealth + " stealth)" : base;
+        }
+        return null;
     }
 }

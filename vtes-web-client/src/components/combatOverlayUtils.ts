@@ -14,7 +14,39 @@ import {
   computePreventionAmount,
   formatStrikeOptionLabel,
   getCombatantStrength,
+  resolveCombatSourceName,
 } from './combatPromptUtils';
+import { readEntityAttr } from './tableLayout';
+
+export interface CombatantVitals {
+  kind: 'blood' | 'life';
+  current: string;
+  capacity?: string;
+}
+
+/**
+ * Resolves the combatant's blood (and optional capacity) or ally/Imbued life counter from its
+ * evaluated/plain attributes.
+ */
+export function resolveCombatantVitals(
+  entity: ClientEntity | null | undefined,
+): CombatantVitals | null {
+  if (!entity) {
+    return null;
+  }
+  const blood = readEntityAttr(entity, 'blood');
+  if (blood !== null) {
+    const capacity = readEntityAttr(entity, 'capacity');
+    return capacity !== null
+      ? { kind: 'blood', current: blood, capacity }
+      : { kind: 'blood', current: blood };
+  }
+  const life = readEntityAttr(entity, 'life');
+  if (life !== null) {
+    return { kind: 'life', current: life };
+  }
+  return null;
+}
 
 export interface CombatantActionItem {
   key: string;
@@ -22,22 +54,6 @@ export interface CombatantActionItem {
   detail?: string | null;
   usable: boolean;
   command?: OutboundGameplayCommand;
-}
-
-function resolveEntityName(
-  entityId: string | null | undefined,
-  entitiesById: Record<string, ClientEntity>,
-  cardsById: Record<string, KrcgCard>,
-): string | null {
-  if (!entityId) {
-    return null;
-  }
-  const entity = entitiesById[entityId];
-  if (!entity) {
-    return null;
-  }
-  const card = entity.cardId ? cardsById[entity.cardId] : undefined;
-  return card?.name ?? entity.cardId ?? entity.type;
 }
 
 function resolveEffectName(
@@ -52,11 +68,16 @@ function resolveEffectName(
 }
 
 function formatUsableGameActionLabel(
-  actionId: string,
-  providerId: string | null | undefined,
+  choice: { actionId: string; providerId?: string | null; label?: string | null; description?: string | null },
   entitiesById: Record<string, ClientEntity>,
   cardsById: Record<string, KrcgCard>,
 ): string {
+  if (choice.label && choice.label.trim().length > 0) {
+    return choice.description && choice.description.trim().length > 0
+      ? `${choice.label} — ${choice.description}`
+      : choice.label;
+  }
+  const { actionId, providerId } = choice;
   const directCard = cardsById[actionId];
   if (directCard) {
     return directCard.name;
@@ -107,7 +128,8 @@ export function buildCombatantActions(params: {
 
   if (isPromptForMinion && combatPrompt && gameId && viewerPlayerId) {
     combatPrompt.maneuverOptions.forEach((opt, idx) => {
-      const sourceName = resolveEntityName(opt.sourceId, entitiesById, cardsById) ?? 'Maneuver';
+      const sourceName =
+        resolveCombatSourceName(opt.sourceId, combat, entitiesById, cardsById) ?? 'Maneuver';
       items.push({
         key: `maneuver-${opt.sourceId}-${opt.grantId}-${opt.targetRange}-${idx}`,
         label: `${sourceName} → ${opt.targetRange}${opt.mandatory ? t('actionPanel.combat.mandatory') : ''}`,
@@ -130,7 +152,7 @@ export function buildCombatantActions(params: {
         label: formatStrikeOptionLabel(
           opt,
           strength,
-          (id) => resolveEntityName(id, entitiesById, cardsById),
+          (id) => resolveCombatSourceName(id, combat, entitiesById, cardsById),
           t,
         ),
         detail: opt.allowedRanges.join(', '),
@@ -140,7 +162,8 @@ export function buildCombatantActions(params: {
     });
 
     combatPrompt.preventionOptions.forEach((opt, idx) => {
-      const sourceName = resolveEntityName(opt.sourceId, entitiesById, cardsById) ?? 'Prevent';
+      const sourceName =
+        resolveCombatSourceName(opt.sourceId, combat, entitiesById, cardsById) ?? 'Prevent';
       opt.targetPacketIds.forEach((packetId) => {
         const amount = computePreventionAmount(opt, packetId, combat);
         items.push({
@@ -162,7 +185,8 @@ export function buildCombatantActions(params: {
     });
 
     combatPrompt.pressOptions.forEach((opt, idx) => {
-      const sourceName = resolveEntityName(opt.sourceId, entitiesById, cardsById) ?? 'Press';
+      const sourceName =
+        resolveCombatSourceName(opt.sourceId, combat, entitiesById, cardsById) ?? 'Press';
       const directions: Array<'CONTINUE' | 'END'> =
         opt.direction === 'EITHER'
           ? ['CONTINUE', 'END']
@@ -199,7 +223,7 @@ export function buildCombatantActions(params: {
     minionEntity.usableGameActions.forEach((choice, idx) => {
       items.push({
         key: `usable-${choice.actionId}-${choice.providerId ?? ''}-${idx}`,
-        label: formatUsableGameActionLabel(choice.actionId, choice.providerId, entitiesById, cardsById),
+        label: formatUsableGameActionLabel(choice, entitiesById, cardsById),
         usable: true,
         command: {
           type: 'CHOOSE_GAME_ACTION',

@@ -32,6 +32,7 @@ import {
   computePreventionAmount,
   formatStrikeOptionLabel,
   getCombatantStrength,
+  resolveCombatSourceName,
 } from './combatPromptUtils';
 import { buildEntityStats } from './entityStatsUtils';
 import { PlayersSummaryPanel } from './PlayersSummaryPanel';
@@ -923,7 +924,7 @@ export function ActionPanel() {
                       {formatStrikeOptionLabel(
                         option,
                         combatantStrength,
-                        (id) => resolveEntityName(id, entitiesById, cardsById),
+                        (id) => resolveCombatSourceName(id, combat, entitiesById, cardsById),
                         t,
                       )}
                     </button>

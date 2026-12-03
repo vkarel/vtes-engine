@@ -1,0 +1,284 @@
+package net.vekn.vtes.client;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
+import net.vekn.vtes.Environment;
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.cards.Cards;
+import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.CombatRange;
+import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.messages.ChooseGameAction;
+import net.vekn.vtes.messages.DeclareBlock;
+import net.vekn.vtes.messages.DeclareBlocked;
+import net.vekn.vtes.messages.PassActionImpulse;
+import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.utils.EntityUtils;
+import net.vekn.vtes.views.ActionLogView;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.CombatView;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.Views;
+
+/**
+ * Tests for human-readable game action metadata, argument descriptions,
+ * discipline/mode indicators, and game log deduplication.
+ */
+class GameActionMetadataAndLogTest {
+
+    private record Table(
+            Environment env,
+            Game game,
+            PlayerView alice,
+            UUID aliceExt,
+            PlayerView bob,
+            UUID bobExt) {
+    }
+
+    private static Table createTable() {
+        Cards cards = StandardCards.create();
+        Environment env = Environment.builder()
+                .cards(cards)
+                .views(Views.instance())
+                .gameActionDefinitions(StandardGameActions.create(cards))
+                .actionDefinitions(StandardGameActions.actionDefinitions(cards))
+                .actionEffectDefinitions(StandardGameActions.actionEffectDefinitions(cards))
+                .referendumDefinitions(StandardGameActions.referendumDefinitions(cards))
+                .combatEffectDefinitions(StandardGameActions.combatEffectDefinitions(cards))
+                .build();
+        UUID gameId = UUID.randomUUID();
+        Entity gameE = EntityUtils.createTestGame(gameId);
+        gameE.set(Attributes.ROUND, "1");
+        gameE.set(Attributes.PHASE, Phase.MINION.name());
+        gameE.set(Attributes.GAME_WINDOW, GameWindow.MINION_PHASE_ACTION.name());
+
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+        Entity aliceE = EntityUtils.player("Alice", gameId, aliceExt);
+        Entity bobE = EntityUtils.player("Bob", gameId, bobExt);
+        aliceE.set(Attributes.POOL, "20");
+        bobE.set(Attributes.POOL, "20");
+        aliceE.set(Attributes.HAND_SIZE, "7");
+        bobE.set(Attributes.HAND_SIZE, "7");
+        aliceE.set(Attributes.PREY, bobE.id().toString());
+        aliceE.set(Attributes.PREDATOR, bobE.id().toString());
+        bobE.set(Attributes.PREY, aliceE.id().toString());
+        bobE.set(Attributes.PREDATOR, aliceE.id().toString());
+        gameE.set(Attributes.ACTIVE_PLAYER, aliceE.id().toString());
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameE)
+                .entity(aliceE)
+                .entity(bobE)
+                .build();
+        game.reconcile();
+        return new Table(
+                env,
+                game,
+                game.getView(aliceE.id(), PlayerView.class),
+                aliceExt,
+                game.getView(bobE.id(), PlayerView.class),
+                bobExt);
+    }
+
+    private static CardView spawnMinion(Table t, PlayerView owner, String cardId, int blood) {
+        Entity entity = EntityUtils.card(cardId, Region.READY, owner.id(), owner.id());
+        entity.set(Attributes.BLOOD, Integer.toString(blood));
+        entity.set(Attributes.LOCKED, "false");
+        t.game().registerEntity(entity);
+        t.game().reconcile();
+        return t.game().getView(entity.id(), CardView.class);
+    }
+
+    private static CardView spawnHandCard(Table t, PlayerView owner, String cardId) {
+        Entity entity = EntityUtils.card(cardId, Region.HAND, owner.id(), owner.id());
+        entity.set(Attributes.INDEX, Integer.toString(owner.hand().size()));
+        t.game().registerEntity(entity);
+        t.game().reconcile();
+        return t.game().getView(entity.id(), CardView.class);
+    }
+
+    private static CardView spawnCardInRegion(Table t, PlayerView owner, String cardId, Region region) {
+        Entity entity = EntityUtils.card(cardId, region, owner.id(), owner.id());
+        entity.set(Attributes.BLOOD, "0");
+        t.game().registerEntity(entity);
+        t.game().reconcile();
+        return t.game().getView(entity.id(), CardView.class);
+    }
+
+    @Test
+    void dustUpModesHaveHumanReadableLabelsDisciplinesAndDescriptions() {
+        Table t = createTable();
+        // 201795 Durok is Anarch with ANI, CEL, pro (no pot), let's use 201820 Torque (Anarch, CEL, POT)
+        // and test Dust Up static definitions + ClientStateSerializer projection
+        Card dustUp = t.env().cards().byId("100597");
+        List<GameActionDefinition> defs = dustUp.gameActions(t.game()).toList();
+        assertThat(defs).hasSize(3);
+
+        assertThat(defs.get(0).displayLabel()).isEqualTo("Dust Up [ani]");
+        assertThat(defs.get(0).requiredDisciplines()).containsExactly("ani");
+        assertThat(defs.get(0).effectLevel()).isEqualTo("inferior");
+        assertThat(defs.get(0).description()).isEqualTo("Hand strike");
+
+        assertThat(defs.get(1).displayLabel()).isEqualTo("Dust Up [cel]");
+        assertThat(defs.get(1).requiredDisciplines()).containsExactly("cel");
+        assertThat(defs.get(1).description()).isEqualTo("Dodge");
+
+        assertThat(defs.get(2).displayLabel()).isEqualTo("Dust Up [pot]");
+        assertThat(defs.get(2).requiredDisciplines()).containsExactly("pot");
+        assertThat(defs.get(2).description()).isEqualTo("Hand strike");
+
+        CardView torque = spawnMinion(t, t.alice(), "201820", 7); // Anarch with CEL, POT
+        CardView opp = spawnMinion(t, t.bob(), "201800", 4);
+        spawnHandCard(t, t.alice(), "100597");
+
+        CombatView combat = CombatView.createStandalone(t.game(), torque.id(), opp.id());
+        combat.setStep(CombatStep.CHOOSE_STRIKES);
+        combat.setRange(CombatRange.CLOSE);
+        combat.set(Attributes.IMPULSE_PLAYER, t.alice().id());
+        t.game().view().setWindow(GameWindow.COMBAT_CHOOSE_STRIKES);
+
+        ClientGameUpdate state = ClientStateSerializer.create().project(t.game(), t.alice().id());
+        ClientEntity torqueEntity = state.entities().stream()
+                .filter(e -> e.id().equals(torque.id()))
+                .findFirst()
+                .orElseThrow();
+
+        List<ClientChooseAction> dustUpChoices = torqueEntity.usableGameActions().stream()
+                .filter(a -> a.actionId().startsWith("100597"))
+                .toList();
+        assertThat(dustUpChoices).extracting(ClientChooseAction::label)
+                .containsExactlyInAnyOrder("Dust Up [cel]", "Dust Up [pot]");
+        assertThat(dustUpChoices).extracting(ClientChooseAction::effectLevel)
+                .containsOnly("inferior");
+        assertThat(dustUpChoices).allSatisfy(c -> {
+            assertThat(c.disciplines()).isNotEmpty();
+            assertThat(c.description()).isNotBlank();
+        });
+    }
+
+    @Test
+    void argumentPromptIncludesActionAndArgumentDescriptions() {
+        Table t = createTable();
+        CardView thomas = spawnMinion(t, t.alice(), "201819", 6);
+        spawnMinion(t, t.bob(), "201799", 7); // titled target
+
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId("201819:lock_titled")
+                .subjectId(thomas.id())
+                .providerId(thomas.id())
+                .build());
+        t.game().handleAllEvents();
+
+        ClientGameUpdate state = ClientStateSerializer.create().project(t.game(), t.alice().id());
+        ClientArgumentPrompt prompt = state.prompts().argumentPrompt();
+        assertThat(prompt).isNotNull();
+        assertThat(prompt.actionName()).isEqualTo("Thomas Arturo: Lock a Titled Vampire (+1 Stealth, 1 Blood)");
+        assertThat(prompt.actionDescription()).contains("Directed action").contains("+1 stealth");
+        assertThat(prompt.argumentName()).isEqualTo(Attributes.TARGET_MINION);
+        assertThat(prompt.argumentDescription()).isEqualTo("Choose target minion");
+    }
+
+    @Test
+    void playingCardLogsDisciplineModeWithoutDuplicateBlockOrPayCostEntries() {
+        Table t = createTable();
+        CardView hellene = spawnMinion(t, t.alice(), "201799", 7); // DOM
+        CardView blocker = spawnMinion(t, t.bob(), "201803", 5);
+        blocker.set(Attributes.INTERCEPT, "1");
+        CardView uncontrolled = EntityUtils.card("201800", Region.UNCONTROLLED, t.alice().id(), t.alice().id())
+                .get(Attributes.CARD_ID) != null
+                ? spawnCardInRegion(t, t.alice(), "201800", Region.UNCONTROLLED)
+                : null;
+        CardView govern = spawnHandCard(t, t.alice(), "100845"); // Govern the Unaligned [dom/DOM]
+
+        // Play Govern at superior [DOM] (poolCost 0)
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId("100845_2")
+                .subjectId(hellene.id())
+                .providerId(govern.id())
+                .build());
+        t.game().handleAllEvents();
+        // Provide target (uncontrolled vampire) and pass cancel window
+        t.game().input().receive(t.aliceExt(), net.vekn.vtes.messages.ProvideGameActionArgument.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .argumentName(Attributes.TARGET_CARD)
+                .value(uncontrolled.id().toString())
+                .build());
+        t.game().handleAllEvents();
+        UUID prio = t.game().view().optionalId(Attributes.PRIORITY_PLAYER).orElseThrow();
+        UUID prioExt = prio.equals(t.alice().id()) ? t.aliceExt() : t.bobExt();
+        t.game().input().receive(prioExt, ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(prio)
+                .actionId(StandardGameActions.PASS_CANCEL_PRIORITY)
+                .subjectId(prio)
+                .build());
+        t.game().handleAllEvents();
+        prio = t.game().view().optionalId(Attributes.PRIORITY_PLAYER).orElse(null);
+        if (prio != null && t.game().view().currentWindow() == GameWindow.CANCEL_WINDOW) {
+            prioExt = prio.equals(t.alice().id()) ? t.aliceExt() : t.bobExt();
+            t.game().input().receive(prioExt, ChooseGameAction.builder()
+                    .gameId(t.game().id())
+                    .playerId(prio)
+                    .actionId(StandardGameActions.PASS_CANCEL_PRIORITY)
+                    .subjectId(prio)
+                    .build());
+            t.game().handleAllEvents();
+        }
+
+        // Verify Govern log entry records [DOM]
+        List<ActionLogView> logs = t.game().views()
+                .filter(ActionLogView.class::isInstance)
+                .map(ActionLogView.class::cast)
+                .toList();
+        assertThat(logs).anySatisfy(l -> {
+            assertThat(l.gameActionId()).isEqualTo("100845_2");
+            assertThat(l.detail()).contains("[DOM]");
+        });
+        assertThat(logs).noneMatch(l -> "payCost".equals(l.gameActionId())
+                || StandardGameActions.PAY_REMAINING_COST.equals(l.gameActionId()));
+
+        // Pass action impulse so Bob can declare block, then Alice declares blocked, then Bob passes
+        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.alice().id()).build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.bobExt(), DeclareBlock.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).minionId(blocker.id()).build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.aliceExt(), DeclareBlocked.builder()
+                .gameId(t.game().id()).playerId(t.alice().id()).build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
+        t.game().handleAllEvents();
+
+        long blockSucceededCount = t.game().views()
+                .filter(ActionLogView.class::isInstance)
+                .map(ActionLogView.class::cast)
+                .filter(l -> "block_succeeded".equals(l.gameActionId()))
+                .count();
+        assertThat(blockSucceededCount).isEqualTo(1);
+    }
+}

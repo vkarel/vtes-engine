@@ -22,6 +22,91 @@ public interface GameActionArgument {
     String name();
 
     /**
+     * Human-readable description explaining what value or target is expected for this argument.
+     *
+     * @return argument description, never null
+     */
+    default String description() {
+        return defaultDescriptionForName(name());
+    }
+
+    /**
+     * Returns a copy of this argument with an explicit human-readable description.
+     *
+     * @param description custom argument description, must not be null
+     * @return delegating {@link GameActionArgument} with {@code description}
+     */
+    default GameActionArgument withDescription(String description) {
+        Objects.requireNonNull(description, "description is null");
+        GameActionArgument self = this;
+        return new GameActionArgument() {
+            @Override
+            public String name() {
+                return self.name();
+            }
+
+            @Override
+            public String description() {
+                return description;
+            }
+
+            @Override
+            public void evaluate(GameActionView actionView) {
+                self.evaluate(actionView);
+            }
+
+            @Override
+            public boolean validate(GameActionView actionView, ArgumentValue value) {
+                return self.validate(actionView, value);
+            }
+
+            @Override
+            public boolean validate(GameActionView actionView, String value) {
+                return self.validate(actionView, value);
+            }
+
+            @Override
+            public boolean isValid(GameActionView actionView, String value) {
+                return self.isValid(actionView, value);
+            }
+
+            @Override
+            public boolean validate(String value) {
+                return self.validate(value);
+            }
+
+            @Override
+            public boolean isValid(String value) {
+                return self.isValid(value);
+            }
+        };
+    }
+
+    /**
+     * Derives a default human-readable prompt description from a standard argument key name.
+     *
+     * @param name argument key name, may be {@code null}
+     * @return human-readable description
+     */
+    static String defaultDescriptionForName(String name) {
+        if (name == null || name.isBlank()) {
+            return "Provide argument";
+        }
+        return switch (name) {
+            case "targetPlayer" -> "Choose target Methuselah";
+            case "targetMinion" -> "Choose target minion";
+            case "targetMinion2" -> "Choose second target minion";
+            case "targetCard" -> "Choose target card";
+            case "targetCard2" -> "Choose second target card";
+            case "amount" -> "Choose amount";
+            case "allocations" -> "Allocate points";
+            case "effectLevel" -> "Choose discipline level";
+            case "choice", "option" -> "Choose an option";
+            default -> name.replaceAll("([a-z])([A-Z])", "$1 $2").replace('_', ' ');
+        };
+    }
+
+    /**
      * Evaluates this argument on the specified game action view.
      *
      * @param actionView the game action view being evaluated

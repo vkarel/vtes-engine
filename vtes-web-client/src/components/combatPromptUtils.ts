@@ -4,9 +4,39 @@ import i18n from '../i18n';
 import type {
   ChooseStrikeCommand,
   ClientCombat,
+  ClientEntity,
   ClientPreventionOption,
   ClientStrikeOption,
+  KrcgCard,
 } from '../types/protocol';
+
+/**
+ * Resolves a human-readable card/entity name for a combat source ID (weapon card entity,
+ * attached permanent, or attached {@code ClientCombatEffect} ID).
+ */
+export function resolveCombatSourceName(
+  id: string | null | undefined,
+  combat: ClientCombat | null | undefined,
+  entitiesById: Record<string, ClientEntity>,
+  cardsById: Record<string, KrcgCard>,
+): string | null {
+  if (!id) {
+    return null;
+  }
+  const entity = entitiesById[id];
+  if (entity) {
+    return (entity.cardId ? cardsById[entity.cardId]?.name : null) ?? entity.cardId ?? entity.type;
+  }
+  const effect = combat?.effects?.find((e) => e.id === id);
+  if (effect) {
+    return (
+      (effect.cardId ? cardsById[effect.cardId]?.name : null) ??
+      effect.cardId ??
+      effect.definitionId
+    );
+  }
+  return null;
+}
 
 /**
  * Returns the evaluated effective strength of {@code minionId} in {@code combat},
@@ -48,10 +78,14 @@ export function formatStrikeOptionLabel(
   let baseLabel: string;
   switch (option.kind) {
     case 'HAND_STRIKE': {
-      baseLabel =
+      const handBase =
         strength !== null
           ? t('combatStrikes.handStrikeWithStrength', { strength })
           : t('combatStrikes.handStrike');
+      const sourceName =
+        resolveEntityName(option.sourceCardId) ??
+        (option.strikeDefinitionId ? humanizeIdentifier(option.strikeDefinitionId) : null);
+      baseLabel = sourceName ? `${sourceName} — ${handBase}` : handBase;
       break;
     }
     case 'WEAPON_STRIKE': {
@@ -66,11 +100,15 @@ export function formatStrikeOptionLabel(
       break;
     }
     case 'DODGE': {
-      baseLabel = t('combatStrikes.dodge');
+      const dodgeBase = t('combatStrikes.dodge');
+      const sourceName = resolveEntityName(option.sourceCardId);
+      baseLabel = sourceName ? `${sourceName} — ${dodgeBase}` : dodgeBase;
       break;
     }
     case 'COMBAT_ENDS': {
-      baseLabel = t('combatStrikes.combatEnds');
+      const combatEndsBase = t('combatStrikes.combatEnds');
+      const sourceName = resolveEntityName(option.sourceCardId);
+      baseLabel = sourceName ? `${sourceName} — ${combatEndsBase}` : combatEndsBase;
       break;
     }
     default: {

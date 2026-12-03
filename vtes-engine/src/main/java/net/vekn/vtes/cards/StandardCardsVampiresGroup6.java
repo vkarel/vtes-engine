@@ -3962,8 +3962,7 @@ final class StandardCardsVampiresGroup6 {
                         .name("Maria Quit\u00e9ria: Gain 1 Limited Additional Strike")
                         .combat(CombatEffectDefinition.builder("201808:additional_strike_effect")
                                 .duration(CombatEffectDuration.ROUND)
-                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
-                                        CombatStep.GAIN_ADDITIONAL_STRIKE)
+                                .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                                 .initialUses(1)
                                 .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
                                     if (combat.canGainLimitedAdditionalStrike(subject.id())) {

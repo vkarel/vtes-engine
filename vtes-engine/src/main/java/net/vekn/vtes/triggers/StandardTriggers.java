@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import net.vekn.vtes.Constants;
+import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.enums.Phase;
@@ -253,7 +254,23 @@ public final class StandardTriggers {
     }
 
     /**
-     * Creates the built-in trigger definition that grants opening-ramped influence transfers
+     * Computes the bonus influence transfers granted to {@code player} by uncontested in-play
+     * copies of {@code Information Highway} ({@code 100984}).
+     *
+     * @param game   the game instance, must not be null
+     * @param player the Methuselah player view, must not be null
+     * @return bonus influence transfers ({@code 2} per uncontested in-play Information Highway)
+     */
+    public static int informationHighwayBonus(Game game, PlayerView player) {
+        return (int) game.views()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> "100984".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count() * 2;
+    }
+
+    /**
+     * Creates the built-in trigger definition that grants influence transfers
      * ({@code 1 -> 2 -> 3 -> 4}, remaining at {@link Constants#INFLUENCE_TRANSFERS} thereafter)
      * when the active Methuselah enters {@link Phase#INFLUENCE}.
      *
@@ -268,11 +285,7 @@ public final class StandardTriggers {
                 .effect((game, trigger, context) -> trigger.subject(game)
                         .map(v -> v.as(PlayerView.class))
                         .ifPresent(player -> {
-                            int infoHighwayBonus = (int) game.views()
-                                    .filter(v -> v.isInPlay() && !v.isContested())
-                                    .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                                    .filter(v -> "100984".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                                    .count() * 2;
+                            int infoHighwayBonus = informationHighwayBonus(game, player);
                             int bonusTransfers = player.optionalInteger(Attributes.BONUS_TRANSFERS_THIS_TURN, 0);
                             if (bonusTransfers != 0) {
                                 player.set(Attributes.BONUS_TRANSFERS_THIS_TURN, (String) null);

@@ -517,8 +517,10 @@ public class GameEventHandler {
                     if (actionView.state() == GameActionState.CANCELLED) {
                         logView.set(Attributes.CANCELLED, true);
                     }
-                    actionView.optionalString(Attributes.EFFECT_LEVEL)
-                            .ifPresent(level -> logView.set(Attributes.LOG_DETAIL, level));
+                    if (logView.optionalString(Attributes.LOG_DETAIL).isEmpty()) {
+                        actionView.optionalString(Attributes.EFFECT_LEVEL)
+                                .ifPresent(level -> logView.set(Attributes.LOG_DETAIL, level));
+                    }
                 });
         boolean stackEmpty = game.removeGameAction(actionView);
         if (stackEmpty) {
@@ -984,12 +986,14 @@ public class GameEventHandler {
         UUID blockerId = action.blockingMinionId().orElse(null);
         UUID blockerPlayerId = action.currentBlockingPlayerId().orElse(event.playerId());
         action.declareBlocked(event.playerId());
-        game.view().recordActionStatusLog(
-                blockerPlayerId,
-                blockerId,
-                "block_succeeded",
-                "Block succeeded",
-                null);
+        if (action.outcome().filter(o -> o == net.vekn.vtes.enums.ActionOutcome.BLOCKED).isPresent()) {
+            game.view().recordActionStatusLog(
+                    blockerPlayerId,
+                    blockerId,
+                    "block_succeeded",
+                    "Block succeeded",
+                    action.intercept() + " vs " + action.stealth());
+        }
         context.leave();
     }
 

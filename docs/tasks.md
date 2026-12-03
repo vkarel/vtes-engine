@@ -8,6 +8,9 @@
   - [x] award ousted player predator with VP
   - [x] recognize that there is only one player left and award him VP, then resolve the game
   - [x] ousted player is removed from the game, all cards that are controlled by him are removed from the game (except those that are controlled by other players)
+- [ ] when action is declared blocked then the state is switched to blocked, acting minions controller remains on impulse (still can play modifier). after that impulse goes to the blocking minions controller (but no stop blocking)
+- [ ] Torque can use add additional strike since the beggining of combat but it should be after initial strike resolution
+- [ ] with additional strikes can strike be chosen 
 
 ## i18n
 - [x] update the list of message keys

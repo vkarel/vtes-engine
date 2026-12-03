@@ -66,6 +66,7 @@ import net.vekn.vtes.protocol.OutboundMessageEnvelope;
 import net.vekn.vtes.protocol.PlayerRoute;
 import net.vekn.vtes.protocol.SubscribeGameRequest;
 import net.vekn.vtes.protocol.TraceHeaders;
+import net.vekn.vtes.triggers.StandardTriggers;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.Views;
@@ -965,6 +966,7 @@ public class GameManager {
                 .attribute(Attributes.ROUND, request.round())
                 .attribute(Attributes.PHASE, phase)
                 .attribute(Attributes.GAME_WINDOW, windowForPhase(phase))
+                .attribute(Attributes.NEXT_INFLUENCE_TRANSFERS, Constants.INFLUENCE_TRANSFERS)
                 .attribute(Attributes.ACTIVE_PLAYER, seatEntityIds.get(request.activePlayerIndex()));
         applyScenarioAttributes(gameEntity, request.gameAttributes());
         builder.entity(gameEntity.build());
@@ -1056,6 +1058,16 @@ public class GameManager {
         }
         if (!pendingAttachments.isEmpty()) {
             game.reconcile();
+        }
+        if (phase == Phase.INFLUENCE) {
+            CreateScenarioRequest.ScenarioPlayer activeScenarioPlayer = players.get(request.activePlayerIndex());
+            if (!activeScenarioPlayer.attributes().containsKey(Attributes.TRANSFERS)) {
+                PlayerView activePlayer = game.view().activePlayer();
+                int infoHighwayBonus = StandardTriggers.informationHighwayBonus(game, activePlayer);
+                if (infoHighwayBonus > 0) {
+                    activePlayer.set(Attributes.TRANSFERS, activePlayer.transfers() + infoHighwayBonus);
+                }
+            }
         }
         game.clearDirty();
         return game;

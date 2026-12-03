@@ -6,6 +6,7 @@ import {
   computePreventionAmount,
   formatStrikeOptionLabel,
   getCombatantStrength,
+  resolveCombatSourceName,
 } from './combatPromptUtils';
 
 const sampleCombat: ClientCombat = {
@@ -144,5 +145,62 @@ describe('combatPromptUtils', () => {
     };
     expect(computePreventionAmount(option, 0, sampleCombat)).toBe(2);
     expect(computePreventionAmount(option, 99, sampleCombat)).toBe(5);
+  });
+
+  it('resolves combat effect source names and distinguishes card-effect hand/dodge strikes', () => {
+    const combatWithEffect = {
+      ...sampleCombat,
+      effects: [
+        {
+          id: 'eff-dust-up',
+          definitionId: '100597:pot',
+          duration: 'STRIKE' as const,
+          index: 0,
+          usesRemaining: 1,
+          subjectId: 'minion-a',
+          cardId: '100597',
+        },
+      ],
+    };
+    const entities = {
+      'weapon-1': { id: 'weapon-1', type: 'CARD' as const, region: 'IN_PLAY' as const, cardId: '100001' },
+    };
+    const cards = {
+      '100597': { id: '100597', name: 'Dust Up', types: ['Combat'], url: '' },
+      '100001': { id: '100001', name: '.44 Magnum', types: ['Equipment'], url: '' },
+    };
+
+    expect(resolveCombatSourceName('weapon-1', combatWithEffect, entities, cards)).toBe('.44 Magnum');
+    expect(resolveCombatSourceName('eff-dust-up', combatWithEffect, entities, cards)).toBe('Dust Up');
+
+    const resolveName = (id: string | null | undefined) =>
+      resolveCombatSourceName(id, combatWithEffect, entities, cards);
+
+    expect(
+      formatStrikeOptionLabel(
+        {
+          kind: 'HAND_STRIKE',
+          sourceCardId: 'eff-dust-up',
+          strikeDefinitionId: '100597:pot',
+          firstStrike: false,
+          allowedRanges: ['CLOSE'],
+        },
+        1,
+        resolveName,
+      ),
+    ).toBe('Dust Up — Hand Strike (Strength 1, Close)');
+
+    expect(
+      formatStrikeOptionLabel(
+        {
+          kind: 'DODGE',
+          sourceCardId: 'eff-dust-up',
+          firstStrike: false,
+          allowedRanges: ['CLOSE', 'LONG'],
+        },
+        1,
+        resolveName,
+      ),
+    ).toBe('Dust Up — Dodge');
   });
 });

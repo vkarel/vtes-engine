@@ -38,6 +38,64 @@ public interface GameActionDefinition {
     }
 
     /**
+     * Optional human-readable summary of what this game action does.
+     *
+     * @return action description, or {@code null} if none
+     */
+    default String description() {
+        return null;
+    }
+
+    /**
+     * Ordered list of 3-letter discipline codes required for this mode
+     * (lowercase for inferior, uppercase for superior, e.g. {@code ["ani"]} or {@code ["DOM"]}).
+     *
+     * @return unmodifiable list of required discipline codes (empty when disciplineless)
+     */
+    default List<String> requiredDisciplines() {
+        return List.of();
+    }
+
+    /**
+     * Returns {@code "superior"} if any required discipline is superior (uppercase),
+     * {@code "inferior"} if required disciplines are present and all inferior, or {@code null}
+     * when no discipline is required.
+     *
+     * @return effect level indicator, or {@code null}
+     */
+    default String effectLevel() {
+        List<String> discs = requiredDisciplines();
+        if (discs == null || discs.isEmpty()) {
+            return null;
+        }
+        for (String d : discs) {
+            if (d != null && d.equals(d.toUpperCase(java.util.Locale.ROOT))
+                    && !d.equals(d.toLowerCase(java.util.Locale.ROOT))) {
+                return "superior";
+            }
+        }
+        return "inferior";
+    }
+
+    /**
+     * Returns a human-readable label combining {@link #name()} and {@link #requiredDisciplines()}
+     * when discipline requirements exist and are not already embedded in {@link #name()}.
+     *
+     * @return human-readable display label
+     */
+    default String displayLabel() {
+        String base = name();
+        List<String> discs = requiredDisciplines();
+        if (discs == null || discs.isEmpty() || (base != null && base.contains("["))) {
+            return base;
+        }
+        String suffix = discs.stream()
+                .map(d -> "[" + d + "]")
+                .collect(java.util.stream.Collectors.joining());
+        return base + " " + suffix;
+    }
+
+    /**
      * The classification or category of this game action. Defaults to {@link GameActionType#ACTION}.
      *
      * @return the action type

@@ -1312,8 +1312,7 @@ final class StandardCardsVampiresGroup7 {
                         .name("Torque: Gain 1 Limited Additional Strike")
                         .combat(CombatEffectDefinition.builder("201820:additional_strike_effect")
                                 .duration(CombatEffectDuration.ROUND)
-                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
-                                        CombatStep.GAIN_ADDITIONAL_STRIKE)
+                                .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                                 .initialUses(1)
                                 .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
                                     if (combat.canGainLimitedAdditionalStrike(subject.id())) {

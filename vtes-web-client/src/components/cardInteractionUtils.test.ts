@@ -160,6 +160,39 @@ describe('cardInteractionUtils', () => {
     expect(
       formatPairedActionOptionLabel(specialChoice[0], 0, specialChoice, HEART_OF_CITY_CARD),
     ).toBe('add_blood');
+
+    const dustUpChoices = [
+      {
+        actionId: '100597',
+        subjectId: 'vamp1',
+        providerId: 'handDustUp',
+        label: 'Dust Up [ani]',
+        description: 'Hand strike',
+      },
+      {
+        actionId: '100597_2',
+        subjectId: 'vamp1',
+        providerId: 'handDustUp',
+        label: 'Dust Up [cel]',
+        description: 'Dodge',
+      },
+      {
+        actionId: '100597_3',
+        subjectId: 'vamp1',
+        providerId: 'handDustUp',
+        label: 'Dust Up [pot]',
+        description: 'Hand strike',
+      },
+    ];
+    expect(formatPairedActionOptionLabel(dustUpChoices[0], 0, dustUpChoices, undefined)).toBe(
+      'Dust Up [ani] — Hand strike',
+    );
+    expect(formatPairedActionOptionLabel(dustUpChoices[1], 1, dustUpChoices, undefined)).toBe(
+      'Dust Up [cel] — Dodge',
+    );
+    expect(formatPairedActionOptionLabel(dustUpChoices[2], 2, dustUpChoices, undefined)).toBe(
+      'Dust Up [pot] — Hand strike',
+    );
   });
 
   it('returns usable actions only for UNCONTROLLED entities with at least one action', () => {

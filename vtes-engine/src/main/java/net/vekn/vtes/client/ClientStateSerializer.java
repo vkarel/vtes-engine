@@ -1016,14 +1016,21 @@ public final class ClientStateSerializer {
                 .filter(ga -> ga.state() == GameActionState.GATHERING_ARGUMENTS)
                 .filter(ga -> !StandardGameActions.GAME_OF_MALKAV_CHOOSE.equals(ga.definition().id()))
                 .filter(ga -> viewerId.equals(ga.argumentPromptPlayerId()))
-                .flatMap(ga -> ga.currentArgumentName().map(argName -> new ClientArgumentPrompt(
-                        ga.id(),
-                        ga.definition().id(),
-                        ga.definition().name(),
-                        resolveGameActionCardId(ga),
-                        argName,
-                        ga.remainingArgumentNames(),
-                        ga.argumentPromptSpec().orElse(null))))
+                .flatMap(ga -> ga.currentArgumentName().map(argName -> {
+                    GameActionDefinition def = ga.definition();
+                    List<String> discs = def.requiredDisciplines();
+                    return new ClientArgumentPrompt(
+                            ga.id(),
+                            def.id(),
+                            def.displayLabel(),
+                            def.description(),
+                            discs.isEmpty() ? null : discs,
+                            resolveGameActionCardId(ga),
+                            argName,
+                            ga.currentArgument().map(GameActionArgument::description).orElse(null),
+                            ga.remainingArgumentNames(),
+                            ga.argumentPromptSpec().orElse(null));
+                }))
                 .orElse(null);
 
         ClientSecretChoicePrompt secretChoice = buildSecretChoicePrompt(
@@ -1404,13 +1411,13 @@ public final class ClientStateSerializer {
                 continue;
             }
             if (def.isUsable(game, provider, player)) {
-                actions.add(new ClientChooseAction(def.id(), player.id(), entry.providerId()));
+                actions.add(toChooseAction(def, player.id(), entry.providerId()));
             }
         }
         if (game.view().currentWindow() == GameWindow.PAY_COST) {
             GameActionDefinition payRemDef = game.gameActionDefinitions().byId(StandardGameActions.PAY_REMAINING_COST);
             if (payRemDef.isAssignable(game, player) && payRemDef.isUsable(game, player, player)) {
-                actions.add(new ClientChooseAction(StandardGameActions.PAY_REMAINING_COST, player.id(), null));
+                actions.add(toChooseAction(payRemDef, player.id(), null));
             }
         }
         for (CardView handCard : viewerHandCards) {
@@ -1420,7 +1427,7 @@ public final class ClientStateSerializer {
                         .filter(def -> isActionAllowedNow(def, hasOngoingAction))
                         .filter(def -> !minionMandatoryOnly || def.isMandatory(game, handCard, player))
                         .filter(def -> def.isAssignable(game, player) && def.isUsable(game, handCard, player))
-                        .forEach(def -> actions.add(new ClientChooseAction(def.id(), handCard.id(), handCard.id())));
+                        .forEach(def -> actions.add(toChooseAction(def, handCard.id(), handCard.id())));
             }
         }
         return List.copyOf(actions);
@@ -1443,7 +1450,7 @@ public final class ClientStateSerializer {
                 continue;
             }
             if (def.isUsable(game, provider, minion)) {
-                actions.add(new ClientChooseAction(def.id(), minion.id(), entry.providerId()));
+                actions.add(toChooseAction(def, minion.id(), entry.providerId()));
             }
         }
         for (CardView handCard : viewerHandCards) {
@@ -1453,7 +1460,7 @@ public final class ClientStateSerializer {
                         .filter(def -> isActionAllowedNow(def, hasOngoingAction))
                         .filter(def -> !minionMandatoryOnly || def.isMandatory(game, handCard, minion))
                         .filter(def -> def.isAssignable(game, minion) && def.isUsable(game, handCard, minion))
-                        .forEach(def -> actions.add(new ClientChooseAction(def.id(), minion.id(), handCard.id())));
+                        .forEach(def -> actions.add(toChooseAction(def, minion.id(), handCard.id())));
             }
         }
         return List.copyOf(actions);
@@ -1475,10 +1482,25 @@ public final class ClientStateSerializer {
                 continue;
             }
             if (def.isUsable(game, provider, target)) {
-                actions.add(new ClientChooseAction(def.id(), target.id(), entry.providerId()));
+                actions.add(toChooseAction(def, target.id(), entry.providerId()));
             }
         }
         return List.copyOf(actions);
+    }
+
+    private static ClientChooseAction toChooseAction(
+            GameActionDefinition def,
+            UUID subjectId,
+            UUID providerId) {
+        List<String> discs = def.requiredDisciplines();
+        return new ClientChooseAction(
+                def.id(),
+                subjectId,
+                providerId,
+                def.displayLabel(),
+                def.description(),
+                discs.isEmpty() ? null : discs,
+                def.effectLevel());
     }
 
     private static View resolveActionProvider(Game game, UUID providerId, View fallback) {

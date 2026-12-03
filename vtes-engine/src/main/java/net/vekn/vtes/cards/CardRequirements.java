@@ -182,10 +182,12 @@ public final class CardRequirements {
     @SafeVarargs
     public static BiPredicate<Game, View> allOf(BiPredicate<Game, View>... predicates) {
         Objects.requireNonNull(predicates, "predicates is null");
+        java.util.LinkedHashSet<String> collectedDisciplines = new java.util.LinkedHashSet<>();
         for (BiPredicate<Game, View> predicate : predicates) {
             Objects.requireNonNull(predicate, "predicate element is null");
+            collectedDisciplines.addAll(extractDisciplines(predicate));
         }
-        return (game, subject) -> {
+        BiPredicate<Game, View> composite = (game, subject) -> {
             for (BiPredicate<Game, View> predicate : predicates) {
                 if (!predicate.test(game, subject)) {
                     return false;
@@ -193,6 +195,9 @@ public final class CardRequirements {
             }
             return true;
         };
+        return collectedDisciplines.isEmpty()
+                ? composite
+                : new DisciplineTaggedPredicate(composite, java.util.List.copyOf(collectedDisciplines));
     }
 
     /**
@@ -361,8 +366,9 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> hasDiscipline(String discipline) {
         String key = resolveDisciplineKey(discipline);
-        return (game, subject) -> subject != null
+        BiPredicate<Game, View> pred = (game, subject) -> subject != null
                 && effectiveDisciplineLevel(subject, key) != DisciplineLevel.NONE;
+        return new DisciplineTaggedPredicate(pred, java.util.List.of(formatDisciplineCode(discipline, false)));
     }
 
     /**
@@ -374,8 +380,21 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> hasSuperiorDiscipline(String discipline) {
         String key = resolveDisciplineKey(discipline);
-        return (game, subject) -> subject != null
+        BiPredicate<Game, View> pred = (game, subject) -> subject != null
                 && effectiveDisciplineLevel(subject, key) == DisciplineLevel.SUPERIOR;
+        return new DisciplineTaggedPredicate(pred, java.util.List.of(formatDisciplineCode(discipline, true)));
+    }
+
+    /**
+     * Extracts ordered 3-letter discipline codes (lowercase for inferior, uppercase for superior)
+     * tagged onto a predicate built with {@link #hasDiscipline}, {@link #hasSuperiorDiscipline},
+     * or {@link #allOf}.
+     *
+     * @param predicate predicate to inspect, may be {@code null}
+     * @return unmodifiable list of discipline codes (empty when none)
+     */
+    public static java.util.List<String> extractDisciplines(BiPredicate<Game, View> predicate) {
+        return predicate instanceof DisciplineTaggedPredicate tagged ? tagged.disciplines() : java.util.List.of();
     }
 
     /**
@@ -2255,5 +2274,26 @@ public final class CardRequirements {
             return DisciplineHelper.toDiscipline(discipline);
         }
         return discipline;
+    }
+
+    private static String formatDisciplineCode(String discipline, boolean superior) {
+        String key = resolveDisciplineKey(discipline);
+        String abbr = DisciplineHelper.toAbbreviation(
+                key, superior ? DisciplineLevel.SUPERIOR : DisciplineLevel.INFERIOR);
+        if (abbr != null && !abbr.isBlank()) {
+            return abbr;
+        }
+        String fallback = discipline.length() >= 3 ? discipline.substring(0, 3) : discipline;
+        return superior ? fallback.toUpperCase(java.util.Locale.ROOT) : fallback.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private record DisciplineTaggedPredicate(
+            BiPredicate<Game, View> delegate,
+            java.util.List<String> disciplines) implements BiPredicate<Game, View> {
+
+        @Override
+        public boolean test(Game game, View subject) {
+            return delegate.test(game, subject);
+        }
     }
 }

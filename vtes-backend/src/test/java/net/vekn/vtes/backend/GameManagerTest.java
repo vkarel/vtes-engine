@@ -450,6 +450,150 @@ class GameManagerTest {
                 .hasMessageContaining("Unknown attachedToClientId");
     }
 
+    @Test
+    void shouldGrantInformationHighwayBonusTransfersInScenarioMode() throws Exception {
+        StubClusterClient cluster = new StubClusterClient();
+        InMemoryGameStore store = new InMemoryGameStore();
+        GameManager manager = new GameManager(
+                store,
+                cluster,
+                "backend-1",
+                "http://backend-1:8082",
+                30_000L,
+                Clock.fixed(Instant.ofEpochMilli(1_700_000_000_000L), ZoneOffset.UTC));
+
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+        cluster.registerPlayerRoute(aliceExt, "fe-1", "http://fe-1:8080", 1L);
+        cluster.registerPlayerRoute(bobExt, "fe-1", "http://fe-1:8080", 2L);
+
+        // (a) Scenario starting in MINION with Information Highway (100984) in IN_PLAY:
+        // ending MINION phase enters INFLUENCE with 6 transfers (4 base + 2 bonus).
+        CreateScenarioRequest minionRequest = new CreateScenarioRequest(
+                null,
+                "MINION",
+                0,
+                1,
+                Map.of(),
+                List.of(
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                aliceExt,
+                                "Alice",
+                                Map.of(),
+                                List.of(new CreateScenarioRequest.ScenarioCard("100984", "IN_PLAY", Map.of()))),
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                bobExt,
+                                "Bob",
+                                Map.of(),
+                                List.of())));
+        var minionCreated = manager.createScenario(minionRequest);
+        UUID minionGameId = minionCreated.gameId();
+        manager.subscribe(new SubscribeGameRequest(aliceExt, minionGameId, minionCreated.leaseEpoch(), false));
+        GameStateMessage minionSnapshot = assertStateMessage(cluster.delivered.getFirst().payloadJson());
+        var aliceMinion = minionSnapshot.state().players().stream()
+                .filter(p -> "Alice".equals(p.attributes().get("name")))
+                .findFirst()
+                .orElseThrow();
+
+        cluster.delivered.clear();
+        manager.handleInboundMessage(new InboundMessageEnvelope(
+                aliceExt,
+                minionGameId,
+                minionCreated.leaseEpoch(),
+                MAPPER.writeValueAsString(ChooseGameAction.builder()
+                        .gameId(minionGameId)
+                        .playerId(aliceMinion.id())
+                        .actionId(StandardGameActions.END_PHASE)
+                        .build())));
+        GameStateMessage influenceDelta = assertStateMessage(cluster.delivered.getFirst().payloadJson());
+        assertThat(influenceDelta.state().game().attributes().get("phase")).isEqualTo("INFLUENCE");
+        var aliceAfterTransition = influenceDelta.state().players().stream()
+                .filter(p -> "Alice".equals(p.attributes().get("name")))
+                .findFirst()
+                .orElseThrow();
+        assertThat(aliceAfterTransition.attributes().get("transfers")).isEqualTo("6");
+
+        // (b) Scenario starting directly in INFLUENCE with Information Highway in IN_PLAY:
+        // active player immediately has 6 transfers (4 + 2), opponent without it has 4.
+        cluster.delivered.clear();
+        CreateScenarioRequest influenceRequest = new CreateScenarioRequest(
+                null,
+                "INFLUENCE",
+                0,
+                1,
+                Map.of(),
+                List.of(
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                aliceExt,
+                                "Alice",
+                                Map.of(),
+                                List.of(new CreateScenarioRequest.ScenarioCard("100984", "IN_PLAY", Map.of()))),
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                bobExt,
+                                "Bob",
+                                Map.of(),
+                                List.of())));
+        var influenceCreated = manager.createScenario(influenceRequest);
+        UUID influenceGameId = influenceCreated.gameId();
+        manager.subscribe(new SubscribeGameRequest(aliceExt, influenceGameId, influenceCreated.leaseEpoch(), false));
+        GameStateMessage directSnapshot = assertStateMessage(cluster.delivered.getFirst().payloadJson());
+        var aliceDirect = directSnapshot.state().players().stream()
+                .filter(p -> "Alice".equals(p.attributes().get("name")))
+                .findFirst()
+                .orElseThrow();
+        var bobDirect = directSnapshot.state().players().stream()
+                .filter(p -> "Bob".equals(p.attributes().get("name")))
+                .findFirst()
+                .orElseThrow();
+        assertThat(aliceDirect.attributes().get("transfers")).isEqualTo("6");
+        assertThat(bobDirect.attributes().get("transfers")).isEqualTo("4");
+
+        // (c) Explicit nextInfluenceTransfers="1" in gameAttributes is respected -> 1 + 2 = 3.
+        cluster.delivered.clear();
+        CreateScenarioRequest customNextRequest = new CreateScenarioRequest(
+                null,
+                "MINION",
+                0,
+                1,
+                Map.of("nextInfluenceTransfers", "1"),
+                List.of(
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                aliceExt,
+                                "Alice",
+                                Map.of(),
+                                List.of(new CreateScenarioRequest.ScenarioCard("100984", "IN_PLAY", Map.of()))),
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                bobExt,
+                                "Bob",
+                                Map.of(),
+                                List.of())));
+        var customCreated = manager.createScenario(customNextRequest);
+        UUID customGameId = customCreated.gameId();
+        manager.subscribe(new SubscribeGameRequest(aliceExt, customGameId, customCreated.leaseEpoch(), false));
+        GameStateMessage customSnapshot = assertStateMessage(cluster.delivered.getFirst().payloadJson());
+        var aliceCustom = customSnapshot.state().players().stream()
+                .filter(p -> "Alice".equals(p.attributes().get("name")))
+                .findFirst()
+                .orElseThrow();
+
+        cluster.delivered.clear();
+        manager.handleInboundMessage(new InboundMessageEnvelope(
+                aliceExt,
+                customGameId,
+                customCreated.leaseEpoch(),
+                MAPPER.writeValueAsString(ChooseGameAction.builder()
+                        .gameId(customGameId)
+                        .playerId(aliceCustom.id())
+                        .actionId(StandardGameActions.END_PHASE)
+                        .build())));
+        GameStateMessage customDelta = assertStateMessage(cluster.delivered.getFirst().payloadJson());
+        var aliceCustomAfter = customDelta.state().players().stream()
+                .filter(p -> "Alice".equals(p.attributes().get("name")))
+                .findFirst()
+                .orElseThrow();
+        assertThat(aliceCustomAfter.attributes().get("transfers")).isEqualTo("3");
+    }
+
     private static GameStateMessage assertStateMessage(String json) {
         try {
             return (GameStateMessage) MAPPER.readValue(json, GameMessage.class);

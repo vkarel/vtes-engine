@@ -13,8 +13,8 @@ import type {
   ClientPlayer,
   KrcgCard,
 } from '../types/protocol';
-import { buildCombatantActions } from './combatOverlayUtils';
-import { formatStrikeOptionLabel } from './combatPromptUtils';
+import { buildCombatantActions, resolveCombatantVitals } from './combatOverlayUtils';
+import { formatStrikeOptionLabel, resolveCombatSourceName } from './combatPromptUtils';
 
 export interface CombatOverlayProps {
   combat: ClientCombat;
@@ -91,7 +91,7 @@ export function CombatOverlay({
             allowedRanges: [],
           },
           strength,
-          (id) => resolveEntityCard(id, entitiesById, cardsById).label,
+          (id) => resolveCombatSourceName(id, combat, entitiesById, cardsById),
           t,
         )
       : null;
@@ -146,6 +146,7 @@ export function CombatOverlay({
     } = params;
     const url = resolveEntityCardImageUrl(resolved.entity, resolved.card) ?? resolved.card?.url ?? null;
     const selected = selectedEntityId === minionId;
+    const vitals = resolveCombatantVitals(resolved.entity);
 
     return (
       <div className="combat-side-column">
@@ -165,6 +166,18 @@ export function CombatOverlay({
           )}
           <div className="combat-card-meta">
             <strong>{resolved.label ?? minionId.slice(0, 8)}</strong>
+            {vitals && (
+              <div className={`combat-vitals-badge is-${vitals.kind}`}>
+                {vitals.kind === 'blood'
+                  ? vitals.capacity
+                    ? t('contextOverlay.combat.bloodWithCapacity', {
+                        current: vitals.current,
+                        capacity: vitals.capacity,
+                      })
+                    : t('contextOverlay.combat.blood', { current: vitals.current })
+                  : t('contextOverlay.combat.life', { current: vitals.current })}
+              </div>
+            )}
             <div className="overlay-card-meta">
               {t('contextOverlay.combat.strength', { strength })}
               {additionalStrikes > 0

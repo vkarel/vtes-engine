@@ -113,6 +113,11 @@ export function formatPairedActionOptionLabel(
   card: KrcgCard | undefined,
   t: TFunction = i18n.t,
 ): string {
+  if (choice.label && choice.label.trim().length > 0) {
+    return choice.description && choice.description.trim().length > 0
+      ? `${choice.label} — ${choice.description}`
+      : choice.label;
+  }
   if (allChoices.length === 2 && card?.id) {
     const discs = card.disciplines ?? [];
     if (choice.actionId === card.id) {

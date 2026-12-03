@@ -13,8 +13,11 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param gameActionId           active game action entity UUID, must not be null
  * @param gameActionDefinitionId static {@code GameActionDefinition} identifier, must not be null
  * @param actionName             human-readable display name of the action (defaults to definition ID)
+ * @param actionDescription      optional human-readable summary of what the action does
+ * @param disciplines            optional ordered list of required discipline codes for this mode
  * @param sourceCardId           optional card ID backing the action (e.g., played card in {@code AS_IS_PLAYED})
  * @param argumentName           currently expected argument name, must not be null
+ * @param argumentDescription    optional human-readable description of what the argument expects
  * @param remainingArgumentNames ordered list of remaining argument names (including {@code argumentName})
  * @param spec                   optional structured {@link ArgumentPromptSpec} evaluated by the argument definition
  */
@@ -23,8 +26,11 @@ public record ClientArgumentPrompt(
         UUID gameActionId,
         String gameActionDefinitionId,
         String actionName,
+        String actionDescription,
+        List<String> disciplines,
         String sourceCardId,
         String argumentName,
+        String argumentDescription,
         List<String> remainingArgumentNames,
         ArgumentPromptSpec spec) {
 
@@ -41,7 +47,31 @@ public record ClientArgumentPrompt(
             String gameActionDefinitionId,
             String argumentName,
             List<String> remainingArgumentNames) {
-        this(gameActionId, gameActionDefinitionId, gameActionDefinitionId, null, argumentName, remainingArgumentNames, null);
+        this(gameActionId, gameActionDefinitionId, gameActionDefinitionId, null, null, null,
+                argumentName, null, remainingArgumentNames, null);
+    }
+
+    /**
+     * Backward-compatible 7-argument constructor omitting action/argument descriptions and disciplines.
+     *
+     * @param gameActionId           active game action entity UUID, must not be null
+     * @param gameActionDefinitionId static {@code GameActionDefinition} identifier, must not be null
+     * @param actionName             human-readable display name of the action
+     * @param sourceCardId           optional card ID backing the action
+     * @param argumentName           currently expected argument name, must not be null
+     * @param remainingArgumentNames ordered list of remaining argument names
+     * @param spec                   optional structured {@link ArgumentPromptSpec}
+     */
+    public ClientArgumentPrompt(
+            UUID gameActionId,
+            String gameActionDefinitionId,
+            String actionName,
+            String sourceCardId,
+            String argumentName,
+            List<String> remainingArgumentNames,
+            ArgumentPromptSpec spec) {
+        this(gameActionId, gameActionDefinitionId, actionName, null, null, sourceCardId,
+                argumentName, null, remainingArgumentNames, spec);
     }
 
     /**
@@ -55,6 +85,7 @@ public record ClientArgumentPrompt(
         if (actionName == null || actionName.isBlank()) {
             actionName = gameActionDefinitionId;
         }
+        disciplines = disciplines != null && !disciplines.isEmpty() ? List.copyOf(disciplines) : null;
         remainingArgumentNames = remainingArgumentNames != null ? List.copyOf(remainingArgumentNames) : List.of();
     }
 }

@@ -41,6 +41,10 @@ export interface ClientChooseAction {
   actionId: string;
   subjectId?: string | null;
   providerId?: string | null;
+  label?: string | null;
+  description?: string | null;
+  disciplines?: string[] | null;
+  effectLevel?: string | null;
 }
 
 export interface ClientGame {
@@ -133,8 +137,11 @@ export interface ClientArgumentPrompt {
   gameActionId: string;
   gameActionDefinitionId: string;
   actionName?: string | null;
+  actionDescription?: string | null;
+  disciplines?: string[] | null;
   sourceCardId?: string | null;
   argumentName: string;
+  argumentDescription?: string | null;
   remainingArgumentNames: string[];
   spec?: ArgumentPromptSpec | null;
 }

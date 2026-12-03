@@ -47,14 +47,26 @@ export function ArgumentPromptForm({ gameId, playerId, prompt }: ArgumentPromptF
   };
 
   const actionLabel =
-    sourceCard?.name ?? translateGameAction(t, prompt.gameActionDefinitionId, prompt.actionName);
-  const argLabel = translateArgumentLabel(t, prompt.gameActionDefinitionId, prompt.argumentName);
+    prompt.actionName && prompt.actionName.trim().length > 0
+      ? translateGameAction(t, prompt.gameActionDefinitionId, prompt.actionName)
+      : sourceCard?.name ?? translateGameAction(t, prompt.gameActionDefinitionId, prompt.actionName);
+  const argLabel =
+    prompt.argumentDescription && prompt.argumentDescription.trim().length > 0
+      ? prompt.argumentDescription
+      : translateArgumentLabel(t, prompt.gameActionDefinitionId, prompt.argumentName);
   const title = `${actionLabel}: ${argLabel}`;
 
   return (
     <div className="prompt-card">
       <div className="prompt-header">
-        <div className="prompt-title">{title}</div>
+        <div>
+          <div className="prompt-title">{title}</div>
+          {prompt.actionDescription && (
+            <div className="muted" style={{ fontSize: '0.85em', marginTop: 2 }}>
+              {prompt.actionDescription}
+            </div>
+          )}
+        </div>
         {sourceCard?.url && (
           <img src={sourceCard.url} alt={sourceCard.name} className="prompt-source-thumb" />
         )}

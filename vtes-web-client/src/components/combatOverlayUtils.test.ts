@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import i18n from '../i18n';
 import type { ClientCombat, ClientCombatPrompt, ClientEntity, KrcgCard } from '../types/protocol';
-import { buildCombatantActions } from './combatOverlayUtils';
+import { buildCombatantActions, resolveCombatantVitals } from './combatOverlayUtils';
 
 const COMBAT: ClientCombat = {
   id: 'c1',
@@ -95,5 +95,45 @@ describe('buildCombatantActions', () => {
     expect(items.some((i) => i.usable && i.label === 'Torn Signpost')).toBe(true);
     expect(items.some((i) => !i.usable && i.label === 'Immortal Grapple')).toBe(true);
     expect(items.some((i) => i.label === 'Used Effect')).toBe(false);
+  });
+});
+
+describe('resolveCombatantVitals', () => {
+  it('returns blood and capacity for vampires, blood alone when capacity is absent, life for allies, and null otherwise', () => {
+    expect(
+      resolveCombatantVitals({
+        id: 'v1',
+        type: 'CARD',
+        region: 'READY',
+        attributes: { blood: '5', capacity: '7' },
+      }),
+    ).toEqual({ kind: 'blood', current: '5', capacity: '7' });
+
+    expect(
+      resolveCombatantVitals({
+        id: 'v2',
+        type: 'CARD',
+        region: 'READY',
+        evaluatedAttributes: { blood: { value: '3', explanations: [] } },
+      }),
+    ).toEqual({ kind: 'blood', current: '3' });
+
+    expect(
+      resolveCombatantVitals({
+        id: 'a1',
+        type: 'CARD',
+        region: 'READY',
+        attributes: { life: '2' },
+      }),
+    ).toEqual({ kind: 'life', current: '2' });
+
+    expect(
+      resolveCombatantVitals({
+        id: 'e1',
+        type: 'CARD',
+        region: 'READY',
+      }),
+    ).toBeNull();
+    expect(resolveCombatantVitals(null)).toBeNull();
   });
 });

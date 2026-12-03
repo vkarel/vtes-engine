@@ -520,7 +520,9 @@ public class GameView extends View {
         if (def.drawRole() != DrawActionRole.NONE
                 || StandardGameActions.PASS_CANCEL_PRIORITY.equals(defId)
                 || StandardGameActions.TRUE_LOVES_FACE_CANCEL.equals(defId)
-                || StandardGameActions.END_PHASE.equals(defId)) {
+                || StandardGameActions.END_PHASE.equals(defId)
+                || StandardGameActions.PAY_REMAINING_COST.equals(defId)
+                || net.vekn.vtes.effects.CardCostCalculator.PAY_COST_ACTION_ID.equals(defId)) {
             return;
         }
 
@@ -597,8 +599,15 @@ public class GameView extends View {
         if (minionName != null) {
             logBuilder.attribute(Attributes.MINION_NAME, minionName);
         }
-        actionView.optionalString(Attributes.EFFECT_LEVEL)
-                .ifPresent(level -> logBuilder.attribute(Attributes.LOG_DETAIL, level));
+        String discsDetail = def.requiredDisciplines().stream()
+                .map(d -> "[" + d + "]")
+                .collect(java.util.stream.Collectors.joining(""));
+        if (!discsDetail.isEmpty()) {
+            logBuilder.attribute(Attributes.LOG_DETAIL, discsDetail);
+        } else {
+            actionView.optionalString(Attributes.EFFECT_LEVEL)
+                    .ifPresent(level -> logBuilder.attribute(Attributes.LOG_DETAIL, level));
+        }
 
         game().registerEntity(logBuilder.build());
         actionView.set(Attributes.ACTION_LOG_ID, logId);
