@@ -1415,6 +1415,44 @@ public final class CardBuilder {
     }
 
     /**
+     * Marks this minion as unable to block vampires.
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotBlockVampires() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.CANNOT_BLOCK_VAMPIRES, "true");
+        return this;
+    }
+
+    /**
+     * Marks this minion as unable to have or use equipment or retainers.
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotHaveEquipmentOrRetainers() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, "true");
+        return this;
+    }
+
+    /**
+     * Allows an ally to play cards requiring the specified {@code disciplines} as a vampire with
+     * the given {@code capacity} (lowercase codes = inferior only, uppercase = up to superior).
+     *
+     * @param disciplines comma- or space-separated discipline codes
+     * @param capacity    effective vampire capacity when playing those cards
+     * @return this builder
+     */
+    public CardBuilder playDisciplineCardsAsVampire(String disciplines, int capacity) {
+        if (disciplines != null && !disciplines.isBlank()) {
+            this.attributes.put(net.vekn.vtes.views.Attributes.PLAY_AS_VAMPIRE_DISCIPLINES, disciplines.trim());
+        }
+        if (capacity > 0) {
+            this.attributes.put(net.vekn.vtes.views.Attributes.PLAY_AS_VAMPIRE_CAPACITY, Integer.toString(capacity));
+        }
+        return this;
+    }
+
+    /**
      * Grants {@code bonus} extra votes in a referendum after a Methuselah burns the Edge for a vote.
      *
      * @param bonus vote bonus amount

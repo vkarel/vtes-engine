@@ -1546,10 +1546,10 @@ public final class ClientStateSerializer {
             View acting = combat.actingMinion();
             View defending = combat.defendingMinion();
             boolean actingForcesOpen = acting != null
-                    && Boolean.parseBoolean(acting.get(Attributes.OPEN_OPPONENT_HAND_IN_COMBAT))
+                    && Boolean.parseBoolean(acting.value(Attributes.OPEN_OPPONENT_HAND_IN_COMBAT, "false").value())
                     && controllerId.equals(combat.defendingPlayerId());
             boolean defendingForcesOpen = defending != null
-                    && Boolean.parseBoolean(defending.get(Attributes.OPEN_OPPONENT_HAND_IN_COMBAT))
+                    && Boolean.parseBoolean(defending.value(Attributes.OPEN_OPPONENT_HAND_IN_COMBAT, "false").value())
                     && controllerId.equals(combat.actingPlayerId());
             return actingForcesOpen || defendingForcesOpen;
         }).orElse(false);

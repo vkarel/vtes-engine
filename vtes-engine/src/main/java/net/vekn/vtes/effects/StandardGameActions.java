@@ -1281,6 +1281,15 @@ public final class StandardGameActions {
             if (amount > 0) {
                 actor.set(Attributes.BLOOD, actor.optionalInteger(Attributes.BLOOD, 0) + amount);
             }
+            for (View attached : List.copyOf(actor.attachedViews())) {
+                if ("102238".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
+                        && attached.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
+                        && attached instanceof CardView cv) {
+                    cv.set(Attributes.ATTACHED_TO, (UUID) null);
+                    cv.set(Attributes.COAGULANT_PENALTY, false);
+                    cv.moveTo(Region.ASH_HEAP);
+                }
+            }
         });
     }
 
@@ -4200,6 +4209,15 @@ public final class StandardGameActions {
         if (minion == null || amount <= 0) {
             return;
         }
+        if (CardRequirements.paysBloodWithLife(minion)) {
+            int remaining = Math.max(0, minion.optionalInteger(Attributes.LIFE, 0) - amount);
+            minion.set(Attributes.LIFE, remaining);
+            if (remaining <= 0 && minion.isInPlay()) {
+                minion.moveTo(Region.ASH_HEAP);
+                minion.game().reconcile();
+            }
+            return;
+        }
         int current = minion.optionalInteger(Attributes.BLOOD, 0);
         minion.set(Attributes.BLOOD, Math.max(0, current - amount));
     }
@@ -4573,6 +4591,9 @@ public final class StandardGameActions {
         }
         View card = sourceOpt.get();
         View actingMinion = actorOpt.get();
+        if (Boolean.parseBoolean(actingMinion.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS))) {
+            return;
+        }
         if (effectLevel != null) {
             card.setEffectLevel(effectLevel);
         }
@@ -4602,6 +4623,12 @@ public final class StandardGameActions {
         return (game, provider, subject) -> {
             if (provider == null) {
                 return false;
+            }
+            if (subject != null && Boolean.parseBoolean(subject.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS))) {
+                String cardType = provider.optionalCard().map(c -> c.get(Card.TYPE)).orElse(null);
+                if ("Equipment".equals(cardType) || "Retainer".equals(cardType)) {
+                    return false;
+                }
             }
             Region region = provider.optionalEnum(Attributes.REGION, Region.class, null);
             if (region == Region.HAND) {

@@ -93,18 +93,22 @@ public class ActionView extends View {
 
     /**
      * Instantiates, registers, and initializes an {@link ActionView} from a
-     * committed {@link GameActionType#ACTION} {@link GameActionView} and its ongoing
-     * {@link ActionDefinition}, locking the acting minion if required, copying gathered
+     * committed {@link GameActionType#ACTION} {@link GameActionView} and its
+     * ongoing
+     * {@link ActionDefinition}, locking the acting minion if required, copying
+     * gathered
      * arguments, computing directedness and blocking order, setting
      * {@link Attributes#CURRENT_ACTION} on {@link GameView}, and entering
-     * {@link ActionState#SELECT_BLOCKERS} (or {@link ActionState#RESOLVING} immediately
+     * {@link ActionState#SELECT_BLOCKERS} (or {@link ActionState#RESOLVING}
+     * immediately
      * if no eligible blocking players exist).
      *
      * @param game        the game instance, must not be null
      * @param readyAction the committed game action view, must not be null
      * @param actionDef   the ongoing minion action definition, must not be null
      * @return the initialized ongoing action view
-     * @throws EngineInvalidArgumentException if {@code readyAction} is missing an acting minion or
+     * @throws EngineInvalidArgumentException if {@code readyAction} is missing an
+     *                                        acting minion or
      *                                        controller
      */
     public static ActionView createFrom(Game game, GameActionView readyAction, ActionDefinition actionDef) {
@@ -315,8 +319,11 @@ public class ActionView extends View {
      * resolving lazily if needed without mutating serialized attributes.
      *
      * @return the resolved action definition
-     * @throws EngineNoSuchElementException if {@link Attributes#ACTION_DEFINITION_ID} is
-     *                                      absent, blank, or not found in the repository
+     * @throws EngineNoSuchElementException if
+     *                                      {@link Attributes#ACTION_DEFINITION_ID}
+     *                                      is
+     *                                      absent, blank, or not found in the
+     *                                      repository
      */
     public ActionDefinition definition() {
         if (this.definition == null) {
@@ -326,7 +333,8 @@ public class ActionView extends View {
     }
 
     /**
-     * Returns the mandatory {@link ActionDefinition} identifier backing this action.
+     * Returns the mandatory {@link ActionDefinition} identifier backing this
+     * action.
      *
      * @return the action definition ID
      * @throws EngineNoSuchElementException if absent
@@ -367,14 +375,16 @@ public class ActionView extends View {
      * Returns the mandatory UUID of the minion performing this action.
      *
      * @return the acting minion UUID
-     * @throws EngineNoSuchElementException if {@link Attributes#ACTING_MINION} is absent
+     * @throws EngineNoSuchElementException if {@link Attributes#ACTING_MINION} is
+     *                                      absent
      */
     public UUID actingMinionId() {
         return mandatoryId(Attributes.ACTING_MINION);
     }
 
     /**
-     * Resolves and returns the acting minion view, if currently present in the game.
+     * Resolves and returns the acting minion view, if currently present in the
+     * game.
      *
      * @return optional acting minion view
      */
@@ -386,14 +396,16 @@ public class ActionView extends View {
      * Returns the mandatory UUID of the Methuselah controlling this action.
      *
      * @return the acting player UUID
-     * @throws EngineNoSuchElementException if {@link Attributes#ACTING_PLAYER} is absent
+     * @throws EngineNoSuchElementException if {@link Attributes#ACTING_PLAYER} is
+     *                                      absent
      */
     public UUID actingPlayerId() {
         return mandatoryId(Attributes.ACTING_PLAYER);
     }
 
     /**
-     * Resolves and returns the acting {@link PlayerView}, if currently present in the game.
+     * Resolves and returns the acting {@link PlayerView}, if currently present in
+     * the game.
      *
      * @return optional acting player view
      */
@@ -622,7 +634,8 @@ public class ActionView extends View {
     }
 
     /**
-     * Tests whether all normal blockers have declined and the action is currently in
+     * Tests whether all normal blockers have declined and the action is currently
+     * in
      * Tier-2 cross-table block selection.
      *
      * @return {@code true} if in {@link ActionState#SELECT_BLOCKERS} with no active
@@ -640,7 +653,8 @@ public class ActionView extends View {
      *
      * @param minionId the minion UUID to check
      * @return {@code true} if an attached effect with
-     *         {@link ActionEffectDefinition#wakesSubject()} targets {@code minionId}
+     *         {@link ActionEffectDefinition#wakesSubject()} targets
+     *         {@code minionId}
      */
     public boolean isAwakeForAction(UUID minionId) {
         return minionId != null && attachedEffects().stream()
@@ -837,7 +851,8 @@ public class ActionView extends View {
     }
 
     /**
-     * Returns {@code true} if a {@code (limited)} bleed-increasing modifier has already been
+     * Returns {@code true} if a {@code (limited)} bleed-increasing modifier has
+     * already been
      * attached during this action.
      *
      * @return {@code true} if a limited bleed modifier was already played
@@ -857,8 +872,10 @@ public class ActionView extends View {
     }
 
     /**
-     * Computes the live total stealth of this action (combining inherent {@code +1} stealth for
-     * political action cards, action stealth modifiers, and ongoing stealth on the acting minion),
+     * Computes the live total stealth of this action (combining inherent {@code +1}
+     * stealth for
+     * political action cards, action stealth modifiers, and ongoing stealth on the
+     * acting minion),
      * floored at {@code 0}.
      *
      * @return effective action stealth
@@ -886,7 +903,22 @@ public class ActionView extends View {
                         && "102273".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))
                 .map(ignored -> 1)
                 .orElse(0);
-        return Math.max(0, inherentStealth + actionStealth + minionStealth + putVampStealth + loupStealth);
+        boolean isHuntOrEmployOrRecruit = actionKind() == ActionKind.HUNT
+                || optionalCardId().map(id -> {
+                    Card card = game().cards().byId(id);
+                    return card != null && (card.isAlly() || "Retainer".equals(card.get(Card.TYPE)));
+                }).orElse(false);
+        int taxicabStealth = isHuntOrEmployOrRecruit
+                ? actingMinion()
+                        .filter(actor -> actor.attachedViews().stream()
+                                .anyMatch(v -> v.isInPlay()
+                                        && !v.isContested()
+                                        && "102078".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))
+                        .map(ignored -> 1)
+                        .orElse(0)
+                : 0;
+        return Math.max(0,
+                inherentStealth + actionStealth + minionStealth + putVampStealth + loupStealth + taxicabStealth);
     }
 
     /**
@@ -1026,6 +1058,10 @@ public class ActionView extends View {
                     }
                 }
             }
+        }
+        if (Boolean.parseBoolean(candidateMinion.get(Attributes.CANNOT_BLOCK_VAMPIRES))
+                && actingMinion().map(actor -> CardRequirements.isVampire().test(game(), actor)).orElse(false)) {
+            return true;
         }
         for (ActionEffectView effectView : attachedEffects()) {
             for (BlockRestrictionPredicate predicate : effectView.definition().blockRestrictions()) {
@@ -1260,8 +1296,10 @@ public class ActionView extends View {
     }
 
     /**
-     * Fails the current block attempt without locking the blocking minion and locks out the
-     * blocking minion's controller from further block attempts on this action (used by
+     * Fails the current block attempt without locking the blocking minion and locks
+     * out the
+     * blocking minion's controller from further block attempts on this action (used
+     * by
      * Crocodile's Tongue).
      */
     public void failBlockAndLockOutController() {
@@ -1277,7 +1315,8 @@ public class ActionView extends View {
     }
 
     /**
-     * Fails the current block attempt, prevents the blocking minion from attempting to block
+     * Fails the current block attempt, prevents the blocking minion from attempting
+     * to block
      * this action again, and returns to {@link ActionState#SELECT_BLOCKERS}.
      */
     public void failCurrentBlock() {
@@ -1320,7 +1359,8 @@ public class ActionView extends View {
 
     /**
      * Records a block-attempt cost specification (such as {@code BLOOD_NO_OBL:1} or
-     * {@code BLOOD_OR_LIFE:1}) on this action so future block declarations must pay it
+     * {@code BLOOD_OR_LIFE:1}) on this action so future block declarations must pay
+     * it
      * and the UI can display it during {@link ActionState#SELECT_BLOCKERS}.
      *
      * @param costSpec the cost specification, must not be null or blank
@@ -1373,7 +1413,8 @@ public class ActionView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code minion} can pay {@code costSpec} (or if it does not apply).
+     * Returns {@code true} if {@code minion} can pay {@code costSpec} (or if it
+     * does not apply).
      *
      * @param minion   the candidate blocking minion
      * @param costSpec the cost specification
@@ -1400,7 +1441,8 @@ public class ActionView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code minion} can pay all active block-attempt costs on this action.
+     * Returns {@code true} if {@code minion} can pay all active block-attempt costs
+     * on this action.
      *
      * @param minion the candidate blocking minion
      * @return {@code true} if all active costs can be paid
@@ -1451,9 +1493,11 @@ public class ActionView extends View {
     }
 
     /**
-     * Withdraws the currently declared blocking minion when the defending player declines
+     * Withdraws the currently declared blocking minion when the defending player
+     * declines
      * to pay a newly introduced block-attempt cost, returning to
-     * {@link ActionState#SELECT_BLOCKERS} with impulse on the defending player so another
+     * {@link ActionState#SELECT_BLOCKERS} with impulse on the defending player so
+     * another
      * blocker can be chosen.
      */
     public void withdrawBlockForUnpaidCost() {
@@ -1499,10 +1543,14 @@ public class ActionView extends View {
 
     /**
      * Declares the action blocked by the currently declared blocking minion,
-     * allowed only when a blocking minion is declared and {@code intercept() >= stealth()}.
-     * Hands impulse to the blocking player one last time (with {@code consecutivePasses = order.size() - 1})
-     * so they may play final reactions before resolving as {@link ActionOutcome#BLOCKED}, or
-     * resolves immediately when only one player is in the impulse ring or the blocking player is
+     * allowed only when a blocking minion is declared and
+     * {@code intercept() >= stealth()}.
+     * Hands impulse to the blocking player one last time (with
+     * {@code consecutivePasses = order.size() - 1})
+     * so they may play final reactions before resolving as
+     * {@link ActionOutcome#BLOCKED}, or
+     * resolves immediately when only one player is in the impulse ring or the
+     * blocking player is
      * the acting player.
      *
      * @param playerId the acting player UUID, must not be null
@@ -1547,7 +1595,8 @@ public class ActionView extends View {
      * Passes action impulse around all active players in {@link #impulseOrder()}.
      * Passing during Tier-2 cross-table block selection finalizes that player's
      * decline to block; once every active player in the impulse ring passes
-     * consecutively, advances to the next blocker / Tier 2 / {@link ActionState#BLOCKS_DECLINED}
+     * consecutively, advances to the next blocker / Tier 2 /
+     * {@link ActionState#BLOCKS_DECLINED}
      * from {@link ActionState#SELECT_BLOCKERS}, resolves as
      * {@link ActionOutcome#BLOCKED} vs. failed block attempt from
      * {@link ActionState#BLOCK_ATTEMPT}, or resolves as
@@ -1668,8 +1717,10 @@ public class ActionView extends View {
 
     /**
      * Hook invoked immediately after an {@link ActionEffectView} attaches to this
-     * action: resets consecutive passes, invokes {@link ActionEffectDefinition#onAttach}, triggers
-     * required block declarations if applicable (updating {@link Attributes#BLOCK_ATTEMPT} before
+     * action: resets consecutive passes, invokes
+     * {@link ActionEffectDefinition#onAttach}, triggers
+     * required block declarations if applicable (updating
+     * {@link Attributes#BLOCK_ATTEMPT} before
      * entering {@link ActionState#BLOCK_ATTEMPT}), and enforces block restrictions.
      *
      * @param effectView the newly attached effect view, must not be null
@@ -1730,8 +1781,10 @@ public class ActionView extends View {
     }
 
     /**
-     * Cancels this action due to Change of Target when a minion attempts to block: clears the
-     * blocking minion so it does not lock, unlocks the acting minion, prohibits the acting minion
+     * Cancels this action due to Change of Target when a minion attempts to block:
+     * clears the
+     * blocking minion so it does not lock, unlocks the acting minion, prohibits the
+     * acting minion
      * from repeating this action this turn, and ends the action unsuccessfully.
      */
     public void cancelByChangeOfTarget() {
@@ -1805,11 +1858,14 @@ public class ActionView extends View {
     }
 
     /**
-     * Validates active participants of this ongoing action during asynchronous state
+     * Validates active participants of this ongoing action during asynchronous
+     * state
      * checks: transitions to {@link ActionOutcome#FAILED} if the acting minion left
-     * {@link Region#READY}, a directed target player was ousted, or a targeted minion
+     * {@link Region#READY}, a directed target player was ousted, or a targeted
+     * minion
      * or card moved to {@link Region#ASH_HEAP} or {@link Region#REMOVED} (leaving
-     * {@link Region#TORPOR} and {@link Region#UNCONTROLLED} valid), and enforces block
+     * {@link Region#TORPOR} and {@link Region#UNCONTROLLED} valid), and enforces
+     * block
      * restrictions so any invalid or burned blocking minion ceases blocking back to
      * {@link ActionState#SELECT_BLOCKERS}.
      */
@@ -1864,8 +1920,20 @@ public class ActionView extends View {
      *
      * @param outcome the final action outcome, must not be null
      */
+    /**
+     * Fails the ongoing action immediately (e.g., via an external retainer/card
+     * effect),
+     * transitioning to {@link ActionOutcome#FAILED}.
+     */
+    public void failAction() {
+        enterResolving(ActionOutcome.FAILED);
+    }
+
     void enterResolving(ActionOutcome outcome) {
         Objects.requireNonNull(outcome, "ActionOutcome is null");
+        if (outcome == ActionOutcome.BLOCKED) {
+            burnUnlicensedTaxicabIfBlockedByPrinceOrArchbishop();
+        }
         if (outcome == ActionOutcome.SUCCESSFUL
                 && actionKind() == ActionKind.POLITICAL
                 && state() != ActionState.REFERENDUM) {
@@ -1873,6 +1941,28 @@ public class ActionView extends View {
             return;
         }
         finishReferendum(outcome);
+    }
+
+    private void burnUnlicensedTaxicabIfBlockedByPrinceOrArchbishop() {
+        View blocker = blockingMinionId().flatMap(id -> findView(game(), id)).orElse(null);
+        if (blocker == null) {
+            return;
+        }
+        String title = blocker.value(Attributes.TITLE, "").value();
+        if (!"Prince".equalsIgnoreCase(title) && !"Archbishop".equalsIgnoreCase(title)) {
+            return;
+        }
+        View acting = findView(game(), actingMinionId()).orElse(null);
+        if (acting == null) {
+            return;
+        }
+        for (View attached : List.copyOf(acting.attachedViews())) {
+            if ("102078".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
+                    && attached instanceof CardView cv) {
+                cv.set(Attributes.ATTACHED_TO, (UUID) null);
+                cv.moveTo(Region.ASH_HEAP);
+            }
+        }
     }
 
     /**
@@ -1967,7 +2057,8 @@ public class ActionView extends View {
     }
 
     /**
-     * Transitions this action into {@link ActionState#POST_ACTION} with impulse on the
+     * Transitions this action into {@link ActionState#POST_ACTION} with impulse on
+     * the
      * acting player so post-action modifiers (e.g. {@code Shadow Cast [OBL]},
      * {@code Shadow Cloak [OBL]}) may be played.
      */
@@ -1980,8 +2071,10 @@ public class ActionView extends View {
     }
 
     /**
-     * Transitions a blocked action into {@link ActionState#POST_BLOCK} with impulse on
-     * the acting player so post-block modifiers (e.g. {@code Go-getter [OBF]}) may be played.
+     * Transitions a blocked action into {@link ActionState#POST_BLOCK} with impulse
+     * on
+     * the acting player so post-block modifiers (e.g. {@code Go-getter [OBF]}) may
+     * be played.
      */
     public void enterPostBlockForActingPlayer() {
         set(Attributes.ACTION_STEP, ActionState.POST_BLOCK);
@@ -2366,8 +2459,10 @@ public class ActionView extends View {
          *
          * @return the registered action view
          * @throws IllegalStateException        if {@code game} is null
-         * @throws EngineNoSuchElementException if {@code actionDefinitionId} is missing, blank,
-         *                                      or cannot be found, or if {@code actingMinionId}
+         * @throws EngineNoSuchElementException if {@code actionDefinitionId} is
+         *                                      missing, blank,
+         *                                      or cannot be found, or if
+         *                                      {@code actingMinionId}
          *                                      or {@code actingPlayerId} is missing
          */
         public ActionView build() {

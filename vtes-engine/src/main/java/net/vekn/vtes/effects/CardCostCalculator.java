@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.CostModifier.AlternateCostSource;
 import net.vekn.vtes.effects.CostModifier.CostContext;
 import net.vekn.vtes.effects.CostModifier.CostDelta;
@@ -168,9 +169,7 @@ public final class CardCostCalculator {
         if (effective.isZero()) {
             return true;
         }
-        int availableBlood = context.payingMinion() != null
-                ? context.payingMinion().optionalInteger(Attributes.BLOOD, 0)
-                : 0;
+        int availableBlood = availableMinionBlood(context.payingMinion());
         int availablePool = context.payingPlayer() != null
                 ? context.payingPlayer().pool()
                 : 0;
@@ -444,7 +443,7 @@ public final class CardCostCalculator {
             View minion = payCostView.optionalId(Attributes.COST_PAYING_MINION)
                     .map(game::getView)
                     .orElse(null);
-            if (minion == null || minion.optionalInteger(Attributes.BLOOD, 0) < remBlood) {
+            if (minion == null || availableMinionBlood(minion) < remBlood) {
                 return false;
             }
         }
@@ -541,14 +540,22 @@ public final class CardCostCalculator {
         return Optional.empty();
     }
 
+    private static int availableMinionBlood(View minion) {
+        if (minion == null) {
+            return 0;
+        }
+        return CardRequirements.paysBloodWithLife(minion)
+                ? minion.optionalInteger(Attributes.LIFE, 0)
+                : minion.optionalInteger(Attributes.BLOOD, 0);
+    }
+
     private static void deductRemainingFromDefault(Game game, GameActionView payCostView) {
         int remBlood = payCostView.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0);
         int remPool = payCostView.optionalInteger(Attributes.POOL_COST_REMAINING, 0);
         if (remBlood > 0) {
             payCostView.optionalId(Attributes.COST_PAYING_MINION)
                     .map(game::getView)
-                    .ifPresent(minion -> minion.set(Attributes.BLOOD,
-                            Math.max(0, minion.optionalInteger(Attributes.BLOOD, 0) - remBlood)));
+                    .ifPresent(minion -> StandardGameActions.payBlood(minion, remBlood));
             payCostView.set(Attributes.BLOOD_COST_REMAINING, 0);
         }
         if (remPool > 0) {

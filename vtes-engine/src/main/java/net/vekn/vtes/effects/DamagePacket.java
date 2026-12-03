@@ -20,9 +20,10 @@ import net.vekn.vtes.enums.DamageType;
  * @param sourceEntityId  UUID of the damage-dealing entity (minion, retainer, or card), must not be null
  * @param sourceCardId    optional card definition identifier backing the source, or {@code null}
  * @param damageType      {@link DamageType#NORMAL} or {@link DamageType#AGGRAVATED}, must not be null
- * @param initialAmount         strictly positive initial damage amount
- * @param preventedAmount       cumulative prevented points in {@code [0, initialAmount]}
+ * @param initialAmount          strictly positive initial damage amount
+ * @param preventedAmount        cumulative prevented points in {@code [0, initialAmount]}
  * @param fortitudeUnpreventable {@code true} if this damage cannot be prevented by cards requiring Fortitude
+ * @param unpreventable          {@code true} if this damage cannot be prevented at all
  */
 public record DamagePacket(
         int packetId,
@@ -33,10 +34,12 @@ public record DamagePacket(
         DamageType damageType,
         int initialAmount,
         int preventedAmount,
-        boolean fortitudeUnpreventable) {
+        boolean fortitudeUnpreventable,
+        boolean unpreventable) {
 
     /**
-     * Backward-compatible 8-argument constructor defaulting {@code fortitudeUnpreventable} to {@code false}.
+     * Backward-compatible 8-argument constructor defaulting {@code fortitudeUnpreventable} and
+     * {@code unpreventable} to {@code false}.
      */
     public DamagePacket(
             int packetId,
@@ -48,7 +51,24 @@ public record DamagePacket(
             int initialAmount,
             int preventedAmount) {
         this(packetId, targetMinionId, sourceKind, sourceEntityId, sourceCardId,
-                damageType, initialAmount, preventedAmount, false);
+                damageType, initialAmount, preventedAmount, false, false);
+    }
+
+    /**
+     * Backward-compatible 9-argument constructor defaulting {@code unpreventable} to {@code false}.
+     */
+    public DamagePacket(
+            int packetId,
+            UUID targetMinionId,
+            DamageSourceKind sourceKind,
+            UUID sourceEntityId,
+            String sourceCardId,
+            DamageType damageType,
+            int initialAmount,
+            int preventedAmount,
+            boolean fortitudeUnpreventable) {
+        this(packetId, targetMinionId, sourceKind, sourceEntityId, sourceCardId,
+                damageType, initialAmount, preventedAmount, fortitudeUnpreventable, false);
     }
 
     /**
@@ -112,7 +132,8 @@ public record DamagePacket(
                 damageType,
                 initialAmount,
                 nextPrevented,
-                fortitudeUnpreventable);
+                fortitudeUnpreventable,
+                unpreventable);
     }
 
     /**
@@ -138,7 +159,8 @@ public record DamagePacket(
                 + "|" + damageType.name()
                 + "|" + initialAmount
                 + "|" + preventedAmount
-                + "|" + (fortitudeUnpreventable ? "1" : "0");
+                + "|" + (fortitudeUnpreventable ? "1" : "0")
+                + "|" + (unpreventable ? "1" : "0");
     }
 
     /**
@@ -152,7 +174,7 @@ public record DamagePacket(
     public static DamagePacket decode(String encoded) {
         Objects.requireNonNull(encoded, "encoded packet is null");
         String[] parts = encoded.split("\\|", -1);
-        if (parts.length != 8 && parts.length != 9) {
+        if (parts.length < 8 || parts.length > 10) {
             throw new IllegalArgumentException("Malformed DamagePacket encoding: '" + encoded + "'");
         }
         int id = Integer.parseInt(parts[0]);
@@ -163,8 +185,10 @@ public record DamagePacket(
         DamageType type = DamageType.valueOf(parts[5]);
         int initial = Integer.parseInt(parts[6]);
         int prevented = Integer.parseInt(parts[7]);
-        boolean fortUnpreventable = parts.length == 9 && "1".equals(parts[8]);
-        return new DamagePacket(id, target, kind, sourceEntity, cardId, type, initial, prevented, fortUnpreventable);
+        boolean fortUnpreventable = parts.length >= 9 && "1".equals(parts[8]);
+        boolean isUnpreventable = parts.length == 10 && "1".equals(parts[9]);
+        return new DamagePacket(id, target, kind, sourceEntity, cardId, type, initial, prevented,
+                fortUnpreventable, isUnpreventable);
     }
 
     /**
@@ -223,6 +247,7 @@ public record DamagePacket(
         private int initialAmount = 1;
         private int preventedAmount;
         private boolean fortitudeUnpreventable;
+        private boolean unpreventable;
 
         /**
          * Creates an empty damage packet builder.
@@ -330,6 +355,17 @@ public record DamagePacket(
         }
 
         /**
+         * Marks whether this damage packet is completely unpreventable.
+         *
+         * @param unpreventable {@code true} if unpreventable
+         * @return this builder
+         */
+        public Builder unpreventable(boolean unpreventable) {
+            this.unpreventable = unpreventable;
+            return this;
+        }
+
+        /**
          * Builds the immutable {@link DamagePacket}.
          *
          * @return constructed {@link DamagePacket}
@@ -344,7 +380,8 @@ public record DamagePacket(
                     damageType,
                     initialAmount,
                     preventedAmount,
-                    fortitudeUnpreventable);
+                    fortitudeUnpreventable,
+                    unpreventable);
         }
     }
 }

@@ -399,12 +399,22 @@ public interface Attributes {
     String POLLING_ABILITY_USED_BY = "pollingAbilityUsedBy";
     /** Comma-separated extra clans a vampire mimics for card play requirements only (e.g. Gem Ghastly). */
     String PLAY_AS_CLAN = "playAsClan";
+    /** Discipline codes an ally mimics when playing discipline cards as a vampire (lowercase = inferior, uppercase = superior). */
+    String PLAY_AS_VAMPIRE_DISCIPLINES = "playAsVampireDisciplines";
+    /** Synthetic capacity used by an ally when playing discipline cards as a vampire (e.g. The Vozhd of Juiz de Fora). */
+    String PLAY_AS_VAMPIRE_CAPACITY = "playAsVampireCapacity";
+    /** Round number in which The Vozhd of Juiz de Fora used its once-per-Unlock-phase blood steal ability. */
+    String VOZHD_BLOOD_STEAL_ROUND = "vozhdBloodStealRound";
     /** Attribute key on a vampire marking it cannot block titled vampires while untitled (e.g. João Bilé). */
     String CANNOT_BLOCK_TITLED_WHILE_UNTITLED = "cannotBlockTitledWhileUntitled";
     /** Attribute key on a vampire granting +N stealth on actions that put vampires in play (e.g. João Bilé). */
     String STEALTH_ON_PUT_VAMPIRE_IN_PLAY = "stealthOnPutVampireInPlay";
     /** Comma-separated clan names that a minion cannot block (e.g. Tyler McGill). */
     String CANNOT_BLOCK_CLAN = "cannotBlockClan";
+    /** Attribute key on a minion marking it cannot block vampires (e.g. Vagabond Mystic). */
+    String CANNOT_BLOCK_VAMPIRES = "cannotBlockVampires";
+    /** Attribute key on a minion marking it cannot have or use equipment or retainers (e.g. Bone Shambler). */
+    String CANNOT_HAVE_EQUIPMENT_OR_RETAINERS = "cannotHaveEquipmentOrRetainers";
     /** Attribute key on a vampire granting +N votes after a Methuselah burns the Edge for a vote (e.g. Tyler McGill). */
     String BONUS_VOTES_AFTER_EDGE_BURNED = "bonusVotesAfterEdgeBurned";
     /** Comma-separated clan names against which normal damage dealt by this minion becomes aggravated (e.g. Petra). */
@@ -437,6 +447,10 @@ public interface Attributes {
     String FORCED_VOTE_REASONS = "forcedVoteReasons";
     /** Newline-delimited combat log entries recording strikes, damage, range changes, preventions, and presses. */
     String COMBAT_LOG = "combatLog";
+    /** Attribute key on {@code Enhanced Coagulant} marking it is attached to an opposing vampire with the +1 blood discipline penalty. */
+    String COAGULANT_PENALTY = "coagulantPenalty";
+    /** Attribute key on {@code Shilmulo Tarot} recording the round in which its unlock-phase store ability was used. */
+    String SHILMULO_TAROT_STORED_ROUND = "shilmuloTarotStoredRound";
     /** Attribute key storing the region of a permanent before it moved to {@code Region#CONTESTED}. */
     String PRE_CONTEST_REGION = "preContestRegion";
     /** Attribute key marking a 2-player variant contested vampire that remains in play while contested. */

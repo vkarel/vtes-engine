@@ -1860,6 +1860,7 @@ public class CombatView extends View {
         List<DamagePacket> targetPackets = new ArrayList<>();
         for (DamagePacket packet : pendingDamagePackets()) {
             if (packet.remaining() > 0
+                    && !packet.unpreventable()
                     && (minionId.equals(packet.targetMinionId())
                             || isAttachedToMinion(minionId, packet.targetMinionId()))) {
                 targetPackets.add(packet);
@@ -1920,7 +1921,8 @@ public class CombatView extends View {
         View striker = game().getView(minionId);
         if (!isEquipmentForbidden(minionId)) {
             for (View attached : striker.attachedViews()) {
-                if (attached.isInPlay() && !attached.isContested()) {
+                if (attached.isInPlay() && !attached.isContested()
+                        && !attached.optionalBoolean(Attributes.COAGULANT_PENALTY, false)) {
                     attached.optionalCard().flatMap(Card::weaponDefinition).ifPresent(weapon -> {
                         if (weapon.oncePerRound() && hasUsedWeaponThisRound(attached.id())) {
                             return;
@@ -2034,7 +2036,8 @@ public class CombatView extends View {
                         "WeaponCardId is required for WEAPON_STRIKE");
                 View weaponView = striker.attachedViews().stream()
                         .filter(v -> weaponCardId.equals(v.id()))
-                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .filter(v -> v.isInPlay() && !v.isContested()
+                                && !v.optionalBoolean(Attributes.COAGULANT_PENALTY, false))
                         .findFirst()
                         .orElseThrow(() -> context.invalidArgument("Equipped weapon not found on striker").build());
                 WeaponDefinition weaponDef = weaponView.optionalCard()
@@ -2443,6 +2446,7 @@ public class CombatView extends View {
                 .findFirst()
                 .orElseThrow(() -> context.invalidArgument("Unknown damage packet ID " + packetId).build());
         context.require(() -> packet.remaining() > 0, "Damage packet already has zero remaining damage");
+        context.require(() -> !packet.unpreventable(), "Damage packet is unpreventable");
         boolean targetsControlled = minionId.equals(packet.targetMinionId())
                 || isAttachedToMinion(minionId, packet.targetMinionId());
         context.require(() -> targetsControlled, "Player cannot prevent damage targeting opposing side");

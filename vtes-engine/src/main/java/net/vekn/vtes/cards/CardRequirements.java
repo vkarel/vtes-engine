@@ -1,10 +1,14 @@
 package net.vekn.vtes.cards;
 
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.CardCostCalculator;
@@ -43,7 +47,130 @@ import net.vekn.vtes.views.View;
  */
 public final class CardRequirements {
 
+    private record PlayAsVampireContext(
+            UUID allyId,
+            Set<String> inferiorDisciplines,
+            Set<String> superiorDisciplines,
+            int capacity) {
+    }
+
+    private static final ThreadLocal<PlayAsVampireContext> PLAY_AS_VAMPIRE_CONTEXT = new ThreadLocal<>();
+
     private CardRequirements() {
+    }
+
+    /**
+     * Returns {@code true} if {@code view} is an ally configured to play discipline cards as a vampire
+     * (via {@link Attributes#PLAY_AS_VAMPIRE_DISCIPLINES}).
+     *
+     * @param view candidate view, may be {@code null}
+     * @return {@code true} if {@code view} can play discipline cards as a vampire
+     */
+    public static boolean hasPlayAsVampireDisciplines(View view) {
+        if (view == null || !"Ally".equals(view.get(Card.TYPE))) {
+            return false;
+        }
+        String raw = view.get(Attributes.PLAY_AS_VAMPIRE_DISCIPLINES);
+        return raw != null && !raw.isBlank();
+    }
+
+    /**
+     * Returns {@code true} if {@code view} pays blood costs using life (such as an ally playing
+     * discipline cards as a vampire).
+     *
+     * @param view candidate minion view, may be {@code null}
+     * @return {@code true} if blood costs are paid from {@link Attributes#LIFE}
+     */
+    public static boolean paysBloodWithLife(View view) {
+        return hasPlayAsVampireDisciplines(view);
+    }
+
+    /**
+     * Evaluates {@code evaluator} under a temporary play-as-vampire context when {@code subject} is an
+     * ally with {@link Attributes#PLAY_AS_VAMPIRE_DISCIPLINES} and {@code cardId} is a card with at least
+     * one matching discipline.
+     *
+     * @param game      current game instance, may be {@code null}
+     * @param subject   candidate minion view, may be {@code null}
+     * @param cardId    card ID of the action being evaluated, may be {@code null}
+     * @param evaluator predicate evaluation to run, must not be null
+     * @return evaluation result
+     */
+    public static boolean evaluateWithPlayAsVampire(
+            Game game,
+            View subject,
+            String cardId,
+            BooleanSupplier evaluator) {
+        Objects.requireNonNull(evaluator, "evaluator is null");
+        if (game == null || subject == null || cardId == null || cardId.isBlank()
+                || !hasPlayAsVampireDisciplines(subject)) {
+            return evaluator.getAsBoolean();
+        }
+        Card card;
+        try {
+            card = game.cards().byId(cardId);
+        } catch (NoSuchElementException e) {
+            return evaluator.getAsBoolean();
+        }
+        Set<String> cardDisciplines = new HashSet<>();
+        for (String d : Disciplines.ALL) {
+            if (card.get(d) != null) {
+                cardDisciplines.add(d);
+            }
+        }
+        if (cardDisciplines.isEmpty()) {
+            return evaluator.getAsBoolean();
+        }
+        Set<String> inferior = new HashSet<>();
+        Set<String> superior = new HashSet<>();
+        String raw = subject.get(Attributes.PLAY_AS_VAMPIRE_DISCIPLINES);
+        for (String token : raw.split("[,\\s]+")) {
+            if (token.isBlank()) {
+                continue;
+            }
+            String key = resolveDisciplineKey(token);
+            inferior.add(key);
+            if (token.equals(token.toUpperCase()) && !token.equals(token.toLowerCase())) {
+                superior.add(key);
+            }
+        }
+        boolean matchesAny = cardDisciplines.stream().anyMatch(inferior::contains);
+        if (!matchesAny) {
+            return evaluator.getAsBoolean();
+        }
+        int cap = subject.optionalInteger(Attributes.PLAY_AS_VAMPIRE_CAPACITY, 0);
+        PlayAsVampireContext prev = PLAY_AS_VAMPIRE_CONTEXT.get();
+        PLAY_AS_VAMPIRE_CONTEXT.set(new PlayAsVampireContext(subject.id(), inferior, superior, cap));
+        try {
+            return evaluator.getAsBoolean();
+        } finally {
+            if (prev == null) {
+                PLAY_AS_VAMPIRE_CONTEXT.remove();
+            } else {
+                PLAY_AS_VAMPIRE_CONTEXT.set(prev);
+            }
+        }
+    }
+
+    private static PlayAsVampireContext activePlayAsVampire(View subject) {
+        if (subject == null) {
+            return null;
+        }
+        PlayAsVampireContext ctx = PLAY_AS_VAMPIRE_CONTEXT.get();
+        return ctx != null && subject.id().equals(ctx.allyId()) ? ctx : null;
+    }
+
+    private static DisciplineLevel effectiveDisciplineLevel(View subject, String key) {
+        PlayAsVampireContext ctx = activePlayAsVampire(subject);
+        if (ctx != null) {
+            if (ctx.superiorDisciplines().contains(key)) {
+                return DisciplineLevel.SUPERIOR;
+            }
+            if (ctx.inferiorDisciplines().contains(key)) {
+                return DisciplineLevel.INFERIOR;
+            }
+        }
+        return subject.enumValue(key, DisciplineLevel.class, DisciplineLevel.NONE).value();
     }
 
     /**
@@ -198,9 +325,10 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> isVampire() {
         return (game, subject) -> subject != null
-                && subject.optionalCard()
-                        .map(Card::isVampire)
-                        .orElse(subject.type() == EntityType.MINION);
+                && (activePlayAsVampire(subject) != null
+                        || subject.optionalCard()
+                                .map(Card::isVampire)
+                                .orElse(subject.type() == EntityType.MINION));
     }
 
     /**
@@ -234,8 +362,7 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> hasDiscipline(String discipline) {
         String key = resolveDisciplineKey(discipline);
         return (game, subject) -> subject != null
-                && subject.enumValue(key, DisciplineLevel.class, DisciplineLevel.NONE)
-                        .value() != DisciplineLevel.NONE;
+                && effectiveDisciplineLevel(subject, key) != DisciplineLevel.NONE;
     }
 
     /**
@@ -248,8 +375,7 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> hasSuperiorDiscipline(String discipline) {
         String key = resolveDisciplineKey(discipline);
         return (game, subject) -> subject != null
-                && subject.enumValue(key, DisciplineLevel.class, DisciplineLevel.NONE)
-                        .value() == DisciplineLevel.SUPERIOR;
+                && effectiveDisciplineLevel(subject, key) == DisciplineLevel.SUPERIOR;
     }
 
     /**
@@ -304,7 +430,7 @@ public final class CardRequirements {
                 return false;
             }
             for (String key : keys) {
-                if (meetsDisciplineLevel(subject.enumValue(key, DisciplineLevel.class, DisciplineLevel.NONE).value(),
+                if (meetsDisciplineLevel(effectiveDisciplineLevel(subject, key),
                         superiorOnly)) {
                     return true;
                 }
@@ -321,7 +447,7 @@ public final class CardRequirements {
                 return false;
             }
             for (String key : keys) {
-                if (!meetsDisciplineLevel(subject.enumValue(key, DisciplineLevel.class, DisciplineLevel.NONE).value(),
+                if (!meetsDisciplineLevel(effectiveDisciplineLevel(subject, key),
                         superiorOnly)) {
                     return false;
                 }
@@ -532,8 +658,16 @@ public final class CardRequirements {
      * @return minimum capacity requirement predicate
      */
     public static BiPredicate<Game, View> hasMinCapacity(int minCapacity) {
-        return (game, subject) -> subject != null
-                && subject.integerValue(Attributes.CAPACITY, 0).value() >= minCapacity;
+        return (game, subject) -> {
+            if (subject == null) {
+                return false;
+            }
+            PlayAsVampireContext ctx = activePlayAsVampire(subject);
+            int capacity = ctx != null && ctx.capacity() > 0
+                    ? ctx.capacity()
+                    : subject.integerValue(Attributes.CAPACITY, 0).value();
+            return capacity >= minCapacity;
+        };
     }
 
     /**
@@ -547,7 +681,10 @@ public final class CardRequirements {
             if (subject == null) {
                 return false;
             }
-            int capacity = subject.integerValue(Attributes.CAPACITY, 0).value();
+            PlayAsVampireContext ctx = activePlayAsVampire(subject);
+            int capacity = ctx != null && ctx.capacity() > 0
+                    ? ctx.capacity()
+                    : subject.integerValue(Attributes.CAPACITY, 0).value();
             return capacity > 0 && capacity <= maxCapacity;
         };
     }
@@ -718,7 +855,10 @@ public final class CardRequirements {
                 return false;
             }
             if (game == null) {
-                return subject.optionalInteger(Attributes.BLOOD, 0) >= cost;
+                int available = paysBloodWithLife(subject)
+                        ? subject.optionalInteger(Attributes.LIFE, 0)
+                        : subject.optionalInteger(Attributes.BLOOD, 0);
+                return available >= cost;
             }
             PlayerView payingPlayer = subject.type() == EntityType.PLAYER
                     ? subject.as(PlayerView.class)

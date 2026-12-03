@@ -1,8 +1,13 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.CostModifier;
+import net.vekn.vtes.effects.DamagePacket;
+import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.StandardGameActions;
@@ -11,12 +16,18 @@ import net.vekn.vtes.effects.WeaponDefinition;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatRangeDirection;
+import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
+import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
 
@@ -492,9 +503,59 @@ final class StandardCardsEquipment {
         add(cards, CardBuilder.create("102238")
                 .name("Enhanced Coagulant")
                 .type("Equipment")
+                .subtype("Weapon")
                 .poolCost(1)
+                .weapon(WeaponDefinition.builder(
+                        StrikeDefinition.builder("102238:strike", StrikeKind.WEAPON_STRIKE)
+                                .allowedRanges(CombatRange.CLOSE)
+                                .resolver((game, combat, striker, source, declared, opposing) -> {
+                                    if (opposing.kind() != StrikeKind.DODGE) {
+                                        combat.addPendingDamagePacket(DamagePacket.builder()
+                                                .packetId(combat.nextDamageSequence())
+                                                .targetMinionId(combat.opposingMinionId(striker.id()))
+                                                .sourceKind(DamageSourceKind.MINION)
+                                                .sourceEntityId(striker.id())
+                                                .sourceCardId("102238")
+                                                .damageType(DamageType.NORMAL)
+                                                .initialAmount(3)
+                                                .unpreventable(true)
+                                                .build());
+                                    }
+                                    if (source != null) {
+                                        View opposingMinion = game.getView(combat.opposingMinionId(striker.id()));
+                                        if (isVampire().test(game, opposingMinion)) {
+                                            source.set(Attributes.ATTACHED_TO, opposingMinion.id());
+                                            source.set(Attributes.CONTROLLER, opposingMinion.controllerId());
+                                            source.set(Attributes.COAGULANT_PENALTY, true);
+                                            game.reconcile();
+                                        }
+                                    }
+                                })
+                                .build()))
+                .costModifier(ctx -> {
+                    View actor = ctx.payingMinion();
+                    Card played = ctx.card();
+                    if (ctx.game() == null || actor == null || played == null) {
+                        return CostModifier.CostDelta.ZERO;
+                    }
+                    boolean requiresDiscipline = Disciplines.ALL.stream()
+                            .anyMatch(d -> played.get(d) != null);
+                    if (!requiresDiscipline) {
+                        return CostModifier.CostDelta.ZERO;
+                    }
+                    boolean hasPenalty = actor.attachedViews().stream()
+                            .anyMatch(v -> v.isInPlay()
+                                    && !v.isContested()
+                                    && "102238".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                    && v.optionalBoolean(Attributes.COAGULANT_PENALTY, false));
+                    return hasPenalty ? CostModifier.CostDelta.blood(1) : CostModifier.CostDelta.ZERO;
+                })
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
 
@@ -1236,10 +1297,78 @@ final class StandardCardsEquipment {
                 .name("Shilmulo Tarot")
                 .type("Equipment")
                 .clan("Ravnos")
+                .unique()
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> {
+                                    StandardGameActions.resolveEquipOrEmployAction(game, action, 0, 0, 0, null);
+                                    View equipment = action.sourceCard().orElse(null);
+                                    if (equipment != null && equipment.isInPlay()) {
+                                        PlayerView ctrl = game.getView(equipment.controllerId(), PlayerView.class);
+                                        for (CardView card : ctrl.library().stream().limit(2).toList()) {
+                                            card.moveTo(Region.REMOVED);
+                                            card.set(Attributes.ATTACHED_TO, equipment.id());
+                                        }
+                                        game.reconcile();
+                                    }
+                                }))
                         .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                .providedGameAction(GameActionDefinitionBuilder.create("101767:store")
+                        .name("Shilmulo Tarot: Store Top Library Card")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && subject.id().equals(provider.controllerId())
+                                && game.view().phase() == Phase.UNLOCK
+                                && subject.id().equals(game.view().activePlayerId())
+                                && provider.optionalInteger(Attributes.SHILMULO_TAROT_STORED_ROUND, -1)
+                                        != game.view().optionalInteger(Attributes.ROUND, 1)
+                                && !game.getView(provider.controllerId(), PlayerView.class).library().isEmpty())
+                        .evaluate((game, av) -> av.provider().ifPresent(equipment -> {
+                            int round = game.view().optionalInteger(Attributes.ROUND, 1);
+                            equipment.set(Attributes.SHILMULO_TAROT_STORED_ROUND, round);
+                            PlayerView ctrl = game.getView(equipment.controllerId(), PlayerView.class);
+                            ctrl.library().stream().findFirst().ifPresent(card -> {
+                                card.moveTo(Region.REMOVED);
+                                card.set(Attributes.ATTACHED_TO, equipment.id());
+                            });
+                            game.reconcile();
+                        })))
+                .providedGameAction(GameActionDefinitionBuilder.create("101767:draw")
+                        .name("Shilmulo Tarot: Draw Stored Card")
+                        .use()
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(EntityType.CARD)
+                                .candidates(av -> av.provider()
+                                        .map(eq -> eq.attachedViews().stream().map(View::id).toList())
+                                        .orElse(List.of()))
+                                .build())
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && subject.id().equals(provider.controllerId())
+                                && !provider.attachedViews().isEmpty()
+                                && provider.attachedTo()
+                                        .filter(bearer -> bearer.region() == Region.READY
+                                                && hasClan("Ravnos").test(game, bearer))
+                                        .isPresent())
+                        .evaluate((game, av) -> {
+                            UUID targetId = av.mandatoryId(Attributes.TARGET_CARD);
+                            View target = game.getView(targetId);
+                            if (target instanceof CardView cv) {
+                                cv.set(Attributes.ATTACHED_TO, (UUID) null);
+                                cv.moveTo(Region.HAND);
+                                game.reconcile();
+                            }
+                        })));
 
         add(cards, CardBuilder.create("101785")
                 .name("Sire's Index Finger")
@@ -1493,10 +1622,21 @@ final class StandardCardsEquipment {
         add(cards, CardBuilder.create("102078")
                 .name("Unlicensed Taxicab")
                 .type("Equipment")
+                .subtype("Vehicle")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(2)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 0, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                (game, subject) -> subject != null && subject.attachedViews().stream()
+                                        .noneMatch(v -> v.optionalCard()
+                                                .map(c -> "Vehicle".equalsIgnoreCase(c.get(Card.SUBTYPE)))
+                                                .orElse(false))))));
 
         add(cards, CardBuilder.create("102102")
                 .name("Veneficorum Artum Sanguis")
