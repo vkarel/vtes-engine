@@ -607,9 +607,16 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> hasTitle(Title title) {
         Objects.requireNonNull(title, "title is null");
-        return (game, subject) -> subject != null
-                && !subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
-                && subject.enumValue(Attributes.TITLE, Title.class).value() == title;
+        return (game, subject) -> {
+            if (subject == null || subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+                return false;
+            }
+            if (title == Title.PRINCE && !subject.isContested()
+                    && "201787".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                return true;
+            }
+            return subject.enumValue(Attributes.TITLE, Title.class).value() == title;
+        };
     }
 
     /**
@@ -624,8 +631,13 @@ public final class CardRequirements {
             if (subject == null || subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
                 return false;
             }
+            java.util.List<Title> allowed = Arrays.asList(titles);
+            if (allowed.contains(Title.PRINCE) && !subject.isContested()
+                    && "201787".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                return true;
+            }
             Title actual = subject.enumValue(Attributes.TITLE, Title.class).value();
-            return actual != null && Arrays.asList(titles).contains(actual);
+            return actual != null && allowed.contains(actual);
         };
     }
 

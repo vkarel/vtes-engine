@@ -978,6 +978,12 @@ public class ActionView extends View {
                 blockerCardIntercept = 1;
             } else if ("201656".equals(blockerCardId) && definition().actionKind() == ActionKind.POLITICAL) {
                 blockerCardIntercept = 1;
+            } else if ("201538".equals(blockerCardId)) {
+                View actor = actingMinion().orElse(null);
+                if (actor != null && CardRequirements.isVampire().test(game(), actor)
+                        && CardRequirements.isTitled().test(game(), actor)) {
+                    blockerCardIntercept = -1;
+                }
             } else if ("201710".equals(blockerCardId)) {
                 View actor = actingMinion().orElse(null);
                 if (actor != null && CardRequirements.isVampire().test(game(), actor)
@@ -989,6 +995,17 @@ public class ActionView extends View {
                     } else if (actorCap > blockerCap) {
                         blockerCardIntercept = -1;
                     }
+                }
+            } else if ("201795".equals(blockerCardId) && isDirected()) {
+                UUID blockerControllerId = blockerView.controllerId();
+                boolean directedAtControlledCard = targetMinion()
+                        .filter(t -> blockerControllerId.equals(t.controllerId()))
+                        .isPresent()
+                        || targetCard()
+                                .filter(t -> blockerControllerId.equals(t.controllerId()))
+                                .isPresent();
+                if (directedAtControlledCard) {
+                    blockerCardIntercept = 1;
                 }
             }
         }
@@ -1022,7 +1039,17 @@ public class ActionView extends View {
                 .orElse(1);
         int deltaBleed = integerValue(Attributes.BLEED_AMOUNT, 0).value();
         int dynamicEffectBleed = attachedEffects().stream()
-                .mapToInt(eff -> eff.optionalInteger(Attributes.BLEED_AMOUNT, 0))
+                .mapToInt(eff -> {
+                    String raw = eff.getEntity().get(Attributes.BLEED_AMOUNT);
+                    if (raw == null || raw.isBlank()) {
+                        return 0;
+                    }
+                    try {
+                        return Integer.parseInt(raw.trim());
+                    } catch (NumberFormatException e) {
+                        return 0;
+                    }
+                })
                 .sum();
         int tierOfSoulsBonus = actingMinion()
                 .filter(actor -> actor.attachedViews().stream().anyMatch(v -> v.isInPlay()
@@ -1116,6 +1143,20 @@ public class ActionView extends View {
         if (Boolean.parseBoolean(candidateMinion.get(Attributes.CANNOT_BLOCK_VAMPIRES))
                 && actingMinion().map(actor -> CardRequirements.isVampire().test(game(), actor)).orElse(false)) {
             return true;
+        }
+        if (!candidateMinion.isContested()
+                && "201809".equals(candidateMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            boolean actorHasCityTitle = actingMinion()
+                    .filter(actor -> CardRequirements.isVampire().test(game(), actor))
+                    .filter(actor -> !actor.optionalBoolean(Attributes.CONTESTED_TITLE, false))
+                    .map(actor -> actor.enumValue(Attributes.TITLE, Title.class, null).value())
+                    .map(title -> title == Title.PRINCE
+                            || title == Title.ARCHBISHOP
+                            || title == Title.BARON)
+                    .orElse(false);
+            if (actorHasCityTitle) {
+                return true;
+            }
         }
         boolean hasPentexSubversion = candidateMinion.attachedViews().stream()
                 .anyMatch(att -> att.isInPlay()

@@ -2,14 +2,19 @@ package net.vekn.vtes.cards;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
@@ -17,16 +22,22 @@ import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
+
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Registry helper for standard Vampire crypt cards of Group 7.
@@ -789,7 +800,33 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(5)
                 .group(7)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("AUS FOR"));
+                .disciplines("AUS FOR")
+                .providedGameAction(GameActionDefinitionBuilder.create("201790:intercept")
+                        .name("Bruxa Branca: +1 Intercept")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || subject == null || !subject.id().equals(provider.controllerId())) {
+                                return false;
+                            }
+                            int round = game.view().optionalInteger(Attributes.ROUND, 0);
+                            if (provider.optionalInteger(Attributes.BRUXA_INTERCEPT_ROUND, -1) == round) {
+                                return false;
+                            }
+                            return game.view().currentAction()
+                                    .filter(a -> a.state() == ActionState.BLOCK_ATTEMPT)
+                                    .filter(a -> Optional.of(provider.id()).equals(a.blockingMinionId()))
+                                    .isPresent();
+                        })
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(bruxa ->
+                                game.view().currentAction().ifPresent(action -> {
+                                    action.set(Attributes.INTERCEPT,
+                                            action.optionalInteger(Attributes.INTERCEPT, 0) + 1);
+                                    bruxa.set(Attributes.BRUXA_INTERCEPT_ROUND,
+                                            game.view().optionalInteger(Attributes.ROUND, 0));
+                                })))));
 
         add(cards, CardBuilder.create("201792")
                 .name("Caique (G7)")
@@ -810,8 +847,7 @@ final class StandardCardsVampiresGroup7 {
                 .title(Title.ARCHBISHOP)
                 .city("Belo Horizonte")
                 .path("Caine")
-                .disciplines("ANI OBF THA")
-                .path("Caine"));
+                .disciplines("ANI OBF THA"));
 
         add(cards, CardBuilder.create("201794")
                 .name("Dorinha, a Confusa (G7)")
@@ -820,7 +856,19 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(1)
                 .group(7)
                 .sect(Sect.ANARCH)
-                .disciplines("obl"));
+                .disciplines("obl")
+                .costModifier(ctx -> {
+                    if (ctx == null || ctx.card() == null || ctx.payingMinion() == null
+                            || ctx.payingMinion().isContested()) {
+                        return CostModifier.CostDelta.ZERO;
+                    }
+                    if (!"201794".equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
+                        return CostModifier.CostDelta.ZERO;
+                    }
+                    return "Action".equals(ctx.card().get(Card.TYPE))
+                            ? CostModifier.CostDelta.blood(1)
+                            : CostModifier.CostDelta.ZERO;
+                }));
 
         add(cards, CardBuilder.create("201796")
                 .name("Eduardo, o Or\u00e1culo Mascarado (G7)")
@@ -830,7 +878,40 @@ final class StandardCardsVampiresGroup7 {
                 .group(7)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("AUS DOM FOR OBF"));
+                .disciplines("AUS DOM FOR OBF")
+                .providedGameAction(GameActionDefinitionBuilder.create("201796:polling_votes")
+                        .name("Eduardo: Discard Random Card for +2 Votes")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || subject == null || !subject.id().equals(provider.controllerId())) {
+                                return false;
+                            }
+                            ReferendumView ref = game.view().currentReferendum()
+                                    .filter(r -> r.state() == ReferendumState.POLLING)
+                                    .orElse(null);
+                            if (ref == null || ref.hasUsedPollingAbility(provider.id(), "201796:polling_votes")) {
+                                return false;
+                            }
+                            return !game.view().player(subject.id()).hand().isEmpty();
+                        })
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(eduardo -> {
+                            UUID playerId = actionView.subject().map(View::id).orElse(null);
+                            ReferendumView ref = game.view().currentReferendum().orElse(null);
+                            if (playerId == null || ref == null) {
+                                return;
+                            }
+                            List<CardView> hand = game.view().player(playerId).hand();
+                            if (hand.isEmpty()) {
+                                return;
+                            }
+                            CardView chosen = hand.get(ThreadLocalRandom.current().nextInt(hand.size()));
+                            chosen.moveTo(Region.ASH_HEAP);
+                            ref.addPlayerBonusVotes(playerId, 2);
+                            ref.markPollingAbilityUsed(eduardo.id(), "201796:polling_votes");
+                        }))));
 
         add(cards, CardBuilder.create("201798")
                 .name("Gianni D'Angelo (G7)")
@@ -839,7 +920,39 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(5)
                 .group(7)
                 .sect(Sect.CAMARILLA)
-                .disciplines("dom obf pot ANI"));
+                .disciplines("dom obf pot ANI")
+                .providedGameAction(GameActionDefinitionBuilder.create("201798:intercept")
+                        .name("Gianni D'Angelo: Burn 1 Blood for +1 Intercept to Another Camarilla Vampire")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || provider.optionalInteger(Attributes.BLOOD, 0) < 1
+                                    || subject == null || !subject.id().equals(provider.controllerId())) {
+                                return false;
+                            }
+                            int round = game.view().optionalInteger(Attributes.ROUND, 0);
+                            if (provider.optionalInteger(Attributes.GIANNI_INTERCEPT_ROUND, -1) == round) {
+                                return false;
+                            }
+                            return game.view().currentAction()
+                                    .filter(a -> a.state() == ActionState.BLOCK_ATTEMPT)
+                                    .flatMap(ActionView::blockingMinion)
+                                    .filter(b -> !b.id().equals(provider.id()))
+                                    .filter(b -> subject.id().equals(b.controllerId()))
+                                    .filter(b -> isVampire().test(game, b)
+                                            && hasSect(Sect.CAMARILLA).test(game, b))
+                                    .isPresent();
+                        })
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(gianni ->
+                                game.view().currentAction().ifPresent(action -> {
+                                    StandardGameActions.payBlood(gianni, 1);
+                                    action.set(Attributes.INTERCEPT,
+                                            action.optionalInteger(Attributes.INTERCEPT, 0) + 1);
+                                    gianni.set(Attributes.GIANNI_INTERCEPT_ROUND,
+                                            game.view().optionalInteger(Attributes.ROUND, 0));
+                                })))));
 
         add(cards, CardBuilder.create("201799")
                 .name("Hellene Panhard (G7)")
@@ -859,7 +972,29 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(4)
                 .group(7)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus dom"));
+                .disciplines("aus dom")
+                .providedGameAction(GameActionDefinitionBuilder.create("201800:stealth")
+                        .name("Hope: Burn 1 Blood for +1 Stealth")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> isHopeBleedUsable(provider, subject, game))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(hope ->
+                                game.view().currentAction().ifPresent(action -> {
+                                    StandardGameActions.payBlood(hope, 1);
+                                    action.set(Attributes.STEALTH,
+                                            action.optionalInteger(Attributes.STEALTH, 0) + 1);
+                                }))))
+                .providedGameAction(GameActionDefinitionBuilder.create("201800:bleed")
+                        .name("Hope: Burn 1 Blood for +1 Bleed")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> isHopeBleedUsable(provider, subject, game))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(hope ->
+                                game.view().currentAction().ifPresent(action -> {
+                                    StandardGameActions.payBlood(hope, 1);
+                                    action.set(Attributes.BLEED_AMOUNT,
+                                            action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
+                                })))));
 
         add(cards, CardBuilder.create("201804")
                 .name("Katherine Wiese (G7)")
@@ -869,7 +1004,70 @@ final class StandardCardsVampiresGroup7 {
                 .group(7)
                 .sect(Sect.CAMARILLA)
                 .disciplines("CEL FOR POT PRE")
-                .bleed(2));
+                .bleed(2)
+                .providedGameAction(GameActionDefinitionBuilder.create("201804:lock_younger")
+                        .name("Katherine Wiese: Burn 2 Blood on Announcement to Lock Younger Vampire")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || provider.optionalInteger(Attributes.BLOOD, 0) < 2
+                                    || subject == null || !subject.id().equals(provider.controllerId())) {
+                                return false;
+                            }
+                            int round = game.view().optionalInteger(Attributes.ROUND, 0);
+                            if (provider.optionalInteger(Attributes.KATHERINE_LOCK_ROUND, -1) == round) {
+                                return false;
+                            }
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (action == null
+                                    || action.state() != ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                                    || !action.isDirected()
+                                    || !provider.id().equals(action.actingMinionId())) {
+                                return false;
+                            }
+                            UUID targetPlayerId = resolveDirectedTargetPlayer(action);
+                            if (targetPlayerId == null) {
+                                return false;
+                            }
+                            int katherineCap = provider.integerValue(Attributes.CAPACITY, 0).value();
+                            return game.views().anyMatch(v -> !v.isContested()
+                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !v.optionalBoolean(Attributes.LOCKED, false)
+                                    && targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && isVampire().test(game, v)
+                                    && v.integerValue(Attributes.CAPACITY, 0).value() < katherineCap);
+                        })
+                        .argumentValidator(Attributes.TARGET_MINION, (av, value) -> {
+                            UUID targetId = Conversions.toId(value);
+                            if (targetId == null || av == null) {
+                                return false;
+                            }
+                            View katherine = av.provider().orElse(null);
+                            ActionView action = av.game().view().currentAction().orElse(null);
+                            UUID targetPlayerId = action != null ? resolveDirectedTargetPlayer(action) : null;
+                            if (katherine == null || targetPlayerId == null) {
+                                return false;
+                            }
+                            View target = av.game().getView(targetId);
+                            int katherineCap = katherine.integerValue(Attributes.CAPACITY, 0).value();
+                            return target != null
+                                    && !target.isContested()
+                                    && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !target.optionalBoolean(Attributes.LOCKED, false)
+                                    && targetPlayerId.equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && isVampire().test(av.game(), target)
+                                    && target.integerValue(Attributes.CAPACITY, 0).value() < katherineCap;
+                        })
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(katherine -> {
+                            StandardGameActions.payBlood(katherine, 2);
+                            actionView.optionalId(Attributes.TARGET_MINION)
+                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                    .ifPresent(target -> target.set(Attributes.LOCKED, true));
+                            katherine.set(Attributes.KATHERINE_LOCK_ROUND,
+                                    game.view().optionalInteger(Attributes.ROUND, 0));
+                        }))));
 
         add(cards, CardBuilder.create("201805")
                 .name("Luana do Lago (G7)")
@@ -880,7 +1078,8 @@ final class StandardCardsVampiresGroup7 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Bras\u00edlia")
-                .disciplines("pot ANI OBF"));
+                .disciplines("pot ANI OBF")
+                .attributeEffect(Attributes.HAND_SIZE, 1));
 
         add(cards, CardBuilder.create("201810")
                 .name("O Encourado (G7)")
@@ -890,7 +1089,35 @@ final class StandardCardsVampiresGroup7 {
                 .group(7)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("for ANI OBF POT"));
+                .disciplines("for ANI OBF POT")
+                .providedGameAction(GameActionDefinitionBuilder.create("201810:prevent_aggravated")
+                        .name("O Encourado: Prevent 1 Aggravated Damage")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || subject == null || !provider.controllerId().equals(subject.id())) {
+                                return false;
+                            }
+                            CombatView combat = game.view().currentCombat().orElse(null);
+                            if (combat == null || combat.step() != CombatStep.DAMAGE_RESOLUTION) {
+                                return false;
+                            }
+                            String roundKey = combat.id() + ":" + combat.round();
+                            if (roundKey.equals(provider.optionalString(Attributes.ENCOURADO_PREVENT_ROUND).orElse(null))) {
+                                return false;
+                            }
+                            return findEncouradoAggravatedPacket(combat, provider.id()) != null;
+                        })
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(encourado ->
+                                game.view().currentCombat().ifPresent(combat -> {
+                                    DamagePacket packet = findEncouradoAggravatedPacket(combat, encourado.id());
+                                    if (packet != null) {
+                                        encourado.set(Attributes.ENCOURADO_PREVENT_ROUND,
+                                                combat.id() + ":" + combat.round());
+                                        combat.applyExternalPrevention(packet.packetId(), 1);
+                                    }
+                                })))));
 
         add(cards, CardBuilder.create("201811")
                 .name("O Grande Arquiteto (G7)")
@@ -901,7 +1128,65 @@ final class StandardCardsVampiresGroup7 {
                 .sect(Sect.SABBAT)
                 .path("Cathari")
                 .disciplines("CEL FOR PRE PRO")
-                .path("Cathari"));
+                .providedGameAction(GameActionDefinitionBuilder.create("201811:corruption")
+                        .name("O Grande Arquiteto: Place 1 Corruption Counter")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || subject == null || !subject.id().equals(provider.controllerId())) {
+                                return false;
+                            }
+                            int round = game.view().optionalInteger(Attributes.ROUND, 0);
+                            if (provider.optionalInteger(Attributes.ARQUITETO_CORRUPTION_ROUND, -1) == round) {
+                                return false;
+                            }
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (action == null
+                                    || action.outcome().orElse(null) != ActionOutcome.SUCCESSFUL
+                                    || !action.isDirected()
+                                    || !provider.id().equals(action.actingMinionId())) {
+                                return false;
+                            }
+                            if (action.state() != ActionState.POST_ACTION
+                                    && game.view().currentWindow() != GameWindow.POST_ACTION) {
+                                return false;
+                            }
+                            UUID targetPlayerId = resolveDirectedTargetPlayer(action);
+                            if (targetPlayerId == null) {
+                                return false;
+                            }
+                            return game.views().anyMatch(v -> !v.isContested()
+                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && isMinion().test(game, v));
+                        })
+                        .argumentValidator(Attributes.TARGET_MINION, (av, value) -> {
+                            UUID targetId = Conversions.toId(value);
+                            if (targetId == null || av == null) {
+                                return false;
+                            }
+                            ActionView action = av.game().view().currentAction().orElse(null);
+                            UUID targetPlayerId = action != null ? resolveDirectedTargetPlayer(action) : null;
+                            if (targetPlayerId == null) {
+                                return false;
+                            }
+                            View target = av.game().getView(targetId);
+                            return target != null
+                                    && !target.isContested()
+                                    && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && targetPlayerId.equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && isMinion().test(av.game(), target);
+                        })
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(arquiteto -> {
+                            actionView.optionalId(Attributes.TARGET_MINION)
+                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                    .ifPresent(target -> StandardGameActions.addCorruptionCounter(
+                                            target, arquiteto.controllerId(), 1));
+                            arquiteto.set(Attributes.ARQUITETO_CORRUPTION_ROUND,
+                                    game.view().optionalInteger(Attributes.ROUND, 0));
+                        }))));
 
         add(cards, CardBuilder.create("201812")
                 .name("Padraic Conroy (G7)")
@@ -919,7 +1204,49 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(6)
                 .group(7)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus pot CEL PRE"));
+                .disciplines("aus pot CEL PRE")
+                .providedGameAction(GameActionDefinitionBuilder.create("201813:equip_weapon")
+                        .name("Qadir al-Asmai: Equip Weapon from Hand (Once Per Game)")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || provider.optionalBoolean(Attributes.QADIR_EQUIP_USED, false)
+                                    || subject == null || !subject.id().equals(provider.controllerId())
+                                    || game.view().phase() != Phase.UNLOCK
+                                    || !isActivePlayer().test(game, subject)) {
+                                return false;
+                            }
+                            return game.view().player(subject.id()).hand().stream()
+                                    .anyMatch(c -> c.optionalCard()
+                                            .flatMap(Card::weaponDefinition)
+                                            .isPresent());
+                        })
+                        .argumentValidator(Attributes.TARGET_CARD, (av, valueStr) -> {
+                            UUID targetId = Conversions.toId(valueStr);
+                            if (targetId == null || av == null) {
+                                return false;
+                            }
+                            UUID ctrlId = av.subject().map(View::id).orElse(null);
+                            return av.game().views()
+                                    .filter(v -> targetId.equals(v.id()))
+                                    .findFirst()
+                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                                            && ctrlId != null
+                                            && ctrlId.equals(v.controllerId())
+                                            && v.optionalCard().flatMap(Card::weaponDefinition).isPresent())
+                                    .isPresent();
+                        })
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(qadir ->
+                                actionView.optionalId(Attributes.TARGET_CARD)
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .ifPresent(weapon -> {
+                                            weapon.moveTo(Region.IN_PLAY);
+                                            qadir.attachView(weapon);
+                                            qadir.set(Attributes.QADIR_EQUIP_USED, true);
+                                            game.reconcile();
+                                        })))));
 
         add(cards, CardBuilder.create("201815")
                 .name("Samira (G7)")
@@ -940,7 +1267,36 @@ final class StandardCardsVampiresGroup7 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("S\u00e3o Jo\u00e3o de Meriti")
-                .disciplines("dom FOR PRE"));
+                .disciplines("dom FOR PRE")
+                .providedGameAction(GameActionDefinitionBuilder.create("201816:end_combat")
+                        .name("Sydnelson: Lock to End Combat Between Other Methuselahs' Vampires")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || provider.optionalBoolean(Attributes.LOCKED, false)
+                                    || subject == null || !subject.id().equals(provider.controllerId())) {
+                                return false;
+                            }
+                            CombatView combat = game.view().currentCombat().orElse(null);
+                            if (combat == null || combat.step() != CombatStep.BEFORE_RANGE) {
+                                return false;
+                            }
+                            View acting = combat.actingMinion();
+                            View defending = combat.defendingMinion();
+                            return acting != null && defending != null
+                                    && isVampire().test(game, acting)
+                                    && isVampire().test(game, defending)
+                                    && !subject.id().equals(acting.controllerId())
+                                    && !subject.id().equals(defending.controllerId());
+                        })
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(sydnelson ->
+                                game.view().currentCombat().ifPresent(combat -> {
+                                    sydnelson.set(Attributes.LOCKED, true);
+                                    combat.enterEndOfCombat();
+                                    game.reconcile();
+                                })))));
 
         add(cards, CardBuilder.create("201820")
                 .name("Torque (G7)")
@@ -951,7 +1307,49 @@ final class StandardCardsVampiresGroup7 {
                 .sect(Sect.ANARCH)
                 .title(Title.BARON)
                 .city("New York")
-                .disciplines("pre CEL POT"));
+                .disciplines("pre CEL POT")
+                .gameAction(GameActionDefinitionBuilder.create("201820:additional_strike")
+                        .name("Torque: Gain 1 Limited Additional Strike")
+                        .combat(CombatEffectDefinition.builder("201820:additional_strike_effect")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
+                                        CombatStep.GAIN_ADDITIONAL_STRIKE)
+                                .initialUses(1)
+                                .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
+                                    if (combat.canGainLimitedAdditionalStrike(subject.id())) {
+                                        combat.addLimitedAdditionalStrike(subject.id());
+                                        subject.set(Attributes.TORQUE_ADDITIONAL_STRIKE_COMBAT_ID,
+                                                combat.id().toString());
+                                    }
+                                })))
+                        .assignable(isVampire())
+                        .usable((game, subject) -> subject != null
+                                && !subject.isContested()
+                                && isReady().test(game, subject)
+                                && canGainLimitedAdditionalStrike().test(game, subject)
+                                && game.view().currentCombat()
+                                        .map(c -> !c.id().toString().equals(
+                                                subject.optionalString(Attributes.TORQUE_ADDITIONAL_STRIKE_COMBAT_ID)
+                                                        .orElse(null)))
+                                        .orElse(false)))
+                .providedGameAction(GameActionDefinitionBuilder.create("201820:enter_combat")
+                        .name("Torque: Enter Combat (Titled Vampire)")
+                        .action(ActionDefinition.builder("201820:enter_combat")
+                                .enterCombat()
+                                .directed(true)
+                                .resolveAction((game, action) -> action.sourceCard()
+                                        .ifPresent(torque -> CombatView.createFromAction(
+                                                game, action, torque.id(), false)))
+                                .build())
+                        .assignable(allOf(isVampire(), isTitled()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && subject != null
+                                && !subject.id().equals(provider.id())
+                                && isReadyAndUnlocked().test(game, subject)
+                                && inPhase(Phase.MINION).test(game, subject))));
 
         add(cards, CardBuilder.create("201821")
                 .name("Tubar\u00e3o (G7)")
@@ -962,7 +1360,63 @@ final class StandardCardsVampiresGroup7 {
                 .sect(Sect.ANARCH)
                 .title(Title.BARON)
                 .city("Recife")
-                .disciplines("dom AUS OBF"));
+                .disciplines("dom AUS OBF")
+                .providedGameAction(GameActionDefinitionBuilder.create("201821:polling_crypt")
+                        .name("Tubar\u00e3o: Reveal Top Crypt Card for +1 Vote if Older")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || subject == null || !subject.id().equals(provider.controllerId())) {
+                                return false;
+                            }
+                            ReferendumView ref = game.view().currentReferendum()
+                                    .filter(r -> r.state() == ReferendumState.POLLING)
+                                    .orElse(null);
+                            if (ref == null || ref.hasUsedPollingAbility(provider.id(), "201821:polling_crypt")) {
+                                return false;
+                            }
+                            return !game.view().player(subject.id()).crypt().isEmpty();
+                        })
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(tubarao -> {
+                            UUID playerId = actionView.subject().map(View::id).orElse(null);
+                            ReferendumView ref = game.view().currentReferendum().orElse(null);
+                            if (playerId == null || ref == null) {
+                                return;
+                            }
+                            List<CardView> crypt = game.view().player(playerId).crypt();
+                            if (crypt.isEmpty()) {
+                                return;
+                            }
+                            CardView top = crypt.stream()
+                                    .min(java.util.Comparator.comparingInt(
+                                            c -> c.optionalInteger(Attributes.INDEX, 0)))
+                                    .orElse(null);
+                            if (top == null) {
+                                return;
+                            }
+                            int maxIdx = crypt.stream()
+                                    .mapToInt(c -> c.optionalInteger(Attributes.INDEX, 0))
+                                    .max()
+                                    .orElse(0);
+                            top.set(Attributes.INDEX, maxIdx + 1);
+                            int topCap = 0;
+                            String rawCap = top.card().get(Card.CAPACITY);
+                            if (rawCap != null && !rawCap.isBlank()) {
+                                try {
+                                    topCap = Integer.parseInt(rawCap.trim());
+                                } catch (NumberFormatException ignored) {
+                                    topCap = 0;
+                                }
+                            }
+                            int tubaraoCap = tubarao.integerValue(Attributes.CAPACITY, 0).value();
+                            if (topCap > tubaraoCap) {
+                                ref.addPlayerBonusVotes(playerId, 1);
+                            }
+                            ref.markPollingAbilityUsed(tubarao.id(), "201821:polling_crypt");
+                            game.reconcile();
+                        }))));
 
         add(cards, CardBuilder.create("201822")
                 .name("Valerie Duval (G7)")
@@ -971,7 +1425,75 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(7)
                 .group(7)
                 .sect(Sect.CAMARILLA)
-                .disciplines("DOM FOR POT PRE"));
+                .disciplines("DOM FOR POT PRE")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .id("201822:enter_combat")
+                        .name("Valerie Duval: Enter Combat with Younger Non-Camarilla Vampire")
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                        .argumentValidator(Attributes.TARGET_MINION, (av, value) -> {
+                            UUID targetId = Conversions.toId(value);
+                            if (targetId == null || av == null) {
+                                return false;
+                            }
+                            View actor = av.subject().orElse(null);
+                            View target = av.game().getView(targetId);
+                            if (actor == null || target == null) {
+                                return false;
+                            }
+                            return !target.id().equals(actor.id())
+                                    && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && isVampire().test(av.game(), target)
+                                    && !hasSect(Sect.CAMARILLA).test(av.game(), target)
+                                    && target.integerValue(Attributes.CAPACITY, 0).value()
+                                            < actor.integerValue(Attributes.CAPACITY, 0).value();
+                        })
+                        .assignable(isVampire())
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                (game, subject) -> subject != null && game.views().anyMatch(v ->
+                                        !v.id().equals(subject.id())
+                                                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                && isVampire().test(game, v)
+                                                && !hasSect(Sect.CAMARILLA).test(game, v)
+                                                && v.integerValue(Attributes.CAPACITY, 0).value()
+                                                        < subject.integerValue(Attributes.CAPACITY, 0).value())))));
+    }
+
+    private static boolean isHopeBleedUsable(View provider, View subject, net.vekn.vtes.Game game) {
+        if (provider == null || !provider.isInPlay() || provider.isContested()
+                || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || provider.optionalInteger(Attributes.BLOOD, 0) < 1
+                || subject == null || !subject.id().equals(provider.controllerId())) {
+            return false;
+        }
+        ActionView action = game.view().currentAction().orElse(null);
+        return action != null
+                && action.actionKind() == ActionKind.BLEED
+                && provider.id().equals(action.actingMinionId())
+                && action.outcome().isEmpty()
+                && action.state() != ActionState.IN_COMBAT
+                && action.state() != ActionState.POST_BLOCK
+                && action.state() != ActionState.POST_ACTION;
+    }
+
+    private static UUID resolveDirectedTargetPlayer(ActionView action) {
+        return action.targetPlayerId()
+                .or(() -> action.targetMinion().map(View::controllerId))
+                .or(() -> action.targetCard().map(View::controllerId))
+                .orElse(null);
+    }
+
+    private static DamagePacket findEncouradoAggravatedPacket(CombatView combat, UUID minionId) {
+        for (DamagePacket packet : combat.pendingDamagePackets()) {
+            if (minionId.equals(packet.targetMinionId())
+                    && packet.damageType() == DamageType.AGGRAVATED
+                    && packet.remaining() > 0) {
+                return packet;
+            }
+        }
+        return null;
     }
 
     private static boolean hasAnielBurnableTarget(View minion) {

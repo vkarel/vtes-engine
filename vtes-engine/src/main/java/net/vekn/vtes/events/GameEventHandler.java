@@ -1801,7 +1801,13 @@ public class GameEventHandler {
                         .filter(def -> def.isAssignable(game, actor) && def.isUsable(game, actor)))
                 .findFirst()
                 .isPresent();
-        if (hasPlayablePostAction) {
+        boolean hasPlayableAnjaUnlock = actingPlayer.gameActionEntries().stream()
+                .filter(e -> "201725:unlock_hecata".equals(e.definition().id())
+                        || "201788:unlock".equals(e.definition().id())
+                        || "201811:corruption".equals(e.definition().id()))
+                .anyMatch(e -> e.definition().isUsable(
+                        game, e.providerId() != null ? game.getView(e.providerId()) : null, actingPlayer));
+        if (hasPlayablePostAction || hasPlayableAnjaUnlock) {
             return true;
         }
 

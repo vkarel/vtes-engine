@@ -613,4 +613,40 @@ public interface Attributes {
     String SMILING_JACK_PENDING = "smilingJackPending";
     /** Combat UUID on {@code Guardian Angel} tracking the combat in which its once-per-combat damage prevention was used. */
     String GUARDIAN_ANGEL_PREVENT_COMBAT_ID = "guardianAngelPreventCombatId";
+    /** Second target card UUID argument used by two-card-target actions such as {@code Lenelle, Mambo of Birmingham}. */
+    String TARGET_CARD_2 = "targetCard2";
+    /** Combat UUID on {@code Flávio Gonçalves} tracking the combat in which his once-per-combat Dodge was used. */
+    String FLAVIO_DODGE_COMBAT_ID = "flavioDodgeCombatId";
+    /** Round number in which {@code Mora, the Death Seer} moved a library card from ash heap to bottom of library. */
+    String MORA_RECYCLE_ROUND = "moraRecycleRound";
+    /** Round number in which {@code "Mother" Anja Giovanni} unlocked another Hecata. */
+    String ANJA_UNLOCK_ROUND = "anjaUnlockRound";
+    /** Round number in which {@code Tommaso Sforza} ended a combat involving a Wraith or Zombie ally. */
+    String TOMMASO_END_COMBAT_ROUND = "tommasoEndCombatRound";
+    /** Round number in which {@code Aisling Sturbridge (G6)} used her once-per-turn post-action unlock. */
+    String AISLING_UNLOCK_ROUND = "aislingUnlockRound";
+    /** Combat UUID on {@code Elie Sansaricq} tracking the combat in which he placed a corruption counter. */
+    String ELIE_CORRUPTION_COMBAT_ID = "elieCorruptionCombatId";
+    /** Integer attribute on {@code PlayerView} for bonus transfers granted for the player's current turn. */
+    String BONUS_TRANSFERS_THIS_TURN = "bonusTransfersThisTurn";
+    /** Action UUID on {@code Kaiser} tracking the action on which he used his once-per-action bleed reduction. */
+    String KAISER_REDUCE_ACTION_ID = "kaiserReduceActionId";
+    /** Round number in which {@code Kali} used her once-per-turn location/equipment pool cost discount. */
+    String KALI_DISCOUNT_ROUND = "kaliDiscountRound";
+    /** Combat UUID on {@code Maria Quitéria} tracking the combat in which she gained a limited additional strike. */
+    String MARIA_ADDITIONAL_STRIKE_COMBAT_ID = "mariaAdditionalStrikeCombatId";
+    /** Round number in which {@code Bruxa Branca} used her once-per-turn +1 intercept. */
+    String BRUXA_INTERCEPT_ROUND = "bruxaInterceptRound";
+    /** Round number in which {@code Gianni D'Angelo} gave another Camarilla vampire +1 intercept. */
+    String GIANNI_INTERCEPT_ROUND = "gianniInterceptRound";
+    /** Round number in which {@code Katherine Wiese} locked a younger vampire on announcement. */
+    String KATHERINE_LOCK_ROUND = "katherineLockRound";
+    /** Combat ID and round key on {@code O Encourado} tracking his once-per-round 1 aggravated damage prevention. */
+    String ENCOURADO_PREVENT_ROUND = "encouradoPreventRound";
+    /** Round number in which {@code O Grande Arquiteto} placed a corruption counter after a directed action. */
+    String ARQUITETO_CORRUPTION_ROUND = "arquitetoCorruptionRound";
+    /** Boolean flag on {@code Qadir al-Asmai} tracking his once-per-game unlock-phase weapon equip. */
+    String QADIR_EQUIP_USED = "qadirEquipUsed";
+    /** Combat UUID on {@code Torque} tracking the combat in which he gained a limited additional strike. */
+    String TORQUE_ADDITIONAL_STRIKE_COMBAT_ID = "torqueAdditionalStrikeCombatId";
 }

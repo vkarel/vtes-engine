@@ -3040,6 +3040,15 @@ public final class StandardGameActions {
                     }
                 }
             }
+            if (!actor.isContested()
+                    && "201801".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                    && action.optionalInteger(Attributes.RESOLVED_BLEED_AMOUNT, 0) >= 1) {
+                PlayerView actingPlayer = action.actingPlayer().orElse(null);
+                if (actingPlayer != null && !actingPlayer.isOusted()) {
+                    actingPlayer.set(Attributes.BONUS_TRANSFERS_THIS_TURN,
+                            actingPlayer.optionalInteger(Attributes.BONUS_TRANSFERS_THIS_TURN, 0) + 1);
+                }
+            }
         }
     }
 
@@ -3232,6 +3241,11 @@ public final class StandardGameActions {
         if (outcome == ReferendumOutcome.PASSED) {
             referendum.callingMinion()
                     .filter(caller -> !caller.isContested())
+                    .filter(caller -> "201570".equals(caller.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(caller -> caller.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .ifPresent(caller -> caller.set(Attributes.LOCKED, false));
+            referendum.callingMinion()
+                    .filter(caller -> !caller.isContested())
                     .filter(caller -> "201698".equals(caller.optionalString(Attributes.CARD_ID).orElse(null)))
                     .ifPresent(ignored -> referendum.callingPlayer()
                             .filter(p -> !p.isOusted())
@@ -3242,6 +3256,17 @@ public final class StandardGameActions {
                                     game.queue().push(Events.drawToHandsize(p.id()));
                                 }
                             }));
+        }
+        if (outcome == ReferendumOutcome.FAILED) {
+            referendum.callingMinion()
+                    .filter(caller -> !caller.isContested())
+                    .filter(caller -> "201799".equals(caller.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(caller -> caller.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .ifPresent(caller -> {
+                        caller.set(Attributes.LOCKED, true);
+                        caller.set(Attributes.STUN_COUNTERS,
+                                caller.optionalInteger(Attributes.STUN_COUNTERS, 0) + 1);
+                    });
         }
         referendum.callingMinion()
                 .filter(caller -> !caller.isContested())
@@ -10645,6 +10670,86 @@ public final class StandardGameActions {
         } else if (canAddBlood) {
             openFollowUpPrompt(game, BREAK_THE_BONDS_BLOOD, actorPlayerId, actorPlayerId, action.id());
         }
+    }
+
+    /**
+     * Resolves {@code Touch of Valeren}: restores up to 3 blood/life to
+     * {@code TARGET_MINION}, capped at capacity (vampire) or starting life (ally).
+     *
+     * @param game   the current game instance, may be {@code null}
+     * @param action the ongoing action view, may be {@code null}
+     */
+    public static void resolveTouchOfValerenAction(Game game, ActionView action) {
+        if (game == null || action == null) {
+            return;
+        }
+        action.optionalId(Attributes.TARGET_MINION)
+                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                .ifPresent(target -> {
+                    if (isVampire().test(game, target)) {
+                        gainBloodCapped(target, 3);
+                    } else if (isAlly().test(game, target)) {
+                        int currentLife = target.optionalInteger(Attributes.LIFE, 0);
+                        int startingLife = target.optionalString(Attributes.CARD_ID)
+                                .map(game.cards()::byId)
+                                .map(card -> CardCostCalculator.parsePrintedCost(card, Card.LIFE))
+                                .filter(life -> life > 0)
+                                .orElse(currentLife);
+                        int newLife = Math.min(startingLife, currentLife + 3);
+                        if (newLife > currentLife) {
+                            target.set(Attributes.LIFE, newLife);
+                        }
+                    }
+                });
+    }
+
+    /**
+     * Creates the internal follow-up {@link GameActionDefinition} for
+     * {@code Shroud of Decay [obl]} prompting the target Methuselah to discard
+     * up to 2 cards of their choice from hand.
+     *
+     * @return the {@code Shroud of Decay [obl]} discard definition
+     */
+    public static GameActionDefinition shroudOfDecayDiscard() {
+        return GameActionDefinitionBuilder.create(SHROUD_OF_DECAY_DISCARD)
+                .name("Shroud of Decay: Discard Card from Hand")
+                .use()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) -> {
+                    if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                        return false;
+                    }
+                    UUID targetId;
+                    try {
+                        targetId = UUID.fromString(valueStr.trim());
+                    } catch (IllegalArgumentException e) {
+                        return false;
+                    }
+                    UUID playerId = actionView.controllerId();
+                    return actionView.game().views()
+                            .filter(v -> targetId.equals(v.id()))
+                            .anyMatch(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND);
+                })
+                .evaluate((game, actionView) -> {
+                    View card = game.getView(actionView.mandatoryId(Attributes.TARGET_CARD));
+                    card.moveTo(Region.ASH_HEAP);
+                    PlayerView player = resolvePlayerView(game, actionView.controllerId());
+                    if (player != null) {
+                        player.reconcile();
+                    }
+                    int remaining = actionView.optionalInteger(Attributes.SHROUD_DISCARD_REMAINING, 1) - 1;
+                    Optional<ActionView> parentOpt = resolveParentAction(game, actionView);
+                    if (remaining > 0 && player != null && !player.hand().isEmpty() && parentOpt.isPresent()) {
+                        openFollowUpPrompt(game, SHROUD_OF_DECAY_DISCARD, player.id(), player.id(),
+                                parentOpt.get().id(),
+                                Map.of(Attributes.SHROUD_DISCARD_REMAINING, Integer.toString(remaining)));
+                    } else {
+                        finishParentFollowUp(game, actionView);
+                    }
+                })
+                .build();
     }
 
     /**

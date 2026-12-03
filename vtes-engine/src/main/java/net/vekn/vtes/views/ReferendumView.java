@@ -578,9 +578,25 @@ public class ReferendumView extends View {
                 }
             }
         }
+        int carterBonus = 0;
+        if ("201793".equals(minion.optionalString(Attributes.CARD_ID).orElse(null))
+                && callingMinionId().map(minion.id()::equals).orElse(false)) {
+            UUID ctrlId = minion.optionalId(Attributes.CONTROLLER).orElse(null);
+            if (ctrlId != null) {
+                carterBonus = (int) game().views()
+                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .filter(v -> !v.id().equals(minion.id()))
+                        .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .filter(v -> CardRequirements.isVampire().test(game(), v))
+                        .filter(v -> !v.optionalBoolean(Attributes.CONTESTED_TITLE, false))
+                        .filter(v -> v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRIMOGEN)
+                        .count();
+            }
+        }
         return Math.max(0,
-                titleVotes + minionVotes + bonusVotes + edgeBurnedBonus + toreadorJusticarBonus + versaillesBonus
-                        - nonPathPenalty);
+                titleVotes + minionVotes + bonusVotes + edgeBurnedBonus + toreadorJusticarBonus
+                        + versaillesBonus + carterBonus - nonPathPenalty);
     }
 
     /**
@@ -671,6 +687,9 @@ public class ReferendumView extends View {
      * @return remaining available votes for {@code minion} on {@code side}
      */
     public int availableVotesForMinion(View minion, VoteSide side) {
+        if (isForbiddenFromVotingAgainst(minion, side)) {
+            return 0;
+        }
         if (requiresBloodToVoteAgainst(minion, side) && minion.optionalInteger(Attributes.BLOOD, 0) < 1) {
             return 0;
         }
@@ -679,6 +698,21 @@ public class ReferendumView extends View {
             return base;
         }
         return base + actionEffectAgainstOnlyVoteBonus(minion.id());
+    }
+
+    private boolean isForbiddenFromVotingAgainst(View minion, VoteSide side) {
+        if (minion == null || side != VoteSide.AGAINST || game() == null || minion.isContested()) {
+            return false;
+        }
+        if (!"201815".equals(minion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            return false;
+        }
+        return callingMinion()
+                .filter(caller -> CardRequirements.isVampire().test(game(), caller))
+                .filter(caller -> !caller.optionalBoolean(Attributes.CONTESTED_TITLE, false))
+                .map(caller -> caller.enumValue(Attributes.TITLE, Title.class, null).value())
+                .filter(title -> title == Title.PRINCE)
+                .isPresent();
     }
 
     private boolean requiresBloodToVoteAgainst(View minion, VoteSide side) {
@@ -1359,6 +1393,8 @@ public class ReferendumView extends View {
         context.require(() -> playerId.equals(effectiveVoter),
                 "Player does not control Priscus minion");
         boolean needsBlood = requiresBloodToVoteAgainst(minion, side);
+        context.require(() -> !isForbiddenFromVotingAgainst(minion, side),
+                "Samira cannot cast ballots against referendums called by a prince");
         context.require(() -> !needsBlood || minion.optionalInteger(Attributes.BLOOD, 0) >= 1,
                 "Vampire must burn 1 blood to cast ballot against this referendum");
         context.require(() -> availableBallotsForMinion(minion) >= 1,

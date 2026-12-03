@@ -273,9 +273,13 @@ public final class StandardTriggers {
                                     .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                     .filter(v -> "100984".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                                     .count() * 2;
+                            int bonusTransfers = player.optionalInteger(Attributes.BONUS_TRANSFERS_THIS_TURN, 0);
+                            if (bonusTransfers != 0) {
+                                player.set(Attributes.BONUS_TRANSFERS_THIS_TURN, (String) null);
+                            }
                             player.set(
                                     Attributes.TRANSFERS,
-                                    game.view().consumeNextInfluenceTransfers() + infoHighwayBonus);
+                                    game.view().consumeNextInfluenceTransfers() + infoHighwayBonus + bonusTransfers);
                             net.vekn.vtes.effects.StandardGameActions
                                     .applyInfluencePhaseArchetypes(game, player);
                         }))

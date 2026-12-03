@@ -183,6 +183,7 @@ public class CombatView extends View {
 
         attachPermanentCombatEffects(game, combat, actingMinionId);
         attachPermanentCombatEffects(game, combat, defendingMinionId);
+        applyCombatEntryEffects(game, combat, fromBlock);
 
         combat.reconcile();
         context.leave();
@@ -225,10 +226,39 @@ public class CombatView extends View {
         game.view().setWindow(GameWindow.COMBAT_BEFORE_RANGE);
         attachPermanentCombatEffects(game, combat, actingMinionId);
         attachPermanentCombatEffects(game, combat, defendingMinionId);
+        applyCombatEntryEffects(game, combat, false);
 
         combat.reconcile();
         context.leave();
         return combat;
+    }
+
+    private static void applyCombatEntryEffects(Game game, CombatView combat, boolean fromBlock) {
+        View acting = game.getView(combat.actingMinionId());
+        View defending = game.getView(combat.defendingMinionId());
+        for (View combatant : List.of(acting, defending)) {
+            if (!combatant.isContested()
+                    && "201792".equals(combatant.optionalString(Attributes.CARD_ID).orElse(null))) {
+                List<CardView> hand = game.view().player(combatant.controllerId()).hand();
+                if (!hand.isEmpty()) {
+                    CardView chosen = hand.get(
+                            java.util.concurrent.ThreadLocalRandom.current().nextInt(hand.size()));
+                    chosen.moveTo(Region.ASH_HEAP);
+                }
+            }
+        }
+        if (fromBlock && !defending.isContested()
+                && "201812".equals(defending.optionalString(Attributes.CARD_ID).orElse(null))
+                && net.vekn.vtes.cards.CardRequirements.isVampire().test(game, acting)
+                && acting.integerValue(Attributes.CAPACITY, 0).value()
+                        > defending.integerValue(Attributes.CAPACITY, 0).value()) {
+            List<CardView> hand = game.view().player(defending.controllerId()).hand();
+            if (!hand.isEmpty()) {
+                CardView chosen = hand.get(
+                        java.util.concurrent.ThreadLocalRandom.current().nextInt(hand.size()));
+                chosen.moveTo(Region.ASH_HEAP);
+            }
+        }
     }
 
     private static void attachPermanentCombatEffects(Game game, CombatView combat, UUID combatantId) {
@@ -1065,6 +1095,15 @@ public class CombatView extends View {
                 ? Attributes.ACTING_DAMAGE_INFLICTED_ROUND
                 : Attributes.DEFENDING_DAMAGE_INFLICTED_ROUND;
         set(key, optionalInteger(key, 0) + amount);
+        UUID inflictorId = isActingMinion(minionId) ? defendingMinionId() : actingMinionId();
+        View inflictor = inflictorId != null ? findViewById(inflictorId).orElse(null) : null;
+        View target = findViewById(minionId).orElse(null);
+        if (inflictor != null && target != null && !inflictor.isContested()
+                && "201797".equals(inflictor.optionalString(Attributes.CARD_ID).orElse(null))
+                && !id().toString().equals(inflictor.optionalString(Attributes.ELIE_CORRUPTION_COMBAT_ID).orElse(null))) {
+            inflictor.set(Attributes.ELIE_CORRUPTION_COMBAT_ID, id().toString());
+            net.vekn.vtes.effects.StandardGameActions.addCorruptionCounter(target, inflictor.controllerId(), 1);
+        }
     }
 
     /**
