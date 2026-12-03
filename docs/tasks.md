@@ -36,3 +36,8 @@
 - [x] under the card image have list of effects usable by that minion and not yet used
 - [x] these action become highligted when they can be used (and use them on click event)
 - [x] in center have combat log (strikes + damage, environmental damage, distance change, presses, etc.)
+
+## 2-Player Format Card Pool
+- [x] implement and unit test all First Blood starter deck cards (`109` cards: `30` crypt + `79` library)
+- [x] implement and unit test all VEKN 2-Player Format library cards (`198` cards across Masters, Actions, Political Actions, Action Modifiers, Reactions, Combat, Equipment, Retainers, and Allies)
+- [x] implement and unit test all VEKN 2-Player Format crypt vampires (`113` vampires across Groups 5, 6, 7, and ANY)

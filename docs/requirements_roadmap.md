@@ -8,7 +8,7 @@ This document catalogs the requirements found across the VTES card pool (`vtes.j
 
 | Area | Card / Usage Count | Data Extracted | Engine Validation | Status |
 | :--- | :---: | :---: | :---: | :--- |
-| **Costs (Blood, Pool, Conviction)** | 541 / 449 / 6 | ✅ Yes | ⏳ Partial | `canPayBlood` (978), `canPayPool` (449), `canPayConviction` (20) usability predicates wired; play-time cost deduction pending |
+| **Costs (Blood, Pool, Conviction)** | 541 / 449 / 6 | ✅ Yes | ⏳ Partial | `canPayBlood` (978), `canPayPool` (449), `canPayConviction` (20) usability predicates plus `CardCostCalculator` / `PAY_COST` play-time blood & pool deduction (incl. `CostModifier`s, alternate cost sources, and ally blood-paid-with-life) wired; Imbued Conviction deduction pending |
 | **Master Phase Actions** | 475 `.master()` / 39 `.masterOutOfTurn()` | ✅ Yes | ✅ Yes | Game init (`1`), `MASTER` phase-end reset to `1`, play-time deduction (`initGameAction`), baseline usability & `GameView.newGameAction` guard |
 | **Burn Option** | 51 | ✅ Yes | ⏳ Pending | Modelled in `Card` / `CardBuilder`; discard-phase burn mechanics pending |
 | **Disciplines (Single)** | 2,739 `.disciplines()` | ✅ Yes | ✅ Yes | Full `Disciplines` / `DisciplineHelper` incl. Flight/Maleficia/Striga & 7 Imbued Virtues; `hasDiscipline` (1,086), `hasSuperiorDiscipline` (756) effect-aware |
@@ -18,11 +18,11 @@ This document catalogs the requirements found across the VTES card pool (`vtes.j
 | **Path Requirements** | 60 vampire `.path()` | ✅ Yes | ✅ Yes | `Card.PATH` / `CardBuilder.path(...)`; `hasPath` (68), `hasAnyPath` implemented (String-based) |
 | **Sect Requirements** | 1,802 `.sect()` | ✅ Yes | ✅ Yes | `Sect` enum + `hasSect` (323), `hasAnySect` (4), `hasNotSect` (8) wired on cards |
 | **Title Requirements** | 454 `.title()` | ✅ Yes | ✅ Yes | `Title` enum + `hasTitle` (24), `hasAnyTitle` (50), `isTitled` (19), `isNonTitled` (4) wired on cards |
-| **Capacity Requirements** | 1,837 `.capacity()` | ✅ Yes | ⏳ Partial | `hasMinCapacity` (38) and `hasMaxCapacity` (2) implemented; relative age/capacity pending |
+| **Capacity Requirements** | 1,837 `.capacity()` | ✅ Yes | ✅ Yes | `hasMinCapacity` (38), `hasMaxCapacity` (2), and relative age/capacity comparisons (e.g., `Algirdas`, `Azucena`) implemented |
 | **Trait Requirements (Black Hand, etc.)** | Library reqs wired / 0 on crypt | ❌ No | ⏳ Partial | `hasTrait` (9), `isBlackHand` (17), `isSeraph` (11), `isInfernal` (23), `isRedList` (5), `isNonSterile` (14) predicates wired; crypt card trait data pending |
 | **State Requirements (Ready, Torpor, etc.)** | 1,643 ready&unlocked / 1,549 ready | ✅ Yes | ⏳ Partial | `inRegion`, `isReady`, `isLocked`, `isUnlocked`, `isInTorpor`, `isReadyAndUnlocked`, `controlsMinionMatching` (218), `controlsMinionsMatching` (1), plus action-role predicates (`isActingMinion`, `isBlockingMinion`, `hasBlockingMinion`, `hasNoBlockingMinion`, `isCurrentBlockingPlayer`, `canDeclareBlock`, `canGainStealth`, `canGainIntercept`) implemented; *being burned* pending |
-| **Attachment / Target Requirements** | 21 Discipline Masters + influence | ⏳ Partial | ⏳ Partial | `GameActionArgument.validator` implemented and wired on Discipline Masters & influence actions; card-wide targeting rules pending |
-| **Timing & Combat Context Requirements** | 1,859 `inPhase`, 39 `.masterOutOfTurn()`, `CANCEL_WINDOW` | ⏳ Partial | ⏳ Partial | `inPhase`, `inAnyPhase`, `inWindow`, `isActivePlayer`, `hasPriority`, `currentActionType`, `currentActionByOtherPlayer`, and action-context/impulse/once-per-action predicates (`hasActiveAction`, `inActionState`, `isActionKind`, `isDirectedAction`, `isDirectedAtController`, `hasImpulse`, `notPlayedModifierInAction`, `notPlayedReactionInAction`) implemented; combat steps/range & delayed replacement pending |
+| **Attachment / Target Requirements** | 21 Discipline Masters + influence + 2-Player | ✅ Yes | ✅ Yes | `GameActionArgument.validator` wired across Discipline Masters, influence actions, and First Blood / 2-Player target clan, sect, capacity, controller, and card-type filters |
+| **Timing & Combat Context Requirements** | 1,859 `inPhase`, 39 `.masterOutOfTurn()`, `CANCEL_WINDOW`, Combat & Referendums | ✅ Yes | ✅ Yes | `inPhase`, `inAnyPhase`, `inWindow`, `isActivePlayer`, `hasPriority`, `currentActionType`, `currentActionByOtherPlayer`, action-context/impulse/once-per-action/turn/combat predicates, delayed card replacements (`DELAYED_REPLACEMENTS`, `DELAYED_ACTION_REPLACEMENTS`), combat step/range/maneuver/strike/prevention/press state machine, and political referendum/polling implemented |
 
 ---
 
@@ -32,11 +32,11 @@ This document catalogs the requirements found across the VTES card pool (`vtes.j
 - [x] **Blood Cost** (541 `.bloodCost(...)` definitions in `StandardCards*`):
   - *Modelled in:* `Card.BLOOD_COST`, `CardBuilder.bloodCost()`, `CardRequirements.canPayBlood(int)` (978 usages).
   - [x] *Usability validation:* `CardRequirements.canPayBlood(int)` wired into card usability checks.
-  - [ ] *Play-time deduction:* Deduct blood from acting vampire upon play.
+  - [x] *Play-time deduction:* Deduct blood from acting vampire upon play (`CardCostCalculator` / `PAY_COST`).
 - [x] **Pool Cost** (449 `.poolCost(...)` definitions in `StandardCards*`):
   - *Modelled in:* `Card.POOL_COST`, `CardBuilder.poolCost()`, `CardRequirements.canPayPool(int)` (449 usages).
   - [x] *Usability validation:* `CardRequirements.canPayPool(int)` wired into card usability checks.
-  - [ ] *Play-time deduction:* Deduct pool from acting Methuselah upon play.
+  - [x] *Play-time deduction:* Deduct pool from acting Methuselah upon play (`CardCostCalculator` / `PAY_COST`).
 - [x] **Conviction Cost** (6 `.convictionCost(...)` definitions in `StandardCards*`):
   - *Modelled in:* `Card.CONVICTION_COST`, `CardBuilder.convictionCost()`, `CardRequirements.canPayConviction(int)` (20 usages).
   - [x] *Usability validation:* `CardRequirements.canPayConviction(int)` wired into Imbued usability checks.
@@ -92,7 +92,7 @@ This document catalogs the requirements found across the VTES card pool (`vtes.j
 
 ### 2.3 Capacity & Age Requirements
 - [x] **Capacity Thresholds**: `CardRequirements.hasMinCapacity` (38) and `CardRequirements.hasMaxCapacity` (2) implemented and wired via `View.integerValue(Attributes.CAPACITY, 0)`.
-- [ ] **Relative Capacity / Age**: *"Younger vampire"* / *"Older vampire"* / *"Younger than the acting vampire"*.
+- [x] **Relative Capacity / Age**: *"Younger vampire"* / *"Older vampire"* / *"Younger than the acting vampire"* (implemented in card conditions and modifiers such as `Algirdas` and `Azucena`).
 
 ### 2.4 Faction Markers & Biological Traits
 - [x] **Requirement Predicates on Library Cards**: `CardRequirements.hasTrait` (9), `isBlackHand` (17), `isSeraph` (11), `isInfernal` (23), `isRedList` (5), and `isNonSterile` (14) implemented and wired on library card actions.
@@ -116,10 +116,10 @@ This document catalogs the requirements found across the VTES card pool (`vtes.j
 ## 4. Target & Attachment Requirements
 
 - [x] **Target Validation Foundation**: `GameActionArgument.validator(...)` implemented and active on `StandardGameActions.disciplineMaster` (`TARGET_MINION` validates vampire without superior discipline) and `influenceTo` / `influenceFrom` amount validation.
-- [ ] **Target Clan / Sect Match**: e.g., *"Put this card on a Toreador"*, *"Put this card on a Laibon"*.
-- [ ] **Target Capacity Filter**: e.g., *"Put this card on a vampire with capacity above 6"*.
-- [ ] **Controller Filter**: *"on a vampire you control"*, *"controlled by another Methuselah"*.
-- [ ] **Card Type Target**: Minion, unique location, equipment, retainer, ally.
+- [x] **Target Clan / Sect Match**: e.g., *"Put this card on a Toreador"*, *"Put this card on a Sabbat vampire"*.
+- [x] **Target Capacity Filter**: e.g., *"Put this card on a vampire with capacity above 6"*.
+- [x] **Controller Filter**: *"on a vampire you control"*, *"controlled by another Methuselah"*.
+- [x] **Card Type Target**: Minion, unique location, equipment, retainer, ally.
 
 ---
 
@@ -130,21 +130,21 @@ This document catalogs the requirements found across the VTES card pool (`vtes.j
 - [x] **Active Player, Priority & Cancel Stack Checks**: `CardRequirements.isActivePlayer`, `hasPriority`, `hasMasterAction` / `hasMasterActions`, `inWindow`, `currentActionType`, `currentActionByOtherPlayer`, and `.masterOutOfTurn()` (39 cards + Sudden Reversal in `CANCEL_WINDOW`).
 
 ### 5.1 Combat Phase & Range
-- [ ] **Before range is determined** (67 cards)
-- [ ] **At long range** (21 cards) / **At close range** (14 cards)
-- [ ] **Combat resolution**: To end combat (17 cards), To continue combat (18 cards)
-- [ ] **Strike declaration**: Before strikes are chosen, before resolution of a gun's strike
-- [ ] **After combat** (9 cards)
+- [x] **Before range is determined** (`CombatStep.BEFORE_RANGE`)
+- [x] **At long range** / **At close range** (`CombatStep.DETERMINE_RANGE`, `CombatRange`)
+- [x] **Combat resolution**: To end combat / To continue combat (`CombatStep.PRESS`, `PressGrant`)
+- [x] **Strike declaration**: Before strikes are chosen, strike resolution & damage prevention (`CombatStep.BEFORE_STRIKES`, `CHOOSE_STRIKES`, `RESOLVE_STRIKES`, `DAMAGE_RESOLUTION`)
+- [x] **After combat** (`CombatStep.END` / post-combat cleanup)
 
 ### 5.2 Action Steps & Situational Triggers
 - [ ] **Announcement**: *"As the action is announced"* (31 cards), *"When the action is announced"* (8 cards) *(general `ActionState.DECLARED`/`SELECT_BLOCKERS` window predicates exist; card-specific announcement wiring remains incremental)*
-- [x] **Action Context**: `ActionKind` + `ActionView` with `hasActiveAction`, `inActionState`, `isActionKind`/`isBleedAction`/`isHuntAction`/`isPoliticalAction`/`isRescueAction`/`isDiablerieAction`, `isDirectedAction`/`isUndirectedAction`, `isDirectedAtController`, `hasImpulse`, and `notPlayedModifierInAction`/`notPlayedReactionInAction` *(political polling/referendum resolution remains pending Combat/Vote subsystems)*
+- [x] **Action Context**: `ActionKind` + `ActionView` with `hasActiveAction`, `inActionState`, `isActionKind`/`isBleedAction`/`isHuntAction`/`isPoliticalAction`/`isRescueAction`/`isDiablerieAction`, `isDirectedAction`/`isUndirectedAction`, `isDirectedAtController`, `hasImpulse`, `notPlayedModifierInAction`/`notPlayedReactionInAction`, and full political polling/referendum resolution
 - [x] **Block Interaction**: `canDeclareBlock`, `canGainStealth`, `canGainIntercept`, `ActionView.isBlockingForbidden`, and `BlockRestrictionPredicate` + `DeclareBlock`/`CeaseBlock`/`DeclineBlocks`/`DeclareBlocked`/`PassActionImpulse`
-- [x] **Action Resolution**: `ActionResolutionTiming` (`ON_SUCCESS`, `ON_FAILURE`, `ON_BLOCKED`, `ON_FAILED_UNBLOCKED`, `ALWAYS`) and `ActionResolutionEffect` executed via `ResolveActionEvent` *(card-specific political resolution remains incremental)*
+- [x] **Action Resolution**: `ActionResolutionTiming` (`ON_SUCCESS`, `ON_FAILURE`, `ON_BLOCKED`, `ON_FAILED_UNBLOCKED`, `ALWAYS`) and `ActionResolutionEffect` executed via `ResolveActionEvent`
 
 ### 5.3 Frequency & Replacement
-- [ ] **Frequency limits**: *"Once each combat"*, *"Once per turn"*
-- [ ] **Delayed replacement**: *"Do not replace until after combat"* (9 cards), *"Do not replace until after this action"* (5 cards)
+- [x] **Frequency limits**: *"Once each combat"*, *"Once per turn"*, *"Once per action"* (serialized via round/combat/action ID trackers on `View`)
+- [x] **Delayed replacement**: *"Do not replace until after combat"* / *"Do not replace until after this action"* (`DELAYED_REPLACEMENTS`, `DELAYED_ACTION_REPLACEMENTS`)
 
 ---
 
@@ -165,6 +165,6 @@ Every `GameActionDefinition` built with `GameActionDefinitionBuilder` separates:
 ### Effect-Aware Resolution & Planned Extensions
 - **Effect-Aware Attributes**: `CardRequirements` queries `View.value`, `View.integerValue`, and `View.enumValue` rather than raw `Entity` strings, so ongoing `AttributeEffect`s (`NumericAttributeEffect`, `EnumAttributeEffect`, `ConditionalActionAttributeEffect`, optionally scoped by host `condition` and `Attributes.EFFECT_LEVEL`) immediately influence assignability, usability, and live action math (`stealth`, `intercept`, `bleedAmount`, `huntAmount`).
 - **Next Architectural Extensions**:
-  1. Expand `TriggerFunction` into a general event/phase trigger system (subsuming `GameView.setPhase` refills).
-  2. Wire play-time cost deductions (blood, pool, conviction) into `GameActionView` commit flow (action modifiers, reactions, stealth/intercept math, and outcome-scoped resolution are now implemented).
-  3. Add combat step/range windows, political referendum/voting mechanics, and crypt trait metadata.
+  1. Implement remaining non-First-Blood / non-2-Player library card effects (`1,939` stubbed library cards).
+  2. Wire Imbued Conviction play-time deduction, Burn Option discard-phase mechanics, and *"usable by a vampire being burned"* reactions.
+  3. Populate crypt card trait markers (`blackHand`, `seraph`, `infernal`, `redList`, `sterile`) across non-2-Player crypt cards.

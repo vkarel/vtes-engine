@@ -32,7 +32,7 @@ flowchart LR
 
 | Module | Status | Description & Key Components |
 | :--- | :--- | :--- |
-| `vtes-engine` | **Implemented** (active rules & card expansion) | Pure Java 24 VTES rules library: card repository ([KRCG JSON](https://static.krcg.org/data/vtes.json) compatible), deck validator, entity-attribute views, event queue, actions, blocking, political actions & referendums, combat (maneuvers, strikes, damage prevention, presses), triggers, client state serialization, and polymorphic Jackson `GameMessage` contracts. |
+| `vtes-engine` | **Implemented** (First Blood & 2-Player complete) | Pure Java 24 VTES rules library: card repository ([KRCG JSON](https://static.krcg.org/data/vtes.json) compatible), deck validator, entity-attribute views, event queue, actions, blocking, political actions & referendums, combat (maneuvers, strikes, damage prevention, presses), triggers, client state serialization, polymorphic Jackson `GameMessage` contracts, and 100% of **First Blood** (`109` cards) + **VEKN 2-Player Format** (`311` cards: `198` library + `113` crypt). |
 | `vtes-protocol` | **Implemented** | Shared Java 24 immutable record DTOs for service registration (`BackendInstanceRegistration`, `FrontendInstanceRegistration`), routing/fencing (`PlayerRegistrationRequest`, `PlayerRoute`, `ClaimGameRequest`, `GameRoute`, `LeaseRenewalRequest`), messaging (`InboundMessageEnvelope`, `OutboundMessageEnvelope`), lifecycle (`CreateGameRequest`/`Response`, `SubscribeGameRequest`, `ErrorResponse`), WebSocket frame constants (`WsFrameTypes`), and correlation/MDC constants (`TraceHeaders`). |
 | `vtes-registry` | **Implemented** | Quarkus `3.29.2` REST + Scheduler directory service (`/api/v1/registry/**`): `RegistryStore` / `InMemoryRegistryStore`, instance heartbeats, least-loaded backend game placement, monotonic epoch fencing (`connectionEpoch`, `leaseEpoch`), OpenTelemetry + Micrometer (`/q/metrics`) + `RegistryCorrelationFilter`, `ProtocolReflectionConfig`, and `Dockerfile.native`, `Dockerfile.native-micro`, and `Dockerfile.jvm`. |
 | `vtes-backend` | **Implemented** | Quarkus `3.29.2` stateful game host (`/api/v1/backend/**`): `GameStore` (`InMemoryGameStore` + file-locked `FileGameStore`), `GameStoreProducer`, `BackendClusterClient` / `HttpBackendClusterClient`, `GameManager` (per-game locks, lease-fenced snapshot saves, flush-after-save outbound dispatch, lazy reconstitution), `GameLobbyManager` + `VdbDeckResolver` (multi-player pre-game lobby + `vdb.im` deck import validated via `StandardDeckValidator`), OpenTelemetry + Micrometer (`/q/metrics`) + `BackendCorrelationFilter`, `BackendReflectionConfig`, and `Dockerfile.native`, `Dockerfile.native-micro`, and `Dockerfile.jvm`. |
@@ -75,7 +75,7 @@ All three microservices implement unified distributed tracing, correlation loggi
 # Compile all Java/Maven modules
 mvn clean compile
 
-# Run full Java/Quarkus test suite (508 tests across 5 modules)
+# Run full Java/Quarkus test suite (846 tests across 5 modules)
 mvn test
 
 # Package JAR artifacts across all Maven modules
@@ -173,16 +173,16 @@ while (game.handleEvent()) {
 
 ## Tests
 
-The repository includes **520 automated tests** (**511 Maven tests** across the five Java modules + **9 Vitest tests** in `vtes-web-client`):
+The repository includes **908 automated tests** (**846 Maven tests** across the five Java modules + **62 Vitest tests** in `vtes-web-client`):
 
 | Module | Test Count | Highlighted Coverage |
 | :--- | :--- | :--- |
-| `vtes-engine` | 493 | Rules engine, serialization/dirty tracking, views, actions, blocking, political referendums, combat loops, triggers, standard cards, polymorphic `InboundGameMessage` & `GameStateMessage` JSON codecs |
+| `vtes-engine` | 821 | Rules engine, serialization/dirty tracking, views, actions, blocking, political referendums, combat loops, triggers, standard cards (incl. 100% First Blood & 2-Player Format suites), polymorphic `InboundGameMessage` & `GameStateMessage` JSON codecs |
 | `vtes-protocol` | 6 | JSON round-trip serialization of registry/messaging/lobby DTOs, `PlayerSeat.deckUrl`, and `TraceHeaders` correlation normalization |
 | `vtes-registry` | 3 | `InMemoryRegistryStore` TTL/epoch fencing and `@QuarkusTest` `RegistryResource` HTTP, `X-Correlation-Id`, & `/q/metrics` |
-| `vtes-backend` | 6 | `InMemoryGameStore`, `FileGameStore`, `GameManager`, `VdbDeckResolver` + `GameLobbyManager`, `@QuarkusTest` `BackendResource`, OTel/MDC propagation, & `/q/metrics` |
-| `vtes-frontend` | 3 | `FrontendSessionManager` superseding/stale-route retry and `@QuarkusTest` live `/ws`, `/deliver`, `/lobbies/**` routing, OTel/MDC, & `/q/metrics` |
-| `vtes-web-client` | 9 | Redux `cardsSlice` KRCG JSON lookup, `gameSlice` `ALL`/`DIRTY` merges, `lobbySlice` VDB lobby thunks & WS URL resolution, and `tableLayout` PixiJS seating/zone geometry |
+| `vtes-backend` | 12 | `InMemoryGameStore`, `FileGameStore`, `GameManager`, `VdbDeckResolver` + `GameLobbyManager`, `@QuarkusTest` `BackendResource`, OTel/MDC propagation, & `/q/metrics` |
+| `vtes-frontend` | 4 | `FrontendSessionManager` superseding/stale-route retry and `@QuarkusTest` live `/ws`, `/deliver`, `/lobbies/**` routing, OTel/MDC, & `/q/metrics` |
+| `vtes-web-client` | 62 | Redux `cardsSlice` KRCG JSON lookup, `gameSlice` `ALL`/`DIRTY` merges, `lobbySlice` VDB lobby thunks & WS URL resolution, i18n, combat/referendum/stats UI utilities, and `tableLayout` PixiJS seating/zone geometry |
 
 ---
 
@@ -209,6 +209,8 @@ The repository includes **520 automated tests** (**511 Maven tests** across the 
 │   ├── possible-actions-and-mandatory-rules-design.md
 │   ├── triggers-design.md                      # Reactive trigger framework
 │   ├── cleanup-and-refactoring-plan.md         # Engineering notes & refactoring status
+│   ├── card-game-actions-summary.md            # Per-card implementation audit & First Blood / 2-Player roadmap
+│   ├── tasks.md                                # Completed task checklist
 │   └── requirements_roadmap.md                 # Card requirements & rules roadmap
 ├── vtes-engine/                                # Pure Java 24 rules engine module
 │   ├── pom.xml
