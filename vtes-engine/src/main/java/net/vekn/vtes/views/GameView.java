@@ -101,6 +101,24 @@ public class GameView extends View {
     }
 
     /**
+     * Returns the optional UUID of the winning Methuselah once the game has resolved.
+     *
+     * @return optional winner player UUID
+     */
+    public Optional<UUID> winnerId() {
+        return optionalId(Attributes.WINNER);
+    }
+
+    /**
+     * Returns {@code true} if the game has resolved into {@link GameWindow#GAME_OVER}.
+     *
+     * @return {@code true} when the game is over
+     */
+    public boolean isGameOver() {
+        return currentWindow() == GameWindow.GAME_OVER;
+    }
+
+    /**
      * Resolves the Methuselah UUID currently holding impulse or priority across the active
      * engine context in canonical precedence order:
      * <ol>
@@ -1379,8 +1397,16 @@ public class GameView extends View {
             victoryPoints += 1;
         }
 
-        // award victory points to predator
+        // Award victory points and +6 pool to predator
+        predator.set(Attributes.POOL, predator.pool() + 6);
         predator.set(Attributes.VICTORY_POINTS, predator.victoryPoints() + victoryPoints);
+
+        // If only one non-ousted player remains, resolve the game
+        if (predatorId.equals(preyId)) {
+            set(Attributes.WINNER, predator.id());
+            setWindow(GameWindow.GAME_OVER);
+            set(Attributes.PRIORITY_PLAYER, (UUID) null);
+        }
         context.leave();
     }
 }

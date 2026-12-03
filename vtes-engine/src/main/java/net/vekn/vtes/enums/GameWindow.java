@@ -119,7 +119,12 @@ public enum GameWindow {
     /**
      * Window immediately after a successful action resolves for post-action modifiers (e.g. Shadow Cast).
      */
-    POST_ACTION;
+    POST_ACTION,
+
+    /**
+     * Terminal window reached once only one Methuselah remains and the game has resolved.
+     */
+    GAME_OVER;
 
     /**
      * Returns {@code true} if this window belongs to an active combat sequence.

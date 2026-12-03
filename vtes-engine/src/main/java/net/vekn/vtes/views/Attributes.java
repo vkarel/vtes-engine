@@ -279,6 +279,10 @@ public interface Attributes {
     String BLOOD_TO_BURN = "bloodToBurn";
     /** Argument attribute key for the chosen equipment card UUID (e.g. Contraband). */
     String EQUIPMENT_CARD = "equipmentCard";
+    /** Attribute key for the winning Methuselah player UUID once the game resolves. */
+    String WINNER = "winner";
+    /** Argument attribute key for the Path of Enlightenment chosen during Sabbat influence. */
+    String CHOSEN_PATH = "chosenPath";
     /** Attribute key for the monotonic damage packet sequence counter within a combat. */
     String DAMAGE_SEQUENCE = "damageSequence";
     /** Attribute key indicating whether the acting minion's resolving strike is a dodge. */

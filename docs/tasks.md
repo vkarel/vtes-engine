@@ -1,13 +1,13 @@
 # Tasks 
 
 ## Game Engine
-- [ ] add a influence game action for sabbat vampires to burn blood and choose path
-- [ ] add trigger? to remove title that belongs to sect the vampire do not belongs to
-- [ ] add correct trigger for player being ousted
-  - [ ] recognize that player lost all pool and handle posting the oust event
-  - [ ] award ousted player predator with VP
-  - [ ] recognize that there is only one player left and award him VP, then resolve the game
-  - [ ] ousted player is removed from the game, all cards that are controlled by him are removed from the game (except those that are controlled by other players)
+- [x] add a influence game action for sabbat vampires to burn blood and choose path
+- [x] add trigger? to remove title that belongs to sect the vampire do not belongs to
+- [x] add correct trigger for player being ousted
+  - [x] recognize that player lost all pool and handle posting the oust event
+  - [x] award ousted player predator with VP
+  - [x] recognize that there is only one player left and award him VP, then resolve the game
+  - [x] ousted player is removed from the game, all cards that are controlled by him are removed from the game (except those that are controlled by other players)
 
 ## i18n
 [ ] update the list of message keys

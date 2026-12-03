@@ -161,6 +161,12 @@ public final class StandardGameActions {
     public static final String INFLUENCE_DRAW_CRYPT = "standard_influence_draw_crypt";
 
     /**
+     * Standard game action identifier for a ready Sabbat vampire burning 1 blood
+     * during the influence phase to choose a Path of Enlightenment.
+     */
+    public static final String INFLUENCE_CHOOSE_PATH = "standard_influence_choose_path";
+
+    /**
      * Standard game action identifier for bleeding a Methuselah with a ready crypt
      * minion.
      */
@@ -1181,6 +1187,48 @@ public final class StandardGameActions {
                     payPool(game, player, 1);
                     player.drawCryptCard();
                 })
+                .build();
+    }
+
+    /**
+     * Creates the definition for the Sabbat influence-phase action allowing a
+     * ready Sabbat vampire without a Path of Enlightenment to burn 1 blood and
+     * choose one of the four Sabbat Paths.
+     *
+     * @return the {@link GameActionDefinition} for choosing a Sabbat path
+     */
+    public static GameActionDefinition influenceChoosePath() {
+        return GameActionDefinitionBuilder.create(INFLUENCE_CHOOSE_PATH)
+                .name("Choose Path")
+                .use()
+                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
+                .usable(allOf(
+                        inPhase(Phase.INFLUENCE),
+                        inWindow(GameWindow.INFLUENCE_PHASE),
+                        isActivePlayer(),
+                        isReady(),
+                        canPayBlood(1),
+                        (game, subject) -> {
+                            if (subject == null) {
+                                return false;
+                            }
+                            String path = subject.value(Card.PATH).value();
+                            return path == null || path.isBlank();
+                        }))
+                .argument(OptionChoiceArgument.builder(
+                                Attributes.CHOSEN_PATH, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .options(actionView -> List.of(
+                                new ArgumentPromptSpec.OptionItem("Caine", "Path of Caine"),
+                                new ArgumentPromptSpec.OptionItem("Cathari", "Path of Cathari"),
+                                new ArgumentPromptSpec.OptionItem("Death and the Soul", "Path of Death and the Soul"),
+                                new ArgumentPromptSpec.OptionItem(
+                                        "Power and the Inner Voice", "Path of Power and the Inner Voice")))
+                        .build())
+                .evaluate((game, actionView) -> actionView.subject().ifPresent(subject -> {
+                    String chosenPath = actionView.mandatoryString(Attributes.CHOSEN_PATH);
+                    payBlood(subject, 1);
+                    subject.set(Card.PATH, chosenPath);
+                }))
                 .build();
     }
 
@@ -5235,6 +5283,7 @@ public final class StandardGameActions {
                 influenceFrom(),
                 influenceOut(),
                 influenceDrawCrypt(),
+                influenceChoosePath(),
                 bleed(),
                 hunt(),
                 rescue(),

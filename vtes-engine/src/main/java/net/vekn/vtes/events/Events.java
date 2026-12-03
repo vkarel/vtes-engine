@@ -30,6 +30,16 @@ public class Events {
     }
 
     /**
+     * Creates a new event ousting {@code playerId} from the game.
+     *
+     * @param playerId UUID of the Methuselah being ousted, must not be null
+     * @return a new {@link PlayerOustedEvent}
+     */
+    public static PlayerOustedEvent playerOusted(UUID playerId) {
+        return new PlayerOustedEvent(playerId);
+    }
+
+    /**
      * Creates a new event requesting a player to draw cards up to their hand size.
      *
      * @param playerId the UUID of the player

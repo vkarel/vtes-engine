@@ -162,9 +162,10 @@ public class GameEventHandler {
                             .filter(id -> !id.equals(player.id()))
                             .isPresent();
             if (!player.isOusted() && hasZeroOrNegativePool && hasDistinctCircleLinks) {
-                game.view().oustPlayer(player);
+                handlePlayerOusted(game, Events.playerOusted(player.id()));
             }
         }
+        enforceSectTitleConsistency(game);
         game.view().currentAction().ifPresent(ActionView::validateActiveParticipants);
         List<View> zeroCounterCards = game.views()
                 .filter(v -> v.type() == EntityType.CARD)
@@ -176,6 +177,52 @@ public class GameEventHandler {
         }
         StandardGameActions.checkAuguryOfDoom(game);
         context.leave();
+    }
+
+    /**
+     * Handles a {@link PlayerOustedEvent}: ousts the target Methuselah (removing controlled cards,
+     * awarding predator +6 pool and +1 VP, and resolving the game if only one player remains) and
+     * emits {@link TriggerType#PLAYER_OUSTED}.
+     *
+     * @param game  the game instance, must not be null
+     * @param event the player ousted event, must not be null
+     */
+    public void handlePlayerOusted(Game game, PlayerOustedEvent event) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(event, "Event is null");
+        TraceContext context = TraceContext.of(game, "handlePlayerOusted")
+                .argument("event", event)
+                .enter();
+        PlayerView player = game.view().player(event.playerId());
+        if (!player.isOusted()) {
+            game.view().oustPlayer(player);
+            game.queue().push(new TriggerEvent(TriggerContext.of(TriggerType.PLAYER_OUSTED, player.id())));
+        }
+        context.leave();
+    }
+
+    private static void enforceSectTitleConsistency(Game game) {
+        for (View view : game.views().toList()) {
+            if (view.type() != EntityType.MINION) {
+                continue;
+            }
+            Region region = view.optionalEnum(Attributes.REGION, Region.class, null);
+            if (region != Region.READY && region != Region.TORPOR) {
+                continue;
+            }
+            if (!net.vekn.vtes.cards.CardRequirements.isVampire().test(game, view)) {
+                continue;
+            }
+            net.vekn.vtes.enums.Title title = view.optionalEnum(Attributes.TITLE, net.vekn.vtes.enums.Title.class, null);
+            if (title == null || title.getSect() == net.vekn.vtes.enums.Sect.INDEPENDENT) {
+                continue;
+            }
+            net.vekn.vtes.enums.Sect sect = view.enumValue(Attributes.SECT, net.vekn.vtes.enums.Sect.class).value();
+            if (sect != null && title.getSect() != sect) {
+                view.set(Attributes.TITLE, (String) null);
+                view.set(Attributes.CITY, (String) null);
+            }
+        }
     }
 
     /**

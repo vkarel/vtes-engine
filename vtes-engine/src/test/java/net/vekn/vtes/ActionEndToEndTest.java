@@ -637,7 +637,7 @@ class ActionEndToEndTest {
                                 f.charlesExtId());
 
                 assertThat(rCharles.isOusted()).isTrue();
-                assertThat(rBob.pool()).isEqualTo(10);
+                assertThat(rBob.pool()).isEqualTo(16); // 10 + 6 pool gained from ousting prey
                 assertThat(rBob.victoryPoints()).isEqualTo(1);
                 assertThat(reloaded.view().currentAction()).isEmpty();
                 assertThat(reloaded.view().currentWindow()).isEqualTo(GameWindow.MINION_PHASE_ACTION);
