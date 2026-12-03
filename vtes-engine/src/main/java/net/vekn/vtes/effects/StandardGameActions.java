@@ -720,6 +720,26 @@ public final class StandardGameActions {
      * bleed to fail a block attempt).
      */
     public static final String FEVER_PITCH_FAIL_BLOCK = "102321:fail_block";
+    /**
+     * Provided modifier ID on attached {@code Melange [AUS]} (burn during bleed for
+     * +1 bleed).
+     */
+    public static final String MELANGE_BLEED = "101195:bleed";
+    /**
+     * Assigned reaction ID for {@code Eyes of the Wild} (burn 1 blood for +1
+     * intercept during this action).
+     */
+    public static final String EYES_OF_THE_WILD_INTERCEPT = "102222:intercept";
+    /**
+     * Assigned post-block reaction ID for {@code Truth in Darkness [OBL]} (burn 1
+     * blood to unlock).
+     */
+    public static final String TRUTH_IN_DARKNESS_UNLOCK = "102284:unlock";
+    /**
+     * Provided reaction ID on attached {@code Dogged Pursuit [ANI]} (burn for +1
+     * intercept).
+     */
+    public static final String DOGGED_PURSUIT_INTERCEPT = "102353:intercept";
     /** Card ID for {@code Anarch Salon}. */
     public static final String CARD_ANARCH_SALON = "100056";
     /** Card ID for {@code Cardinal Benediction}. */
@@ -2080,7 +2100,8 @@ public final class StandardGameActions {
                 .name("Hunt")
                 .action(huntActionDefinition())
                 .assignable(isVampire())
-                .usable(READY_MINION_ACTION)
+                .usable(READY_MINION_ACTION.and((game, subject) -> subject != null
+                        && !"true".equalsIgnoreCase(subject.value(Attributes.CANNOT_HUNT).value())))
                 .mandatory((game, subject) -> subject != null && subject.optionalInteger(Attributes.BLOOD, 0) <= 0)
                 .build();
     }
@@ -5248,7 +5269,9 @@ public final class StandardGameActions {
                 blockCostDecision(),
                 dawnOperationDecision(),
                 trueLovesFaceCancel(),
-                feverPitchAttachDecision()));
+                feverPitchAttachDecision(),
+                eyesOfTheWildIntercept(),
+                truthInDarknessUnlock()));
         definitions.addAll(cards.gameActionDefinitions());
         return new GameActionDefinitionsRepository(definitions);
     }
@@ -6348,7 +6371,10 @@ public final class StandardGameActions {
      */
     public static ActionEffectDefinitions actionEffectDefinitions(Cards cards) {
         Objects.requireNonNull(cards, "Cards is null");
-        return new ActionEffectDefinitionsRepository(cards.actionEffectDefinitions());
+        List<ActionEffectDefinition> defs = new ArrayList<>(cards.actionEffectDefinitions());
+        defs.add(eyesOfTheWildInterceptEffect());
+        defs.add(truthInDarknessUnlockEffect());
+        return new ActionEffectDefinitionsRepository(defs);
     }
 
     /**
@@ -10750,6 +10776,31 @@ public final class StandardGameActions {
                 return true;
             }
             UUID controllerId = actionView.controllerId();
+            return actionView.game().views()
+                    .filter(v -> targetId.equals(v.id()))
+                    .anyMatch(v -> v.region() == Region.READY
+                            && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && isAlly().test(actionView.game(), v)
+                            && v.optionalCard()
+                                    .map(c -> "Zombie".equalsIgnoreCase(c.get(Card.SUBTYPE)))
+                                    .orElse(false));
+        };
+    }
+
+    /**
+     * Resolves {@code Putrescent Sustenance}: removes the targeted ash-heap ally
+     * from the game
+     * and gives {@code amount} blood (or life, if a Zombie ally) to the
+     * beneficiary.
+     *
+     * @param game   the current game instance
+     * @param action the resolving action view
+     * @param amount blood or life to grant
+     */
+    public static void resolvePutrescentSustenanceAction(Game game, ActionView action, int amount) {
+        if (game == null || action == null || amount <= 0) {
+            return;
+        }
         Optional<View> ashAllyOpt = action.optionalId(Attributes.TARGET_CARD)
                 .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst());
         Optional<View> beneficiaryOpt = action.optionalId(Attributes.TARGET_MINION)
@@ -11956,5 +12007,239 @@ public final class StandardGameActions {
                 ctrl.reconcile();
             }
         }
+    }
+
+    /**
+     * Locks the reacting vampire and records a dynamic bleed reduction equal to the
+     * action's
+     * current {@link ActionView#bleedAmount()} so the bleed becomes {@code 0} while
+     * still allowing
+     * subsequent bleed increases (e.g. {@code Visions of Zapathasura [OBF][PRE]}).
+     *
+     * @param game   the current game instance
+     * @param action the ongoing bleed action
+     * @param effect the attached reaction effect view
+     */
+    public static void reduceBleedToZeroOnAttach(Game game, ActionView action, ActionEffectView effect) {
+        if (action == null || effect == null) {
+            return;
+        }
+        effect.subject().ifPresent(s -> s.set(Attributes.LOCKED, true));
+        int current = Math.max(0, action.bleedAmount());
+        if (current > 0) {
+            effect.set(Attributes.BLEED_AMOUNT, -current);
+        }
+    }
+
+    private static ActionEffectDefinition eyesOfTheWildInterceptEffect() {
+        return ActionEffectDefinition.reaction()
+                .id(EYES_OF_THE_WILD_INTERCEPT)
+                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Eyes of the Wild")
+                .build();
+    }
+
+    private static GameActionDefinition eyesOfTheWildIntercept() {
+        return GameActionDefinitionBuilder.create(EYES_OF_THE_WILD_INTERCEPT)
+                .name("Eyes of the Wild: +1 Intercept")
+                .reaction(eyesOfTheWildInterceptEffect())
+                .assignable(isVampire())
+                .usable(allOf(
+                        CardRequirements.isReadyToReact(),
+                        canPayBlood(1),
+                        canGainIntercept(),
+                        (game, subject) -> game != null && subject != null && game.view().currentAction()
+                                .map(a -> a.attachedEffects().stream()
+                                        .anyMatch(e -> "102222".equals(e.optionalCardId().orElse(null))
+                                                && Optional.of(subject.id()).equals(e.subjectId())))
+                                .orElse(false)))
+                .variableBloodCost((game, av) -> 1)
+                .build();
+    }
+
+    private static ActionEffectDefinition truthInDarknessUnlockEffect() {
+        return ActionEffectDefinition.reaction()
+                .id(TRUTH_IN_DARKNESS_UNLOCK)
+                .usableAfterBlocking()
+                .onAttach((game, action, effect) -> effect.subject()
+                        .ifPresent(s -> s.set(Attributes.LOCKED, false)))
+                .build();
+    }
+
+    private static GameActionDefinition truthInDarknessUnlock() {
+        return GameActionDefinitionBuilder.create(TRUTH_IN_DARKNESS_UNLOCK)
+                .name("Truth in Darkness: Unlock")
+                .reaction(truthInDarknessUnlockEffect())
+                .assignable(isVampire())
+                .usable(allOf(
+                        isReady(),
+                        CardRequirements.isLocked(),
+                        canPayBlood(1),
+                        (game, subject) -> game != null && subject != null && game.view().currentAction()
+                                .map(a -> a.attachedEffects().stream()
+                                        .anyMatch(e -> "102284".equals(e.optionalCardId().orElse(null))
+                                                && Optional.of(subject.id()).equals(e.subjectId())
+                                                && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                                                        e.optionalString(Attributes.EFFECT_LEVEL).orElse(null))))
+                                .orElse(false)))
+                .variableBloodCost((game, av) -> 1)
+                .build();
+    }
+
+    /**
+     * Attaches {@code Melange [AUS]} to the acting minion when the reacting vampire
+     * blocks,
+     * preserving the reacting player as controller and recording the reacting
+     * vampire in
+     * {@link Attributes#SUBJECT}.
+     *
+     * @param game   the current game instance
+     * @param action the blocked action view
+     * @param effect the attached {@code Melange} effect view
+     */
+    public static void attachMelangeOnBlock(Game game, ActionView action, ActionEffectView effect) {
+        if (game == null || action == null || effect == null) {
+            return;
+        }
+        UUID subjectId = effect.subjectId().orElse(null);
+        if (subjectId == null || !Optional.of(subjectId).equals(action.blockingMinionId())) {
+            return;
+        }
+        View actingMinion = action.actingMinion().orElse(null);
+        UUID sourceId = effect.optionalId(Attributes.SOURCE_CARD).orElse(null);
+        if (actingMinion == null || sourceId == null) {
+            return;
+        }
+        View card = game.views().filter(v -> sourceId.equals(v.id())).findFirst().orElse(null);
+        if (card == null) {
+            return;
+        }
+        card.moveTo(Region.IN_PLAY);
+        effect.effectPlayerId().ifPresent(pid -> card.set(Attributes.CONTROLLER, pid));
+        card.set(Attributes.SUBJECT, subjectId);
+        actingMinion.attachView(card);
+        actingMinion.reconcile();
+        effect.effectPlayerId().ifPresent(pid -> game.view().player(pid).reconcile());
+    }
+
+    /**
+     * Resolves {@code Dogged Pursuit}: locks the reacting vampire if it did not
+     * block this action,
+     * and at superior {@code [ANI]} attaches the card to the vampire when not
+     * blocked (max 1).
+     *
+     * @param game     the current game instance
+     * @param action   the resolving action view
+     * @param effect   the attached {@code Dogged Pursuit} effect view
+     * @param superior {@code true} for superior {@code [ANI]}
+     */
+    public static void applyDoggedPursuitResolution(
+            Game game, ActionView action, ActionEffectView effect, boolean superior) {
+        if (game == null || action == null || effect == null) {
+            return;
+        }
+        View subject = effect.subject().orElse(null);
+        if (subject == null) {
+            return;
+        }
+        boolean thisMinionBlocked = action.outcome().orElse(ActionOutcome.FAILED) == ActionOutcome.BLOCKED
+                && Optional.of(subject.id()).equals(action.blockingMinionId());
+        if (thisMinionBlocked) {
+            return;
+        }
+        subject.set(Attributes.LOCKED, true);
+        if (!superior) {
+            return;
+        }
+        boolean alreadyAttached = subject.attachedViews().stream()
+                .anyMatch(v -> v.isInPlay()
+                        && "102353".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (alreadyAttached) {
+            return;
+        }
+        UUID sourceId = effect.optionalId(Attributes.SOURCE_CARD).orElse(null);
+        if (sourceId == null) {
+            return;
+        }
+        View card = game.views().filter(v -> sourceId.equals(v.id())).findFirst().orElse(null);
+        if (card == null) {
+            return;
+        }
+        card.moveTo(Region.IN_PLAY);
+        subject.attachView(card);
+        subject.reconcile();
+        effect.effectPlayerId().ifPresent(pid -> game.view().player(pid).reconcile());
+    }
+
+    /**
+     * Clears {@link Attributes#SHADOW_SENTINEL_PLAYED} on all minions controlled by
+     * {@code playerId}
+     * at the start of their unlock phase.
+     *
+     * @param game     the current game instance
+     * @param playerId controller player UUID
+     */
+    public static void clearShadowSentinelForPlayer(Game game, UUID playerId) {
+        if (game == null || playerId == null) {
+            return;
+        }
+        game.views()
+                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> v.optionalBoolean(Attributes.SHADOW_SENTINEL_PLAYED, false))
+                .forEach(v -> v.set(Attributes.SHADOW_SENTINEL_PLAYED, (String) null));
+    }
+
+    /**
+     * Returns {@code true} if {@code view} is a ready, locked, uncontested Wraith
+     * or Zombie ally
+     * controlled by {@code controllerId} that is not already awake for the current
+     * action.
+     *
+     * @param game         the current game instance
+     * @param view         the candidate ally view
+     * @param controllerId controller player UUID
+     * @return {@code true} if eligible to wake via {@code Shadow Sentinel [OBL]}
+     */
+    public static boolean isEligibleShadowSentinelAlly(Game game, View view, UUID controllerId) {
+        if (game == null || view == null || controllerId == null) {
+            return false;
+        }
+        if (view.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || view.isContested()
+                || !view.optionalBoolean(Attributes.LOCKED, false)
+                || !controllerId.equals(view.optionalId(Attributes.CONTROLLER).orElse(null))
+                || !isAlly().test(game, view)) {
+            return false;
+        }
+        boolean isWraithOrZombie = view.optionalCard()
+                .map(c -> {
+                    String sub = c.get(Card.SUBTYPE);
+                    return "Wraith".equalsIgnoreCase(sub) || "Zombie".equalsIgnoreCase(sub);
+                })
+                .orElse(false);
+        if (!isWraithOrZombie) {
+            return false;
+        }
+        return game.view().currentAction()
+                .map(a -> !a.isAwakeForAction(view.id()))
+                .orElse(false);
+    }
+
+    /**
+     * Creates a {@link GameActionArgument} selecting a locked ready Wraith or
+     * Zombie ally
+     * controlled by the reacting player (used by {@code Shadow Sentinel [OBL]}).
+     *
+     * @param argumentName target argument name, must not be null
+     * @return configured {@link EntityChoiceArgument}
+     */
+    public static GameActionArgument lockedReadyWraithOrZombieAllyTargetArgument(String argumentName) {
+        return EntityChoiceArgument.builder(argumentName)
+                .entityTypes(EntityType.CARD)
+                .candidates(actionView -> actionView.game().views()
+                        .filter(v -> isEligibleShadowSentinelAlly(
+                                actionView.game(), v, actionView.controllerId()))
+                        .map(View::id)
+                        .toList())
+                .build();
     }
 }

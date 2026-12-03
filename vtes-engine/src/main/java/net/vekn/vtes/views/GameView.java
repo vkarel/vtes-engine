@@ -230,6 +230,7 @@ public class GameView extends View {
             PlayerView active = player(activeId.get());
             if (phase == Phase.UNLOCK) {
                 net.vekn.vtes.effects.StandardGameActions.burnShadowCloaksForPlayer(game(), active.id());
+                net.vekn.vtes.effects.StandardGameActions.clearShadowSentinelForPlayer(game(), active.id());
             }
             if (!active.isOusted() && active.releaseDelayedReplacements(phase) > 0
                     && active.hand().size() < active.effectiveHandSize()) {
@@ -344,6 +345,7 @@ public class GameView extends View {
         fireTriggers(TriggerContext.phaseBegin(Phase.UNLOCK, incomingId));
         PlayerView incoming = player(incomingId);
         net.vekn.vtes.effects.StandardGameActions.burnShadowCloaksForPlayer(game(), incomingId);
+        net.vekn.vtes.effects.StandardGameActions.clearShadowSentinelForPlayer(game(), incomingId);
         if (!incoming.isOusted() && incoming.releaseDelayedReplacements(Phase.UNLOCK) > 0
                 && incoming.hand().size() < incoming.effectiveHandSize()) {
             game().queue().push(Events.drawToHandsize(incoming.id()));

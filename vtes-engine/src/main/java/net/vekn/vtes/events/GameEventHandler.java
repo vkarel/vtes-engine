@@ -1107,6 +1107,7 @@ public class GameEventHandler {
             gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
         }
         StandardGameActions.launchQueuedCombatIfPresent(game);
+        releaseDelayedActionReplacements(game);
         enqueueCheckGameState(game);
         context.leave();
     }
@@ -1183,6 +1184,14 @@ public class GameEventHandler {
         for (ActionEffectView effectView : effects) {
             for (ReferendumEffectConsumer consumer : effectView.definition().referendumResolvedEffects()) {
                 consumer.accept(game, referendum, effectView);
+            }
+            if (outcome == ReferendumOutcome.PASSED
+                    && "101156".equals(effectView.optionalCardId().orElse(null))) {
+                effectView.effectPlayerId().ifPresent(pid -> {
+                    PlayerView p = game.view().player(pid);
+                    p.set(Attributes.AUTO_PASS_NEXT_REFERENDUM,
+                            p.optionalInteger(Attributes.AUTO_PASS_NEXT_REFERENDUM, 0) + 1);
+                });
             }
         }
         StandardGameActions.applyReferendumArchetypes(game, referendum, outcome);
@@ -1529,8 +1538,22 @@ public class GameEventHandler {
             gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
         }
         StandardGameActions.launchQueuedCombatIfPresent(game);
+        releaseDelayedActionReplacements(game);
         enqueueCheckGameState(game);
         context.leave();
+    }
+
+    private static void releaseDelayedActionReplacements(Game game) {
+        if (game == null || game.view() == null || game.view().players() == null) {
+            return;
+        }
+        for (PlayerView player : game.view().players()) {
+            if (!player.isOusted()
+                    && player.releaseDelayedActionReplacements() > 0
+                    && player.hand().size() < player.effectiveHandSize()) {
+                game.queue().push(Events.drawToHandsize(player.id()));
+            }
+        }
     }
 
     private static ActionView requireActiveAction(Game game, String operation) {
@@ -1587,7 +1610,16 @@ public class GameEventHandler {
                                 .orElse(false))
                         .filter(def -> def.isAssignable(game, blocker) && def.isUsable(game, blocker)))
                 .findFirst()
-                .isPresent();
+                .isPresent()
+                || blocker.gameActions().stream()
+                        .filter(def -> def.type() == GameActionType.REACTION)
+                        .filter(def -> game.actionEffectDefinitions().findById(def.id())
+                                .map(ActionEffectDefinition::isUsableAfterBlocking)
+                                .orElse(false))
+                        .anyMatch(def -> def.isAssignable(game, blocker) && def.isUsable(game, blocker))
+                || game.gameActionDefinitions().findById(StandardGameActions.TRUTH_IN_DARKNESS_UNLOCK)
+                        .filter(def -> def.isAssignable(game, blocker) && def.isUsable(game, blocker))
+                        .isPresent();
 
         if (hasPlayablePostBlock) {
             return true;

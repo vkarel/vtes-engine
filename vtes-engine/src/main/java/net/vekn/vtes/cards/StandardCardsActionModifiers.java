@@ -10,13 +10,16 @@ import net.vekn.vtes.effects.DamagePreventionSpec;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.NumberRangeArgument;
+import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
+import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.Phase;
@@ -1458,12 +1461,26 @@ final class StandardCardsActionModifiers {
                 .name("Form of the Bat")
                 .type("Action Modifier / Reaction")
                 .disciplines("pro")
+                .combatEffect(CombatEffectDefinition.builder("102223:combat")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build())
+                        .equipmentForbidden(true))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .conditionalDelta(Attributes.INTERCEPT, -1, "-1 intercept from Form of the Bat",
+                                        StandardGameActions.currentBlockAttemptActive())
+                                .combatCarryover(CombatCarryoverSpec.onBlocked(
+                                        CombatCarryoverSpec.Target.ACTING_MINION, "102223:combat")))
                         .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(isReady()))
+                        .usable(allOf(isReady(), inActionState(ActionState.BLOCK_ATTEMPT))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Form of the Bat")
+                                .combatCarryover(CombatCarryoverSpec.onBlocked(
+                                        CombatCarryoverSpec.Target.DEFENDING_MINION, "102223:combat")))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
                         .usable(isReadyToReact())));
 
@@ -1472,13 +1489,37 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier / Combat")
                 .disciplines("pro")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102224:strike")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES)
+                                .strikeDefinition(StrikeDefinition.builder("102224:strike", StrikeKind.SPECIAL)
+                                        .allowedRanges(CombatRange.CLOSE)
+                                        .resolver((game, combat, striker, source, declared, opposing) -> {
+                                            if (opposing.kind() == StrikeKind.DODGE) {
+                                                return;
+                                            }
+                                            var opponent = game.getView(combat.opposingMinionId(striker.id()));
+                                            int available = isAlly().test(game, opponent)
+                                                    ? opponent.optionalInteger(Attributes.LIFE, 0)
+                                                    : opponent.optionalInteger(Attributes.BLOOD, 0);
+                                            int stolen = Math.min(1, available);
+                                            if (stolen > 0) {
+                                                if (isAlly().test(game, opponent)) {
+                                                    opponent.set(Attributes.LIFE, available - stolen);
+                                                } else {
+                                                    StandardGameActions.payBlood(opponent, stolen);
+                                                }
+                                                StandardGameActions.gainBloodCapped(striker, stolen);
+                                            }
+                                        })
+                                        .build()))
                         .assignable(allOf(isVampire(), hasDiscipline("pro")))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Form of the Cobra"))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(isReady())));
+                        .usable(allOf(isReady(), inActionState(ActionState.AS_THE_ACTION_IS_ANNOUNCED)))));
 
         add(cards, CardBuilder.create("100773")
                 .name("Form of the Serpent")
@@ -2471,13 +2512,34 @@ final class StandardCardsActionModifiers {
                 .disciplines("dom pro")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Obedient Flesh")
+                                .conditionalDelta(Attributes.INTERCEPT, -1, "Allies get -1 intercept from Obedient Flesh",
+                                        (game, action, eff) -> action.blockingMinion()
+                                                .map(b -> isAlly().test(game, b))
+                                                .orElse(false)))
                         .assignable(allOf(isVampire(), hasAllDisciplines("dom", "pro")))
                         .usable(allOf(isReady(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102255:combat")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.BEFORE_RANGE)
+                                .delta(Attributes.STRENGTH, 1, "+1 strength from Obedient Flesh")
+                                .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                        .direction(CombatRangeDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build())
+                                .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                        .amount(1)
+                                        .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                        .allowedSources(
+                                                DamageSourceKind.MINION,
+                                                DamageSourceKind.RETAINER,
+                                                DamageSourceKind.CARD)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build()))
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("dom", "pro")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(allOf(isReady(), canPayBlood(1), notPlayedCombatCardInCombat("102255")))));
 
         add(cards, CardBuilder.create("101313")
                 .name("Occlusion")
@@ -3673,11 +3735,23 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier / Combat")
                 .disciplines("obf")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Swallowed by the Night"))
                         .assignable(allOf(isVampire(), hasDiscipline("obf")))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101913:maneuver")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(
+                                        CombatStep.BEFORE_RANGE,
+                                        CombatStep.DETERMINE_RANGE,
+                                        CombatStep.BEFORE_STRIKES,
+                                        CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                        .direction(CombatRangeDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build()))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
                         .usable(isReady())));
 
@@ -3686,28 +3760,21 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier / Combat")
                 .disciplines("cel obf")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .combat(CombatEffectDefinition.builder("102342:dodge")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.builder("102342:dodge", StrikeKind.DODGE)
+                                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                                        .build()))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyDiscipline("cel", "obf"),
                                 hasPath("Cathari")))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnyDiscipline("cel", "obf"),
-                                hasPath("Cathari")))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnySuperiorDiscipline("cel", "obf"),
-                                hasPath("Cathari")))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Swift Cover"))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySuperiorDiscipline("cel", "obf"),

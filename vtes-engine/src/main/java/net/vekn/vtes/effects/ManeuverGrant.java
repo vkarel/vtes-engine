@@ -18,13 +18,27 @@ import net.vekn.vtes.views.View;
  * @param direction  target range direction ({@code CLOSE}, {@code LONG}, or {@code EITHER}), must not be null
  * @param usage      usage budget governing reuse across rounds/combats, must not be null
  * @param usableWhen contextual predicate evaluated dynamically against combat/minion/source
+ * @param bloodCost  non-negative blood cost paid by the maneuvering vampire when used
  */
 public record ManeuverGrant(
         String grantId,
         CombatGrantObligation obligation,
         CombatRangeDirection direction,
         CombatGrantUsage usage,
-        CombatCondition usableWhen) {
+        CombatCondition usableWhen,
+        int bloodCost) {
+
+    /**
+     * Backward-compatible 5-argument constructor defaulting {@code bloodCost} to {@code 0}.
+     */
+    public ManeuverGrant(
+            String grantId,
+            CombatGrantObligation obligation,
+            CombatRangeDirection direction,
+            CombatGrantUsage usage,
+            CombatCondition usableWhen) {
+        this(grantId, obligation, direction, usage, usableWhen, 0);
+    }
 
     /**
      * Compact constructor validating grant fields and defaulting null {@code usableWhen} to {@link CombatCondition#always()}.
@@ -32,6 +46,9 @@ public record ManeuverGrant(
     public ManeuverGrant {
         if (grantId == null || grantId.isBlank()) {
             throw new IllegalArgumentException("grantId must not be blank");
+        }
+        if (bloodCost < 0) {
+            throw new IllegalArgumentException("bloodCost must be >= 0, got: " + bloodCost);
         }
         grantId = grantId.trim();
         Objects.requireNonNull(obligation, "obligation is null");
@@ -69,6 +86,10 @@ public record ManeuverGrant(
      * @return {@code true} if usable in the current context
      */
     public boolean isUsable(Game game, View combat, View minion, View source) {
+        if (bloodCost > 0 && (minion == null
+                || minion.optionalInteger(net.vekn.vtes.views.Attributes.BLOOD, 0) < bloodCost)) {
+            return false;
+        }
         return usableWhen.test(game, combat, minion, source);
     }
 
@@ -91,6 +112,7 @@ public record ManeuverGrant(
         private CombatRangeDirection direction = CombatRangeDirection.EITHER;
         private CombatGrantUsage usage = CombatGrantUsage.ONCE_PER_COMBAT;
         private CombatCondition usableWhen = CombatCondition.always();
+        private int bloodCost;
 
         private Builder(String grantId) {
             if (grantId == null || grantId.isBlank()) {
@@ -154,12 +176,26 @@ public record ManeuverGrant(
         }
 
         /**
+         * Sets the optional blood cost required to activate this maneuver grant.
+         *
+         * @param bloodCost non-negative blood cost
+         * @return this builder
+         */
+        public Builder bloodCost(int bloodCost) {
+            if (bloodCost < 0) {
+                throw new IllegalArgumentException("bloodCost must be >= 0, got: " + bloodCost);
+            }
+            this.bloodCost = bloodCost;
+            return this;
+        }
+
+        /**
          * Builds the immutable {@link ManeuverGrant}.
          *
          * @return constructed {@link ManeuverGrant}
          */
         public ManeuverGrant build() {
-            return new ManeuverGrant(grantId, obligation, direction, usage, usableWhen);
+            return new ManeuverGrant(grantId, obligation, direction, usage, usableWhen, bloodCost);
         }
     }
 }

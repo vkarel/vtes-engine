@@ -1076,12 +1076,18 @@ public class CombatView extends View {
         set(Attributes.PRESS_CONTINUES, false);
         set(Attributes.ACTING_ADDITIONAL_STRIKES, 0);
         set(Attributes.DEFENDING_ADDITIONAL_STRIKES, 0);
+        set(Attributes.ACTING_ADDITIONAL_STRIKES_GAINED_ROUND, 0);
+        set(Attributes.DEFENDING_ADDITIONAL_STRIKES_GAINED_ROUND, 0);
+        set(Attributes.ACTING_LIMITED_ADDITIONAL_STRIKE_USED, false);
+        set(Attributes.DEFENDING_LIMITED_ADDITIONAL_STRIKE_USED, false);
         set(Attributes.ACTING_DODGED, false);
         set(Attributes.DEFENDING_DODGED, false);
         set(Attributes.ACTING_BLOOD_LOST_TO_DAMAGE_ROUND, 0);
         set(Attributes.DEFENDING_BLOOD_LOST_TO_DAMAGE_ROUND, 0);
         set(Attributes.ACTING_DAMAGE_INFLICTED_ROUND, 0);
         set(Attributes.DEFENDING_DAMAGE_INFLICTED_ROUND, 0);
+        set(Attributes.ACTING_WEAPON_DAMAGE_SUPPRESSED_ROUND, false);
+        set(Attributes.DEFENDING_WEAPON_DAMAGE_SUPPRESSED_ROUND, false);
         getEntity().set(Attributes.LAST_MANEUVER_MINION, null);
         getEntity().set(Attributes.LAST_PRESS_MINION, null);
         getEntity().set(Attributes.RETURN_COMBAT_STEP, null);
@@ -1199,6 +1205,179 @@ public class CombatView extends View {
                 ? Attributes.ACTING_ADDITIONAL_STRIKES
                 : Attributes.DEFENDING_ADDITIONAL_STRIKES;
         set(key, optionalInteger(key, 0) + count);
+        String gainedKey = isActingMinion(minionId)
+                ? Attributes.ACTING_ADDITIONAL_STRIKES_GAINED_ROUND
+                : Attributes.DEFENDING_ADDITIONAL_STRIKES_GAINED_ROUND;
+        set(gainedKey, optionalInteger(gainedKey, 0) + count);
+    }
+
+    /**
+     * Returns the total number of additional strikes gained by {@code minionId} in the current round.
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @return additional strikes gained this round ({@code >= 0})
+     */
+    public int additionalStrikesGainedRound(UUID minionId) {
+        return isActingMinion(Objects.requireNonNull(minionId, "minionId is null"))
+                ? optionalInteger(Attributes.ACTING_ADDITIONAL_STRIKES_GAINED_ROUND, 0)
+                : optionalInteger(Attributes.DEFENDING_ADDITIONAL_STRIKES_GAINED_ROUND, 0);
+    }
+
+    /**
+     * Returns {@code true} if {@code minionId} has already gained a limited additional strike this round.
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @return {@code true} when a limited additional strike has already been used this round
+     */
+    public boolean limitedAdditionalStrikeUsed(UUID minionId) {
+        return isActingMinion(Objects.requireNonNull(minionId, "minionId is null"))
+                ? optionalBoolean(Attributes.ACTING_LIMITED_ADDITIONAL_STRIKE_USED, false)
+                : optionalBoolean(Attributes.DEFENDING_LIMITED_ADDITIONAL_STRIKE_USED, false);
+    }
+
+    /**
+     * Returns {@code true} if {@code minionId} can gain a limited additional strike this round
+     * (no additional strikes have been gained yet this round).
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @return {@code true} when a limited additional strike is allowed
+     */
+    public boolean canGainLimitedAdditionalStrike(UUID minionId) {
+        Objects.requireNonNull(minionId, "minionId is null");
+        return additionalStrikesGainedRound(minionId) == 0 && !limitedAdditionalStrikeUsed(minionId);
+    }
+
+    /**
+     * Returns {@code true} if {@code minionId} can gain an unrestricted additional strike this round
+     * (no limited additional strike has already locked out further additional strikes this round).
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @return {@code true} when an additional strike is allowed
+     */
+    public boolean canGainAdditionalStrike(UUID minionId) {
+        Objects.requireNonNull(minionId, "minionId is null");
+        return !limitedAdditionalStrikeUsed(minionId);
+    }
+
+    /**
+     * Grants 1 limited additional strike to {@code minionId} and marks that no further additional
+     * strikes may be gained by {@code minionId} in the current round.
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not in combat
+     */
+    public void addLimitedAdditionalStrike(UUID minionId) {
+        addAdditionalStrikes(minionId, 1);
+        String limitedKey = isActingMinion(minionId)
+                ? Attributes.ACTING_LIMITED_ADDITIONAL_STRIKE_USED
+                : Attributes.DEFENDING_LIMITED_ADDITIONAL_STRIKE_USED;
+        set(limitedKey, true);
+    }
+
+    /**
+     * Marks that {@code minionId}'s strikes with weapons inflict no damage for the remainder
+     * of the current combat round.
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not in combat
+     */
+    public void suppressWeaponDamageThisRound(UUID minionId) {
+        TraceContext.of(this, "suppressWeaponDamageThisRound")
+                .argument("minionId", minionId)
+                .requireNonNull(minionId, "minionId is null")
+                .require(() -> isCombatant(minionId), "Minion '${minionId}' is not a participant in combat");
+        String key = isActingMinion(minionId)
+                ? Attributes.ACTING_WEAPON_DAMAGE_SUPPRESSED_ROUND
+                : Attributes.DEFENDING_WEAPON_DAMAGE_SUPPRESSED_ROUND;
+        set(key, true);
+    }
+
+    /**
+     * Returns {@code true} if {@code minionId}'s strikes with weapons inflict no damage this round.
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @return {@code true} when weapon damage is suppressed for {@code minionId} this round
+     */
+    public boolean isWeaponDamageSuppressedThisRound(UUID minionId) {
+        return isActingMinion(Objects.requireNonNull(minionId, "minionId is null"))
+                ? optionalBoolean(Attributes.ACTING_WEAPON_DAMAGE_SUPPRESSED_ROUND, false)
+                : optionalBoolean(Attributes.DEFENDING_WEAPON_DAMAGE_SUPPRESSED_ROUND, false);
+    }
+
+    /**
+     * Marks that frenzy cards cannot be used on {@code minionId} for the remainder of this combat.
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not in combat
+     */
+    public void blockFrenzyForMinion(UUID minionId) {
+        TraceContext.of(this, "blockFrenzyForMinion")
+                .argument("minionId", minionId)
+                .requireNonNull(minionId, "minionId is null")
+                .require(() -> isCombatant(minionId), "Minion '${minionId}' is not a participant in combat");
+        String key = isActingMinion(minionId)
+                ? Attributes.ACTING_FRENZY_BLOCKED
+                : Attributes.DEFENDING_FRENZY_BLOCKED;
+        set(key, true);
+    }
+
+    /**
+     * Returns {@code true} if frenzy cards cannot be used on {@code minionId} this combat.
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @return {@code true} when frenzy cards are blocked on {@code minionId}
+     */
+    public boolean isFrenzyBlocked(UUID minionId) {
+        return isActingMinion(Objects.requireNonNull(minionId, "minionId is null"))
+                ? optionalBoolean(Attributes.ACTING_FRENZY_BLOCKED, false)
+                : optionalBoolean(Attributes.DEFENDING_FRENZY_BLOCKED, false);
+    }
+
+    /**
+     * Cancels all attached frenzy combat effects targeting {@code minionId}, invoking their
+     * {@link CombatEffectDefinition#onCombatEnd(Game, CombatView, CombatEffectView)} hook and
+     * removing them from combat.
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     */
+    public void cancelFrenzyEffectsOn(UUID minionId) {
+        Objects.requireNonNull(minionId, "minionId is null");
+        List<CombatEffectView> toRemove = attachedEffects().stream()
+                .filter(eff -> Optional.of(minionId).equals(eff.subjectId()))
+                .filter(eff -> eff.optionalCardId()
+                        .map(id -> game().cards().byId(id).isFrenzy())
+                        .orElse(false))
+                .toList();
+        for (CombatEffectView eff : toRemove) {
+            eff.definition().onCombatEnd(game(), this, eff);
+            game().removeEntity(eff.id());
+        }
+        if (!toRemove.isEmpty()) {
+            reconcile();
+        }
+    }
+
+    /**
+     * Returns the total additive hand-strike damage bonus granted to {@code minionId} by
+     * attached combat effects (via {@link Attributes#HAND_STRIKE_DAMAGE_BONUS}).
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @return additive hand-strike damage bonus
+     */
+    public int handStrikeDamageBonus(UUID minionId) {
+        Objects.requireNonNull(minionId, "minionId is null");
+        int bonus = 0;
+        for (CombatEffectView eff : attachedEffects()) {
+            if (!Optional.of(minionId).equals(eff.subjectId())) {
+                continue;
+            }
+            for (var attrEff : eff.definition().attributeEffects()) {
+                if (Attributes.HAND_STRIKE_DAMAGE_BONUS.equals(attrEff.attribute())) {
+                    bonus += Integer.parseInt(attrEff.alter(net.vekn.vtes.views.Value.of("0")).value());
+                }
+            }
+        }
+        return bonus;
     }
 
     /**
@@ -1352,6 +1531,9 @@ public class CombatView extends View {
                 "Maneuver grant is not currently usable");
 
         consumeGrant(grant.usage(), token, sourceView);
+        if (grant.bloodCost() > 0) {
+            net.vekn.vtes.effects.StandardGameActions.payBlood(minion, grant.bloodCost());
+        }
         setRange(targetRange);
         set(Attributes.LAST_MANEUVER_MINION, minionId);
         recordImpulsePlay(playerId);
@@ -1718,23 +1900,25 @@ public class CombatView extends View {
         }
 
         View striker = game().getView(minionId);
-        for (View attached : striker.attachedViews()) {
-            if (attached.isInPlay() && !attached.isContested()) {
-                attached.optionalCard().flatMap(Card::weaponDefinition).ifPresent(weapon -> {
-                    if (weapon.oncePerRound() && hasUsedWeaponThisRound(attached.id())) {
-                        return;
-                    }
-                    StrikeDefinition strikeDef = weapon.strike();
-                    StrikeCandidate candidate = StrikeCandidate.builder(StrikeKind.WEAPON_STRIKE)
-                            .weaponCardId(attached.id())
-                            .strikeDefinitionId(strikeDef.id())
-                            .firstStrike(strikeDef.firstStrike())
-                            .allowedRanges(strikeDef.allowedRanges())
-                            .build();
-                    if (candidate.usableAt(currentRange) && strikeRestrictionReason(minionId, candidate).isEmpty()) {
-                        candidates.add(candidate);
-                    }
-                });
+        if (!isEquipmentForbidden(minionId)) {
+            for (View attached : striker.attachedViews()) {
+                if (attached.isInPlay() && !attached.isContested()) {
+                    attached.optionalCard().flatMap(Card::weaponDefinition).ifPresent(weapon -> {
+                        if (weapon.oncePerRound() && hasUsedWeaponThisRound(attached.id())) {
+                            return;
+                        }
+                        StrikeDefinition strikeDef = weapon.strike();
+                        StrikeCandidate candidate = StrikeCandidate.builder(StrikeKind.WEAPON_STRIKE)
+                                .weaponCardId(attached.id())
+                                .strikeDefinitionId(strikeDef.id())
+                                .firstStrike(strikeDef.firstStrike())
+                                .allowedRanges(strikeDef.allowedRanges())
+                                .build();
+                        if (candidate.usableAt(currentRange) && strikeRestrictionReason(minionId, candidate).isEmpty()) {
+                            candidates.add(candidate);
+                        }
+                    });
+                }
             }
         }
 
@@ -1826,6 +2010,8 @@ public class CombatView extends View {
                         .build();
             }
             case WEAPON_STRIKE -> {
+                context.require(() -> !isEquipmentForbidden(striker.id()),
+                        "Equipment cannot be used during this combat");
                 context.require(() -> weaponCardId != null,
                         "WeaponCardId is required for WEAPON_STRIKE");
                 View weaponView = striker.attachedViews().stream()
@@ -2105,38 +2291,54 @@ public class CombatView extends View {
             case NONE, DODGE -> {
                 // No direct resolution effect
             }
-            case HAND_STRIKE -> StrikeDefinition.handStrike()
-                    .resolve(game(), this, striker, null, declared, opposing);
+            case HAND_STRIKE -> {
+                if (declared.optionalSourceCardId().isPresent() || declared.optionalStrikeDefinitionId().isPresent()) {
+                    resolveEffectStrike(strikerId, striker, declared, opposing);
+                } else {
+                    StrikeDefinition.handStrike().resolve(game(), this, striker, null, declared, opposing);
+                }
+            }
             case WEAPON_STRIKE -> {
                 UUID weaponId = declared.optionalWeaponCardId().orElse(null);
                 if (weaponId != null) {
                     View weaponView = findViewById(weaponId).orElse(null);
                     if (weaponView != null) {
+                        boolean suppressed = isWeaponDamageSuppressedThisRound(strikerId);
+                        List<DamagePacket> snapshot = suppressed ? pendingDamagePackets() : null;
                         weaponView.optionalCard()
                                 .flatMap(Card::weaponDefinition)
                                 .ifPresent(weapon -> weapon.strike().resolve(
                                         game(), this, striker, weaponView, declared, opposing));
+                        if (suppressed && snapshot != null) {
+                            set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(snapshot));
+                        }
                     }
                 }
             }
-            case SPECIAL, COMBAT_ENDS -> {
-                CombatEffectView effectView = declared.optionalSourceCardId()
-                        .flatMap(sourceId -> findAttachedStrikeEffect(strikerId, sourceId))
-                        .orElse(null);
-                View sourceView = effectView != null
-                        ? effectView
-                        : declared.optionalSourceCardId().flatMap(this::findViewById).orElse(null);
-                Optional<StrikeDefinition> strikeDef = effectView != null
-                        ? effectView.definition().strikeDefinition()
-                        : declared.optionalStrikeDefinitionId()
-                                .flatMap(defId -> game().combatEffectDefinitions().findById(defId))
-                                .flatMap(CombatEffectDefinition::strikeDefinition);
-                strikeDef.ifPresent(def -> def.resolve(game(), this, striker, sourceView, declared, opposing));
-                if (effectView != null && game().views().anyMatch(v -> effectView.id().equals(v.id()))
-                        && effectView.consumeUse()) {
-                    reconcile();
-                }
-            }
+            case SPECIAL, COMBAT_ENDS -> resolveEffectStrike(strikerId, striker, declared, opposing);
+        }
+    }
+
+    private void resolveEffectStrike(
+            UUID strikerId,
+            View striker,
+            DeclaredStrike declared,
+            DeclaredStrike opposing) {
+        CombatEffectView effectView = declared.optionalSourceCardId()
+                .flatMap(sourceId -> findAttachedStrikeEffect(strikerId, sourceId))
+                .orElse(null);
+        View sourceView = effectView != null
+                ? effectView
+                : declared.optionalSourceCardId().flatMap(this::findViewById).orElse(null);
+        Optional<StrikeDefinition> strikeDef = effectView != null
+                ? effectView.definition().strikeDefinition()
+                : declared.optionalStrikeDefinitionId()
+                        .flatMap(defId -> game().combatEffectDefinitions().findById(defId))
+                        .flatMap(CombatEffectDefinition::strikeDefinition);
+        strikeDef.ifPresent(def -> def.resolve(game(), this, striker, sourceView, declared, opposing));
+        if (effectView != null && game().views().anyMatch(v -> effectView.id().equals(v.id()))
+                && effectView.consumeUse()) {
+            reconcile();
         }
     }
 
@@ -2234,6 +2436,13 @@ public class CombatView extends View {
                 "Damage prevention grant usage exhausted");
         context.require(() -> spec.matches(packet),
                 "Damage prevention spec does not match packet type or source");
+        if (packet.fortitudeUnpreventable()) {
+            boolean requiresFortitude = resolvePreventionSourceCard(sourceView)
+                    .map(card -> card.get(net.vekn.vtes.cards.Disciplines.FORTITUDE) != null)
+                    .orElse(false);
+            context.require(() -> !requiresFortitude,
+                    "Damage cannot be prevented by cards requiring Fortitude");
+        }
         context.require(() -> amount <= spec.amount(),
                 "Prevention amount exceeds grant capacity of " + spec.amount());
 
@@ -2247,6 +2456,38 @@ public class CombatView extends View {
             recordImpulsePlay(playerId);
         }
         context.leave();
+    }
+
+    /**
+     * Applies {@code amount} damage prevention directly to {@code packetId} from an external
+     * non-combatant effect (such as Martyr's Resilience) during {@link CombatStep#DAMAGE_RESOLUTION},
+     * completing damage resolution if no unprevented damage remains.
+     *
+     * @param packetId target damage packet ID
+     * @param amount   positive prevention amount
+     */
+    public void applyExternalPrevention(int packetId, int amount) {
+        if (step() != CombatStep.DAMAGE_RESOLUTION || amount <= 0) {
+            return;
+        }
+        pendingDamagePackets().stream()
+                .filter(p -> p.packetId() == packetId && p.remaining() > 0)
+                .findFirst()
+                .ifPresent(packet -> {
+                    int applied = Math.min(amount, packet.remaining());
+                    updateDamagePacket(packet.withAdditionalPrevention(applied));
+                    if (!hasUnpreventedDamage()) {
+                        completeDamageResolution();
+                    }
+                });
+    }
+
+    private Optional<Card> resolvePreventionSourceCard(View sourceView) {
+        if (sourceView instanceof CombatEffectView effectView) {
+            return effectView.optionalCardId()
+                    .map(cardId -> game().cards().byId(cardId));
+        }
+        return sourceView != null ? sourceView.optionalCard() : Optional.empty();
     }
 
     private GrantSource<DamagePreventionSpec> findMatchingPreventionSpec(
@@ -2484,6 +2725,9 @@ public class CombatView extends View {
     }
 
     private void finishCombat() {
+        for (CombatEffectView effect : List.copyOf(attachedEffects())) {
+            effect.definition().onCombatEnd(game(), this, effect);
+        }
         set(Attributes.CONSECUTIVE_PASSES, 0);
         clearImpulsePlayer();
         for (PendingRegionChange change : pendingRegionChanges().values()) {
@@ -2530,19 +2774,37 @@ public class CombatView extends View {
                 }
             }
         }
-        View minion = game().getView(minionId);
-        for (View attached : minion.attachedViews()) {
-            if (attached.isInPlay() && !attached.isContested()) {
-                attached.optionalCard()
-                        .flatMap(Card::weaponDefinition)
-                        .ifPresent(weapon -> {
-                            for (G grant : weaponExtractor.apply(weapon)) {
-                                grants.add(new GrantSource<>(attached, grant));
-                            }
-                        });
+        if (!isEquipmentForbidden(minionId)) {
+            View minion = game().getView(minionId);
+            for (View attached : minion.attachedViews()) {
+                if (attached.isInPlay() && !attached.isContested()) {
+                    attached.optionalCard()
+                            .flatMap(Card::weaponDefinition)
+                            .ifPresent(weapon -> {
+                                for (G grant : weaponExtractor.apply(weapon)) {
+                                    grants.add(new GrantSource<>(attached, grant));
+                                }
+                            });
+                }
             }
         }
         return grants;
+    }
+
+    /**
+     * Returns {@code true} if an active combat effect forbids {@code minionId} from using
+     * equipment during this combat.
+     *
+     * @param minionId combatant minion UUID, may be null
+     * @return {@code true} when equipment usage is forbidden
+     */
+    public boolean isEquipmentForbidden(UUID minionId) {
+        if (minionId == null) {
+            return false;
+        }
+        return attachedEffects().stream()
+                .filter(e -> minionId.equals(e.subjectId().orElse(null)))
+                .anyMatch(e -> e.definition().equipmentForbidden());
     }
 
     private <G> GrantSource<G> findMatchingGrant(
@@ -2798,12 +3060,20 @@ public class CombatView extends View {
                     .attribute(Attributes.COMBAT_ENDED_BY_STRIKE, false)
                     .attribute(Attributes.ACTING_ADDITIONAL_STRIKES, 0)
                     .attribute(Attributes.DEFENDING_ADDITIONAL_STRIKES, 0)
+                    .attribute(Attributes.ACTING_ADDITIONAL_STRIKES_GAINED_ROUND, 0)
+                    .attribute(Attributes.DEFENDING_ADDITIONAL_STRIKES_GAINED_ROUND, 0)
+                    .attribute(Attributes.ACTING_LIMITED_ADDITIONAL_STRIKE_USED, false)
+                    .attribute(Attributes.DEFENDING_LIMITED_ADDITIONAL_STRIKE_USED, false)
                     .attribute(Attributes.ACTING_DODGED, false)
                     .attribute(Attributes.DEFENDING_DODGED, false)
                     .attribute(Attributes.ACTING_BLOOD_LOST_TO_DAMAGE_ROUND, 0)
                     .attribute(Attributes.DEFENDING_BLOOD_LOST_TO_DAMAGE_ROUND, 0)
                     .attribute(Attributes.ACTING_DAMAGE_INFLICTED_ROUND, 0)
                     .attribute(Attributes.DEFENDING_DAMAGE_INFLICTED_ROUND, 0)
+                    .attribute(Attributes.ACTING_WEAPON_DAMAGE_SUPPRESSED_ROUND, false)
+                    .attribute(Attributes.DEFENDING_WEAPON_DAMAGE_SUPPRESSED_ROUND, false)
+                    .attribute(Attributes.ACTING_FRENZY_BLOCKED, false)
+                    .attribute(Attributes.DEFENDING_FRENZY_BLOCKED, false)
                     .attribute(Attributes.CONTINUE_ACTION_AFTER_COMBAT, false);
             if (parentActionId != null) {
                 entityBuilder.attribute(Attributes.ACTION, parentActionId);

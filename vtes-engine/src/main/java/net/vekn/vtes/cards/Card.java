@@ -79,6 +79,8 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     String LOCATION = "location";
     /** Hunting ground trait attribute key. */
     String HUNTING_GROUND = "huntingGround";
+    /** Frenzy combat card trait attribute key. */
+    String FRENZY = "frenzy";
     /** Archetype trait attribute key. */
     String ARCHETYPE = "archetype";
     /** Trifle trait attribute key on Master cards. */
@@ -216,6 +218,15 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     default boolean isTrifle() {
         return Boolean.parseBoolean(get(TRIFLE));
+    }
+
+    /**
+     * Checks whether this card has the {@code Frenzy} combat keyword.
+     *
+     * @return {@code true} if frenzy, {@code false} otherwise
+     */
+    default boolean isFrenzy() {
+        return Boolean.parseBoolean(get(FRENZY));
     }
 
     @Override

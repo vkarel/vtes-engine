@@ -20,6 +20,8 @@ import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatEffectView;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
@@ -127,6 +129,18 @@ public final class CardCostCalculator {
             Optional<ActionView> currentAction = game.view().currentAction();
             if (currentAction.isPresent()) {
                 for (ActionEffectView effectView : currentAction.get().attachedEffects()) {
+                    for (CostModifier modifier : effectView.definition().costModifiers()) {
+                        CostDelta delta = modifier.delta(context);
+                        if (delta != null) {
+                            blood += delta.bloodDelta();
+                            pool += delta.poolDelta();
+                        }
+                    }
+                }
+            }
+            Optional<CombatView> currentCombat = game.view().currentCombat();
+            if (currentCombat.isPresent()) {
+                for (CombatEffectView effectView : currentCombat.get().attachedEffects()) {
                     for (CostModifier modifier : effectView.definition().costModifiers()) {
                         CostDelta delta = modifier.delta(context);
                         if (delta != null) {

@@ -229,7 +229,32 @@ public class PlayerView extends View {
      * @return pending delayed replacement count
      */
     public int delayedReplacementCount() {
-        return parseDelayedReplacements().values().stream().mapToInt(Integer::intValue).sum();
+        int phaseCount = parseDelayedReplacements().values().stream().mapToInt(Integer::intValue).sum();
+        int actionCount = optionalInteger(Attributes.DELAYED_ACTION_REPLACEMENTS, 0);
+        return phaseCount + actionCount;
+    }
+
+    /**
+     * Records one card whose replacement is delayed until the current minion action ends
+     * (e.g. {@code Elder Intervention}).
+     */
+    public void addDelayedActionReplacement() {
+        int current = optionalInteger(Attributes.DELAYED_ACTION_REPLACEMENTS, 0);
+        set(Attributes.DELAYED_ACTION_REPLACEMENTS, current + 1);
+    }
+
+    /**
+     * Releases and clears any card replacements delayed until the end of the current action.
+     *
+     * @return number of delayed action replacements released
+     */
+    public int releaseDelayedActionReplacements() {
+        int current = optionalInteger(Attributes.DELAYED_ACTION_REPLACEMENTS, 0);
+        if (current <= 0) {
+            return 0;
+        }
+        set(Attributes.DELAYED_ACTION_REPLACEMENTS, (String) null);
+        return current;
     }
 
     /**

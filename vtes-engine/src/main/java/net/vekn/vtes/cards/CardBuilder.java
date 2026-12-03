@@ -1294,6 +1294,16 @@ public final class CardBuilder {
     }
 
     /**
+     * Marks this card as having the {@code Frenzy} combat keyword.
+     *
+     * @return this builder
+     */
+    public CardBuilder frenzy() {
+        this.attributes.put(Card.FRENZY, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
      * Sets whether this card has the {@code Trifle} keyword.
      *
      * @param trifle whether card is a trifle

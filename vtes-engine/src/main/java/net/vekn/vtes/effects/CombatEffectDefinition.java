@@ -157,6 +157,25 @@ public interface CombatEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if the effect forbids its subject minion from using equipment
+     * during combat.
+     *
+     * @return {@code true} when equipment usage is forbidden
+     */
+    default boolean equipmentForbidden() {
+        return false;
+    }
+
+    /**
+     * Returns cost modifiers applied while this combat effect is active.
+     *
+     * @return unmodifiable list of cost modifiers
+     */
+    default List<CostModifier> costModifiers() {
+        return List.of();
+    }
+
+    /**
      * Executes immediate side effects when a {@link CombatEffectView} backed by this definition
      * attaches to an active {@link CombatView}.
      *
@@ -176,6 +195,17 @@ public interface CombatEffectDefinition {
      * @param effectView the attached combat effect view
      */
     default void onRoundEnd(Game game, CombatView combat, CombatEffectView effectView) {
+    }
+
+    /**
+     * Executes end-of-combat triggers when combat finishes (or when an effect is cancelled)
+     * while this effect is attached to {@code combat}.
+     *
+     * @param game       the current game instance
+     * @param combat     the host combat view
+     * @param effectView the attached combat effect view
+     */
+    default void onCombatEnd(Game game, CombatView combat, CombatEffectView effectView) {
     }
 
     /**
@@ -226,8 +256,11 @@ public interface CombatEffectDefinition {
         private boolean treatAggravatedAsNormal;
         private int mendingBloodCostPerPoint = 1;
         private boolean mendingForbidden;
+        private boolean equipmentForbidden;
+        private final List<CostModifier> costModifiers = new ArrayList<>();
         private CombatEffectConsumer onAttachConsumer;
         private CombatEffectConsumer onRoundEndConsumer;
+        private CombatEffectConsumer onCombatEndConsumer;
         private CombatEffectConsumer onStrikeResolveConsumer;
 
         private Builder() {
@@ -420,6 +453,28 @@ public interface CombatEffectDefinition {
         }
 
         /**
+         * Configures whether using equipment is forbidden for the subject during this combat.
+         *
+         * @param equipmentForbidden {@code true} to forbid equipment usage
+         * @return this builder
+         */
+        public Builder equipmentForbidden(boolean equipmentForbidden) {
+            this.equipmentForbidden = equipmentForbidden;
+            return this;
+        }
+
+        /**
+         * Appends a cost modifier applied while this combat effect is active.
+         *
+         * @param modifier cost modifier, must not be null
+         * @return this builder
+         */
+        public Builder costModifier(CostModifier modifier) {
+            this.costModifiers.add(Objects.requireNonNull(modifier, "CostModifier is null"));
+            return this;
+        }
+
+        /**
          * Registers a callback invoked when the effect attaches to a {@link CombatView}.
          *
          * @param consumer attach callback, may be null
@@ -438,6 +493,17 @@ public interface CombatEffectDefinition {
          */
         public Builder onRoundEnd(CombatEffectConsumer consumer) {
             this.onRoundEndConsumer = consumer;
+            return this;
+        }
+
+        /**
+         * Registers a callback invoked when combat finishes or when the effect is cancelled.
+         *
+         * @param consumer combat-end callback, may be null
+         * @return this builder
+         */
+        public Builder onCombatEnd(CombatEffectConsumer consumer) {
+            this.onCombatEndConsumer = consumer;
             return this;
         }
 
@@ -476,8 +542,11 @@ public interface CombatEffectDefinition {
             boolean builtTreatAggAsNormal = treatAggravatedAsNormal;
             int builtMendCost = mendingBloodCostPerPoint;
             boolean builtMendForbidden = mendingForbidden;
+            boolean builtEquipmentForbidden = equipmentForbidden;
+            List<CostModifier> builtCostModifiers = List.copyOf(costModifiers);
             CombatEffectConsumer builtOnAttach = onAttachConsumer;
             CombatEffectConsumer builtOnRoundEnd = onRoundEndConsumer;
+            CombatEffectConsumer builtOnCombatEnd = onCombatEndConsumer;
             CombatEffectConsumer builtOnStrikeResolve = onStrikeResolveConsumer;
 
             return new CombatEffectDefinition() {
@@ -547,6 +616,16 @@ public interface CombatEffectDefinition {
                 }
 
                 @Override
+                public boolean equipmentForbidden() {
+                    return builtEquipmentForbidden;
+                }
+
+                @Override
+                public List<CostModifier> costModifiers() {
+                    return builtCostModifiers;
+                }
+
+                @Override
                 public void onAttach(Game game, CombatView combat, CombatEffectView effectView) {
                     if (builtOnAttach != null) {
                         builtOnAttach.accept(game, combat, effectView);
@@ -557,6 +636,13 @@ public interface CombatEffectDefinition {
                 public void onRoundEnd(Game game, CombatView combat, CombatEffectView effectView) {
                     if (builtOnRoundEnd != null) {
                         builtOnRoundEnd.accept(game, combat, effectView);
+                    }
+                }
+
+                @Override
+                public void onCombatEnd(Game game, CombatView combat, CombatEffectView effectView) {
+                    if (builtOnCombatEnd != null) {
+                        builtOnCombatEnd.accept(game, combat, effectView);
                     }
                 }
 

@@ -632,6 +632,23 @@ public class ReferendumView extends View {
     }
 
     /**
+     * Computes the remaining available votes for {@code minion} when casting on {@code side},
+     * including any {@link Attributes#VOTES_AGAINST}-only bonuses when {@code side} is
+     * {@link VoteSide#AGAINST}.
+     *
+     * @param minion the voting minion view
+     * @param side   the vote side being cast
+     * @return remaining available votes for {@code minion} on {@code side}
+     */
+    public int availableVotesForMinion(View minion, VoteSide side) {
+        int base = availableVotesForMinion(minion);
+        if (minion == null || side != VoteSide.AGAINST) {
+            return base;
+        }
+        return base + actionEffectAgainstOnlyVoteBonus(minion.id());
+    }
+
+    /**
      * Computes the total player-level votes controlled directly by {@code player}
      * (from {@link Attributes#VOTES} / attached effects on {@link PlayerView}), floored at {@code 0}.
      *
@@ -1157,7 +1174,7 @@ public class ReferendumView extends View {
                         .orElseGet(() -> minion.optionalId(Attributes.CONTROLLER).orElse(null));
                 context.require(() -> playerId.equals(effectiveVoter),
                         "Player does not control voting minion");
-                int available = availableVotesForMinion(minion);
+                int available = availableVotesForMinion(minion, side);
                 context.require(() -> available > 0 && amount == available,
                         "Minion must cast all available votes (" + available + ") on one side");
                 entries.add(new VoteEntry(VoteKind.MINION, sourceId, playerId, side, amount));
@@ -1291,10 +1308,25 @@ public class ReferendumView extends View {
 
         switch (current) {
             case PRE_POLLING -> {
-                set(Attributes.REFERENDUM_STATE, ReferendumState.POLLING);
-                set(Attributes.CONSECUTIVE_PASSES, 0);
-                set(Attributes.IMPULSE_PLAYER, order.isEmpty() ? callingPlayerId() : order.getFirst());
-                syncGameWindow();
+                PlayerView caller = callingPlayer().orElse(null);
+                int autoPass = caller != null
+                        ? caller.optionalInteger(Attributes.AUTO_PASS_NEXT_REFERENDUM, 0)
+                        : 0;
+                if (autoPass > 0) {
+                    caller.set(Attributes.AUTO_PASS_NEXT_REFERENDUM, autoPass > 1 ? String.valueOf(autoPass - 1) : null);
+                    set(Attributes.REFERENDUM_OUTCOME, ReferendumOutcome.PASSED);
+                    set(Attributes.PASSED_BY, 1);
+                    set(Attributes.REFERENDUM_STATE, ReferendumState.RESOLVING);
+                    set(Attributes.IMPULSE_PLAYER, (UUID) null);
+                    set(Attributes.CONSECUTIVE_PASSES, 0);
+                    syncGameWindow();
+                    game().queue().push(Events.resolveReferendum(id()));
+                } else {
+                    set(Attributes.REFERENDUM_STATE, ReferendumState.POLLING);
+                    set(Attributes.CONSECUTIVE_PASSES, 0);
+                    set(Attributes.IMPULSE_PLAYER, order.isEmpty() ? callingPlayerId() : order.getFirst());
+                    syncGameWindow();
+                }
             }
             case POLLING -> enterResolving(null);
             case POST_REFERENDUM -> completeAndCleanup();
@@ -1495,6 +1527,30 @@ public class ReferendumView extends View {
                 if (Attributes.VOTES.equals(attrEffect.attribute())
                         && attrEffect.appliesTo(Attributes.VOTES, effect, hostAction)) {
                     Value<String> altered = attrEffect.alter(Value.of(String.valueOf(bonus), "Votes"));
+                    bonus = Conversions.toInteger(altered.value());
+                }
+            }
+        }
+        return bonus;
+    }
+
+    private int actionEffectAgainstOnlyVoteBonus(UUID minionId) {
+        Optional<ActionView> actionOpt = action();
+        if (actionOpt.isEmpty() || minionId == null) {
+            return 0;
+        }
+        ActionView hostAction = actionOpt.get();
+        int bonus = 0;
+        for (ActionEffectView effect : hostAction.attachedEffects()) {
+            Optional<UUID> targetMinion = effect.optionalId(Attributes.TARGET_MINION).or(effect::subjectId);
+            if (!Optional.of(minionId).equals(targetMinion)) {
+                continue;
+            }
+            bonus += effect.optionalInteger(Attributes.VOTES_AGAINST, 0);
+            for (AttributeEffect attrEffect : effect.providedAttributeEffects(hostAction)) {
+                if (Attributes.VOTES_AGAINST.equals(attrEffect.attribute())
+                        && attrEffect.appliesTo(Attributes.VOTES_AGAINST, effect, hostAction)) {
+                    Value<String> altered = attrEffect.alter(Value.of(String.valueOf(bonus), "VotesAgainst"));
                     bonus = Conversions.toInteger(altered.value());
                 }
             }

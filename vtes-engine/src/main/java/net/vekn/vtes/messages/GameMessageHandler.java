@@ -372,7 +372,7 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
                         .orElseGet(() -> minion.optionalId(Attributes.CONTROLLER).orElse(null));
                 context.require(() -> message.playerId().equals(effectiveVoter),
                         "Player does not control voting minion");
-                int available = referendum.availableVotesForMinion(minion);
+                int available = referendum.availableVotesForMinion(minion, message.side());
                 context.require(() -> available > 0 && message.amount() == available,
                         "Minion must cast all available votes (" + available + ") on one side");
             }

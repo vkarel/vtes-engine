@@ -26,7 +26,8 @@ public final class StrikeDefinition {
                 if (opposing.kind() == StrikeKind.DODGE) {
                     return;
                 }
-                int amount = combat.effectiveStrength(striker.id());
+                int amount = Math.max(0, combat.effectiveStrength(striker.id())
+                        + combat.handStrikeDamageBonus(striker.id()));
                 if (amount <= 0) {
                     return;
                 }
@@ -196,6 +197,30 @@ public final class StrikeDefinition {
             DamageType damageType,
             Set<CombatRange> ranges,
             boolean firstStrike) {
+        return fixedDamage(id, kind, amount, damageType, ranges, firstStrike, false);
+    }
+
+    /**
+     * Creates a strike definition dealing a fixed {@code amount} of {@code damageType} damage
+     * unless the opposing minion declared {@link StrikeKind#DODGE}.
+     *
+     * @param id                     strike definition identifier, must not be blank
+     * @param kind                   strike kind, must not be null
+     * @param amount                 damage amount (must be {@code >= 0})
+     * @param damageType             damage type ({@link DamageType#NORMAL} or {@link DamageType#AGGRAVATED}), must not be null
+     * @param ranges                 allowed combat ranges, must not be null or empty
+     * @param firstStrike            {@code true} if resolved during First Strike
+     * @param fortitudeUnpreventable {@code true} if damage cannot be prevented by cards requiring Fortitude
+     * @return immutable fixed-damage {@link StrikeDefinition}
+     */
+    public static StrikeDefinition fixedDamage(
+            String id,
+            StrikeKind kind,
+            int amount,
+            DamageType damageType,
+            Set<CombatRange> ranges,
+            boolean firstStrike,
+            boolean fortitudeUnpreventable) {
         if (amount < 0) {
             throw new IllegalArgumentException("damage amount must be >= 0, got: " + amount);
         }
@@ -217,6 +242,7 @@ public final class StrikeDefinition {
                             .sourceCardId(cardId)
                             .damageType(damageType)
                             .initialAmount(amount)
+                            .fortitudeUnpreventable(fortitudeUnpreventable)
                             .build());
                 })
                 .build();
@@ -237,15 +263,75 @@ public final class StrikeDefinition {
             int bonusDamage,
             DamageType damageType,
             boolean firstStrike) {
+        return strengthBonus(id, StrikeKind.WEAPON_STRIKE, bonusDamage, damageType, firstStrike, false, false);
+    }
+
+    /**
+     * Creates a close-range {@link StrikeKind#HAND_STRIKE} definition dynamically dealing
+     * {@code combat.effectiveStrength(striker.id()) + bonusDamage} damage (clamped {@code >= 0}).
+     *
+     * @param id          strike definition identifier, must not be blank
+     * @param bonusDamage additive hand-strike damage bonus above minion strength
+     * @param damageType  damage type, must not be null
+     * @param firstStrike {@code true} if resolved during First Strike
+     * @return immutable strength-based hand {@link StrikeDefinition}
+     */
+    public static StrikeDefinition handStrikeBonus(
+            String id,
+            int bonusDamage,
+            DamageType damageType,
+            boolean firstStrike) {
+        return handStrikeBonus(id, bonusDamage, damageType, firstStrike, false, false);
+    }
+
+    /**
+     * Creates a close-range {@link StrikeKind#HAND_STRIKE} definition dynamically dealing
+     * {@code combat.effectiveStrength(striker.id()) + bonusDamage} damage (clamped {@code >= 0}),
+     * with configurable undodgeable and Fortitude-unpreventable flags.
+     *
+     * @param id                     strike definition identifier, must not be blank
+     * @param bonusDamage            additive hand-strike damage bonus above minion strength
+     * @param damageType             damage type, must not be null
+     * @param firstStrike            {@code true} if resolved during First Strike
+     * @param undodgeable            {@code true} if this strike cannot be dodged
+     * @param fortitudeUnpreventable {@code true} if damage cannot be prevented by cards requiring Fortitude
+     * @return immutable strength-based hand {@link StrikeDefinition}
+     */
+    public static StrikeDefinition handStrikeBonus(
+            String id,
+            int bonusDamage,
+            DamageType damageType,
+            boolean firstStrike,
+            boolean undodgeable,
+            boolean fortitudeUnpreventable) {
+        return strengthBonus(
+                id,
+                StrikeKind.HAND_STRIKE,
+                bonusDamage,
+                damageType,
+                firstStrike,
+                undodgeable,
+                fortitudeUnpreventable);
+    }
+
+    private static StrikeDefinition strengthBonus(
+            String id,
+            StrikeKind kind,
+            int bonusDamage,
+            DamageType damageType,
+            boolean firstStrike,
+            boolean undodgeable,
+            boolean fortitudeUnpreventable) {
         Objects.requireNonNull(damageType, "DamageType is null");
-        return builder(id, StrikeKind.WEAPON_STRIKE)
+        return builder(id, kind)
                 .allowedRanges(CombatRange.CLOSE)
                 .firstStrike(firstStrike)
                 .resolver((game, combat, striker, source, declared, opposing) -> {
-                    if (opposing.kind() == StrikeKind.DODGE) {
+                    if (!undodgeable && opposing.kind() == StrikeKind.DODGE) {
                         return;
                     }
-                    int amount = Math.max(0, combat.effectiveStrength(striker.id()) + bonusDamage);
+                    int handBonus = kind == StrikeKind.HAND_STRIKE ? combat.handStrikeDamageBonus(striker.id()) : 0;
+                    int amount = Math.max(0, combat.effectiveStrength(striker.id()) + bonusDamage + handBonus);
                     if (amount <= 0) {
                         return;
                     }
@@ -259,6 +345,7 @@ public final class StrikeDefinition {
                             .sourceCardId(cardId)
                             .damageType(damageType)
                             .initialAmount(amount)
+                            .fortitudeUnpreventable(fortitudeUnpreventable)
                             .build());
                 })
                 .build();

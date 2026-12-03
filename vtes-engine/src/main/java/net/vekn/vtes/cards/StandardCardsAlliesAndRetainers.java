@@ -82,6 +82,7 @@ final class StandardCardsAlliesAndRetainers {
         add(cards, CardBuilder.create("102286")
                 .name("Aggressive Corpse")
                 .type("Ally")
+                .subtype("Zombie")
                 .life(3)
                 .strength(2)
                 .bleed(0)

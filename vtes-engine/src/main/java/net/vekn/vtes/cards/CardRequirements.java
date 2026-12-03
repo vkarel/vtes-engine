@@ -1976,6 +1976,86 @@ public final class CardRequirements {
     }
 
     /**
+     * Requires {@code subject} in an active combat to be eligible for a limited additional strike
+     * this round (no additional strikes gained yet this round).
+     *
+     * @return limited additional strike eligibility predicate
+     */
+    public static BiPredicate<Game, View> canGainLimitedAdditionalStrike() {
+        return (game, subject) -> game != null && subject != null
+                && game.view().currentCombat()
+                        .map(combat -> combat.isCombatant(subject.id())
+                                && combat.canGainLimitedAdditionalStrike(subject.id()))
+                        .orElse(false);
+    }
+
+    /**
+     * Requires {@code subject} in an active combat to be eligible for an unrestricted additional strike
+     * this round (not already locked out by a limited additional strike).
+     *
+     * @return additional strike eligibility predicate
+     */
+    public static BiPredicate<Game, View> canGainAdditionalStrike() {
+        return (game, subject) -> game != null && subject != null
+                && game.view().currentCombat()
+                        .map(combat -> combat.isCombatant(subject.id())
+                                && combat.canGainAdditionalStrike(subject.id()))
+                        .orElse(false);
+    }
+
+    /**
+     * Requires the current combat to be at {@code range}.
+     *
+     * @param range required combat engagement range, must not be null
+     * @return combat range requirement predicate
+     */
+    public static BiPredicate<Game, View> inCombatRange(net.vekn.vtes.enums.CombatRange range) {
+        Objects.requireNonNull(range, "CombatRange is null");
+        return (game, subject) -> game != null
+                && game.view().currentCombat()
+                        .map(combat -> combat.range() == range)
+                        .orElse(false);
+    }
+
+    /**
+     * Requires the current combat to be in {@code round} (1-based).
+     *
+     * @param round required 1-based combat round number
+     * @return combat round requirement predicate
+     */
+    public static BiPredicate<Game, View> inCombatRound(int round) {
+        return (game, subject) -> game != null
+                && game.view().currentCombat()
+                        .map(combat -> combat.round() == round)
+                        .orElse(false);
+    }
+
+    /**
+     * Requires {@code subject} not to be blocked from frenzy cards in the current combat.
+     *
+     * @return frenzy-not-blocked requirement predicate
+     */
+    public static BiPredicate<Game, View> notFrenzyBlockedInCombat() {
+        return (game, subject) -> game != null && subject != null
+                && game.view().currentCombat()
+                        .map(combat -> !combat.isCombatant(subject.id()) || !combat.isFrenzyBlocked(subject.id()))
+                        .orElse(true);
+    }
+
+    /**
+     * Requires the opposing combatant in the current combat to be a vampire.
+     *
+     * @return opposing-vampire requirement predicate
+     */
+    public static BiPredicate<Game, View> opposingCombatantIsVampire() {
+        return (game, subject) -> game != null && subject != null
+                && game.view().currentCombat()
+                        .filter(combat -> combat.isCombatant(subject.id()))
+                        .map(combat -> isVampire().test(game, game.getView(combat.opposingMinionId(subject.id()))))
+                        .orElse(false);
+    }
+
+    /**
      * Requires {@code view} to be an in-play permanent backed by a card marked as a {@code location}.
      *
      * @return in-play location permanent requirement predicate

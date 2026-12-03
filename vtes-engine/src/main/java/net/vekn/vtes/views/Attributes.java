@@ -255,6 +255,30 @@ public interface Attributes {
     String ACTING_ADDITIONAL_STRIKES = "actingAdditionalStrikes";
     /** Attribute key for remaining additional strikes granted to the defending minion this round. */
     String DEFENDING_ADDITIONAL_STRIKES = "defendingAdditionalStrikes";
+    /** Attribute key for total additional strikes gained by the acting minion in the current round. */
+    String ACTING_ADDITIONAL_STRIKES_GAINED_ROUND = "actingAdditionalStrikesGainedRound";
+    /** Attribute key for total additional strikes gained by the defending minion in the current round. */
+    String DEFENDING_ADDITIONAL_STRIKES_GAINED_ROUND = "defendingAdditionalStrikesGainedRound";
+    /** Attribute key indicating whether the acting minion has already used a limited additional strike this round. */
+    String ACTING_LIMITED_ADDITIONAL_STRIKE_USED = "actingLimitedAdditionalStrikeUsed";
+    /** Attribute key indicating whether the defending minion has already used a limited additional strike this round. */
+    String DEFENDING_LIMITED_ADDITIONAL_STRIKE_USED = "defendingLimitedAdditionalStrikeUsed";
+    /** Attribute key indicating whether the acting minion's weapon strikes inflict no damage this round. */
+    String ACTING_WEAPON_DAMAGE_SUPPRESSED_ROUND = "actingWeaponDamageSuppressedRound";
+    /** Attribute key indicating whether the defending minion's weapon strikes inflict no damage this round. */
+    String DEFENDING_WEAPON_DAMAGE_SUPPRESSED_ROUND = "defendingWeaponDamageSuppressedRound";
+    /** Attribute key indicating whether frenzy cards cannot be used on the acting minion this combat. */
+    String ACTING_FRENZY_BLOCKED = "actingFrenzyBlocked";
+    /** Attribute key indicating whether frenzy cards cannot be used on the defending minion this combat. */
+    String DEFENDING_FRENZY_BLOCKED = "defendingFrenzyBlocked";
+    /** Attribute key for additive hand-strike damage bonus granted by combat effects (e.g. Rage of Apedemak). */
+    String HAND_STRIKE_DAMAGE_BONUS = "handStrikeDamageBonus";
+    /** Attribute key indicating that a vampire cannot perform the hunt action (e.g. Pulled Fangs). */
+    String CANNOT_HUNT = "cannotHunt";
+    /** Argument attribute key for the integer number of blood to burn (e.g. Martyr's Resilience, Contraband). */
+    String BLOOD_TO_BURN = "bloodToBurn";
+    /** Argument attribute key for the chosen equipment card UUID (e.g. Contraband). */
+    String EQUIPMENT_CARD = "equipmentCard";
     /** Attribute key for the monotonic damage packet sequence counter within a combat. */
     String DAMAGE_SEQUENCE = "damageSequence";
     /** Attribute key indicating whether the acting minion's resolving strike is a dodge. */
@@ -525,4 +549,10 @@ public interface Attributes {
     String QUEUED_COMBAT_ACTING = "queuedCombatActing";
     /** Attribute key on {@code GameView} storing the defending minion UUID for a queued standalone combat ({@code Hedonism [for]/[pre]}). */
     String QUEUED_COMBAT_DEFENDING = "queuedCombatDefending";
+    /** Attribute key on {@code PlayerView} storing card replacements delayed until the current action ends. */
+    String DELAYED_ACTION_REPLACEMENTS = "delayedActionReplacements";
+    /** Integer counter on {@code PlayerView} tracking how many upcoming referendums pass automatically ({@code Malkavian Rider Clause}). */
+    String AUTO_PASS_NEXT_REFERENDUM = "autoPassNextReferendum";
+    /** Boolean flag on a vampire {@code CardView} marking that {@code Shadow Sentinel} was played since its controller's last unlock phase. */
+    String SHADOW_SENTINEL_PLAYED = "shadowSentinelPlayed";
 }

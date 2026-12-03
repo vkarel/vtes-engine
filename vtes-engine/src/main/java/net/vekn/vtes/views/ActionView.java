@@ -645,7 +645,8 @@ public class ActionView extends View {
     public boolean isAwakeForAction(UUID minionId) {
         return minionId != null && attachedEffects().stream()
                 .anyMatch(effect -> effect.definition().wakesSubject()
-                        && Optional.of(minionId).equals(effect.subjectId()));
+                        && Optional.of(minionId).equals(
+                                effect.optionalId(Attributes.TARGET_MINION).or(effect::subjectId)));
     }
 
     /**
@@ -946,6 +947,9 @@ public class ActionView extends View {
                 .map(minion -> minion.integerValue(Attributes.BLEED_AMOUNT, 1).value())
                 .orElse(1);
         int deltaBleed = integerValue(Attributes.BLEED_AMOUNT, 0).value();
+        int dynamicEffectBleed = attachedEffects().stream()
+                .mapToInt(eff -> eff.optionalInteger(Attributes.BLEED_AMOUNT, 0))
+                .sum();
         int tierOfSoulsBonus = actingMinion()
                 .filter(actor -> actor.attachedViews().stream().anyMatch(v -> v.isInPlay()
                         && !v.isContested()
@@ -956,7 +960,7 @@ public class ActionView extends View {
                         .orElse(false))
                 .map(ignored -> 1)
                 .orElse(0);
-        return Math.max(0, baseBleed + deltaBleed + tierOfSoulsBonus);
+        return Math.max(0, baseBleed + deltaBleed + dynamicEffectBleed + tierOfSoulsBonus);
     }
 
     /**
