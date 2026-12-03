@@ -1486,10 +1486,54 @@ final class StandardCardsPoliticalActions {
         add(cards, CardBuilder.create("101990")
                 .name("Toreador Justicar")
                 .type("Political Action")
+                .unique()
+                .attributeEffect(Attributes.TITLE, Title.JUSTICAR)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(net.vekn.vtes.effects.ReferendumDefinition.builder()
+                                .termValidator(Attributes.TARGET_MINION, (av, valueStr) -> {
+                                    if (av == null || valueStr == null || valueStr.isBlank()) {
+                                        return false;
+                                    }
+                                    try {
+                                        java.util.UUID targetId = java.util.UUID.fromString(valueStr.trim());
+                                        return av.game().views()
+                                                .filter(v -> targetId.equals(v.id()))
+                                                .findFirst()
+                                                .filter(v -> !v.isContested()
+                                                        && v.optionalEnum(Attributes.REGION,
+                                                                net.vekn.vtes.enums.Region.class, null)
+                                                                == net.vekn.vtes.enums.Region.READY
+                                                        && isVampire().test(av.game(), v)
+                                                        && hasSect(Sect.CAMARILLA).test(av.game(), v)
+                                                        && hasClan("Toreador").test(av.game(), v))
+                                                .isPresent();
+                                    } catch (IllegalArgumentException e) {
+                                        return false;
+                                    }
+                                })
+                                .resolvePassed((game, ref) -> {
+                                    var target = ref.targetMinion().orElse(null);
+                                    var card = ref.action()
+                                            .flatMap(a -> a.optionalId(Attributes.SOURCE_CARD))
+                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .orElse(null);
+                                    if (target != null && card != null) {
+                                        card.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
+                                        target.attachView(card);
+                                        game.checkContest(card);
+                                        game.reconcile();
+                                    }
+                                }))
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                (game, subject) -> game != null && game.views().anyMatch(v ->
+                                        !v.isContested()
+                                        && v.optionalEnum(Attributes.REGION,
+                                                net.vekn.vtes.enums.Region.class, null)
+                                                == net.vekn.vtes.enums.Region.READY
+                                        && isVampire().test(game, v)
+                                        && hasSect(Sect.CAMARILLA).test(game, v)
+                                        && hasClan("Toreador").test(game, v))))));
 
         add(cards, CardBuilder.create("102004")
                 .name("Tradition Upheld")

@@ -558,7 +558,12 @@ public class ReferendumView extends View {
                 ? minion.optionalInteger(Attributes.BONUS_VOTES_AFTER_EDGE_BURNED, 0)
                 : 0;
         int nonPathPenalty = nonPathVotePenaltyForMinion(minion);
-        return Math.max(0, titleVotes + minionVotes + bonusVotes + edgeBurnedBonus - nonPathPenalty);
+        int toreadorJusticarBonus = "101990".equals(optionalCardId().orElse(referendumDefinitionId()))
+                && CardRequirements.hasClan("Toreador").test(game(), minion)
+                ? 1
+                : 0;
+        return Math.max(0,
+                titleVotes + minionVotes + bonusVotes + edgeBurnedBonus + toreadorJusticarBonus - nonPathPenalty);
     }
 
     /**

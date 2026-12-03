@@ -2524,14 +2524,39 @@ final class StandardCardsCombat {
                 .type("Combat")
                 .disciplines("for")
                 .bloodCost("X")
+                .combatEffect(CombatEffectDefinition.builder("100918:press")
+                        .duration(CombatEffectDuration.ROUND)
+                        .usableSteps(CombatStep.PRESS)
+                        .pressGrant(PressGrant.builder("press")
+                                .direction(PressDirection.EITHER)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(isReady()))
+                        .usable(allOf(isReady(), inCombatStep(CombatStep.DAMAGE_RESOLUTION),
+                                (game, subject) -> hasPreventableCombatDamageForFortitude(game)))
+                        .argument(NumberRangeArgument.builder(Attributes.BLOOD_TO_BURN)
+                                .min(actionView -> 0)
+                                .max(actionView -> actionView.subject()
+                                        .map(s -> s.optionalInteger(Attributes.BLOOD, 0))
+                                        .orElse(0))
+                                .unit("blood")
+                                .build())
+                        .evaluate((game, actionView) -> applyHiddenStrength(game, actionView, false)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(isReady())));
+                        .usable(allOf(isReady(), inCombatStep(CombatStep.DAMAGE_RESOLUTION),
+                                (game, subject) -> hasPreventableCombatDamageForFortitude(game)))
+                        .argument(NumberRangeArgument.builder(Attributes.BLOOD_TO_BURN)
+                                .min(actionView -> 0)
+                                .max(actionView -> actionView.subject()
+                                        .map(s -> s.optionalInteger(Attributes.BLOOD, 0))
+                                        .orElse(0))
+                                .unit("blood")
+                                .build())
+                        .evaluate((game, actionView) -> applyHiddenStrength(game, actionView, true))));
 
         add(cards, CardBuilder.create("100925")
                 .name("High Ground")
@@ -4208,13 +4233,23 @@ final class StandardCardsCombat {
                 .type("Combat")
                 .disciplines("pot")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder()
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.handStrikeBonus(
+                                        "102215:inf", 2, DamageType.NORMAL, false, false, true)))
                         .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .usable(allOf(isReady(), inCombatRange(CombatRange.CLOSE))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder()
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.handStrikeBonus(
+                                        "102215:sup", 3, DamageType.NORMAL, false, false, true)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(isReady())));
+                        .usable(allOf(isReady(), inCombatRange(CombatRange.CLOSE)))));
 
         add(cards, CardBuilder.create("101669")
                 .name("Sacrament of Carnage")
@@ -5370,14 +5405,14 @@ final class StandardCardsCombat {
                                 .usableSteps(CombatStep.BEFORE_STRIKES)
                                 .delta(Attributes.STRENGTH, 1, "+1 strength from Torn Signpost"))
                         .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .usable(allOf(isReady(), (game, subject) -> !hasPreternaturalStrength(subject))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.COMBAT)
                                 .usableSteps(CombatStep.BEFORE_STRIKES)
                                 .delta(Attributes.STRENGTH, 2, "+2 strength from Torn Signpost"))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(isReady())));
+                        .usable(allOf(isReady(), (game, subject) -> !hasPreternaturalStrength(subject)))));
 
         add(cards, CardBuilder.create("101995")
                 .name("Torrent")
@@ -6336,6 +6371,41 @@ final class StandardCardsCombat {
                         .filter(p -> p.remaining() > 0 && !p.fortitudeUnpreventable())
                         .findFirst()
                         .ifPresent(p -> combat.applyExternalPrevention(p.packetId(), 1 + bonusBurn)));
+    }
+
+    private static void applyHiddenStrength(
+            net.vekn.vtes.Game game,
+            net.vekn.vtes.views.GameActionView actionView,
+            boolean superior) {
+        int burn = actionView.optionalInteger(Attributes.BLOOD_TO_BURN, 0);
+        if (burn > 0) {
+            actionView.subject().ifPresent(s -> StandardGameActions.payBlood(s, burn));
+        }
+        game.view().currentCombat().ifPresent(combat -> {
+            combat.pendingDamagePackets().stream()
+                    .filter(p -> p.remaining() > 0 && !p.fortitudeUnpreventable())
+                    .findFirst()
+                    .ifPresent(p -> combat.applyExternalPrevention(p.packetId(), 1 + burn));
+            if (superior && actionView.subjectId().isPresent()) {
+                net.vekn.vtes.views.CombatEffectView.builder(game)
+                        .combatId(combat.id())
+                        .definitionId("100918:press")
+                        .duration(CombatEffectDuration.ROUND)
+                        .usesRemaining(1)
+                        .index(combat.nextEffectSequence())
+                        .subjectId(actionView.subjectId().get())
+                        .cardId("100918")
+                        .build();
+                combat.reconcile();
+            }
+        });
+    }
+
+    private static boolean hasPreternaturalStrength(net.vekn.vtes.views.View subject) {
+        return subject != null && subject.attachedViews().stream()
+                .anyMatch(v -> v.isInPlay()
+                        && !v.isContested()
+                        && "101483".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
     private static int cardInt(Card card, String attr) {

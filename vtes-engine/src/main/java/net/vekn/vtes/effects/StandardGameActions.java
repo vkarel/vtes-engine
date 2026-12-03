@@ -716,7 +716,15 @@ public final class StandardGameActions {
      * after a successful bleed.
      */
     public static final String FEVER_PITCH_ATTACH_DECISION = "102321:attach_decision";
-    /** GameAction ID for {@code Gnaeus Aemilius Augustinus} unlock-phase prey minion damage choice. */
+    /**
+     * GameAction ID for {@code Gnaeus Aemilius Augustinus} unlock-phase prey minion
+     * damage choice.
+     */
+    public static final String GNAEUS_UNLOCK_DAMAGE = "201712:unlock_damage";
+    /**
+     * GameAction ID for {@code Gnaeus Aemilius Augustinus} unlock-phase prey minion
+     * damage choice.
+     */
     public static final String GNAEUS_UNLOCK_DAMAGE = "201712:unlock_damage";
     /**
      * Provided modifier ID on attached {@code Shadow Cast [OBL]} (burn for +1
@@ -1218,7 +1226,7 @@ public final class StandardGameActions {
                             return path == null || path.isBlank();
                         }))
                 .argument(OptionChoiceArgument.builder(
-                                Attributes.CHOSEN_PATH, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        Attributes.CHOSEN_PATH, ArgumentPromptSpec.OptionDomain.CUSTOM)
                         .options(actionView -> List.of(
                                 new ArgumentPromptSpec.OptionItem("Caine", "Path of Caine"),
                                 new ArgumentPromptSpec.OptionItem("Cathari", "Path of Cathari"),
@@ -2697,7 +2705,8 @@ public final class StandardGameActions {
                                     .build());
                     UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
                     actor.set(Attributes.LOCKED, true);
-                    game.view().currentReferendum().ifPresent(ref -> ref.cancelMinionVotesAndAbstain(targetId, "Saulot's Guiding Wisdom"));
+                    game.view().currentReferendum()
+                            .ifPresent(ref -> ref.cancelMinionVotesAndAbstain(targetId, "Saulot's Guiding Wisdom"));
                 });
     }
 
@@ -5424,6 +5433,7 @@ public final class StandardGameActions {
                 trueLovesFaceCancel(),
                 feverPitchAttachDecision(),
                 gnaeusUnlockDamageDecision(),
+                gnaeusUnlockDamageDecision(),
                 eyesOfTheWildIntercept(),
                 truthInDarknessUnlock()));
         definitions.addAll(cards.gameActionDefinitions());
@@ -6375,7 +6385,8 @@ public final class StandardGameActions {
         UUID targetId = effect.mandatoryId(Attributes.TARGET_MINION);
         View target = game.getView(targetId);
         target.set(Attributes.LOCKED, true);
-        game.view().currentReferendum().ifPresent(ref -> ref.cancelMinionVotesAndAbstain(target.id(), "Scalpel Tongue"));
+        game.view().currentReferendum()
+                .ifPresent(ref -> ref.cancelMinionVotesAndAbstain(target.id(), "Scalpel Tongue"));
         if (burnBlood) {
             payBlood(target, 1);
         }
@@ -10425,7 +10436,162 @@ public final class StandardGameActions {
     }
 
     /**
-     * Returns the total number of corruption counters on {@code minion} across all players.
+     * Returns the total number of corruption counters on {@code minion} across all
+     * players.
+     *
+     * @param minion the minion view, may be {@code null}
+     * @return total corruption counter count
+     */
+    public static int totalCorruptionCounters(View minion) {
+        if (minion == null) {
+            return 0;
+        }
+        return parsePlayerCountMap(minion.optionalString(Attributes.CORRUPTION_COUNTERS).orElse(""))
+                .values().stream().mapToInt(Integer::intValue).sum();
+    }
+
+    /**
+     * Removes one corruption counter from {@code minion} if any are present.
+     *
+     * @param minion the target minion view, may be {@code null}
+     * @return {@code true} if a corruption counter was removed
+     */
+    public static boolean removeOneCorruptionCounter(View minion) {
+        if (minion == null) {
+            return false;
+        }
+        Map<UUID, Integer> map = parsePlayerCountMap(minion.optionalString(Attributes.CORRUPTION_COUNTERS).orElse(""));
+        if (map.isEmpty()) {
+            return false;
+        }
+        UUID firstKey = map.keySet().iterator().next();
+        int remaining = map.get(firstKey) - 1;
+        if (remaining > 0) {
+            map.put(firstKey, remaining);
+        } else {
+            map.remove(firstKey);
+        }
+        String serialized = map.entrySet().stream()
+                .map(e -> e.getKey() + ":" + e.getValue())
+                .collect(java.util.stream.Collectors.joining(","));
+        minion.set(Attributes.CORRUPTION_COUNTERS, serialized.isEmpty() ? null : serialized);
+        return true;
+    }
+
+    /**
+     * Returns {@code true} if {@code playerId} controls at least one uncontested
+     * in-play
+     * vampire matching {@code cardId}.
+     *
+     * @param game     the current game instance
+     * @param playerId controller player UUID
+     * @param cardId   crypt card ID
+     * @return {@code true} when such a vampire is in play and uncontested
+     */
+    public static boolean hasInPlayVampire(Game game, UUID playerId, String cardId) {
+        if (game == null || playerId == null || cardId == null) {
+            return false;
+        }
+        return game.views().anyMatch(v -> v.isInPlay()
+                && !v.isContested()
+                && playerId.equals(v.controllerId())
+                && CardRequirements.isVampire().test(game, v)
+                && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+    }
+
+    /**
+     * Creates the {@code Gnaeus Aemilius Augustinus} unlock-phase prompt allowing
+     * the prey
+     * to choose one ready minion they control to take 1 unpreventable damage.
+     *
+     * @return the {@link GameActionDefinition} for Gnaeus unlock damage
+     */
+    public static GameActionDefinition gnaeusUnlockDamageDecision() {
+        return GameActionDefinitionBuilder.create(GNAEUS_UNLOCK_DAMAGE)
+                .name("Gnaeus Aemilius Augustinus: Choose Ready Minion for 1 Unpreventable Damage")
+                .use()
+                .assignable(isPlayer())
+                .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) -> {
+                    if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                        return false;
+                    }
+                    try {
+                        UUID targetId = UUID.fromString(valueStr.trim());
+                        UUID ctrlId = actionView.controllerId();
+                        return actionView.game().views()
+                                .filter(v -> targetId.equals(v.id()))
+                                .findFirst()
+                                .filter(v -> !v.isContested()
+                                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        && ctrlId.equals(v.controllerId())
+                                        && CardRequirements.isMinion().test(actionView.game(), v))
+                                .isPresent();
+                    } catch (IllegalArgumentException e) {
+                        return false;
+                    }
+                })
+                .evaluate((game, actionView) -> actionView.optionalId(Attributes.TARGET_MINION)
+                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                        .ifPresent(target -> {
+                            if (CardRequirements.isVampire().test(game, target)) {
+                                if (target.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                                    payBlood(target, 1);
+                                } else {
+                                    target.moveTo(Region.TORPOR);
+                                }
+                            } else {
+                                int newLife = target.optionalInteger(Attributes.LIFE, 0) - 1;
+                                target.set(Attributes.LIFE, newLife);
+                                if (newLife <= 0) {
+                                    burnPermanentToAshHeap(game, target);
+                                }
+                            }
+                            game.reconcile();
+                        }))
+                .build();
+    }
+
+    /**
+     * Triggers {@code Gnaeus Aemilius Augustinus} during {@code active}'s unlock
+     * phase if
+     * {@code active} controls an uncontested ready Gnaeus and their prey controls
+     * at least
+     * one ready uncontested minion.
+     *
+     * @param game   the current game instance
+     * @param active the active player entering unlock phase
+     */
+    public static void maybeTriggerGnaeusUnlock(Game game, PlayerView active) {
+        if (game == null || active == null || active.isOusted()) {
+            return;
+        }
+        boolean hasReadyGnaeus = game.views().anyMatch(v -> !v.isContested()
+                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && active.id().equals(v.controllerId())
+                && "201712".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (!hasReadyGnaeus) {
+            return;
+        }
+        PlayerView prey = active.optionalId(Attributes.PREY)
+                .map(id -> game.view().player(id))
+                .filter(p -> !p.isOusted())
+                .orElse(null);
+        if (prey == null) {
+            return;
+        }
+        boolean preyHasReadyMinion = game.views().anyMatch(v -> !v.isContested()
+                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && prey.id().equals(v.controllerId())
+                && CardRequirements.isMinion().test(game, v));
+        if (!preyHasReadyMinion) {
+            return;
+        }
+        openFollowUpPrompt(game, GNAEUS_UNLOCK_DAMAGE, prey.id(), prey.id(), null, Map.of());
+    }
+
+    /**
+     * Returns the total number of corruption counters on {@code minion} across all
+     * players.
      *
      * @param minion the minion view, may be {@code null}
      * @return total corruption counter count
@@ -10510,156 +10676,4 @@ public final class StandardGameActions {
                                 .filter(v -> !v.isContested()
                                         && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                         && ctrlId.equals(v.controllerId())
-                                        && CardRequirements.isMinion().test(actionView.game(), v))
-                                .isPresent();
-                    } catch (IllegalArgumentException e) {
-                        return false;
-                    }
-                })
-                .evaluate((game, actionView) -> actionView.optionalId(Attributes.TARGET_MINION)
-                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
-                        .ifPresent(target -> {
-                            if (CardRequirements.isVampire().test(game, target)) {
-                                if (target.optionalInteger(Attributes.BLOOD, 0) >= 1) {
-                                    payBlood(target, 1);
-                                } else {
-                                    target.moveTo(Region.TORPOR);
-                                }
-                            } else {
-                                int newLife = target.optionalInteger(Attributes.LIFE, 0) - 1;
-                                target.set(Attributes.LIFE, newLife);
-                                if (newLife <= 0) {
-                                    burnPermanentToAshHeap(game, target);
-                                }
-                            }
-                            game.reconcile();
-                        }))
-                .build();
-    }
-
-    /**
-     * Triggers {@code Gnaeus Aemilius Augustinus} during {@code active}'s unlock phase if
-     * {@code active} controls an uncontested ready Gnaeus and their prey controls at least
-     * one ready uncontested minion.
-     *
-     * @param game   the current game instance
-     * @param active the active player entering unlock phase
-     */
-    public static void maybeTriggerGnaeusUnlock(Game game, PlayerView active) {
-        if (game == null || active == null || active.isOusted()) {
-            return;
-        }
-        boolean hasReadyGnaeus = game.views().anyMatch(v -> !v.isContested()
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && active.id().equals(v.controllerId())
-                && "201712".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
-        if (!hasReadyGnaeus) {
-            return;
-        }
-        PlayerView prey = active.optionalId(Attributes.PREY)
-                .map(id -> game.view().player(id))
-                .filter(p -> !p.isOusted())
-                .orElse(null);
-        if (prey == null) {
-            return;
-        }
-        boolean preyHasReadyMinion = game.views().anyMatch(v -> !v.isContested()
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && prey.id().equals(v.controllerId())
-                && CardRequirements.isMinion().test(game, v));
-        if (!preyHasReadyMinion) {
-            return;
-        }
-        openFollowUpPrompt(game, GNAEUS_UNLOCK_DAMAGE, prey.id(), prey.id(), null, Map.of());
-    }
-
-    private static Map<UUID, Integer> parsePlayerCountMap(String raw) {
-        Map<UUID, Integer> result = new LinkedHashMap<>();
-        if (raw == null || raw.isBlank()) {
-            return result;
-        }
-        for (String entry : raw.split(",")) {
-            String trimmed = entry.trim();
-            int sep = trimmed.indexOf(':');
-            if (sep <= 0 || sep >= trimmed.length() - 1) {
-                continue;
-            }
-            try {
-                UUID id = UUID.fromString(trimmed.substring(0, sep));
-                int val = Integer.parseInt(trimmed.substring(sep + 1));
-                if (val > 0) {
-                    result.put(id, val);
-                }
-            } catch (IllegalArgumentException ignored) {
-                // ignore malformed entry
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Creates the internal follow-up {@link GameActionDefinition} for
-     * {@code The Platinum Protocol [pro]} prompting the acting player to put 1
-     * corruption counter on a minion controlled by the target Methuselah.
-     *
-     * @return the {@code The Platinum Protocol [pro]} corruption definition
-     */
-    public static GameActionDefinition platinumProtocolCorrupt() {
-        return GameActionDefinitionBuilder.create(PLATINUM_PROTOCOL_CORRUPT)
-                .name("The Platinum Protocol: Place Corruption Counter")
-                .use()
-                .assignable(isPlayer())
-                .usable((game, subject) -> false)
-                .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) -> {
-                    if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                        return false;
-                    }
-                    UUID targetId;
-                    try {
-                        targetId = UUID.fromString(valueStr.trim());
-                    } catch (IllegalArgumentException e) {
-                        return false;
-                    }
-                    UUID targetPlayerId = parentActionTargetPlayerId(actionView);
-                    if (targetPlayerId == null) {
-                        return false;
-                    }
-                    return actionView.game().views()
-                            .filter(v -> targetId.equals(v.id()))
-                            .anyMatch(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                    && isMinion().test(actionView.game(), v));
-                })
-                .evaluate((game, actionView) -> {
-                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
-                    addCorruptionCounter(target, actionView.controllerId(), 1);
-                    finishParentFollowUp(game, actionView);
-                })
-                .build();
-    }
-
-    /**
-     * Resolves {@code The Platinum Protocol}: resolves the bleed and, if
-     * {@code [pro]}
-     * was used and the bleed succeeded ({@code > 0}), prompts the acting player to
-     * put 1 corruption counter on a minion controlled by the target Methuselah.
-     *
-     * @param game    the current game instance, may be {@code null}
-     * @param action  the ongoing action view, may be {@code null}
-     * @param withPro {@code true} if {@code [pro]} was used
-     */
-    public static void resolvePlatinumProtocolAction(Game game, ActionView action, boolean withPro) {
-        if (game == null || action == null || action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
-            return;
-        }
-        int dealt = resolveBleedAction(game, action);
-        if (!withPro || dealt <= 0) {
-            return;
-        }
-        Optional<PlayerView> targetOpt = action.targetPlayer().filter(p -> !p.isOusted());
-        if (targetOpt.isEmpty()) {
-            return;
-        }
-        UUID targetPlayerId = targetOpt.get().id();
-        boolean hasReadyMinion = game.views()
 ... [truncated for diff preview]

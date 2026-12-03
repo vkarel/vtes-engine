@@ -13,6 +13,7 @@ import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.NumberRangeArgument;
+import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.enums.ActionKind;
@@ -26,6 +27,7 @@ import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.enums.Sect;
@@ -35,6 +37,8 @@ import net.vekn.vtes.events.Events;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.CombatEffectView;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.View;
 
@@ -3436,8 +3440,16 @@ final class StandardCardsAlliesAndRetainers {
                                 .life(1)
                                 .strength(0)
                                 .bleed(0)
+                                .subtype("Animal")
                                 .disciplines("ani")
                                 .bloodCost(1)
+                                .combatEffect(CombatEffectDefinition.builder("102065:press_effect")
+                                                .duration(CombatEffectDuration.ROUND)
+                                                .usableSteps(CombatStep.PRESS)
+                                                .pressGrant(PressGrant.builder("102065:press_grant")
+                                                                .direction(PressDirection.EITHER)
+                                                                .usage(CombatGrantUsage.SINGLE_USE)
+                                                                .build()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(1, 0, false,
                                                                 null, null, null, Attributes.EFFECT_LEVEL_INFERIOR))
@@ -3451,7 +3463,126 @@ final class StandardCardsAlliesAndRetainers {
                                                 .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
                                                                 canPayBlood(1)))
-                                                .usable(StandardGameActions.handProviderUsable())));
+                                                .usable(StandardGameActions.handProviderUsable()))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102065:press")
+                                                .name("Underbridge Stray: Burn 1 Life for 1 Press")
+                                                .use()
+                                                .assignable(isPlayer())
+                                                .usable((game, provider, subject) -> {
+                                                        if (provider == null || !provider.isInPlay()
+                                                                        || provider.isContested()
+                                                                        || provider.optionalInteger(Attributes.LIFE,
+                                                                                        0) < 1
+                                                                        || subject == null || !subject.id().equals(
+                                                                                        provider.controllerId())) {
+                                                                return false;
+                                                        }
+                                                        CombatView combat = game.view().currentCombat().orElse(null);
+                                                        return combat != null
+                                                                        && (subject.id().equals(combat.actingMinion()
+                                                                                        .controllerId())
+                                                                                        || subject.id().equals(combat
+                                                                                                        .defendingMinion()
+                                                                                                        .controllerId()));
+                                                })
+                                                .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                                                        UUID playerId = av.subject().map(View::id).orElse(null);
+                                                        CombatView combat = game.view().currentCombat().orElse(null);
+                                                        if (playerId == null || combat == null) {
+                                                                return;
+                                                        }
+                                                        int newLife = provider.optionalInteger(Attributes.LIFE, 0) - 1;
+                                                        provider.set(Attributes.LIFE, newLife);
+                                                        if (newLife <= 0) {
+                                                                StandardGameActions.burnPermanentToAshHeap(game,
+                                                                                provider);
+                                                        }
+                                                        View combatant = playerId.equals(
+                                                                        combat.actingMinion().controllerId())
+                                                                                        ? combat.actingMinion()
+                                                                                        : combat.defendingMinion();
+                                                        CombatEffectView.builder(game)
+                                                                        .combatId(combat.id())
+                                                                        .definitionId("102065:press_effect")
+                                                                        .duration(CombatEffectDuration.ROUND)
+                                                                        .usesRemaining(1)
+                                                                        .index(combat.nextEffectSequence())
+                                                                        .subjectId(combatant.id())
+                                                                        .sourceCardId(provider.id())
+                                                                        .cardId("102065")
+                                                                        .build();
+                                                        combat.reconcile();
+                                                        game.reconcile();
+                                                })))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102065:unlock")
+                                                .name("Underbridge Stray: Burn to Unlock Controlled Minion")
+                                                .use()
+                                                .assignable(isPlayer())
+                                                .usable((game, provider, subject) -> {
+                                                        if (provider == null || !provider.isInPlay()
+                                                                        || provider.isContested()
+                                                                        || subject == null || !subject.id().equals(
+                                                                                        provider.controllerId())) {
+                                                                return false;
+                                                        }
+                                                        ActionView action = game.view().currentAction().orElse(null);
+                                                        if (action == null || !action.isDirected()
+                                                                        || !subject.id().equals(
+                                                                                        action.targetPlayerId()
+                                                                                                        .orElse(null))
+                                                                        || provider.id().equals(action
+                                                                                        .blockingMinionId()
+                                                                                        .orElse(null))) {
+                                                                return false;
+                                                        }
+                                                        return game.views().anyMatch(v -> v.isInPlay()
+                                                                        && !v.isContested()
+                                                                        && v.optionalEnum(Attributes.REGION,
+                                                                                        Region.class, null) == Region.READY
+                                                                        && v.optionalBoolean(Attributes.LOCKED, false)
+                                                                        && subject.id().equals(v.controllerId())
+                                                                        && isMinion().test(game, v));
+                                                })
+                                                .argumentValidator(Attributes.TARGET_MINION, (av, valueStr) -> {
+                                                        if (av == null || valueStr == null || valueStr.isBlank()) {
+                                                                return false;
+                                                        }
+                                                        try {
+                                                                UUID targetId = UUID.fromString(valueStr.trim());
+                                                                UUID ctrlId = av.subject().map(View::id).orElse(null);
+                                                                return av.game().views()
+                                                                                .filter(v -> targetId.equals(v.id()))
+                                                                                .findFirst()
+                                                                                .filter(v -> v.isInPlay()
+                                                                                                && !v.isContested()
+                                                                                                && v.optionalEnum(
+                                                                                                                Attributes.REGION,
+                                                                                                                Region.class,
+                                                                                                                null) == Region.READY
+                                                                                                && v.optionalBoolean(
+                                                                                                                Attributes.LOCKED,
+                                                                                                                false)
+                                                                                                && ctrlId != null
+                                                                                                && ctrlId.equals(v
+                                                                                                                .controllerId())
+                                                                                                && isMinion().test(
+                                                                                                                av.game(),
+                                                                                                                v))
+                                                                                .isPresent();
+                                                        } catch (IllegalArgumentException e) {
+                                                                return false;
+                                                        }
+                                                })
+                                                .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                                                        StandardGameActions.burnPermanentToAshHeap(game, provider);
+                                                        av.optionalId(Attributes.TARGET_MINION)
+                                                                        .flatMap(id -> game.views()
+                                                                                        .filter(v -> id.equals(v.id()))
+                                                                                        .findFirst())
+                                                                        .ifPresent(target -> target.set(
+                                                                                        Attributes.LOCKED, false));
+                                                        game.reconcile();
+                                                }))));
 
                 add(cards, CardBuilder.create("102087")
                                 .name("Vagabond Mystic")

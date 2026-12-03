@@ -16,6 +16,7 @@ import net.vekn.vtes.effects.WeaponDefinition;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatRangeDirection;
+import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.EntityType;
@@ -24,8 +25,10 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 
@@ -294,10 +297,53 @@ final class StandardCardsEquipment {
         add(cards, CardBuilder.create("100243")
                 .name("Bowl of Convergence")
                 .type("Equipment")
+                .unique()
+                .poolCost(1)
+                .attributeEffect(Attributes.INTERCEPT, 1,
+                        host -> host != null && hasDiscipline("aus").test(host.game(), host))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1))))
+                .providedGameAction(GameActionDefinitionBuilder.create("100243:aus_intercept")
+                        .name("Bowl of Convergence [AUS]: Burn 1 Blood for +1 Intercept")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || subject == null || !subject.id().equals(provider.controllerId())) {
+                                return false;
+                            }
+                            UUID bearerId = provider.attachedToId().orElse(null);
+                            if (bearerId == null) {
+                                return false;
+                            }
+                            View bearer = game.getView(bearerId);
+                            if (!bearer.isInPlay() || bearer.isContested()
+                                    || !hasSuperiorDiscipline("aus").test(game, bearer)
+                                    || !canPayBlood(1).test(game, bearer)) {
+                                return false;
+                            }
+                            ActionView action = game.view().currentAction().orElse(null);
+                            return action != null
+                                    && bearerId.equals(action.blockingMinionId().orElse(null));
+                        })
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                            UUID bearerId = provider.attachedToId().orElse(null);
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (bearerId == null || action == null) {
+                                return;
+                            }
+                            View bearer = game.getView(bearerId);
+                            if (canPayBlood(1).test(game, bearer)) {
+                                StandardGameActions.payBlood(bearer, 1);
+                                action.set(Attributes.INTERCEPT, action.optionalInteger(Attributes.INTERCEPT, 0) + 1);
+                            }
+                        }))));
 
         add(cards, CardBuilder.create("100246")
                 .name("Brass Knuckles")
@@ -876,9 +922,63 @@ final class StandardCardsEquipment {
                 .type("Equipment")
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1),
+                                (game, subject) -> subject != null && subject.attachedViews().stream()
+                                        .noneMatch(v -> v.isInPlay()
+                                                && !v.isContested()
+                                                && "101040".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))))
+                .providedGameAction(GameActionDefinitionBuilder.create("101040:prevent_damage")
+                        .name("Kevlar Vest: Prevent Damage (2 Gun / 1 Other)")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || subject == null || !subject.id().equals(provider.controllerId())) {
+                                return false;
+                            }
+                            UUID bearerId = provider.attachedToId().orElse(null);
+                            CombatView combat = game.view().currentCombat().orElse(null);
+                            if (bearerId == null || combat == null || combat.step() != CombatStep.DAMAGE_RESOLUTION) {
+                                return false;
+                            }
+                            if (combat.id().equals(provider.optionalId("kevlarUsedCombatId").orElse(null))) {
+                                return false;
+                            }
+                            return combat.pendingDamagePackets().stream()
+                                    .anyMatch(p -> p.remaining() > 0
+                                            && !p.unpreventable()
+                                            && bearerId.equals(p.targetMinionId()));
+                        })
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                            UUID bearerId = provider.attachedToId().orElse(null);
+                            CombatView combat = game.view().currentCombat().orElse(null);
+                            if (bearerId == null || combat == null) {
+                                return;
+                            }
+                            DamagePacket pkt = combat.pendingDamagePackets().stream()
+                                    .filter(p -> p.remaining() > 0
+                                            && !p.unpreventable()
+                                            && bearerId.equals(p.targetMinionId()))
+                                    .findFirst()
+                                    .orElse(null);
+                            if (pkt != null) {
+                                boolean isGunStrike = pkt.sourceKind() == DamageSourceKind.MINION
+                                        && pkt.sourceCardId() != null
+                                        && java.util.Optional.ofNullable(game.cards().byId(pkt.sourceCardId()))
+                                                .flatMap(Card::weaponDefinition)
+                                                .map(w -> w.weaponType() == WeaponDefinition.WeaponType.RANGED)
+                                                .orElse(false);
+                                int amount = isGunStrike ? 2 : 1;
+                                provider.set("kevlarUsedCombatId", combat.id());
+                                combat.applyExternalPrevention(pkt.packetId(), amount);
+                            }
+                        }))));
 
         add(cards, CardBuilder.create("101065")
                 .name("Kpist m/45")

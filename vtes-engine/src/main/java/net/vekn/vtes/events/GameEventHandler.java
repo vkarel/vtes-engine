@@ -1124,6 +1124,11 @@ public class GameEventHandler {
                 return;
             }
         }
+        if (outcome == ActionOutcome.BLOCKED
+                && openPostActionWindowIfApplicable(game, game.view(), action)) {
+            context.leave();
+            return;
+        }
 
         for (ActionEffectView effectView : effects) {
             for (ActionResolutionEffect resolutionEffect : effectView.definition().resolutionEffects()) {

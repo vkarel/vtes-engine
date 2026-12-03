@@ -14,12 +14,14 @@ import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
 import static net.vekn.vtes.effects.StandardGameActions.addBloodToUncontrolledTarget;
@@ -3362,13 +3364,23 @@ final class StandardCardsActions {
                 .disciplines("tha")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction(StandardCardsActions::resolveMagicOfTheSmith))
                         .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1),
+                                (game, subject) -> hasEquippableLibraryEquipment(game, subject)))
+                        .argumentValidator(Attributes.TARGET_CARD, StandardCardsActions::validateMagicOfTheSmithTarget))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(3)
+                                .directed(false)
+                                .resolveAction(StandardCardsActions::resolveMagicOfTheSmith))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1),
+                                (game, subject) -> hasEquippableLibraryEquipment(game, subject)))
+                        .argumentValidator(Attributes.TARGET_CARD, StandardCardsActions::validateMagicOfTheSmithTarget)));
 
         add(cards, CardBuilder.create("101147")
                 .name("Make the Misere")
@@ -4102,14 +4114,26 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("pot")
                 .bloodCost(1)
+                .attributeEffect(Attributes.STRENGTH, 1, Attributes.EFFECT_LEVEL_INFERIOR)
+                .attributeEffect(Attributes.STRENGTH, 2, Attributes.EFFECT_LEVEL_SUPERIOR)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(2)
+                                .directed(false)
+                                .resolveAction((game, action) -> resolvePreternaturalStrength(
+                                        game, action, Attributes.EFFECT_LEVEL_INFERIOR)))
                         .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1),
+                                (game, subject) -> !hasAttachedCardId(subject, "101483"))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(2)
+                                .directed(false)
+                                .resolveAction((game, action) -> resolvePreternaturalStrength(
+                                        game, action, Attributes.EFFECT_LEVEL_SUPERIOR)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1),
+                                (game, subject) -> !hasAttachedCardId(subject, "101483")))));
 
         add(cards, CardBuilder.create("101486")
                 .name("Principia Discordia")
@@ -4690,13 +4714,95 @@ final class StandardCardsActions {
                 .disciplines("aus")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> {
+                                    PlayerView prey = action.actingPlayer()
+                                            .map(PlayerView::prey)
+                                            .filter(p -> !p.isOusted())
+                                            .orElse(null);
+                                    if (prey == null) {
+                                        return;
+                                    }
+                                    action.optionalId(Attributes.TARGET_CARD)
+                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND)
+                                            .filter(v -> prey.id().equals(v.controllerId()))
+                                            .ifPresent(card -> {
+                                                card.moveTo(Region.ASH_HEAP);
+                                                prey.reconcile();
+                                                game.reconcile();
+                                            });
+                                }))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1),
+                                (game, subject) -> {
+                                    if (subject == null) {
+                                        return false;
+                                    }
+                                    PlayerView prey = game.view().player(subject.controllerId()).prey();
+                                    return prey != null && !prey.isOusted() && !prey.hand().isEmpty();
+                                }))
+                        .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) -> {
+                            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                                return false;
+                            }
+                            try {
+                                UUID targetId = UUID.fromString(valueStr.trim());
+                                PlayerView prey = actionView.game().view()
+                                        .player(actionView.controllerId()).prey();
+                                if (prey == null || prey.isOusted()) {
+                                    return false;
+                                }
+                                return actionView.game().views()
+                                        .filter(v -> targetId.equals(v.id()))
+                                        .findFirst()
+                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                                                && prey.id().equals(v.controllerId()))
+                                        .isPresent();
+                            } catch (IllegalArgumentException e) {
+                                return false;
+                            }
+                        }))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> {
+                                    PlayerView prey = action.actingPlayer()
+                                            .map(PlayerView::prey)
+                                            .filter(p -> !p.isOusted())
+                                            .orElse(null);
+                                    View card = action.optionalId(Attributes.SOURCE_CARD)
+                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .orElse(null);
+                                    if (prey != null && card != null) {
+                                        card.moveTo(Region.IN_PLAY);
+                                        prey.attachView(card);
+                                        game.reconcile();
+                                    }
+                                }))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
+                .providedGameAction(GameActionDefinitionBuilder.create("101627:burn")
+                        .name("Revelations: Burn Card")
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .resolveAction((game, action) -> action.optionalId(Attributes.SOURCE_CARD)
+                                        .or(() -> action.optionalId(Attributes.TARGET_CARD))
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .ifPresent(card -> {
+                                            StandardGameActions.burnPermanentToAshHeap(game, card);
+                                            game.reconcile();
+                                        })))
+                        .assignable(isMinion())
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && inPhase(Phase.MINION).test(game, subject)
+                                && isReadyAndUnlocked().test(game, subject))));
 
         add(cards, CardBuilder.create("101632")
                 .name("Rewilding")
@@ -6329,6 +6435,113 @@ final class StandardCardsActions {
                         .action()
                         .assignable(isMinion())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+    }
+
+    private static boolean hasEquippableLibraryEquipment(net.vekn.vtes.Game game, net.vekn.vtes.views.View subject) {
+        if (game == null || subject == null) {
+            return false;
+        }
+        java.util.UUID ctrlId = subject.controllerId();
+        return game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, net.vekn.vtes.enums.Region.class, null) == net.vekn.vtes.enums.Region.LIBRARY
+                && ctrlId.equals(v.ownerId())
+                && isEligibleMagicOfTheSmithEquipment(game, subject, v));
+    }
+
+    private static boolean validateMagicOfTheSmithTarget(
+            net.vekn.vtes.views.GameActionView actionView, String valueStr) {
+        if (actionView == null || valueStr == null || valueStr.isBlank()) {
+            return false;
+        }
+        try {
+            java.util.UUID targetId = java.util.UUID.fromString(valueStr.trim());
+            net.vekn.vtes.views.View subject = actionView.subject().orElse(null);
+            if (subject == null) {
+                return false;
+            }
+            java.util.UUID ctrlId = subject.controllerId();
+            return actionView.game().views()
+                    .filter(v -> targetId.equals(v.id()))
+                    .findFirst()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, net.vekn.vtes.enums.Region.class, null)
+                            == net.vekn.vtes.enums.Region.LIBRARY
+                            && ctrlId.equals(v.ownerId())
+                            && isEligibleMagicOfTheSmithEquipment(actionView.game(), subject, v))
+                    .isPresent();
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private static boolean isEligibleMagicOfTheSmithEquipment(
+            net.vekn.vtes.Game game, net.vekn.vtes.views.View subject, net.vekn.vtes.views.View eqView) {
+        Card eqCard = eqView.optionalCard().orElse(null);
+        if (eqCard == null || !"Equipment".equals(eqCard.get(Card.TYPE))) {
+            return false;
+        }
+        int bloodCost = net.vekn.vtes.effects.CardCostCalculator.parsePrintedCost(eqCard, Card.BLOOD_COST);
+        int poolCost = net.vekn.vtes.effects.CardCostCalculator.parsePrintedCost(eqCard, Card.POOL_COST);
+        if (bloodCost > 0 && !canPayBlood(bloodCost).test(game, subject)) {
+            return false;
+        }
+        if (poolCost > 0 && !canPayPool(poolCost).test(game, subject)) {
+            return false;
+        }
+        return eqCard.gameActions(game).findAny().isEmpty()
+                || eqCard.gameActions(game).anyMatch(def -> def.isAssignable(game, subject));
+    }
+
+    private static void resolveMagicOfTheSmith(
+            net.vekn.vtes.Game game, net.vekn.vtes.views.ActionView action) {
+        net.vekn.vtes.views.View actor = action.actingMinion().orElse(null);
+        net.vekn.vtes.views.PlayerView actorPlayer = action.actingPlayer().orElse(null);
+        if (actor == null || actorPlayer == null) {
+            return;
+        }
+        action.optionalId(Attributes.TARGET_CARD)
+                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                .filter(v -> v.optionalEnum(Attributes.REGION, net.vekn.vtes.enums.Region.class, null)
+                        == net.vekn.vtes.enums.Region.LIBRARY)
+                .ifPresent(eq -> {
+                    Card eqCard = eq.optionalCard().orElse(null);
+                    if (eqCard != null) {
+                        int bloodCost = net.vekn.vtes.effects.CardCostCalculator.parsePrintedCost(eqCard, Card.BLOOD_COST);
+                        int poolCost = net.vekn.vtes.effects.CardCostCalculator.parsePrintedCost(eqCard, Card.POOL_COST);
+                        if (bloodCost > 0) {
+                            StandardGameActions.payBlood(actor, bloodCost);
+                        }
+                        if (poolCost > 0) {
+                            StandardGameActions.payPool(game, actorPlayer, poolCost);
+                        }
+                    }
+                    eq.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
+                    actor.attachView(eq);
+                    game.checkContest(eq);
+                    actorPlayer.reconcile();
+                    actorPlayer.shuffle(actorPlayer.library());
+                    game.reconcile();
+                });
+    }
+
+    private static void resolvePreternaturalStrength(
+            net.vekn.vtes.Game game, net.vekn.vtes.views.ActionView action, String level) {
+        net.vekn.vtes.views.View actor = action.actingMinion().orElse(null);
+        net.vekn.vtes.views.View card = action.optionalId(Attributes.SOURCE_CARD)
+                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                .orElse(null);
+        if (actor != null && card != null) {
+            card.setEffectLevel(level);
+            card.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
+            actor.attachView(card);
+            game.reconcile();
+        }
+    }
+
+    private static boolean hasAttachedCardId(net.vekn.vtes.views.View subject, String cardId) {
+        return subject != null && subject.attachedViews().stream()
+                .anyMatch(v -> v.isInPlay()
+                        && !v.isContested()
+                        && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
     private static void add(Map<String, Card> cards, CardBuilder builder) {

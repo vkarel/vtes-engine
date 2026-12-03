@@ -10,7 +10,9 @@ import net.vekn.vtes.effects.DamagePreventionSpec;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.NumberRangeArgument;
+import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StrikeDefinition;
+import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRange;
@@ -18,6 +20,7 @@ import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
+import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.effects.StandardGameActions;
@@ -1541,13 +1544,25 @@ final class StandardCardsActionModifiers {
                 .disciplines("for")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .usablePostAction()
+                                .onAttach((game, action, effect) -> action.actingMinion()
+                                        .ifPresent(actor -> actor.set(Attributes.LOCKED, false))))
                         .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(isReady(), canPayBlood(1),
+                                (game, subject) -> game != null && game.view().currentAction()
+                                        .map(a -> a.outcome().orElse(null) == ActionOutcome.SUCCESSFUL)
+                                        .orElse(false))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .usablePostAction()
+                                .onAttach((game, action, effect) -> action.actingMinion()
+                                        .ifPresent(actor -> actor.set(Attributes.LOCKED, false))))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(allOf(isReady(), canPayBlood(1),
+                                (game, subject) -> game != null && game.view().currentAction()
+                                        .map(a -> a.outcome().orElse(null) == ActionOutcome.BLOCKED)
+                                        .orElse(false)))));
 
         add(cards, CardBuilder.create("100802")
                 .name("Gang Tactics")
@@ -3048,11 +3063,22 @@ final class StandardCardsActionModifiers {
                 .disciplines("cel")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder()
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.DETERMINE_RANGE, CombatStep.PRESS)
+                                .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                        .direction(CombatRangeDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build())
+                                .pressGrant(PressGrant.builder("press")
+                                        .direction(PressDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build()))
                         .assignable(allOf(isVampire(), hasDiscipline("cel")))
                         .usable(allOf(isReady(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Resist Earth's Grasp"))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
                         .usable(allOf(isReady(), canPayBlood(1)))));
 
