@@ -102,6 +102,7 @@
     "standard_influence_to": "Influence (+Blood)",
     "standard_influence_from": "Influence (-Blood)",
     "standard_influence_out": "Influence Out",
+    "standard_influence_choose_path": "Choose Sabbat Path (-1 Blood)",
     "standard_influence_draw_crypt": "Draw Crypt Card (4 Tr, 1 Pool)",
     "standard_draw_card": "Draw Card",
     "standard_discard": "Discard",
@@ -168,6 +169,8 @@
     "gameActionLogTitle": "Game Action Log",
     "clientEventLogTitle": "Client Event Log",
     "stats": {
+      "sect": "Sect: {{value}}",
+      "path": "Path: {{value}}",
       "blood": "Blood {{value}}",
       "cap": "Cap {{value}}",
       "life": "Life {{value}}",
@@ -175,6 +178,8 @@
       "stealth": "Stealth {{value}}",
       "intercept": "Intercept {{value}}",
       "strength": "Strength {{value}}",
+      "hunt": "Hunt {{value}}",
+      "votes": "Votes {{value}}",
       "cost": "Cost {{value}}",
       "contestedTitle": "Contested Title: {{title}}",
       "locked": "Locked"
@@ -195,14 +200,14 @@
     },
     "referendum": {
       "title": "Referendum ({{state}})",
-      "tally": "For: {{forVotes}} · Against: {{againstVotes}}",
-      "voteFor": "Vote For ({{source}}, {{votes}})",
-      "voteAgainst": "Vote Against ({{source}}, {{votes}})",
+      "tally": "In Favor: {{forVotes}} · Opposed: {{againstVotes}}",
+      "voteFor": "Vote In Favor ({{source}}, {{votes}})",
+      "voteAgainst": "Vote Opposed ({{source}}, {{votes}})",
       "player": "Player",
-      "burnEdgeFor": "Burn Edge: Vote For",
-      "burnEdgeAgainst": "Burn Edge: Vote Against",
-      "priscusBallotFor": "Priscus Ballot For ({{minion}})",
-      "priscusBallotAgainst": "Priscus Ballot Against ({{minion}})",
+      "burnEdgeFor": "Burn Edge: Vote In Favor",
+      "burnEdgeAgainst": "Burn Edge: Vote Opposed",
+      "priscusBallotFor": "Priscus Ballot In Favor ({{minion}})",
+      "priscusBallotAgainst": "Priscus Ballot Opposed ({{minion}})",
       "passImpulse": "Pass Referendum Impulse"
     },
     "combat": {
@@ -260,19 +265,29 @@
     },
     "action": {
       "title": "Action: {{title}}",
+      "directed": "Directed",
+      "undirected": "Undirected",
       "stealthVsIntercept": "Stealth {{stealth}} vs Intercept {{intercept}}",
       "bleed": "Bleed {{amount}}",
+      "hunt": "Hunt {{amount}}",
       "referendumState": "Referendum: {{state}}",
       "actingSide": "Acting — {{player}}",
       "actingMinion": "Acting Minion",
       "card": "Card: {{card}}",
+      "modifiersTitle": "Action Modifiers",
       "noModifiers": "No modifiers played",
+      "temporaryEffectsTitle": "Temporary Effects & Active Modifiers",
+      "limitedBleed": "Limited Bleed",
       "blockingSide": "Blocking",
       "blockingSideWithPlayer": "Blocking — {{player}}",
       "blockingMinion": "Blocking Minion",
       "attempt": "Attempt #{{attempt}}",
       "noBlocker": "No blocker declared yet",
-      "noReactions": "No reactions played"
+      "reactionsTitle": "Reactions",
+      "noReactions": "No reactions played",
+      "factorsTitle": "Other Factors",
+      "declinedBlocks": "Declined: {{players}}",
+      "attemptedBlockers": "Attempted blockers: {{blockers}}"
     },
     "referendum": {
       "ariaLabel": "Referendum vote tally",
@@ -280,8 +295,15 @@
       "votesTitle": "Referendum Votes",
       "calledBy": "Called by {{player}}",
       "inFavor": "In Favor",
-      "against": "Against",
-      "noVotes": "No votes cast"
+      "opposed": "Opposed",
+      "abstain": "Abstain",
+      "passingBy": "Passing by {{margin}}",
+      "failingBy": "Failing by {{margin}}",
+      "draw": "Draw",
+      "forcedBadge": "Forced",
+      "forcedTooltip": "Forced by: {{reason}}",
+      "noVotes": "No votes cast",
+      "noAbstentions": "No abstentions"
     },
     "combat": {
       "title": "Combat — Round {{round}}",
@@ -292,7 +314,11 @@
       "strength": "Strength {{strength}}",
       "additionalStrikes": " · +{{count}} strike(s)",
       "strike": "Strike: {{strike}}",
-      "incomingDamage": "Incoming #{{packetId}}: {{remaining}}/{{initial}} {{damageType}}"
+      "incomingDamage": "Incoming #{{packetId}}: {{remaining}}/{{initial}} {{damageType}}",
+      "effectsAndActions": "Effects & Actions",
+      "noEffects": "No unused combat effects or actions",
+      "logTitle": "Combat Log",
+      "noLogEntries": "No combat events yet"
     }
   },
   "table": {
@@ -342,6 +368,7 @@
     "hover": {
       "blood": "Blood {{blood}}",
       "counters": "Counters {{counters}}",
+      "path": "Path: {{path}}",
       "contestedInPlay": "Contested (In Play)",
       "contestedTitle": "Contested Title"
     }
@@ -478,7 +505,36 @@
       "REFERENDUM": "VOTE",
       "PAY_COST": "COST",
       "USE": "USE"
+    },
+    "blockStatuses": {
+      "block_declared": "Block declared",
+      "blocks_declined": "Blocks declined",
+      "block_ceased": "Block ceased",
+      "block_succeeded": "Block succeeded",
+      "block_failed": "Block failed"
     }
+  },
+  "playersSummary": {
+    "title": "Active Players",
+    "you": "You",
+    "active": "Active",
+    "edge": "Edge",
+    "winner": "Winner",
+    "ousted": "Ousted",
+    "pool": "Pool: {{pool}}",
+    "vp": "VP: {{vp}}"
+  },
+  "actionTypes": {
+    "BLEED": "Bleed",
+    "HUNT": "Hunt",
+    "POLITICAL": "Political",
+    "RESCUE": "Rescue",
+    "DIABLERIE": "Diablerie",
+    "EQUIP": "Equip",
+    "RECRUIT": "Recruit",
+    "EMPLOY": "Employ",
+    "ENTER_COMBAT": "Enter Combat",
+    "SPECIAL": "Special"
   },
   "cardInteraction": {
     "inferior": "Inferior",
@@ -501,6 +557,7 @@
     "theEdge": "The Edge",
     "playerFallback": "Player",
     "priscusBlock": "Priscus Block",
-    "ballot": "Ballot"
+    "ballot": "Ballot",
+    "abstain": "Abstain"
   }
 }

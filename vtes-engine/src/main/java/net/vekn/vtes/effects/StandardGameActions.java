@@ -2686,7 +2686,7 @@ public final class StandardGameActions {
                                     .build());
                     UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
                     actor.set(Attributes.LOCKED, true);
-                    game.view().currentReferendum().ifPresent(ref -> ref.cancelMinionVotesAndAbstain(targetId));
+                    game.view().currentReferendum().ifPresent(ref -> ref.cancelMinionVotesAndAbstain(targetId, "Saulot's Guiding Wisdom"));
                 });
     }
 
@@ -6270,7 +6270,7 @@ public final class StandardGameActions {
         UUID targetId = effect.mandatoryId(Attributes.TARGET_MINION);
         View target = game.getView(targetId);
         target.set(Attributes.LOCKED, true);
-        game.view().currentReferendum().ifPresent(ref -> ref.cancelMinionVotesAndAbstain(target.id()));
+        game.view().currentReferendum().ifPresent(ref -> ref.cancelMinionVotesAndAbstain(target.id(), "Scalpel Tongue"));
         if (burnBlood) {
             payBlood(target, 1);
         }

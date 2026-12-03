@@ -31,6 +31,14 @@ export function buildActionLogTree(entries: ClientActionLogEntry[]): ActionLogTr
   return roots;
 }
 
+const BLOCK_STATUS_IDS = new Set([
+  'block_declared',
+  'blocks_declined',
+  'block_ceased',
+  'block_succeeded',
+  'block_failed',
+]);
+
 function ActionLogBranch({
   node,
   depth,
@@ -44,10 +52,12 @@ function ActionLogBranch({
   const actorText = entry.minionName
     ? `${entry.playerName} (${entry.minionName})`
     : entry.playerName;
+  const isBlockStatus = BLOCK_STATUS_IDS.has(entry.gameActionId);
+  const statusClass = isBlockStatus ? ` action-log-status-${entry.gameActionId.replace('_', '-')}` : '';
 
   return (
     <li className={depth === 0 ? 'action-log-root' : 'action-log-child'}>
-      <div className={`action-log-row${entry.cancelled ? ' action-log-cancelled' : ''}`}>
+      <div className={`action-log-row${entry.cancelled ? ' action-log-cancelled' : ''}${statusClass}`}>
         <span className={`action-log-badge badge-${entry.actionType.toLowerCase()}`}>
           {t(`actionLog.badges.${entry.actionType}`, { defaultValue: entry.actionType })}
         </span>
@@ -58,7 +68,11 @@ function ActionLogBranch({
         )}
         <span className="action-log-actor">{actorText}</span>
         <span className="action-log-sep">—</span>
-        <span className="action-log-label">{entry.label}</span>
+        <span className="action-log-label">
+          {isBlockStatus
+            ? t(`actionLog.blockStatuses.${entry.gameActionId}`, { defaultValue: entry.label })
+            : entry.label}
+        </span>
         {entry.detail && <span className="action-log-detail">[{entry.detail}]</span>}
         {entry.cancelled && (
           <span className="action-log-cancelled-tag">{t('actionLog.cancelled')}</span>

@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.views.Attributes;
 
@@ -57,6 +58,7 @@ public final class ClientSerializationProfile {
                 .gameAttribute(Attributes.CURRENT_COMBAT)
                 .gameAttribute(Attributes.EDGE_HOLDER)
                 .gameAttribute(Attributes.EDGE_UNLOCK_USED)
+                .gameAttribute(Attributes.WINNER)
                 .playerAttribute(Attributes.PLAYER_NAME)
                 .playerAttribute(Attributes.POOL)
                 .playerAttribute(Attributes.PREDATOR)
@@ -80,6 +82,7 @@ public final class ClientSerializationProfile {
                 .inPlayAttribute(Attributes.STUN_COUNTERS)
                 .inPlayAttribute(Attributes.CLAN)
                 .inPlayAttribute(Attributes.SECT)
+                .inPlayAttribute(Card.PATH)
                 .inPlayAttribute(Attributes.TITLE)
                 .inPlayAttribute(Attributes.CITY)
                 .inPlayAttribute(Attributes.CONTESTED_TITLE)

@@ -433,6 +433,10 @@ public interface Attributes {
     String RECYCLABLE_ASH_HEAP_CARD = "recyclableAshHeapCard";
     /** Comma-separated {@code vampireId=playerId} entries overriding who chooses a vampire's votes/ballots in a referendum (e.g. Mustafa, The Heir). */
     String FORCED_VOTE_CONTROLLERS = "forcedVoteControllers";
+    /** Semicolon-separated {@code minionId=reason} entries explaining which card or effect forced a vampire's vote or abstention. */
+    String FORCED_VOTE_REASONS = "forcedVoteReasons";
+    /** Newline-delimited combat log entries recording strikes, damage, range changes, preventions, and presses. */
+    String COMBAT_LOG = "combatLog";
     /** Attribute key storing the region of a permanent before it moved to {@code Region#CONTESTED}. */
     String PRE_CONTEST_REGION = "preContestRegion";
     /** Attribute key marking a 2-player variant contested vampire that remains in play while contested. */

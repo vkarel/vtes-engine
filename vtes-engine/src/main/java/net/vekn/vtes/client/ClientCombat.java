@@ -42,6 +42,7 @@ import net.vekn.vtes.enums.CombatStep;
  * @param pendingDamagePackets        pending damage packets awaiting prevention and mending
  * @param pendingRegionChanges        pending end-of-combat minion region transitions
  * @param effects                     attached combat effects ordered deterministically
+ * @param combatLog                   chronological combat log entries
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ClientCombat(
@@ -72,7 +73,8 @@ public record ClientCombat(
         ClientDeclaredStrike defendingDeclaredStrike,
         List<ClientDamagePacket> pendingDamagePackets,
         List<ClientPendingRegionChange> pendingRegionChanges,
-        List<ClientCombatEffect> effects) {
+        List<ClientCombatEffect> effects,
+        List<ClientCombatLogEntry> combatLog) {
 
     /**
      * Constructs a {@link ClientCombat}, validating mandatory identity fields, non-negative counters,
@@ -112,5 +114,46 @@ public record ClientCombat(
         pendingDamagePackets = pendingDamagePackets != null ? List.copyOf(pendingDamagePackets) : List.of();
         pendingRegionChanges = pendingRegionChanges != null ? List.copyOf(pendingRegionChanges) : List.of();
         effects = effects != null ? List.copyOf(effects) : List.of();
+        combatLog = combatLog != null ? List.copyOf(combatLog) : List.of();
+    }
+
+    /**
+     * Backward-compatible constructor without {@code combatLog}.
+     */
+    public ClientCombat(
+            UUID id,
+            UUID parentActionId,
+            UUID actingMinionId,
+            UUID defendingMinionId,
+            UUID actingPlayerId,
+            UUID defendingPlayerId,
+            int round,
+            CombatStep step,
+            CombatRange range,
+            int strikePass,
+            UUID impulsePlayerId,
+            int consecutivePasses,
+            boolean pressContinues,
+            boolean combatEndedByStrike,
+            boolean continueActionAfterCombat,
+            int actingStrength,
+            int defendingStrength,
+            int actingAdditionalStrikes,
+            int defendingAdditionalStrikes,
+            boolean actingDodged,
+            boolean defendingDodged,
+            UUID lastManeuverMinionId,
+            UUID lastPressMinionId,
+            ClientDeclaredStrike actingDeclaredStrike,
+            ClientDeclaredStrike defendingDeclaredStrike,
+            List<ClientDamagePacket> pendingDamagePackets,
+            List<ClientPendingRegionChange> pendingRegionChanges,
+            List<ClientCombatEffect> effects) {
+        this(id, parentActionId, actingMinionId, defendingMinionId, actingPlayerId, defendingPlayerId,
+                round, step, range, strikePass, impulsePlayerId, consecutivePasses, pressContinues,
+                combatEndedByStrike, continueActionAfterCombat, actingStrength, defendingStrength,
+                actingAdditionalStrikes, defendingAdditionalStrikes, actingDodged, defendingDodged,
+                lastManeuverMinionId, lastPressMinionId, actingDeclaredStrike, defendingDeclaredStrike,
+                pendingDamagePackets, pendingRegionChanges, effects, List.of());
     }
 }

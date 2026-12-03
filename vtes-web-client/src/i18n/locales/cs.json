@@ -102,6 +102,7 @@
     "standard_influence_to": "Vliv (+Krev)",
     "standard_influence_from": "Vliv (-Krev)",
     "standard_influence_out": "Uvést do hry",
+    "standard_influence_choose_path": "Zvolit cestu Sabbatu (-1 krev)",
     "standard_influence_draw_crypt": "Líznout kryptu (4 přesuny, 1 pool)",
     "standard_draw_card": "Líznout kartu",
     "standard_discard": "Odhodit",
@@ -168,6 +169,8 @@
     "gameActionLogTitle": "Záznam herních akcí",
     "clientEventLogTitle": "Klientský protokol událostí",
     "stats": {
+      "sect": "Sekta: {{value}}",
+      "path": "Cesta: {{value}}",
       "blood": "Krev {{value}}",
       "cap": "Kapacita {{value}}",
       "life": "Životy {{value}}",
@@ -175,6 +178,8 @@
       "stealth": "Stealth {{value}}",
       "intercept": "Intercept {{value}}",
       "strength": "Síla {{value}}",
+      "hunt": "Lov {{value}}",
+      "votes": "Hlasy {{value}}",
       "cost": "Cena {{value}}",
       "contestedTitle": "Sporný titul: {{title}}",
       "locked": "Uzamčeno (Locked)"
@@ -260,19 +265,29 @@
     },
     "action": {
       "title": "Akce: {{title}}",
+      "directed": "Směrovaná",
+      "undirected": "Nesmérovaná",
       "stealthVsIntercept": "Stealth {{stealth}} vs Intercept {{intercept}}",
       "bleed": "Bleed {{amount}}",
+      "hunt": "Lov {{amount}}",
       "referendumState": "Referendum: {{state}}",
       "actingSide": "Útočící — {{player}}",
       "actingMinion": "Jednající minion",
       "card": "Karta: {{card}}",
+      "modifiersTitle": "Modifikátory akce",
       "noModifiers": "Žádné modifikátory",
+      "temporaryEffectsTitle": "Dočasné efekty a aktivní modifikátory",
+      "limitedBleed": "Omezený bleed",
       "blockingSide": "Blokující",
       "blockingSideWithPlayer": "Blokující — {{player}}",
       "blockingMinion": "Blokující minion",
       "attempt": "Pokus #{{attempt}}",
       "noBlocker": "Zatím bez blokera",
-      "noReactions": "Žádné reakce"
+      "reactionsTitle": "Reakce",
+      "noReactions": "Žádné reakce",
+      "factorsTitle": "Další faktory",
+      "declinedBlocks": "Odmítli blok: {{players}}",
+      "attemptedBlockers": "Pokusy o blok: {{blockers}}"
     },
     "referendum": {
       "ariaLabel": "Výsledky hlasování referenda",
@@ -280,8 +295,15 @@
       "votesTitle": "Hlasy v referendu",
       "calledBy": "Vyhlásil(a) {{player}}",
       "inFavor": "Pro",
-      "against": "Proti",
-      "noVotes": "Zatím bez hlasů"
+      "opposed": "Proti",
+      "abstain": "Zdrželi se",
+      "passingBy": "Prochází o {{margin}}",
+      "failingBy": "Neprochází o {{margin}}",
+      "draw": "Remíza",
+      "forcedBadge": "Vynuceno",
+      "forcedTooltip": "Vynuceno efektem: {{reason}}",
+      "noVotes": "Zatím bez hlasů",
+      "noAbstentions": "Nikdo se nezdržel"
     },
     "combat": {
       "title": "Boj — Kolo {{round}}",
@@ -292,7 +314,11 @@
       "strength": "Síla {{strength}}",
       "additionalStrikes": " · +{{count}} úder(y)",
       "strike": "Úder: {{strike}}",
-      "incomingDamage": "Příchozí #{{packetId}}: {{remaining}}/{{initial}} {{damageType}}"
+      "incomingDamage": "Příchozí #{{packetId}}: {{remaining}}/{{initial}} {{damageType}}",
+      "effectsAndActions": "Efekty a akce",
+      "noEffects": "Žádné nepoužité bojové efekty nebo akce",
+      "logTitle": "Průběh boje",
+      "noLogEntries": "Zatím žádné bojové události"
     }
   },
   "table": {
@@ -342,6 +368,7 @@
     "hover": {
       "blood": "Krev {{blood}}",
       "counters": "Žetony {{counters}}",
+      "path": "Cesta: {{path}}",
       "contestedInPlay": "Sporná karta (Ve hře)",
       "contestedTitle": "Sporný titul"
     }
@@ -478,7 +505,36 @@
       "REFERENDUM": "HLAS",
       "PAY_COST": "CENA",
       "USE": "POUŽÍT"
+    },
+    "blockStatuses": {
+      "block_declared": "Blok vyhlášen",
+      "blocks_declined": "Bloky odmítnuty",
+      "block_ceased": "Blok ukončen",
+      "block_succeeded": "Blok úspěšný",
+      "block_failed": "Blok neúspěšný"
     }
+  },
+  "playersSummary": {
+    "title": "Aktivní hráči",
+    "you": "Vy",
+    "active": "Aktivní",
+    "edge": "Edge",
+    "winner": "Vítěz",
+    "ousted": "Vyřazen",
+    "pool": "Pool: {{pool}}",
+    "vp": "VP: {{vp}}"
+  },
+  "actionTypes": {
+    "BLEED": "Bleed",
+    "HUNT": "Lov",
+    "POLITICAL": "Politická akce",
+    "RESCUE": "Záchrana",
+    "DIABLERIE": "Diablerie",
+    "EQUIP": "Vybavení",
+    "RECRUIT": "Nábor",
+    "EMPLOY": "Najmutí",
+    "ENTER_COMBAT": "Vstup do boje",
+    "SPECIAL": "Speciální"
   },
   "cardInteraction": {
     "inferior": "Nižší (Inferior)",
@@ -501,6 +557,7 @@
     "theEdge": "The Edge",
     "playerFallback": "Hráč",
     "priscusBlock": "Blok Prisků",
-    "ballot": "Hlas"
+    "ballot": "Hlas",
+    "abstain": "Zdržel se"
   }
 }

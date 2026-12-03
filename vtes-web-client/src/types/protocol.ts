@@ -232,6 +232,14 @@ export interface ClientCombatEffect {
   amount?: number | null;
 }
 
+export interface ClientCombatLogEntry {
+  round: number;
+  step: string;
+  kind: string;
+  actorMinionId?: string | null;
+  message: string;
+}
+
 export interface ClientCombat {
   id: string;
   parentActionId?: string | null;
@@ -261,6 +269,7 @@ export interface ClientCombat {
   pendingDamagePackets?: ClientDamagePacket[];
   pendingRegionChanges?: Array<Record<string, unknown>>;
   effects?: ClientCombatEffect[];
+  combatLog?: ClientCombatLogEntry[];
 }
 
 export interface ClientCombatPrompt {
@@ -446,6 +455,7 @@ export interface ClientReferendum {
   arguments?: Record<string, string> | null;
   castVotes?: ClientCastVote[];
   castBallots?: ClientCastBallot[];
+  forcedVoteReasons?: Record<string, string> | null;
 }
 
 export interface ClientGameUpdate {

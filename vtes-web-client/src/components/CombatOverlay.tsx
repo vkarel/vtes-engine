@@ -1,0 +1,320 @@
+import { useTranslation } from 'react-i18next';
+
+import { useAppDispatch, useAppSelector } from '../store';
+import { resolveEntityCardImageUrl } from '../store/cardsSlice';
+import { selectEntity } from '../store/gameSlice';
+import { sendGameMessage } from '../store/wsMiddleware';
+import type {
+  ClientCombat,
+  ClientCombatPrompt,
+  ClientDamagePacket,
+  ClientDeclaredStrike,
+  ClientEntity,
+  ClientPlayer,
+  KrcgCard,
+} from '../types/protocol';
+import { buildCombatantActions } from './combatOverlayUtils';
+import { formatStrikeOptionLabel } from './combatPromptUtils';
+
+export interface CombatOverlayProps {
+  combat: ClientCombat;
+  combatPrompt: ClientCombatPrompt | null | undefined;
+  impulsePlayerName: string | null;
+  showCollapseToggle: boolean;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+  onHoverEntity: (entityId: string | null) => void;
+}
+
+function resolvePlayerName(
+  playerId: string | null | undefined,
+  playersById: Record<string, ClientPlayer>,
+): string | null {
+  if (!playerId) {
+    return null;
+  }
+  return playersById[playerId]?.attributes?.name ?? playerId.slice(0, 8);
+}
+
+function resolveEntityCard(
+  entityId: string | null | undefined,
+  entitiesById: Record<string, ClientEntity>,
+  cardsById: Record<string, KrcgCard>,
+): { entity: ClientEntity | null; card: KrcgCard | null; label: string | null } {
+  if (!entityId) {
+    return { entity: null, card: null, label: null };
+  }
+  const entity = entitiesById[entityId] ?? null;
+  const card = entity?.cardId ? (cardsById[entity.cardId] ?? null) : null;
+  const label = card?.name ?? entity?.cardId ?? entity?.type ?? null;
+  return { entity, card, label };
+}
+
+/**
+ * Dedicated combat detail overlay displaying the acting minion on the left, defending minion on
+ * the right, clickable highlighted usable effects/actions under each card image, and the
+ * chronological combat log in the center.
+ */
+export function CombatOverlay({
+  combat,
+  combatPrompt,
+  impulsePlayerName,
+  showCollapseToggle,
+  collapsed,
+  onToggleCollapse,
+  onHoverEntity,
+}: CombatOverlayProps) {
+  const { t } = useTranslation();
+  const dispatch = useAppDispatch();
+  const game = useAppSelector((state) => state.game.game);
+  const viewerPlayerId = useAppSelector((state) => state.game.viewerPlayerId);
+  const playersById = useAppSelector((state) => state.game.playersById);
+  const entitiesById = useAppSelector((state) => state.game.entitiesById);
+  const cardsById = useAppSelector((state) => state.cards.cardsById);
+  const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
+
+  const gameId = game?.id ?? null;
+  const actingPlayerName = resolvePlayerName(combat.actingPlayerId, playersById);
+  const defendingPlayerName = resolvePlayerName(combat.defendingPlayerId, playersById);
+  const actingMinion = resolveEntityCard(combat.actingMinionId, entitiesById, cardsById);
+  const defendingMinion = resolveEntityCard(combat.defendingMinionId, entitiesById, cardsById);
+
+  const formatStrike = (strike: ClientDeclaredStrike | null | undefined, strength: number) =>
+    strike
+      ? formatStrikeOptionLabel(
+          {
+            kind: strike.kind,
+            strikeDefinitionId: strike.strikeDefinitionId,
+            weaponCardId: strike.weaponCardId,
+            sourceCardId: strike.sourceCardId,
+            firstStrike: strike.firstStrike,
+            allowedRanges: [],
+          },
+          strength,
+          (id) => resolveEntityCard(id, entitiesById, cardsById).label,
+          t,
+        )
+      : null;
+
+  const actingStrike = formatStrike(combat.actingDeclaredStrike, combat.actingStrength);
+  const defendingStrike = formatStrike(combat.defendingDeclaredStrike, combat.defendingStrength);
+
+  const packets: ClientDamagePacket[] = combat.pendingDamagePackets ?? [];
+  const actingPackets = packets.filter((p) => p.targetMinionId === combat.actingMinionId);
+  const defendingPackets = packets.filter((p) => p.targetMinionId === combat.defendingMinionId);
+
+  const actingActions = buildCombatantActions({
+    minionId: combat.actingMinionId,
+    gameId,
+    viewerPlayerId,
+    combat,
+    combatPrompt,
+    entitiesById,
+    cardsById,
+    t,
+  });
+  const defendingActions = buildCombatantActions({
+    minionId: combat.defendingMinionId,
+    gameId,
+    viewerPlayerId,
+    combat,
+    combatPrompt,
+    entitiesById,
+    cardsById,
+    t,
+  });
+
+  const renderCombatantColumn = (params: {
+    sideLabel: string;
+    minionId: string;
+    resolved: { entity: ClientEntity | null; card: KrcgCard | null; label: string | null };
+    strength: number;
+    additionalStrikes: number;
+    strikeLabel: string | null;
+    sidePackets: ClientDamagePacket[];
+    actions: ReturnType<typeof buildCombatantActions>;
+  }) => {
+    const {
+      sideLabel,
+      minionId,
+      resolved,
+      strength,
+      additionalStrikes,
+      strikeLabel,
+      sidePackets,
+      actions,
+    } = params;
+    const url = resolveEntityCardImageUrl(resolved.entity, resolved.card) ?? resolved.card?.url ?? null;
+    const selected = selectedEntityId === minionId;
+
+    return (
+      <div className="combat-side-column">
+        <div className="overlay-side-title">{sideLabel}</div>
+        <div className="combat-card-stage">
+          {url && (
+            <button
+              type="button"
+              className={`combat-card-portrait${selected ? ' is-selected' : ''}`}
+              onClick={() => dispatch(selectEntity(minionId))}
+              onMouseEnter={() => onHoverEntity(minionId)}
+              onMouseLeave={() => onHoverEntity(null)}
+              title={resolved.label ?? sideLabel}
+            >
+              <img src={url} alt={resolved.label ?? sideLabel} />
+            </button>
+          )}
+          <div className="combat-card-meta">
+            <strong>{resolved.label ?? minionId.slice(0, 8)}</strong>
+            <div className="overlay-card-meta">
+              {t('contextOverlay.combat.strength', { strength })}
+              {additionalStrikes > 0
+                ? t('contextOverlay.combat.additionalStrikes', { count: additionalStrikes })
+                : ''}
+            </div>
+            {strikeLabel && (
+              <div className="overlay-strike-badge">
+                {t('contextOverlay.combat.strike', { strike: strikeLabel })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {sidePackets.length > 0 && (
+          <div className="overlay-chip-list">
+            {sidePackets.map((pkt) => (
+              <span key={pkt.packetId} className="overlay-chip is-damage">
+                {t('contextOverlay.combat.incomingDamage', {
+                  packetId: pkt.packetId,
+                  remaining: pkt.remaining,
+                  initial: pkt.initialAmount,
+                  damageType: pkt.damageType,
+                })}
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="combat-effects-section">
+          <div className="combat-effects-title">{t('contextOverlay.combat.effectsAndActions')}</div>
+          {actions.length > 0 ? (
+            <div className="combat-action-list">
+              {actions.map((item) =>
+                item.usable && item.command ? (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className="combat-action-btn is-usable"
+                    onClick={() => {
+                      if (item.command) {
+                        dispatch(sendGameMessage(item.command));
+                      }
+                    }}
+                  >
+                    <span>{item.label}</span>
+                    {item.detail && <span className="combat-action-detail">{item.detail}</span>}
+                  </button>
+                ) : (
+                  <div key={item.key} className="combat-action-btn is-passive">
+                    <span>{item.label}</span>
+                    {item.detail && <span className="combat-action-detail">{item.detail}</span>}
+                  </div>
+                ),
+              )}
+            </div>
+          ) : (
+            <div className="muted">{t('contextOverlay.combat.noEffects')}</div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const logEntries = combat.combatLog ?? [];
+
+  return (
+    <div className="context-overlay-section">
+      <div className="context-overlay-header">
+        <div className="context-overlay-title-group">
+          <strong>{t('contextOverlay.combat.title', { round: combat.round })}</strong>
+          <span className="entity-stat-pill">{combat.step}</span>
+          <span className="entity-stat-pill">{combat.range}</span>
+          {impulsePlayerName && (
+            <span className="overlay-impulse-pill">
+              {t('contextOverlay.impulse', { name: impulsePlayerName })}
+            </span>
+          )}
+          {combatPrompt?.canPassImpulse && gameId && viewerPlayerId && (
+            <button
+              type="button"
+              className="combat-pass-btn"
+              onClick={() =>
+                dispatch(
+                  sendGameMessage({
+                    type: 'PASS_COMBAT_IMPULSE',
+                    gameId,
+                    playerId: viewerPlayerId,
+                  }),
+                )
+              }
+            >
+              {t('actionPanel.combat.passImpulse')}
+            </button>
+          )}
+        </div>
+        {showCollapseToggle && (
+          <button type="button" className="context-overlay-toggle" onClick={onToggleCollapse}>
+            {collapsed ? t('contextOverlay.expand') : t('contextOverlay.minimize')}
+          </button>
+        )}
+      </div>
+
+      {!collapsed && (
+        <div className="combat-overlay-grid">
+          {renderCombatantColumn({
+            sideLabel: t('contextOverlay.combat.actingSide', {
+              player: actingPlayerName ?? t('contextOverlay.unknown'),
+            }),
+            minionId: combat.actingMinionId,
+            resolved: actingMinion,
+            strength: combat.actingStrength,
+            additionalStrikes: combat.actingAdditionalStrikes,
+            strikeLabel: actingStrike,
+            sidePackets: actingPackets,
+            actions: actingActions,
+          })}
+
+          <div className="combat-log-column">
+            <div className="overlay-side-title">{t('contextOverlay.combat.logTitle')}</div>
+            {logEntries.length > 0 ? (
+              <ul className="combat-log-list">
+                {logEntries.map((entry, idx) => (
+                  <li key={`${entry.round}-${entry.kind}-${idx}`} className="combat-log-item">
+                    <span className={`combat-log-badge kind-${entry.kind.toLowerCase()}`}>
+                      R{entry.round} · {entry.kind}
+                    </span>
+                    <span className="combat-log-message">{entry.message}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="muted">{t('contextOverlay.combat.noLogEntries')}</div>
+            )}
+          </div>
+
+          {renderCombatantColumn({
+            sideLabel: t('contextOverlay.combat.defendingSide', {
+              player: defendingPlayerName ?? t('contextOverlay.unknown'),
+            }),
+            minionId: combat.defendingMinionId,
+            resolved: defendingMinion,
+            strength: combat.defendingStrength,
+            additionalStrikes: combat.defendingAdditionalStrikes,
+            strikeLabel: defendingStrike,
+            sidePackets: defendingPackets,
+            actions: defendingActions,
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

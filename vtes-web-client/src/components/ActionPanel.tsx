@@ -33,7 +33,9 @@ import {
   formatStrikeOptionLabel,
   getCombatantStrength,
 } from './combatPromptUtils';
-import { isEntityLocked, readEntityAttr } from './tableLayout';
+import { buildEntityStats } from './entityStatsUtils';
+import { PlayersSummaryPanel } from './PlayersSummaryPanel';
+import { readEntityAttr } from './tableLayout';
 import {
   extractEntityDisciplines,
   resolveClanIconUrl,
@@ -48,6 +50,7 @@ const STANDARD_ACTION_IDS = new Set([
   'standard_influence_to',
   'standard_influence_from',
   'standard_influence_out',
+  'standard_influence_choose_path',
   'standard_influence_draw_crypt',
   'standard_draw_card',
   'standard_discard',
@@ -224,51 +227,6 @@ function buildKrcgMetaLine(krcgCard: KrcgCard, t: TFunction = i18n.t): string {
     parts.push(t('actionPanel.stats.cost', { value: krcgCard.cost }));
   }
   return parts.join(' · ');
-}
-
-function buildEntityStats(entity: ClientEntity, t: TFunction = i18n.t): string[] {
-  const stats: string[] = [];
-  const blood = readEntityAttr(entity, 'blood');
-  if (blood !== null) {
-    stats.push(t('actionPanel.stats.blood', { value: blood }));
-  }
-  const capacity = readEntityAttr(entity, 'capacity');
-  if (capacity !== null) {
-    stats.push(t('actionPanel.stats.cap', { value: capacity }));
-  }
-  const life = readEntityAttr(entity, 'life');
-  if (life !== null) {
-    stats.push(t('actionPanel.stats.life', { value: life }));
-  }
-  const bleed = readEntityAttr(entity, 'bleedAmount');
-  if (bleed !== null) {
-    stats.push(t('actionPanel.stats.bleed', { value: bleed }));
-  }
-  const stealth = readEntityAttr(entity, 'stealth');
-  if (stealth !== null && stealth !== '0') {
-    stats.push(t('actionPanel.stats.stealth', { value: stealth }));
-  }
-  const intercept = readEntityAttr(entity, 'intercept');
-  if (intercept !== null && intercept !== '0') {
-    stats.push(t('actionPanel.stats.intercept', { value: intercept }));
-  }
-  const strength = readEntityAttr(entity, 'strength');
-  if (strength !== null && strength !== '1') {
-    stats.push(t('actionPanel.stats.strength', { value: strength }));
-  }
-  const title = readEntityAttr(entity, 'title');
-  if (title) {
-    const city = readEntityAttr(entity, 'city');
-    const titleText = city ? `${title} (${city})` : title;
-    const contestedTitle = readEntityAttr(entity, 'contestedTitle') === 'true';
-    stats.push(
-      contestedTitle ? t('actionPanel.stats.contestedTitle', { title: titleText }) : titleText,
-    );
-  }
-  if (isEntityLocked(entity)) {
-    stats.push(t('actionPanel.stats.locked'));
-  }
-  return stats;
 }
 
 export function ActionPanel() {
@@ -467,11 +425,16 @@ export function ActionPanel() {
               </div>
               {(selectedClan || selectedDisciplines.length > 0) && (
                 <div className="entity-vampire-icons">
-                  {selectedClan &&
-                    (selectedClanIconUrl && !failedIconUrls[selectedClanIconUrl] ? (
+                  {selectedClan && (() => {
+                    const clanExp =
+                      selectedEntity?.evaluatedAttributes?.clan?.explanations?.join('\n') ?? '';
+                    const clanTitle = clanExp
+                      ? `${t('actionPanel.clanTitle', { clan: selectedClan })}\n${clanExp}`
+                      : t('actionPanel.clanTitle', { clan: selectedClan });
+                    return selectedClanIconUrl && !failedIconUrls[selectedClanIconUrl] ? (
                       <span
-                        className="vtes-icon-chip"
-                        title={t('actionPanel.clanTitle', { clan: selectedClan })}
+                        className={`vtes-icon-chip${clanExp ? ' has-explanation' : ''}`}
+                        title={clanTitle}
                       >
                         <img
                           className="vtes-clan-icon"
@@ -483,14 +446,25 @@ export function ActionPanel() {
                         />
                       </span>
                     ) : (
-                      <span className="entity-stat-pill">{selectedClan}</span>
-                    ))}
-                  {selectedDisciplines.map((disc) =>
-                    !failedIconUrls[disc.url] ? (
+                      <span
+                        className={`entity-stat-pill${clanExp ? ' has-explanation' : ''}`}
+                        title={clanExp || undefined}
+                      >
+                        {selectedClan}
+                      </span>
+                    );
+                  })()}
+                  {selectedDisciplines.map((disc) => {
+                    const discExp =
+                      selectedEntity?.evaluatedAttributes?.[disc.name]?.explanations?.join('\n') ?? '';
+                    const discTitle = discExp
+                      ? `${disc.name} (${disc.level})\n${discExp}`
+                      : `${disc.name} (${disc.level})`;
+                    return !failedIconUrls[disc.url] ? (
                       <span
                         key={`${disc.code}-${disc.level}`}
-                        className="vtes-icon-chip"
-                        title={`${disc.name} (${disc.level})`}
+                        className={`vtes-icon-chip${discExp ? ' has-explanation' : ''}`}
+                        title={discTitle}
                       >
                         <img
                           className="vtes-disc-icon"
@@ -502,20 +476,28 @@ export function ActionPanel() {
                         />
                       </span>
                     ) : (
-                      <span key={`${disc.code}-${disc.level}`} className="entity-stat-pill">
+                      <span
+                        key={`${disc.code}-${disc.level}`}
+                        className={`entity-stat-pill${discExp ? ' has-explanation' : ''}`}
+                        title={discExp || undefined}
+                      >
                         {disc.level === 'SUPERIOR'
                           ? disc.code.toUpperCase()
                           : disc.code.toLowerCase()}
                       </span>
-                    ),
-                  )}
+                    );
+                  })}
                 </div>
               )}
               {entityStats.length > 0 && (
                 <div className="entity-stats">
                   {entityStats.map((stat) => (
-                    <span key={stat} className="entity-stat-pill">
-                      {stat}
+                    <span
+                      key={stat.key}
+                      className={`entity-stat-pill${stat.explanations.length > 0 ? ' has-explanation' : ''}`}
+                      title={stat.explanations.length > 0 ? stat.explanations.join('\n') : undefined}
+                    >
+                      {stat.label}
                     </span>
                   ))}
                 </div>
@@ -1056,6 +1038,16 @@ export function ActionPanel() {
           <div className="current-action-card">
             <div className="current-action-header">
               <strong>{formatActionTitle(currentAction, cardsById, t)}</strong>
+              <span className="entity-stat-pill">
+                {t(`actionTypes.${currentAction.actionKind}`, {
+                  defaultValue: currentAction.actionKind,
+                })}
+              </span>
+              <span className="entity-stat-pill">
+                {currentAction.directed
+                  ? t('contextOverlay.action.directed')
+                  : t('contextOverlay.action.undirected')}
+              </span>
               <span className="entity-stat-pill">{currentAction.state}</span>
             </div>
             <div className="current-action-grid">
@@ -1143,6 +1135,8 @@ export function ActionPanel() {
           </div>
         </section>
       )}
+
+      <PlayersSummaryPanel />
 
       <section className="panel-section">
         <h3>{t('actionPanel.gameActionLogTitle')}</h3>

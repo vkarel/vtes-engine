@@ -527,7 +527,8 @@ public class GameView extends View {
                 .orElse(null);
 
         if (parentLogId == null
-                && (def.type() == GameActionType.MODIFIER || def.type() == GameActionType.REACTION)) {
+                && def.type() != GameActionType.ACTION
+                && def.type() != GameActionType.MASTER) {
             parentLogId = optionalId(Attributes.CURRENT_ACTION_LOG_ID).orElse(null);
         }
 
@@ -591,6 +592,8 @@ public class GameView extends View {
         if (minionName != null) {
             logBuilder.attribute(Attributes.MINION_NAME, minionName);
         }
+        actionView.optionalString(Attributes.EFFECT_LEVEL)
+                .ifPresent(level -> logBuilder.attribute(Attributes.LOG_DETAIL, level));
 
         game().registerEntity(logBuilder.build());
         actionView.set(Attributes.ACTION_LOG_ID, logId);
@@ -620,6 +623,66 @@ public class GameView extends View {
                                     ? existing + " · " + detail
                                     : detail);
                 });
+    }
+
+    /**
+     * Records a child status entry (such as a block declaration, decline, cease, success, or failure)
+     * under the active top-level action log entry, if one exists.
+     *
+     * @param playerId     Methuselah UUID associated with the status event, must not be null
+     * @param minionId     optional minion UUID associated with the status event
+     * @param gameActionId synthetic event identifier, must not be null
+     * @param label        human-readable status label, must not be null
+     * @param detail       optional secondary detail text
+     */
+    public void recordActionStatusLog(
+            UUID playerId,
+            UUID minionId,
+            String gameActionId,
+            String label,
+            String detail) {
+        if (playerId == null || gameActionId == null || label == null) {
+            return;
+        }
+        UUID parentLogId = optionalId(Attributes.CURRENT_ACTION_LOG_ID).orElse(null);
+        if (parentLogId == null) {
+            return;
+        }
+        String playerName = player(playerId).optionalString(Attributes.PLAYER_NAME).orElse("Player");
+        String minionName = minionId != null
+                ? game().views()
+                        .filter(v -> minionId.equals(v.id()))
+                        .findFirst()
+                        .flatMap(View::optionalCard)
+                        .map(Card::name)
+                        .orElse(null)
+                : null;
+        int seq = optionalInteger(Attributes.ACTION_LOG_SEQUENCE, 0) + 1;
+        set(Attributes.ACTION_LOG_SEQUENCE, seq);
+
+        Entity.Builder logBuilder = Entity.builder()
+                .id(UUID.randomUUID())
+                .type(EntityType.ACTION_LOG)
+                .attribute(Attributes.OWNER, id())
+                .attribute(Attributes.CONTROLLER, playerId)
+                .attribute(Attributes.PARENT, parentLogId)
+                .attribute(Attributes.INDEX, seq)
+                .attribute(Attributes.ROUND, optionalInteger(Attributes.ROUND, 1))
+                .attribute(Attributes.PHASE, phase())
+                .attribute(Attributes.ACTION_TYPE, GameActionType.EVENT)
+                .attribute(Attributes.GAME_ACTION_ID, gameActionId)
+                .attribute(Attributes.LOG_LABEL, label)
+                .attribute(Attributes.PLAYER_NAME, playerName);
+        if (minionId != null) {
+            logBuilder.attribute(Attributes.ACTING_MINION, minionId);
+        }
+        if (minionName != null) {
+            logBuilder.attribute(Attributes.MINION_NAME, minionName);
+        }
+        if (detail != null && !detail.isBlank()) {
+            logBuilder.attribute(Attributes.LOG_DETAIL, detail);
+        }
+        game().registerEntity(logBuilder.build());
     }
 
     private static boolean isHiddenCardRegion(View view) {

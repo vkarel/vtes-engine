@@ -14,11 +14,35 @@ export interface ReferendumVoterLine {
   playerName: string | null;
   amountLabel: string;
   entityId: string | null;
+  forcedReason?: string | null;
 }
 
 export interface ReferendumSideTally {
   total: number;
   voters: ReferendumVoterLine[];
+}
+
+export interface ReferendumOutcomeStatus {
+  status: 'PASSING' | 'FAILING' | 'DRAW';
+  margin: number;
+}
+
+/**
+ * Computes the live referendum standing ({@code PASSING}, {@code FAILING}, or {@code DRAW}) and
+ * vote margin from effective totals.
+ */
+export function computeReferendumOutcomeStatus(
+  effectiveVotesFor: number,
+  effectiveVotesAgainst: number,
+): ReferendumOutcomeStatus {
+  const diff = effectiveVotesFor - effectiveVotesAgainst;
+  if (diff > 0) {
+    return { status: 'PASSING', margin: diff };
+  }
+  if (diff < 0) {
+    return { status: 'FAILING', margin: Math.abs(diff) };
+  }
+  return { status: 'DRAW', margin: 0 };
 }
 
 function resolvePlayerDisplayName(
@@ -49,8 +73,8 @@ function resolveEntityLabel(
 }
 
 /**
- * Builds the In Favor / Against vote totals and per-side voter breakdowns for an active
- * referendum overlay.
+ * Builds the In Favor / Opposed / Abstain vote totals and per-side voter breakdowns for an active
+ * referendum overlay, including forced-vote/abstention attribution.
  */
 export function buildReferendumTally(
   referendum: ClientReferendum,
@@ -58,14 +82,17 @@ export function buildReferendumTally(
   entitiesById: Record<string, ClientEntity>,
   cardsById: Record<string, KrcgCard>,
   t: TFunction = i18n.t,
-): { inFavor: ReferendumSideTally; against: ReferendumSideTally } {
+): { inFavor: ReferendumSideTally; against: ReferendumSideTally; abstain: ReferendumSideTally } {
   const forVoters: ReferendumVoterLine[] = [];
   const againstVoters: ReferendumVoterLine[] = [];
+  const abstainVoters: ReferendumVoterLine[] = [];
+  const forcedReasons = referendum.forcedVoteReasons ?? {};
 
   (referendum.castVotes ?? []).forEach((vote, idx) => {
     const playerName = resolvePlayerDisplayName(vote.playerId, playersById);
     const targetList = vote.side === 'AGAINST' ? againstVoters : forVoters;
     const key = `vote-${idx}-${vote.kind}-${vote.sourceId}-${vote.side}`;
+    const forcedReason = forcedReasons[vote.sourceId] ?? null;
 
     if (vote.kind === 'EDGE') {
       targetList.push({
@@ -74,6 +101,7 @@ export function buildReferendumTally(
         playerName,
         amountLabel: '+1',
         entityId: null,
+        forcedReason: null,
       });
       return;
     }
@@ -85,6 +113,7 @@ export function buildReferendumTally(
         playerName: null,
         amountLabel: `+${vote.amount}`,
         entityId: null,
+        forcedReason: null,
       });
       return;
     }
@@ -97,6 +126,7 @@ export function buildReferendumTally(
       playerName,
       amountLabel: `+${vote.amount}`,
       entityId: entitiesById[vote.sourceId] ? vote.sourceId : null,
+      forcedReason,
     });
   });
 
@@ -107,6 +137,7 @@ export function buildReferendumTally(
       playerName: null,
       amountLabel: `+${referendum.priscusVotesFor}`,
       entityId: null,
+      forcedReason: null,
     });
   }
   if (referendum.priscusVotesAgainst > 0) {
@@ -116,6 +147,7 @@ export function buildReferendumTally(
       playerName: null,
       amountLabel: `+${referendum.priscusVotesAgainst}`,
       entityId: null,
+      forcedReason: null,
     });
   }
 
@@ -130,6 +162,21 @@ export function buildReferendumTally(
       playerName,
       amountLabel: t('referendumTally.ballot'),
       entityId: entitiesById[ballot.minionId] ? ballot.minionId : null,
+      forcedReason: forcedReasons[ballot.minionId] ?? null,
+    });
+  });
+
+  (referendum.abstainingMinionIds ?? []).forEach((minionId, idx) => {
+    const entity = entitiesById[minionId];
+    const playerName = resolvePlayerDisplayName(entity?.controllerId, playersById);
+    const minionLabel = resolveEntityLabel(minionId, entitiesById, cardsById) ?? minionId.slice(0, 8);
+    abstainVoters.push({
+      key: `abstain-${idx}-${minionId}`,
+      label: minionLabel,
+      playerName,
+      amountLabel: t('referendumTally.abstain'),
+      entityId: entity ? minionId : null,
+      forcedReason: forcedReasons[minionId] ?? null,
     });
   });
 
@@ -141,6 +188,10 @@ export function buildReferendumTally(
     against: {
       total: referendum.effectiveVotesAgainst,
       voters: againstVoters,
+    },
+    abstain: {
+      total: abstainVoters.length,
+      voters: abstainVoters,
     },
   };
 }

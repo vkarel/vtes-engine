@@ -1643,9 +1643,25 @@ public class ActionView extends View {
 
         // BLOCK_ATTEMPT with full-table passes
         if (intercept() >= stealth()) {
+            UUID blockerId = blockingMinionId().orElse(null);
+            UUID blockerPlayerId = currentBlockingPlayerId().orElse(actingPlayerId());
+            game().view().recordActionStatusLog(
+                    blockerPlayerId,
+                    blockerId,
+                    "block_succeeded",
+                    "Block succeeded",
+                    intercept() + " vs " + stealth());
             enterResolving(ActionOutcome.BLOCKED);
         } else {
-            returnFromFailedOrCeasedBlock(blockingMinionId().orElse(null));
+            UUID blockerId = blockingMinionId().orElse(null);
+            UUID blockerPlayerId = currentBlockingPlayerId().orElse(actingPlayerId());
+            game().view().recordActionStatusLog(
+                    blockerPlayerId,
+                    blockerId,
+                    "block_failed",
+                    "Block failed",
+                    intercept() + " vs " + stealth());
+            returnFromFailedOrCeasedBlock(blockerId);
         }
         context.leave();
     }

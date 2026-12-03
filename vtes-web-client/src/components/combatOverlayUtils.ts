@@ -1,0 +1,231 @@
+import type { TFunction } from 'i18next';
+
+import i18n from '../i18n';
+import type {
+  ClientCombat,
+  ClientCombatEffect,
+  ClientCombatPrompt,
+  ClientEntity,
+  KrcgCard,
+  OutboundGameplayCommand,
+} from '../types/protocol';
+import {
+  buildChooseStrikeCommand,
+  computePreventionAmount,
+  formatStrikeOptionLabel,
+  getCombatantStrength,
+} from './combatPromptUtils';
+
+export interface CombatantActionItem {
+  key: string;
+  label: string;
+  detail?: string | null;
+  usable: boolean;
+  command?: OutboundGameplayCommand;
+}
+
+function resolveEntityName(
+  entityId: string | null | undefined,
+  entitiesById: Record<string, ClientEntity>,
+  cardsById: Record<string, KrcgCard>,
+): string | null {
+  if (!entityId) {
+    return null;
+  }
+  const entity = entitiesById[entityId];
+  if (!entity) {
+    return null;
+  }
+  const card = entity.cardId ? cardsById[entity.cardId] : undefined;
+  return card?.name ?? entity.cardId ?? entity.type;
+}
+
+function resolveEffectName(
+  effect: ClientCombatEffect,
+  entitiesById: Record<string, ClientEntity>,
+  cardsById: Record<string, KrcgCard>,
+): string {
+  const sourceEntity = effect.sourceCardId ? entitiesById[effect.sourceCardId] : undefined;
+  const cardId = effect.cardId ?? sourceEntity?.cardId ?? null;
+  const card = cardId ? cardsById[cardId] : undefined;
+  return card?.name ?? cardId ?? effect.definitionId;
+}
+
+function formatUsableGameActionLabel(
+  actionId: string,
+  providerId: string | null | undefined,
+  entitiesById: Record<string, ClientEntity>,
+  cardsById: Record<string, KrcgCard>,
+): string {
+  const directCard = cardsById[actionId];
+  if (directCard) {
+    return directCard.name;
+  }
+  const colonIdx = actionId.indexOf(':');
+  if (colonIdx > 0 && cardsById[actionId.slice(0, colonIdx)]) {
+    return `${cardsById[actionId.slice(0, colonIdx)].name} (${actionId.slice(colonIdx + 1)})`;
+  }
+  const providerEntity = providerId ? entitiesById[providerId] : undefined;
+  const providerCard = providerEntity?.cardId ? cardsById[providerEntity.cardId] : undefined;
+  if (providerCard) {
+    return `${providerCard.name} (${actionId})`;
+  }
+  return actionId;
+}
+
+/**
+ * Builds the list of combat effects and actions for a combatant, marking currently executable
+ * actions as {@code usable: true} with their outbound command so the UI can highlight and
+ * trigger them on click, while keeping unused attached effects visible underneath the card.
+ */
+export function buildCombatantActions(params: {
+  minionId: string;
+  gameId: string | null;
+  viewerPlayerId: string | null;
+  combat: ClientCombat;
+  combatPrompt: ClientCombatPrompt | null | undefined;
+  entitiesById: Record<string, ClientEntity>;
+  cardsById: Record<string, KrcgCard>;
+  t?: TFunction;
+}): CombatantActionItem[] {
+  const {
+    minionId,
+    gameId,
+    viewerPlayerId,
+    combat,
+    combatPrompt,
+    entitiesById,
+    cardsById,
+    t = i18n.t,
+  } = params;
+
+  const items: CombatantActionItem[] = [];
+  const isPromptForMinion = Boolean(
+    gameId && viewerPlayerId && combatPrompt && combatPrompt.minionId === minionId,
+  );
+  const strength = getCombatantStrength(combat, minionId);
+
+  if (isPromptForMinion && combatPrompt && gameId && viewerPlayerId) {
+    combatPrompt.maneuverOptions.forEach((opt, idx) => {
+      const sourceName = resolveEntityName(opt.sourceId, entitiesById, cardsById) ?? 'Maneuver';
+      items.push({
+        key: `maneuver-${opt.sourceId}-${opt.grantId}-${opt.targetRange}-${idx}`,
+        label: `${sourceName} → ${opt.targetRange}${opt.mandatory ? t('actionPanel.combat.mandatory') : ''}`,
+        detail: opt.usage,
+        usable: true,
+        command: {
+          type: 'DECLARE_MANEUVER',
+          gameId,
+          playerId: viewerPlayerId,
+          sourceId: opt.sourceId,
+          grantId: opt.grantId,
+          targetRange: opt.targetRange,
+        },
+      });
+    });
+
+    combatPrompt.strikeOptions.forEach((opt, idx) => {
+      items.push({
+        key: `strike-${opt.kind}-${opt.weaponCardId ?? ''}-${opt.sourceCardId ?? ''}-${opt.strikeDefinitionId ?? ''}-${idx}`,
+        label: formatStrikeOptionLabel(
+          opt,
+          strength,
+          (id) => resolveEntityName(id, entitiesById, cardsById),
+          t,
+        ),
+        detail: opt.allowedRanges.join(', '),
+        usable: true,
+        command: buildChooseStrikeCommand(gameId, viewerPlayerId, opt),
+      });
+    });
+
+    combatPrompt.preventionOptions.forEach((opt, idx) => {
+      const sourceName = resolveEntityName(opt.sourceId, entitiesById, cardsById) ?? 'Prevent';
+      opt.targetPacketIds.forEach((packetId) => {
+        const amount = computePreventionAmount(opt, packetId, combat);
+        items.push({
+          key: `prevent-${opt.sourceId}-${opt.grantId}-${packetId}-${idx}`,
+          label: t('actionPanel.combat.prevent', { source: sourceName, amount, packetId }),
+          detail: opt.usage,
+          usable: true,
+          command: {
+            type: 'PREVENT_DAMAGE',
+            gameId,
+            playerId: viewerPlayerId,
+            sourceId: opt.sourceId,
+            grantId: opt.grantId,
+            packetId,
+            amount,
+          },
+        });
+      });
+    });
+
+    combatPrompt.pressOptions.forEach((opt, idx) => {
+      const sourceName = resolveEntityName(opt.sourceId, entitiesById, cardsById) ?? 'Press';
+      const directions: Array<'CONTINUE' | 'END'> =
+        opt.direction === 'EITHER'
+          ? ['CONTINUE', 'END']
+          : [opt.direction === 'END' ? 'END' : 'CONTINUE'];
+      directions.forEach((direction) => {
+        items.push({
+          key: `press-${opt.sourceId}-${opt.grantId}-${direction}-${idx}`,
+          label: t(
+            direction === 'CONTINUE'
+              ? 'actionPanel.combat.pressContinue'
+              : 'actionPanel.combat.pressEnd',
+            {
+              source: sourceName,
+              mandatory: opt.mandatory ? t('actionPanel.combat.mandatory') : '',
+            },
+          ),
+          detail: opt.usage,
+          usable: true,
+          command: {
+            type: 'DECLARE_PRESS',
+            gameId,
+            playerId: viewerPlayerId,
+            sourceId: opt.sourceId,
+            grantId: opt.grantId,
+            direction,
+          },
+        });
+      });
+    });
+  }
+
+  const minionEntity = entitiesById[minionId];
+  if (gameId && viewerPlayerId && minionEntity?.usableGameActions) {
+    minionEntity.usableGameActions.forEach((choice, idx) => {
+      items.push({
+        key: `usable-${choice.actionId}-${choice.providerId ?? ''}-${idx}`,
+        label: formatUsableGameActionLabel(choice.actionId, choice.providerId, entitiesById, cardsById),
+        usable: true,
+        command: {
+          type: 'CHOOSE_GAME_ACTION',
+          gameId,
+          playerId: viewerPlayerId,
+          actionId: choice.actionId,
+          ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
+          ...(choice.providerId ? { providerId: choice.providerId } : {}),
+        },
+      });
+    });
+  }
+
+  const unusedEffects = (combat.effects ?? []).filter(
+    (eff) => eff.usesRemaining > 0 && (!eff.subjectId || eff.subjectId === minionId),
+  );
+  unusedEffects.forEach((eff) => {
+    const label = resolveEffectName(eff, entitiesById, cardsById);
+    const detailParts = [eff.effectLevel, eff.duration].filter(Boolean);
+    items.push({
+      key: `effect-${eff.id}`,
+      label,
+      detail: detailParts.length > 0 ? detailParts.join(' · ') : null,
+      usable: false,
+    });
+  });
+
+  return items;
+}

@@ -887,6 +887,12 @@ public class GameEventHandler {
                 .enter();
         ActionView action = requireActiveAction(game, "handleDeclareBlock");
         action.declareBlock(event.playerId(), event.minionId());
+        game.view().recordActionStatusLog(
+                event.playerId(),
+                event.minionId(),
+                "block_declared",
+                "Block declared",
+                null);
         context.leave();
     }
 
@@ -904,7 +910,14 @@ public class GameEventHandler {
                 .argument("event", event)
                 .enter();
         ActionView action = requireActiveAction(game, "handleCeaseBlock");
+        UUID blockerId = action.blockingMinionId().orElse(null);
         action.ceaseBlock(event.playerId());
+        game.view().recordActionStatusLog(
+                event.playerId(),
+                blockerId,
+                "block_ceased",
+                "Block ceased",
+                null);
         context.leave();
     }
 
@@ -923,6 +936,12 @@ public class GameEventHandler {
                 .enter();
         ActionView action = requireActiveAction(game, "handleDeclineBlocks");
         action.declineBlocks(event.playerId());
+        game.view().recordActionStatusLog(
+                event.playerId(),
+                null,
+                "blocks_declined",
+                "Blocks declined",
+                null);
         context.leave();
     }
 
@@ -940,7 +959,15 @@ public class GameEventHandler {
                 .argument("event", event)
                 .enter();
         ActionView action = requireActiveAction(game, "handleDeclareBlocked");
+        UUID blockerId = action.blockingMinionId().orElse(null);
+        UUID blockerPlayerId = action.currentBlockingPlayerId().orElse(event.playerId());
         action.declareBlocked(event.playerId());
+        game.view().recordActionStatusLog(
+                blockerPlayerId,
+                blockerId,
+                "block_succeeded",
+                "Block succeeded",
+                null);
         context.leave();
     }
 

@@ -1261,7 +1261,7 @@ button:disabled {
 
 .overlay-referendum-columns {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
 
@@ -1417,4 +1417,352 @@ button:disabled {
   border-color: #38bdf8;
   background: #2d2340;
   color: #bae6fd;
+}
+
+.has-explanation {
+  text-decoration: underline dotted #d4a84f;
+  text-underline-offset: 2px;
+  cursor: help;
+}
+
+.players-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.players-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: #17121f;
+  border: 1px solid #352a45;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.players-summary-row.is-active {
+  border-color: #d4a84f;
+}
+
+.players-summary-row.is-ousted {
+  opacity: 0.55;
+}
+
+.players-summary-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+
+.players-summary-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.players-stat-chip {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #241b31;
+  border: 1px solid #453759;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.players-edge-pill {
+  border-color: #d97706;
+  color: #fde68a;
+}
+
+.players-winner-pill {
+  border-color: #10b981;
+  color: #a7f3d0;
+}
+
+.players-ousted-pill {
+  border-color: #dc2626;
+  color: #fecaca;
+}
+
+.overlay-side-subtitle {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #b8a8cf;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.overlay-effect-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.overlay-effect-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  background: #17121f;
+  border: 1px solid #352a45;
+  border-radius: 5px;
+}
+
+.overlay-effect-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+}
+
+.overlay-effect-name {
+  font-weight: 600;
+  color: #f0e8fa;
+}
+
+.overlay-effect-args {
+  font-size: 11px;
+  color: #b8a8cf;
+}
+
+.overlay-action-factors {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #352a45;
+}
+
+.overlay-referendum-result {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.overlay-referendum-result.is-passing {
+  background: #12362a;
+  border-color: #2f6b56;
+  color: #a7f3d0;
+}
+
+.overlay-referendum-result.is-failing {
+  background: #3f151d;
+  border-color: #9f1239;
+  color: #fecdd3;
+}
+
+.overlay-referendum-result.is-draw {
+  background: #362912;
+  border-color: #b45309;
+  color: #fde68a;
+}
+
+.overlay-referendum-col.is-abstain {
+  border-color: #5b4b73;
+}
+
+.overlay-forced-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #4c1d95;
+  border: 1px solid #8b5cf6;
+  color: #ede9fe;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: help;
+}
+
+.combat-overlay-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+.combat-side-column {
+  background: #17121f;
+  border: 1px solid #352a45;
+  border-radius: 6px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.combat-card-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.combat-card-portrait {
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.combat-card-portrait.is-selected {
+  border-color: #d4a84f;
+}
+
+.combat-card-portrait img {
+  display: block;
+  width: 112px;
+  height: auto;
+  border-radius: 4px;
+}
+
+.combat-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.combat-effects-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid #2b213a;
+  padding-top: 6px;
+}
+
+.combat-effects-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #b8a8cf;
+  text-transform: uppercase;
+}
+
+.combat-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.combat-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  text-align: left;
+}
+
+.combat-action-btn.is-usable {
+  background: #1c3144;
+  border: 1px solid #38bdf8;
+  color: #e0f2fe;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+}
+
+.combat-action-btn.is-usable:hover {
+  background: #23425c;
+  border-color: #7dd3fc;
+}
+
+.combat-action-btn.is-passive {
+  background: #1d1727;
+  border: 1px solid #352a45;
+  color: #c5b6db;
+}
+
+.combat-action-detail {
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+.combat-pass-btn {
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid #d4a84f;
+  background: #2c2214;
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.combat-log-column {
+  background: #140f1b;
+  border: 1px solid #352a45;
+  border-radius: 6px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.combat-log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.combat-log-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: #1c1626;
+  border: 1px solid #2e243e;
+  font-size: 11.5px;
+}
+
+.combat-log-badge {
+  font-size: 10px;
+  font-weight: 700;
+  color: #b8a8cf;
+}
+
+.combat-log-badge.kind-damage,
+.combat-log-badge.kind-environmental_damage {
+  color: #fda4af;
+}
+
+.combat-log-badge.kind-prevention {
+  color: #a7f3d0;
+}
+
+.combat-log-badge.kind-range_change,
+.combat-log-badge.kind-press {
+  color: #93c5fd;
+}
+
+.action-log-row.action-log-status-block-succeeded {
+  color: #a7f3d0;
+}
+
+.action-log-row.action-log-status-block-failed,
+.action-log-row.action-log-status-block-ceased {
+  color: #fda4af;
+}
+
+.action-log-row.action-log-status-blocks-declined {
+  color: #a899bd;
 }

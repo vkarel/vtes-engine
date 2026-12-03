@@ -467,10 +467,13 @@ class ActionLogTreeTest {
 
         assertThat(bob.pool()).isEqualTo(18);
         ClientGameUpdate update = env.clientStateSerializer().project(game, alice.id(), ClientSerializationMode.ALL);
-        assertThat(update.actionLog()).hasSize(1);
+        assertThat(update.actionLog()).hasSize(2);
         ClientActionLogEntry entry = update.actionLog().getFirst();
         assertThat(entry.label()).isEqualTo("Bleed");
         assertThat(entry.detail()).isEqualTo("Bob lost 2 pool (bleed)");
+        ClientActionLogEntry blockDecline = update.actionLog().get(1);
+        assertThat(blockDecline.parentId()).isEqualTo(entry.id());
+        assertThat(blockDecline.label()).isEqualTo("Blocks declined");
     }
 
     @Test
@@ -569,9 +572,75 @@ class ActionLogTreeTest {
         assertThat(alice.pool()).isEqualTo(18);
         assertThat(bob.pool()).isEqualTo(18);
         ClientGameUpdate update = env.clientStateSerializer().project(game, alice.id(), ClientSerializationMode.ALL);
-        assertThat(update.actionLog()).hasSize(1);
+        assertThat(update.actionLog()).hasSize(2);
         ClientActionLogEntry entry = update.actionLog().getFirst();
         assertThat(entry.label()).isEqualTo("Kine Resources Contested");
         assertThat(entry.detail()).isEqualTo("Referendum passed (3 for, 0 against) · Alice lost 2 pool, Bob lost 2 pool");
+        assertThat(update.actionLog().get(1).label()).isEqualTo("Blocks declined");
+    }
+
+    @Test
+    void shouldProjectForcedVoteReasonsAndCombatLogEntries() {
+        var cards = StandardCards.create();
+        Environment env = Environment.builder()
+                .cards(cards)
+                .views(Views.instance())
+                .gameActionDefinitions(StandardGameActions.create(cards))
+                .actionDefinitions(StandardGameActions.actionDefinitions(cards))
+                .actionEffectDefinitions(StandardGameActions.actionEffectDefinitions(cards))
+                .referendumDefinitions(StandardGameActions.referendumDefinitions(cards))
+                .build();
+
+        UUID gameId = UUID.randomUUID();
+        Entity gameE = EntityUtils.createTestGame(gameId);
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+        Entity aliceE = EntityUtils.player("Alice", gameId, aliceExt);
+        Entity bobE = EntityUtils.player("Bob", gameId, bobExt);
+        aliceE.set(Attributes.POOL, "20");
+        bobE.set(Attributes.POOL, "20");
+
+        Entity v1 = EntityUtils.card("200018", Region.READY, aliceE.id(), aliceE.id());
+        Entity v2 = EntityUtils.card("200018", Region.READY, bobE.id(), bobE.id());
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameE)
+                .entity(aliceE)
+                .entity(bobE)
+                .entity(v1)
+                .entity(v2)
+                .build();
+
+        net.vekn.vtes.views.ReferendumView ref = net.vekn.vtes.views.ReferendumView.builder()
+                .game(game)
+                .referendumDefinitionId("101056")
+                .callingPlayerId(aliceE.id())
+                .callingMinionId(v1.id())
+                .build();
+        game.view().set(Attributes.CURRENT_REFERENDUM, ref.id());
+        ref.forceAbstain(v2.id(), "Kateline Nadasdy");
+        ref.setForcedVoteController(v1.id(), bobE.id(), "Mustafa, The Heir");
+
+        net.vekn.vtes.views.CombatView combat = net.vekn.vtes.views.CombatView.builder()
+                .game(game)
+                .actingMinionId(v1.id())
+                .defendingMinionId(v2.id())
+                .actingPlayerId(aliceE.id())
+                .defendingPlayerId(bobE.id())
+                .build();
+        game.view().set(Attributes.CURRENT_COMBAT, combat.id());
+        combat.recordCombatLog("STRIKE", v1.id(), "Hand strike");
+        combat.recordCombatLog("DAMAGE", v1.id(), "Deals 1 normal damage");
+
+        ClientGameUpdate update = env.clientStateSerializer().project(game, aliceE.id(), ClientSerializationMode.ALL);
+        assertThat(update.referendum().abstainingMinionIds()).containsExactly(v2.id());
+        assertThat(update.referendum().forcedVoteReasons())
+                .containsEntry(v2.id(), "Kateline Nadasdy")
+                .containsEntry(v1.id(), "Mustafa, The Heir");
+        assertThat(update.combat().combatLog()).hasSize(2);
+        assertThat(update.combat().combatLog().get(0).kind()).isEqualTo("STRIKE");
+        assertThat(update.combat().combatLog().get(1).kind()).isEqualTo("DAMAGE");
     }
 }

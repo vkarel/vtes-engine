@@ -763,6 +763,33 @@ export function PixiTableCanvas() {
       const contestedTitle = readEntityAttr(entity, 'contestedTitle') === 'true';
       if (contestedTitle && (texture || faceDown)) {
         drawBadgePill(tile, 'TITLE CONTEST', 4, nextBadgeY, 0x4a1d0d, '#ffd59e', 0xe68a2e, cardW - 8, pillFont);
+        nextBadgeY -= 17;
+      }
+
+      if (entity.region === 'READY' || entity.region === 'TORPOR' || entity.region === 'INCAPACITATED') {
+        const pathAttr = readEntityAttr(entity, 'path');
+        const clanAttr = readEntityAttr(entity, 'clan');
+        const sectAttr = readEntityAttr(entity, 'sect');
+        const miniFont = isOppScale ? 7.5 : 8.5;
+        if (pathAttr) {
+          drawBadgePill(tile, pathAttr, 4, nextBadgeY, 0x351c4d, '#e9d5ff', 0x9333ea, cardW - 8, miniFont);
+          nextBadgeY -= 15;
+        }
+        if (sectAttr) {
+          const sectColors: Record<string, [number, string, number]> = {
+            CAMARILLA: [0x1c2b4a, '#bfdbfe', 0x3b82f6],
+            SABBAT: [0x4a151b, '#fecaca', 0xdc2626],
+            ANARCH: [0x451a03, '#fed7aa', 0xea580c],
+            LAIBON: [0x14332a, '#a7f3d0', 0x10b981],
+            INDEPENDENT: [0x2e2a1f, '#fde68a', 0xd97706],
+          };
+          const [bg, fg, border] = sectColors[sectAttr.toUpperCase()] ?? [0x262033, '#e2e8f0', 0x64748b];
+          drawBadgePill(tile, sectAttr, 4, nextBadgeY, bg, fg, border, cardW - 8, miniFont);
+          nextBadgeY -= 15;
+        }
+        if (clanAttr) {
+          drawBadgePill(tile, clanAttr, 4, nextBadgeY, 0x1f2430, '#e5e7eb', 0x6b7280, cardW - 8, miniFont);
+        }
       }
 
       // Top-right counter badge (blood/capacity or life)
@@ -1683,6 +1710,18 @@ export function PixiTableCanvas() {
           <div className="card-hover-title">{hoveredCard.name}</div>
           <div className="card-hover-caption">
             {translateRegion(t, hoveredEntity.region)}
+            {(() => {
+              const hoveredSect = readEntityAttr(hoveredEntity, 'sect');
+              const hoveredClan = readEntityAttr(hoveredEntity, 'clan');
+              const hoveredPath = readEntityAttr(hoveredEntity, 'path');
+              return (
+                <>
+                  {hoveredSect ? ` · ${hoveredSect}` : ''}
+                  {hoveredClan ? ` · ${hoveredClan}` : ''}
+                  {hoveredPath ? ` · ${t('table.hover.path', { path: hoveredPath })}` : ''}
+                </>
+              );
+            })()}
             {hoveredBlood !== null ? ` · ${t('table.hover.blood', { blood: hoveredBlood })}` : ''}
             {hoveredCounters !== null
               ? ` · ${t('table.hover.counters', { counters: hoveredCounters })}`

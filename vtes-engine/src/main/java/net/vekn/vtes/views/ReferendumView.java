@@ -2,6 +2,7 @@ package net.vekn.vtes.views;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -498,7 +499,13 @@ public class ReferendumView extends View {
      * @return unmodifiable list of abstaining minion UUIDs
      */
     public List<UUID> abstainingMinionIds() {
-        return parseUuidCsv(optionalString(Attributes.ABSTAINING_MINIONS).orElse(null));
+        List<UUID> combined = new ArrayList<>(parseUuidCsv(optionalString(Attributes.ABSTAINING_MINIONS).orElse(null)));
+        for (UUID id : parseUuidCsv(optionalString(Attributes.ABSTAINING_VAMPIRES).orElse(null))) {
+            if (!combined.contains(id)) {
+                combined.add(id);
+            }
+        }
+        return Collections.unmodifiableList(combined);
     }
 
     /**
@@ -988,13 +995,29 @@ public class ReferendumView extends View {
      * @throws EngineInvalidArgumentException if {@code minionId} is null
      */
     public void cancelMinionVotesAndAbstain(UUID minionId) {
+        cancelMinionVotesAndAbstain(minionId, null);
+    }
+
+    /**
+     * Cancels all votes and ballots already cast by {@code minionId} in this referendum,
+     * marks {@code minionId} as abstaining for the remainder of the referendum, records
+     * the optional human-readable {@code reason}, and recomputes serialized vote and ballot totals.
+     *
+     * @param minionId the target minion UUID, must not be null
+     * @param reason   optional card or effect name that forced the abstention
+     * @throws EngineInvalidArgumentException if {@code minionId} is null
+     */
+    public void cancelMinionVotesAndAbstain(UUID minionId, String reason) {
         TraceContext.of(this, "cancelMinionVotesAndAbstain")
                 .argument("minionId", minionId)
                 .requireNonNull(minionId, "MinionId is null");
-        List<UUID> abstaining = new ArrayList<>(abstainingMinionIds());
+        List<UUID> abstaining = new ArrayList<>(parseUuidCsv(optionalString(Attributes.ABSTAINING_MINIONS).orElse(null)));
         if (!abstaining.contains(minionId)) {
             abstaining.add(minionId);
             setUuidCsv(Attributes.ABSTAINING_MINIONS, abstaining);
+        }
+        if (reason != null && !reason.isBlank()) {
+            recordForcedVoteReason(minionId, reason);
         }
         List<VoteEntry> remainingVotes = parseCastVotes().stream()
                 .filter(entry -> !(entry.kind() == VoteKind.MINION && minionId.equals(entry.sourceId())))
@@ -1605,7 +1628,20 @@ public class ReferendumView extends View {
      * @param vampireId the vampire entity UUID, must not be null
      */
     public void forceAbstain(UUID vampireId) {
+        forceAbstain(vampireId, null);
+    }
+
+    /**
+     * Marks {@code vampireId} as forced to abstain in this referendum and records the optional reason.
+     *
+     * @param vampireId the vampire entity UUID, must not be null
+     * @param reason    optional card or effect name that forced the abstention
+     */
+    public void forceAbstain(UUID vampireId, String reason) {
         Objects.requireNonNull(vampireId, "vampireId is null");
+        if (reason != null && !reason.isBlank()) {
+            recordForcedVoteReason(vampireId, reason);
+        }
         if (isForcedToAbstain(vampireId)) {
             return;
         }
@@ -1687,6 +1723,18 @@ public class ReferendumView extends View {
      * @param controllerPlayerId the Methuselah UUID who chooses votes/ballots, must not be null
      */
     public void setForcedVoteController(UUID vampireId, UUID controllerPlayerId) {
+        setForcedVoteController(vampireId, controllerPlayerId, null);
+    }
+
+    /**
+     * Overrides the Methuselah who chooses how {@code vampireId} casts votes and ballots in this
+     * referendum and records the optional reason.
+     *
+     * @param vampireId          the vampire entity UUID, must not be null
+     * @param controllerPlayerId the Methuselah UUID who chooses votes/ballots, must not be null
+     * @param reason             optional card or effect name that forced the vote controller
+     */
+    public void setForcedVoteController(UUID vampireId, UUID controllerPlayerId, String reason) {
         Objects.requireNonNull(vampireId, "vampireId is null");
         Objects.requireNonNull(controllerPlayerId, "controllerPlayerId is null");
         String prefix = vampireId + "=";
@@ -1702,6 +1750,63 @@ public class ReferendumView extends View {
         }
         updated.add(prefix + controllerPlayerId);
         set(Attributes.FORCED_VOTE_CONTROLLERS, String.join(",", updated));
+        if (reason != null && !reason.isBlank()) {
+            recordForcedVoteReason(vampireId, reason);
+        }
+    }
+
+    /**
+     * Records a human-readable reason (such as a card or ability name) explaining why
+     * {@code minionId}'s vote or abstention was forced in this referendum.
+     *
+     * @param minionId the affected minion UUID, must not be null
+     * @param reason   human-readable card or effect name, ignored if null or blank
+     */
+    public void recordForcedVoteReason(UUID minionId, String reason) {
+        Objects.requireNonNull(minionId, "minionId is null");
+        if (reason == null || reason.isBlank()) {
+            return;
+        }
+        String sanitized = reason.trim().replace(";", ",").replace("=", ":");
+        String prefix = minionId + "=";
+        List<String> updated = new ArrayList<>();
+        String raw = optionalString(Attributes.FORCED_VOTE_REASONS).orElse("");
+        if (!raw.isBlank()) {
+            for (String entry : raw.split(";")) {
+                String trimmed = entry.trim();
+                if (!trimmed.isEmpty() && !trimmed.startsWith(prefix)) {
+                    updated.add(trimmed);
+                }
+            }
+        }
+        updated.add(prefix + sanitized);
+        set(Attributes.FORCED_VOTE_REASONS, String.join(";", updated));
+    }
+
+    /**
+     * Returns an unmodifiable map of minion UUIDs to human-readable reasons explaining why their
+     * vote or abstention was forced in this referendum.
+     *
+     * @return map of minion UUID to forced-vote reason
+     */
+    public Map<UUID, String> forcedVoteReasons() {
+        String raw = optionalString(Attributes.FORCED_VOTE_REASONS).orElse("");
+        if (raw.isBlank()) {
+            return Map.of();
+        }
+        Map<UUID, String> reasons = new LinkedHashMap<>();
+        for (String entry : raw.split(";")) {
+            String trimmed = entry.trim();
+            int eq = trimmed.indexOf('=');
+            if (eq > 0 && eq < trimmed.length() - 1) {
+                UUID id = Conversions.toId(trimmed.substring(0, eq));
+                String reason = trimmed.substring(eq + 1).trim();
+                if (id != null && !reason.isEmpty()) {
+                    reasons.put(id, reason);
+                }
+            }
+        }
+        return Collections.unmodifiableMap(reasons);
     }
 
     /**

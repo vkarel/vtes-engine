@@ -16,6 +16,7 @@ import java.util.function.Predicate;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.client.ClientCombatLogEntry;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CombatCarryoverSpec;
 import net.vekn.vtes.effects.CombatEffectDefinition;
@@ -45,6 +46,7 @@ import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.utils.Conversions;
 
 /**
  * View projection representing an active VTES combat encounter between an acting minion and a
@@ -790,6 +792,16 @@ public class CombatView extends View {
         List<DamagePacket> updated = new ArrayList<>(pendingDamagePackets());
         updated.add(effectivePacket);
         set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(updated));
+        String logKind = effectivePacket.sourceKind().isEnvironmental()
+                ? "ENVIRONMENTAL_DAMAGE"
+                : "DAMAGE";
+        String targetLabel = combatantDisplayName(effectivePacket.targetMinionId());
+        recordCombatLog(
+                logKind,
+                effectivePacket.sourceEntityId(),
+                targetLabel + " takes " + effectivePacket.initialAmount() + " "
+                        + effectivePacket.damageType().name().toLowerCase() + " damage ("
+                        + effectivePacket.sourceKind().name().toLowerCase() + ")");
     }
 
     /**
@@ -1536,6 +1548,8 @@ public class CombatView extends View {
         }
         setRange(targetRange);
         set(Attributes.LAST_MANEUVER_MINION, minionId);
+        recordCombatLog("RANGE_CHANGE", minionId,
+                combatantDisplayName(minionId) + " maneuvers to " + targetRange.name());
         recordImpulsePlay(playerId);
         context.leave();
     }
@@ -1611,6 +1625,8 @@ public class CombatView extends View {
             }
         }
         set(Attributes.LAST_PRESS_MINION, minionId);
+        recordCombatLog("PRESS", minionId,
+                combatantDisplayName(minionId) + " presses to " + direction.name());
         recordImpulsePlay(playerId);
         context.leave();
     }
@@ -1663,6 +1679,7 @@ public class CombatView extends View {
         set(Attributes.CONSECUTIVE_PASSES, 0);
         setImpulsePlayer(actingPlayerId());
         setStep(CombatStep.END_OF_ROUND);
+        recordCombatLog("ROUND", null, "End of round " + round());
         for (CombatEffectView effect : List.copyOf(attachedEffects())) {
             if (game().views().anyMatch(v -> effect.id().equals(v.id()))) {
                 effect.definition().onRoundEnd(game(), this, effect);
@@ -1678,6 +1695,7 @@ public class CombatView extends View {
         set(Attributes.CONSECUTIVE_PASSES, 0);
         setImpulsePlayer(actingPlayerId());
         setStep(CombatStep.END_OF_COMBAT);
+        recordCombatLog("COMBAT_END", null, "Combat ended");
     }
 
     /**
@@ -2116,6 +2134,8 @@ public class CombatView extends View {
                 .continueActionAfterCombat(continueActionAfterCombat)
                 .build();
         setDeclaredStrike(minionId, declared);
+        recordCombatLog("STRIKE", minionId,
+                combatantDisplayName(minionId) + " strikes: " + formatStrikeSummary(declared));
 
         if (kind == StrikeKind.DODGE) {
             set(isActingMinion(minionId) ? Attributes.ACTING_DODGED : Attributes.DEFENDING_DODGED, true);
@@ -2448,6 +2468,8 @@ public class CombatView extends View {
 
         int applied = Math.min(amount, packet.remaining());
         updateDamagePacket(packet.withAdditionalPrevention(applied));
+        recordCombatLog("PREVENTION", minionId,
+                combatantDisplayName(minionId) + " prevents " + applied + " damage (packet #" + packetId + ")");
         consumeGrant(spec.usage(), token, sourceView);
 
         if (!hasUnpreventedDamage()) {
@@ -2476,6 +2498,9 @@ public class CombatView extends View {
                 .ifPresent(packet -> {
                     int applied = Math.min(amount, packet.remaining());
                     updateDamagePacket(packet.withAdditionalPrevention(applied));
+                    recordCombatLog("PREVENTION", packet.targetMinionId(),
+                            combatantDisplayName(packet.targetMinionId()) + " prevents " + applied
+                                    + " damage (packet #" + packetId + ")");
                     if (!hasUnpreventedDamage()) {
                         completeDamageResolution();
                     }
@@ -2900,6 +2925,90 @@ public class CombatView extends View {
         if (tokens.add(token.trim())) {
             set(attribute, String.join(",", tokens));
         }
+    }
+
+    /**
+     * Appends a chronological combat log entry to {@link Attributes#COMBAT_LOG}.
+     *
+     * @param kind          entry kind (e.g. {@code STRIKE}, {@code DAMAGE}, {@code RANGE_CHANGE})
+     * @param actorMinionId optional minion UUID associated with the event
+     * @param message       human-readable summary
+     */
+    public void recordCombatLog(String kind, UUID actorMinionId, String message) {
+        if (kind == null || kind.isBlank() || message == null || message.isBlank()) {
+            return;
+        }
+        String sanitizedKind = kind.trim().replace("|", "/").replace("\n", " ");
+        String sanitizedMsg = message.trim().replace("|", "/").replace("\n", " ");
+        String actorStr = actorMinionId != null ? actorMinionId.toString() : "";
+        String row = round() + "|" + step().name() + "|" + sanitizedKind + "|" + actorStr + "|" + sanitizedMsg;
+        String existing = optionalString(Attributes.COMBAT_LOG).orElse("");
+        set(Attributes.COMBAT_LOG, existing.isBlank() ? row : existing + "\n" + row);
+    }
+
+    /**
+     * Returns the chronological list of combat log entries recorded during this combat.
+     *
+     * @return unmodifiable list of {@link ClientCombatLogEntry} records
+     */
+    public List<ClientCombatLogEntry> combatLog() {
+        String raw = optionalString(Attributes.COMBAT_LOG).orElse("");
+        if (raw.isBlank()) {
+            return List.of();
+        }
+        List<ClientCombatLogEntry> entries = new ArrayList<>();
+        for (String line : raw.split("\n")) {
+            if (line.isBlank()) {
+                continue;
+            }
+            String[] parts = line.split("\\|", 5);
+            if (parts.length < 5) {
+                continue;
+            }
+            int parsedRound;
+            try {
+                parsedRound = Math.max(1, Integer.parseInt(parts[0].trim()));
+            } catch (NumberFormatException e) {
+                parsedRound = 1;
+            }
+            CombatStep parsedStep;
+            try {
+                parsedStep = CombatStep.valueOf(parts[1].trim());
+            } catch (IllegalArgumentException e) {
+                parsedStep = step();
+            }
+            String kind = parts[2].trim();
+            UUID actorId = parts[3].trim().isEmpty() ? null : Conversions.toId(parts[3].trim());
+            String msg = parts[4];
+            if (!kind.isEmpty() && !msg.isEmpty()) {
+                entries.add(new ClientCombatLogEntry(parsedRound, parsedStep, kind, actorId, msg));
+            }
+        }
+        return Collections.unmodifiableList(entries);
+    }
+
+    private String combatantDisplayName(UUID minionId) {
+        if (minionId == null) {
+            return "Minion";
+        }
+        return findViewById(minionId)
+                .flatMap(View::optionalCard)
+                .map(Card::name)
+                .orElseGet(() -> minionId.toString().substring(0, 8));
+    }
+
+    private String formatStrikeSummary(DeclaredStrike declared) {
+        if (declared == null) {
+            return "";
+        }
+        String label = null;
+        if (declared.weaponCardId() != null) {
+            label = combatantDisplayName(declared.weaponCardId());
+        } else if (declared.sourceCardId() != null) {
+            label = combatantDisplayName(declared.sourceCardId());
+        }
+        String base = label != null ? label + " (" + declared.kind().name() + ")" : declared.kind().name();
+        return declared.firstStrike() ? base + " [First Strike]" : base;
     }
 
     /**

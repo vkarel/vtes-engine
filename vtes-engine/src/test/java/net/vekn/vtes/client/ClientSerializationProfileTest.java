@@ -58,7 +58,8 @@ class ClientSerializationProfileTest {
                 Attributes.CURRENT_REFERENDUM,
                 Attributes.CURRENT_COMBAT,
                 Attributes.EDGE_HOLDER,
-                Attributes.EDGE_UNLOCK_USED);
+                Attributes.EDGE_UNLOCK_USED,
+                Attributes.WINNER);
         assertThat(standard.playerAttributes()).containsExactly(
                 Attributes.PLAYER_NAME,
                 Attributes.POOL,
@@ -75,7 +76,8 @@ class ClientSerializationProfileTest {
                 .containsKey(Attributes.ATTACHED_TO)
                 .containsKey(Attributes.STRENGTH)
                 .containsKey(Attributes.HUNT_AMOUNT)
-                .containsKey(Attributes.VOTES);
+                .containsKey(Attributes.VOTES)
+                .containsKey(net.vekn.vtes.cards.Card.PATH);
         assertThat(standard.inPlayAttributes().keySet()).containsAll(Disciplines.ALL);
         assertThat(standard.inPlayAttributes().get(Attributes.ATTACHED_TO)).isNull();
         assertThat(standard.minionEvaluatedDefaults())

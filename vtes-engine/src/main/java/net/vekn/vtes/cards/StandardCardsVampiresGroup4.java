@@ -2145,7 +2145,7 @@ final class StandardCardsVampiresGroup4 {
                             UUID targetId = av.mandatoryId(Attributes.TARGET_MINION);
                             UUID katelineId = av.subjectId().orElseThrow();
                             game.view().currentReferendum().ifPresent(ref -> {
-                                ref.forceAbstain(targetId);
+                                ref.forceAbstain(targetId, "Kateline Nadasdy");
                                 ref.markPollingAbilityUsed(katelineId, "200763:force_abstain");
                             });
                         })));
@@ -2938,7 +2938,7 @@ final class StandardCardsVampiresGroup4 {
                                 mv.gainBlood(1);
                             }
                             game.view().currentReferendum().ifPresent(ref -> {
-                                ref.setForcedVoteController(provider.id(), subject.controllerId());
+                                ref.setForcedVoteController(provider.id(), subject.controllerId(), "Mustafa, The Heir");
                                 ref.markPollingAbilityUsed(subject.id(), "201026:force_vote");
                             });
                         })))));

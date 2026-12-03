@@ -1,24 +1,25 @@
-import type { TFunction } from 'i18next';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import i18n, { translateRegion } from '../i18n';
+import { translateRegion } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { resolveEntityCardImageUrl } from '../store/cardsSlice';
 import { selectEntity } from '../store/gameSlice';
 import type {
   ClientActionEffect,
   ClientCombatEffect,
-  ClientDamagePacket,
-  ClientDeclaredStrike,
   ClientEntity,
   ClientGameAction,
   ClientPlayer,
   ClientReferendum,
   KrcgCard,
 } from '../types/protocol';
-import { formatStrikeOptionLabel } from './combatPromptUtils';
-import { buildReferendumTally, type ReferendumVoterLine } from './referendumOverlayUtils';
+import { CombatOverlay } from './CombatOverlay';
+import {
+  buildReferendumTally,
+  computeReferendumOutcomeStatus,
+  type ReferendumVoterLine,
+} from './referendumOverlayUtils';
 
 export interface ContextOverlayProps {
   asIsPlayed: ClientEntity[];
@@ -48,31 +49,6 @@ function resolveEntityCard(
   const card = entity?.cardId ? (cardsById[entity.cardId] ?? null) : null;
   const label = card?.name ?? entity?.cardId ?? entity?.type ?? null;
   return { entity, card, label };
-}
-
-function formatDeclaredStrike(
-  strike: ClientDeclaredStrike | null | undefined,
-  strength: number,
-  entitiesById: Record<string, ClientEntity>,
-  cardsById: Record<string, KrcgCard>,
-  t: TFunction = i18n.t,
-): string | null {
-  if (!strike) {
-    return null;
-  }
-  return formatStrikeOptionLabel(
-    {
-      kind: strike.kind,
-      strikeDefinitionId: strike.strikeDefinitionId,
-      weaponCardId: strike.weaponCardId,
-      sourceCardId: strike.sourceCardId,
-      firstStrike: strike.firstStrike,
-      allowedRanges: [],
-    },
-    strength,
-    (id) => resolveEntityCard(id, entitiesById, cardsById).label,
-    t,
-  );
 }
 
 function resolveEffectLabel(
@@ -171,6 +147,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
   const action = useAppSelector((state) => state.game.action);
   const referendum = useAppSelector((state) => state.game.referendum);
   const combat = useAppSelector((state) => state.game.combat);
+  const combatPrompt = useAppSelector((state) => state.game.prompts?.combatPrompt);
   const cardsById = useAppSelector((state) => state.cards.cardsById);
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
 
@@ -208,6 +185,23 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
 
   const renderVoterLine = (voter: ReferendumVoterLine) => {
     const labelText = voter.playerName ? `${voter.label} (${voter.playerName})` : voter.label;
+    const forcedTooltip = voter.forcedReason
+      ? t('contextOverlay.referendum.forcedTooltip', { reason: voter.forcedReason })
+      : undefined;
+    const content = (
+      <>
+        <span className="overlay-referendum-voter-name">
+          {labelText}
+          {voter.forcedReason && (
+            <span className="overlay-forced-badge" title={forcedTooltip}>
+              {t('contextOverlay.referendum.forcedBadge')}
+            </span>
+          )}
+        </span>
+        <span className="overlay-referendum-voter-amount">{voter.amountLabel}</span>
+      </>
+    );
+
     if (voter.entityId) {
       const entityId = voter.entityId;
       return (
@@ -215,29 +209,41 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
           key={voter.key}
           type="button"
           className="overlay-referendum-voter is-interactive"
+          title={forcedTooltip}
           onClick={() => handleSelectEntity(entityId)}
           onMouseEnter={() => onHoverEntity(entityId)}
           onMouseLeave={() => onHoverEntity(null)}
         >
-          <span className="overlay-referendum-voter-name">{labelText}</span>
-          <span className="overlay-referendum-voter-amount">{voter.amountLabel}</span>
+          {content}
         </button>
       );
     }
     return (
-      <div key={voter.key} className="overlay-referendum-voter">
-        <span className="overlay-referendum-voter-name">{labelText}</span>
-        <span className="overlay-referendum-voter-amount">{voter.amountLabel}</span>
+      <div key={voter.key} className="overlay-referendum-voter" title={forcedTooltip}>
+        {content}
       </div>
     );
   };
 
   const renderReferendumPanel = (activeRef: ClientReferendum) => {
     const tally = buildReferendumTally(activeRef, playersById, entitiesById, cardsById, t);
+    const standing = computeReferendumOutcomeStatus(
+      activeRef.effectiveVotesFor,
+      activeRef.effectiveVotesAgainst,
+    );
+    const standingLabel =
+      standing.status === 'PASSING'
+        ? t('contextOverlay.referendum.passingBy', { margin: standing.margin })
+        : standing.status === 'FAILING'
+          ? t('contextOverlay.referendum.failingBy', { margin: standing.margin })
+          : t('contextOverlay.referendum.draw');
     return (
       <div className="overlay-referendum-panel" aria-label={t('contextOverlay.referendum.ariaLabel')}>
         <div className="overlay-referendum-header">
           <span className="overlay-side-title">{t('contextOverlay.referendum.votesTitle')}</span>
+          <span className={`overlay-referendum-result is-${standing.status.toLowerCase()}`}>
+            {standingLabel}
+          </span>
           <span className="entity-stat-pill">{activeRef.state}</span>
           {activeRef.outcome && <span className="entity-stat-pill">{activeRef.outcome}</span>}
         </div>
@@ -254,13 +260,24 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
             </div>
           </div>
           <div className="overlay-referendum-col is-against">
-            <div className="overlay-referendum-col-label">{t('contextOverlay.referendum.against')}</div>
+            <div className="overlay-referendum-col-label">{t('contextOverlay.referendum.opposed')}</div>
             <div className="overlay-referendum-count">{tally.against.total}</div>
             <div className="overlay-referendum-voters">
               {tally.against.voters.length > 0 ? (
                 tally.against.voters.map(renderVoterLine)
               ) : (
                 <div className="muted">{t('contextOverlay.referendum.noVotes')}</div>
+              )}
+            </div>
+          </div>
+          <div className="overlay-referendum-col is-abstain">
+            <div className="overlay-referendum-col-label">{t('contextOverlay.referendum.abstain')}</div>
+            <div className="overlay-referendum-count">{tally.abstain.total}</div>
+            <div className="overlay-referendum-voters">
+              {tally.abstain.voters.length > 0 ? (
+                tally.abstain.voters.map(renderVoterLine)
+              ) : (
+                <div className="muted">{t('contextOverlay.referendum.noAbstentions')}</div>
               )}
             </div>
           </div>
@@ -403,12 +420,68 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
 
         const modifiers = action.effects.filter((e) => e.effectKind === 'MODIFIER');
         const reactions = action.effects.filter((e) => e.effectKind === 'REACTION');
+        const temporaryEffects = action.effects.filter(
+          (e) => e.effectKind !== 'MODIFIER' && e.effectKind !== 'REACTION',
+        );
+        const actingMinionExplanations = [
+          ...(actingMinion.entity?.evaluatedAttributes?.bleedAmount?.explanations ?? []),
+          ...(actingMinion.entity?.evaluatedAttributes?.stealth?.explanations ?? []),
+          ...(actingMinion.entity?.evaluatedAttributes?.huntAmount?.explanations ?? []),
+        ];
+        const blockingMinionExplanations = [
+          ...(blockingMinion.entity?.evaluatedAttributes?.intercept?.explanations ?? []),
+        ];
+        const declinedNames = action.declinedBlockPlayerIds
+          .map((pid) => resolvePlayerName(pid, playersById) ?? pid.slice(0, 8));
+        const attemptedBlockerNames = action.attemptedBlockerIds
+          .map((mid) => resolveEntityCard(mid, entitiesById, cardsById).label ?? mid.slice(0, 8));
+
+        const renderEffectBadge = (eff: ClientActionEffect) => {
+          const info = resolveEffectLabel(eff, entitiesById, cardsById);
+          const argPairs = eff.arguments ? Object.entries(eff.arguments) : [];
+          return (
+            <div key={eff.id} className="overlay-effect-card">
+              {renderCardThumb(
+                info.entity,
+                info.card,
+                info.label,
+                selectedEntityId,
+                handleSelectEntity,
+                onHoverEntity,
+              )}
+              <div className="overlay-effect-body">
+                <span className="overlay-effect-name">
+                  {info.label}
+                  {eff.effectLevel ? ` (${eff.effectLevel})` : ''}
+                </span>
+                {eff.limitedBleed && (
+                  <span className="entity-stat-pill">
+                    {t('contextOverlay.action.limitedBleed')}
+                  </span>
+                )}
+                {argPairs.length > 0 && (
+                  <span className="overlay-effect-args">
+                    {argPairs.map(([k, v]) => `${k}: ${v}`).join(', ')}
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        };
 
         return (
           <div className="context-overlay-section">
             <div className="context-overlay-header">
               <div className="context-overlay-title-group">
                 <strong>{t('contextOverlay.action.title', { title: actionTitle })}</strong>
+                <span className="entity-stat-pill">
+                  {t(`actionTypes.${action.actionKind}`, { defaultValue: action.actionKind })}
+                </span>
+                <span className="entity-stat-pill">
+                  {action.directed
+                    ? t('contextOverlay.action.directed')
+                    : t('contextOverlay.action.undirected')}
+                </span>
                 <span className="entity-stat-pill">{action.state}</span>
                 <span className="entity-stat-pill">
                   {t('contextOverlay.action.stealthVsIntercept', {
@@ -420,6 +493,11 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                   <span className="entity-stat-pill">
                     {t('contextOverlay.action.bleed', { amount: action.bleedAmount })}
                     {targetPlayerName ? ` → ${targetPlayerName}` : ''}
+                  </span>
+                )}
+                {action.actionKind === 'HUNT' && (
+                  <span className="entity-stat-pill">
+                    {t('contextOverlay.action.hunt', { amount: action.huntAmount })}
                   </span>
                 )}
                 {referendum && (
@@ -484,21 +562,35 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                       )}
                     </div>
                   </div>
-                  <div className="overlay-chip-list">
+                  <div className="overlay-side-subtitle">{t('contextOverlay.action.modifiersTitle')}</div>
+                  <div className="overlay-effect-list">
                     {modifiers.length > 0 ? (
-                      modifiers.map((mod) => {
-                        const info = resolveEffectLabel(mod, entitiesById, cardsById);
-                        return (
-                          <span key={mod.id} className="overlay-chip">
-                            {info.label}
-                            {mod.effectLevel ? ` (${mod.effectLevel})` : ''}
-                          </span>
-                        );
-                      })
+                      modifiers.map(renderEffectBadge)
                     ) : (
                       <span className="muted">{t('contextOverlay.action.noModifiers')}</span>
                     )}
                   </div>
+                  {(temporaryEffects.length > 0 || actingMinionExplanations.length > 0) && (
+                    <div className="overlay-action-factors">
+                      <div className="overlay-side-subtitle">
+                        {t('contextOverlay.action.temporaryEffectsTitle')}
+                      </div>
+                      {temporaryEffects.length > 0 && (
+                        <div className="overlay-effect-list">
+                          {temporaryEffects.map(renderEffectBadge)}
+                        </div>
+                      )}
+                      {actingMinionExplanations.length > 0 && (
+                        <div className="overlay-chip-list">
+                          {actingMinionExplanations.map((exp, idx) => (
+                            <span key={`act-exp-${idx}`} className="overlay-chip">
+                              {exp}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="overlay-side">
@@ -533,21 +625,44 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                   ) : (
                     <div className="muted">{t('contextOverlay.action.noBlocker')}</div>
                   )}
-                  <div className="overlay-chip-list">
+                  <div className="overlay-side-subtitle">{t('contextOverlay.action.reactionsTitle')}</div>
+                  <div className="overlay-effect-list">
                     {reactions.length > 0 ? (
-                      reactions.map((react) => {
-                        const info = resolveEffectLabel(react, entitiesById, cardsById);
-                        return (
-                          <span key={react.id} className="overlay-chip">
-                            {info.label}
-                            {react.effectLevel ? ` (${react.effectLevel})` : ''}
-                          </span>
-                        );
-                      })
+                      reactions.map(renderEffectBadge)
                     ) : (
                       <span className="muted">{t('contextOverlay.action.noReactions')}</span>
                     )}
                   </div>
+                  {(declinedNames.length > 0 ||
+                    attemptedBlockerNames.length > 0 ||
+                    blockingMinionExplanations.length > 0) && (
+                    <div className="overlay-action-factors">
+                      <div className="overlay-side-subtitle">
+                        {t('contextOverlay.action.factorsTitle')}
+                      </div>
+                      <div className="overlay-chip-list">
+                        {declinedNames.length > 0 && (
+                          <span className="overlay-chip">
+                            {t('contextOverlay.action.declinedBlocks', {
+                              players: declinedNames.join(', '),
+                            })}
+                          </span>
+                        )}
+                        {attemptedBlockerNames.length > 0 && (
+                          <span className="overlay-chip">
+                            {t('contextOverlay.action.attemptedBlockers', {
+                              blockers: attemptedBlockerNames.join(', '),
+                            })}
+                          </span>
+                        )}
+                        {blockingMinionExplanations.map((exp, idx) => (
+                          <span key={`blk-exp-${idx}`} className="overlay-chip">
+                            {exp}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -592,205 +707,17 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
         );
       })()}
 
-      {showCombatSection && combat && (() => {
-        const actingPlayerName = resolvePlayerName(combat.actingPlayerId, playersById);
-        const defendingPlayerName = resolvePlayerName(combat.defendingPlayerId, playersById);
-        const actingMinion = resolveEntityCard(combat.actingMinionId, entitiesById, cardsById);
-        const defendingMinion = resolveEntityCard(
-          combat.defendingMinionId,
-          entitiesById,
-          cardsById,
-        );
-
-        const actingStrike = formatDeclaredStrike(
-          combat.actingDeclaredStrike,
-          combat.actingStrength,
-          entitiesById,
-          cardsById,
-          t,
-        );
-        const defendingStrike = formatDeclaredStrike(
-          combat.defendingDeclaredStrike,
-          combat.defendingStrength,
-          entitiesById,
-          cardsById,
-          t,
-        );
-
-        const effects = combat.effects ?? [];
-        const actingEffects = effects.filter(
-          (e) => !e.subjectId || e.subjectId === combat.actingMinionId,
-        );
-        const defendingEffects = effects.filter(
-          (e) => !e.subjectId || e.subjectId === combat.defendingMinionId,
-        );
-
-        const packets: ClientDamagePacket[] = combat.pendingDamagePackets ?? [];
-        const actingPackets = packets.filter((p) => p.targetMinionId === combat.actingMinionId);
-        const defendingPackets = packets.filter(
-          (p) => p.targetMinionId === combat.defendingMinionId,
-        );
-
-        return (
-          <div className="context-overlay-section">
-            <div className="context-overlay-header">
-              <div className="context-overlay-title-group">
-                <strong>{t('contextOverlay.combat.title', { round: combat.round })}</strong>
-                <span className="entity-stat-pill">{combat.step}</span>
-                <span className="entity-stat-pill">{combat.range}</span>
-                {impulsePlayerName && (
-                  <span className="overlay-impulse-pill">
-                    {t('contextOverlay.impulse', { name: impulsePlayerName })}
-                  </span>
-                )}
-              </div>
-              {!showStackSection && (
-                <button
-                  type="button"
-                  className="context-overlay-toggle"
-                  onClick={() => setCollapsed((prev) => !prev)}
-                >
-                  {collapsed ? t('contextOverlay.expand') : t('contextOverlay.minimize')}
-                </button>
-              )}
-            </div>
-
-            {!collapsed && (
-              <div className="overlay-split">
-                <div className="overlay-side">
-                  <div className="overlay-side-title">
-                    {t('contextOverlay.combat.actingSide', {
-                      player: actingPlayerName ?? t('contextOverlay.unknown'),
-                    })}
-                  </div>
-                  <div className="overlay-card-row">
-                    {renderCardThumb(
-                      actingMinion.entity,
-                      actingMinion.card,
-                      actingMinion.label ?? t('contextOverlay.combat.actingCombatant'),
-                      selectedEntityId,
-                      handleSelectEntity,
-                      onHoverEntity,
-                    )}
-                    <div className="overlay-card-info">
-                      <div>
-                        <strong>
-                          {actingMinion.label ?? t('contextOverlay.combat.actingCombatant')}
-                        </strong>
-                      </div>
-                      <div className="overlay-card-meta">
-                        {t('contextOverlay.combat.strength', { strength: combat.actingStrength })}
-                        {combat.actingAdditionalStrikes > 0
-                          ? t('contextOverlay.combat.additionalStrikes', {
-                              count: combat.actingAdditionalStrikes,
-                            })
-                          : ''}
-                      </div>
-                      {actingStrike && (
-                        <div className="overlay-strike-badge">
-                          {t('contextOverlay.combat.strike', { strike: actingStrike })}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  {actingEffects.length > 0 && (
-                    <div className="overlay-chip-list">
-                      {actingEffects.map((eff) => {
-                        const info = resolveEffectLabel(eff, entitiesById, cardsById);
-                        return (
-                          <span key={eff.id} className="overlay-chip">
-                            {info.label}
-                            {eff.effectLevel ? ` (${eff.effectLevel})` : ''}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {actingPackets.length > 0 && (
-                    <div className="overlay-chip-list">
-                      {actingPackets.map((pkt) => (
-                        <span key={pkt.packetId} className="overlay-chip is-damage">
-                          {t('contextOverlay.combat.incomingDamage', {
-                            packetId: pkt.packetId,
-                            remaining: pkt.remaining,
-                            initial: pkt.initialAmount,
-                            damageType: pkt.damageType,
-                          })}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="overlay-side">
-                  <div className="overlay-side-title">
-                    {t('contextOverlay.combat.defendingSide', {
-                      player: defendingPlayerName ?? t('contextOverlay.unknown'),
-                    })}
-                  </div>
-                  <div className="overlay-card-row">
-                    {renderCardThumb(
-                      defendingMinion.entity,
-                      defendingMinion.card,
-                      defendingMinion.label ?? t('contextOverlay.combat.defendingCombatant'),
-                      selectedEntityId,
-                      handleSelectEntity,
-                      onHoverEntity,
-                    )}
-                    <div className="overlay-card-info">
-                      <div>
-                        <strong>
-                          {defendingMinion.label ?? t('contextOverlay.combat.defendingCombatant')}
-                        </strong>
-                      </div>
-                      <div className="overlay-card-meta">
-                        {t('contextOverlay.combat.strength', { strength: combat.defendingStrength })}
-                        {combat.defendingAdditionalStrikes > 0
-                          ? t('contextOverlay.combat.additionalStrikes', {
-                              count: combat.defendingAdditionalStrikes,
-                            })
-                          : ''}
-                      </div>
-                      {defendingStrike && (
-                        <div className="overlay-strike-badge">
-                          {t('contextOverlay.combat.strike', { strike: defendingStrike })}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  {defendingEffects.length > 0 && (
-                    <div className="overlay-chip-list">
-                      {defendingEffects.map((eff) => {
-                        const info = resolveEffectLabel(eff, entitiesById, cardsById);
-                        return (
-                          <span key={eff.id} className="overlay-chip">
-                            {info.label}
-                            {eff.effectLevel ? ` (${eff.effectLevel})` : ''}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {defendingPackets.length > 0 && (
-                    <div className="overlay-chip-list">
-                      {defendingPackets.map((pkt) => (
-                        <span key={pkt.packetId} className="overlay-chip is-damage">
-                          {t('contextOverlay.combat.incomingDamage', {
-                            packetId: pkt.packetId,
-                            remaining: pkt.remaining,
-                            initial: pkt.initialAmount,
-                            damageType: pkt.damageType,
-                          })}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        );
-      })()}
+      {showCombatSection && combat && (
+        <CombatOverlay
+          combat={combat}
+          combatPrompt={combatPrompt}
+          impulsePlayerName={impulsePlayerName}
+          showCollapseToggle={!showStackSection}
+          collapsed={collapsed}
+          onToggleCollapse={() => setCollapsed((prev) => !prev)}
+          onHoverEntity={onHoverEntity}
+        />
+      )}
     </div>
   );
 }

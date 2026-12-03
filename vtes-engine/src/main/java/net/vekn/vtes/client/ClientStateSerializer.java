@@ -936,7 +936,8 @@ public final class ClientStateSerializer {
                 referendum.abstainingMinionIds(),
                 arguments,
                 castVotes,
-                castBallots);
+                castBallots,
+                referendum.forcedVoteReasons());
     }
 
     private static ClientCombat projectCombat(CombatView combat) {
@@ -979,7 +980,8 @@ public final class ClientStateSerializer {
                 combat.defendingDeclaredStrike().map(ClientDeclaredStrike::from).orElse(null),
                 packets,
                 regionChanges,
-                effects);
+                effects,
+                combat.combatLog());
     }
 
     private static ClientCombatEffect projectCombatEffect(CombatEffectView effect) {

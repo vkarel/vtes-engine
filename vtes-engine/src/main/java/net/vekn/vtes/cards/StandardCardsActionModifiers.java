@@ -3864,7 +3864,7 @@ final class StandardCardsActionModifiers {
                         .modifier(ActionEffectDefinition.modifier()
                                 .onAttach((game, action, effect) -> effect.optionalId(Attributes.TARGET_MINION)
                                         .ifPresent(vid -> game.view().currentReferendum()
-                                                .ifPresent(ref -> ref.cancelMinionVotesAndAbstain(vid)))))
+                                                .ifPresent(ref -> ref.cancelMinionVotesAndAbstain(vid, "Telepathic Vote Counting")))))
                         .argument(StandardGameActions.readyVampireTargetArgument(Attributes.TARGET_MINION))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
                         .usable(allOf(
