@@ -903,11 +903,11 @@ public class ActionView extends View {
                         && "102273".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))
                 .map(ignored -> 1)
                 .orElse(0);
-        boolean isHuntOrEmployOrRecruit = actionKind() == ActionKind.HUNT
-                || optionalCardId().map(id -> {
-                    Card card = game().cards().byId(id);
-                    return card != null && (card.isAlly() || "Retainer".equals(card.get(Card.TYPE)));
-                }).orElse(false);
+        boolean isRecruitOrEmploy = optionalCardId().map(id -> {
+            Card card = game().cards().byId(id);
+            return card != null && (card.isAlly() || "Retainer".equals(card.get(Card.TYPE)));
+        }).orElse(false);
+        boolean isHuntOrEmployOrRecruit = actionKind() == ActionKind.HUNT || isRecruitOrEmploy;
         int taxicabStealth = isHuntOrEmployOrRecruit
                 ? actingMinion()
                         .filter(actor -> actor.attachedViews().stream()
@@ -917,8 +917,16 @@ public class ActionView extends View {
                         .map(ignored -> 1)
                         .orElse(0)
                 : 0;
+        int frauSchadelStealth = isRecruitOrEmploy
+                ? actingMinion()
+                        .filter(actor -> !actor.isContested()
+                                && "201752".equals(actor.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .map(ignored -> 1)
+                        .orElse(0)
+                : 0;
         return Math.max(0,
-                inherentStealth + actionStealth + minionStealth + putVampStealth + loupStealth + taxicabStealth);
+                inherentStealth + actionStealth + minionStealth + putVampStealth
+                        + loupStealth + taxicabStealth + frauSchadelStealth);
     }
 
     /**
@@ -963,7 +971,29 @@ public class ActionView extends View {
                 && CardRequirements.hasSect(net.vekn.vtes.enums.Sect.ANARCH).test(game(), blockerView))
                         ? -1
                         : 0;
-        return Math.max(0, blockerIntercept + actionIntercept + rutorPenalty + templeBonus + fiendishTonguePenalty);
+        int blockerCardIntercept = 0;
+        if (!blockerView.isContested()) {
+            String blockerCardId = blockerView.optionalString(Attributes.CARD_ID).orElse(null);
+            if ("201545".equals(blockerCardId) && isDirected()) {
+                blockerCardIntercept = 1;
+            } else if ("201656".equals(blockerCardId) && definition().actionKind() == ActionKind.POLITICAL) {
+                blockerCardIntercept = 1;
+            } else if ("201710".equals(blockerCardId)) {
+                View actor = actingMinion().orElse(null);
+                if (actor != null && CardRequirements.isVampire().test(game(), actor)
+                        && CardRequirements.hasClan("Lasombra").test(game(), actor)) {
+                    int actorCap = actor.integerValue(Attributes.CAPACITY, 0).value();
+                    int blockerCap = blockerView.integerValue(Attributes.CAPACITY, 0).value();
+                    if (actorCap < blockerCap) {
+                        blockerCardIntercept = 1;
+                    } else if (actorCap > blockerCap) {
+                        blockerCardIntercept = -1;
+                    }
+                }
+            }
+        }
+        return Math.max(0, blockerIntercept + actionIntercept + rutorPenalty + templeBonus
+                + fiendishTonguePenalty + blockerCardIntercept);
     }
 
     /**
@@ -992,7 +1022,19 @@ public class ActionView extends View {
                         .orElse(false))
                 .map(ignored -> 1)
                 .orElse(0);
-        return Math.max(0, baseBleed + deltaBleed + dynamicEffectBleed + tierOfSoulsBonus);
+        int osvaldoBleedBonus = actingMinion()
+                .filter(actor -> !actor.isContested()
+                        && "201767".equals(actor.optionalString(Attributes.CARD_ID).orElse(null)))
+                .flatMap(ignored -> targetPlayer())
+                .filter(tp -> game().views().anyMatch(v -> v.isInPlay()
+                        && !v.isContested()
+                        && tp.id().equals(v.controllerId())
+                        && CardRequirements.isVampire().test(game(), v)
+                        && (CardRequirements.hasClan("Toreador").test(game(), v)
+                                || CardRequirements.hasClan("Ventrue").test(game(), v))))
+                .map(ignored -> 1)
+                .orElse(0);
+        return Math.max(0, baseBleed + deltaBleed + dynamicEffectBleed + tierOfSoulsBonus + osvaldoBleedBonus);
     }
 
     /**
@@ -1264,6 +1306,8 @@ public class ActionView extends View {
         context.require(() -> !(StandardGameActions.CARD_PROPAGANDA.equals(optionalCardId().orElse(null))
                 && CardRequirements.isTitled().test(game(), minion)),
                 "Titled vampires cannot block Propaganda");
+        context.require(() -> canMinionPayBlockAttemptCosts(minion),
+                "Minion cannot pay block attempt cost");
         activateBlock(minion, triggeringEffect);
         context.leave();
     }
@@ -1453,7 +1497,53 @@ public class ActionView extends View {
                 return false;
             }
         }
+        if (requiresPassiveBloodOrLifeBlockCost(minion)
+                && !canMinionPayBlockAttemptCost(minion, "BLOOD_OR_LIFE:1")) {
+            return false;
+        }
+        if (isParijatBlockCostActive() && minion != null) {
+            PlayerView ctrl = game().getView(minion.controllerId(), PlayerView.class);
+            if (ctrl.library().isEmpty()) {
+                return false;
+            }
+        }
         return true;
+    }
+
+    private boolean requiresPassiveBloodOrLifeBlockCost(View minion) {
+        if (minion == null || game() == null) {
+            return false;
+        }
+        View actor = actingMinion().orElse(null);
+        if (actor == null || actor.isContested()) {
+            return false;
+        }
+        String actorCardId = actor.optionalString(Attributes.CARD_ID).orElse(null);
+        if ("201758".equals(actorCardId)) {
+            return true;
+        }
+        return "201662".equals(actorCardId)
+                && StandardGameActions.corruptionCounters(minion, actingPlayerId()) >= 1;
+    }
+
+    private boolean isParijatBlockCostActive() {
+        if (game() == null) {
+            return false;
+        }
+        boolean actingWraithOrZombie = actingMinion()
+                .flatMap(View::optionalCard)
+                .filter(Card::isAlly)
+                .map(card -> {
+                    String subtype = card.get(Card.SUBTYPE);
+                    return "Wraith".equalsIgnoreCase(subtype) || "Zombie".equalsIgnoreCase(subtype);
+                })
+                .orElse(false);
+        if (!actingWraithOrZombie) {
+            return false;
+        }
+        return game().views().anyMatch(v -> !v.isContested()
+                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && "201726".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
     /**
@@ -1489,6 +1579,17 @@ public class ActionView extends View {
     public void payBlockAttemptCosts(View minion) {
         for (String spec : blockAttemptCosts()) {
             payBlockAttemptCost(minion, spec);
+        }
+        if (requiresPassiveBloodOrLifeBlockCost(minion)) {
+            payBlockAttemptCost(minion, "BLOOD_OR_LIFE:1");
+        }
+        if (isParijatBlockCostActive() && minion != null) {
+            PlayerView ctrl = game().getView(minion.controllerId(), PlayerView.class);
+            List<CardView> lib = ctrl.library();
+            if (!lib.isEmpty()) {
+                lib.getFirst().moveTo(Region.ASH_HEAP);
+                ctrl.reconcile();
+            }
         }
     }
 

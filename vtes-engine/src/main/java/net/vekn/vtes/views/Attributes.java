@@ -577,4 +577,24 @@ public interface Attributes {
     String AUTO_PASS_NEXT_REFERENDUM = "autoPassNextReferendum";
     /** Boolean flag on a vampire {@code CardView} marking that {@code Shadow Sentinel} was played since its controller's last unlock phase. */
     String SHADOW_SENTINEL_PLAYED = "shadowSentinelPlayed";
+    /** UUID on {@code Larissa Moreira} tracking the bleed action in which her +1 bleed discard was used. */
+    String LARISSA_BLEED_ACTION_ID = "larissaBleedActionId";
+    /** Round number in which {@code Maila} used her once-per-turn +1 stealth discard ability. */
+    String MAILA_STEALTH_ROUND = "mailaStealthRound";
+    /** UUID on {@code Gathii} tracking the action in which his top-library reveal ability was used. */
+    String GATHII_REVEAL_ACTION_ID = "gathiiRevealActionId";
+    /** Round number in which {@code Luciano Carvalho} moved an animal retainer during the discard phase. */
+    String LUCIANO_MOVE_ROUND = "lucianoMoveRound";
+    /** Round number in which {@code Roger de Camden} granted a maneuver in combat. */
+    String ROGER_MANEUVER_ROUND = "rogerManeuverRound";
+    /** Boolean flag on {@code ActionView} marking that the acting player's prey burned 1 or more pool during the action. */
+    String PREY_POOL_BURNED_IN_ACTION = "preyPoolBurnedInAction";
+    /** Round number in which {@code Věnceslava, The Implacable} triggered her +1 pool gain. */
+    String VENCESLAVA_POOL_ROUND = "venceslavaPoolRound";
+    /** Combat UUID on {@code Opikun} tracking the combat in which his once-per-combat damage prevention was used. */
+    String OPIKUN_PREVENT_COMBAT_ID = "opikunPreventCombatId";
+    /** Integer attribute on {@code PlayerView} for temporary hand-size bonuses expiring at the player's next unlock phase. */
+    String TEMP_HAND_SIZE_UNTIL_UNLOCK = "tempHandSizeUntilUnlock";
+    /** Integer attribute on {@code PlayerView} for temporary hand-size bonuses expiring at the player's next discard phase. */
+    String TEMP_HAND_SIZE_UNTIL_DISCARD = "tempHandSizeUntilDiscard";
 }

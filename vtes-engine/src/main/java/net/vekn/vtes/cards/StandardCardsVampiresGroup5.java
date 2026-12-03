@@ -24,6 +24,7 @@ import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
@@ -230,7 +231,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(6)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("FOR PRO"));
+                .disciplines("FOR PRO")
+                .attributeEffect(Attributes.HAND_SIZE, 2));
 
         add(cards, CardBuilder.create("200097")
                 .name("Anjalika Underwood (G5)")

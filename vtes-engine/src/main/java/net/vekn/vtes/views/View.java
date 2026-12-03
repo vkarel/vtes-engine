@@ -244,16 +244,17 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             UUID ownerId = optionalId(Attributes.OWNER)
                     .or(() -> optionalId(Attributes.CONTROLLER))
                     .orElse(null);
-            int nextIndex = ownerId == null ? 0 : game().views()
-                    .filter(v -> !v.id().equals(id()))
-                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
-                    .filter(v -> v.optionalId(Attributes.OWNER)
-                            .or(() -> v.optionalId(Attributes.CONTROLLER))
-                            .map(ownerId::equals)
-                            .orElse(false))
-                    .mapToInt(v -> v.optionalInteger(Attributes.INDEX, -1))
-                    .max()
-                    .orElse(-1) + 1;
+            int nextIndex = ownerId == null ? 0
+                    : game().views()
+                            .filter(v -> !v.id().equals(id()))
+                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                            .filter(v -> v.optionalId(Attributes.OWNER)
+                                    .or(() -> v.optionalId(Attributes.CONTROLLER))
+                                    .map(ownerId::equals)
+                                    .orElse(false))
+                            .mapToInt(v -> v.optionalInteger(Attributes.INDEX, -1))
+                            .max()
+                            .orElse(-1) + 1;
             set(Attributes.INDEX, nextIndex);
         }
         set(Attributes.REGION, region);
@@ -291,7 +292,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     }
 
     /**
-     * Returns {@code true} if this entity is currently in play (READY, TORPOR, INCAPACITATED,
+     * Returns {@code true} if this entity is currently in play (READY, TORPOR,
+     * INCAPACITATED,
      * or IN_PLAY).
      *
      * @return {@code true} if in play; {@code false} otherwise
@@ -351,7 +353,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     }
 
     /**
-     * Marks this vampire as contested while remaining in play (2-player variant exception).
+     * Marks this vampire as contested while remaining in play (2-player variant
+     * exception).
      */
     public void contestInPlay() {
         TraceContext context = TraceContext.of(this, "contestInPlay").enter();
@@ -366,7 +369,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     /**
      * Initiates burning this view into {@link Region#ASH_HEAP}.
      * <p>
-     * First recursively initiates burning all attached views, then pushes a {@link BurnPermanentEvent}
+     * First recursively initiates burning all attached views, then pushes a
+     * {@link BurnPermanentEvent}
      * for this entity onto the game event queue.
      */
     public void burn() {
@@ -376,12 +380,16 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     /**
      * Initiates burning this view into {@code targetRegion}.
      * <p>
-     * Attached views are burned recursively before this view so their burn events strictly precede
-     * this entity's burn event on the queue. Duplicate burn events for the same permanent ID are not
-     * queued twice, and views already in {@link Region#ASH_HEAP}, {@link Region#REMOVED}, or
+     * Attached views are burned recursively before this view so their burn events
+     * strictly precede
+     * this entity's burn event on the queue. Duplicate burn events for the same
+     * permanent ID are not
+     * queued twice, and views already in {@link Region#ASH_HEAP},
+     * {@link Region#REMOVED}, or
      * {@code targetRegion} are ignored.
      *
-     * @param targetRegion destination region for this entity ({@link Region#ASH_HEAP} or {@link Region#REMOVED})
+     * @param targetRegion destination region for this entity
+     *                     ({@link Region#ASH_HEAP} or {@link Region#REMOVED})
      * @throws EngineInvalidArgumentException if {@code targetRegion} is null
      */
     public void burn(Region targetRegion) {
@@ -473,7 +481,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
 
     /**
      * Returns the optional effect level marker stored on this entity (e.g.
-     * {@link Attributes#EFFECT_LEVEL_INFERIOR} or {@link Attributes#EFFECT_LEVEL_SUPERIOR}).
+     * {@link Attributes#EFFECT_LEVEL_INFERIOR} or
+     * {@link Attributes#EFFECT_LEVEL_SUPERIOR}).
      *
      * @return optional effect level marker
      */
@@ -697,17 +706,44 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         }
         for (AttributeEffect effect : attributeEffects) {
             if (effect.appliesTo(attribute, this, this)) {
-                current = effect.alter(current);
+                current = effect.alter(this, current);
+            }
+        }
+        if (!Attributes.HAND_SIZE.equals(attribute) && isInPlay()) {
+            Card card = optionalCard().orElse(null);
+            if (card != null && (card.isVampire() || card.isAlly() || card.isImbued() || card.isLocation())) {
+                for (AttributeEffect effect : card.attributeEffects()) {
+                    if (effect.matchesEffectLevel(this) && effect.appliesTo(attribute, this, this)) {
+                        current = effect.alter(this, current);
+                    }
+                }
             }
         }
         for (View attached : attachedViews()) {
             for (AttributeEffect effect : attached.providedAttributeEffects(this)) {
                 if (effect.appliesTo(attribute, attached, this)) {
-                    current = effect.alter(current);
+                    current = effect.alter(this, current);
                 }
             }
         }
+        for (AttributeEffect effect : extraAttributeEffects()) {
+            if (effect.appliesTo(attribute, this, this)) {
+                current = effect.alter(this, current);
+            }
+        }
         return current;
+    }
+
+    /**
+     * Returns additional {@link AttributeEffect}s gathered from non-attached
+     * sources
+     * (such as ready minions granting {@link Attributes#HAND_SIZE} to their
+     * controller).
+     *
+     * @return extra attribute effects for this view
+     */
+    protected List<AttributeEffect> extraAttributeEffects() {
+        return List.of();
     }
 
     /**
@@ -961,7 +997,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
 
     /**
      * Returns the list of standard/intrinsic game action definition identifiers
-     * belonging directly to this view type even without a static {@link Card} backing.
+     * belonging directly to this view type even without a static {@link Card}
+     * backing.
      * Subclasses such as {@link PlayerView} may override this hook.
      *
      * @return unmodifiable list of intrinsic game action IDs
@@ -971,10 +1008,13 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     }
 
     /**
-     * Returns {@code true} if this view is eligible to receive game actions provided
-     * by in-play cards (an uncontested in-play entity or an active non-ousted player).
+     * Returns {@code true} if this view is eligible to receive game actions
+     * provided
+     * by in-play cards (an uncontested in-play entity or an active non-ousted
+     * player).
      *
-     * @return {@code true} if this view can receive provided game actions; {@code false} otherwise
+     * @return {@code true} if this view can receive provided game actions;
+     *         {@code false} otherwise
      */
     protected boolean canReceiveProvidedGameActions() {
         return (isInPlay() && !isContested())
@@ -1081,9 +1121,12 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     }
 
     /**
-     * Synchronizes transient triggers originating from this view with {@link GameView}.
-     * Clears any stale triggers previously registered by this view and registers all declared
-     * card triggers whose {@link Attributes#EFFECT_LEVEL} and {@link TriggerSubjectScope}
+     * Synchronizes transient triggers originating from this view with
+     * {@link GameView}.
+     * Clears any stale triggers previously registered by this view and registers
+     * all declared
+     * card triggers whose {@link Attributes#EFFECT_LEVEL} and
+     * {@link TriggerSubjectScope}
      * resolve cleanly while this entity is in an uncontested in-play region.
      */
     public void registerTriggers() {

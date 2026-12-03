@@ -17,6 +17,7 @@ import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.GameActionArgument;
 import net.vekn.vtes.effects.ReferendumDefinition;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.EntityType;
@@ -648,11 +649,27 @@ public class ReferendumView extends View {
      * @return remaining available votes for {@code minion} on {@code side}
      */
     public int availableVotesForMinion(View minion, VoteSide side) {
+        if (requiresBloodToVoteAgainst(minion, side) && minion.optionalInteger(Attributes.BLOOD, 0) < 1) {
+            return 0;
+        }
         int base = availableVotesForMinion(minion);
         if (minion == null || side != VoteSide.AGAINST) {
             return base;
         }
         return base + actionEffectAgainstOnlyVoteBonus(minion.id());
+    }
+
+    private boolean requiresBloodToVoteAgainst(View minion, VoteSide side) {
+        if (minion == null || side != VoteSide.AGAINST || game() == null) {
+            return false;
+        }
+        if (!CardRequirements.isVampire().test(game(), minion)) {
+            return false;
+        }
+        return callingMinion()
+                .filter(caller -> !caller.isContested())
+                .filter(caller -> "201530".equals(caller.optionalString(Attributes.CARD_ID).orElse(null)))
+                .isPresent();
     }
 
     /**
@@ -1085,6 +1102,41 @@ public class ReferendumView extends View {
     }
 
     /**
+     * Returns the ordered distinct UUIDs of Methuselahs who cast (or controlled a minion casting)
+     * votes or ballots {@link VoteSide#AGAINST} this referendum.
+     *
+     * @return unmodifiable list of opposing Methuselah UUIDs
+     */
+    public List<UUID> playersWhoVotedAgainst() {
+        Set<UUID> result = new LinkedHashSet<>();
+        for (VoteEntry entry : parseCastVotes()) {
+            if (entry.side() == VoteSide.AGAINST) {
+                if (entry.playerId() != null) {
+                    result.add(entry.playerId());
+                }
+                if (entry.kind() == VoteKind.MINION && entry.sourceId() != null && game() != null) {
+                    game().views().filter(v -> entry.sourceId().equals(v.id())).findFirst()
+                            .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
+                            .ifPresent(result::add);
+                }
+            }
+        }
+        for (BallotEntry entry : parseCastBallots()) {
+            if (entry.side() == VoteSide.AGAINST) {
+                if (entry.playerId() != null) {
+                    result.add(entry.playerId());
+                }
+                if (entry.minionId() != null && game() != null) {
+                    game().views().filter(v -> entry.minionId().equals(v.id())).findFirst()
+                            .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
+                            .ifPresent(result::add);
+                }
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /**
      * Read-only view projection of a standard or Edge vote entry cast during this referendum.
      *
      * @param kind     vote source category ({@code MINION}, {@code PLAYER}, or {@code EDGE})
@@ -1181,7 +1233,8 @@ public class ReferendumView extends View {
                     "Player cannot burn The Edge for a vote");
             game().view().set(Attributes.EDGE_HOLDER, (UUID) null);
             set(Attributes.EDGE_BURNED, true);
-            entries.add(new VoteEntry(VoteKind.EDGE, playerId, playerId, side, 1));
+            int edgeVotes = StandardGameActions.hasInPlayVampire(game(), playerId, "201616") ? 2 : 1;
+            entries.add(new VoteEntry(VoteKind.EDGE, playerId, playerId, side, edgeVotes));
         } else {
             context.require(() -> sourceId != null, "Vote source ID is required when not burning The Edge");
             if (sourceId.equals(playerId)) {
@@ -1197,9 +1250,15 @@ public class ReferendumView extends View {
                         .orElseGet(() -> minion.optionalId(Attributes.CONTROLLER).orElse(null));
                 context.require(() -> playerId.equals(effectiveVoter),
                         "Player does not control voting minion");
+                boolean needsBlood = requiresBloodToVoteAgainst(minion, side);
+                context.require(() -> !needsBlood || minion.optionalInteger(Attributes.BLOOD, 0) >= 1,
+                        "Vampire must burn 1 blood to vote against this referendum");
                 int available = availableVotesForMinion(minion, side);
                 context.require(() -> available > 0 && amount == available,
                         "Minion must cast all available votes (" + available + ") on one side");
+                if (needsBlood) {
+                    StandardGameActions.payBlood(minion, 1);
+                }
                 entries.add(new VoteEntry(VoteKind.MINION, sourceId, playerId, side, amount));
             }
         }
@@ -1277,8 +1336,14 @@ public class ReferendumView extends View {
                 .orElseGet(() -> minion.optionalId(Attributes.CONTROLLER).orElse(null));
         context.require(() -> playerId.equals(effectiveVoter),
                 "Player does not control Priscus minion");
+        boolean needsBlood = requiresBloodToVoteAgainst(minion, side);
+        context.require(() -> !needsBlood || minion.optionalInteger(Attributes.BLOOD, 0) >= 1,
+                "Vampire must burn 1 blood to cast ballot against this referendum");
         context.require(() -> availableBallotsForMinion(minion) >= 1,
                 "Minion has no available Priscus ballot");
+        if (needsBlood) {
+            StandardGameActions.payBlood(minion, 1);
+        }
 
         List<BallotEntry> entries = new ArrayList<>(parseCastBallots());
         entries.add(new BallotEntry(minionId, playerId, side));

@@ -1,8 +1,35 @@
 package net.vekn.vtes.cards;
 
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.CostModifier;
+import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.ManeuverGrant;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.CombatEffectDuration;
+import net.vekn.vtes.enums.CombatGrantUsage;
+import net.vekn.vtes.enums.CombatRangeDirection;
+import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.ReferendumState;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.views.ActionView;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatEffectView;
+import net.vekn.vtes.views.CombatView;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.ReferendumView;
+import net.vekn.vtes.views.Value;
+import net.vekn.vtes.views.View;
 
 /**
  * Registry helper for standard Vampire crypt cards of Group 6.
@@ -92,7 +119,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(8)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("for tha AUS DOM OBF"));
+                .disciplines("for tha AUS DOM OBF")
+                .playAsClan("Tremere")
+                .attributeEffect(Attributes.HAND_SIZE, 1));
 
         add(cards, CardBuilder.create("201635")
                 .name("Adelino Da Silva (G6)")
@@ -211,7 +240,11 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Melbourne")
-                .disciplines("for pot DOM PRE"));
+                .disciplines("for pot DOM PRE")
+                .providedGameAction(pollingDiscardForVote(
+                        "201529:vote",
+                        "Alexa Draper: Discard [dom] for +1 Vote",
+                        card -> card.get(Disciplines.DOMINATE) != null)));
 
         add(cards, CardBuilder.create("201530")
                 .name("Alexander Silverson (G6)")
@@ -233,7 +266,38 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.SABBAT)
                 .title(Title.BISHOP)
                 .disciplines("pot ANI CEL THA")
-                .path("Caine"));
+                .path("Caine")
+                .costModifier(ctx -> {
+                    if (ctx == null || ctx.game() == null || ctx.card() == null || ctx.payingMinion() == null) {
+                        return CostModifier.CostDelta.ZERO;
+                    }
+                    boolean isStrikeCard = ctx.card().definedCombatEffectDefinitions().stream()
+                            .anyMatch(d -> d.strikeDefinition().isPresent());
+                    if (!isStrikeCard || !CardRequirements.isVampire().test(ctx.game(), ctx.payingMinion())) {
+                        return CostModifier.CostDelta.ZERO;
+                    }
+                    CombatView combat = ctx.game().view().currentCombat().orElse(null);
+                    if (combat == null) {
+                        return CostModifier.CostDelta.ZERO;
+                    }
+                    UUID payerId = ctx.payingMinion().id();
+                    UUID opponentId;
+                    if (payerId.equals(combat.actingMinionId())) {
+                        opponentId = combat.defendingMinionId();
+                    } else if (payerId.equals(combat.defendingMinionId())) {
+                        opponentId = combat.actingMinionId();
+                    } else {
+                        return CostModifier.CostDelta.ZERO;
+                    }
+                    View opponent = opponentId != null ? ctx.game().getView(opponentId) : null;
+                    if (opponent == null || opponent.isContested()
+                            || !"201738".equals(opponent.optionalString(Attributes.CARD_ID).orElse(null))) {
+                        return CostModifier.CostDelta.ZERO;
+                    }
+                    int payerCap = ctx.payingMinion().integerValue(Attributes.CAPACITY, 0).value();
+                    int algirdasCap = opponent.integerValue(Attributes.CAPACITY, 0).value();
+                    return payerCap < algirdasCap ? CostModifier.CostDelta.blood(1) : CostModifier.CostDelta.ZERO;
+                }));
 
         add(cards, CardBuilder.create("201531")
                 .name("Alice Chen (G6)")
@@ -352,7 +416,12 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.SABBAT)
                 .disciplines("dom obl AUS THA")
-                .path("Death and the Soul"));
+                .path("Death and the Soul")
+                .attributeEffect(intDeltaEffect(Attributes.STRENGTH, 1, "Anxo Vilela",
+                        host -> host.isInPlay() && !host.isContested()
+                                && host.controller() instanceof PlayerView p
+                                && p.game() != null
+                                && p.id().equals(p.game().view().optionalId(Attributes.EDGE_HOLDER).orElse(null)))));
 
         add(cards, CardBuilder.create("201709")
                 .name("Araceli \"Celia\" Rivera (G6)")
@@ -586,7 +655,10 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.ANARCH)
                 .title(Title.BARON)
                 .city("Sofia")
-                .disciplines("dom pre pro ANI"));
+                .disciplines("dom pre pro ANI")
+                .attributeEffect(intDeltaEffect(Attributes.INTERCEPT, 1, "Branimira",
+                        host -> host.isInPlay() && !host.isContested()
+                                && host.controller() instanceof PlayerView p && p.pool() <= 9)));
 
         add(cards, CardBuilder.create("201538")
                 .name("Bret Stryker (G6)")
@@ -843,7 +915,10 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.SABBAT)
                 .disciplines("cel for pot PRE")
-                .path("Cathari"));
+                .path("Cathari")
+                .attributeEffect(intDeltaEffect(Attributes.STEALTH, 1, "Devorah",
+                        host -> host.isInPlay() && !host.isContested()
+                                && host.controller() instanceof PlayerView p && p.pool() <= 5)));
 
         add(cards, CardBuilder.create("200341")
                 .name("Dhita Choudhair (G6)")
@@ -1266,7 +1341,56 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(9)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("obf AUS FOR OBL POT"));
+                .disciplines("obf AUS FOR OBL POT")
+                .gameAction(GameActionDefinitionBuilder.create("201731:reanimate_ally")
+                        .name("Hel-Bl\u00e1: Move Hecata/Oblivion Ally from Ash Heap")
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> {
+                                    StandardGameActions.payActingMinionBlood(action, 1);
+                                    UUID actingPlayerId = action.actingPlayerId();
+                                    action.optionalId(Attributes.TARGET_CARD)
+                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                                            .filter(v -> actingPlayerId.equals(v.ownerId()))
+                                            .ifPresent(ally -> {
+                                                int startingLife = parseStartingLife(ally.optionalCard().orElse(null));
+                                                ally.set(Attributes.CONTROLLER, actingPlayerId);
+                                                ally.moveTo(Region.READY);
+                                                ally.set(Attributes.LOCKED, true);
+                                                ally.set(Attributes.LIFE, startingLife);
+                                                game.checkContest(ally);
+                                                game.reconcile();
+                                            });
+                                }))
+                        .assignable(CardRequirements.isVampire())
+                        .usable(CardRequirements.allOf(
+                                CardRequirements.inPhase(Phase.MINION),
+                                CardRequirements.isReadyAndUnlocked(),
+                                CardRequirements.canPayBlood(1),
+                                (game, subject) -> subject != null && game.views().anyMatch(v ->
+                                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                                        && subject.controllerId().equals(v.ownerId())
+                                        && v.optionalCard().map(StandardCardsVampiresGroup6::isHecataOrOblivionAlly).orElse(false))))
+                        .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) -> {
+                            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                                return false;
+                            }
+                            try {
+                                UUID targetId = UUID.fromString(valueStr.trim());
+                                UUID ctrlId = actionView.controllerId();
+                                return actionView.game().views()
+                                        .filter(v -> targetId.equals(v.id()))
+                                        .findFirst()
+                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                                                && ctrlId.equals(v.ownerId())
+                                                && v.optionalCard().map(StandardCardsVampiresGroup6::isHecataOrOblivionAlly).orElse(false))
+                                        .isPresent();
+                            } catch (IllegalArgumentException e) {
+                                return false;
+                            }
+                        })));
 
         add(cards, CardBuilder.create("200585")
                 .name("Helen Fairchild (G6)")
@@ -1285,7 +1409,33 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("ani aus obf PRE PRO"));
+                .disciplines("ani aus obf PRE PRO")
+                .attributeEffect(new AttributeEffect() {
+                    @Override
+                    public String attribute() {
+                        return Attributes.BLEED_AMOUNT;
+                    }
+
+                    @Override
+                    public boolean test(View host) {
+                        return countUniqueAttachedEquipment(host) > 0;
+                    }
+
+                    @Override
+                    public Value<String> alter(Value<String> current) {
+                        return current;
+                    }
+
+                    @Override
+                    public Value<String> alter(View host, Value<String> current) {
+                        int bonus = countUniqueAttachedEquipment(host);
+                        return bonus > 0
+                                ? current.alter(
+                                        Integer.toString(parseIntOrZero(current.value()) + bonus),
+                                        "Hesha Ruhadze")
+                                : current;
+                    }
+                }));
 
         add(cards, CardBuilder.create("200598")
                 .name("Hillanvale (G6)")
@@ -1474,7 +1624,28 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("tha CEL OBF"));
+                .disciplines("tha CEL OBF")
+                .providedGameAction(GameActionDefinitionBuilder.create("201596:burn_edge_unlock")
+                        .name("Kalinda: Burn Edge to Unlock")
+                        .use()
+                        .assignable(CardRequirements.isPlayer())
+                        .usable((game, provider, subject) -> provider != null
+                                && !provider.isContested()
+                                && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject != null
+                                && provider.controllerId().equals(subject.id())
+                                && subject.id().equals(game.view().activePlayerId())
+                                && game.view().hasEdge(subject.id()))
+                        .evaluate((game, actionView) -> {
+                            View provider = actionView.provider().orElse(null);
+                            UUID playerId = actionView.subject().map(View::id).orElse(null);
+                            if (provider == null || playerId == null || !game.view().hasEdge(playerId)) {
+                                return;
+                            }
+                            game.view().clearEdge();
+                            provider.set(Attributes.LOCKED, false);
+                        })));
 
         add(cards, CardBuilder.create("201759")
                 .name("Kalyani, Agent of Doom (G6)")
@@ -1589,7 +1760,11 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.SABBAT)
                 .title(Title.PRISCUS)
                 .disciplines("dom for POT PRE")
-                .path("Power and the Inner Voice"));
+                .path("Power and the Inner Voice")
+                .attributeEffect(intDeltaEffect(Attributes.HAND_SIZE, 1, "Khin Aye",
+                        host -> host instanceof PlayerView p
+                                && p.predator() != null
+                                && readyMinionCount(p.predator()) > readyMinionCount(p))));
 
         add(cards, CardBuilder.create("200781")
                 .name("Khurshid (G6)")
@@ -1610,7 +1785,9 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.ANARCH)
                 .title(Title.BARON)
                 .city("Santiago")
-                .disciplines("ANI PRO"));
+                .disciplines("ANI PRO")
+                .costModifier(allyOrRetainerDiscount("201574",
+                        card -> "Animal".equalsIgnoreCase(card.get(Card.SUBTYPE)))));
 
         add(cards, CardBuilder.create("200801")
                 .name("La Viuda Blanca (G6)")
@@ -1647,7 +1824,45 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("pot ANI OBF"));
+                .disciplines("pot ANI OBF")
+                .providedGameAction(GameActionDefinitionBuilder.create("201553:bleed_boost")
+                        .name("Larissa Moreira: Discard [ani] for +1 Bleed")
+                        .use()
+                        .assignable(CardRequirements.isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || provider.isContested()
+                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || subject == null || !provider.controllerId().equals(subject.id())) {
+                                return false;
+                            }
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (action == null
+                                    || action.actionKind() != ActionKind.BLEED
+                                    || !provider.id().equals(action.actingMinionId())
+                                    || action.state() == ActionState.RESOLVING
+                                    || action.state() == ActionState.RESOLVED
+                                    || action.id().equals(provider.optionalId(Attributes.LARISSA_BLEED_ACTION_ID).orElse(null))) {
+                                return false;
+                            }
+                            return hasMatchingHandCard(game, subject.id(),
+                                    card -> card.get(Disciplines.ANIMALISM) != null);
+                        })
+                        .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) ->
+                                isMatchingHandCard(actionView, valueStr,
+                                        card -> card.get(Disciplines.ANIMALISM) != null))
+                        .evaluate((game, actionView) -> {
+                            View provider = actionView.provider().orElse(null);
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (provider == null || action == null) {
+                                return;
+                            }
+                            actionView.optionalId(Attributes.TARGET_CARD)
+                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                    .ifPresent(card -> card.moveTo(Region.ASH_HEAP));
+                            action.set(Attributes.BLEED_AMOUNT, action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
+                            provider.set(Attributes.LARISSA_BLEED_ACTION_ID, action.id());
+                            game.reconcile();
+                        })));
 
         add(cards, CardBuilder.create("201554")
                 .name("Lauren (G6)")
@@ -1795,7 +2010,49 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("cel AUS PRE"));
+                .disciplines("cel AUS PRE")
+                .providedGameAction(GameActionDefinitionBuilder.create("201633:stealth_boost")
+                        .name("Maila: Discard Political Action for +1 Stealth")
+                        .use()
+                        .assignable(CardRequirements.isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || provider.isContested()
+                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || subject == null || !provider.controllerId().equals(subject.id())
+                                    || !subject.id().equals(game.view().activePlayerId())) {
+                                return false;
+                            }
+                            int round = game.view().optionalInteger(Attributes.ROUND, 0);
+                            if (provider.optionalInteger(Attributes.MAILA_STEALTH_ROUND, -1) == round) {
+                                return false;
+                            }
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (action == null
+                                    || !subject.id().equals(action.actingPlayerId())
+                                    || action.state() == ActionState.RESOLVING
+                                    || action.state() == ActionState.RESOLVED) {
+                                return false;
+                            }
+                            return hasMatchingHandCard(game, subject.id(),
+                                    card -> "Political Action".equals(card.get(Card.TYPE)));
+                        })
+                        .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) ->
+                                isMatchingHandCard(actionView, valueStr,
+                                        card -> "Political Action".equals(card.get(Card.TYPE))))
+                        .evaluate((game, actionView) -> {
+                            View provider = actionView.provider().orElse(null);
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (provider == null || action == null) {
+                                return;
+                            }
+                            actionView.optionalId(Attributes.TARGET_CARD)
+                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                    .ifPresent(card -> card.moveTo(Region.ASH_HEAP));
+                            action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
+                            int round = game.view().optionalInteger(Attributes.ROUND, 0);
+                            provider.set(Attributes.MAILA_STEALTH_ROUND, round);
+                            game.reconcile();
+                        })));
 
         add(cards, CardBuilder.create("200901")
                 .name("Malachai (G6)")
@@ -2071,7 +2328,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("for ANI DOM PRO"));
+                .disciplines("for ANI DOM PRO")
+                .costModifier(allyOrRetainerDiscount("201784",
+                        card -> "Tzimisce".equalsIgnoreCase(card.get(Card.CLAN)))));
 
         add(cards, CardBuilder.create("201765")
                 .name("Nadezhda (G6)")
@@ -2147,7 +2406,15 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(6)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("cel pro ANI DOM"));
+                .disciplines("cel pro ANI DOM")
+                .attributeEffect(intDeltaEffect(Attributes.BLEED_AMOUNT, -1, "Neserian",
+                        host -> host.isInPlay() && !host.isContested()
+                                && host.controller() instanceof PlayerView p
+                                && countControlledLocations(p) == 0))
+                .attributeEffect(intDeltaEffect(Attributes.VOTES, 1, "Neserian",
+                        host -> host.isInPlay() && !host.isContested()
+                                && host.controller() instanceof PlayerView p
+                                && countControlledLocations(p) >= 1)));
 
         add(cards, CardBuilder.create("201564")
                 .name("Nik Sikko (G6)")
@@ -2167,7 +2434,54 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Brussels")
-                .disciplines("for obf ANI POT"));
+                .disciplines("for obf ANI POT")
+                .providedGameAction(GameActionDefinitionBuilder.create("201705:burn_edge_influence")
+                        .name("Nikolaus Vermeulen: Burn Edge for +1 Blood to Uncontrolled Nosferatu")
+                        .use()
+                        .assignable(CardRequirements.isPlayer())
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && provider.controllerId().equals(subject.id())
+                                && subject.id().equals(game.view().activePlayerId())
+                                && game.view().phase() == Phase.INFLUENCE
+                                && game.view().hasEdge(subject.id())
+                                && game.views().anyMatch(v ->
+                                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                                        && subject.id().equals(v.controllerId())
+                                        && CardRequirements.hasClan("Nosferatu").test(game, v)))
+                        .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) -> {
+                            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                                return false;
+                            }
+                            try {
+                                UUID targetId = UUID.fromString(valueStr.trim());
+                                UUID ctrlId = actionView.subject().map(View::id).orElse(null);
+                                return actionView.game().views()
+                                        .filter(v -> targetId.equals(v.id()))
+                                        .findFirst()
+                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                                                && ctrlId != null
+                                                && ctrlId.equals(v.controllerId())
+                                                && CardRequirements.hasClan("Nosferatu").test(actionView.game(), v))
+                                        .isPresent();
+                            } catch (IllegalArgumentException e) {
+                                return false;
+                            }
+                        })
+                        .evaluate((game, actionView) -> {
+                            UUID playerId = actionView.subject().map(View::id).orElse(null);
+                            if (playerId == null || !game.view().hasEdge(playerId)) {
+                                return;
+                            }
+                            actionView.optionalId(Attributes.TARGET_CARD)
+                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                    .ifPresent(target -> {
+                                        game.view().clearEdge();
+                                        StandardGameActions.gainBlood(target, 1);
+                                    });
+                        })));
 
         add(cards, CardBuilder.create("201061")
                 .name("Nitidas (G6)")
@@ -2340,7 +2654,18 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(8)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("cel pot ANI FOR PRO"));
+                .disciplines("cel pot ANI FOR PRO")
+                .costModifier(ctx -> {
+                    if (ctx == null || ctx.payingMinion() == null || ctx.card() == null
+                            || !ctx.payingMinion().isInPlay() || ctx.payingMinion().isContested()
+                            || !"201660".equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))
+                            || ctx.card().get(Disciplines.PROTEAN) == null) {
+                        return CostModifier.CostDelta.ZERO;
+                    }
+                    return ctx.baseBloodCost() + ctx.variableBloodCost() > 0
+                            ? CostModifier.CostDelta.blood(-1)
+                            : CostModifier.CostDelta.ZERO;
+                }));
 
         add(cards, CardBuilder.create("201769")
                 .name("Rasha Tarabzouni (G6)")
@@ -2412,7 +2737,77 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Edinburgh")
-                .disciplines("AUS FOR OBF OBL PRE"));
+                .disciplines("AUS FOR OBF OBL PRE")
+                .costModifier(ctx -> ctx != null
+                        && ctx.payingMinion() != null
+                        && !ctx.payingMinion().isContested()
+                        && "201732".equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))
+                        && ctx.card() != null
+                        && ("Hecata".equals(ctx.card().get(Card.CLAN))
+                                || ctx.card().get(Disciplines.OBLIVION) != null)
+                        ? CostModifier.CostDelta.blood(-1)
+                        : CostModifier.CostDelta.ZERO)
+                .combatEffect(CombatEffectDefinition.builder("201732:maneuver_effect")
+                        .duration(CombatEffectDuration.ROUND)
+                        .usableSteps(CombatStep.DETERMINE_RANGE)
+                        .maneuverGrant(ManeuverGrant.builder("201732:maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
+                .providedGameAction(GameActionDefinitionBuilder.create("201732:grant_maneuver")
+                        .name("Roger de Camden: Discard [obl] for 1 Maneuver")
+                        .use()
+                        .assignable(CardRequirements.isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || provider.isContested()
+                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || subject == null || !provider.controllerId().equals(subject.id())) {
+                                return false;
+                            }
+                            int round = game.view().optionalInteger(Attributes.ROUND, 0);
+                            if (provider.optionalInteger(Attributes.ROGER_MANEUVER_ROUND, -1) == round) {
+                                return false;
+                            }
+                            CombatView combat = game.view().currentCombat().orElse(null);
+                            if (combat == null) {
+                                return false;
+                            }
+                            boolean controlsCombatant = subject.id().equals(combat.actingMinion().controllerId())
+                                    || subject.id().equals(combat.defendingMinion().controllerId());
+                            return controlsCombatant && hasMatchingHandCard(game, subject.id(),
+                                    card -> card.get(Disciplines.OBLIVION) != null);
+                        })
+                        .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) ->
+                                isMatchingHandCard(actionView, valueStr,
+                                        card -> card.get(Disciplines.OBLIVION) != null))
+                        .evaluate((game, actionView) -> {
+                            View provider = actionView.provider().orElse(null);
+                            UUID playerId = actionView.subject().map(View::id).orElse(null);
+                            CombatView combat = game.view().currentCombat().orElse(null);
+                            if (provider == null || playerId == null || combat == null) {
+                                return;
+                            }
+                            actionView.optionalId(Attributes.TARGET_CARD)
+                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                    .ifPresent(card -> card.moveTo(Region.ASH_HEAP));
+                            int round = game.view().optionalInteger(Attributes.ROUND, 0);
+                            provider.set(Attributes.ROGER_MANEUVER_ROUND, round);
+                            View combatant = playerId.equals(combat.actingMinion().controllerId())
+                                    ? combat.actingMinion()
+                                    : combat.defendingMinion();
+                            CombatEffectView.builder(game)
+                                    .combatId(combat.id())
+                                    .definitionId("201732:maneuver_effect")
+                                    .duration(CombatEffectDuration.ROUND)
+                                    .usesRemaining(1)
+                                    .index(combat.nextEffectSequence())
+                                    .subjectId(combatant.id())
+                                    .sourceCardId(provider.id())
+                                    .cardId("201732")
+                                    .build();
+                            combat.reconcile();
+                            game.reconcile();
+                        })));
 
         add(cards, CardBuilder.create("201567")
                 .name("Rosalina Cortez (G6)")
@@ -2477,7 +2872,13 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.ANARCH)
                 .title(Title.BARON)
                 .city("Helsinki")
-                .disciplines("for pro CEL POT PRE"));
+                .disciplines("for pro CEL POT PRE")
+                .combatEffect(CombatEffectDefinition.builder("201658:combat")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .maneuverGrant(ManeuverGrant.builder("201658:maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                .build())));
 
         add(cards, CardBuilder.create("201771")
                 .name("Sakura, The Merciless (G6)")
@@ -2903,7 +3304,11 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Singapore")
-                .disciplines("for DOM OBL POT"));
+                .disciplines("for DOM OBL POT")
+                .providedGameAction(pollingDiscardForVote(
+                        "201716:vote",
+                        "Yewon Ong: Discard [obl] for +1 Vote",
+                        card -> card.get(Disciplines.OBLIVION) != null)));
 
         add(cards, CardBuilder.create("201779")
                 .name("Yurena, The Boor (G6)")
@@ -2966,7 +3371,15 @@ final class StandardCardsVampiresGroup6 {
                 .title(Title.ARCHBISHOP)
                 .city("Budapest")
                 .disciplines("dom for CEL POT PRE")
-                .path("Power and the Inner Voice"));
+                .path("Power and the Inner Voice")
+                .attributeEffect(intDeltaEffect(Attributes.VOTES, 1, "\u00dcress\u00e9g",
+                        host -> host.isInPlay() && !host.isContested()
+                                && host.controller() instanceof PlayerView p
+                                && p.prey() != null && p.prey().pool() <= 10))
+                .attributeEffect(intDeltaEffect(Attributes.BLEED_AMOUNT, 1, "\u00dcress\u00e9g",
+                        host -> host.isInPlay() && !host.isContested()
+                                && host.controller() instanceof PlayerView p
+                                && p.prey() != null && p.prey().pool() <= 10)));
 
         add(cards, CardBuilder.create("201787")
                 .name("Addison Payne (G6)")
@@ -3154,6 +3567,204 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("aus ANI DOM PRO")
                 .strength(2));
+    }
+
+    static GameActionDefinitionBuilder pollingDiscardForVote(
+            String actionId,
+            String name,
+            Predicate<Card> cardFilter) {
+        return GameActionDefinitionBuilder.create(actionId)
+                .name(name)
+                .use()
+                .assignable(CardRequirements.isPlayer())
+                .usable((game, provider, subject) -> {
+                    if (provider == null || provider.isContested()
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || subject == null || !provider.controllerId().equals(subject.id())) {
+                        return false;
+                    }
+                    ReferendumView ref = game.view().currentReferendum()
+                            .filter(r -> r.state() == ReferendumState.POLLING)
+                            .orElse(null);
+                    if (ref == null || ref.hasUsedPollingAbility(provider.id(), actionId)) {
+                        return false;
+                    }
+                    return game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                            && subject.id().equals(v.controllerId())
+                            && v.optionalCard().map(cardFilter::test).orElse(false));
+                })
+                .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) -> {
+                    if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                        return false;
+                    }
+                    try {
+                        UUID targetId = UUID.fromString(valueStr.trim());
+                        UUID ctrlId = actionView.subject().map(View::id).orElse(null);
+                        return actionView.game().views()
+                                .filter(v -> targetId.equals(v.id()))
+                                .findFirst()
+                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                                        && ctrlId != null
+                                        && ctrlId.equals(v.controllerId())
+                                        && v.optionalCard().map(cardFilter::test).orElse(false))
+                                .isPresent();
+                    } catch (IllegalArgumentException e) {
+                        return false;
+                    }
+                })
+                .evaluate((game, actionView) -> {
+                    View provider = actionView.provider().orElse(null);
+                    UUID playerId = actionView.subject().map(View::id).orElse(null);
+                    if (provider == null || playerId == null) {
+                        return;
+                    }
+                    View discarded = actionView.optionalId(Attributes.TARGET_CARD)
+                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .orElse(null);
+                    int bonus = 1;
+                    if (discarded != null) {
+                        boolean isPoliticalCard = discarded.optionalCard()
+                                .map(c -> "Political Action".equals(c.get(Card.TYPE)))
+                                .orElse(false);
+                        if (isPoliticalCard && StandardGameActions.hasInPlayVampire(game, playerId, "201616")) {
+                            bonus = 2;
+                        }
+                        discarded.moveTo(Region.ASH_HEAP);
+                    }
+                    int totalBonus = bonus;
+                    game.view().currentReferendum().ifPresent(ref -> {
+                        ref.addPlayerBonusVotes(playerId, totalBonus);
+                        ref.markPollingAbilityUsed(provider.id(), actionId);
+                    });
+                    game.reconcile();
+                });
+    }
+
+    private static AttributeEffect intDeltaEffect(
+            String attr,
+            int delta,
+            String reason,
+            Predicate<View> condition) {
+        return new AttributeEffect() {
+            @Override
+            public String attribute() {
+                return attr;
+            }
+
+            @Override
+            public boolean test(View host) {
+                return host != null && condition.test(host);
+            }
+
+            @Override
+            public Value<String> alter(Value<String> current) {
+                return current.alter(Integer.toString(parseIntOrZero(current.value()) + delta), reason);
+            }
+        };
+    }
+
+    private static CostModifier allyOrRetainerDiscount(String vampireCardId, Predicate<Card> cardFilter) {
+        return ctx -> {
+            if (ctx == null || ctx.payingMinion() == null || ctx.card() == null
+                    || !ctx.payingMinion().isInPlay() || ctx.payingMinion().isContested()
+                    || !vampireCardId.equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
+                return CostModifier.CostDelta.ZERO;
+            }
+            String type = ctx.card().get(Card.TYPE);
+            if ((!"Ally".equals(type) && !"Retainer".equals(type)) || !cardFilter.test(ctx.card())) {
+                return CostModifier.CostDelta.ZERO;
+            }
+            if (ctx.basePoolCost() + ctx.variablePoolCost() > 0) {
+                return CostModifier.CostDelta.pool(-1);
+            }
+            if (ctx.baseBloodCost() + ctx.variableBloodCost() > 0) {
+                return CostModifier.CostDelta.blood(-1);
+            }
+            return CostModifier.CostDelta.ZERO;
+        };
+    }
+
+    private static long readyMinionCount(PlayerView player) {
+        if (player == null || player.game() == null) {
+            return 0;
+        }
+        return player.game().views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && player.id().equals(v.controllerId()))
+                .count();
+    }
+
+    private static long countControlledLocations(PlayerView player) {
+        if (player == null || player.game() == null) {
+            return 0;
+        }
+        return player.game().views()
+                .filter(v -> v.isInPlay()
+                        && !v.isContested()
+                        && player.id().equals(v.controllerId())
+                        && v.optionalCard().map(Card::isLocation).orElse(false))
+                .count();
+    }
+
+    private static int countUniqueAttachedEquipment(View host) {
+        if (host == null) {
+            return 0;
+        }
+        return (int) host.attachedViews().stream()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> v.optionalCard()
+                        .map(c -> "Equipment".equals(c.get(Card.TYPE)) && c.isUnique())
+                        .orElse(false))
+                .count();
+    }
+
+    static boolean isHecataOrOblivionAlly(Card card) {
+        return card != null
+                && card.isAlly()
+                && ("Hecata".equals(card.get(Card.CLAN)) || card.get(Disciplines.OBLIVION) != null);
+    }
+
+    static int parseStartingLife(Card card) {
+        return card == null ? 0 : parseIntOrZero(card.get(Card.LIFE));
+    }
+
+    static boolean hasMatchingHandCard(net.vekn.vtes.Game game, UUID controllerId, Predicate<Card> filter) {
+        return game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                && controllerId.equals(v.controllerId())
+                && v.optionalCard().map(filter::test).orElse(false));
+    }
+
+    static boolean isMatchingHandCard(net.vekn.vtes.views.GameActionView actionView, String valueStr,
+            Predicate<Card> filter) {
+        if (actionView == null || valueStr == null || valueStr.isBlank()) {
+            return false;
+        }
+        try {
+            UUID targetId = UUID.fromString(valueStr.trim());
+            UUID ctrlId = actionView.subject().map(View::id).orElse(null);
+            return actionView.game().views()
+                    .filter(v -> targetId.equals(v.id()))
+                    .findFirst()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                            && ctrlId != null
+                            && ctrlId.equals(v.controllerId())
+                            && v.optionalCard().map(filter::test).orElse(false))
+                    .isPresent();
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private static int parseIntOrZero(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     private static void add(Map<String, Card> cards, CardBuilder builder) {

@@ -789,6 +789,24 @@ public class CombatView extends View {
                         packet.preventedAmount());
             }
         }
+        View striker = findViewById(packet.sourceEntityId()).orElse(null);
+        if (striker != null
+                && !striker.isContested()
+                && "201785".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))
+                && !effectivePacket.sourceKind().isEnvironmental()
+                && isDeclaredRangedStrike(striker.id())) {
+            effectivePacket = new DamagePacket(
+                    effectivePacket.packetId(),
+                    effectivePacket.targetMinionId(),
+                    effectivePacket.sourceKind(),
+                    effectivePacket.sourceEntityId(),
+                    effectivePacket.sourceCardId(),
+                    effectivePacket.damageType(),
+                    effectivePacket.initialAmount() + 1,
+                    effectivePacket.preventedAmount(),
+                    effectivePacket.fortitudeUnpreventable(),
+                    effectivePacket.unpreventable());
+        }
         List<DamagePacket> updated = new ArrayList<>(pendingDamagePackets());
         updated.add(effectivePacket);
         set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(updated));
@@ -802,6 +820,23 @@ public class CombatView extends View {
                 targetLabel + " takes " + effectivePacket.initialAmount() + " "
                         + effectivePacket.damageType().name().toLowerCase() + " damage ("
                         + effectivePacket.sourceKind().name().toLowerCase() + ")");
+    }
+
+    private boolean isDeclaredRangedStrike(UUID minionId) {
+        DeclaredStrike declared = declaredStrike(minionId).orElse(null);
+        if (declared == null) {
+            return false;
+        }
+        if (declared.kind() == StrikeKind.WEAPON_STRIKE && declared.weaponCardId() != null) {
+            return findViewById(declared.weaponCardId())
+                    .flatMap(View::optionalCard)
+                    .flatMap(Card::weaponDefinition)
+                    .map(w -> w.strike().allowedRanges().contains(CombatRange.LONG))
+                    .orElse(false);
+        }
+        return resolveStrikeDefinition(minionId, declared.sourceCardId(), declared.strikeDefinitionId())
+                .map(def -> def.allowedRanges().contains(CombatRange.LONG))
+                .orElse(false);
     }
 
     /**
@@ -1072,6 +1107,32 @@ public class CombatView extends View {
                         String applied = effect.alter(Value.of(String.valueOf(delta))).value();
                         delta = Integer.parseInt(applied);
                     }
+                }
+            }
+        }
+        UUID opponentId = isActingMinion(minionId) ? defendingMinionId() : actingMinionId();
+        View opponent = opponentId != null ? findViewById(opponentId).orElse(null) : null;
+        if (opponent != null) {
+            String minionCardId = minion.optionalString(Attributes.CARD_ID).orElse(null);
+            String opponentCardId = opponent.optionalString(Attributes.CARD_ID).orElse(null);
+            boolean minionIsBrujah = net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), minion)
+                    && net.vekn.vtes.cards.CardRequirements.hasClan("Brujah").test(game(), minion);
+            boolean opponentIsBrujah = net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), opponent)
+                    && net.vekn.vtes.cards.CardRequirements.hasClan("Brujah").test(game(), opponent);
+            if (!minion.isContested() && "201629".equals(minionCardId) && opponentIsBrujah) {
+                delta += 1;
+            }
+            if (!opponent.isContested() && "201629".equals(opponentCardId) && minionIsBrujah) {
+                delta += 1;
+            }
+            if (!minion.isContested() && "201660".equals(minionCardId)) {
+                boolean opponentIsAlly = net.vekn.vtes.cards.CardRequirements.isAlly().test(game(), opponent);
+                boolean opponentIsYoungerVampire = net.vekn.vtes.cards.CardRequirements.isVampire()
+                        .test(game(), opponent)
+                        && opponent.integerValue(Attributes.CAPACITY, 0).value() < minion
+                                .integerValue(Attributes.CAPACITY, 0).value();
+                if (opponentIsAlly || opponentIsYoungerVampire) {
+                    delta += 1;
                 }
             }
         }

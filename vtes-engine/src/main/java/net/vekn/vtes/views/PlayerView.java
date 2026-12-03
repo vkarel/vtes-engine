@@ -12,6 +12,7 @@ import com.google.common.base.Predicate;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.DrawActionRole;
@@ -194,7 +195,9 @@ public class PlayerView extends View {
      * @return effective hand size
      */
     public int handSize() {
-        return integerValue(Attributes.HAND_SIZE, 0).value();
+        return integerValue(Attributes.HAND_SIZE, 0).value()
+                + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0)
+                + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0);
     }
 
     /**
@@ -379,6 +382,39 @@ public class PlayerView extends View {
                 StandardGameActions.EDGE_UNLOCK_POOL,
                 StandardGameActions.END_PHASE,
                 StandardGameActions.PASS_CANCEL_PRIORITY);
+    }
+
+    @Override
+    public List<AttributeEffect> allAttributeEffects() {
+        List<AttributeEffect> all = new ArrayList<>(super.allAttributeEffects());
+        all.addAll(readyMinionHandSizeEffects());
+        return Collections.unmodifiableList(all);
+    }
+
+    @Override
+    protected List<AttributeEffect> extraAttributeEffects() {
+        return readyMinionHandSizeEffects();
+    }
+
+    private List<AttributeEffect> readyMinionHandSizeEffects() {
+        if (game() == null) {
+            return List.of();
+        }
+        List<AttributeEffect> effects = new ArrayList<>();
+        List<View> attached = attachedViews();
+        for (View v : game().views().toList()) {
+            if (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !v.isContested()
+                    && id().equals(v.controllerId())
+                    && !attached.contains(v)) {
+                for (AttributeEffect eff : v.providedAttributeEffects(this)) {
+                    if (Attributes.HAND_SIZE.equals(eff.attribute())) {
+                        effects.add(eff);
+                    }
+                }
+            }
+        }
+        return effects;
     }
 
     @Override

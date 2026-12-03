@@ -247,8 +247,13 @@ public class GameView extends View {
             fireTriggers(TriggerContext.phaseBegin(phase, activeId.get()));
             PlayerView active = player(activeId.get());
             if (phase == Phase.UNLOCK) {
+                active.set(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0);
                 net.vekn.vtes.effects.StandardGameActions.burnShadowCloaksForPlayer(game(), active.id());
                 net.vekn.vtes.effects.StandardGameActions.clearShadowSentinelForPlayer(game(), active.id());
+                net.vekn.vtes.effects.StandardGameActions.maybeTriggerGnaeusUnlock(game(), active);
+            }
+            if (phase == Phase.DISCARD) {
+                active.set(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0);
             }
             if (!active.isOusted() && active.releaseDelayedReplacements(phase) > 0
                     && active.hand().size() < active.effectiveHandSize()) {

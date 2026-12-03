@@ -23,6 +23,17 @@ public interface AttributeEffect {
     Value<String> alter(Value<String> current);
 
     /**
+     * Host-aware variant of {@link #alter(Value)}, defaulting to {@link #alter(Value)}.
+     *
+     * @param host    the view whose attribute is being evaluated
+     * @param current the current attribute value
+     * @return the transformed attribute value
+     */
+    default Value<String> alter(View host, Value<String> current) {
+        return alter(current);
+    }
+
+    /**
      * The name of the specific attribute targeted by this effect, or {@code null} if generic.
      *
      * @return the target attribute name
