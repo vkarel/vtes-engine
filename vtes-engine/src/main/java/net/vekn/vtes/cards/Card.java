@@ -29,6 +29,8 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     String NAME = "name";
     /** Card type attribute key. */
     String TYPE = "type";
+    /** Creature/card subtype attribute key (e.g. {@code Zombie}, {@code Ghoul}). */
+    String SUBTYPE = "subtype";
     /** Clan attribute key. */
     String CLAN = "clan";
     /** Sect attribute key. */

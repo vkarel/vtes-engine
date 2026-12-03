@@ -55,6 +55,12 @@ public enum ActionState {
     POST_BLOCK,
 
     /**
+     * Successful action has resolved its primary effect and awaits optional post-action
+     * modifiers (such as Shadow Cast or Shadow Cloak) from the acting player before cleanup.
+     */
+    POST_ACTION,
+
+    /**
      * Action outcome has been decided and awaits resolution event execution.
      */
     RESOLVING,

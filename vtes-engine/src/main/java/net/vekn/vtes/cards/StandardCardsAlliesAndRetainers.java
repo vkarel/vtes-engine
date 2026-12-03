@@ -253,6 +253,7 @@ final class StandardCardsAlliesAndRetainers {
         add(cards, CardBuilder.create("102293")
                 .name("Bone Shambler")
                 .type("Ally")
+                .subtype("Zombie")
                 .life(1)
                 .strength(1)
                 .bleed(1)
@@ -2150,21 +2151,25 @@ final class StandardCardsAlliesAndRetainers {
         add(cards, CardBuilder.create("102360")
                 .name("Szlachta Assistant")
                 .type("Retainer")
+                .subtype("Ghoul")
                 .clan("Tzimisce")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("102361")
                 .name("Szlachta Bodyguard")
                 .type("Retainer")
+                .subtype("Ghoul")
                 .clan("Tzimisce")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101930")
                 .name("Talaq, The Immortal")
@@ -2343,6 +2348,7 @@ final class StandardCardsAlliesAndRetainers {
         add(cards, CardBuilder.create("102364")
                 .name("The Vozhd of Juiz de Fora")
                 .type("Ally")
+                .subtype("Ghoul")
                 .life(5)
                 .strength(4)
                 .bleed(0)
@@ -2359,6 +2365,7 @@ final class StandardCardsAlliesAndRetainers {
         add(cards, CardBuilder.create("102267")
                 .name("The Vozhd of Sofia")
                 .type("Ally")
+                .subtype("Ghoul")
                 .life(5)
                 .strength(3)
                 .bleed(0)

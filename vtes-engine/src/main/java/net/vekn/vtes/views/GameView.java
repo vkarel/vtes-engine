@@ -227,6 +227,14 @@ public class GameView extends View {
         set(Attributes.GAME_WINDOW, baseWindowForPhase(phase));
         if (activeId.isPresent()) {
             fireTriggers(TriggerContext.phaseBegin(phase, activeId.get()));
+            PlayerView active = player(activeId.get());
+            if (phase == Phase.UNLOCK) {
+                net.vekn.vtes.effects.StandardGameActions.burnShadowCloaksForPlayer(game(), active.id());
+            }
+            if (!active.isOusted() && active.releaseDelayedReplacements(phase) > 0
+                    && active.hand().size() < active.effectiveHandSize()) {
+                game().queue().push(Events.drawToHandsize(active.id()));
+            }
         }
     }
 
@@ -327,11 +335,19 @@ public class GameView extends View {
         PlayerView outgoing = activePlayer();
         Phase outgoingPhase = phase();
         fireTriggers(TriggerContext.phaseEnd(outgoingPhase, outgoing.id()));
+        set(Attributes.LOUP_PLAYED_THIS_TURN, (String) null);
+        net.vekn.vtes.effects.StandardGameActions.burnAllInPlayLoups(game());
         UUID incomingId = outgoing.preyId();
         set(Attributes.ACTIVE_PLAYER, incomingId);
         set(Attributes.PHASE, Phase.UNLOCK);
         set(Attributes.GAME_WINDOW, baseWindowForPhase(Phase.UNLOCK));
         fireTriggers(TriggerContext.phaseBegin(Phase.UNLOCK, incomingId));
+        PlayerView incoming = player(incomingId);
+        net.vekn.vtes.effects.StandardGameActions.burnShadowCloaksForPlayer(game(), incomingId);
+        if (!incoming.isOusted() && incoming.releaseDelayedReplacements(Phase.UNLOCK) > 0
+                && incoming.hand().size() < incoming.effectiveHandSize()) {
+            game().queue().push(Events.drawToHandsize(incoming.id()));
+        }
     }
 
     /**
@@ -478,6 +494,7 @@ public class GameView extends View {
         String defId = def.id();
         if (def.drawRole() != DrawActionRole.NONE
                 || StandardGameActions.PASS_CANCEL_PRIORITY.equals(defId)
+                || StandardGameActions.TRUE_LOVES_FACE_CANCEL.equals(defId)
                 || StandardGameActions.END_PHASE.equals(defId)) {
             return;
         }

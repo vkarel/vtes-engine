@@ -23,6 +23,7 @@ import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.enums.VoteSide;
 import net.vekn.vtes.events.Events;
@@ -188,6 +189,7 @@ public class ReferendumView extends View {
         referendum.set(Attributes.REFERENDUM_STATE, ReferendumState.PRE_POLLING);
         referendum.set(Attributes.IMPULSE_PLAYER, callingPlayerId);
         referendum.set(Attributes.CONSECUTIVE_PASSES, 0);
+        refDef.onStart(game, referendum);
         referendum.syncGameWindow();
         return context.leave(referendum);
     }
@@ -433,12 +435,25 @@ public class ReferendumView extends View {
     }
 
     /**
-     * Returns the optional target Methuselah UUID stored in {@link Attributes#TARGET_PLAYER}.
+     * Returns the optional target Methuselah UUID stored in {@link Attributes#TARGET_PLAYER},
+     * ignoring blank or {@code "NONE"} sentinel values.
      *
      * @return optional target player UUID
      */
     public Optional<UUID> targetPlayerId() {
-        return optionalId(Attributes.TARGET_PLAYER);
+        Optional<String> rawOpt = optionalString(Attributes.TARGET_PLAYER);
+        if (rawOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        String trimmed = rawOpt.get().trim();
+        if (trimmed.isEmpty() || "NONE".equalsIgnoreCase(trimmed)) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(UUID.fromString(trimmed));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 
     /**
@@ -515,12 +530,18 @@ public class ReferendumView extends View {
         if (isMinionAbstaining(minion.id())) {
             return 0;
         }
+        if (!isMinionEligibleToVote(minion)) {
+            return 0;
+        }
         int titleVotes = 0;
         if (CardRequirements.isVampire().test(game(), minion)
                 && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
             Title title = minion.enumValue(Attributes.TITLE, Title.class, null).value();
             if (title != null) {
                 titleVotes = title.getVotes();
+                if (definition().id().startsWith("fee_stake_burn:") && title != Title.BARON && titleVotes > 0) {
+                    titleVotes = Math.max(0, titleVotes - 1);
+                }
             }
         }
         int minionVotes = minion.integerValue(Attributes.VOTES, 0).value();
@@ -528,7 +549,57 @@ public class ReferendumView extends View {
         int edgeBurnedBonus = optionalBoolean(Attributes.EDGE_BURNED, false)
                 ? minion.optionalInteger(Attributes.BONUS_VOTES_AFTER_EDGE_BURNED, 0)
                 : 0;
-        return Math.max(0, titleVotes + minionVotes + bonusVotes + edgeBurnedBonus);
+        int nonPathPenalty = nonPathVotePenaltyForMinion(minion);
+        return Math.max(0, titleVotes + minionVotes + bonusVotes + edgeBurnedBonus - nonPathPenalty);
+    }
+
+    /**
+     * Records a vote penalty applied to all vampires who do not follow {@code pathName}
+     * during this referendum (e.g. {@code Absolute Tyranny [POT][PRE]}).
+     *
+     * @param pathName the required Path name, must not be null or blank
+     * @param penalty  the positive vote penalty to subtract
+     */
+    public void addNonPathVotePenalty(String pathName, int penalty) {
+        if (pathName == null || pathName.isBlank() || penalty <= 0) {
+            return;
+        }
+        String entry = pathName.trim() + ":" + penalty;
+        String existing = optionalString(Attributes.NON_PATH_VOTE_PENALTIES).orElse("");
+        set(Attributes.NON_PATH_VOTE_PENALTIES, existing.isBlank() ? entry : existing + "," + entry);
+    }
+
+    /**
+     * Returns the total vote penalty from {@link Attributes#NON_PATH_VOTE_PENALTIES}
+     * applicable to {@code minion} (0 for non-vampires or followers of the required Path).
+     *
+     * @param minion the candidate minion view
+     * @return total non-negative vote penalty
+     */
+    public int nonPathVotePenaltyForMinion(View minion) {
+        if (minion == null || game() == null || !CardRequirements.isVampire().test(game(), minion)) {
+            return 0;
+        }
+        String raw = optionalString(Attributes.NON_PATH_VOTE_PENALTIES).orElse("");
+        if (raw.isBlank()) {
+            return 0;
+        }
+        int totalPenalty = 0;
+        for (String entry : raw.split(",")) {
+            String[] parts = entry.trim().split(":", 2);
+            if (parts.length == 2) {
+                String pathName = parts[0].trim();
+                try {
+                    int penalty = Integer.parseInt(parts[1].trim());
+                    if (penalty > 0 && !CardRequirements.hasPath(pathName).test(game(), minion)) {
+                        totalPenalty += penalty;
+                    }
+                } catch (NumberFormatException ignored) {
+                    // ignore malformed entry
+                }
+            }
+        }
+        return totalPenalty;
     }
 
     /**
@@ -571,7 +642,53 @@ public class ReferendumView extends View {
         if (player == null || player.isOusted()) {
             return 0;
         }
-        return Math.max(0, player.integerValue(Attributes.VOTES, 0).value());
+        return Math.max(0, player.integerValue(Attributes.VOTES, 0).value() + playerBonusVotes(player.id()));
+    }
+
+    /**
+     * Grants additional Methuselah-level votes to {@code playerId} for this referendum
+     * (e.g. {@code Oxford University, England}).
+     *
+     * @param playerId player UUID receiving bonus votes
+     * @param amount   number of bonus votes to add (positive)
+     */
+    public void addPlayerBonusVotes(UUID playerId, int amount) {
+        if (playerId == null || amount <= 0) {
+            return;
+        }
+        Map<UUID, Integer> bonuses = parsePlayerBonusVotes();
+        bonuses.merge(playerId, amount, Integer::sum);
+        String serialized = bonuses.entrySet().stream()
+                .map(e -> e.getKey() + ":" + e.getValue())
+                .collect(java.util.stream.Collectors.joining(","));
+        set(Attributes.PLAYER_BONUS_VOTES, serialized.isEmpty() ? null : serialized);
+    }
+
+    private int playerBonusVotes(UUID playerId) {
+        return playerId != null ? parsePlayerBonusVotes().getOrDefault(playerId, 0) : 0;
+    }
+
+    private Map<UUID, Integer> parsePlayerBonusVotes() {
+        Map<UUID, Integer> result = new java.util.LinkedHashMap<>();
+        String raw = optionalString(Attributes.PLAYER_BONUS_VOTES).orElse("");
+        if (raw.isBlank()) {
+            return result;
+        }
+        for (String entry : raw.split(",")) {
+            String trimmed = entry.trim();
+            int sep = trimmed.indexOf(':');
+            if (sep <= 0 || sep >= trimmed.length() - 1) {
+                continue;
+            }
+            try {
+                UUID pid = UUID.fromString(trimmed.substring(0, sep));
+                int val = Integer.parseInt(trimmed.substring(sep + 1));
+                result.put(pid, val);
+            } catch (RuntimeException ignored) {
+                // Skip malformed entry
+            }
+        }
+        return result;
     }
 
     /**
@@ -655,8 +772,110 @@ public class ReferendumView extends View {
         if (isMinionAbstaining(minion.id()) || minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
             return 0;
         }
+        if (!isMinionEligibleToVote(minion)) {
+            return 0;
+        }
         Title title = minion.enumValue(Attributes.TITLE, Title.class, null).value();
         return title != null ? Math.max(0, title.getBallots()) : 0;
+    }
+
+    /**
+     * Restricts this referendum so that only vampires belonging to one of {@code allowedSects}
+     * may cast votes or Priscus ballots. If an allowed-sect restriction is already active,
+     * the effective allowed set becomes the intersection of both sets.
+     *
+     * @param allowedSects the sects permitted to cast votes or ballots, must not be null
+     */
+    public void restrictVoterSects(Sect... allowedSects) {
+        Objects.requireNonNull(allowedSects, "Allowed sects is null");
+        Set<Sect> next = new LinkedHashSet<>();
+        for (Sect s : allowedSects) {
+            if (s != null) {
+                next.add(s);
+            }
+        }
+        String existingRaw = optionalString(Attributes.ALLOWED_VOTER_SECTS).orElse("");
+        if (!existingRaw.isBlank()) {
+            Set<Sect> existing = parseSects(existingRaw);
+            next.retainAll(existing);
+            set(Attributes.ALLOWED_VOTER_SECTS, next.isEmpty() ? "NONE" : joinSects(next));
+        } else {
+            set(Attributes.ALLOWED_VOTER_SECTS, next.isEmpty() ? "NONE" : joinSects(next));
+        }
+    }
+
+    /**
+     * Prohibits vampires belonging to {@code sect} from casting votes or Priscus ballots
+     * during this referendum.
+     *
+     * @param sect the sect to prohibit, must not be null
+     */
+    public void prohibitVoterSect(Sect sect) {
+        Objects.requireNonNull(sect, "Sect is null");
+        Set<Sect> prohibited = parseSects(optionalString(Attributes.PROHIBITED_VOTER_SECTS).orElse(""));
+        prohibited.add(sect);
+        set(Attributes.PROHIBITED_VOTER_SECTS, joinSects(prohibited));
+    }
+
+    /**
+     * Returns {@code true} if {@code minion} is not excluded by dynamic sect-based voter
+     * restrictions ({@link Attributes#ALLOWED_VOTER_SECTS} /
+     * {@link Attributes#PROHIBITED_VOTER_SECTS}) on this referendum.
+     *
+     * @param minion the candidate minion view
+     * @return {@code true} if {@code minion} is eligible to cast votes or ballots
+     */
+    public boolean isMinionEligibleToVote(View minion) {
+        if (minion == null || game() == null) {
+            return false;
+        }
+        if (!CardRequirements.isVampire().test(game(), minion)) {
+            return true;
+        }
+        String allowedRaw = optionalString(Attributes.ALLOWED_VOTER_SECTS).orElse("");
+        if (!allowedRaw.isBlank()) {
+            if ("NONE".equalsIgnoreCase(allowedRaw.trim())) {
+                return false;
+            }
+            Set<Sect> allowed = parseSects(allowedRaw);
+            boolean matchesAllowed = allowed.stream()
+                    .anyMatch(s -> CardRequirements.hasSect(s).test(game(), minion));
+            if (!matchesAllowed) {
+                return false;
+            }
+        }
+        String prohibitedRaw = optionalString(Attributes.PROHIBITED_VOTER_SECTS).orElse("");
+        if (!prohibitedRaw.isBlank()) {
+            Set<Sect> prohibited = parseSects(prohibitedRaw);
+            boolean matchesProhibited = prohibited.stream()
+                    .anyMatch(s -> CardRequirements.hasSect(s).test(game(), minion));
+            if (matchesProhibited) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static Set<Sect> parseSects(String raw) {
+        Set<Sect> result = new LinkedHashSet<>();
+        if (raw == null || raw.isBlank()) {
+            return result;
+        }
+        for (String token : raw.split(",")) {
+            String trimmed = token.trim();
+            if (!trimmed.isEmpty() && !"NONE".equalsIgnoreCase(trimmed)) {
+                try {
+                    result.add(Sect.valueOf(trimmed));
+                } catch (IllegalArgumentException ignored) {
+                    // ignore unknown sect tokens
+                }
+            }
+        }
+        return result;
+    }
+
+    private static String joinSects(Set<Sect> sects) {
+        return sects.stream().map(Sect::name).reduce((a, b) -> a + "," + b).orElse("");
     }
 
     /**

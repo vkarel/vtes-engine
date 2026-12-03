@@ -86,6 +86,16 @@ public interface ReferendumDefinition {
     }
 
     /**
+     * Executes any referendum-specific setup when the referendum is initialized
+     * and enters {@link net.vekn.vtes.enums.ReferendumState#PRE_POLLING}.
+     *
+     * @param game       the current game instance
+     * @param referendum the newly created referendum view
+     */
+    default void onStart(Game game, ReferendumView referendum) {
+    }
+
+    /**
      * Executes the referendum effect when the referendum resolves as
      * {@link net.vekn.vtes.enums.ReferendumOutcome#PASSED}.
      *
@@ -132,6 +142,7 @@ public interface ReferendumDefinition {
         private String id;
         private String termsGameActionId;
         private final List<GameActionArgument> terms = new ArrayList<>();
+        private BiConsumer<Game, ReferendumView> startHandler;
         private BiConsumer<Game, ReferendumView> passedResolver;
         private BiConsumer<Game, ReferendumView> failedResolver;
 
@@ -248,6 +259,19 @@ public interface ReferendumDefinition {
         }
 
         /**
+         * Configures a callback executed when the referendum is initialized and enters
+         * {@link net.vekn.vtes.enums.ReferendumState#PRE_POLLING}.
+         *
+         * @param startHandler the initialization callback, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code startHandler} is null
+         */
+        public Builder onStart(BiConsumer<Game, ReferendumView> startHandler) {
+            this.startHandler = Objects.requireNonNull(startHandler, "Start handler is null");
+            return this;
+        }
+
+        /**
          * Configures the callback executed when the referendum passes.
          *
          * @param resolver the resolution consumer, must not be null
@@ -322,6 +346,7 @@ public interface ReferendumDefinition {
                     ? this.termsGameActionId
                     : defaultTermsGameActionId(defId);
             final List<GameActionArgument> termArgs = List.copyOf(this.terms);
+            final BiConsumer<Game, ReferendumView> onStart = this.startHandler;
             final BiConsumer<Game, ReferendumView> passed = this.passedResolver;
             final BiConsumer<Game, ReferendumView> failed = this.failedResolver;
 
@@ -339,6 +364,13 @@ public interface ReferendumDefinition {
                 @Override
                 public List<GameActionArgument> terms() {
                     return termArgs;
+                }
+
+                @Override
+                public void onStart(Game game, ReferendumView referendum) {
+                    if (onStart != null) {
+                        onStart.accept(game, referendum);
+                    }
                 }
 
                 @Override

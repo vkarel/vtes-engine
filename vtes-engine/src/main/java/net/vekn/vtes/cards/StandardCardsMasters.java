@@ -1030,10 +1030,9 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100332")
                 .name("Charisma")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .unique()
+                .costModifier(StandardGameActions.charismaCostModifier())
+                .gameAction(StandardGameActions.charismaPlay()));
 
         add(cards, CardBuilder.create("100339")
                 .name("Children of Osiris")
@@ -1290,14 +1289,11 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102313")
                 .name("Cursed Abattoir")
                 .type("Master")
+                .unique()
                 .location()
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                controlsMinionMatching(
-                                        allOf(isReady(), isVampire(), hasPath("Death and the Soul")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        0, controlsMinionMatching(allOf(isReady(), isVampire(), hasPath("Death and the Soul")))))
+                .providedGameAction(StandardGameActions.cursedAbattoirBleed()));
 
         add(cards, CardBuilder.create("100485")
                 .name("Dabbler")
@@ -1691,12 +1687,7 @@ final class StandardCardsMasters {
                 .type("Master")
                 .trifle()
                 .clan("Hecata")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Hecata")))))));
+                .gameAction(StandardGameActions.familyGatheringPlay()));
 
         add(cards, CardBuilder.create("100710")
                 .name("Fear of Mekhet")
@@ -1770,14 +1761,12 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102354")
                 .name("Fleshforge Chamber")
                 .type("Master")
+                .unique()
                 .location()
                 .clan("Tzimisce")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Tzimisce")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        0, controlsMinionMatching(allOf(isReady(), hasClan("Tzimisce")))))
+                .providedGameAction(StandardGameActions.fleshforgeStore()));
 
         add(cards, CardBuilder.create("100766")
                 .name("Forest of Shadows")
@@ -1824,13 +1813,10 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102323")
                 .name("Forward Momentum")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                controlsMinionMatching(
-                                        allOf(isReady(), isVampire(), hasPath("Cathari")))))));
+                .unique()
+                .gameAction(StandardGameActions.locationPlay(
+                        0, controlsMinionMatching(allOf(isReady(), isVampire(), hasPath("Cathari")))))
+                .providedGameAction(StandardGameActions.forwardMomentumUnlock()));
 
         add(cards, CardBuilder.create("100779")
                 .name("Foundation Exhibit")
@@ -1848,10 +1834,14 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100785")
                 .name("Fragment of the Book of Nod")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .unique()
+                .gameAction(StandardGameActions.locationPlay(0, null))
+                .providedGameAction(StandardGameActions.fragmentDraw())
+                .providedGameAction(StandardGameActions.stealLocationAction(
+                        StandardGameActions.FRAGMENT_STEAL,
+                        "Steal Fragment of the Book of Nod",
+                        isVampire(),
+                        null)));
 
         add(cards, CardBuilder.create("100787")
                 .name("Framing an Ancient Grudge")
@@ -2046,10 +2036,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100842")
                 .name("Golconda: Inner Peace")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .gameAction(StandardGameActions.golcondaPlay()));
 
         add(cards, CardBuilder.create("100843")
                 .name("Goodnight, Sweet Prince")
@@ -2092,10 +2079,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100860")
                 .name("Grooming the Prot\u00e9g\u00e9")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .gameAction(StandardGameActions.groomingTheProtegePlay()));
 
         add(cards, CardBuilder.create("100866")
                 .name("Guardian Angel")
@@ -3212,14 +3196,12 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101341")
                 .name("Oxford University, England")
                 .type("Master")
+                .unique()
                 .location()
                 .clan("Brujah")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Brujah")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        0, controlsMinionMatching(allOf(isReady(), hasClan("Brujah")))))
+                .providedGameAction(StandardGameActions.oxfordUniversityVotes()));
 
         add(cards, CardBuilder.create("101344")
                 .name("Palace Hunting Ground")
@@ -3603,14 +3585,14 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102301")
                 .name("Powerbase: Munich")
                 .type("Master")
+                .unique()
                 .location()
                 .clan("Hecata")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Hecata")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        0, controlsMinionMatching(allOf(isReady(), hasClan("Hecata")))))
+                .providedGameAction(StandardGameActions.powerbaseMunichToPool())
+                .providedGameAction(StandardGameActions.powerbaseMunichToVampire())
+                .providedGameAction(StandardGameActions.powerbaseMunichBurn()));
 
         add(cards, CardBuilder.create("101440")
                 .name("Powerbase: New York")
@@ -3788,28 +3770,26 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101552")
                 .name("Ravnos Cache")
                 .type("Master")
+                .unique()
                 .location()
                 .clan("Ravnos")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Ravnos")))))));
+                .alternateCostSource(StandardGameActions.ravnosCacheAlternateCostSource())
+                .gameAction(StandardGameActions.locationPlay(
+                        0, controlsMinionMatching(allOf(isReady(), hasClan("Ravnos")))))
+                .providedGameAction(StandardGameActions.ravnosCacheAddCounters())
+                .providedGameAction(StandardGameActions.ravnosCachePayPool())
+                .providedGameAction(StandardGameActions.ravnosCachePayBlood()));
 
         add(cards, CardBuilder.create("101553")
                 .name("Ravnos Carnival")
                 .type("Master")
+                .unique()
                 .location()
                 .clan("Ravnos")
                 .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(1),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Ravnos")))))));
+                .alternateCostSource(StandardGameActions.ravnosCarnivalAlternateCostSource())
+                .gameAction(StandardGameActions.ravnosCarnivalPlay())
+                .providedGameAction(StandardGameActions.ravnosCarnivalPayBlood()));
 
         add(cards, CardBuilder.create("101564")
                 .name("Rebel")
@@ -4405,10 +4385,9 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101958")
                 .name("Tension in the Ranks")
                 .type("Master")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                .unique()
+                .gameAction(StandardGameActions.locationPlay(0, null))
+                .providedGameAction(StandardGameActions.tensionInTheRanksBurn()));
 
         add(cards, CardBuilder.create("102343")
                 .name("Terrifying Visage")
@@ -4960,12 +4939,12 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101662")
                 .name("The Rumor Mill, Tabloid Newspaper")
                 .type("Master")
+                .unique()
                 .location()
                 .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                .gameAction(StandardGameActions.locationPlay(1, null))
+                .providedGameAction(StandardGameActions.rumorMillChoose())
+                .providedGameAction(StandardGameActions.rumorMillIntercept()));
 
         add(cards, CardBuilder.create("101708")
                 .name("The Secret Library of Alexandria")
@@ -5683,14 +5662,14 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102152")
                 .name("Wasserschloss Anif, Austria")
                 .type("Master")
+                .unique()
                 .location()
                 .clan("Tremere")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Tremere")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        0, controlsMinionMatching(allOf(isReady(), hasClan("Tremere")))))
+                .providedGameAction(StandardGameActions.wasserschlossAddBlood())
+                .providedGameAction(StandardGameActions.wasserschlossToUncontrolled())
+                .providedGameAction(StandardGameActions.wasserschlossBurn()));
 
         add(cards, CardBuilder.create("102153")
                 .name("Waste Management Operation")

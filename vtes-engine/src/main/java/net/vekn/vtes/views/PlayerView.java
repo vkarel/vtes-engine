@@ -16,6 +16,7 @@ import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
@@ -197,6 +198,97 @@ public class PlayerView extends View {
     }
 
     /**
+     * Returns the effective hand-size target for automatic draw-to-hand-size,
+     * reduced by any pending delayed card replacements.
+     *
+     * @return effective target hand size ({@code >= 0})
+     */
+    public int effectiveHandSize() {
+        return Math.max(0, handSize() - delayedReplacementCount());
+    }
+
+    /**
+     * Records one card whose replacement is delayed until the controller's next
+     * occurrence of {@code releasePhase}.
+     *
+     * @param releasePhase the phase at which replacement resumes, must not be null
+     */
+    public void addDelayedReplacement(Phase releasePhase) {
+        if (releasePhase == null) {
+            return;
+        }
+        java.util.Map<Phase, Integer> counts = parseDelayedReplacements();
+        counts.merge(releasePhase, 1, Integer::sum);
+        writeDelayedReplacements(counts);
+    }
+
+    /**
+     * Returns the total number of pending delayed card replacements across all
+     * phases.
+     *
+     * @return pending delayed replacement count
+     */
+    public int delayedReplacementCount() {
+        return parseDelayedReplacements().values().stream().mapToInt(Integer::intValue).sum();
+    }
+
+    /**
+     * Releases and clears any delayed card replacements scheduled for
+     * {@code phase}.
+     *
+     * @param phase the phase being entered, must not be null
+     * @return number of delayed replacements released
+     */
+    public int releaseDelayedReplacements(Phase phase) {
+        if (phase == null) {
+            return 0;
+        }
+        java.util.Map<Phase, Integer> counts = parseDelayedReplacements();
+        Integer released = counts.remove(phase);
+        if (released == null || released <= 0) {
+            return 0;
+        }
+        writeDelayedReplacements(counts);
+        return released;
+    }
+
+    private java.util.Map<Phase, Integer> parseDelayedReplacements() {
+        java.util.Map<Phase, Integer> result = new java.util.EnumMap<>(Phase.class);
+        String raw = optionalString(Attributes.DELAYED_REPLACEMENTS).orElse("");
+        if (raw.isBlank()) {
+            return result;
+        }
+        for (String entry : raw.split(",")) {
+            String[] parts = entry.trim().split("=", 2);
+            if (parts.length == 2) {
+                try {
+                    Phase p = Phase.valueOf(parts[0].trim());
+                    int count = Integer.parseInt(parts[1].trim());
+                    if (count > 0) {
+                        result.merge(p, count, Integer::sum);
+                    }
+                } catch (IllegalArgumentException ignored) {
+                    // ignore malformed entry
+                }
+            }
+        }
+        return result;
+    }
+
+    private void writeDelayedReplacements(java.util.Map<Phase, Integer> counts) {
+        if (counts.isEmpty()) {
+            set(Attributes.DELAYED_REPLACEMENTS, (String) null);
+            return;
+        }
+        String joined = counts.entrySet().stream()
+                .filter(e -> e.getValue() > 0)
+                .map(e -> e.getKey().name() + "=" + e.getValue())
+                .reduce((a, b) -> a + "," + b)
+                .orElse("");
+        set(Attributes.DELAYED_REPLACEMENTS, joined.isEmpty() ? null : joined);
+    }
+
+    /**
      * Returns the number of master action counters available to this player.
      *
      * @return master actions count
@@ -262,6 +354,21 @@ public class PlayerView extends View {
                 StandardGameActions.EDGE_UNLOCK_POOL,
                 StandardGameActions.END_PHASE,
                 StandardGameActions.PASS_CANCEL_PRIORITY);
+    }
+
+    @Override
+    public List<GameActionDefinition> gameActions() {
+        List<GameActionDefinition> base = super.gameActions();
+        if (game() != null && game().view().currentWindow() == net.vekn.vtes.enums.GameWindow.CANCEL_WINDOW) {
+            GameActionDefinition cancelDef = game().gameActionDefinitions()
+                    .byId(StandardGameActions.TRUE_LOVES_FACE_CANCEL);
+            if (cancelDef != null && cancelDef.isUsable(game(), this)) {
+                List<GameActionDefinition> extended = new ArrayList<>(base);
+                extended.add(cancelDef);
+                return Collections.unmodifiableList(extended);
+            }
+        }
+        return base;
     }
 
     /**

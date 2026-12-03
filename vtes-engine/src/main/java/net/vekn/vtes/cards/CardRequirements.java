@@ -1983,6 +1983,7 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> isLocationPermanent() {
         return (game, view) -> view != null
                 && view.isInPlay()
+                && !view.isContested()
                 && view.optionalCard().map(Card::isLocation).orElse(false);
     }
 

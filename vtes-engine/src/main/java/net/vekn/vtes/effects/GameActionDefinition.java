@@ -6,6 +6,7 @@ import java.util.Optional;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.View;
 
@@ -53,6 +54,16 @@ public interface GameActionDefinition {
      */
     default DrawActionRole drawRole() {
         return DrawActionRole.NONE;
+    }
+
+    /**
+     * Optional turn phase until which hand replacement is delayed when a card using this
+     * definition is played from hand ({@code null} means immediate standard replacement).
+     *
+     * @return the release {@link Phase}, or {@code null}
+     */
+    default Phase delayedReplacementUntil() {
+        return null;
     }
 
     /**

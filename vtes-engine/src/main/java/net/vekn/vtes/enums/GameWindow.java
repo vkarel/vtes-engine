@@ -114,7 +114,12 @@ public enum GameWindow {
      * Window during which a player pays the cost of a played card or successful action, optionally
      * invoking alternate payment effects.
      */
-    PAY_COST;
+    PAY_COST,
+
+    /**
+     * Window immediately after a successful action resolves for post-action modifiers (e.g. Shadow Cast).
+     */
+    POST_ACTION;
 
     /**
      * Returns {@code true} if this window belongs to an active combat sequence.

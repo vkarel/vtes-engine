@@ -117,6 +117,18 @@ public final class StandardTriggers {
                                     .filter(v -> v.optionalString(Attributes.STORAGE_ANNEX_USED_THIS_TURN).isPresent())
                                     .toList()
                                     .forEach(v -> v.set(Attributes.STORAGE_ANNEX_USED_THIS_TURN, (String) null));
+                            game.views()
+                                    .filter(v -> v.optionalId(Attributes.FORWARD_MOMENTUM_UNLOCK_TARGET).isPresent())
+                                    .toList()
+                                    .forEach(v -> v.set(Attributes.FORWARD_MOMENTUM_UNLOCK_TARGET, (java.util.UUID) null));
+                            game.views()
+                                    .filter(v -> v.optionalString(Attributes.RAVNOS_CACHE_USED_THIS_TURN).isPresent())
+                                    .toList()
+                                    .forEach(v -> v.set(Attributes.RAVNOS_CACHE_USED_THIS_TURN, (String) null));
+                            game.views()
+                                    .filter(v -> v.optionalString(Attributes.WASSERSCHLOSS_USED_THIS_TURN).isPresent())
+                                    .toList()
+                                    .forEach(v -> v.set(Attributes.WASSERSCHLOSS_USED_THIS_TURN, (String) null));
                             int bonusMasters = player.optionalInteger(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, 0);
                             if (bonusMasters > 0) {
                                 player.set(Attributes.MASTER_ACTIONS, player.masterActions() + bonusMasters);
@@ -312,6 +324,26 @@ public final class StandardTriggers {
     }
 
     /**
+     * Creates the built-in trigger definition that clears temporary discard-phase
+     * unlock flags (such as {@link Attributes#FIENDISH_TONGUE_UNLOCK_READY}) when
+     * {@link Phase#DISCARD} ends.
+     *
+     * @return discard-phase cleanup trigger definition
+     */
+    public static TriggerDefinition discardPhaseEndClearTempFlags() {
+        return TriggerDefinitionBuilder.create("discard_phase_end_clear_temp_flags")
+                .name("Clear Discard Phase Unlock Flags")
+                .onPhaseEnd(Phase.DISCARD)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> game.views()
+                        .filter(v -> v.optionalBoolean(Attributes.FIENDISH_TONGUE_UNLOCK_READY, false))
+                        .toList()
+                        .forEach(v -> v.set(Attributes.FIENDISH_TONGUE_UNLOCK_READY, (String) null)))
+                .build();
+    }
+
+    /**
      * Creates a {@link TriggerDefinitions} repository containing all built-in standard triggers.
      *
      * @return repository containing standard engine triggers
@@ -336,6 +368,7 @@ public final class StandardTriggers {
         register(defs, influencePhaseBeginTransfers());
         register(defs, influencePhaseBeginReadyAllies());
         register(defs, discardPhaseBeginActions());
+        register(defs, discardPhaseEndClearTempFlags());
         if (cards != null) {
             for (TriggerDefinition def : cards.triggerDefinitions()) {
                 defs.put(def.id(), def);

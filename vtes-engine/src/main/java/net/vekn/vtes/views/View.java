@@ -165,6 +165,13 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @param value     the boolean value
      */
     public void set(String attribute, boolean value) {
+        if (Attributes.LOCKED.equals(attribute) && !value && game() != null
+                && net.vekn.vtes.cards.CardRequirements.isMinion().test(game(), this)
+                && game().view().currentAction()
+                        .map(a -> a.optionalBoolean(Attributes.MINIONS_CANNOT_UNLOCK, false))
+                        .orElse(false)) {
+            return;
+        }
         set(attribute, String.valueOf(value));
     }
 

@@ -332,6 +332,17 @@ public final class CardBuilder {
     }
 
     /**
+     * Sets the creature or card subtype (e.g. {@code Zombie}, {@code Ghoul}).
+     *
+     * @param subtype subtype name
+     * @return this builder
+     */
+    public CardBuilder subtype(String subtype) {
+        attributes.put(Card.SUBTYPE, subtype);
+        return this;
+    }
+
+    /**
      * Sets minion base stealth modifier.
      *
      * @param stealth base stealth

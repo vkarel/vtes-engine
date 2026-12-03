@@ -156,6 +156,17 @@ public interface ActionEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if this modifier is played in {@link net.vekn.vtes.enums.ActionState#POST_ACTION}
+     * immediately after a successful action resolves (such as {@code Shadow Cast [OBL]} or
+     * {@code Shadow Cloak [OBL]}).
+     *
+     * @return {@code true} if usable only in the post-action window
+     */
+    default boolean isUsablePostAction() {
+        return false;
+    }
+
+    /**
      * Executes immediate side effects when an {@link ActionEffectView} backed by this definition
      * attaches to an active {@link ActionView}.
      *
@@ -257,6 +268,7 @@ public interface ActionEffectDefinition {
         private boolean asActionIsAnnounced;
         private boolean usableByNonActingMinion;
         private boolean usableAfterBlocking;
+        private boolean usablePostAction;
         private ActionEffectConsumer onAttachEffect;
 
         private Builder() {
@@ -624,6 +636,17 @@ public interface ActionEffectDefinition {
         }
 
         /**
+         * Marks this modifier as playable only in {@link net.vekn.vtes.enums.ActionState#POST_ACTION}
+         * immediately after a successful action resolves.
+         *
+         * @return this builder
+         */
+        public Builder usablePostAction() {
+            this.usablePostAction = true;
+            return this;
+        }
+
+        /**
          * Registers a combat carryover specification promoted into any matching combat resulting
          * from the host action.
          *
@@ -674,6 +697,7 @@ public interface ActionEffectDefinition {
             final boolean isAnnouncementModifier = this.asActionIsAnnounced;
             final boolean nonActingModifier = this.usableByNonActingMinion;
             final boolean afterBlockingReaction = this.usableAfterBlocking;
+            final boolean postActionModifier = this.usablePostAction;
             final ActionEffectConsumer attachConsumer = this.onAttachEffect;
 
             return new ActionEffectDefinition() {
@@ -745,6 +769,11 @@ public interface ActionEffectDefinition {
                 @Override
                 public boolean isUsableAfterBlocking() {
                     return afterBlockingReaction;
+                }
+
+                @Override
+                public boolean isUsablePostAction() {
+                    return postActionModifier;
                 }
 
                 @Override

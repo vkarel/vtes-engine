@@ -66,7 +66,8 @@ public final class ClientStateSerializer {
             Attributes.TARGET_CARD,
             Attributes.TARGET,
             Attributes.AMOUNT,
-            Attributes.ALLOCATIONS);
+            Attributes.ALLOCATIONS,
+            Attributes.BLOCK_ATTEMPT_COSTS);
 
     private final ClientSerializationProfile profile;
     private final ObjectMapper objectMapper;
@@ -896,6 +897,12 @@ public final class ClientStateSerializer {
             referendum.argument(argName).ifPresent(val -> arguments.put(argName, val));
         }
         referendum.allocationsRaw().ifPresent(raw -> arguments.putIfAbsent(Attributes.ALLOCATIONS, raw));
+        referendum.optionalString(Attributes.ALLOWED_VOTER_SECTS)
+                .ifPresent(val -> arguments.putIfAbsent(Attributes.ALLOWED_VOTER_SECTS, val));
+        referendum.optionalString(Attributes.PROHIBITED_VOTER_SECTS)
+                .ifPresent(val -> arguments.putIfAbsent(Attributes.PROHIBITED_VOTER_SECTS, val));
+        referendum.optionalString(Attributes.NON_PATH_VOTE_PENALTIES)
+                .ifPresent(val -> arguments.putIfAbsent(Attributes.NON_PATH_VOTE_PENALTIES, val));
         List<ClientCastVote> castVotes = referendum.castVotes().stream()
                 .map(v -> new ClientCastVote(v.kind(), v.sourceId(), v.playerId(), v.side(), v.amount()))
                 .toList();

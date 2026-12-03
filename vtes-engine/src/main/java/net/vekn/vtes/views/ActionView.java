@@ -204,6 +204,18 @@ public class ActionView extends View {
         });
         boolean directed = actionDef.isDirected(game, actionView);
         actionView.set(Attributes.DIRECTED, directed);
+        if (directed) {
+            actionView.targetMinion().ifPresent(target -> {
+                boolean hasShadowCloak = target.attachedViews().stream()
+                        .anyMatch(att -> att.isInPlay()
+                                && !att.isContested()
+                                && "102281".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                if (hasShadowCloak && !CardRequirements.hasDiscipline("aus").test(game, actingMinion)) {
+                    throw context.invalidArgument(
+                            "Minions without Auspex cannot perform actions directed at this vampire").build();
+                }
+            });
+        }
         int dynamicStealthDelta = actionDef.baseStealth(game, actionView) - actionDef.baseStealth();
         if (dynamicStealthDelta != 0) {
             actionView.set(Attributes.STEALTH, actionView.optionalInteger(Attributes.STEALTH, 0) + dynamicStealthDelta);
@@ -866,7 +878,14 @@ public class ActionView extends View {
                         .map(minion -> minion.optionalInteger(Attributes.STEALTH_ON_PUT_VAMPIRE_IN_PLAY, 0))
                         .orElse(0)
                 : 0;
-        return Math.max(0, inherentStealth + actionStealth + minionStealth + putVampStealth);
+        int loupStealth = actingMinion()
+                .filter(actor -> CardRequirements.hasClan("Toreador").test(game(), actor))
+                .filter(ignored -> game().views().anyMatch(v -> v.isInPlay()
+                        && !v.isContested()
+                        && "102273".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))
+                .map(ignored -> 1)
+                .orElse(0);
+        return Math.max(0, inherentStealth + actionStealth + minionStealth + putVampStealth + loupStealth);
     }
 
     /**
@@ -907,7 +926,11 @@ public class ActionView extends View {
                 templeBonus = 1;
             }
         }
-        return Math.max(0, blockerIntercept + actionIntercept + rutorPenalty + templeBonus);
+        int fiendishTonguePenalty = (StandardGameActions.CARD_FIENDISH_TONGUE.equals(optionalCardId().orElse(null))
+                && CardRequirements.hasSect(net.vekn.vtes.enums.Sect.ANARCH).test(game(), blockerView))
+                        ? -1
+                        : 0;
+        return Math.max(0, blockerIntercept + actionIntercept + rutorPenalty + templeBonus + fiendishTonguePenalty);
     }
 
     /**
@@ -923,7 +946,17 @@ public class ActionView extends View {
                 .map(minion -> minion.integerValue(Attributes.BLEED_AMOUNT, 1).value())
                 .orElse(1);
         int deltaBleed = integerValue(Attributes.BLEED_AMOUNT, 0).value();
-        return Math.max(0, baseBleed + deltaBleed);
+        int tierOfSoulsBonus = actingMinion()
+                .filter(actor -> actor.attachedViews().stream().anyMatch(v -> v.isInPlay()
+                        && !v.isContested()
+                        && StandardGameActions.CARD_TIER_OF_SOULS
+                                .equals(v.optionalString(Attributes.CARD_ID).orElse(null))))
+                .filter(ignored -> targetPlayer()
+                        .flatMap(tp -> actingPlayer().map(ap -> tp.id().equals(ap.prey().id())))
+                        .orElse(false))
+                .map(ignored -> 1)
+                .orElse(0);
+        return Math.max(0, baseBleed + deltaBleed + tierOfSoulsBonus);
     }
 
     /**
@@ -1135,6 +1168,11 @@ public class ActionView extends View {
         View minion = game().getView(minionId);
         context.require(() -> CardRequirements.canDeclareBlock().test(game(), minion),
                 "Minion cannot declare block");
+        context.require(() -> !(StandardGameActions.CARD_PROPAGANDA.equals(optionalCardId().orElse(null))
+                && CardRequirements.isTitled().test(game(), minion)),
+                "Titled vampires cannot block Propaganda");
+        context.require(() -> canMinionPayBlockAttemptCosts(minion),
+                "Minion cannot pay block attempt cost");
         activateBlock(minion, null);
         context.leave();
     }
@@ -1183,11 +1221,15 @@ public class ActionView extends View {
                 "Minion already attempted to block this action");
         context.require(() -> !isBlockingForbidden(minion),
                 "Minion is forbidden from blocking this action");
+        context.require(() -> !(StandardGameActions.CARD_PROPAGANDA.equals(optionalCardId().orElse(null))
+                && CardRequirements.isTitled().test(game(), minion)),
+                "Titled vampires cannot block Propaganda");
         activateBlock(minion, triggeringEffect);
         context.leave();
     }
 
     private void activateBlock(View minion, ActionEffectView triggeringEffect) {
+        payBlockAttemptCosts(minion);
         int nextAttempt = blockAttempt() + 1;
         UUID blockerController = minion.optionalId(Attributes.CONTROLLER)
                 .orElseGet(this::actingPlayerId);
@@ -1231,6 +1273,14 @@ public class ActionView extends View {
     }
 
     /**
+     * Fails the current block attempt, prevents the blocking minion from attempting to block
+     * this action again, and returns to {@link ActionState#SELECT_BLOCKERS}.
+     */
+    public void failCurrentBlock() {
+        blockingMinionId().ifPresent(this::returnFromFailedOrCeasedBlock);
+    }
+
+    /**
      * Withdraws the currently declared blocking minion from blocking, returning the
      * action to
      * {@link ActionState#SELECT_BLOCKERS} for the same defending player so another
@@ -1262,6 +1312,153 @@ public class ActionView extends View {
 
         returnFromFailedOrCeasedBlock(blockerId);
         context.leave();
+    }
+
+    /**
+     * Records a block-attempt cost specification (such as {@code BLOOD_NO_OBL:1} or
+     * {@code BLOOD_OR_LIFE:1}) on this action so future block declarations must pay it
+     * and the UI can display it during {@link ActionState#SELECT_BLOCKERS}.
+     *
+     * @param costSpec the cost specification, must not be null or blank
+     */
+    public void addBlockAttemptCost(String costSpec) {
+        if (costSpec == null || costSpec.isBlank()) {
+            return;
+        }
+        List<String> existing = new ArrayList<>(blockAttemptCosts());
+        existing.add(costSpec.trim());
+        set(Attributes.BLOCK_ATTEMPT_COSTS, String.join(",", existing));
+    }
+
+    /**
+     * Returns all block-attempt cost specifications active on this action.
+     *
+     * @return immutable list of cost specifications
+     */
+    public List<String> blockAttemptCosts() {
+        String raw = optionalString(Attributes.BLOCK_ATTEMPT_COSTS).orElse("");
+        if (raw.isBlank()) {
+            return List.of();
+        }
+        List<String> result = new ArrayList<>();
+        for (String token : raw.split(",")) {
+            String trimmed = token.trim();
+            if (!trimmed.isEmpty()) {
+                result.add(trimmed);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Returns {@code true} if {@code costSpec} applies to {@code minion}.
+     *
+     * @param minion   the candidate blocking minion
+     * @param costSpec the cost specification
+     * @return {@code true} if {@code minion} is subject to this cost
+     */
+    public boolean doesCostSpecApplyTo(View minion, String costSpec) {
+        if (minion == null || game() == null || costSpec == null || costSpec.isBlank()) {
+            return false;
+        }
+        String kind = costSpec.split(":", 2)[0].trim();
+        if ("BLOOD_NO_OBL".equals(kind)) {
+            return !CardRequirements.hasDiscipline("obl").test(game(), minion);
+        }
+        return "BLOOD_OR_LIFE".equals(kind) || "BLOOD".equals(kind);
+    }
+
+    /**
+     * Returns {@code true} if {@code minion} can pay {@code costSpec} (or if it does not apply).
+     *
+     * @param minion   the candidate blocking minion
+     * @param costSpec the cost specification
+     * @return {@code true} if payable or not applicable
+     */
+    public boolean canMinionPayBlockAttemptCost(View minion, String costSpec) {
+        if (!doesCostSpecApplyTo(minion, costSpec)) {
+            return true;
+        }
+        String[] parts = costSpec.split(":", 2);
+        String kind = parts[0].trim();
+        int amount = parts.length == 2 ? Integer.parseInt(parts[1].trim()) : 1;
+        if ("BLOOD_NO_OBL".equals(kind) || "BLOOD".equals(kind)) {
+            return CardRequirements.isVampire().test(game(), minion)
+                    && minion.optionalInteger(Attributes.BLOOD, 0) >= amount;
+        }
+        if ("BLOOD_OR_LIFE".equals(kind)) {
+            if (CardRequirements.isVampire().test(game(), minion)) {
+                return minion.optionalInteger(Attributes.BLOOD, 0) >= amount;
+            }
+            return minion.optionalInteger(Attributes.LIFE, 0) >= amount;
+        }
+        return true;
+    }
+
+    /**
+     * Returns {@code true} if {@code minion} can pay all active block-attempt costs on this action.
+     *
+     * @param minion the candidate blocking minion
+     * @return {@code true} if all active costs can be paid
+     */
+    public boolean canMinionPayBlockAttemptCosts(View minion) {
+        for (String spec : blockAttemptCosts()) {
+            if (!canMinionPayBlockAttemptCost(minion, spec)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Deducts {@code costSpec} from {@code minion} if it applies to {@code minion}.
+     *
+     * @param minion   the blocking minion
+     * @param costSpec the cost specification
+     */
+    public void payBlockAttemptCost(View minion, String costSpec) {
+        if (!doesCostSpecApplyTo(minion, costSpec)) {
+            return;
+        }
+        String[] parts = costSpec.split(":", 2);
+        String kind = parts[0].trim();
+        int amount = parts.length == 2 ? Integer.parseInt(parts[1].trim()) : 1;
+        if (("BLOOD_NO_OBL".equals(kind) || "BLOOD".equals(kind))
+                && CardRequirements.isVampire().test(game(), minion)) {
+            StandardGameActions.payBlood(minion, amount);
+        } else if ("BLOOD_OR_LIFE".equals(kind)) {
+            if (CardRequirements.isVampire().test(game(), minion)) {
+                StandardGameActions.payBlood(minion, amount);
+            } else {
+                minion.set(Attributes.LIFE, Math.max(0, minion.optionalInteger(Attributes.LIFE, 0) - amount));
+            }
+        }
+    }
+
+    /**
+     * Deducts all active block-attempt costs from {@code minion}.
+     *
+     * @param minion the blocking minion
+     */
+    public void payBlockAttemptCosts(View minion) {
+        for (String spec : blockAttemptCosts()) {
+            payBlockAttemptCost(minion, spec);
+        }
+    }
+
+    /**
+     * Withdraws the currently declared blocking minion when the defending player declines
+     * to pay a newly introduced block-attempt cost, returning to
+     * {@link ActionState#SELECT_BLOCKERS} with impulse on the defending player so another
+     * blocker can be chosen.
+     */
+    public void withdrawBlockForUnpaidCost() {
+        UUID blockerControllerId = currentBlockingPlayerId().orElseGet(this::actingPlayerId);
+        set(Attributes.BLOCKING_MINION, (UUID) null);
+        set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        set(Attributes.IMPULSE_PLAYER, blockerControllerId);
+        syncGameWindow();
     }
 
     /**
@@ -1368,7 +1565,8 @@ public class ActionView extends View {
                 || current == ActionState.SELECT_BLOCKERS
                 || current == ActionState.BLOCK_ATTEMPT
                 || current == ActionState.BLOCKS_DECLINED
-                || current == ActionState.POST_BLOCK,
+                || current == ActionState.POST_BLOCK
+                || current == ActionState.POST_ACTION,
                 "Cannot pass action impulse in state ${this.actionStep}");
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold action impulse");
@@ -1376,6 +1574,12 @@ public class ActionView extends View {
         if (current == ActionState.POST_BLOCK) {
             set(Attributes.POST_BLOCK_DONE, true);
             enterResolving(ActionOutcome.BLOCKED);
+            context.leave();
+            return;
+        }
+        if (current == ActionState.POST_ACTION) {
+            set(Attributes.POST_ACTION_DONE, true);
+            enterResolving(ActionOutcome.SUCCESSFUL);
             context.leave();
             return;
         }
@@ -1742,11 +1946,53 @@ public class ActionView extends View {
         enterResolving(ActionOutcome.SUCCESSFUL);
     }
 
+    /**
+     * Transitions this action into {@link ActionState#POST_ACTION} with impulse on the
+     * acting player so post-action modifiers (e.g. {@code Shadow Cast [OBL]},
+     * {@code Shadow Cloak [OBL]}) may be played.
+     */
+    public void enterPostAction() {
+        set(Attributes.POST_ACTION_DONE, true);
+        set(Attributes.ACTION_STEP, ActionState.POST_ACTION);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        set(Attributes.IMPULSE_PLAYER, actingPlayerId());
+        syncGameWindow();
+    }
+
+    /**
+     * Transitions a blocked action into {@link ActionState#POST_BLOCK} with impulse on
+     * the acting player so post-block modifiers (e.g. {@code Go-getter [OBF]}) may be played.
+     */
+    public void enterPostBlockForActingPlayer() {
+        set(Attributes.ACTION_STEP, ActionState.POST_BLOCK);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        set(Attributes.IMPULSE_PLAYER, actingPlayerId());
+        game().view().setWindow(GameWindow.ACTION_DECLARATION);
+    }
+
+    /**
+     * Continues a blocked action as if unblocked (used by {@code Go-getter [OBF]}),
+     * clearing blocking state and entering {@link ActionState#BLOCKS_DECLINED}.
+     */
+    public void continueAfterBlock() {
+        set(Attributes.BLOCKING_MINION, (UUID) null);
+        set(Attributes.ACTION_OUTCOME, (String) null);
+        set(Attributes.POST_BLOCK_DONE, true);
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        set(Attributes.ACTION_STEP, ActionState.BLOCKS_DECLINED);
+        set(Attributes.IMPULSE_PLAYER, actingPlayerId());
+        syncGameWindow();
+    }
+
     private void syncGameWindow() {
         if (game().view().currentWindow() == GameWindow.CANCEL_WINDOW) {
             return;
         }
         ActionState current = state();
+        if (current == ActionState.POST_ACTION) {
+            game().view().setWindow(GameWindow.POST_ACTION);
+            return;
+        }
         if (current == ActionState.POST_BLOCK) {
             game().view().setWindow(GameWindow.REACTION_WINDOW);
             return;

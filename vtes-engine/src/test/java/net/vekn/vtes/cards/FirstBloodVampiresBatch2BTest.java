@@ -308,6 +308,8 @@ class FirstBloodVampiresBatch2BTest {
                 t.alice().set(Attributes.HAND_SIZE, "0");
 
                 MinionView victor = addVampire(t, t.alice(), "201438", 6, Region.READY);
+                MinionView golcondaTarget = addVampire(t, t.bob(), "201438", 8, Region.READY);
+                golcondaTarget.set(Attributes.CAPACITY, 8);
                 CardView golconda = addCard(t, t.alice(), "100842", Region.HAND);
                 CardView otherMaster = addCard(t, t.alice(), "test:other-master", Region.HAND);
                 CardView sudden1 = addCard(t, t.bob(), "101896", Region.HAND);
@@ -336,6 +338,10 @@ class FirstBloodVampiresBatch2BTest {
                                 .gameId(t.game().id()).playerId(t.alice().id())
                                 .subjectId(t.alice().id()).providerId(golconda.id())
                                 .actionId("100842").build());
+                sendWithoutAutoPassCancel(t, t.alice(), net.vekn.vtes.messages.ProvideGameActionArgument.builder()
+                                .gameId(t.game().id()).playerId(t.alice().id())
+                                .argumentName(Attributes.TARGET_MINION)
+                                .value(golcondaTarget.id().toString()).build());
                 if (java.util.Optional.of(t.alice().id()).equals(t.game().view().priorityPlayerId())) {
                         t.game().queue().push(Events.passCancelPriority(t.alice().id()));
                         drainEvents(t.game());

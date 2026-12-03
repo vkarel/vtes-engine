@@ -70,6 +70,7 @@ class ActionEffectViewTest {
                 ActionState.REFERENDUM,
                 ActionState.IN_COMBAT,
                 ActionState.POST_BLOCK,
+                ActionState.POST_ACTION,
                 ActionState.RESOLVING,
                 ActionState.RESOLVED);
         assertThat(ActionOutcome.values()).containsExactly(

@@ -49,7 +49,8 @@ final class StandardCardsPoliticalActions {
                 .name("Anarch Salon")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(ReferendumDefinition.builder()
+                                .resolvePassed(StandardGameActions::resolveAnarchSalon))
                         .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -217,10 +218,23 @@ final class StandardCardsPoliticalActions {
         add(cards, CardBuilder.create("100294")
                 .name("Cardinal Benediction")
                 .type("Political Action")
+                .attributeEffect(Attributes.TITLE, Title.CARDINAL)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(ReferendumDefinition.builder()
+                                .onStart((game, referendum) -> referendum.restrictVoterSects(Sect.SABBAT))
+                                .term(StandardGameActions.cardinalBenedictionTargetArgument())
+                                .resolvePassed(StandardGameActions::resolveCardinalBenediction))
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                (game, subject) -> game != null && game.views().anyMatch(v ->
+                                        v.optionalEnum(Attributes.REGION, net.vekn.vtes.enums.Region.class, null)
+                                                == net.vekn.vtes.enums.Region.READY
+                                                && !v.isContested()
+                                                && isVampire().test(game, v)
+                                                && hasSect(Sect.SABBAT).test(game, v)
+                                                && v.integerValue(Attributes.CAPACITY, 0).value() >= 7)))));
 
         add(cards, CardBuilder.create("100371")
                 .name("Code of Milan Suspended")
@@ -234,7 +248,10 @@ final class StandardCardsPoliticalActions {
                 .name("Cold War")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(ReferendumDefinition.builder()
+                                .term(StandardGameActions.coldWarPlayerArgument())
+                                .term(StandardGameActions.coldWarLocationArgument())
+                                .resolvePassed(StandardGameActions::resolveColdWar))
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT), isTitled()))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -537,9 +554,15 @@ final class StandardCardsPoliticalActions {
                 .name("Disputed Territory")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(ReferendumDefinition.builder()
+                                .term(StandardGameActions.anyInPlayLocationTargetArgument(Attributes.TARGET_CARD))
+                                .term(StandardGameActions.anyActivePlayerTargetArgument(Attributes.TARGET_PLAYER))
+                                .resolvePassed(StandardGameActions::resolveDisputedTerritory))
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                existsViewMatching(isLocationPermanent())))));
 
         add(cards, CardBuilder.create("100564")
                 .name("Diversity")
@@ -562,7 +585,8 @@ final class StandardCardsPoliticalActions {
                 .name("Domain Challenge")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(ReferendumDefinition.builder()
+                                .resolvePassed(StandardGameActions::resolveDomainChallenge))
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -587,7 +611,9 @@ final class StandardCardsPoliticalActions {
                 .name("Empires Fall")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(ReferendumDefinition.builder()
+                                .term(StandardGameActions.empiresFallPlayersArgument())
+                                .resolvePassed(StandardGameActions::resolveEmpiresFall))
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1309,7 +1335,10 @@ final class StandardCardsPoliticalActions {
                 .name("Revolutionary Council")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(ReferendumDefinition.builder()
+                                .term(StandardGameActions.revolutionaryCouncilAnarchsArgument())
+                                .term(StandardGameActions.revolutionaryCouncilAllocationsArgument())
+                                .resolvePassed(StandardGameActions::resolveRevolutionaryCouncil))
                         .assignable(allOf(isVampire(), hasTitle(Title.BARON)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 

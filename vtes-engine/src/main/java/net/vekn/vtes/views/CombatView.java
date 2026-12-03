@@ -102,20 +102,43 @@ public class CombatView extends View {
             ActionView action,
             UUID defendingMinionId,
             boolean fromBlock) {
+        return createFromAction(game, action, Objects.requireNonNull(action, "ActionView is null").actingMinionId(),
+                defendingMinionId, fromBlock);
+    }
+
+    /**
+     * Creates a {@link CombatView} with explicit acting and defending minion IDs
+     * (used by cards such as {@code Deep Song [ANI]} that designate the target as
+     * the acting minion during combat).
+     *
+     * @param game              the current game, must not be null
+     * @param action            the parent ongoing minion action view, must not be null
+     * @param actingMinionId    UUID of the acting minion in combat, must not be null
+     * @param defendingMinionId UUID of the defending minion, must not be null
+     * @param fromBlock         {@code true} when combat results from a successful block, {@code false} from an enter-combat action
+     * @return the initialized combat view
+     */
+    public static CombatView createFromAction(
+            Game game,
+            ActionView action,
+            UUID actingMinionId,
+            UUID defendingMinionId,
+            boolean fromBlock) {
         TraceContext context = TraceContext.of(game, "CombatView.createFromAction")
                 .requireNonNull(game, "Game is null")
                 .requireNonNull(action, "ActionView is null")
+                .requireNonNull(actingMinionId, "actingMinionId is null")
                 .requireNonNull(defendingMinionId, "defendingMinionId is null")
                 .enter();
 
-        UUID actingMinionId = action.actingMinionId();
+        UUID actingPlayerId = game.getView(actingMinionId).controllerId();
         UUID defendingPlayerId = game.getView(defendingMinionId).controllerId();
 
         CombatView combat = builder(game)
                 .parentActionId(action.id())
                 .actingMinionId(actingMinionId)
                 .defendingMinionId(defendingMinionId)
-                .actingPlayerId(action.actingPlayerId())
+                .actingPlayerId(actingPlayerId)
                 .defendingPlayerId(defendingPlayerId)
                 .step(CombatStep.BEFORE_RANGE)
                 .range(CombatRange.CLOSE)
@@ -124,6 +147,9 @@ public class CombatView extends View {
         game.view().setCurrentCombat(combat.id());
         game.view().setWindow(GameWindow.COMBAT_BEFORE_RANGE);
         action.set(Attributes.ACTION_STEP, ActionState.IN_COMBAT);
+        if (action.optionalBoolean(Attributes.ALL_VAMPIRE_DAMAGE_AGGRAVATED, false)) {
+            combat.set(Attributes.ALL_VAMPIRE_DAMAGE_AGGRAVATED, true);
+        }
 
         for (CombatCarryoverSpec spec : action.definition().combatCarryovers()) {
             if (spec.timing().matches(fromBlock)) {
@@ -153,6 +179,48 @@ public class CombatView extends View {
             }
         }
 
+        attachPermanentCombatEffects(game, combat, actingMinionId);
+        attachPermanentCombatEffects(game, combat, defendingMinionId);
+
+        combat.reconcile();
+        context.leave();
+        return combat;
+    }
+
+    /**
+     * Instantiates, registers, and initializes a standalone {@link CombatView} with no
+     * parent {@link ActionView} (such as a queued combat from {@code Hedonism [for]/[pre]}),
+     * setting {@link Attributes#CURRENT_COMBAT} and entering {@link GameWindow#COMBAT_BEFORE_RANGE}.
+     *
+     * @param game              the current game, must not be null
+     * @param actingMinionId    UUID of the acting minion in combat, must not be null
+     * @param defendingMinionId UUID of the defending minion, must not be null
+     * @return the initialized standalone combat view
+     */
+    public static CombatView createStandalone(
+            Game game,
+            UUID actingMinionId,
+            UUID defendingMinionId) {
+        TraceContext context = TraceContext.of(game, "CombatView.createStandalone")
+                .requireNonNull(game, "Game is null")
+                .requireNonNull(actingMinionId, "actingMinionId is null")
+                .requireNonNull(defendingMinionId, "defendingMinionId is null")
+                .enter();
+
+        UUID actingPlayerId = game.getView(actingMinionId).controllerId();
+        UUID defendingPlayerId = game.getView(defendingMinionId).controllerId();
+
+        CombatView combat = builder(game)
+                .actingMinionId(actingMinionId)
+                .defendingMinionId(defendingMinionId)
+                .actingPlayerId(actingPlayerId)
+                .defendingPlayerId(defendingPlayerId)
+                .step(CombatStep.BEFORE_RANGE)
+                .range(CombatRange.CLOSE)
+                .build();
+
+        game.view().setCurrentCombat(combat.id());
+        game.view().setWindow(GameWindow.COMBAT_BEFORE_RANGE);
         attachPermanentCombatEffects(game, combat, actingMinionId);
         attachPermanentCombatEffects(game, combat, defendingMinionId);
 
@@ -692,24 +760,31 @@ public class CombatView extends View {
         }
         DamagePacket effectivePacket = packet;
         if (packet.damageType() == DamageType.NORMAL && target != null) {
-            View sourceMinion = findViewById(packet.sourceEntityId()).orElse(null);
-            String aggClans = sourceMinion != null ? sourceMinion.get(Attributes.AGGRAVATED_DAMAGE_AGAINST_CLAN) : null;
-            String targetClan = target.get(net.vekn.vtes.cards.Card.CLAN);
-            if (aggClans != null && !aggClans.isBlank() && targetClan != null) {
-                for (String token : aggClans.split(",")) {
-                    if (targetClan.equalsIgnoreCase(token.trim())) {
-                        effectivePacket = new DamagePacket(
-                                packet.packetId(),
-                                packet.targetMinionId(),
-                                packet.sourceKind(),
-                                packet.sourceEntityId(),
-                                packet.sourceCardId(),
-                                DamageType.AGGRAVATED,
-                                packet.initialAmount(),
-                                packet.preventedAmount());
-                        break;
+            boolean upgradeToAggravated = optionalBoolean(Attributes.ALL_VAMPIRE_DAMAGE_AGGRAVATED, false)
+                    && net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), target);
+            if (!upgradeToAggravated) {
+                View sourceMinion = findViewById(packet.sourceEntityId()).orElse(null);
+                String aggClans = sourceMinion != null ? sourceMinion.get(Attributes.AGGRAVATED_DAMAGE_AGAINST_CLAN) : null;
+                String targetClan = target.get(net.vekn.vtes.cards.Card.CLAN);
+                if (aggClans != null && !aggClans.isBlank() && targetClan != null) {
+                    for (String token : aggClans.split(",")) {
+                        if (targetClan.equalsIgnoreCase(token.trim())) {
+                            upgradeToAggravated = true;
+                            break;
+                        }
                     }
                 }
+            }
+            if (upgradeToAggravated) {
+                effectivePacket = new DamagePacket(
+                        packet.packetId(),
+                        packet.targetMinionId(),
+                        packet.sourceKind(),
+                        packet.sourceEntityId(),
+                        packet.sourceCardId(),
+                        DamageType.AGGRAVATED,
+                        packet.initialAmount(),
+                        packet.preventedAmount());
             }
         }
         List<DamagePacket> updated = new ArrayList<>(pendingDamagePackets());

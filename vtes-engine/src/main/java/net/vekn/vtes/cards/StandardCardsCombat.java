@@ -28,6 +28,8 @@ import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatEffectView;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.PlayerView;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
@@ -5016,21 +5018,78 @@ final class StandardCardsCombat {
                 .clan("Salubri")
                 .disciplines("for")
                 .bloodCost(1)
+                .combatEffect(CombatEffectDefinition.builder("102262:prevent_other")
+                        .duration(CombatEffectDuration.ROUND)
+                        .usableSteps(CombatStep.DAMAGE_RESOLUTION)
+                        .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                .amount(Integer.MAX_VALUE)
+                                .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                .allowedSources(DamageSourceKind.MINION)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(net.vekn.vtes.effects.ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction(StandardGameActions::resolveTouchOfValerenAction))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.minionTargetValidator(isReady()))
                         .assignable(allOf(isVampire(), hasDiscipline("for"), hasClan("Salubri")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder()
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.DAMAGE_RESOLUTION)
+                                .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                        .amount(Integer.MAX_VALUE)
+                                        .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                        .allowedSources(DamageSourceKind.MINION)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build()))
                         .assignable(allOf(isVampire(), hasDiscipline("for"), hasClan("Salubri")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(isReady(), canPayBlood(1), hasOpposingMinionDamage())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
+                        .nonCombatant()
                         .assignable(allOf(
                                 isVampire(),
                                 hasSuperiorDiscipline("for"),
                                 hasClan("Salubri")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(1),
+                                (game, subject) -> game != null && subject != null
+                                        && game.view().currentCombat()
+                                                .filter(combat -> !combat.isCombatant(subject.id()))
+                                                .map(combat -> combat.pendingDamagePackets().stream()
+                                                        .anyMatch(p -> p.remaining() > 0
+                                                                && p.sourceKind() == DamageSourceKind.MINION
+                                                                && subject.controllerId().equals(
+                                                                        game.getView(p.targetMinionId())
+                                                                                .controllerId())))
+                                                .orElse(false)))
+                        .evaluate((game, actionView) -> game.view().currentCombat().ifPresent(combat -> {
+                            actionView.subject().ifPresent(subject -> combat.pendingDamagePackets().stream()
+                                    .filter(p -> p.remaining() > 0
+                                            && p.sourceKind() == DamageSourceKind.MINION
+                                            && subject.controllerId().equals(
+                                                    game.getView(p.targetMinionId()).controllerId()))
+                                    .map(DamagePacket::targetMinionId)
+                                    .findFirst()
+                                    .ifPresent(beneficiaryId -> {
+                                        CombatEffectView effect = CombatEffectView.builder(game)
+                                                .combatId(combat.id())
+                                                .definitionId("102262:prevent_other")
+                                                .duration(CombatEffectDuration.ROUND)
+                                                .usesRemaining(1)
+                                                .index(combat.nextEffectSequence())
+                                                .subjectId(beneficiaryId)
+                                                .cardId("102262")
+                                                .build();
+                                        combat.attachView(effect);
+                                        combat.reconcile();
+                                    }));
+                        }))));
 
         add(cards, CardBuilder.create("102003")
                 .name("Tracker's Mark")

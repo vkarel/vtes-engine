@@ -453,6 +453,76 @@ public interface Attributes {
     String WEEPING_STONE_USED_THIS_TURN = "weepingStoneUsedThisTurn";
     /** Attribute key on {@code Storage Annex} tracking whether its master-phase exchange was already used this turn. */
     String STORAGE_ANNEX_USED_THIS_TURN = "storageAnnexUsedThisTurn";
+    /** Attribute key on {@code ActionView} recording the positive bleed amount resolved against the target. */
+    String RESOLVED_BLEED_AMOUNT = "resolvedBleedAmount";
+    /** Attribute key on {@code Forward Momentum} storing the UUID of the Path of Cathari vampire eligible to unlock after an action. */
+    String FORWARD_MOMENTUM_UNLOCK_TARGET = "forwardMomentumUnlockTarget";
+    /** Argument key for {@code Golconda: Inner Peace} post-cancel choice ({@code CANCEL} or {@code ALLOW}). */
+    String GOLCONDA_CANCEL_CHOICE = "golcondaCancelChoice";
+    /** Attribute key on {@code GameView} storing the target vampire UUID for a pending {@code Golconda: Inner Peace} prompt. */
+    String PENDING_GOLCONDA_TARGET = "pendingGolcondaTarget";
+    /** Attribute key on {@code GameView} storing the controller player UUID for a pending {@code Golconda: Inner Peace} prompt. */
+    String PENDING_GOLCONDA_CONTROLLER = "pendingGolcondaController";
+    /** Attribute key on {@code PlayerView} marking that {@code Fragment of the Book of Nod} still requires discarding down to hand size. */
+    String FRAGMENT_DISCARD_PENDING = "fragmentDiscardPending";
+    /** Attribute key on {@code ReferendumView} storing comma-separated {@code playerId:amount} bonus vote entries. */
+    String PLAYER_BONUS_VOTES = "playerBonusVotes";
+    /** Attribute key on {@code Ravnos Cache} tracking whether its master-phase counter gain was already used this turn. */
+    String RAVNOS_CACHE_USED_THIS_TURN = "ravnosCacheUsedThisTurn";
+    /** Attribute key on {@code Wasserschloss Anif, Austria} tracking whether its master-phase blood move was already used this turn. */
+    String WASSERSCHLOSS_USED_THIS_TURN = "wasserschlossUsedThisTurn";
+    /** Attribute key on {@code ActionView} storing the vampire UUID chosen by {@code The Rumor Mill, Tabloid Newspaper}. */
+    String RUMOR_MILL_VAMPIRE = "rumorMillVampire";
     /** Attribute key on a {@code PlayerView} storing bonus master phase actions granted for the next turn (e.g. {@code Wash}). */
     String BONUS_MASTER_ACTIONS_NEXT_TURN = "bonusMasterActionsNextTurn";
+    /** Attribute key on a Tzimisce vampire marking eligibility to burn 1 blood in discard phase to unlock ({@code Fiendish Tongue}). */
+    String FIENDISH_TONGUE_UNLOCK_READY = "fiendishTongueUnlockReady";
+    /** Attribute key on an {@code ActionView} marking that {@code Propaganda [PRE]} already prompted/locked a minion. */
+    String PROPAGANDA_LOCK_DONE = "propagandaLockDone";
+    /** Attribute key on a minion storing comma-separated {@code playerId:count} corruption counters ({@code The Platinum Protocol}). */
+    String CORRUPTION_COUNTERS = "corruptionCounters";
+    /** Choice argument key for {@code Enthrall [OBF]/[PRE]} ({@code YES} or {@code NO} to burn 1 blood and draw from crypt). */
+    String ENTHRALL_CHOICE = "enthrallChoice";
+    /** Attribute key on a {@code GameActionView} tracking remaining cards to discard for {@code Shroud of Decay [obl]}. */
+    String SHROUD_DISCARD_REMAINING = "shroudDiscardRemaining";
+    /** Attribute key on an {@code ActionView} marking that post-bleed follow-up prompts have finished. */
+    String FOLLOWUP_DONE = "followupDone";
+    /** Attribute key on an {@code ActionView} marking that {@code Break the Bonds [pre]} blood gain is queued after lock. */
+    String PENDING_BREAK_BONDS_BLOOD = "pendingBreakBondsBlood";
+    /** Attribute key storing comma-separated minion UUIDs (e.g. {@code Revolutionary Council}). */
+    String TARGET_MINIONS = "targetMinions";
+    /** Attribute key storing comma-separated Methuselah UUIDs (e.g. {@code Empires Fall}). */
+    String TARGET_PLAYERS = "targetPlayers";
+    /** Attribute key on {@code ReferendumView} storing comma-separated allowed voter {@code Sect} names. */
+    String ALLOWED_VOTER_SECTS = "allowedVoterSects";
+    /** Attribute key on {@code ReferendumView} storing comma-separated prohibited voter {@code Sect} names. */
+    String PROHIBITED_VOTER_SECTS = "prohibitedVoterSects";
+    /** Attribute key on {@code PlayerView} storing delayed card replacement counts keyed by release {@code Phase}. */
+    String DELAYED_REPLACEMENTS = "delayedReplacements";
+    /** Attribute key on {@code ActionView} storing comma-separated block-attempt cost specs (e.g. {@code BLOOD_NO_OBL:1}). */
+    String BLOCK_ATTEMPT_COSTS = "blockAttemptCosts";
+    /** Choice argument key for {@code block_cost_decision} ({@code PAY} or {@code WITHDRAW}). */
+    String BLOCK_COST_CHOICE = "blockCostChoice";
+    /** Attribute key on {@code ReferendumView} storing comma-separated {@code path:penalty} non-Path vote penalties. */
+    String NON_PATH_VOTE_PENALTIES = "nonPathVotePenalties";
+    /** Boolean flag on {@code ActionView}/{@code CombatView} upgrading normal combat damage on vampires to aggravated ({@code Dawn Operation}). */
+    String ALL_VAMPIRE_DAMAGE_AGGRAVATED = "allVampireDamageAggravated";
+    /** Choice argument key for {@code Dawn Operation [for]} ({@code CONTINUE} or {@code CANCEL_BLOCK}). */
+    String DAWN_OPERATION_CHOICE = "dawnOperationChoice";
+    /** Boolean flag on {@code ActionView} ending the action and locking the blocker before combat ({@code Mirror Walk [THA]}). */
+    String SKIP_COMBAT_ON_BLOCK = "skipCombatOnBlock";
+    /** Boolean flag on {@code ActionView} preventing minions from unlocking during the action ({@code The Sleeping Mind [DOM]}). */
+    String MINIONS_CANNOT_UNLOCK = "minionsCannotUnlock";
+    /** Boolean flag on {@code ActionView} marking a bleed diverted by {@code Spying Mission [OBF]}. */
+    String SPYING_MISSION_DIVERTED = "spyingMissionDiverted";
+    /** Boolean flag on {@code GameView} tracking whether {@code Loup} was already played this turn. */
+    String LOUP_PLAYED_THIS_TURN = "loupPlayedThisTurn";
+    /** Boolean flag on {@code ActionView} marking that the {@code POST_ACTION} modifier window has run. */
+    String POST_ACTION_DONE = "postActionDone";
+    /** Choice argument key for {@code Fever Pitch [FOR]/[PRE]} post-bleed attach decision ({@code YES} or {@code NO}). */
+    String FEVER_PITCH_CHOICE = "feverPitchChoice";
+    /** Attribute key on {@code GameView} storing the acting minion UUID for a queued standalone combat ({@code Hedonism [for]/[pre]}). */
+    String QUEUED_COMBAT_ACTING = "queuedCombatActing";
+    /** Attribute key on {@code GameView} storing the defending minion UUID for a queued standalone combat ({@code Hedonism [for]/[pre]}). */
+    String QUEUED_COMBAT_DEFENDING = "queuedCombatDefending";
 }

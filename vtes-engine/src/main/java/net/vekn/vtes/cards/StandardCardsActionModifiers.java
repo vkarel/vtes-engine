@@ -1,24 +1,32 @@
 package net.vekn.vtes.cards;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.CombatCarryoverSpec;
 import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.DamagePreventionSpec;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.NumberRangeArgument;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRangeDirection;
+import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.DamageSourceKind;
+import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumState;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.enums.VoteSide;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
@@ -53,33 +61,55 @@ final class StandardCardsActionModifiers {
                 .disciplines("pot pre")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.VOTES, 3, "+3 votes from Absolute Tyranny"))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllDisciplines("pot", "pre"),
                                 hasPath("Power and the Inner Voice")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(1),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.VOTES, 3, "+3 votes from Absolute Tyranny"))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllDisciplines("pot", "pre"),
                                 hasPath("Power and the Inner Voice")))
-                        .usable(allOf(isReadyToReact(), canPayBlood(1))))
+                        .usable(allOf(
+                                isReadyToReact(),
+                                canPayBlood(1),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> game.view().currentReferendum()
+                                        .ifPresent(ref -> ref.addNonPathVotePenalty("Power and the Inner Voice", 1))))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllSuperiorDisciplines("pot", "pre"),
                                 hasPath("Power and the Inner Voice")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(1),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((game, action, effect) -> game.view().currentReferendum()
+                                        .ifPresent(ref -> ref.addNonPathVotePenalty("Power and the Inner Voice", 1))))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllSuperiorDisciplines("pot", "pre"),
                                 hasPath("Power and the Inner Voice")))
-                        .usable(allOf(isReadyToReact(), canPayBlood(1)))));
+                        .usable(allOf(
+                                isReadyToReact(),
+                                canPayBlood(1),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING)))));
 
         add(cards, CardBuilder.create("100016")
                 .name("Acheron Vortex")
@@ -314,14 +344,33 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("ani pro")
                 .bloodCost(2)
+                .combatEffect(CombatEffectDefinition.builder(StandardGameActions.BEAST_MELD_PREVENT_CARRYOVER)
+                        .duration(CombatEffectDuration.COMBAT)
+                        .initialUses(1)
+                        .usableSteps(CombatStep.DAMAGE_RESOLUTION)
+                        .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                .amount(1)
+                                .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                .allowedSources(
+                                        DamageSourceKind.MINION,
+                                        DamageSourceKind.RETAINER,
+                                        DamageSourceKind.CARD)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Beast Meld")
+                                .combatCarryover(CombatCarryoverSpec.onBlocked(
+                                        CombatCarryoverSpec.Target.ACTING_MINION,
+                                        StandardGameActions.BEAST_MELD_PREVENT_CARRYOVER)))
                         .assignable(allOf(isVampire(), hasAllDisciplines("ani", "pro")))
                         .usable(allOf(isReady(), canPayBlood(2))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .asActionIsAnnounced()
+                                .forbidsBlock((game, action, effect, blocker) -> isVampire().test(game, blocker)))
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("ani", "pro")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .usable(allOf(isReady(), canPayBlood(2), not(isBleedAction())))));
 
         add(cards, CardBuilder.create("100157")
                 .name("Bewitching Oration")
@@ -813,11 +862,15 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("for")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> StandardGameActions.applyDawnOperation(
+                                        game, action, true)))
                         .assignable(allOf(isVampire(), hasDiscipline("for")))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> StandardGameActions.applyDawnOperation(
+                                        game, action, false)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
                         .usable(isReady())));
 
@@ -1179,11 +1232,15 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("obf")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Faceless Night"))
                         .assignable(allOf(isVampire(), hasDiscipline("obf")))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Faceless Night")
+                                .onAttach((game, action, effect) -> effect.set(
+                                        Attributes.EFFECT_LEVEL, Attributes.EFFECT_LEVEL_SUPERIOR)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
                         .usable(isReady())));
 
@@ -1242,19 +1299,46 @@ final class StandardCardsActionModifiers {
                 .disciplines("for pre")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .limitedBleed()
+                                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Fever Pitch"))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyDiscipline("for", "pre"),
                                 hasPath("Cathari")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(isReady(), canPayBlood(1), isBleedAction()))
+                        .usable((game, provider, subject) -> provider != null && provider.region() == Region.HAND))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .limitedBleed()
+                                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Fever Pitch")
+                                .onAttach((game, action, effect) -> effect.set(
+                                        Attributes.EFFECT_LEVEL, Attributes.EFFECT_LEVEL_SUPERIOR)))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySuperiorDiscipline("for", "pre"),
                                 hasPath("Cathari")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(allOf(isReady(), canPayBlood(1), isBleedAction()))
+                        .usable((game, provider, subject) -> provider != null && provider.region() == Region.HAND))
+                .gameAction(GameActionDefinitionBuilder.create(StandardGameActions.FEVER_PITCH_FAIL_BLOCK)
+                        .name("Fever Pitch: Burn to Fail Block")
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> {
+                                    effect.optionalId(Attributes.SOURCE_CARD)
+                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
+                                    action.failCurrentBlock();
+                                }))
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                isReady(),
+                                isBleedAction(),
+                                inActionState(ActionState.BLOCK_ATTEMPT)))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && Optional.of(subject.id()).equals(provider.attachedToId()))));
 
         add(cards, CardBuilder.create("100756")
                 .name("Follow the Alpha")
@@ -1505,16 +1589,19 @@ final class StandardCardsActionModifiers {
                 .clan("Ravnos")
                 .disciplines("obf")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Go-getter"))
                         .assignable(allOf(isVampire(), hasDiscipline("obf"), hasClan("Ravnos")))
-                        .usable(isReady()))
+                        .usable(allOf(isReady(), not(isBleedAction()))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .usableAfterBlocking()
+                                .onAttach(StandardGameActions::applyGoGetterContinue))
                         .assignable(allOf(
                                 isVampire(),
                                 hasSuperiorDiscipline("obf"),
                                 hasClan("Ravnos")))
-                        .usable(isReady())));
+                        .usable(allOf(isReady(), not(isBleedAction()), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("100874")
                 .name("Guruhi Kholo")
@@ -1605,19 +1692,31 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("for pre")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .usableByNonActingMinion()
+                                .onAttach((game, action, effect) -> StandardGameActions.applyHedonism(
+                                        game, action, effect, true)))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyDiscipline("for", "pre"),
                                 hasPath("Cathari")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
+                                inActionState(ActionState.BLOCK_ATTEMPT),
+                                (game, subject) -> game != null
+                                        && game.view().optionalId(Attributes.QUEUED_COMBAT_ACTING).isEmpty())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .usableByNonActingMinion()
+                                .onAttach((game, action, effect) -> StandardGameActions.applyHedonism(
+                                        game, action, effect, false)))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySuperiorDiscipline("for", "pre"),
                                 hasPath("Cathari")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
+                                inActionState(ActionState.BLOCK_ATTEMPT)))));
 
         add(cards, CardBuilder.create("100916")
                 .name("Hidden Lurker")
@@ -1789,13 +1888,19 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("pot pre")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.VOTES, 2, "+2 votes from Iron Glare"))
                         .assignable(allOf(isVampire(), hasAllDisciplines("pot", "pre")))
-                        .usable(isReady()))
+                        .usable(allOf(
+                                isReady(),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .limitedBleed()
+                                .delta(Attributes.BLEED_AMOUNT, 2, "+2 bleed from Iron Glare"))
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("pot", "pre")))
-                        .usable(isReady())));
+                        .usable(allOf(isReady(), isBleedAction()))));
 
         add(cards, CardBuilder.create("101011")
                 .name("Ishtarri Kholo")
@@ -1906,9 +2011,13 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .clan("Toreador")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach(StandardGameActions::applyLoup))
                         .assignable(allOf(isVampire(), hasClan("Toreador")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                (game, subject) -> game != null
+                                        && !game.view().optionalBoolean(Attributes.LOUP_PLAYED_THIS_TURN, false)))));
 
         add(cards, CardBuilder.create("101141")
                 .name("Madrigal")
@@ -1940,19 +2049,38 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("dom pot")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> StandardGameActions.resolveMagneticAuthority(
+                                        game, action, effect, false)))
+                        .argument(StandardGameActions.magneticAuthorityTargetArgument())
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyDiscipline("dom", "pot"),
                                 hasPath("Power and the Inner Voice")))
-                        .usable(isReady()))
+                        .usable(allOf(
+                                isReady(),
+                                hasActivePoliticalReferendum(),
+                                inReferendumState(ReferendumState.POST_REFERENDUM),
+                                referendumPassed(),
+                                (game, subject) -> game != null && subject != null && game.views().anyMatch(v ->
+                                        subject.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                && v.optionalEnum(Attributes.REGION, Region.class, null)
+                                                        == Region.UNCONTROLLED
+                                                && isVampire().test(game, v)
+                                                && hasSect(Sect.SABBAT).test(game, v)))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> StandardGameActions.resolveMagneticAuthority(
+                                        game, action, effect, true)))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySuperiorDiscipline("dom", "pot"),
                                 hasPath("Power and the Inner Voice")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                hasActivePoliticalReferendum(),
+                                inReferendumState(ReferendumState.POST_REFERENDUM),
+                                referendumPassed()))));
 
         add(cards, CardBuilder.create("101146")
                 .name("Make an Example")
@@ -2144,11 +2272,16 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("tha")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Mirror Walk"))
+                        .delayedReplacementUntil(Phase.DISCARD)
                         .assignable(allOf(isVampire(), hasDiscipline("tha")))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Mirror Walk")
+                                .onAttach((game, action, effect) -> action.set(Attributes.SKIP_COMBAT_ON_BLOCK, true)))
+                        .delayedReplacementUntil(Phase.DISCARD)
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
                         .usable(isReady())));
 
@@ -2365,26 +2498,43 @@ final class StandardCardsActionModifiers {
                 .disciplines("obf")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .limitedBleed()
+                                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Old Friends"))
+                        .delayedReplacementUntil(Phase.UNLOCK)
                         .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(isReady(), canPayBlood(1), isBleedAction())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.VOTES, 2, "+2 votes from Old Friends"))
+                        .delayedReplacementUntil(Phase.UNLOCK)
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(1),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING)))));
 
         add(cards, CardBuilder.create("102278")
                 .name("Ominous Chorus")
                 .type("Action Modifier / Reaction")
                 .clan("Lasombra")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.VOTES, 3, "+3 votes from Ominous Chorus"))
                         .assignable(allOf(isVampire(), hasClan("Lasombra")))
-                        .usable(isReady()))
+                        .usable(allOf(
+                                isReady(),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.VOTES, 3, "+3 votes from Ominous Chorus"))
                         .assignable(allOf(isVampire(), hasClan("Lasombra")))
-                        .usable(isReadyToReact())));
+                        .usable(allOf(
+                                isReadyToReact(),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING)))));
 
         add(cards, CardBuilder.create("101332")
                 .name("Osebo Kholo")
@@ -2462,11 +2612,33 @@ final class StandardCardsActionModifiers {
                 .disciplines("pre")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.VOTES, 3, "+3 votes from Perfect Paragon"))
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(1),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .conditionalDelta(
+                                        Attributes.INTERCEPT,
+                                        -1,
+                                        "-1 intercept from Perfect Paragon",
+                                        (game, action, effect) -> {
+                                            View blocker = action.blockingMinion().orElse(null);
+                                            View actor = action.actingMinion().orElse(null);
+                                            if (blocker == null || actor == null) {
+                                                return false;
+                                            }
+                                            if (isAlly().test(game, blocker)) {
+                                                return true;
+                                            }
+                                            return isVampire().test(game, blocker)
+                                                    && blocker.integerValue(Attributes.CAPACITY, 0).value()
+                                                            < actor.integerValue(Attributes.CAPACITY, 0).value();
+                                        }))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
                         .usable(allOf(isReady(), canPayBlood(1)))));
 
@@ -2995,19 +3167,33 @@ final class StandardCardsActionModifiers {
                 .disciplines("obf pre")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .asActionIsAnnounced()
+                                .onAttach((game, action, effect) -> StandardGameActions.applyBlockAttemptCost(
+                                        game, action, "BLOOD:1")))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyDiscipline("obf", "pre"),
                                 hasPath("Cathari")))
                         .usable(allOf(isReady(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .asActionIsAnnounced()
+                                .onAttach((game, action, effect) -> StandardGameActions.applyBlockAttemptCost(
+                                        game, action, "BLOOD:1"))
+                                .forbidsBlock((game, action, effect, blocker) -> effect
+                                        .optionalId(Attributes.TARGET_MINION)
+                                        .map(blocker.id()::equals)
+                                        .orElse(false)))
+                        .argument(StandardGameActions.readyVampireTargetArgument(Attributes.TARGET_MINION))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySuperiorDiscipline("obf", "pre"),
                                 hasPath("Cathari")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(1),
+                                existsViewMatching(allOf(isVampire(), isReady()))))));
 
         add(cards, CardBuilder.create("101718")
                 .name("Sense the Sin")
@@ -3066,26 +3252,59 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("obl")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Shadow Cast"))
                         .assignable(allOf(isVampire(), hasDiscipline("obl")))
-                        .usable(isReady()))
+                        .usable(isReady())
+                        .usable((game, provider, subject) -> provider != null && provider.region() == Region.HAND))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .usablePostAction()
+                                .onAttach(StandardGameActions::attachShadowCast))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                (game, subject) -> game != null && game.view().currentAction()
+                                        .map(ActionView::isDirected)
+                                        .orElse(false)))
+                        .usable((game, provider, subject) -> provider != null && provider.region() == Region.HAND))
+                .gameAction(GameActionDefinitionBuilder.create(StandardGameActions.SHADOW_CAST_STEALTH)
+                        .name("Shadow Cast: Burn for +1 Stealth")
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Shadow Cast")
+                                .onAttach((game, action, effect) -> effect.optionalId(Attributes.SOURCE_CARD)
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))))
+                        .assignable(isVampire())
+                        .usable(isReady())
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && Optional.of(subject.id()).equals(provider.attachedToId())
+                                && game.view().currentAction()
+                                        .filter(ActionView::isDirected)
+                                        .flatMap(ActionView::targetPlayerId)
+                                        .map(tp -> tp.equals(provider.optionalId(Attributes.TARGET_PLAYER).orElse(null)))
+                                        .orElse(false))));
 
         add(cards, CardBuilder.create("102281")
                 .name("Shadow Cloak")
                 .type("Action Modifier")
                 .disciplines("obl")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Shadow Cloak"))
                         .assignable(allOf(isVampire(), hasDiscipline("obl")))
-                        .usable(isReady()))
+                        .usable(isReady())
+                        .usable((game, provider, subject) -> provider != null && provider.region() == Region.HAND))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .usablePostAction()
+                                .onAttach(StandardGameActions::attachShadowCloak))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
-                        .usable(isReady())));
+                        .usable(isReady())
+                        .usable((game, provider, subject) -> provider != null && provider.region() == Region.HAND)));
 
         add(cards, CardBuilder.create("101743")
                 .name("Shadow Play")
@@ -3302,13 +3521,21 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("obf")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Spying Mission"))
                         .assignable(allOf(isVampire(), hasDiscipline("obf")))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach(StandardGameActions::applySpyingMissionDivert))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                isBleedAction(),
+                                inActionState(ActionState.BLOCKS_DECLINED),
+                                (game, subject) -> game != null && game.view().currentAction()
+                                        .map(a -> a.bleedAmount() > 0)
+                                        .orElse(false)))));
 
         add(cards, CardBuilder.create("101858")
                 .name("Squirrel Balance")
@@ -3390,19 +3617,35 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("cel pre")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .name("+1 stealth")
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Subversion"))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyDiscipline("cel", "pre"),
                                 hasPath("Cathari")))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .name("+1 bleed (limited)")
+                        .modifier(ActionEffectDefinition.modifier()
+                                .limitedBleed()
+                                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Subversion"))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySuperiorDiscipline("cel", "pre"),
                                 hasPath("Cathari")))
-                        .usable(isReady())));
+                        .usable(allOf(isReady(), isBleedAction())))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .name("+1 stealth and +1 bleed (limited)")
+                        .modifier(ActionEffectDefinition.modifier()
+                                .limitedBleed()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Subversion")
+                                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Subversion"))
+                        .assignable(allOf(
+                                isVampire(),
+                                hasAnySuperiorDiscipline("cel", "pre"),
+                                hasPath("Cathari")))
+                        .usable(allOf(isReady(), isBleedAction()))));
 
         add(cards, CardBuilder.create("101894")
                 .name("Succulent Vitae")
@@ -3542,13 +3785,26 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("aus")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> game.view().currentReferendum()
+                                        .ifPresent(ReferendumView::cancel)))
                         .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReady()))
+                        .usable(allOf(
+                                isReady(),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> effect.optionalId(Attributes.TARGET_MINION)
+                                        .ifPresent(vid -> game.view().currentReferendum()
+                                                .ifPresent(ref -> ref.cancelMinionVotesAndAbstain(vid)))))
+                        .argument(StandardGameActions.readyVampireTargetArgument(Attributes.TARGET_MINION))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING),
+                                existsViewMatching(allOf(isVampire(), isReady()))))));
 
         add(cards, CardBuilder.create("101957")
                 .name("Tenebrous Form")
@@ -3652,11 +3908,22 @@ final class StandardCardsActionModifiers {
                 .disciplines("dom")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .asActionIsAnnounced()
+                                .forbidsBlock((game, action, effect, blocker) -> effect
+                                        .optionalId(Attributes.TARGET_MINION)
+                                        .map(blocker.id()::equals)
+                                        .orElse(false)))
+                        .argument(StandardGameActions.lockedReadyVampireTargetArgument(Attributes.TARGET_MINION))
                         .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(1),
+                                existsViewMatching(allOf(isVampire(), isReady(), isLocked())))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .asActionIsAnnounced()
+                                .onAttach((game, action, effect) -> action.set(Attributes.MINIONS_CANNOT_UNLOCK, true)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
                         .usable(allOf(isReady(), canPayBlood(1)))));
 
@@ -3750,13 +4017,16 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("obf pre")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .limitedBleed()
+                                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from True Love's Face"))
                         .assignable(allOf(isVampire(), hasAllDisciplines("obf", "pre")))
-                        .usable(isReady()))
+                        .usable(allOf(isReady(), isBleedAction())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach(StandardGameActions.failCurrentBlockOnAttach()))
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("obf", "pre")))
-                        .usable(isReady())));
+                        .usable(allOf(isReady(), inActionState(ActionState.BLOCK_ATTEMPT)))));
 
         add(cards, CardBuilder.create("102044")
                 .name("Truth of a Thousand Lies")
@@ -3897,14 +4167,19 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("pot pre")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> StandardGameActions.applyBlockAttemptCost(
+                                        game, action, "BLOOD_OR_LIFE:1")))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyDiscipline("pot", "pre"),
                                 hasPath("Power and the Inner Voice")))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.INTERCEPT, -1, "-1 intercept from Unthinkable Humiliation")
+                                .onAttach((game, action, effect) -> StandardGameActions.applyBlockAttemptCost(
+                                        game, action, "BLOOD_OR_LIFE:1")))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySuperiorDiscipline("pot", "pre"),
@@ -4100,11 +4375,15 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("obl")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Where the Veil Thins"))
                         .assignable(allOf(isVampire(), hasDiscipline("obl")))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Where the Veil Thins")
+                                .onAttach((game, action, effect) -> StandardGameActions.applyBlockAttemptCost(
+                                        game, action, "BLOOD_NO_OBL:1")))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
                         .usable(isReady())));
 

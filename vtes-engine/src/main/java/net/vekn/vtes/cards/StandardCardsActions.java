@@ -111,7 +111,16 @@ final class StandardCardsActions {
                 .name("Abuse of Power")
                 .type("Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) ->
+                                StandardGameActions.minionTargetValidator(isReady()).test(actionView, valueStr)
+                                        && !actionView.controllerId().equals(
+                                                actionView.game().getView(UUID.fromString(valueStr.trim()))
+                                                        .controllerId()))
                         .assignable(allOf(isVampire(), hasPath("Caine")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -297,9 +306,48 @@ final class StandardCardsActions {
                 .name("Augury of Doom")
                 .type("Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> {
+                                    StandardGameActions.putPlayedActionCardInPlay(game, action);
+                                    StandardGameActions.checkAuguryOfDoom(game);
+                                }))
                         .assignable(allOf(isVampire(), hasPath("Caine")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                (game, subject) -> game != null && subject != null
+                                        && StandardGameActions.countControlledInPlayCopies(
+                                                game, subject.controllerId(), "102310") == 0)))
+                .trigger(TriggerDefinitionBuilder.create("102310:prey_unlock_burn")
+                        .name("Augury of Doom")
+                        .onPhaseBegin(Phase.UNLOCK)
+                        .subjectScope(TriggerSubjectScope.CONTROLLER)
+                        .matchSubject(false)
+                        .optional(false)
+                        .effect((game, trigger, context) -> {
+                            trigger.subject(game)
+                                    .map(v -> v.as(PlayerView.class))
+                                    .ifPresent(ctrl -> {
+                                        PlayerView prey = ctrl.prey();
+                                        if (prey != null && !prey.isOusted()
+                                                && prey.id().equals(context.subjectId())) {
+                                            int torporCount = (int) game.views()
+                                                    .filter(v -> prey.id().equals(
+                                                            v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                            && v.optionalEnum(Attributes.REGION,
+                                                                    net.vekn.vtes.enums.Region.class, null)
+                                                                    == net.vekn.vtes.enums.Region.TORPOR
+                                                            && isVampire().test(game, v))
+                                                    .count();
+                                            if (torporCount > 0) {
+                                                StandardGameActions.payPool(game, prey, torporCount);
+                                            }
+                                        }
+                                    });
+                            StandardGameActions.checkAuguryOfDoom(game);
+                        })));
 
         add(cards, CardBuilder.create("100128")
                 .name("Baltimore Purge")
@@ -641,40 +689,67 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("ani obf pre")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> resolveBleedAction(game, action)))
                         .assignable(allOf(isVampire(), hasDiscipline("ani"), hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(0)
+                                .directed(true)
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolveBreakTheBondsAction(game, action, true, false)))
                         .assignable(allOf(isVampire(), hasDiscipline("obf"), hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(0)
+                                .directed(true)
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolveBreakTheBondsAction(game, action, false, true)))
                         .assignable(allOf(isVampire(), hasDiscipline("pre"), hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolveBreakTheBondsAction(game, action, true, false)))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllDisciplines("ani", "obf"),
                                 hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolveBreakTheBondsAction(game, action, false, true)))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllDisciplines("ani", "pre"),
                                 hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(0)
+                                .directed(true)
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolveBreakTheBondsAction(game, action, true, true)))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllDisciplines("obf", "pre"),
                                 hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolveBreakTheBondsAction(game, action, true, true)))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllDisciplines("ani", "obf", "pre"),
@@ -1325,9 +1400,31 @@ final class StandardCardsActions {
                 .clan("Nosferatu")
                 .bloodCost("X")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .variableBloodCost((game, action) -> StandardGameActions.countControlledInPlayCopies(
+                                        game, action.actingPlayerId(), "102213"))
+                                .resolveAction(StandardGameActions::putPlayedActionCardInPlay))
                         .assignable(allOf(isVampire(), hasClan("Nosferatu")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                (game, subject) -> game != null && subject != null
+                                        && canPayBlood(StandardGameActions.countControlledInPlayCopies(
+                                                game, subject.controllerId(), "102213"))
+                                                .test(game, subject))))
+                .trigger(TriggerDefinitionBuilder.create("102213:unlock_burn")
+                        .name("Creeping Sabotage")
+                        .onPhaseBegin(Phase.UNLOCK)
+                        .subjectScope(TriggerSubjectScope.CONTROLLER)
+                        .matchSubject(true)
+                        .optional(false)
+                        .effect((game, trigger, context) -> trigger.subject(game)
+                                .map(v -> v.as(PlayerView.class))
+                                .map(PlayerView::prey)
+                                .ifPresent(prey -> StandardGameActions.payPool(game, prey, 1))))
+                .providedGameAction(StandardGameActions.burnInPlayCardAction("102213")));
 
         add(cards, CardBuilder.create("100477")
                 .name("Cryptic Mission")
@@ -1422,11 +1519,23 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("ani")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> resolveBleedAction(game, action)))
                         .assignable(allOf(isVampire(), hasDiscipline("ani")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveDeepSongSuperiorAction))
+                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) ->
+                                StandardGameActions.minionTargetValidator(allOf(isVampire(), isReady()))
+                                        .test(actionView, valueStr)
+                                        && !actionView.controllerId().equals(
+                                                actionView.game().getView(UUID.fromString(valueStr.trim()))
+                                                        .controllerId()))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -1774,14 +1883,20 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("obf pre")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> resolveBleedAction(game, action)))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyDiscipline("obf", "pre"),
                                 hasPath("Cathari")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction(StandardGameActions::resolveEnthrallSuperior))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySuperiorDiscipline("obf", "pre"),
@@ -1806,13 +1921,26 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("pre")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> resolveBleedAction(game, action)))
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .ifPresent(ally -> action.actingPlayer().ifPresent(player ->
+                                                StandardGameActions.transferAllyControl(game, ally, player)))))
+                        .argumentValidator(Attributes.TARGET_MINION, StandardGameActions.stealAllyTargetValidator())
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                StandardGameActions.hasOtherPlayerAlly()))));
 
         add(cards, CardBuilder.create("100653")
                 .name("Entrenching")
@@ -1924,13 +2052,38 @@ final class StandardCardsActions {
                 .disciplines("dom")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed((game, action) -> StandardGameActions.isTargetControlledByOtherPlayer(
+                                        game, action, Attributes.TARGET_CARD))
+                                .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .ifPresent(retainer -> action.actingMinion().ifPresent(actor ->
+                                                action.actingPlayer().ifPresent(player ->
+                                                        StandardGameActions.transferRetainerControl(
+                                                                game, retainer, actor, player))))))
+                        .argumentValidator(Attributes.TARGET_CARD, StandardGameActions.stealRetainerTargetValidator())
                         .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(1),
+                                StandardGameActions.hasRetainerOnAnotherVampire())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .ifPresent(ally -> action.actingPlayer().ifPresent(player ->
+                                                StandardGameActions.transferAllyControl(game, ally, player)))))
+                        .argumentValidator(Attributes.TARGET_MINION, StandardGameActions.stealAllyTargetValidator())
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(1),
+                                StandardGameActions.hasOtherPlayerAlly()))));
 
         add(cards, CardBuilder.create("100708")
                 .name("Fatuus Mastery")
@@ -1974,18 +2127,30 @@ final class StandardCardsActions {
         add(cards, CardBuilder.create("100713")
                 .name("Fee Stake: Corte")
                 .type("Action")
+                .unique()
+                .attributeEffect(Attributes.TITLE, Title.BARON)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction(StandardGameActions::resolveAttachFeeStakeAction))
                         .assignable(allOf(isVampire(), hasSect(Sect.ANARCH), hasMinCapacity(5)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                .providedGameAction(StandardGameActions.feeStakeBurnPoliticalAction("100713", "Corte")));
 
         add(cards, CardBuilder.create("100714")
                 .name("Fee Stake: Los Angeles")
                 .type("Action")
+                .unique()
+                .attributeEffect(Attributes.TITLE, Title.BARON)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction(StandardGameActions::resolveAttachFeeStakeAction))
                         .assignable(allOf(isVampire(), hasSect(Sect.ANARCH), hasMinCapacity(5)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                .providedGameAction(StandardGameActions.feeStakeBurnPoliticalAction("100714", "Los Angeles")));
 
         add(cards, CardBuilder.create("100715")
                 .name("Fee Stake: New York")
@@ -1998,10 +2163,16 @@ final class StandardCardsActions {
         add(cards, CardBuilder.create("100716")
                 .name("Fee Stake: Perth")
                 .type("Action")
+                .unique()
+                .attributeEffect(Attributes.TITLE, Title.BARON)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction(StandardGameActions::resolveAttachFeeStakeAction))
                         .assignable(allOf(isVampire(), hasSect(Sect.ANARCH), hasMinCapacity(5)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                .providedGameAction(StandardGameActions.feeStakeBurnPoliticalAction("100716", "Perth")));
 
         add(cards, CardBuilder.create("100717")
                 .name("Fee Stake: Seattle")
@@ -2037,7 +2208,17 @@ final class StandardCardsActions {
                 .name("Fiendish Tongue")
                 .type("Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> {
+                                    int dealt = resolveBleedAction(game, action);
+                                    if (dealt > 0) {
+                                        action.actingMinion()
+                                                .filter(v -> hasClan("Tzimisce").test(game, v))
+                                                .ifPresent(v -> v.set(Attributes.FIENDISH_TONGUE_UNLOCK_READY, true));
+                                    }
+                                }))
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -2046,9 +2227,20 @@ final class StandardCardsActions {
                 .type("Action")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .ifPresent(target -> StandardGameActions.gainBloodCapped(target, 4))))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.otherVampireInPlayTargetValidator())
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(1),
+                                StandardGameActions.hasOtherVampireInPlay()))));
     }
 
     private static void registerPart5(Map<String, Card> cards) {
@@ -2084,12 +2276,35 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("cel")
                 .bloodCost(1)
+                .combatEffect(CombatEffectDefinition.builder("100747:maneuver")
+                        .duration(CombatEffectDuration.UNTIL_USED)
+                        .initialUses(1)
+                        .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(0)
+                                .baseStealth(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> resolveBleedAction(game, action)))
                         .assignable(allOf(isVampire(), hasDiscipline("cel")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction)
+                                .combatCarryover(CombatCarryoverSpec.onEnterCombat(
+                                        CombatCarryoverSpec.Target.ACTING_MINION, "100747:maneuver")))
+                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) ->
+                                StandardGameActions.minionTargetValidator(allOf(isReady(), isLocked()))
+                                        .test(actionView, valueStr)
+                                        && !actionView.controllerId().equals(
+                                                actionView.game().getView(UUID.fromString(valueStr.trim()))
+                                                        .controllerId()))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
 
@@ -2163,9 +2378,17 @@ final class StandardCardsActions {
                 .type("Action")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> addBloodToUncontrolledTarget(action, 3)))
+                        .argumentValidator(Attributes.TARGET_CARD, youngerUncontrolledVampireTargetValidator())
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(1),
+                                hasYoungerUncontrolledVampire()))));
 
         add(cards, CardBuilder.create("100795")
                 .name("Frozen Object")
@@ -2594,11 +2817,34 @@ final class StandardCardsActions {
                 .clan("Salubri")
                 .disciplines("aus")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) ->
+                                StandardGameActions.minionTargetValidator(allOf(isVampire(), isReady()))
+                                        .test(actionView, valueStr)
+                                        && !actionView.controllerId().equals(
+                                                actionView.game().getView(UUID.fromString(valueStr.trim()))
+                                                        .controllerId()))
                         .assignable(allOf(isVampire(), hasDiscipline("aus"), hasClan("Salubri")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction((game, action) -> {
+                                    action.set(Attributes.EFFECT_LEVEL, Attributes.EFFECT_LEVEL_SUPERIOR);
+                                    StandardGameActions.resolveEnterCombatAction(game, action);
+                                }))
+                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) ->
+                                StandardGameActions.minionTargetValidator(allOf(isVampire(), isReady()))
+                                        .test(actionView, valueStr)
+                                        && !actionView.controllerId().equals(
+                                                actionView.game().getView(UUID.fromString(valueStr.trim()))
+                                                        .controllerId()))
                         .assignable(allOf(
                                 isVampire(),
                                 hasSuperiorDiscipline("aus"),
@@ -2977,15 +3223,31 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("cel pot pre")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolveStealPoolAction(game, action, 1)))
+                        .argumentValidator(Attributes.TARGET_PLAYER,
+                                StandardGameActions.otherMethuselahTargetValidator())
                         .assignable(allOf(isVampire(), hasDiscipline("cel"), hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) ->
+                                StandardGameActions.minionTargetValidator(isReady()).test(actionView, valueStr)
+                                        && !actionView.controllerId().equals(
+                                                actionView.game().getView(UUID.fromString(valueStr.trim()))
+                                                        .controllerId()))
                         .assignable(allOf(isVampire(), hasDiscipline("pot"), hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> resolveBleedAction(game, action)))
                         .assignable(allOf(isVampire(), hasDiscipline("pre"), hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -3663,17 +3925,41 @@ final class StandardCardsActions {
                 .clan("Ravnos")
                 .disciplines("pre")
                 .bloodCost(1)
+                .attributeEffect(Attributes.STEALTH, -1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed((game, action) -> StandardGameActions.isTargetControlledByOtherPlayer(
+                                        game, action, Attributes.TARGET_MINION))
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolvePhantasmagoriaAction(game, action, false)))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.attachToAnyMinionTargetValidator())
                         .assignable(allOf(isVampire(), hasDiscipline("pre"), hasClan("Ravnos")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(1),
+                                StandardGameActions.hasAnyReadyMinion())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed((game, action) -> StandardGameActions.isTargetControlledByOtherPlayer(
+                                        game, action, Attributes.TARGET_MINION))
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolvePhantasmagoriaAction(game, action, true)))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.attachToAnyMinionTargetValidator())
                         .assignable(allOf(
                                 isVampire(),
                                 hasSuperiorDiscipline("pre"),
                                 hasClan("Ravnos")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(1),
+                                StandardGameActions.hasAnyReadyMinion())))
+                .providedGameAction(StandardGameActions.burnInPlayCardAction("102358")));
     }
 
     private static void registerPart8(Map<String, Card> cards) {
@@ -3693,8 +3979,18 @@ final class StandardCardsActions {
         add(cards, CardBuilder.create("102333")
                 .name("Pillars Fall")
                 .type("Action")
+                .attributeEffect(Attributes.BLEED_AMOUNT, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) ->
+                                StandardGameActions.minionTargetValidator(allOf(isVampire(), isReady()))
+                                        .test(actionView, valueStr)
+                                        && !actionView.controllerId().equals(
+                                                actionView.game().getView(UUID.fromString(valueStr.trim()))
+                                                        .controllerId()))
                         .assignable(allOf(isVampire(), hasPath("Caine")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -3860,11 +4156,17 @@ final class StandardCardsActions {
                 .disciplines("pre")
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> resolveBleedAction(game, action)))
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(2))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction(StandardGameActions::resolvePropagandaSuperiorAction))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(2)))));
 
@@ -4011,19 +4313,41 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("obl tha")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolvePutrescentSustenanceAction(game, action, 2)))
+                        .argumentValidator(Attributes.TARGET_CARD,
+                                StandardGameActions.allyInAnyAshHeapTargetValidator())
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.putrescentBeneficiaryTargetValidator())
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyDiscipline("obl", "tha"),
                                 hasPath("Death and the Soul")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                StandardGameActions.hasAllyInAnyAshHeap())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolvePutrescentSustenanceAction(game, action, 3)))
+                        .argumentValidator(Attributes.TARGET_CARD,
+                                StandardGameActions.allyInAnyAshHeapTargetValidator())
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.putrescentBeneficiaryTargetValidator())
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySuperiorDiscipline("obl", "tha"),
                                 hasPath("Death and the Soul")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                StandardGameActions.hasAllyInAnyAshHeap()))));
 
         add(cards, CardBuilder.create("101539")
                 .name("Rampage")
@@ -4256,11 +4580,19 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("for")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> action.actingMinion()
+                                        .ifPresent(m -> StandardGameActions.gainBloodCapped(m, 2))))
                         .assignable(allOf(isVampire(), hasDiscipline("for")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> action.actingMinion()
+                                        .ifPresent(m -> StandardGameActions.gainBloodCapped(m, 3))))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -4371,9 +4703,19 @@ final class StandardCardsActions {
                 .type("Action")
                 .clan("Gangrel")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .resolveAction(StandardGameActions::resolveRewildingAction))
+                        .argumentValidator(Attributes.TARGET_CARD, StandardGameActions.stealLocationTargetValidator())
                         .assignable(allOf(isVampire(), hasClan("Gangrel")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                (game, subject) -> game != null && subject != null
+                                        && existsViewMatching(allOf(
+                                                isLocationPermanent(),
+                                                (g, v) -> !subject.controllerId().equals(v.controllerId())))
+                                                .test(game, subject)))));
 
         add(cards, CardBuilder.create("101634")
                 .name("Riddle Phantastique")
@@ -4788,13 +5130,21 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("obl")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction(StandardGameActions::resolveShroudOfDecayInferior))
                         .assignable(allOf(isVampire(), hasDiscipline("obl")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .resolveAction(StandardGameActions::resolveShroudOfDecaySuperior))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                StandardGameActions.hasPreySevenAshHeapCards()))));
 
         add(cards, CardBuilder.create("101777")
                 .name("Sibyl's Tongue")
@@ -5360,40 +5710,69 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("obf pre pro")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(0)
+                                .baseStealth(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> resolveBleedAction(game, action)))
                         .assignable(allOf(isVampire(), hasDiscipline("obf"), hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> resolveBleedAction(game, action)))
                         .assignable(allOf(isVampire(), hasDiscipline("pre"), hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(0)
+                                .directed(true)
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolvePlatinumProtocolAction(game, action, true)))
                         .assignable(allOf(isVampire(), hasDiscipline("pro"), hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .baseStealth(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> resolveBleedAction(game, action)))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllDisciplines("obf", "pre"),
                                 hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(0)
+                                .baseStealth(1)
+                                .directed(true)
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolvePlatinumProtocolAction(game, action, true)))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllDisciplines("obf", "pro"),
                                 hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolvePlatinumProtocolAction(game, action, true)))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllDisciplines("pre", "pro"),
                                 hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .bleed(1)
+                                .baseStealth(1)
+                                .directed(true)
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolvePlatinumProtocolAction(game, action, true)))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllDisciplines("obf", "pre", "pro"),
@@ -5544,13 +5923,31 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("ani")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolveTierOfSoulsAction(game, action, false)))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.preyMinionWithBloodOrLifeTargetValidator())
                         .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                StandardGameActions.hasPreyMinionWithBloodOrLife())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .resolveAction((game, action) ->
+                                        StandardGameActions.resolveTierOfSoulsAction(game, action, true)))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                StandardGameActions.preyMinionWithBloodOrLifeTargetValidator())
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                StandardGameActions.hasPreyMinionWithBloodOrLife(),
+                                (game, subject) -> !StandardGameActions.hasAttachedCard(subject, "101984"))))
+                .providedGameAction(StandardGameActions.burnInPlayCardAction("101984")));
 
         add(cards, CardBuilder.create("101997")
                 .name("Total Insanity")
@@ -5628,12 +6025,39 @@ final class StandardCardsActions {
                 .name("Umbrous Clutch")
                 .type("Action")
                 .disciplines("obl")
+                .combatEffect(CombatEffectDefinition.builder("102306:maneuver")
+                        .duration(CombatEffectDuration.UNTIL_USED)
+                        .initialUses(1)
+                        .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) ->
+                                StandardGameActions.minionTargetValidator(isReady()).test(actionView, valueStr)
+                                        && !actionView.controllerId().equals(
+                                                actionView.game().getView(UUID.fromString(valueStr.trim()))
+                                                        .controllerId()))
                         .assignable(allOf(isVampire(), hasDiscipline("obl")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction)
+                                .combatCarryover(CombatCarryoverSpec.onEnterCombat(
+                                        CombatCarryoverSpec.Target.ACTING_MINION, "102306:maneuver")))
+                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) ->
+                                StandardGameActions.minionTargetValidator(isReady()).test(actionView, valueStr)
+                                        && !actionView.controllerId().equals(
+                                                actionView.game().getView(UUID.fromString(valueStr.trim()))
+                                                        .controllerId()))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 

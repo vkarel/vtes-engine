@@ -174,6 +174,7 @@ public class GameEventHandler {
         for (View card : zeroCounterCards) {
             burnInPlayCard(game, card);
         }
+        StandardGameActions.checkAuguryOfDoom(game);
         context.leave();
     }
 
@@ -201,7 +202,7 @@ public class GameEventHandler {
             return;
         }
         PlayerView player = game.view().player(event.playerId());
-        if (player.isOusted() || player.hand().size() >= player.handSize()) {
+        if (player.isOusted() || player.hand().size() >= player.effectiveHandSize()) {
             context.leave();
             return;
         }
@@ -304,6 +305,9 @@ public class GameEventHandler {
             permanent.set(Attributes.INDEX, ownerPlayer.ashHeap().size());
         }
         permanent.moveTo(event.targetRegion());
+        if (event.targetRegion() == Region.ASH_HEAP) {
+            StandardGameActions.applyCursedAbattoirOnBurn(game, permanent, previousControllerId);
+        }
 
         if (ownerPlayer != null) {
             ownerPlayer.reconcile();
@@ -474,6 +478,38 @@ public class GameEventHandler {
                     .subjectId(casterId)
                     .build());
         }
+        if (game.view().currentGameAction().isEmpty()
+                && game.view().optionalId(Attributes.PENDING_GOLCONDA_TARGET).isPresent()) {
+            UUID targetId = game.view().optionalId(Attributes.PENDING_GOLCONDA_TARGET).orElseThrow();
+            UUID targetCtrlId = game.view().optionalId(Attributes.PENDING_GOLCONDA_CONTROLLER).orElse(controllerId);
+            game.view().newGameAction(ChooseGameAction.builder()
+                    .gameId(game.id())
+                    .playerId(targetCtrlId)
+                    .actionId(net.vekn.vtes.effects.StandardGameActions.GOLCONDA_CANCEL_PROMPT)
+                    .subjectId(targetId)
+                    .build());
+            game.view().set(Attributes.PENDING_GOLCONDA_TARGET, (UUID) null);
+            game.view().set(Attributes.PENDING_GOLCONDA_CONTROLLER, (UUID) null);
+        }
+        if (game.view().currentGameAction().isEmpty()) {
+            game.views()
+                    .filter(PlayerView.class::isInstance)
+                    .map(PlayerView.class::cast)
+                    .filter(p -> p.optionalBoolean(Attributes.FRAGMENT_DISCARD_PENDING, false))
+                    .findFirst()
+                    .ifPresent(p -> {
+                        if (p.hand().size() <= p.handSize()) {
+                            p.set(Attributes.FRAGMENT_DISCARD_PENDING, (String) null);
+                        } else {
+                            game.view().newGameAction(ChooseGameAction.builder()
+                                    .gameId(game.id())
+                                    .playerId(p.id())
+                                    .actionId(net.vekn.vtes.effects.StandardGameActions.FRAGMENT_DISCARD)
+                                    .subjectId(p.id())
+                                    .build());
+                        }
+                    });
+        }
         if (wasReady && actionType != GameActionType.ACTION
                 && actionType != GameActionType.REFERENDUM
                 && drawRole == DrawActionRole.NONE) {
@@ -485,7 +521,7 @@ public class GameEventHandler {
         List<UUID> playersNeedingDraw = new ArrayList<>();
         if (controllerView instanceof PlayerView controllerPlayer
                 && !controllerPlayer.isOusted()
-                && controllerPlayer.hand().size() < controllerPlayer.handSize()) {
+                && controllerPlayer.hand().size() < controllerPlayer.effectiveHandSize()) {
             playersNeedingDraw.add(controllerPlayer.id());
         }
         List<PlayerView> gamePlayers = game.view().players();
@@ -498,7 +534,7 @@ public class GameEventHandler {
         for (PlayerView player : allPlayers) {
             if (!player.isOusted()
                     && !player.id().equals(controllerId)
-                    && player.hand().size() < player.handSize()) {
+                    && player.hand().size() < player.effectiveHandSize()) {
                 playersNeedingDraw.add(player.id());
             }
         }
@@ -631,6 +667,12 @@ public class GameEventHandler {
             }
 
             minionView.moveTo(targetRegion);
+            if (targetRegion == Region.ASH_HEAP) {
+                StandardGameActions.applyCursedAbattoirOnBurn(game, minionView, previousControllerId);
+            }
+            if (currentRegion == Region.READY) {
+                StandardGameActions.applyTensionInTheRanks(game, previousController);
+            }
             reconcileAffectedPlayers(ownerPlayer, previousController);
             enqueueCheckGameState(game);
             context.leave();
@@ -644,6 +686,9 @@ public class GameEventHandler {
         }
         if (targetRegion == Region.TORPOR && previousRegion != Region.TORPOR) {
             game.queue().push(new TriggerEvent(TriggerContext.of(TriggerType.MINION_ENTER_TORPOR, minionView.id())));
+            if (previousRegion == Region.READY) {
+                StandardGameActions.applyTensionInTheRanks(game, previousController);
+            }
         }
         reconcileAffectedPlayers(ownerPlayer, previousController);
         context.leave();
@@ -929,6 +974,8 @@ public class GameEventHandler {
             effectView.optionalId(Attributes.SOURCE_CARD).ifPresent(playedCardIds::add);
         }
 
+        StandardGameActions.applyPreResolutionEffects(game, action, effects);
+
         if (outcome == ActionOutcome.SUCCESSFUL) {
             if (!action.optionalBoolean(Attributes.COST_PAID, false)
                     && !action.optionalBoolean(Attributes.COST_FIZZLED, false)) {
@@ -946,6 +993,15 @@ public class GameEventHandler {
                     return;
                 }
                 StandardGameActions.applySuccessfulActionArchetypes(game, action, effects);
+                StandardGameActions.burnLoupOnSuccessfulToreadorAction(game, action);
+                if (StandardGameActions.maybePromptFeverPitchAttach(game, action, effects)) {
+                    context.leave();
+                    return;
+                }
+                if (openPostActionWindowIfApplicable(game, game.view(), action)) {
+                    context.leave();
+                    return;
+                }
             } else {
                 action.actingMinion().ifPresent(actor -> {
                     String actionKey = action.optionalString(Attributes.CARD_ID)
@@ -971,11 +1027,18 @@ public class GameEventHandler {
                 blocker.set(Attributes.LOCKED, true);
             }
             StandardGameActions.applyBlockedActionArchetypes(game, action, blocker);
-            if (action.definition().skipsCombatOnBlock()) {
+            StandardGameActions.applyPhantasmagoriaOnBlocked(game, action);
+            boolean actorStillReady = action.actingMinion()
+                    .map(m -> m.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .orElse(false);
+            if (action.definition().skipsCombatOnBlock()
+                    || action.optionalBoolean(Attributes.SKIP_COMBAT_ON_BLOCK, false)) {
                 if (StandardGameActions.handleBlockedSelfRescue(game, action, blocker)) {
                     context.leave();
                     return;
                 }
+                action.set(Attributes.POST_BLOCK_DONE, true);
+            } else if (!actorStillReady) {
                 action.set(Attributes.POST_BLOCK_DONE, true);
             } else {
                 context.info("Action blocked; combat begins between "
@@ -1022,6 +1085,7 @@ public class GameEventHandler {
             }
         }
         StandardGameActions.applyPostActionArchetypes(game, action);
+        StandardGameActions.applyPostActionForwardMomentum(game, action, outcome);
         if (game.views().anyMatch(v -> actionId.equals(v.id()))) {
             action.set(Attributes.ACTION_STEP, ActionState.RESOLVED);
             game.removeEntity(actionId);
@@ -1035,12 +1099,14 @@ public class GameEventHandler {
         if (gameView.currentReferendumId().isEmpty()
                 && (currentWindow == GameWindow.ACTION_DECLARATION
                         || currentWindow == GameWindow.REACTION_WINDOW
+                        || currentWindow == GameWindow.POST_ACTION
                         || currentWindow == GameWindow.REFERENDUM_TERMS
                         || currentWindow == GameWindow.REFERENDUM_PRE_POLLING
                         || currentWindow == GameWindow.REFERENDUM_POLLING
                         || currentWindow == GameWindow.REFERENDUM_POST)) {
             gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
         }
+        StandardGameActions.launchQueuedCombatIfPresent(game);
         enqueueCheckGameState(game);
         context.leave();
     }
@@ -1344,6 +1410,7 @@ public class GameEventHandler {
                                                 .recordActionDisciplines(parentAction, card));
                             }
                         }
+                        StandardGameActions.applyPostCombatActionEffects(game, combat, parentAction);
                     });
         }
 
@@ -1454,12 +1521,14 @@ public class GameEventHandler {
         if (currentWindow.isCombatWindow()
                 || currentWindow == GameWindow.ACTION_DECLARATION
                 || currentWindow == GameWindow.REACTION_WINDOW
+                || currentWindow == GameWindow.POST_ACTION
                 || currentWindow == GameWindow.REFERENDUM_TERMS
                 || currentWindow == GameWindow.REFERENDUM_PRE_POLLING
                 || currentWindow == GameWindow.REFERENDUM_POLLING
                 || currentWindow == GameWindow.REFERENDUM_POST) {
             gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
         }
+        StandardGameActions.launchQueuedCombatIfPresent(game);
         enqueueCheckGameState(game);
         context.leave();
     }
@@ -1524,6 +1593,74 @@ public class GameEventHandler {
             return true;
         }
 
+        // Also check if the acting player holds a usable POST_BLOCK modifier (e.g. Go-getter [OBF])
+        View actor = action.actingMinion().orElse(null);
+        PlayerView actingPlayer = action.actingPlayer().orElse(null);
+        if (actor != null
+                && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !actor.isContested()
+                && actingPlayer != null
+                && !actingPlayer.isOusted()) {
+            action.enterPostBlockForActingPlayer();
+            boolean hasPlayableActorPostBlock = actingPlayer.hand().stream()
+                    .map(CardView::card)
+                    .flatMap(card -> card.gameActionIds().stream()
+                            .map(id -> game.gameActionDefinitions().findById(id).orElse(null))
+                            .filter(Objects::nonNull)
+                            .filter(def -> def.type() == GameActionType.MODIFIER)
+                            .filter(def -> game.actionEffectDefinitions().findById(def.id())
+                                    .map(ActionEffectDefinition::isUsableAfterBlocking)
+                                    .orElse(false))
+                            .filter(def -> def.isAssignable(game, actor) && def.isUsable(game, actor)))
+                    .findFirst()
+                    .isPresent();
+            if (hasPlayableActorPostBlock) {
+                return true;
+            }
+        }
+
+        action.set(Attributes.ACTION_STEP, previousState);
+        action.set(Attributes.IMPULSE_PLAYER, previousImpulse);
+        gameView.setWindow(previousWindow);
+        return false;
+    }
+
+    private static boolean openPostActionWindowIfApplicable(Game game, GameView gameView, ActionView action) {
+        if (action.optionalBoolean(Attributes.POST_ACTION_DONE, false)) {
+            return false;
+        }
+        View actor = action.actingMinion().orElse(null);
+        PlayerView actingPlayer = action.actingPlayer().orElse(null);
+        if (actor == null
+                || actor.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || actor.isContested()
+                || actingPlayer == null
+                || actingPlayer.isOusted()) {
+            return false;
+        }
+
+        ActionState previousState = action.state();
+        UUID previousImpulse = action.impulsePlayerId().orElse(null);
+        GameWindow previousWindow = gameView.currentWindow();
+
+        action.enterPostAction();
+        boolean hasPlayablePostAction = actingPlayer.hand().stream()
+                .map(CardView::card)
+                .flatMap(card -> card.gameActionIds().stream()
+                        .map(id -> game.gameActionDefinitions().findById(id).orElse(null))
+                        .filter(Objects::nonNull)
+                        .filter(def -> def.type() == GameActionType.MODIFIER)
+                        .filter(def -> game.actionEffectDefinitions().findById(def.id())
+                                .map(ActionEffectDefinition::isUsablePostAction)
+                                .orElse(false))
+                        .filter(def -> def.isAssignable(game, actor) && def.isUsable(game, actor)))
+                .findFirst()
+                .isPresent();
+        if (hasPlayablePostAction) {
+            return true;
+        }
+
+        action.set(Attributes.POST_ACTION_DONE, (String) null);
         action.set(Attributes.ACTION_STEP, previousState);
         action.set(Attributes.IMPULSE_PLAYER, previousImpulse);
         gameView.setWindow(previousWindow);

@@ -62,6 +62,8 @@ public class GameActionDefinitionBuilder {
     private BiPredicate<Game, View> mandatoryPredicate;
     private ToIntBiFunction<Game, GameActionView> variableBloodCostFn;
     private ToIntBiFunction<Game, GameActionView> variablePoolCostFn;
+    private boolean nonCombatant;
+    private Phase delayedReplacementUntil;
 
     /**
      * Functional predicate evaluating usability against both the action provider and target subject.
@@ -421,6 +423,17 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Marks a {@link GameActionType#COMBAT} definition as playable by a ready
+     * vampire not currently involved in the active combat (e.g. {@code Touch of Valeren [FOR]}).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder nonCombatant() {
+        this.nonCombatant = true;
+        return this;
+    }
+
+    /**
      * Configures the action type as {@link GameActionType#COMBAT} backed by a pre-built
      * {@link CombatEffectDefinition}.
      *
@@ -533,6 +546,18 @@ public class GameActionDefinitionBuilder {
      */
     public GameActionDefinitionBuilder replacementDraw() {
         return drawRole(DrawActionRole.REPLACEMENT);
+    }
+
+    /**
+     * Configures a turn {@link Phase} until which replacing this card from hand is delayed.
+     *
+     * @param phase the phase at which replacement resumes (e.g. {@link Phase#UNLOCK}), must not be null
+     * @return this builder
+     * @throws NullPointerException if {@code phase} is null
+     */
+    public GameActionDefinitionBuilder delayedReplacementUntil(Phase phase) {
+        this.delayedReplacementUntil = Objects.requireNonNull(phase, "Phase is null");
+        return this;
     }
 
     /**
@@ -993,7 +1018,7 @@ public class GameActionDefinitionBuilder {
         final BiPredicate<Game, View> actionMandatory = this.mandatoryPredicate;
         final ProviderPredicate actionProviderUsability = this.providerUsability;
         final BiPredicate<Game, View> baselineUsability = buildBaselineUsability(
-                actionType, this.outOfTurn, actionId, actionCardId.orElse(null),
+                actionType, this.outOfTurn, this.nonCombatant, actionId, actionCardId.orElse(null),
                 effectiveLimitedBleed, resolvedEffectDef, resolvedCombatEffectDef);
         final BiPredicate<Game, View> actionUsability;
         if (baselineUsability != null && this.usability != null) {
@@ -1001,6 +1026,8 @@ public class GameActionDefinitionBuilder {
         } else {
             actionUsability = baselineUsability != null ? baselineUsability : this.usability;
         }
+
+        final Phase delayedReplacement = this.delayedReplacementUntil;
 
         return new GameActionDefinition() {
             @Override
@@ -1026,6 +1053,11 @@ public class GameActionDefinitionBuilder {
             @Override
             public DrawActionRole drawRole() {
                 return actionDrawRole;
+            }
+
+            @Override
+            public Phase delayedReplacementUntil() {
+                return delayedReplacement;
             }
 
             @Override
@@ -1143,6 +1175,7 @@ public class GameActionDefinitionBuilder {
     private static BiPredicate<Game, View> buildBaselineUsability(
             GameActionType actionType,
             boolean outOfTurn,
+            boolean nonCombatant,
             String actionId,
             String cardId,
             boolean limitedBleed,
@@ -1174,15 +1207,21 @@ public class GameActionDefinitionBuilder {
             }
             case MODIFIER -> {
                 boolean nonActing = effectDef != null && effectDef.isUsableByNonActingMinion();
+                boolean postAction = effectDef != null && effectDef.isUsablePostAction();
+                boolean postBlock = effectDef != null && effectDef.isUsableAfterBlocking();
                 BiPredicate<Game, View> base = CardRequirements.allOf(
                         CardRequirements.hasActiveAction(),
-                        CardRequirements.inActionState(
-                                ActionState.AS_THE_ACTION_IS_ANNOUNCED,
-                                ActionState.MODIFY_ACTION,
-                                ActionState.SELECT_BLOCKERS,
-                                ActionState.BLOCK_ATTEMPT,
-                                ActionState.BLOCKS_DECLINED,
-                                ActionState.REFERENDUM),
+                        postAction
+                                ? CardRequirements.inActionState(ActionState.POST_ACTION)
+                                : (postBlock
+                                        ? CardRequirements.inActionState(ActionState.POST_BLOCK)
+                                        : CardRequirements.inActionState(
+                                                ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                                ActionState.MODIFY_ACTION,
+                                                ActionState.SELECT_BLOCKERS,
+                                                ActionState.BLOCK_ATTEMPT,
+                                                ActionState.BLOCKS_DECLINED,
+                                                ActionState.REFERENDUM)),
                         CardRequirements.hasImpulse(),
                         CardRequirements.isActingPlayer(),
                         nonActing
@@ -1223,7 +1262,9 @@ public class GameActionDefinitionBuilder {
                 BiPredicate<Game, View> base = CardRequirements.allOf(
                         CardRequirements.hasActiveCombat(),
                         (game, subject) -> game != null && game.view().currentWindow().isCombatWindow(),
-                        CardRequirements.isCombatant(),
+                        nonCombatant
+                                ? CardRequirements.not(CardRequirements.isCombatant())
+                                : CardRequirements.isCombatant(),
                         CardRequirements.isReady(),
                         CardRequirements.hasCombatImpulse());
                 if (combatEffectDef != null && !combatEffectDef.usableSteps().isEmpty()) {
