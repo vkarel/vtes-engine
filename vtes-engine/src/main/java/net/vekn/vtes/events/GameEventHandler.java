@@ -253,23 +253,45 @@ public class GameEventHandler {
             context.leave();
             return;
         }
-        List<GameActionDefinition> replacements = player.gameActions().stream()
-                .filter(def -> def.drawRole() == DrawActionRole.REPLACEMENT && def.isUsable(game, player))
-                .toList();
-        List<GameActionDefinition> candidates = !replacements.isEmpty()
+        boolean skipCapuchinReplacement = game.views()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> "102126".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> v.optionalBoolean(Attributes.CAPUCHIN_SKIP_SELF_REPLACE, false))
+                .findFirst()
+                .map(cap -> {
+                    cap.set(Attributes.CAPUCHIN_SKIP_SELF_REPLACE, (String) null);
+                    return true;
+                })
+                .orElse(false);
+        var replacements = skipCapuchinReplacement
+                ? player.gameActionEntries().stream().limit(0).toList()
+                : player.gameActionEntries().stream()
+                        .filter(entry -> entry.definition().drawRole() == DrawActionRole.REPLACEMENT)
+                        .filter(entry -> {
+                            View provider = entry.providerId() != null ? game.getView(entry.providerId()) : null;
+                            return entry.definition().isUsable(game, provider, player);
+                        })
+                        .toList();
+        var candidates = !replacements.isEmpty()
                 ? replacements
-                : player.gameActions().stream()
-                        .filter(def -> def.drawRole() == DrawActionRole.STANDARD && def.isUsable(game, player))
+                : player.gameActionEntries().stream()
+                        .filter(entry -> entry.definition().drawRole() == DrawActionRole.STANDARD)
+                        .filter(entry -> {
+                            View provider = entry.providerId() != null ? game.getView(entry.providerId()) : null;
+                            return entry.definition().isUsable(game, provider, player);
+                        })
                         .toList();
         if (candidates.isEmpty()) {
             context.leave();
             return;
         }
-        GameActionDefinition drawDef = candidates.getFirst();
+        var drawEntry = candidates.getFirst();
         game.view().newGameAction(ChooseGameAction.builder()
                 .gameId(game.id())
                 .playerId(player.id())
-                .actionId(drawDef.id())
+                .actionId(drawEntry.definition().id())
+                .providerId(drawEntry.providerId())
                 .build());
         context.leave();
     }
@@ -1137,6 +1159,12 @@ public class GameEventHandler {
                 }
             }
         }
+        if (outcome == ActionOutcome.SUCCESSFUL
+                && action.optionalBoolean(Attributes.WARSAW_STATION_UNLOCK, false)) {
+            action.actingMinion()
+                    .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .ifPresent(actor -> actor.set(Attributes.LOCKED, false));
+        }
 
         for (UUID sourceId : playedCardIds) {
             game.views()
@@ -1571,6 +1599,12 @@ public class GameEventHandler {
                     resolutionEffect.effect().accept(game, action, effectView);
                 }
             }
+        }
+        if (outcome == ActionOutcome.SUCCESSFUL
+                && action.optionalBoolean(Attributes.WARSAW_STATION_UNLOCK, false)) {
+            action.actingMinion()
+                    .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .ifPresent(actor -> actor.set(Attributes.LOCKED, false));
         }
 
         for (UUID sourceId : playedCardIds) {

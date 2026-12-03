@@ -1098,11 +1098,12 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             boolean applies = attachedToNonPlayer
                     ? entityId.equals(attachedTarget.get())
                     : !provider.requiresAttachment();
-            if (applies) {
-                provider.optionalCard().ifPresent(card -> card.providedGameActions(game)
-                        .filter(def -> def.isAssignable(game, this))
-                        .forEach(def -> gameActions.add(provider.id(), def)));
-            }
+            provider.optionalCard().ifPresent(card -> card.providedGameActions(game)
+                    .filter(def -> applies
+                            || (attachedToNonPlayer && ("100897:enter_combat".equals(def.id())
+                                    || "101384:burn".equals(def.id()))))
+                    .filter(def -> def.isAssignable(game, this))
+                    .forEach(def -> gameActions.add(provider.id(), def)));
         }
     }
 

@@ -992,8 +992,20 @@ public class ActionView extends View {
                 }
             }
         }
+        int guardianAngelBonus = 0;
+        if (!blockerView.isContested()
+                && actionKind() == ActionKind.BLEED
+                && Optional.of(blockerView.controllerId()).equals(targetPlayerId())) {
+            boolean hasGuardianAngel = blockerView.attachedViews().stream()
+                    .anyMatch(att -> att.isInPlay()
+                            && !att.isContested()
+                            && "100866".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+            if (hasGuardianAngel) {
+                guardianAngelBonus = 1;
+            }
+        }
         return Math.max(0, blockerIntercept + actionIntercept + rutorPenalty + templeBonus
-                + fiendishTonguePenalty + blockerCardIntercept);
+                + fiendishTonguePenalty + blockerCardIntercept + guardianAngelBonus);
     }
 
     /**
@@ -1104,6 +1116,25 @@ public class ActionView extends View {
         if (Boolean.parseBoolean(candidateMinion.get(Attributes.CANNOT_BLOCK_VAMPIRES))
                 && actingMinion().map(actor -> CardRequirements.isVampire().test(game(), actor)).orElse(false)) {
             return true;
+        }
+        boolean hasPentexSubversion = candidateMinion.attachedViews().stream()
+                .anyMatch(att -> att.isInPlay()
+                        && !att.isContested()
+                        && "101384".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (hasPentexSubversion) {
+            return true;
+        }
+        if (actionKind() != ActionKind.BLEED) {
+            UUID actorId = actingMinionId();
+            if (actorId != null) {
+                boolean grandBallUnblockable = game().views().anyMatch(v -> v.isInPlay()
+                        && !v.isContested()
+                        && "101989".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && actorId.equals(v.optionalId(Attributes.GRAND_BALL_UNBLOCKABLE_VAMPIRE).orElse(null)));
+                if (grandBallUnblockable) {
+                    return true;
+                }
+            }
         }
         for (ActionEffectView effectView : attachedEffects()) {
             for (BlockRestrictionPredicate predicate : effectView.definition().blockRestrictions()) {

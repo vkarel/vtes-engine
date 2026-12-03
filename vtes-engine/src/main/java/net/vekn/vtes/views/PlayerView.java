@@ -195,9 +195,16 @@ public class PlayerView extends View {
      * @return effective hand size
      */
     public int handSize() {
+        int capuchinBonus = game().views()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> "102126".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .mapToInt(v -> v.optionalInteger(Attributes.COUNTERS, 0))
+                .sum();
         return integerValue(Attributes.HAND_SIZE, 0).value()
                 + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0)
-                + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0);
+                + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0)
+                + capuchinBonus;
     }
 
     /**

@@ -562,8 +562,25 @@ public class ReferendumView extends View {
                 && CardRequirements.hasClan("Toreador").test(game(), minion)
                 ? 1
                 : 0;
+        int versaillesBonus = 0;
+        if (CardRequirements.isTitled().test(game(), minion)
+                && CardRequirements.hasSect(net.vekn.vtes.enums.Sect.CAMARILLA).test(game(), minion)) {
+            UUID ctrlId = minion.optionalId(Attributes.CONTROLLER).orElse(null);
+            if (ctrlId != null) {
+                String encoded = optionalString(Attributes.VERSAILLES_BONUS_PLAYERS).orElse("");
+                if (!encoded.isBlank()) {
+                    String ctrlStr = ctrlId.toString();
+                    for (String token : encoded.split(",")) {
+                        if (ctrlStr.equals(token.trim())) {
+                            versaillesBonus++;
+                        }
+                    }
+                }
+            }
+        }
         return Math.max(0,
-                titleVotes + minionVotes + bonusVotes + edgeBurnedBonus + toreadorJusticarBonus - nonPathPenalty);
+                titleVotes + minionVotes + bonusVotes + edgeBurnedBonus + toreadorJusticarBonus + versaillesBonus
+                        - nonPathPenalty);
     }
 
     /**

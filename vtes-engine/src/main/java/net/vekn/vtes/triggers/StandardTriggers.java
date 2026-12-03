@@ -65,6 +65,14 @@ public final class StandardTriggers {
                             player.controlledPermanents().stream()
                                     .filter(v -> v.isInPlay() && v.optionalBoolean(Attributes.LOCKED, false))
                                     .forEach(v -> {
+                                        boolean grandBallLocked = game.views().anyMatch(gb -> gb.isInPlay()
+                                                && !gb.isContested()
+                                                && "101989".equals(gb.optionalString(Attributes.CARD_ID).orElse(null))
+                                                && v.id().equals(gb.optionalId(Attributes.GRAND_BALL_LOCKED_VAMPIRE)
+                                                        .orElse(null)));
+                                        if (grandBallLocked) {
+                                            return;
+                                        }
                                         int stuns = v.optionalInteger(Attributes.STUN_COUNTERS, 0);
                                         if (stuns > 0) {
                                             int remaining = stuns - 1;
@@ -260,9 +268,14 @@ public final class StandardTriggers {
                 .effect((game, trigger, context) -> trigger.subject(game)
                         .map(v -> v.as(PlayerView.class))
                         .ifPresent(player -> {
+                            int infoHighwayBonus = (int) game.views()
+                                    .filter(v -> v.isInPlay() && !v.isContested())
+                                    .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> "100984".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                    .count() * 2;
                             player.set(
                                     Attributes.TRANSFERS,
-                                    game.view().consumeNextInfluenceTransfers());
+                                    game.view().consumeNextInfluenceTransfers() + infoHighwayBonus);
                             net.vekn.vtes.effects.StandardGameActions
                                     .applyInfluencePhaseArchetypes(game, player);
                         }))

@@ -597,4 +597,20 @@ public interface Attributes {
     String TEMP_HAND_SIZE_UNTIL_UNLOCK = "tempHandSizeUntilUnlock";
     /** Integer attribute on {@code PlayerView} for temporary hand-size bonuses expiring at the player's next discard phase. */
     String TEMP_HAND_SIZE_UNTIL_DISCARD = "tempHandSizeUntilDiscard";
+    /** Second target minion UUID argument used by two-target actions such as {@code Toreador Grand Ball}. */
+    String TARGET_MINION_2 = "targetMinion2";
+    /** Comma-separated player UUIDs on {@code ReferendumView} granted +1 vote per titled Camarilla vampire by {@code Elysium: The Palace of Versailles}. */
+    String VERSAILLES_BONUS_PLAYERS = "versaillesBonusPlayers";
+    /** Vampire UUID on {@code Toreador Grand Ball} that does not unlock as normal during its controller's unlock phase. */
+    String GRAND_BALL_LOCKED_VAMPIRE = "grandBallLockedVampire";
+    /** Vampire UUID on {@code Toreador Grand Ball} whose non-bleed actions cannot be blocked. */
+    String GRAND_BALL_UNBLOCKABLE_VAMPIRE = "grandBallUnblockableVampire";
+    /** Boolean flag on {@code Visit from the Capuchin} skipping replacement counter burn when replacing itself on play. */
+    String CAPUCHIN_SKIP_SELF_REPLACE = "capuchinSkipSelfReplace";
+    /** Boolean flag on {@code ActionView} marking an undirected Nosferatu action to unlock the actor on success via {@code Warsaw Station}. */
+    String WARSAW_STATION_UNLOCK = "warsawStationUnlock";
+    /** Integer attribute on {@code PlayerView} tracking remaining {@code Smiling Jack, The Anarch} unlock-phase counters to pay. */
+    String SMILING_JACK_PENDING = "smilingJackPending";
+    /** Combat UUID on {@code Guardian Angel} tracking the combat in which its once-per-combat damage prevention was used. */
+    String GUARDIAN_ANGEL_PREVENT_COMBAT_ID = "guardianAngelPreventCombatId";
 }
