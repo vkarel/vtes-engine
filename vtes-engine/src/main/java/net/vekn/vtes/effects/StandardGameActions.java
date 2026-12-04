@@ -720,6 +720,11 @@ public final class StandardGameActions {
      */
     public static final String FEVER_PITCH_ATTACH_DECISION = "102321:attach_decision";
     /**
+     * Internal follow-up decision ID for {@code Rutor's Hand [THA]} allowing the
+     * acting vampire to burn 3 blood to be immune to the 1 aggravated damage.
+     */
+    public static final String RUTORS_HAND_DECISION = "101664:decision";
+    /**
      * GameAction ID for {@code Gnaeus Aemilius Augustinus} unlock-phase prey minion
      * damage choice.
      */
@@ -5557,7 +5562,8 @@ public final class StandardGameActions {
                 pocketOutOfTimeQueueCombat(),
                 showOfForceStrengthInf(),
                 showOfForceStrengthSup(),
-                anarchFreePressHunt()));
+                anarchFreePressHunt(),
+                rutorsHandDecision()));
         definitions.addAll(cards.gameActionDefinitions());
         return new GameActionDefinitionsRepository(definitions);
     }
@@ -13392,6 +13398,390 @@ public final class StandardGameActions {
         if (hasCarversInPlay) {
             minion.set(Attributes.HOSTAGE_COUNTERS,
                     minion.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) + 1);
+        }
+    }
+
+    private static final Set<String> ANIMAL_RETAINER_CARD_IDS = Set.of(
+            "100568", // Dog Pack
+            "102317", // Dread Mastiff
+            "100593", // Duma Rafiki
+            "100626", // Elephant Guardian
+            "102249", // Feral Hound
+            "100956", // Ilomba
+            "101017", // Jackal
+            "101254", // Murder of Crows
+            "101340", // Owl Companion
+            "101545", // Raptor
+            "101550", // Raven Spy
+            "101914", // Swarm
+            "102191"  // Wolf Companion
+    );
+
+    private static boolean isAnimalRetainer(Card card) {
+        if (card == null || !"Retainer".equals(card.get(Card.TYPE))) {
+            return false;
+        }
+        return "Animal".equalsIgnoreCase(card.get(Card.SUBTYPE))
+                || ANIMAL_RETAINER_CARD_IDS.contains(card.id());
+    }
+
+    private static int startingAnimalRetainerLife(Game game, View subject, Card card) {
+        int printedLife = CardCostCalculator.parsePrintedCost(card, Card.LIFE);
+        if (printedLife > 0) {
+            return printedLife;
+        }
+        return switch (card.id()) {
+            case "100626" -> 3; // Elephant Guardian
+            case "102317", "100593", "102191" -> 2; // Dread Mastiff, Duma Rafiki, Wolf Companion
+            case "101550" -> hasSuperiorDiscipline("ani").test(game, subject) ? 2 : 1; // Raven Spy
+            default -> 1;
+        };
+    }
+
+    /**
+     * Returns entity UUIDs of animal retainer cards in {@code actingMinion}'s
+     * controller's hand that can be employed via
+     * {@code Biothaumaturgic Experiment [tha]} (ignoring clan/sect/discipline
+     * requirements, paying normal blood/pool cost plus {@code extraPoolRequired}).
+     *
+     * @param game              the current game instance, may be {@code null}
+     * @param actingMinion      the acting minion view, may be {@code null}
+     * @param extraPoolRequired additional pool cost required for the action card
+     *                          itself
+     * @return list of eligible hand card entity UUIDs
+     */
+    public static List<UUID> eligibleAnimalRetainersInHand(
+            Game game, View actingMinion, int extraPoolRequired) {
+        if (game == null || actingMinion == null
+                || Boolean.parseBoolean(actingMinion.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS))) {
+            return List.of();
+        }
+        PlayerView controller = resolvePlayerView(game, actingMinion.controllerId());
+        if (controller == null) {
+            return List.of();
+        }
+        int availablePool = controller.pool();
+        int availableBlood = actingMinion.optionalInteger(Attributes.BLOOD, 0);
+        List<UUID> result = new ArrayList<>();
+        for (View cardView : controller.hand()) {
+            Card card = cardView.optionalCard().orElse(null);
+            if (!isAnimalRetainer(card)) {
+                continue;
+            }
+            if (card.isUnique() && game.views().anyMatch(v -> v.isInPlay()
+                    && card.id().equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                continue;
+            }
+            int poolCost = CardCostCalculator.parsePrintedCost(card, Card.POOL_COST);
+            int bloodCost = CardCostCalculator.parsePrintedCost(card, Card.BLOOD_COST);
+            if (availablePool >= extraPoolRequired + poolCost && availableBlood >= bloodCost) {
+                result.add(cardView.id());
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Resolves {@code Biothaumaturgic Experiment [tha]}: employs the chosen animal
+     * retainer from the acting player's hand onto the acting vampire, ignoring
+     * requirements and paying its printed blood/pool cost as normal.
+     *
+     * @param game   the current game instance, may be {@code null}
+     * @param action the ongoing action view, may be {@code null}
+     */
+    public static void resolveBiothaumaturgicExperimentInferior(Game game, ActionView action) {
+        if (game == null || action == null) {
+            return;
+        }
+        View actor = action.actingMinion().orElse(null);
+        UUID targetCardId = action.optionalId(Attributes.TARGET_CARD).orElse(null);
+        if (actor == null || targetCardId == null
+                || Boolean.parseBoolean(actor.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS))) {
+            return;
+        }
+        View retainer = game.views().filter(v -> targetCardId.equals(v.id())).findFirst().orElse(null);
+        if (retainer == null
+                || retainer.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND) {
+            return;
+        }
+        Card card = retainer.optionalCard().orElse(null);
+        if (!isAnimalRetainer(card)) {
+            return;
+        }
+        PlayerView controller = resolvePlayerView(game, actor.controllerId());
+        if (controller == null) {
+            return;
+        }
+        int poolCost = CardCostCalculator.parsePrintedCost(card, Card.POOL_COST);
+        int bloodCost = CardCostCalculator.parsePrintedCost(card, Card.BLOOD_COST);
+        if (poolCost > 0) {
+            payPool(game, controller, poolCost);
+        }
+        if (bloodCost > 0) {
+            payBlood(actor, bloodCost);
+        }
+        retainer.set(Attributes.LIFE, startingAnimalRetainerLife(game, actor, card));
+        retainer.moveTo(Region.IN_PLAY);
+        actor.attachView(retainer);
+        game.checkContest(retainer);
+        retainer.syncProvidedGameActions();
+        actor.reconcile();
+        controller.reconcile();
+        game.reconcile();
+    }
+
+    /**
+     * Resolves {@code Biothaumaturgic Experiment [THA]}: puts the card in play
+     * attached to the chosen minion controlled by the acting player (+1 strength
+     * and 1 optional maneuver each combat).
+     *
+     * @param game   the current game instance, may be {@code null}
+     * @param action the ongoing action view, may be {@code null}
+     */
+    public static void resolveBiothaumaturgicExperimentSuperior(Game game, ActionView action) {
+        if (game == null || action == null) {
+            return;
+        }
+        View card = action.sourceCard().orElse(null);
+        UUID targetMinionId = action.optionalId(Attributes.TARGET_MINION).orElse(null);
+        if (card == null || targetMinionId == null) {
+            return;
+        }
+        View target = game.views().filter(v -> targetMinionId.equals(v.id())).findFirst().orElse(null);
+        if (target == null) {
+            return;
+        }
+        card.moveTo(Region.IN_PLAY);
+        target.attachView(card);
+        target.reconcile();
+        action.actingPlayer().ifPresent(PlayerView::reconcile);
+        game.reconcile();
+    }
+
+    /**
+     * Resolves {@code Rutor's Hand}: attaches the card to the acting vampire
+     * locked, then applies 1 unpreventable environmental aggravated damage — or, at
+     * superior {@code [THA]} when the vampire has at least 3 blood, opens
+     * {@link #RUTORS_HAND_DECISION} allowing the controller to burn 3 blood to be
+     * immune to that aggravated damage.
+     *
+     * @param game     the current game instance, may be {@code null}
+     * @param action   the ongoing action view, may be {@code null}
+     * @param superior {@code true} if played at superior Blood Sorcery/Thaumaturgy
+     */
+    public static void resolveRutorsHand(Game game, ActionView action, boolean superior) {
+        if (game == null || action == null) {
+            return;
+        }
+        View actor = action.actingMinion().orElse(null);
+        View card = action.sourceCard().orElse(null);
+        if (actor == null || card == null) {
+            return;
+        }
+        card.set(Attributes.LOCKED, true);
+        card.moveTo(Region.IN_PLAY);
+        actor.attachView(card);
+        card.syncProvidedGameActions();
+        actor.reconcile();
+        action.actingPlayer().ifPresent(PlayerView::reconcile);
+        game.reconcile();
+
+        if (superior && actor.optionalInteger(Attributes.BLOOD, 0) >= 3) {
+            openFollowUpPrompt(
+                    game,
+                    RUTORS_HAND_DECISION,
+                    action.actingPlayerId(),
+                    action.actingPlayerId(),
+                    action.id(),
+                    Map.of(Attributes.TARGET_MINION, actor.id().toString()));
+        } else {
+            applyNonCombatAggravatedDamage(game, actor, 1);
+        }
+    }
+
+    /**
+     * Builds the {@link #RUTORS_HAND_DECISION} follow-up prompt allowing the
+     * controller of a vampire who resolved {@code Rutor's Hand [THA]} to burn 3
+     * blood to be immune to its 1 aggravated damage, or take the aggravated damage.
+     *
+     * @return the {@code 101664:decision} {@link GameActionDefinition}
+     */
+    public static GameActionDefinition rutorsHandDecision() {
+        return GameActionDefinitionBuilder.create(RUTORS_HAND_DECISION)
+                .name("Rutor's Hand [THA]: Burn 3 Blood or Take 1 Aggravated Damage")
+                .use()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument.builder(
+                        Attributes.RUTORS_HAND_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .options(actionView -> List.of(
+                                new ArgumentPromptSpec.OptionItem("BURN_3_BLOOD", "Burn 3 blood (immune to damage)"),
+                                new ArgumentPromptSpec.OptionItem("TAKE_DAMAGE", "Take 1 aggravated damage")))
+                        .build())
+                .evaluate((game, actionView) -> {
+                    UUID actorId = actionView.mandatoryId(Attributes.TARGET_MINION);
+                    View actor = game.views().filter(v -> actorId.equals(v.id())).findFirst().orElse(null);
+                    if (actor == null) {
+                        return;
+                    }
+                    String choice = actionView.mandatoryString(Attributes.RUTORS_HAND_CHOICE);
+                    if ("BURN_3_BLOOD".equalsIgnoreCase(choice)
+                            && actor.optionalInteger(Attributes.BLOOD, 0) >= 3) {
+                        payBlood(actor, 3);
+                    } else {
+                        applyNonCombatAggravatedDamage(game, actor, 1);
+                    }
+                    game.reconcile();
+                })
+                .build();
+    }
+
+    /**
+     * Returns entity UUIDs of combat cards (including hybrid cards whose type
+     * includes {@code Combat}) currently in {@code playerId}'s hand.
+     *
+     * @param game     the current game instance, may be {@code null}
+     * @param playerId Methuselah entity UUID, may be {@code null}
+     * @return list of matching hand card entity UUIDs
+     */
+    public static List<UUID> eligibleCombatCardsInHand(Game game, UUID playerId) {
+        if (game == null || playerId == null) {
+            return List.of();
+        }
+        PlayerView player = resolvePlayerView(game, playerId);
+        if (player == null) {
+            return List.of();
+        }
+        return player.hand().stream()
+                .filter(v -> v.optionalCard()
+                        .map(c -> c.get(Card.TYPE))
+                        .map(t -> t.contains("Combat"))
+                        .orElse(false))
+                .map(View::id)
+                .toList();
+    }
+
+    /**
+     * Discards {@code cardId} from {@code playerId}'s hand directly to their ash
+     * heap without drawing a replacement card (used when discarding as a cost, e.g.
+     * {@code Haqim's Law: Retribution}).
+     *
+     * @param game     the current game instance, may be {@code null}
+     * @param playerId Methuselah entity UUID, may be {@code null}
+     * @param cardId   hand card entity UUID to discard, may be {@code null}
+     */
+    public static void discardCardFromHandWithoutDraw(Game game, UUID playerId, UUID cardId) {
+        if (game == null || playerId == null || cardId == null) {
+            return;
+        }
+        PlayerView player = resolvePlayerView(game, playerId);
+        if (player == null) {
+            return;
+        }
+        View card = game.views().filter(v -> cardId.equals(v.id())).findFirst().orElse(null);
+        if (card == null
+                || card.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND) {
+            return;
+        }
+        card.set(Attributes.INDEX, player.ashHeap().size());
+        card.moveTo(Region.ASH_HEAP);
+        List<View> remaining = new ArrayList<>(player.hand());
+        remaining.removeIf(v -> cardId.equals(v.id()));
+        for (int i = 0; i < remaining.size(); i++) {
+            remaining.get(i).set(Attributes.INDEX, i);
+        }
+        player.reconcile();
+    }
+
+    /**
+     * Returns {@code true} if the current {@link GameWindow#CANCEL_WINDOW} contains
+     * a {@link Card#isFrenzy() frenzy} card being played on a Salubri controlled by
+     * {@code controllerId} (for {@code Meditative Grove}).
+     *
+     * @param game         the current game instance, may be {@code null}
+     * @param controllerId Methuselah entity UUID controlling {@code Meditative Grove}
+     * @return {@code true} if a frenzy card is being played on a controlled Salubri
+     */
+    public static boolean isFrenzyPlayedOnControlledSalubri(Game game, UUID controllerId) {
+        if (game == null || controllerId == null) {
+            return false;
+        }
+        GameActionView currentGa = game.view().currentGameAction().orElse(null);
+        if (currentGa == null) {
+            return false;
+        }
+        boolean isFrenzy = currentGa.provider()
+                .flatMap(View::optionalCard)
+                .map(Card::isFrenzy)
+                .orElse(false);
+        if (!isFrenzy) {
+            return false;
+        }
+        java.util.function.Predicate<View> isControlledSalubri = v -> v != null
+                && controllerId.equals(v.controllerId())
+                && isVampire().test(game, v)
+                && hasClan("Salubri").test(game, v);
+        // 1. Explicit minion target argument
+        UUID targetId = currentGa.optionalId(Attributes.TARGET_MINION).orElse(null);
+        if (targetId != null) {
+            View target = game.views().filter(v -> targetId.equals(v.id())).findFirst().orElse(null);
+            if (isControlledSalubri.test(target)) {
+                return true;
+            }
+        }
+        // 2. Subject minion itself is a controlled Salubri
+        if (currentGa.subject().filter(isControlledSalubri).isPresent()) {
+            return true;
+        }
+        // 3. Frenzy card played in combat against a controlled Salubri
+        CombatView combat = game.view().currentCombat().orElse(null);
+        UUID subjectId = currentGa.subjectId().orElse(null);
+        if (combat != null && subjectId != null && combat.isCombatant(subjectId)) {
+            UUID oppId = combat.opposingMinionId(subjectId);
+            View opp = game.views().filter(v -> oppId.equals(v.id())).findFirst().orElse(null);
+            return isControlledSalubri.test(opp);
+        }
+        return false;
+    }
+
+    /**
+     * Applies {@code Priority Contract} ({@code 101487}) when an attached minion is
+     * about to leave {@link Region#READY} (to torpor, ash heap, uncontrolled, or
+     * removed when controller is ousted): burns the uncontested contract to its
+     * owner's ash heap and grants its controller {@code +3} pool.
+     *
+     * @param game               the current game instance, may be {@code null}
+     * @param leavingReadyMinion the ready minion leaving the ready region, may be
+     *                           {@code null}
+     */
+    public static void applyPriorityContractOnLeaveReady(Game game, View leavingReadyMinion) {
+        if (game == null || leavingReadyMinion == null) {
+            return;
+        }
+        if (leavingReadyMinion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+            return;
+        }
+        for (View attached : List.copyOf(leavingReadyMinion.attachedViews())) {
+            if (!attached.isInPlay()
+                    || attached.isContested()
+                    || !"101487".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))) {
+                continue;
+            }
+            PlayerView contractCtrl = resolvePlayerView(game, attached.controllerId());
+            if (contractCtrl == null || contractCtrl.isOusted()) {
+                continue;
+            }
+            leavingReadyMinion.detachView(attached);
+            attached.revokeProvidedGameActions();
+            attached.set(Attributes.PRIORITY_CONTRACT_HUNTER, (String) null);
+            attached.set(Attributes.LOCKED, false);
+            attached.moveTo(Region.ASH_HEAP);
+            contractCtrl.set(Attributes.POOL, contractCtrl.pool() + 3);
+            contractCtrl.reconcile();
+            PlayerView owner = resolvePlayerView(game, attached.optionalId(Attributes.OWNER).orElse(null));
+            if (owner != null && !owner.id().equals(contractCtrl.id())) {
+                owner.reconcile();
+            }
         }
     }
 }

@@ -725,4 +725,10 @@ public interface Attributes {
     String ANARCH_FREE_PRESS_CHOICE = "anarchFreePressChoice";
     /** Integer count of hostage counters on a vampire in torpor placed by {@code Carver's Meat Packing and Storage}. */
     String HOSTAGE_COUNTERS = "hostageCounters";
+    /** Choice argument key for {@code Rutor's Hand [THA]} ({@code BURN_3_BLOOD} or {@code TAKE_DAMAGE}). */
+    String RUTORS_HAND_CHOICE = "rutorsHandChoice";
+    /** Action UUID stored on an in-play {@code Haqim's Law: Retribution} enforcing once-per-action use per copy. */
+    String HAQIMS_LAW_RETRIBUTION_USED_ACTION = "haqimsLawRetributionUsedAction";
+    /** Minion UUID of the chosen ready Banu Haqim stored on an in-play {@code Priority Contract}. */
+    String PRIORITY_CONTRACT_HUNTER = "priorityContractHunter";
 }

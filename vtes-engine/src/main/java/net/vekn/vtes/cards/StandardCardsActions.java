@@ -449,14 +449,55 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("tha")
                 .poolCost(1)
+                .attributeEffect(Attributes.STRENGTH, 1)
+                .combatEffect(CombatEffectDefinition.builder("100162:maneuver")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .maneuverGrant(ManeuverGrant.builder("100162:maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .name("Biothaumaturgic Experiment [tha] (Employ Animal Retainer)")
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction(StandardGameActions::resolveBiothaumaturgicExperimentInferior))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(EntityType.CARD)
+                                .regions(Region.HAND)
+                                .candidates(av -> av.subject()
+                                        .map(s -> StandardGameActions.eligibleAnimalRetainersInHand(
+                                                av.game(), s, 1))
+                                        .orElse(List.of()))
+                                .build())
                         .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1))))
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayPool(1),
+                                (game, subject) -> !StandardGameActions
+                                        .eligibleAnimalRetainersInHand(game, subject, 1).isEmpty()))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .name("Biothaumaturgic Experiment [THA] (Attach +1 Strength & Maneuver)")
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction(StandardGameActions::resolveBiothaumaturgicExperimentSuperior))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION)
+                                .regions(Region.READY)
+                                .candidates(av -> av.game().views()
+                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null)
+                                                == Region.READY
+                                                && isMinion().test(av.game(), v)
+                                                && av.controllerId().equals(v.controllerId()))
+                                        .map(View::id)
+                                        .toList())
+                                .build())
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100167")
                 .name("Black Hand Emissary")
@@ -3077,12 +3118,55 @@ final class StandardCardsActions {
                 .name("Hunter's Mark")
                 .type("Action")
                 .disciplines("cel tha")
+                .combatEffect(CombatEffectDefinition.builder("102228:press")
+                        .duration(CombatEffectDuration.UNTIL_USED)
+                        .initialUses(1)
+                        .pressGrant(PressGrant.builder("press")
+                                .direction(PressDirection.EITHER)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
+                .combatEffect(CombatEffectDefinition.builder("102228:no_sce_round1")
+                        .duration(CombatEffectDuration.ROUND)
+                        .initialUses(-1)
+                        .forbidsStrike((game, combat, effect, striker, candidate) -> {
+                            if (combat.round() == 1
+                                    && candidate.kind() == StrikeKind.COMBAT_ENDS
+                                    && effect.subjectId().map(striker.id()::equals).orElse(false)) {
+                                return Optional.of(
+                                        "Hunter's Mark [CEL][THA] forbids Strike: Combat Ends during round 1");
+                            }
+                            return Optional.empty();
+                        }))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .name("Hunter's Mark [cel][tha]")
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction)
+                                .combatCarryover(CombatCarryoverSpec.onEnterCombat(
+                                        CombatCarryoverSpec.Target.ACTING_MINION, "102228:press")))
+                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) ->
+                                StandardGameActions.minionTargetValidator(isReady()).test(actionView, valueStr)
+                                        && !actionView.controllerId().equals(
+                                                actionView.game().getView(UUID.fromString(valueStr.trim()))
+                                                        .controllerId()))
                         .assignable(allOf(isVampire(), hasAllDisciplines("cel", "tha")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .name("Hunter's Mark [CEL][THA]")
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction)
+                                .combatCarryover(CombatCarryoverSpec.onEnterCombat(
+                                        CombatCarryoverSpec.Target.ACTING_MINION, "102228:press"))
+                                .combatCarryover(CombatCarryoverSpec.onEnterCombat(
+                                        CombatCarryoverSpec.Target.DEFENDING_MINION, "102228:no_sce_round1")))
+                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) ->
+                                StandardGameActions.minionTargetValidator(isReady()).test(actionView, valueStr)
+                                        && !actionView.controllerId().equals(
+                                                actionView.game().getView(UUID.fromString(valueStr.trim()))
+                                                        .controllerId()))
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("cel", "tha")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 
@@ -5311,13 +5395,53 @@ final class StandardCardsActions {
                 .disciplines("tha")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .name("Rutor's Hand [tha]")
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveRutorsHand(
+                                        game, action, false)))
                         .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(1),
+                                (game, subject) -> !hasAttachedCardId(subject, "101664")))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .name("Rutor's Hand [THA]")
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveRutorsHand(
+                                        game, action, true)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(1),
+                                (game, subject) -> !hasAttachedCardId(subject, "101664")))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("101664:unlock")
+                        .name("Rutor's Hand: Lock to Unlock Vampire")
+                        .use()
+                        .assignable(isVampire())
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject != null
+                                && subject.id().equals(provider.attachedToId().orElse(null))
+                                && isReady().test(game, subject)
+                                && isLocked().test(game, subject)
+                                && inPhase(Phase.MINION).test(game, subject)
+                                && game.view().currentWindow() == net.vekn.vtes.enums.GameWindow.MINION_PHASE_ACTION
+                                && subject.controllerId().equals(game.view().activePlayerId()))
+                        .evaluate((game, av) -> {
+                            av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true));
+                            av.subject().ifPresent(s -> s.set(Attributes.LOCKED, false));
+                            game.reconcile();
+                        })));
 
         add(cards, CardBuilder.create("101672")
                 .name("Sacrificial Lamb")

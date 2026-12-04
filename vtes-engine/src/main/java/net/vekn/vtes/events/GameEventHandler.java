@@ -195,6 +195,11 @@ public class GameEventHandler {
                 .enter();
         PlayerView player = game.view().player(event.playerId());
         if (!player.isOusted()) {
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .toList()
+                    .forEach(readyMinion -> StandardGameActions.applyPriorityContractOnLeaveReady(game, readyMinion));
             game.view().oustPlayer(player);
             game.queue().push(new TriggerEvent(TriggerContext.of(TriggerType.PLAYER_OUSTED, player.id())));
         }
@@ -332,6 +337,22 @@ public class GameEventHandler {
                 || currentRegion == event.targetRegion()) {
             context.leave();
             return;
+        }
+
+        if (currentRegion == Region.READY && permanent.type() == EntityType.MINION) {
+            StandardGameActions.applyPriorityContractOnLeaveReady(game, permanent);
+        } else if ("101487".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))
+                && permanent.isInPlay()
+                && !permanent.isContested()) {
+            permanent.attachedTo()
+                    .filter(host -> host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && game.queue().stream().anyMatch(queued -> queued instanceof BurnPermanentEvent b
+                                    && host.id().equals(b.permanentId())))
+                    .ifPresent(host -> StandardGameActions.applyPriorityContractOnLeaveReady(game, host));
+            if (permanent.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP) {
+                context.leave();
+                return;
+            }
         }
 
         for (View stale : List.copyOf(permanent.attachedViews())) {
@@ -689,6 +710,10 @@ public class GameEventHandler {
         UUID previousControllerId = minionView.optionalId(Attributes.CONTROLLER).orElse(null);
         PlayerView ownerPlayer = resolvePlayerView(game, ownerId);
         PlayerView previousController = resolvePlayerView(game, previousControllerId);
+
+        if (currentRegion == Region.READY && targetRegion != Region.READY) {
+            StandardGameActions.applyPriorityContractOnLeaveReady(game, minionView);
+        }
 
         if (targetRegion == Region.ASH_HEAP || targetRegion == Region.REMOVED) {
             boolean hasOtherReadyMinion = targetRegion == Region.ASH_HEAP

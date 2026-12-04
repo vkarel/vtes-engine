@@ -2761,7 +2761,55 @@ final class StandardCardsMasters {
                         .assignable(isPlayer())
                         .usable(allOf(
                                 inPhase(Phase.MASTER),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Banu Haqim")))))));
+                                controlsMinionMatching(allOf(isReady(), hasClan("Banu Haqim")))))
+                        .evaluate((game, actionView) -> StandardGameActions.putPlayedMasterInPlay(
+                                game, actionView, actionView.controller())))
+                .providedGameAction(GameActionDefinitionBuilder.create("102226:bleed")
+                        .name("Haqim's Law: Retribution: Discard Combat Card for +1 Bleed")
+                        .use()
+                        .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
+                        .usable(allOf(
+                                hasActiveAction(),
+                                hasImpulse(),
+                                isActingMinion(),
+                                isBleedAction(),
+                                inActionState(
+                                        net.vekn.vtes.enums.ActionState.DECLARED,
+                                        net.vekn.vtes.enums.ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                        net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS),
+                                hasNoBlockingMinion()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && provider.controllerId().equals(subject.controllerId())
+                                && game.view().currentAction()
+                                        .map(a -> !a.id().equals(provider
+                                                .optionalId(Attributes.HAQIMS_LAW_RETRIBUTION_USED_ACTION)
+                                                .orElse(null)))
+                                        .orElse(false)
+                                && !StandardGameActions.eligibleCombatCardsInHand(
+                                        game, provider.controllerId()).isEmpty())
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(EntityType.CARD)
+                                .regions(Region.HAND)
+                                .candidates(av -> av.provider()
+                                        .map(p -> StandardGameActions.eligibleCombatCardsInHand(
+                                                av.game(), p.controllerId()))
+                                        .orElse(List.of()))
+                                .build())
+                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                            UUID cardToDiscard = av.mandatoryId(Attributes.TARGET_CARD);
+                            StandardGameActions.discardCardFromHandWithoutDraw(
+                                    game, provider.controllerId(), cardToDiscard);
+                            game.view().currentAction().ifPresent(action -> {
+                                provider.set(Attributes.HAQIMS_LAW_RETRIBUTION_USED_ACTION, action.id());
+                                action.set(Attributes.BLEED_AMOUNT,
+                                        action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
+                                action.reconcile();
+                            });
+                            game.reconcile();
+                        }))));
 
         add(cards, CardBuilder.create("100895")
                 .name("Haven Affinity")
@@ -3477,16 +3525,25 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101171")
                 .name("Market Square")
                 .type("Master")
+                .unique()
                 .location()
                 .clan("Banu Haqim")
                 .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(1),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Banu Haqim")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        1, controlsMinionMatching(allOf(isReady(), hasClan("Banu Haqim")))))
+                .providedGameAction(GameActionDefinitionBuilder.create("101171:intercept")
+                        .name("Market Square: +1 Intercept")
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Market Square"))
+                        .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
+                        .usable(allOf(isBlockingMinion(), canGainIntercept()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject != null
+                                && provider.controllerId().equals(subject.controllerId()))
+                        .evaluate(av -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true)))));
 
         add(cards, CardBuilder.create("101183")
                 .name("Masquerade Endangered")
@@ -3508,17 +3565,30 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("102252")
                 .name("Meditative Grove")
                 .type("Master")
+                .unique()
                 .location()
                 .huntingGround()
                 .clan("Salubri")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                .gameAction(StandardGameActions.clanHuntingGroundPlay("Salubri", 2))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood(hasClan("Salubri")))
+                .providedGameAction(GameActionDefinitionBuilder.create("102252:cancel_frenzy")
+                        .name("Meditative Grove: Lock to Cancel Frenzy Card")
+                        .use()
                         .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Salubri")))))));
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject != null
+                                && subject.id().equals(provider.controllerId())
+                                && game.view().currentWindow() == GameWindow.CANCEL_WINDOW
+                                && hasPriority().test(game, subject)
+                                && StandardGameActions.isFrenzyPlayedOnControlledSalubri(game, subject.id()))
+                        .evaluate((game, av) -> {
+                            av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true));
+                            av.cancelParent();
+                        })));
 
         add(cards, CardBuilder.create("101198")
                 .name("Memories of Mortality")
@@ -4474,6 +4544,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101487")
                 .name("Priority Contract")
                 .type("Master")
+                .unique()
                 .trifle()
                 .clan("Banu Haqim")
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -4481,7 +4552,87 @@ final class StandardCardsMasters {
                         .assignable(isPlayer())
                         .usable(allOf(
                                 inPhase(Phase.MASTER),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Banu Haqim")))))));
+                                controlsMinionMatching(allOf(isReady(), hasClan("Banu Haqim"))),
+                                (game, subject) -> {
+                                    if (game == null || !(subject instanceof PlayerView player)) {
+                                        return false;
+                                    }
+                                    PlayerView prey = player.prey();
+                                    if (prey == null || prey.isOusted()) {
+                                        return false;
+                                    }
+                                    return game.views().anyMatch(v ->
+                                            v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                    && isMinion().test(game, v)
+                                                    && prey.id().equals(v.controllerId()));
+                                }))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION_2)
+                                .entityTypes(EntityType.MINION)
+                                .regions(Region.READY)
+                                .candidates(av -> av.game().views()
+                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null)
+                                                == Region.READY
+                                                && isVampire().test(av.game(), v)
+                                                && hasClan("Banu Haqim").test(av.game(), v)
+                                                && av.controllerId().equals(v.controllerId()))
+                                        .map(View::id)
+                                        .toList())
+                                .build())
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION)
+                                .regions(Region.READY)
+                                .candidates(av -> {
+                                    PlayerView ctrl = av.game().view().player(av.controllerId());
+                                    PlayerView prey = ctrl.prey();
+                                    if (prey == null || prey.isOusted()) {
+                                        return List.of();
+                                    }
+                                    return av.game().views()
+                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null)
+                                                    == Region.READY
+                                                    && isMinion().test(av.game(), v)
+                                                    && prey.id().equals(v.controllerId()))
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())
+                        .evaluate((game, av) -> av.provider().ifPresent(card -> {
+                            UUID hunterId = av.mandatoryId(Attributes.TARGET_MINION_2);
+                            UUID targetId = av.mandatoryId(Attributes.TARGET_MINION);
+                            View target = game.getView(targetId);
+                            card.set(Attributes.PRIORITY_CONTRACT_HUNTER, hunterId);
+                            card.moveTo(Region.IN_PLAY);
+                            target.attachView(card);
+                            game.checkContest(card);
+                            card.syncProvidedGameActions();
+                            game.reconcile();
+                        })))
+                .providedGameAction(GameActionDefinitionBuilder.create("101487:enter_combat")
+                        .name("Priority Contract: Enter Combat")
+                        .action(ActionDefinition.builder("101487:enter_combat")
+                                .enterCombat()
+                                .baseStealth(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> action.sourceCard()
+                                        .flatMap(View::attachedToId)
+                                        .ifPresent(hostId -> CombatView.createFromAction(
+                                                game, action, hostId, false)))
+                                .build())
+                        .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && provider.controllerId().equals(subject.controllerId())
+                                && provider.optionalId(Attributes.PRIORITY_CONTRACT_HUNTER)
+                                        .map(subject.id()::equals)
+                                        .orElse(false)
+                                && isReadyAndUnlocked().test(game, subject)
+                                && inPhase(Phase.MINION).test(game, subject)
+                                && provider.attachedTo()
+                                        .filter(host -> host.optionalEnum(Attributes.REGION, Region.class, null)
+                                                == Region.READY)
+                                        .isPresent())));
 
         add(cards, CardBuilder.create("102334")
                 .name("Privileged Position")

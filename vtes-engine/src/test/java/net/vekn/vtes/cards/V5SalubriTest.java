@@ -449,4 +449,109 @@ class V5SalubriTest {
         assertThat(opp.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(salubri.optionalBoolean(Attributes.LOCKED, false)).isFalse();
     }
+
+    @Test
+    void meditativeGroveGrantsSalubriBloodInUnlockAndCancelsFrenzyCard() {
+        Table t = createThreePlayerTable();
+        CardView salubri = spawnMinion(t, t.alice(), "201663", 3); // Abaddon (Salubri, G7)
+        CardView nonSalubri = spawnMinion(t, t.alice(), "201587", 3); // Farah Sarroub (Banu Haqim)
+        CardView opp = spawnMinion(t, t.bob(), "201579", 5); // Brujah with pot/ani
+        CardView grove = spawnHandCard(t, t.alice(), "102252");
+
+        assertThat(grove.card().isImplemented()).isTrue();
+        assertThat(grove.card().isUnique()).isTrue();
+        assertThat(grove.card().isLocation()).isTrue();
+        assertThat(grove.card().isHuntingGround()).isTrue();
+
+        // Play Meditative Grove in Master phase (costs 2 pool, requires ready Salubri)
+        t.game().view().setPhase(Phase.MASTER);
+        t.game().view().setWindow(GameWindow.MASTER_PHASE);
+        t.alice().set(Attributes.MASTER_ACTIONS, 1);
+        t.game().reconcile();
+
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId("102252")
+                .subjectId(t.alice().id())
+                .providerId(grove.id())
+                .build());
+        t.game().handleAllEvents();
+        passCancelWindow(t);
+
+        assertThat(grove.region()).isEqualTo(Region.IN_PLAY);
+        assertThat(t.alice().pool()).isEqualTo(18);
+
+        // Unlock phase: Salubri gains 1 blood; non-Salubri is NOT a valid target
+        t.game().view().setPhase(Phase.UNLOCK);
+        t.game().view().setWindow(GameWindow.UNLOCK_PHASE);
+        t.game().reconcile();
+
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId("102252_2")
+                .subjectId(t.alice().id())
+                .providerId(grove.id())
+                .build());
+        t.game().handleAllEvents();
+
+        assertThatThrownBy(() -> {
+            t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
+                    .gameId(t.game().id())
+                    .playerId(t.alice().id())
+                    .argumentName(Attributes.TARGET_MINION)
+                    .value(nonSalubri.id().toString())
+                    .build());
+            t.game().handleAllEvents();
+        }).isInstanceOf(EngineInvalidArgumentException.class);
+
+        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .argumentName(Attributes.TARGET_MINION)
+                .value(salubri.id().toString())
+                .build());
+        t.game().handleAllEvents();
+        passCancelWindow(t);
+        assertThat(salubri.blood()).isEqualTo(4);
+
+        // Combat: Bob plays frenzy card Rage of Apedemak (102336) against Alice's Salubri
+        t.game().view().setPhase(Phase.MINION);
+        t.game().view().setWindow(GameWindow.MINION_PHASE_ACTION);
+        t.game().reconcile();
+
+        CombatView combat = CombatView.createStandalone(t.game(), opp.id(), salubri.id());
+        CardView rage = spawnHandCard(t, t.bob(), "102336");
+        assertThat(rage.card().isFrenzy()).isTrue();
+
+        Entity frenzyGa = Entity.builder()
+                .id(UUID.randomUUID())
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.GAME_ACTION_ID, "102336")
+                .attribute(Attributes.OWNER, t.bob().id())
+                .attribute(Attributes.CONTROLLER, t.bob().id())
+                .attribute(Attributes.SUBJECT, opp.id())
+                .attribute(Attributes.PROVIDER, rage.id())
+                .build();
+        t.game().registerEntity(frenzyGa);
+        t.game().view().set(Attributes.GAME_ACTION, frenzyGa.id());
+        t.game().view().set(Attributes.PRIORITY_PLAYER, t.alice().id());
+        t.game().view().setWindow(GameWindow.CANCEL_WINDOW);
+        t.game().reconcile();
+
+        // Alice locks Meditative Grove to cancel the frenzy card
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId("102252:cancel_frenzy")
+                .subjectId(t.alice().id())
+                .providerId(grove.id())
+                .build());
+        t.game().handleAllEvents();
+        passCancelWindow(t);
+
+        assertThat(grove.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        assertThat(combat.attachedEffects()).isEmpty();
+    }
 }
