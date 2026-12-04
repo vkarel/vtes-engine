@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ClientEntity, ClientPlayer, KrcgCard } from '../types/protocol';
+import { formatActionChoiceLabel } from './ActionPanel';
 import {
+  collectActionWindowMinionActions,
+  collectEntityInspectorActions,
   computeActionableHighlights,
   findPairedActions,
   formatPairedActionOptionLabel,
@@ -266,5 +269,182 @@ describe('cardInteractionUtils', () => {
     };
     expect(shouldReopenUncontrolledMenu(pending, 11, false, movedToReady)).toBe('CLOSE');
     expect(shouldReopenUncontrolledMenu(pending, 11, false, {})).toBe('CLOSE');
+  });
+
+  it('collects inspector actions for hand reactions, hand masters, and minions', () => {
+    const spiritsTouchHand: ClientEntity = {
+      id: 'handSpiritsTouch',
+      type: 'CARD',
+      cardId: '101850',
+      region: 'HAND',
+      controllerId: 'p1',
+    };
+    const blockingVamp: ClientEntity = {
+      id: 'blocker1',
+      type: 'CARD',
+      cardId: '200040',
+      region: 'READY',
+      controllerId: 'p1',
+      usableGameActions: [
+        {
+          actionId: '101850',
+          subjectId: 'blocker1',
+          providerId: 'handSpiritsTouch',
+          label: "Spirit's Touch [aus]",
+          description: "+1 intercept from Spirit's Touch",
+        },
+        {
+          actionId: '101850_2',
+          subjectId: 'blocker1',
+          providerId: 'handSpiritsTouch',
+          label: "Spirit's Touch [AUS]",
+          description: "+1 intercept from Spirit's Touch",
+        },
+      ],
+    };
+    const reactionEntities: Record<string, ClientEntity> = {
+      ...entitiesById,
+      blocker1: blockingVamp,
+      handSpiritsTouch: spiritsTouchHand,
+    };
+
+    expect(collectEntityInspectorActions(spiritsTouchHand, reactionEntities, viewer)).toEqual(
+      blockingVamp.usableGameActions,
+    );
+    expect(collectEntityInspectorActions(entitiesById.handMaster, reactionEntities, viewer)).toEqual([
+      { actionId: '100104', subjectId: 'handMaster', providerId: 'handMaster' },
+    ]);
+    expect(collectEntityInspectorActions(entitiesById.vamp1, reactionEntities, viewer)).toEqual(
+      entitiesById.vamp1.usableGameActions,
+    );
+    expect(collectEntityInspectorActions(entitiesById.handUnusable, reactionEntities, viewer)).toEqual(
+      [],
+    );
+    expect(collectEntityInspectorActions(null, reactionEntities, viewer)).toEqual([]);
+  });
+
+  it('collects action window minion actions for viewer and orders preferred minion first', () => {
+    const windowEntities: Record<string, ClientEntity> = {
+      otherMinion: {
+        id: 'otherMinion',
+        type: 'CARD',
+        cardId: '200330',
+        region: 'READY',
+        controllerId: 'p1',
+        usableGameActions: [
+          {
+            actionId: '102124',
+            subjectId: 'otherMinion',
+            providerId: 'handWake',
+            label: "Wake with Evening's Freshness",
+          },
+        ],
+      },
+      blocker1: {
+        id: 'blocker1',
+        type: 'CARD',
+        cardId: '200040',
+        region: 'READY',
+        controllerId: 'p1',
+        usableGameActions: [
+          {
+            actionId: '101850',
+            subjectId: 'blocker1',
+            providerId: 'handSpiritsTouch',
+            label: "Spirit's Touch [aus]",
+          },
+          {
+            actionId: '101850_2',
+            subjectId: 'blocker1',
+            providerId: 'handSpiritsTouch',
+            label: "Spirit's Touch [AUS]",
+          },
+        ],
+      },
+      uncontrolled: {
+        id: 'uncontrolled',
+        type: 'CARD',
+        cardId: '200041',
+        region: 'UNCONTROLLED',
+        controllerId: 'p1',
+        usableGameActions: [
+          { actionId: 'standard_influence_to', subjectId: 'uncontrolled', providerId: null },
+        ],
+      },
+      opponentMinion: {
+        id: 'opponentMinion',
+        type: 'CARD',
+        cardId: '200042',
+        region: 'READY',
+        controllerId: 'p2',
+        usableGameActions: [
+          { actionId: '101850', subjectId: 'opponentMinion', providerId: 'oppHand' },
+        ],
+      },
+    };
+
+    const actions = collectActionWindowMinionActions(windowEntities, 'p1', 'blocker1');
+    expect(actions.map((c) => c.actionId)).toEqual(['101850', '101850_2', '102124']);
+    expect(collectActionWindowMinionActions(windowEntities, null, 'blocker1')).toEqual([]);
+  });
+
+  it('formats action choice labels using server display label and description when provided', () => {
+    const cardsById: Record<string, KrcgCard> = {
+      '101850': {
+        id: '101850',
+        name: "Spirit's Touch",
+        types: ['Reaction'],
+        disciplines: ['aus'],
+        url: 'https://static.krcg.org/card/spiritstouch.jpg',
+      },
+    };
+
+    expect(
+      formatActionChoiceLabel(
+        {
+          actionId: '101850',
+          subjectId: 'blocker1',
+          providerId: 'handSpiritsTouch',
+          label: "Spirit's Touch [aus]",
+          description: "+1 intercept from Spirit's Touch",
+        },
+        'MINION',
+        entitiesById,
+        cardsById,
+      ),
+    ).toBe("Spirit's Touch [aus] — +1 intercept from Spirit's Touch");
+
+    expect(
+      formatActionChoiceLabel(
+        {
+          actionId: '101850_2',
+          subjectId: 'blocker1',
+          providerId: 'handSpiritsTouch',
+          label: "Spirit's Touch [AUS]",
+          description: "+1 intercept from Spirit's Touch",
+        },
+        'MINION',
+        entitiesById,
+        cardsById,
+      ),
+    ).toBe("Spirit's Touch [AUS] — +1 intercept from Spirit's Touch");
+
+    expect(
+      formatActionChoiceLabel(
+        { actionId: 'standard_bleed', subjectId: 'vamp1', providerId: null },
+        'MINION',
+        entitiesById,
+        cardsById,
+      ),
+    ).toBe('Bleed');
+
+    expect(
+      formatActionChoiceLabel(
+        { actionId: '101850', subjectId: 'blocker1', providerId: 'handSpiritsTouch' },
+        'MINION',
+        entitiesById,
+        cardsById,
+      ),
+    ).toBe("Spirit's Touch");
   });
 });

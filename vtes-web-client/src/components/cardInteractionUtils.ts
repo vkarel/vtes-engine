@@ -82,6 +82,96 @@ export function computeActionableHighlights(
 }
 
 /**
+ * Collects all usable {@link ClientChooseAction} entries relevant to {@code selectedEntity} in the
+ * Card / Entity Inspector: the entity's own {@code usableGameActions} plus any actions on other
+ * entities or {@code viewer.possibleGameActions} where {@code selectedEntity} is the provider (or
+ * subject for player-level hand cards such as Masters).
+ */
+export function collectEntityInspectorActions(
+  selectedEntity: ClientEntity | null | undefined,
+  entitiesById: Record<string, ClientEntity>,
+  viewer: ClientPlayer | null | undefined,
+): ClientChooseAction[] {
+  if (!selectedEntity) {
+    return [];
+  }
+  const results: ClientChooseAction[] = [];
+  const seen = new Set<string>();
+  const addUnique = (choice: ClientChooseAction) => {
+    const key = `${choice.actionId}|${choice.subjectId ?? ''}|${choice.providerId ?? ''}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      results.push(choice);
+    }
+  };
+
+  for (const choice of selectedEntity.usableGameActions ?? []) {
+    addUnique(choice);
+  }
+  for (const entity of Object.values(entitiesById)) {
+    if (entity.id === selectedEntity.id) {
+      continue;
+    }
+    for (const choice of entity.usableGameActions ?? []) {
+      if (choice.providerId === selectedEntity.id) {
+        addUnique(choice);
+      }
+    }
+  }
+  for (const choice of viewer?.possibleGameActions ?? []) {
+    if (choice.providerId === selectedEntity.id || choice.subjectId === selectedEntity.id) {
+      addUnique(choice);
+    }
+  }
+  return results;
+}
+
+/**
+ * Collects usable minion actions (reactions, action modifiers, wake/intercept abilities, etc.)
+ * controlled by {@code viewerPlayerId} so they can be surfaced directly in the Action Window UI.
+ * Actions belonging to {@code preferredMinionId} (e.g., the blocking or acting minion) appear first.
+ */
+export function collectActionWindowMinionActions(
+  entitiesById: Record<string, ClientEntity>,
+  viewerPlayerId: string | null | undefined,
+  preferredMinionId?: string | null,
+): ClientChooseAction[] {
+  if (!viewerPlayerId) {
+    return [];
+  }
+  const eligibleEntities = Object.values(entitiesById).filter(
+    (entity) =>
+      entity.controllerId === viewerPlayerId &&
+      entity.region !== 'UNCONTROLLED' &&
+      entity.usableGameActions &&
+      entity.usableGameActions.length > 0,
+  );
+  if (preferredMinionId) {
+    eligibleEntities.sort((a, b) => {
+      if (a.id === preferredMinionId && b.id !== preferredMinionId) {
+        return -1;
+      }
+      if (b.id === preferredMinionId && a.id !== preferredMinionId) {
+        return 1;
+      }
+      return 0;
+    });
+  }
+  const results: ClientChooseAction[] = [];
+  const seen = new Set<string>();
+  for (const entity of eligibleEntities) {
+    for (const choice of entity.usableGameActions ?? []) {
+      const key = `${choice.actionId}|${choice.subjectId ?? ''}|${choice.providerId ?? ''}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        results.push(choice);
+      }
+    }
+  }
+  return results;
+}
+
+/**
  * Returns the usable {@link ClientChooseAction} entries that pair {@code selectedEntity} and
  * {@code clickedEntity} (either hand-card -> minion or minion -> hand/provider-card).
  */

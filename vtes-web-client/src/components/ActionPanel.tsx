@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import i18n, {
+  translateActionDescription,
   translateArgumentLabel,
   translateGameAction,
   translateRegion,
@@ -27,6 +28,10 @@ import type {
 import { ActionLogTree } from './ActionLogTree';
 import { ArgumentPromptForm } from './ArgumentPromptForm';
 import { resolveAutoPassCommand } from './autoPassUtils';
+import {
+  collectActionWindowMinionActions,
+  collectEntityInspectorActions,
+} from './cardInteractionUtils';
 import {
   buildChooseStrikeCommand,
   computePreventionAmount,
@@ -188,6 +193,10 @@ export function formatActionChoiceLabel(
   if (STANDARD_ACTION_IDS.has(choice.actionId)) {
     return translateGameAction(t, choice.actionId);
   }
+  if (choice.label && choice.label.trim().length > 0) {
+    const desc = translateActionDescription(t, choice.descriptionI18n, choice.description);
+    return desc ? `${choice.label} — ${desc}` : choice.label;
+  }
   const directCard = cardsById[choice.actionId];
   if (directCard) {
     return directCard.name;
@@ -343,6 +352,19 @@ export function ActionPanel() {
   const selectedClan = selectedEntity ? readEntityAttr(selectedEntity, 'clan') : null;
   const selectedClanIconUrl = resolveClanIconUrl(selectedClan);
   const selectedDisciplines = selectedEntity ? extractEntityDisciplines(selectedEntity) : [];
+  const selectedInspectorActions = collectEntityInspectorActions(
+    selectedEntity,
+    entitiesById,
+    viewer,
+  );
+  const actionWindowMinionActions =
+    prompts?.actionPrompt && !combat
+      ? collectActionWindowMinionActions(
+          entitiesById,
+          viewerPlayerId,
+          currentAction?.blockingMinionId ?? currentAction?.actingMinionId ?? null,
+        )
+      : [];
 
   const actingPlayerName = currentAction
     ? resolvePlayerName(currentAction.actingPlayerId, playersById)
@@ -505,17 +527,30 @@ export function ActionPanel() {
               )}
               {selectedCardText && <p className="card-text">{selectedCardText}</p>}
             </div>
-            {selectedEntity.usableGameActions && selectedEntity.usableGameActions.length > 0 && (
+            {selectedInspectorActions.length > 0 && (
               <div className="button-list">
-                {selectedEntity.usableGameActions.map((choice, idx) => (
-                  <button
-                    key={`${choice.actionId}-${choice.providerId ?? ''}-${idx}`}
-                    type="button"
-                    onClick={() => dispatchChooseAction(choice)}
-                  >
-                    {formatActionChoiceLabel(choice, phase, entitiesById, cardsById, t)}
-                  </button>
-                ))}
+                {selectedInspectorActions.map((choice, idx) => {
+                  const baseLabel = formatActionChoiceLabel(
+                    choice,
+                    phase,
+                    entitiesById,
+                    cardsById,
+                    t,
+                  );
+                  const subjectName =
+                    choice.subjectId && choice.subjectId !== selectedEntity.id
+                      ? resolveEntityName(choice.subjectId, entitiesById, cardsById)
+                      : null;
+                  return (
+                    <button
+                      key={`${choice.actionId}-${choice.subjectId ?? ''}-${choice.providerId ?? ''}-${idx}`}
+                      type="button"
+                      onClick={() => dispatchChooseAction(choice)}
+                    >
+                      {subjectName ? `${subjectName}: ${baseLabel}` : baseLabel}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -675,6 +710,25 @@ export function ActionPanel() {
                     }
                   >
                     {t('actionPanel.actionWindow.block', { blocker: blockerLabel })}
+                  </button>
+                );
+              })}
+              {actionWindowMinionActions.map((choice, idx) => {
+                const baseLabel = formatActionChoiceLabel(
+                  choice,
+                  phase,
+                  entitiesById,
+                  cardsById,
+                  t,
+                );
+                const subjectName = resolveEntityName(choice.subjectId, entitiesById, cardsById);
+                return (
+                  <button
+                    key={`action-window-${choice.actionId}-${choice.subjectId ?? ''}-${choice.providerId ?? ''}-${idx}`}
+                    type="button"
+                    onClick={() => dispatchChooseAction(choice)}
+                  >
+                    {subjectName ? `${subjectName}: ${baseLabel}` : baseLabel}
                   </button>
                 );
               })}
