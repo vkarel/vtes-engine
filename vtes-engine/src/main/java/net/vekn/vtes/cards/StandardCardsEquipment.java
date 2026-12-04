@@ -801,11 +801,7 @@ final class StandardCardsEquipment {
                             boolean bearerReady = provider.attachedTo()
                                     .map(b -> b.region() == Region.READY && !b.isContested())
                                     .orElse(false);
-                            if (!bearerReady) {
-                                return false;
-                            }
-                            int round = game.view().optionalInteger(Attributes.ROUND, 1);
-                            if (provider.optionalInteger(Attributes.HEART_OF_NIZCHETUS_USED_ROUND, -1) == round) {
+                            if (!bearerReady || provider.isUsedInRound()) {
                                 return false;
                             }
                             PlayerView ctrl = game.view().player(provider.controllerId());
@@ -817,8 +813,7 @@ final class StandardCardsEquipment {
                                 .max(av -> Math.min(3, av.game().view().player(av.controllerId()).library().size()))
                                 .build())
                         .evaluate((game, av) -> av.provider().ifPresent(provider -> {
-                            int round = game.view().optionalInteger(Attributes.ROUND, 1);
-                            provider.set(Attributes.HEART_OF_NIZCHETUS_USED_ROUND, round);
+                            provider.markUsedInRound();
                             PlayerView ctrl = game.view().player(provider.controllerId());
                             int requested = Math.min(av.optionalInteger(Attributes.AMOUNT, 1), ctrl.library().size());
                             int drawn = 0;
@@ -1751,11 +1746,8 @@ final class StandardCardsEquipment {
                                 return false;
                             }
                             CombatView combat = game.view().currentCombat().orElse(null);
-                            if (combat == null || !combat.isCombatant(subject.id())) {
-                                return false;
-                            }
-                            if (combat.id().equals(provider
-                                    .optionalId(Attributes.SWORD_ARCHANGEL_CANCEL_USED_COMBAT).orElse(null))) {
+                            if (combat == null || !combat.isCombatant(subject.id())
+                                    || provider.isUsedInCombat("cancel")) {
                                 return false;
                             }
                             GameActionView currentGa = game.view().currentGameAction().orElse(null);
@@ -1773,8 +1765,7 @@ final class StandardCardsEquipment {
                         })
                         .evaluate((game, actionView) -> {
                             actionView.subject().ifPresent(s -> StandardGameActions.payBlood(s, 1));
-                            actionView.provider().ifPresent(p -> game.view().currentCombat()
-                                    .ifPresent(c -> p.set(Attributes.SWORD_ARCHANGEL_CANCEL_USED_COMBAT, c.id())));
+                            actionView.provider().ifPresent(p -> p.markUsedInCombat("cancel"));
                             actionView.cancelParent();
                         })));
 
@@ -1922,13 +1913,11 @@ final class StandardCardsEquipment {
                                     && combat.step() == CombatStep.CHOOSE_STRIKES
                                     && java.util.Optional.of(subject.controllerId()).equals(combat.impulsePlayerId())
                                     && combat.declaredStrike(subject.id()).isEmpty()
-                                    && !combat.id().equals(provider
-                                            .optionalId(Attributes.TREASURED_SAMADJI_DODGE_COMBAT)
-                                            .orElse(null));
+                                    && !provider.isUsedInCombat("dodge");
                         })
                         .evaluate((game, av) -> av.provider().ifPresent(provider ->
                                 game.view().currentCombat().ifPresent(combat -> {
-                                    provider.set(Attributes.TREASURED_SAMADJI_DODGE_COMBAT, combat.id());
+                                    provider.markUsedInCombat("dodge");
                                     combat.chooseStrike(
                                             av.controllerId(), StrikeKind.DODGE, null, provider.id(), null, false,
                                             false);

@@ -3166,15 +3166,14 @@ public class CombatView extends View {
                 return;
             }
             View bearer = game().getView(bearerId);
-            int round = game().view().optionalInteger(Attributes.ROUND, 1);
             bearer.attachedViews().stream()
                     .filter(v -> v.isInPlay()
                             && "102261".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                            && v.optionalInteger(Attributes.SWORD_ARCHANGEL_UNLOCK_ROUND, -1) != round)
+                            && !v.isUsedInRound("unlock"))
                     .findFirst()
                     .ifPresent(sword -> {
                         bearer.set(Attributes.LOCKED, false);
-                        sword.set(Attributes.SWORD_ARCHANGEL_UNLOCK_ROUND, round);
+                        sword.markUsedInRound("unlock");
                     });
         });
         set(Attributes.CONSECUTIVE_PASSES, 0);

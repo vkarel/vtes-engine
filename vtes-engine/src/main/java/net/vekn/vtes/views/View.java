@@ -39,6 +39,7 @@ import net.vekn.vtes.utils.Conversions;
  */
 public abstract class View implements AttributeProvider, IdProvider, GameProvider, LoggerProvider {
     private static final Logger LOG = Logger.getLogger(View.class.getName());
+    private static final String DEFAULT_USAGE_KEY = "*";
 
     private final Game game;
     private final UUID entityId;
@@ -1423,6 +1424,271 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      */
     public Boolean optionalBoolean(String attribute, boolean defaultValue) {
         return optionalBoolean(attribute).orElse(defaultValue);
+    }
+
+    /**
+     * Returns whether this view's default once-per-turn usage slot has already been consumed this turn.
+     *
+     * @return {@code true} if marked used this turn
+     */
+    public boolean isUsedThisTurn() {
+        return isUsedThisTurn(DEFAULT_USAGE_KEY);
+    }
+
+    /**
+     * Returns whether the given once-per-turn usage {@code key} has already been consumed on this view this turn.
+     *
+     * @param key non-blank usage key (must not contain {@code ','} or {@code '|'})
+     * @return {@code true} if marked used this turn
+     */
+    public boolean isUsedThisTurn(String key) {
+        String normalized = validateUsageKey(key);
+        return containsUsageToken(optionalString(Attributes.USED_THIS_TURN).orElse(""), normalized);
+    }
+
+    /**
+     * Marks this view's default once-per-turn usage slot as consumed for the current turn.
+     */
+    public void markUsedThisTurn() {
+        markUsedThisTurn(DEFAULT_USAGE_KEY);
+    }
+
+    /**
+     * Marks the given once-per-turn usage {@code key} as consumed on this view for the current turn.
+     *
+     * @param key non-blank usage key (must not contain {@code ','} or {@code '|'})
+     */
+    public void markUsedThisTurn(String key) {
+        String normalized = validateUsageKey(key);
+        String existing = optionalString(Attributes.USED_THIS_TURN).orElse("");
+        if (containsUsageToken(existing, normalized)) {
+            return;
+        }
+        set(Attributes.USED_THIS_TURN, existing.isEmpty() ? normalized : existing + "," + normalized);
+    }
+
+    /**
+     * Clears all once-per-turn usage markers on this view.
+     */
+    public void clearUsedThisTurn() {
+        set(Attributes.USED_THIS_TURN, (String) null);
+    }
+
+    /**
+     * Returns whether this view's default once-per-game-round usage slot was consumed in the current round.
+     *
+     * @return {@code true} if marked used in the current game round
+     */
+    public boolean isUsedInRound() {
+        return isUsedInRound(DEFAULT_USAGE_KEY);
+    }
+
+    /**
+     * Returns whether the given once-per-game-round usage {@code key} was consumed in the current round.
+     *
+     * @param key non-blank usage key (must not contain {@code ','} or {@code '|'})
+     * @return {@code true} if marked used in the current game round
+     */
+    public boolean isUsedInRound(String key) {
+        return isScopedUsageMarked(Attributes.USED_IN_ROUND, currentRoundStamp(), key);
+    }
+
+    /**
+     * Marks this view's default once-per-game-round usage slot as consumed in the current round.
+     */
+    public void markUsedInRound() {
+        markUsedInRound(DEFAULT_USAGE_KEY);
+    }
+
+    /**
+     * Marks the given once-per-game-round usage {@code key} as consumed in the current round.
+     *
+     * @param key non-blank usage key (must not contain {@code ','} or {@code '|'})
+     */
+    public void markUsedInRound(String key) {
+        markScopedUsage(Attributes.USED_IN_ROUND, currentRoundStamp(), key);
+    }
+
+    /**
+     * Returns whether this view's default once-per-action usage slot was consumed in the current action.
+     *
+     * @return {@code true} if marked used in the current action
+     */
+    public boolean isUsedInAction() {
+        return isUsedInAction(DEFAULT_USAGE_KEY);
+    }
+
+    /**
+     * Returns whether the given once-per-action usage {@code key} was consumed in the current action.
+     *
+     * @param key non-blank usage key (must not contain {@code ','} or {@code '|'})
+     * @return {@code true} if marked used in the current action
+     */
+    public boolean isUsedInAction(String key) {
+        return isScopedUsageMarked(Attributes.USED_IN_ACTION, currentActionStamp(), key);
+    }
+
+    /**
+     * Marks this view's default once-per-action usage slot as consumed in the current action.
+     */
+    public void markUsedInAction() {
+        markUsedInAction(DEFAULT_USAGE_KEY);
+    }
+
+    /**
+     * Marks the given once-per-action usage {@code key} as consumed in the current action.
+     *
+     * @param key non-blank usage key (must not contain {@code ','} or {@code '|'})
+     */
+    public void markUsedInAction(String key) {
+        markScopedUsage(Attributes.USED_IN_ACTION, currentActionStamp(), key);
+    }
+
+    /**
+     * Returns whether this view's default once-per-combat usage slot was consumed in the current combat.
+     *
+     * @return {@code true} if marked used in the current combat
+     */
+    public boolean isUsedInCombat() {
+        return isUsedInCombat(DEFAULT_USAGE_KEY);
+    }
+
+    /**
+     * Returns whether the given once-per-combat usage {@code key} was consumed in the current combat.
+     *
+     * @param key non-blank usage key (must not contain {@code ','} or {@code '|'})
+     * @return {@code true} if marked used in the current combat
+     */
+    public boolean isUsedInCombat(String key) {
+        return isScopedUsageMarked(Attributes.USED_IN_COMBAT, currentCombatStamp(), key);
+    }
+
+    /**
+     * Marks this view's default once-per-combat usage slot as consumed in the current combat.
+     */
+    public void markUsedInCombat() {
+        markUsedInCombat(DEFAULT_USAGE_KEY);
+    }
+
+    /**
+     * Marks the given once-per-combat usage {@code key} as consumed in the current combat.
+     *
+     * @param key non-blank usage key (must not contain {@code ','} or {@code '|'})
+     */
+    public void markUsedInCombat(String key) {
+        markScopedUsage(Attributes.USED_IN_COMBAT, currentCombatStamp(), key);
+    }
+
+    /**
+     * Returns whether this view's default once-per-combat-round usage slot was consumed in the current combat round.
+     *
+     * @return {@code true} if marked used in the current combat round
+     */
+    public boolean isUsedInCombatRound() {
+        return isUsedInCombatRound(DEFAULT_USAGE_KEY);
+    }
+
+    /**
+     * Returns whether the given once-per-combat-round usage {@code key} was consumed in the current combat round.
+     *
+     * @param key non-blank usage key (must not contain {@code ','} or {@code '|'})
+     * @return {@code true} if marked used in the current combat round
+     */
+    public boolean isUsedInCombatRound(String key) {
+        return isScopedUsageMarked(Attributes.USED_IN_COMBAT_ROUND, currentCombatRoundStamp(), key);
+    }
+
+    /**
+     * Marks this view's default once-per-combat-round usage slot as consumed in the current combat round.
+     */
+    public void markUsedInCombatRound() {
+        markUsedInCombatRound(DEFAULT_USAGE_KEY);
+    }
+
+    /**
+     * Marks the given once-per-combat-round usage {@code key} as consumed in the current combat round.
+     *
+     * @param key non-blank usage key (must not contain {@code ','} or {@code '|'})
+     */
+    public void markUsedInCombatRound(String key) {
+        markScopedUsage(Attributes.USED_IN_COMBAT_ROUND, currentCombatRoundStamp(), key);
+    }
+
+    private String currentRoundStamp() {
+        return String.valueOf(game.view().optionalInteger(Attributes.ROUND, 1));
+    }
+
+    private String currentActionStamp() {
+        if (this instanceof ActionView av) {
+            return av.id().toString();
+        }
+        return game.view().currentAction().map(a -> a.id().toString()).orElse(null);
+    }
+
+    private CombatView resolveActiveCombat() {
+        if (this instanceof CombatView cv) {
+            return cv;
+        }
+        return game.view().currentCombat().orElse(null);
+    }
+
+    private String currentCombatStamp() {
+        CombatView combat = resolveActiveCombat();
+        return combat == null ? null : combat.id().toString();
+    }
+
+    private String currentCombatRoundStamp() {
+        CombatView combat = resolveActiveCombat();
+        return combat == null ? null : combat.id() + ":" + combat.round();
+    }
+
+    private boolean isScopedUsageMarked(String attribute, String stamp, String key) {
+        String normalized = validateUsageKey(key);
+        if (stamp == null) {
+            return false;
+        }
+        String raw = optionalString(attribute).orElse("");
+        String prefix = stamp + "|";
+        if (!raw.startsWith(prefix)) {
+            return false;
+        }
+        return containsUsageToken(raw.substring(prefix.length()), normalized);
+    }
+
+    private void markScopedUsage(String attribute, String stamp, String key) {
+        String normalized = validateUsageKey(key);
+        if (stamp == null) {
+            return;
+        }
+        String raw = optionalString(attribute).orElse("");
+        String prefix = stamp + "|";
+        if (!raw.startsWith(prefix)) {
+            set(attribute, prefix + normalized);
+            return;
+        }
+        String existingKeys = raw.substring(prefix.length());
+        if (containsUsageToken(existingKeys, normalized)) {
+            return;
+        }
+        set(attribute, existingKeys.isEmpty() ? prefix + normalized : raw + "," + normalized);
+    }
+
+    private static boolean containsUsageToken(String csv, String token) {
+        if (csv == null || csv.isEmpty()) {
+            return false;
+        }
+        for (String part : csv.split(",")) {
+            if (token.equals(part)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String validateUsageKey(String key) {
+        boolean valid = key != null && !key.isBlank() && key.indexOf(',') < 0 && key.indexOf('|') < 0;
+        TraceContext.of(this, "validateUsageKey").require(() -> valid, "Invalid usage key: " + key);
+        return key;
     }
 
     /**

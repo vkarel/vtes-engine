@@ -16,6 +16,8 @@ public enum TriggerType {
     CARD_ENTER_PLAY,
     /** Trigger fired when a card leaves play. */
     CARD_LEAVE_PLAY,
+    /** Trigger fired when a card, permanent, or minion is burned to the ash heap. */
+    CARD_BURNED,
     /** Trigger fired when a minion action is declared. */
     ACTION_DECLARED,
     /** Trigger fired when a minion action resolves. */
@@ -24,6 +26,8 @@ public enum TriggerType {
     COMBAT_BEGIN,
     /** Trigger fired when combat ends. */
     COMBAT_END,
+    /** Trigger fired when a ready minion leaves the ready region (torpor, burn, removed, uncontrolled, or oust). */
+    MINION_LEAVE_READY,
     /** Trigger fired when a minion moves into the torpor region from another region. */
     MINION_ENTER_TORPOR,
     /** Trigger fired when a Methuselah is ousted. */

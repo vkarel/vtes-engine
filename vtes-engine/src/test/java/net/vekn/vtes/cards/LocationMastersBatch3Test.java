@@ -410,7 +410,7 @@ class LocationMastersBatch3Test {
         assertThat(cardA.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
         assertThat(cardB.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.REMOVED);
         assertThat(cardB.attachedToId()).contains(annex.id());
-        assertThat(annex.optionalBoolean(Attributes.STORAGE_ANNEX_USED_THIS_TURN, false)).isTrue();
+        assertThat(annex.isUsedThisTurn()).isTrue();
 
         // Cannot exchange a second time in the same master phase
         assertThat(f.alice().usableGameActions()).extracting(d -> d.id())
@@ -422,7 +422,7 @@ class LocationMastersBatch3Test {
         f.game().view().setPhase(Phase.MASTER);
         drain(f.game());
         f.game().view().setWindow(GameWindow.MASTER_PHASE);
-        assertThat(annex.optionalBoolean(Attributes.STORAGE_ANNEX_USED_THIS_TURN, false)).isFalse();
+        assertThat(annex.isUsedThisTurn()).isFalse();
         assertThat(f.alice().usableGameActions()).extracting(d -> d.id())
                 .contains(StandardGameActions.STORAGE_ANNEX_EXCHANGE);
     }

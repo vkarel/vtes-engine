@@ -491,18 +491,10 @@ public interface Attributes {
     String DABBLER_CHOICE = "dabblerChoice";
     /** Attribute key on a {@code PlayerView} marking that a Trifle Master card has already granted +1 master action this turn. */
     String TRIFLE_USED_THIS_TURN = "trifleUsedThisTurn";
-    /** Attribute key on {@code Vessel} marking that its once-per-unlock-phase blood/pool transfer was used this turn. */
-    String VESSEL_USED_THIS_TURN = "vesselUsedThisTurn";
-    /** Attribute key on {@code The Rack} tracking whether its unlock-phase blood gain was already used this turn. */
-    String RACK_USED_THIS_TURN = "rackUsedThisTurn";
     /** Attribute key on {@code GameView} counting minion actions declared in the current minion phase (e.g. {@code Channel 10}). */
     String ACTIONS_THIS_MINION_PHASE = "actionsThisMinionPhase";
     /** Attribute key on {@code Club Zombie} marking that it was unlocked at the start of its controller's turn and may grant +1 blood in unlock phase. */
     String CLUB_ZOMBIE_ELIGIBLE_THIS_TURN = "clubZombieEligibleThisTurn";
-    /** Attribute key on {@code Weeping Stone} tracking whether its unlock-phase blood gain was already used this turn. */
-    String WEEPING_STONE_USED_THIS_TURN = "weepingStoneUsedThisTurn";
-    /** Attribute key on {@code Storage Annex} tracking whether its master-phase exchange was already used this turn. */
-    String STORAGE_ANNEX_USED_THIS_TURN = "storageAnnexUsedThisTurn";
     /** Attribute key on {@code ActionView} recording the positive bleed amount resolved against the target. */
     String RESOLVED_BLEED_AMOUNT = "resolvedBleedAmount";
     /** Attribute key on {@code Forward Momentum} storing the UUID of the Path of Cathari vampire eligible to unlock after an action. */
@@ -517,10 +509,6 @@ public interface Attributes {
     String FRAGMENT_DISCARD_PENDING = "fragmentDiscardPending";
     /** Attribute key on {@code ReferendumView} storing comma-separated {@code playerId:amount} bonus vote entries. */
     String PLAYER_BONUS_VOTES = "playerBonusVotes";
-    /** Attribute key on {@code Ravnos Cache} tracking whether its master-phase counter gain was already used this turn. */
-    String RAVNOS_CACHE_USED_THIS_TURN = "ravnosCacheUsedThisTurn";
-    /** Attribute key on {@code Wasserschloss Anif, Austria} tracking whether its master-phase blood move was already used this turn. */
-    String WASSERSCHLOSS_USED_THIS_TURN = "wasserschlossUsedThisTurn";
     /** Attribute key on {@code ActionView} storing the vampire UUID chosen by {@code The Rumor Mill, Tabloid Newspaper}. */
     String RUMOR_MILL_VAMPIRE = "rumorMillVampire";
     /** Attribute key on a {@code PlayerView} storing bonus master phase actions granted for the next turn (e.g. {@code Wash}). */
@@ -675,10 +663,6 @@ public interface Attributes {
     String MINION_BONUS_VOTES = "minionBonusVotes";
     /** Boolean flag on {@code ActionEffectView} marking that a one-shot next-reaction cost modifier was consumed. */
     String NEXT_REACTION_COST_CONSUMED = "nextReactionCostConsumed";
-    /** Combat UUID in which {@code Sword of the Archangel} already canceled a grapple/aim card. */
-    String SWORD_ARCHANGEL_CANCEL_USED_COMBAT = "swordArchangelCancelUsedCombat";
-    /** Round number in which {@code Sword of the Archangel} already unlocked its bearer. */
-    String SWORD_ARCHANGEL_UNLOCK_ROUND = "swordArchangelUnlockRound";
     /** Minion UUID of the combatant who struck with {@code Sword of the Archangel} in the current combat. */
     String SWORD_ARCHANGEL_STRUCK_BY = "swordArchangelStruckBy";
     /** Boolean attribute on an attached {@code Puppet Master} indicating the controller's next unlock phase has arrived. */
@@ -687,12 +671,6 @@ public interface Attributes {
     String TEMPORARY_CONTROL_RETURN_TO = "temporaryControlReturnTo";
     /** Boolean flag on a minion to unlock it at the start of the next discard phase ({@code Feral Hound [ani]}). */
     String UNLOCK_NEXT_DISCARD_PHASE = "unlockNextDiscardPhase";
-    /** {@code "<combatId>:<round>"} marker on a vampire enforcing once-per-round {@code Pack Alpha}. */
-    String PACK_ALPHA_USED_COMBAT_ROUND = "packAlphaUsedCombatRound";
-    /** Combat UUID in which {@code Treasured Samadji}'s once-per-combat {@code strike: dodge} was used. */
-    String TREASURED_SAMADJI_DODGE_COMBAT = "treasuredSamadjiDodgeCombat";
-    /** Boolean flag on {@code ActionView} enforcing once-per-action {@code Club Illusion} bleed bonus. */
-    String CLUB_ILLUSION_USED = "clubIllusionUsed";
     /** Boolean flag on {@code GameView} enforcing that only one {@code Week of Nightmares} can be played per game. */
     String WEEK_OF_NIGHTMARES_PLAYED = "weekOfNightmaresPlayed";
     /** Integer nightmare counter count on {@code Week of Nightmares} and Ravnos vampires. */
@@ -703,8 +681,6 @@ public interface Attributes {
     String POWERBASE_LA_DISCARD_USES = "powerbaseLaDiscardUses";
     /** Integer count of pending Anarch unlocks earned from discarding an Anarch card via {@code Powerbase: Los Angeles}. */
     String POWERBASE_LA_UNLOCK_PENDING = "powerbaseLaUnlockPending";
-    /** Integer round in which {@code Heart of Nizchetus} was last used to draw cards. */
-    String HEART_OF_NIZCHETUS_USED_ROUND = "heartOfNizchetusUsedRound";
     /** Integer count of hand cards still to be moved to the bottom of the library via {@code Heart of Nizchetus}. */
     String HEART_OF_NIZCHETUS_PENDING_BOTTOM = "heartOfNizchetusPendingBottom";
     /** Comma-separated vampire UUIDs that already played {@code Form of Mist} at superior during this action. */
@@ -717,18 +693,22 @@ public interface Attributes {
     String QUEUED_COMBAT_PARENT_ACTION = "queuedCombatParentAction";
     /** Boolean flag on {@code ActionView} marking superior {@code Pocket Out of Time} active for all combats of this action. */
     String POCKET_OUT_OF_TIME_ACTIVE = "pocketOutOfTimeActive";
-    /** {@code "<combatId>:<round>"} marker on a vampire enforcing once-per-round {@code Quickness}. */
-    String QUICKNESS_USED_COMBAT_ROUND = "quicknessUsedCombatRound";
-    /** Boolean flag on {@code CombatView} enforcing once-per-combat {@code Show of Force} strength bonus. */
-    String SHOW_OF_FORCE_USED = "showOfForceUsed";
     /** Choice argument key for {@code The Anarch Free Press} post-hunt blood trigger ({@code YES} or {@code NO}). */
     String ANARCH_FREE_PRESS_CHOICE = "anarchFreePressChoice";
     /** Integer count of hostage counters on a vampire in torpor placed by {@code Carver's Meat Packing and Storage}. */
     String HOSTAGE_COUNTERS = "hostageCounters";
     /** Choice argument key for {@code Rutor's Hand [THA]} ({@code BURN_3_BLOOD} or {@code TAKE_DAMAGE}). */
     String RUTORS_HAND_CHOICE = "rutorsHandChoice";
-    /** Action UUID stored on an in-play {@code Haqim's Law: Retribution} enforcing once-per-action use per copy. */
-    String HAQIMS_LAW_RETRIBUTION_USED_ACTION = "haqimsLawRetributionUsedAction";
     /** Minion UUID of the chosen ready Banu Haqim stored on an in-play {@code Priority Contract}. */
     String PRIORITY_CONTRACT_HUNTER = "priorityContractHunter";
+    /** Generic comma-separated usage keys on any {@link View} enforcing once-per-turn limits (cleared at unlock phase begin). */
+    String USED_THIS_TURN = "usedThisTurn";
+    /** Generic {@code "<round>|<keys>"} usage marker on any {@link View} enforcing once-per-game-round limits. */
+    String USED_IN_ROUND = "usedInRound";
+    /** Generic {@code "<actionId>|<keys>"} usage marker on any {@link View} enforcing once-per-action limits. */
+    String USED_IN_ACTION = "usedInAction";
+    /** Generic {@code "<combatId>|<keys>"} usage marker on any {@link View} enforcing once-per-combat limits. */
+    String USED_IN_COMBAT = "usedInCombat";
+    /** Generic {@code "<combatId>:<round>|<keys>"} usage marker on any {@link View} enforcing once-per-combat-round limits. */
+    String USED_IN_COMBAT_ROUND = "usedInCombatRound";
 }

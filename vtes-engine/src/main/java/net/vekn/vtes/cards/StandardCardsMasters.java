@@ -1127,7 +1127,34 @@ final class StandardCardsMasters {
                             View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
                             target.set(Attributes.HOSTAGE_COUNTERS, (String) null);
                             game.reconcile();
-                        })));
+                        }))
+                .trigger(TriggerDefinitionBuilder.create("100303:hostage_on_torpor")
+                        .name("Carver's Meat Packing: Place Hostage Counter")
+                        .onMinionEnterTorpor()
+                        .subjectScope(TriggerSubjectScope.SELF)
+                        .matchSubject(false)
+                        .optional(false)
+                        .effect((game, trigger, context) -> {
+                            UUID minionId = context.subjectId();
+                            if (minionId == null || !game.hasView(minionId)) {
+                                return;
+                            }
+                            View minion = game.getView(minionId);
+                            if (isVampire().test(game, minion)
+                                    && minion.integerValue(Attributes.CAPACITY, 0).value() <= 3) {
+                                minion.set(Attributes.HOSTAGE_COUNTERS,
+                                        minion.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) + 1);
+                            }
+                        }))
+                .trigger(TriggerDefinitionBuilder.create("100303:clear_hostages")
+                        .name("Carver's Meat Packing: Clear Hostage Counters")
+                        .onCardLeavePlay()
+                        .subjectScope(TriggerSubjectScope.SELF)
+                        .matchSubject(true)
+                        .optional(false)
+                        .effect((game, trigger, context) -> game.views()
+                                .filter(v -> v.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) > 0)
+                                .forEach(v -> v.set(Attributes.HOSTAGE_COUNTERS, (String) null)))));
 
         add(cards, CardBuilder.create("100310")
                 .name("Cavalier")
@@ -1328,12 +1355,12 @@ final class StandardCardsMasters {
                                 && provider.isInPlay()
                                 && !provider.isContested()
                                 && game.view().currentAction()
-                                        .map(a -> !a.optionalBoolean(Attributes.CLUB_ILLUSION_USED, false))
+                                        .map(a -> !a.isUsedInAction("100366"))
                                         .orElse(false))
                         .evaluate((game, av) -> {
                             av.subject().ifPresent(s -> StandardGameActions.payBlood(s, 1));
                             game.view().currentAction()
-                                    .ifPresent(a -> a.set(Attributes.CLUB_ILLUSION_USED, true));
+                                    .ifPresent(a -> a.markUsedInAction("100366"));
                         })));
 
         add(cards, CardBuilder.create("100367")
@@ -1546,7 +1573,28 @@ final class StandardCardsMasters {
                 .location()
                 .gameAction(StandardGameActions.locationPlay(
                         0, controlsMinionMatching(allOf(isReady(), isVampire(), hasPath("Death and the Soul")))))
-                .providedGameAction(StandardGameActions.cursedAbattoirBleed()));
+                .providedGameAction(StandardGameActions.cursedAbattoirBleed())
+                .trigger(TriggerDefinitionBuilder.create("102313:zombie_burned")
+                        .name("Cursed Abattoir: Gain Counter on Zombie Burn")
+                        .onCardBurned()
+                        .subjectScope(TriggerSubjectScope.SELF)
+                        .matchSubject(false)
+                        .optional(false)
+                        .effect((game, trigger, context) -> trigger.source(game).ifPresent(abattoir -> {
+                            UUID burnedId = context.subjectId();
+                            UUID prevCtrl = context.previousControllerId().orElse(null);
+                            if (burnedId == null || !game.hasView(burnedId)
+                                    || !abattoir.controllerId().equals(prevCtrl)) {
+                                return;
+                            }
+                            boolean isZombie = game.getView(burnedId).optionalCard()
+                                    .map(c -> "Zombie".equalsIgnoreCase(c.get(Card.SUBTYPE)))
+                                    .orElse(false);
+                            if (isZombie) {
+                                abattoir.set(Attributes.COUNTERS,
+                                        abattoir.optionalInteger(Attributes.COUNTERS, 0) + 1);
+                            }
+                        }))));
 
         add(cards, CardBuilder.create("100485")
                 .name("Dabbler")
@@ -2296,6 +2344,28 @@ final class StandardCardsMasters {
                                             .toList();
                                 })
                                 .build()))
+                .trigger(TriggerDefinitionBuilder.create("100794:prey_minion_leave_ready")
+                        .name("Frontal Assault: Gain Pool on Prey Minion Burned or Torporized")
+                        .onMinionLeaveReady()
+                        .subjectScope(TriggerSubjectScope.SELF)
+                        .matchSubject(false)
+                        .optional(false)
+                        .effect((game, trigger, context) -> {
+                            Region toRegion = context.toRegion().orElse(null);
+                            UUID removedCtrlId = context.previousControllerId().orElse(null);
+                            if (removedCtrlId == null
+                                    || (toRegion != Region.TORPOR && toRegion != Region.ASH_HEAP)) {
+                                return;
+                            }
+                            trigger.source(game).ifPresent(src -> {
+                                PlayerView ctrl = game.view().player(src.controllerId());
+                                if (ctrl != null && !ctrl.isOusted() && ctrl.prey() != null
+                                        && removedCtrlId.equals(ctrl.prey().id())) {
+                                    ctrl.set(Attributes.POOL, ctrl.pool() + 1);
+                                    ctrl.reconcile();
+                                }
+                            });
+                        }))
                 .trigger(TriggerDefinitionBuilder.create("100794:influence_burn")
                         .name("Frontal Assault (Influence Phase)")
                         .onPhaseBegin(Phase.INFLUENCE)
@@ -2783,11 +2853,8 @@ final class StandardCardsMasters {
                                 && !provider.isContested()
                                 && subject != null
                                 && provider.controllerId().equals(subject.controllerId())
-                                && game.view().currentAction()
-                                        .map(a -> !a.id().equals(provider
-                                                .optionalId(Attributes.HAQIMS_LAW_RETRIBUTION_USED_ACTION)
-                                                .orElse(null)))
-                                        .orElse(false)
+                                && game.view().currentAction().isPresent()
+                                && !provider.isUsedInAction()
                                 && !StandardGameActions.eligibleCombatCardsInHand(
                                         game, provider.controllerId()).isEmpty())
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
@@ -2803,7 +2870,7 @@ final class StandardCardsMasters {
                             StandardGameActions.discardCardFromHandWithoutDraw(
                                     game, provider.controllerId(), cardToDiscard);
                             game.view().currentAction().ifPresent(action -> {
-                                provider.set(Attributes.HAQIMS_LAW_RETRIBUTION_USED_ACTION, action.id());
+                                provider.markUsedInAction();
                                 action.set(Attributes.BLEED_AMOUNT,
                                         action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
                                 action.reconcile();
@@ -4632,7 +4699,30 @@ final class StandardCardsMasters {
                                 && provider.attachedTo()
                                         .filter(host -> host.optionalEnum(Attributes.REGION, Region.class, null)
                                                 == Region.READY)
-                                        .isPresent())));
+                                        .isPresent()))
+                .trigger(TriggerDefinitionBuilder.create("101487:leave_ready")
+                        .name("Priority Contract: Burn for 3 Pool When Target Leaves Ready")
+                        .onMinionLeaveReady()
+                        .subjectScope(TriggerSubjectScope.ATTACHED_HOST)
+                        .matchSubject(true)
+                        .optional(false)
+                        .effect((game, trigger, context) -> trigger.source(game).ifPresent(contract -> {
+                            PlayerView contractCtrl = game.view().player(contract.controllerId());
+                            if (contractCtrl == null || contractCtrl.isOusted()) {
+                                return;
+                            }
+                            contract.attachedTo().ifPresent(host -> host.detachView(contract));
+                            contract.revokeProvidedGameActions();
+                            contract.set(Attributes.PRIORITY_CONTRACT_HUNTER, (String) null);
+                            contract.set(Attributes.LOCKED, false);
+                            contract.moveTo(Region.ASH_HEAP);
+                            contractCtrl.set(Attributes.POOL, contractCtrl.pool() + 3);
+                            contractCtrl.reconcile();
+                            contract.optionalId(Attributes.OWNER)
+                                    .filter(ownerId -> !ownerId.equals(contractCtrl.id()))
+                                    .map(game.view()::player)
+                                    .ifPresent(PlayerView::reconcile);
+                        }))));
 
         add(cards, CardBuilder.create("102334")
                 .name("Privileged Position")
@@ -5512,7 +5602,24 @@ final class StandardCardsMasters {
                 .type("Master")
                 .unique()
                 .gameAction(StandardGameActions.locationPlay(0, null))
-                .providedGameAction(StandardGameActions.tensionInTheRanksBurn()));
+                .providedGameAction(StandardGameActions.tensionInTheRanksBurn())
+                .trigger(TriggerDefinitionBuilder.create("101958:minion_leave_ready")
+                        .name("Tension in the Ranks: Burn 1 Pool on Ready Minion Burned or Torporized")
+                        .onMinionLeaveReady()
+                        .subjectScope(TriggerSubjectScope.SELF)
+                        .matchSubject(false)
+                        .optional(false)
+                        .effect((game, trigger, context) -> {
+                            Region toRegion = context.toRegion().orElse(null);
+                            if (toRegion != Region.TORPOR && toRegion != Region.ASH_HEAP) {
+                                return;
+                            }
+                            context.previousControllerId()
+                                    .filter(game::hasView)
+                                    .map(id -> game.getView(id, PlayerView.class))
+                                    .filter(ctrl -> !ctrl.isOusted())
+                                    .ifPresent(ctrl -> StandardGameActions.payPool(game, ctrl, 1));
+                        })));
 
         add(cards, CardBuilder.create("102343")
                 .name("Terrifying Visage")

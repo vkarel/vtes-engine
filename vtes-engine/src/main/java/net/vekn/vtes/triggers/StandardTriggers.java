@@ -150,33 +150,13 @@ public final class StandardTriggers {
                                     .toList()
                                     .forEach(v -> v.set(Attributes.TRIFLE_USED_THIS_TURN, (String) null));
                             game.views()
-                                    .filter(v -> v.optionalString(Attributes.VESSEL_USED_THIS_TURN).isPresent())
+                                    .filter(v -> v.optionalString(Attributes.USED_THIS_TURN).isPresent())
                                     .toList()
-                                    .forEach(v -> v.set(Attributes.VESSEL_USED_THIS_TURN, (String) null));
-                            game.views()
-                                    .filter(v -> v.optionalString(Attributes.RACK_USED_THIS_TURN).isPresent())
-                                    .toList()
-                                    .forEach(v -> v.set(Attributes.RACK_USED_THIS_TURN, (String) null));
-                            game.views()
-                                    .filter(v -> v.optionalString(Attributes.WEEPING_STONE_USED_THIS_TURN).isPresent())
-                                    .toList()
-                                    .forEach(v -> v.set(Attributes.WEEPING_STONE_USED_THIS_TURN, (String) null));
-                            game.views()
-                                    .filter(v -> v.optionalString(Attributes.STORAGE_ANNEX_USED_THIS_TURN).isPresent())
-                                    .toList()
-                                    .forEach(v -> v.set(Attributes.STORAGE_ANNEX_USED_THIS_TURN, (String) null));
+                                    .forEach(View::clearUsedThisTurn);
                             game.views()
                                     .filter(v -> v.optionalId(Attributes.FORWARD_MOMENTUM_UNLOCK_TARGET).isPresent())
                                     .toList()
                                     .forEach(v -> v.set(Attributes.FORWARD_MOMENTUM_UNLOCK_TARGET, (java.util.UUID) null));
-                            game.views()
-                                    .filter(v -> v.optionalString(Attributes.RAVNOS_CACHE_USED_THIS_TURN).isPresent())
-                                    .toList()
-                                    .forEach(v -> v.set(Attributes.RAVNOS_CACHE_USED_THIS_TURN, (String) null));
-                            game.views()
-                                    .filter(v -> v.optionalString(Attributes.WASSERSCHLOSS_USED_THIS_TURN).isPresent())
-                                    .toList()
-                                    .forEach(v -> v.set(Attributes.WASSERSCHLOSS_USED_THIS_TURN, (String) null));
                             int bonusMasters = player.optionalInteger(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, 0);
                             if (bonusMasters > 0) {
                                 player.set(Attributes.MASTER_ACTIONS, player.masterActions() + bonusMasters);

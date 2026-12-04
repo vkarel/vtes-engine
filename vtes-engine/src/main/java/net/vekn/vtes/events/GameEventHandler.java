@@ -180,8 +180,10 @@ public class GameEventHandler {
     }
 
     /**
-     * Handles a {@link PlayerOustedEvent}: ousts the target Methuselah (removing controlled cards,
-     * awarding predator +6 pool and +1 VP, and resolving the game if only one player remains) and
+     * Handles a {@link PlayerOustedEvent}: ousts the target Methuselah (removing
+     * controlled cards,
+     * awarding predator +6 pool and +1 VP, and resolving the game if only one
+     * player remains) and
      * emits {@link TriggerType#PLAYER_OUSTED}.
      *
      * @param game  the game instance, must not be null
@@ -199,7 +201,8 @@ public class GameEventHandler {
                     .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                             && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                     .toList()
-                    .forEach(readyMinion -> StandardGameActions.applyPriorityContractOnLeaveReady(game, readyMinion));
+                    .forEach(readyMinion -> dispatchTriggersNow(game,
+                            TriggerContext.minionLeaveReady(readyMinion.id(), Region.REMOVED, player.id())));
             game.view().oustPlayer(player);
             game.queue().push(new TriggerEvent(TriggerContext.of(TriggerType.PLAYER_OUSTED, player.id())));
         }
@@ -218,7 +221,8 @@ public class GameEventHandler {
             if (!net.vekn.vtes.cards.CardRequirements.isVampire().test(game, view)) {
                 continue;
             }
-            net.vekn.vtes.enums.Title title = view.optionalEnum(Attributes.TITLE, net.vekn.vtes.enums.Title.class, null);
+            net.vekn.vtes.enums.Title title = view.optionalEnum(Attributes.TITLE, net.vekn.vtes.enums.Title.class,
+                    null);
             if (title == null || title.getSect() == net.vekn.vtes.enums.Sect.INDEPENDENT) {
                 continue;
             }
@@ -339,36 +343,44 @@ public class GameEventHandler {
             return;
         }
 
-        if (currentRegion == Region.READY && permanent.type() == EntityType.MINION) {
-            StandardGameActions.applyPriorityContractOnLeaveReady(game, permanent);
-        } else if ("101487".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))
-                && permanent.isInPlay()
-                && !permanent.isContested()) {
+        UUID previousControllerId = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID ownerId = permanent.optionalId(Attributes.OWNER).orElse(null);
+
+        if (currentRegion == Region.READY && CardRequirements.isMinion().test(game, permanent)) {
+            dispatchTriggersNow(game,
+                    TriggerContext.minionLeaveReady(permanent.id(), event.targetRegion(), previousControllerId));
+        } else if (permanent.isInPlay() && !permanent.isContested()) {
             permanent.attachedTo()
                     .filter(host -> host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                            && game.queue().stream().anyMatch(queued -> queued instanceof BurnPermanentEvent b
-                                    && host.id().equals(b.permanentId())))
-                    .ifPresent(host -> StandardGameActions.applyPriorityContractOnLeaveReady(game, host));
-            if (permanent.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP) {
+                            && CardRequirements.isMinion().test(game, host))
+                    .ifPresent(host -> game.queue().stream()
+                            .filter(BurnPermanentEvent.class::isInstance)
+                            .map(BurnPermanentEvent.class::cast)
+                            .filter(b -> host.id().equals(b.permanentId()))
+                            .findFirst()
+                            .ifPresent(hostBurn -> dispatchSourceTriggersNow(
+                                    game,
+                                    permanent.id(),
+                                    TriggerContext.minionLeaveReady(
+                                            host.id(),
+                                            hostBurn.targetRegion(),
+                                            host.optionalId(Attributes.CONTROLLER).orElse(null)))));
+            Region updatedRegion = permanent.optionalEnum(Attributes.REGION, Region.class, null);
+            if (updatedRegion == Region.ASH_HEAP || updatedRegion == Region.REMOVED) {
                 context.leave();
                 return;
             }
+        }
+        if (permanent.isInPlay()) {
+            dispatchTriggersNow(game, TriggerContext.of(TriggerType.CARD_LEAVE_PLAY, permanent.id()));
         }
 
         for (View stale : List.copyOf(permanent.attachedViews())) {
             permanent.detachView(stale);
         }
 
-        UUID previousControllerId = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
-        UUID ownerId = permanent.optionalId(Attributes.OWNER).orElse(null);
-
         permanent.attachedTo().ifPresent(host -> host.detachView(permanent));
         permanent.revokeProvidedGameActions();
-        if ("100303".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))) {
-            game.views()
-                    .filter(v -> v.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) > 0)
-                    .forEach(v -> v.set(Attributes.HOSTAGE_COUNTERS, (String) null));
-        }
 
         if (permanent.optionalBoolean(Attributes.LOCKED, false)) {
             permanent.set(Attributes.LOCKED, false);
@@ -401,7 +413,7 @@ public class GameEventHandler {
         }
         permanent.moveTo(event.targetRegion());
         if (event.targetRegion() == Region.ASH_HEAP) {
-            StandardGameActions.applyCursedAbattoirOnBurn(game, permanent, previousControllerId);
+            dispatchTriggersNow(game, TriggerContext.cardBurned(permanent.id(), previousControllerId));
         }
 
         if (ownerPlayer != null) {
@@ -712,7 +724,8 @@ public class GameEventHandler {
         PlayerView previousController = resolvePlayerView(game, previousControllerId);
 
         if (currentRegion == Region.READY && targetRegion != Region.READY) {
-            StandardGameActions.applyPriorityContractOnLeaveReady(game, minionView);
+            dispatchTriggersNow(game,
+                    TriggerContext.minionLeaveReady(minionView.id(), targetRegion, previousControllerId));
         }
 
         if (targetRegion == Region.ASH_HEAP || targetRegion == Region.REMOVED) {
@@ -773,11 +786,7 @@ public class GameEventHandler {
 
             minionView.moveTo(targetRegion);
             if (targetRegion == Region.ASH_HEAP) {
-                StandardGameActions.applyCursedAbattoirOnBurn(game, minionView, previousControllerId);
-            }
-            if (currentRegion == Region.READY) {
-                StandardGameActions.applyTensionInTheRanks(game, previousController);
-                StandardGameActions.applyFrontalAssaultOnMinionRemoved(game, previousController);
+                dispatchTriggersNow(game, TriggerContext.cardBurned(minionView.id(), previousControllerId));
             }
             reconcileAffectedPlayers(ownerPlayer, previousController);
             enqueueCheckGameState(game);
@@ -792,11 +801,6 @@ public class GameEventHandler {
         }
         if (targetRegion == Region.TORPOR && previousRegion != Region.TORPOR) {
             game.queue().push(new TriggerEvent(TriggerContext.of(TriggerType.MINION_ENTER_TORPOR, minionView.id())));
-            StandardGameActions.applyCarversHostageOnTorpor(game, minionView);
-            if (previousRegion == Region.READY) {
-                StandardGameActions.applyTensionInTheRanks(game, previousController);
-                StandardGameActions.applyFrontalAssaultOnMinionRemoved(game, previousController);
-            }
         }
         reconcileAffectedPlayers(ownerPlayer, previousController);
         context.leave();
@@ -930,6 +934,25 @@ public class GameEventHandler {
             }
         }
         context.leave();
+    }
+
+    private static void dispatchTriggersNow(Game game, TriggerContext context) {
+        for (Trigger trigger : game.view().matchingTriggers(context)) {
+            game.view().trigger(trigger.id())
+                    .filter(t -> t.definition().condition().test(game, t))
+                    .ifPresent(t -> t.definition().effect().execute(game, t, context));
+        }
+    }
+
+    private static void dispatchSourceTriggersNow(Game game, UUID sourceId, TriggerContext context) {
+        for (Trigger trigger : game.view().matchingTriggers(context)) {
+            if (!sourceId.equals(trigger.sourceId())) {
+                continue;
+            }
+            game.view().trigger(trigger.id())
+                    .filter(t -> t.definition().condition().test(game, t))
+                    .ifPresent(t -> t.definition().effect().execute(game, t, context));
+        }
     }
 
     /**
@@ -1795,7 +1818,8 @@ public class GameEventHandler {
             return true;
         }
 
-        // Also check if the acting player holds a usable POST_BLOCK modifier (e.g. Go-getter [OBF])
+        // Also check if the acting player holds a usable POST_BLOCK modifier (e.g.
+        // Go-getter [OBF])
         View actor = action.actingMinion().orElse(null);
         PlayerView actingPlayer = action.actingPlayer().orElse(null);
         if (actor != null

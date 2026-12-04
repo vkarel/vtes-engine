@@ -21,6 +21,8 @@ import net.vekn.vtes.effects.GameActionDefinitionsRepository;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.RegionChangeCause;
+import net.vekn.vtes.events.Events;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
@@ -683,5 +685,116 @@ class TriggersIntegrationTest {
         game.handleAllEvents();
         assertThat(game.getView(hgE.id()).optionalInteger(Attributes.HUNTING_GROUND_USED)).contains(1);
         assertThat(alice.usableGameActions()).isEmpty();
+    }
+
+    @Test
+    void shouldDispatchMinionLeaveReadyCardBurnedAndCardLeavePlayTriggersWithMetadata() {
+        List<String> log = new ArrayList<>();
+
+        Card watcherCard = CardBuilder.create("990401")
+                .name("Leave Ready Watcher")
+                .type("Master")
+                .trigger(TriggerDefinitionBuilder.create("watch_leave_ready")
+                        .onMinionLeaveReady()
+                        .subjectScope(TriggerSubjectScope.SELF)
+                        .matchSubject(false)
+                        .effect((g, t, ctx) -> log.add("leave_ready:"
+                                + ctx.fromRegion().orElse(null) + "->" + ctx.toRegion().orElse(null)
+                                + ":" + ctx.previousControllerId().orElse(null))))
+                .trigger(TriggerDefinitionBuilder.create("watch_burned")
+                        .onCardBurned()
+                        .subjectScope(TriggerSubjectScope.SELF)
+                        .matchSubject(false)
+                        .effect((g, t, ctx) -> log.add("burned:"
+                                + ctx.subjectId() + ":" + ctx.previousControllerId().orElse(null))))
+                .trigger(TriggerDefinitionBuilder.create("watch_self_leave")
+                        .onCardLeavePlay()
+                        .subjectScope(TriggerSubjectScope.SELF)
+                        .matchSubject(true)
+                        .effect((g, t, ctx) -> log.add("self_left_play:" + ctx.subjectId())))
+                .build();
+
+        Card attachedContract = CardBuilder.create("990402")
+                .name("Attached Leave Ready Contract")
+                .type("Master")
+                .trigger(TriggerDefinitionBuilder.create("attached_leave_ready")
+                        .onMinionLeaveReady()
+                        .subjectScope(TriggerSubjectScope.ATTACHED_HOST)
+                        .matchSubject(true)
+                        .effect((g, t, ctx) -> t.source(g).ifPresent(src -> {
+                            log.add("attached_fired:" + ctx.toRegion().orElse(null));
+                            src.attachedTo().ifPresent(host -> host.detachView(src));
+                            src.moveTo(Region.ASH_HEAP);
+                        })))
+                .build();
+
+        Card dummyVamp = CardBuilder.create("990403")
+                .name("Test Vampire")
+                .type("Vampire")
+                .capacity(4)
+                .build();
+
+        Cards cards = new CardsRepository(Map.of(
+                watcherCard.id(), watcherCard,
+                attachedContract.id(), attachedContract,
+                dummyVamp.id(), dummyVamp));
+        Environment env = Environment.builder().cards(cards).views(Views.instance()).build();
+
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity aliceE = EntityUtils.player("Alice", gameId);
+        Entity bobE = EntityUtils.player("Bob", gameId);
+        Entity watcherE = EntityUtils.card("990401", Region.IN_PLAY, aliceE.id(), aliceE.id());
+        Entity contractE = EntityUtils.card("990402", Region.IN_PLAY, aliceE.id(), aliceE.id());
+        Entity bobMinionE = EntityUtils.card("990403", Region.READY, bobE.id(), bobE.id());
+
+        Game game = new Game.Builder()
+                .environment(env)
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(aliceE)
+                .entity(bobE)
+                .entity(watcherE)
+                .entity(contractE)
+                .entity(bobMinionE)
+                .build();
+        game.reconcile();
+        linkPlayers(game.view().player(aliceE.id()), game.view().player(bobE.id()));
+        game.view().setActivePlayer(aliceE.id());
+
+        net.vekn.vtes.views.View bobMinion = game.getView(bobMinionE.id());
+        net.vekn.vtes.views.View contract = game.getView(contractE.id());
+        net.vekn.vtes.views.View watcher = game.getView(watcherE.id());
+        bobMinion.attachView(contract);
+        game.reconcile();
+
+        // 1. Burning host via View.burn() queues attachment burn before host burn:
+        //    attached MINION_LEAVE_READY fires once before attachment is torn down,
+        //    then watcher's MINION_LEAVE_READY and CARD_BURNED fire once for the host.
+        bobMinion.burn();
+        game.handleAllEvents();
+
+        assertThat(contract.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(bobMinion.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(log).containsExactly(
+                "attached_fired:ASH_HEAP",
+                "leave_ready:READY->ASH_HEAP:" + bobE.id(),
+                "burned:" + bobMinionE.id() + ":" + bobE.id());
+
+        // 2. Burning the watcher itself fires its own CARD_LEAVE_PLAY trigger before leaving play
+        log.clear();
+        watcher.burn();
+        game.handleAllEvents();
+        assertThat(watcher.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(log).containsExactly("self_left_play:" + watcherE.id());
+
+        // 3. Re-entering READY and moving to TORPOR fires MINION_LEAVE_READY with toRegion=TORPOR
+        log.clear();
+        watcher.moveTo(Region.IN_PLAY);
+        bobMinion.moveTo(Region.READY);
+        game.reconcile();
+        game.queue().push(Events.changeMinionRegion(bobMinion.id(), Region.TORPOR, RegionChangeCause.CARD_EFFECT));
+        game.handleAllEvents();
+        assertThat(log).containsExactly("leave_ready:READY->TORPOR:" + bobE.id());
     }
 }

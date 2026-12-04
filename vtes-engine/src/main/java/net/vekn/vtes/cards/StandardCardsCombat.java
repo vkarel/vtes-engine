@@ -6851,17 +6851,15 @@ final class StandardCardsCombat {
     }
 
     private static boolean notPlayedPackAlphaThisRound(Game game, View subject) {
-        CombatView combat = game.view().currentCombat().orElse(null);
-        if (combat == null || subject == null) {
-            return false;
-        }
-        String marker = combat.id() + ":" + combat.round();
-        return !marker.equals(subject.optionalString(Attributes.PACK_ALPHA_USED_COMBAT_ROUND).orElse(null));
+        return game != null && subject != null
+                && game.view().currentCombat().isPresent()
+                && !subject.isUsedInCombatRound("101348");
     }
 
     private static void markPackAlphaUsedThisRound(Game game, View subject) {
-        game.view().currentCombat().ifPresent(combat ->
-                subject.set(Attributes.PACK_ALPHA_USED_COMBAT_ROUND, combat.id() + ":" + combat.round()));
+        if (subject != null) {
+            subject.markUsedInCombatRound("101348");
+        }
     }
 
     private static boolean isAnimalRetainerCard(View cardView) {

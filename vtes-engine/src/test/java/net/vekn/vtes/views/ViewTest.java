@@ -1015,4 +1015,150 @@ class ViewTest {
                                 .isInstanceOf(EngineInvalidArgumentException.class);
                 assertThat(game.queue().isEmpty()).isTrue();
         }
+
+        @Test
+        void shouldTrackTurnAndRoundScopedUsageWithIndependentKeysAndRejectInvalidKeys() {
+                // Turn-scoped usage: default + keyed slots are independent and cleared together
+                assertThat(cardView.isUsedThisTurn()).isFalse();
+                assertThat(cardView.isUsedThisTurn("abilityA")).isFalse();
+
+                cardView.markUsedThisTurn();
+                cardView.markUsedThisTurn(); // idempotent
+                assertThat(cardView.isUsedThisTurn()).isTrue();
+                assertThat(cardView.isUsedThisTurn("abilityA")).isFalse();
+
+                cardView.markUsedThisTurn("abilityA");
+                assertThat(cardView.isUsedThisTurn("abilityA")).isTrue();
+                assertThat(cardView.isUsedThisTurn("abilityB")).isFalse();
+
+                cardView.clearUsedThisTurn();
+                assertThat(cardView.isUsedThisTurn()).isFalse();
+                assertThat(cardView.isUsedThisTurn("abilityA")).isFalse();
+
+                // Round-scoped usage: auto-expires when ROUND advances without explicit clearing
+                game.view().set(Attributes.ROUND, 1);
+                assertThat(cardView.isUsedInRound()).isFalse();
+                cardView.markUsedInRound();
+                cardView.markUsedInRound("unlock");
+                assertThat(cardView.isUsedInRound()).isTrue();
+                assertThat(cardView.isUsedInRound("unlock")).isTrue();
+                assertThat(cardView.isUsedInRound("other")).isFalse();
+
+                game.view().set(Attributes.ROUND, 2);
+                assertThat(cardView.isUsedInRound()).isFalse();
+                assertThat(cardView.isUsedInRound("unlock")).isFalse();
+
+                // Invalid keys rejected
+                assertThatThrownBy(() -> cardView.markUsedThisTurn(null))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+                assertThatThrownBy(() -> cardView.markUsedThisTurn("   "))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+                assertThatThrownBy(() -> cardView.markUsedThisTurn("a,b"))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+                assertThatThrownBy(() -> cardView.markUsedInRound("a|b"))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+        }
+
+        @Test
+        void shouldTrackActionCombatAndCombatRoundScopedUsageAcrossTransitions() {
+                // Without active action or combat, queries return false and marks are no-ops
+                assertThat(cardView.isUsedInAction()).isFalse();
+                assertThat(cardView.isUsedInCombat()).isFalse();
+                assertThat(cardView.isUsedInCombatRound()).isFalse();
+                cardView.markUsedInAction();
+                cardView.markUsedInCombat();
+                cardView.markUsedInCombatRound();
+                assertThat(cardView.optionalString(Attributes.USED_IN_ACTION)).isEmpty();
+                assertThat(cardView.optionalString(Attributes.USED_IN_COMBAT)).isEmpty();
+                assertThat(cardView.optionalString(Attributes.USED_IN_COMBAT_ROUND)).isEmpty();
+
+                // Action scope: tracks on cardView and directly on ActionView, resets on new action
+                UUID act1Id = UUID.randomUUID();
+                UUID act2Id = UUID.randomUUID();
+                Entity act1 = Entity.builder()
+                                .id(act1Id)
+                                .type(EntityType.ACTION)
+                                .attribute(Attributes.OWNER, playerEntity1.id())
+                                .attribute(Attributes.CONTROLLER, playerEntity1.id())
+                                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.BLEED)
+                                .attribute(Attributes.ACTING_MINION, cardView.id())
+                                .attribute(Attributes.ACTING_PLAYER, playerEntity1.id())
+                                .build();
+                Entity act2 = Entity.builder()
+                                .id(act2Id)
+                                .type(EntityType.ACTION)
+                                .attribute(Attributes.OWNER, playerEntity1.id())
+                                .attribute(Attributes.CONTROLLER, playerEntity1.id())
+                                .attribute(Attributes.ACTION_DEFINITION_ID, StandardGameActions.BLEED)
+                                .attribute(Attributes.ACTING_MINION, cardView.id())
+                                .attribute(Attributes.ACTING_PLAYER, playerEntity1.id())
+                                .build();
+                game.registerEntity(act1);
+                game.registerEntity(act2);
+                game.view().set(Attributes.CURRENT_ACTION, act1Id);
+
+                ActionView action1 = game.getView(act1Id, ActionView.class);
+                cardView.markUsedInAction();
+                action1.markUsedInAction("100366");
+                assertThat(cardView.isUsedInAction()).isTrue();
+                assertThat(action1.isUsedInAction("100366")).isTrue();
+                assertThat(action1.isUsedInAction("other")).isFalse();
+
+                game.view().set(Attributes.CURRENT_ACTION, act2Id);
+                assertThat(cardView.isUsedInAction()).isFalse();
+
+                // Combat & combat-round scopes: multiple keys coexist, combat round resets independently of combat
+                Entity defenderE = EntityUtils.card("200001", Region.READY, playerEntity2.id());
+                game.registerEntity(defenderE);
+                CombatView combat1 = CombatView.createStandalone(game, cardView.id(), defenderE.id());
+
+                cardView.markUsedInCombat("cancel");
+                combat1.markUsedInCombat("101772");
+                cardView.markUsedInCombatRound("101348");
+                cardView.markUsedInCombatRound("101538");
+
+                assertThat(cardView.isUsedInCombat("cancel")).isTrue();
+                assertThat(cardView.isUsedInCombat("dodge")).isFalse();
+                assertThat(combat1.isUsedInCombat("101772")).isTrue();
+                assertThat(cardView.isUsedInCombatRound("101348")).isTrue();
+                assertThat(cardView.isUsedInCombatRound("101538")).isTrue();
+
+                // Advancing combat round clears combat-round usage while keeping combat-wide usage intact
+                combat1.set(Attributes.COMBAT_ROUND, 2);
+                assertThat(cardView.isUsedInCombatRound("101348")).isFalse();
+                assertThat(cardView.isUsedInCombatRound("101538")).isFalse();
+                assertThat(cardView.isUsedInCombat("cancel")).isTrue();
+
+                // New combat resets combat-wide usage as well
+                CombatView.createStandalone(game, cardView.id(), defenderE.id());
+                assertThat(cardView.isUsedInCombat("cancel")).isFalse();
+        }
+
+        @Test
+        void shouldPreserveScopedUsageAcrossJsonSerializationRoundtrip() {
+                game.view().set(Attributes.ROUND, 3);
+                Entity defenderE = EntityUtils.card("200001", Region.READY, playerEntity2.id());
+                game.registerEntity(defenderE);
+                CombatView.createStandalone(game, cardView.id(), defenderE.id());
+
+                cardView.markUsedThisTurn();
+                cardView.markUsedInRound("unlock");
+                cardView.markUsedInCombat("cancel");
+                cardView.markUsedInCombatRound("101538");
+
+                String json = game.toJson();
+                Game reloaded = new Game.Builder()
+                                .environment(environment)
+                                .id(game.id())
+                                .fromJson(json)
+                                .build();
+                reloaded.reconcile();
+
+                View reloadedCard = reloaded.getView(cardView.id());
+                assertThat(reloadedCard.isUsedThisTurn()).isTrue();
+                assertThat(reloadedCard.isUsedInRound("unlock")).isTrue();
+                assertThat(reloadedCard.isUsedInCombat("cancel")).isTrue();
+                assertThat(reloadedCard.isUsedInCombatRound("101538")).isTrue();
+                assertThat(reloadedCard.isUsedInCombat("other")).isFalse();
+        }
 }

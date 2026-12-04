@@ -131,6 +131,50 @@ public final class TriggerDefinitionBuilder {
     }
 
     /**
+     * Configures this trigger to fire when a ready minion leaves the ready region.
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onMinionLeaveReady() {
+        this.type = TriggerType.MINION_LEAVE_READY;
+        this.phase = null;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire when a minion enters torpor from another region.
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onMinionEnterTorpor() {
+        this.type = TriggerType.MINION_ENTER_TORPOR;
+        this.phase = null;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire when a card, permanent, or minion is burned to the ash heap.
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onCardBurned() {
+        this.type = TriggerType.CARD_BURNED;
+        this.phase = null;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire when a card leaves play.
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onCardLeavePlay() {
+        this.type = TriggerType.CARD_LEAVE_PLAY;
+        this.phase = null;
+        return this;
+    }
+
+    /**
      * Configures whether {@code context.subjectId()} must equal {@code trigger.subjectId()}.
      *
      * @param matchSubject {@code true} to require matching subject; {@code false} for table-wide

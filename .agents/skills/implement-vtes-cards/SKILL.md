@@ -30,8 +30,8 @@ free of boilerplate.
    - Present the affected cards and files for confirmation before editing.
 3. **Implement using existing engine primitives** (see Section 2 Cookbook):
    - Edit the target `StandardCards*.java` files (`vtes-engine/src/main/java/net/vekn/vtes/cards/`).
-   - Put reusable multi-card helpers in `StandardGameActions.java` (with Javadoc on all public methods/constants).
-   - Keep all mutable state 100% serializable in `Entity` attributes (IDs/primitives only — never store `View`/`Card` references).
+   - Put reusable multi-card helpers in the matching domain helper class under `vtes-engine/src/main/java/net/vekn/vtes/effects/` (`ArchetypeMasterActions`, `MasterLocationActions`, `PoliticalReferendumActions`, `CombatContinuationActions`, `MinionActionResolvers`, `ActionModifierReactionHelpers`, or `StandardGameActions` facade — with Javadoc on all public methods/constants).
+   - Keep all mutable state 100% serializable in `Entity` attributes (IDs/primitives only — never store `View`/`Card` references). Use `View`'s built-in scoped usage trackers (`isUsedThisTurn`, `isUsedInRound`, `isUsedInAction`, `isUsedInCombat`, `isUsedInCombatRound`) instead of adding single-card `Attributes.*_USED_*` constants.
 4. **Pick real vampires & write concise tests with `CardTestHarness`**:
    ```bash
    python3 scripts/card-brief.py find-vampires --clan Tzimisce --group 6 --disc ANI,PRO
@@ -168,15 +168,40 @@ CardBuilder.create("101171")
 3. Register it in `StandardGameActions.create(Cards)`.
 4. Trigger it at resolution time via `openFollowUpPrompt(game, ID, controllerId, subjectId, parentActionId, extraAttrs)`.
 
-### Useful Existing Helpers in `StandardGameActions`
-- `putPlayedMasterInPlay(game, actionView, host)` / `discardPlayedMasterCard(game, actionView)`
-- `resolveEquipOrEmployAction(game, action, bloodCost, poolCost, life, effectLevel)`
-- `payPool(game, player, amount)` / `payBlood(vampire, amount)` / `gainBloodCapped(vampire, amount)`
-- `applyNonCombatAggravatedDamage(game, vampire, amount)`
-- `eligibleAnimalRetainersInHand(game, actingMinion, extraPoolRequired)`
-- `eligibleCombatCardsInHand(game, playerId)`
-- `discardCardFromHandWithoutDraw(game, playerId, cardId)`
-- `handProviderUsable()` (prevent in-play attached copies from showing play-from-hand actions)
+### Scoped Usage Tracking (`View` — No New `Attributes` Needed)
+Prefer `View`'s generic serialized usage trackers over single-card `Attributes.*_USED_*` constants:
+- **Once per turn** (auto-cleared at unlock begin in `StandardTriggers`):
+  `provider.isUsedThisTurn()` / `provider.markUsedThisTurn()` / `provider.clearUsedThisTurn()`
+- **Once per game round** (auto-expires when `Attributes.ROUND` advances):
+  `provider.isUsedInRound()` / `provider.markUsedInRound()` (or keyed `isUsedInRound("unlock")`)
+- **Once per action** (auto-expires on next action):
+  `provider.isUsedInAction()` / `provider.markUsedInAction()` (or keyed on `ActionView`)
+- **Once per combat** (auto-expires on next combat):
+  `provider.isUsedInCombat("cancel")` / `provider.markUsedInCombat("cancel")`
+- **Once per combat round** (auto-expires on next round of combat):
+  `subject.isUsedInCombatRound("101538")` / `subject.markUsedInCombatRound("101538")`
+
+### Declarative Lifecycle Triggers (`TriggerDefinitionBuilder`)
+Avoid adding hardcoded card hooks to `GameEventHandler`. Declare triggers directly on `CardBuilder`:
+- `.onMinionLeaveReady()` — fires whenever a ready minion leaves `Region.READY` (`TORPOR`, `ASH_HEAP`, `REMOVED`, `UNCONTROLLED`, or controller oust). Inspect `context.toRegion()` and `context.previousControllerId()`. Use `TriggerSubjectScope.ATTACHED_HOST` + `.matchSubject(true)` for attached contracts (e.g. *Priority Contract* `101487`), or `TriggerSubjectScope.SELF` + `.matchSubject(false)` for table-wide watchers (*Tension in the Ranks* `101958`, *Frontal Assault* `100794`).
+- `.onMinionEnterTorpor()` — fires when a minion enters `Region.TORPOR` (*Fame* `100698`, *Carver's Meat Packing* `100303`).
+- `.onCardBurned()` — fires when any card/permanent/minion is burned to `Region.ASH_HEAP` (*Cursed Abattoir* `102313`).
+- `.onCardLeavePlay()` — fires right before an in-play permanent leaves play (*Carver's Meat Packing* `100303`).
+
+### Useful Existing Helpers (`StandardGameActions` & Domain Modules)
+`StandardGameActions` is the public facade delegating to domain helper classes in `vtes-engine/src/main/java/net/vekn/vtes/effects/`:
+- `MasterLocationActions`: hunting grounds, locations, resource-transfer masters (`locationPlay`, `huntingGroundPlay`, `clanHuntingGroundPlay`, `huntingGroundGainBlood`, `stealLocationAction`)
+- `ArchetypeMasterActions`: archetype masters and post-event archetype hooks (`archetypeMaster`, `apply*Archetypes`)
+- `PoliticalReferendumActions`: referendum target/allocation arguments, validators, and resolvers (`parseAllocations`, `playerPoolAllocationArgument`, `resolve*`)
+- `CombatContinuationActions`: combat-card helpers, queued combat, animal retainers, discard-without-draw (`eligibleAnimalRetainersInHand`, `eligibleCombatCardsInHand`, `discardCardFromHandWithoutDraw`, `isFrenzyPlayedOnControlledSalubri`)
+- `MinionActionResolvers`: minion action validators, transfer/steal/burn helpers, corruption counters, and action resolvers (`putPlayedActionCardInPlay`, `transferPermanentControl`, `burnInPlayCardAction`, `openFollowUpPrompt`, `addCorruptionCounter`, `applyNonCombatAggravatedDamage`)
+- `ActionModifierReactionHelpers`: action-modifier/reaction helpers, follow-up decision prompts, and pre-resolution hooks (`burnPermanentToAshHeap`, `reduceBleedToZeroOnAttach`, `blockCostDecision`, `applyPreResolutionEffects`)
+- Core helpers on `StandardGameActions`:
+  - `putPlayedMasterInPlay(game, actionView, host)` / `discardPlayedMasterCard(game, actionView)`
+  - `resolveEquipOrEmployAction(game, action, bloodCost, poolCost, life, effectLevel)`
+  - `payPool(game, player, amount)` / `payBlood(vampire, amount)` / `gainBloodCapped(vampire, amount)`
+  - `applyNonCombatAggravatedDamage(game, vampire, amount)`
+  - `handProviderUsable()` (prevent in-play attached copies from showing play-from-hand actions)
 
 ---
 
@@ -206,7 +231,7 @@ t.finishCombat();
 
 ## 4. Known Gotchas
 
-- **`GameActionType.MODIFIER` on in-play Masters:** `GameActionDefinitionBuilder.modifier(...)` automatically appends `notPlayedModifierInAction(cardId)`. If a non-unique in-play Master allows *multiple copies* to each trigger once per action (e.g. *Haqim's Law: Retribution* `102226`), use `.use()` with `hasActiveAction()`, `hasImpulse()`, `isActingMinion()`, and track per-copy usage on `provider`.
+- **`GameActionType.MODIFIER` on in-play Masters:** `GameActionDefinitionBuilder.modifier(...)` automatically appends `notPlayedModifierInAction(cardId)`. If a non-unique in-play Master allows *multiple copies* to each trigger once per action (e.g. *Haqim's Law: Retribution* `102226`), use `.use()` with `hasActiveAction()`, `hasImpulse()`, `isActingMinion()`, and track per-copy usage with `provider.isUsedInAction()` / `provider.markUsedInAction()`.
 - **`StandardGameActions.BLEED` has no `TARGET_PLAYER` argument:** It targets prey automatically; call `t.declareBleed(player, minion)`.
 - **Combat impulse after playing a combat card:** Playing a combat card passes combat impulse to the opponent. `CardTestHarness.maneuver*` / `press*` automatically call `passCombatImpulseTo(player)`.
 - **`CombatStep.END_OF_COMBAT` window:** Combat pauses at `END_OF_COMBAT` (for cards like *Telepathic Tracking [AUS]*). Always drain via `t.finishCombat()` before asserting `currentCombat().isEmpty()`.
