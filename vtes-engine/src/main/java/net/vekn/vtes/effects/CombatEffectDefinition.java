@@ -168,6 +168,16 @@ public interface CombatEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if strikes made by the subject cannot be dodged while this effect is
+     * attached (the opponent may still declare dodge, but it has no effect; e.g., Aggressive Corpse).
+     *
+     * @return {@code true} when the subject's strikes are undodgeable
+     */
+    default boolean undodgeableStrikes() {
+        return false;
+    }
+
+    /**
      * Returns the blood cost required per point of normal damage mended by the effect's subject.
      *
      * @return blood cost per point of normal damage (default {@code 1})
@@ -287,6 +297,7 @@ public interface CombatEffectDefinition {
         private boolean limitedAdditionalStrike;
         private boolean treatAggravatedAsNormal;
         private boolean aggravatedHandDamage;
+        private boolean undodgeableStrikes;
         private int mendingBloodCostPerPoint = 1;
         private boolean mendingForbidden;
         private boolean equipmentForbidden;
@@ -499,6 +510,17 @@ public interface CombatEffectDefinition {
         }
 
         /**
+         * Configures whether strikes made by the subject cannot be dodged while attached.
+         *
+         * @param undodgeableStrikes {@code true} when strikes cannot be dodged
+         * @return this builder
+         */
+        public Builder undodgeableStrikes(boolean undodgeableStrikes) {
+            this.undodgeableStrikes = undodgeableStrikes;
+            return this;
+        }
+
+        /**
          * Configures the blood cost per point of normal damage mended by the subject.
          *
          * @param cost positive blood cost per point
@@ -615,6 +637,7 @@ public interface CombatEffectDefinition {
             boolean builtLimitedAdditionalStrike = limitedAdditionalStrike;
             boolean builtTreatAggAsNormal = treatAggravatedAsNormal;
             boolean builtAggHandDamage = aggravatedHandDamage;
+            boolean builtUndodgeableStrikes = undodgeableStrikes;
             int builtMendCost = mendingBloodCostPerPoint;
             boolean builtMendForbidden = mendingForbidden;
             boolean builtEquipmentForbidden = equipmentForbidden;
@@ -693,6 +716,11 @@ public interface CombatEffectDefinition {
                 @Override
                 public boolean aggravatedHandDamage() {
                     return builtAggHandDamage;
+                }
+
+                @Override
+                public boolean undodgeableStrikes() {
+                    return builtUndodgeableStrikes;
                 }
 
                 @Override

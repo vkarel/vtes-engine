@@ -75,6 +75,56 @@ public final class CardRequirements {
     }
 
     /**
+     * Returns {@code true} if {@code target} cannot be targeted by {@code actionView} due to
+     * targeting immunity attributes such as {@link Attributes#UNTARGETABLE_BY_DIRECTED_DISCIPLINES}
+     * (e.g., Aggressive Corpse's immunity to directed actions requiring {@code [dom]} or {@code [pre]}).
+     *
+     * @param actionView the action being declared or validated, may be {@code null}
+     * @param target     the candidate target entity view, may be {@code null}
+     * @return {@code true} if targeting {@code target} is forbidden
+     */
+    public static boolean isBlockedByTargetingImmunity(
+            net.vekn.vtes.views.GameActionView actionView,
+            View target) {
+        if (actionView == null || target == null || !target.isInPlay() || target.isContested()) {
+            return false;
+        }
+        String immuneRaw = target.get(Attributes.UNTARGETABLE_BY_DIRECTED_DISCIPLINES);
+        if (immuneRaw == null || immuneRaw.isBlank()) {
+            return false;
+        }
+        var def = actionView.definition();
+        if (def.type() != net.vekn.vtes.enums.GameActionType.ACTION) {
+            return false;
+        }
+        boolean directed;
+        try {
+            directed = actionView.game().actionDefinitions().byId(def.id()).isDirected(actionView.game(), null);
+        } catch (NoSuchElementException e) {
+            directed = false;
+        }
+        if (!directed) {
+            return false;
+        }
+        java.util.List<String> requiredDiscs = def.requiredDisciplines();
+        if (requiredDiscs == null || requiredDiscs.isEmpty()) {
+            return false;
+        }
+        Set<String> immuneCodes = new HashSet<>();
+        for (String token : immuneRaw.split("[,\\s]+")) {
+            if (!token.isBlank()) {
+                immuneCodes.add(token.trim().toLowerCase(java.util.Locale.ROOT));
+            }
+        }
+        for (String req : requiredDiscs) {
+            if (req != null && immuneCodes.contains(req.trim().toLowerCase(java.util.Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Returns {@code true} if {@code view} pays blood costs using life (such as an ally playing
      * discipline cards as a vampire).
      *
@@ -101,6 +151,28 @@ public final class CardRequirements {
             View subject,
             String cardId,
             BooleanSupplier evaluator) {
+        return evaluateWithPlayAsVampire(game, subject, cardId, null, evaluator);
+    }
+
+    /**
+     * Evaluates {@code evaluator} under a temporary play-as-vampire context when {@code subject} is an
+     * ally with {@link Attributes#PLAY_AS_VAMPIRE_DISCIPLINES} and {@code cardId} is an eligible card
+     * with at least one matching discipline (skipping action/master modes when
+     * {@link Attributes#PLAY_AS_VAMPIRE_NON_ACTION_ONLY} is set).
+     *
+     * @param game       current game instance, may be {@code null}
+     * @param subject    candidate minion view, may be {@code null}
+     * @param cardId     card ID of the action being evaluated, may be {@code null}
+     * @param actionType action type being evaluated, or {@code null} if unknown
+     * @param evaluator  predicate evaluation to run, must not be null
+     * @return evaluation result
+     */
+    public static boolean evaluateWithPlayAsVampire(
+            Game game,
+            View subject,
+            String cardId,
+            net.vekn.vtes.enums.GameActionType actionType,
+            BooleanSupplier evaluator) {
         Objects.requireNonNull(evaluator, "evaluator is null");
         if (game == null || subject == null || cardId == null || cardId.isBlank()
                 || !hasPlayAsVampireDisciplines(subject)) {
@@ -111,6 +183,21 @@ public final class CardRequirements {
             card = game.cards().byId(cardId);
         } catch (NoSuchElementException e) {
             return evaluator.getAsBoolean();
+        }
+        if ("true".equalsIgnoreCase(subject.get(Attributes.PLAY_AS_VAMPIRE_NON_ACTION_ONLY))) {
+            if (actionType == net.vekn.vtes.enums.GameActionType.ACTION
+                    || actionType == net.vekn.vtes.enums.GameActionType.MASTER) {
+                return evaluator.getAsBoolean();
+            }
+            String cardType = card.get(Card.TYPE);
+            if ("Action".equals(cardType)
+                    || "Political Action".equals(cardType)
+                    || "Ally".equals(cardType)
+                    || "Equipment".equals(cardType)
+                    || "Retainer".equals(cardType)
+                    || "Master".equals(cardType)) {
+                return evaluator.getAsBoolean();
+            }
         }
         Set<String> cardDisciplines = new HashSet<>();
         for (String d : Disciplines.ALL) {

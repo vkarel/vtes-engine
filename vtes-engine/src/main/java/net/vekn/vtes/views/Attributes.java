@@ -405,8 +405,14 @@ public interface Attributes {
     String PLAY_AS_CLAN = "playAsClan";
     /** Discipline codes an ally mimics when playing discipline cards as a vampire (lowercase = inferior, uppercase = superior). */
     String PLAY_AS_VAMPIRE_DISCIPLINES = "playAsVampireDisciplines";
+    /** Attribute key marking that an ally's play-as-vampire discipline grant applies only to non-action cards (e.g. Spectral Servitor). */
+    String PLAY_AS_VAMPIRE_NON_ACTION_ONLY = "playAsVampireNonActionOnly";
     /** Synthetic capacity used by an ally when playing discipline cards as a vampire (e.g. The Vozhd of Juiz de Fora). */
     String PLAY_AS_VAMPIRE_CAPACITY = "playAsVampireCapacity";
+    /** Attribute key on an ally marking that it cannot gain life (life gained goes to blood bank, e.g. Aggressive Corpse). */
+    String CANNOT_GAIN_LIFE = "cannotGainLife";
+    /** Comma-separated discipline codes (lowercase 3-letter) whose directed actions cannot target this minion (e.g. Aggressive Corpse). */
+    String UNTARGETABLE_BY_DIRECTED_DISCIPLINES = "untargetableByDirectedDisciplines";
     /** Round number in which The Vozhd of Juiz de Fora used its once-per-Unlock-phase blood steal ability. */
     String VOZHD_BLOOD_STEAL_ROUND = "vozhdBloodStealRound";
     /** Attribute key on a vampire marking it cannot block titled vampires while untitled (e.g. João Bilé). */

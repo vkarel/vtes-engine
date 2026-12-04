@@ -3064,6 +3064,21 @@ public final class StandardGameActions {
     }
 
     /**
+     * Creates a {@link GameActionDefinitionBuilder} for an in-play Hunting Ground
+     * unlock-phase action granting {@code bloodAmount} blood (capped at capacity)
+     * to an eligible ready controlled vampire satisfying {@code targetVampireRequirement}.
+     *
+     * @param targetVampireRequirement additional requirement tested against the recipient vampire, or {@code null}
+     * @param bloodAmount              amount of blood to gain
+     * @return configured in-play Hunting Ground unlock action builder
+     */
+    public static GameActionDefinitionBuilder huntingGroundGainBlood(
+            BiPredicate<Game, View> targetVampireRequirement,
+            int bloodAmount) {
+        return MasterLocationActions.huntingGroundGainBlood(targetVampireRequirement, bloodAmount);
+    }
+
+    /**
      * Creates the unlock-phase action for Jungle Hunting Ground ({@code 101030})
      * that locks the
      * location to store 1 blood counter when it currently has fewer than 3 blood.
@@ -3781,6 +3796,7 @@ public final class StandardGameActions {
                     .ifPresent(ctrl -> card.set(Attributes.INDEX, ctrl.uncontrolled().size()));
             card.moveTo(Region.UNCONTROLLED);
         }
+        action.actingMinion().ifPresent(actor -> actor.markUsedThisTurn("recruit_ally"));
         game.checkContest(card);
         action.actingPlayer().ifPresent(PlayerView::reconcile);
         card.optionalId(Attributes.CONTROLLER)
@@ -6684,6 +6700,16 @@ public final class StandardGameActions {
     }
 
     /**
+     * Creates a {@link GameActionDefinitionBuilder} for a Camarilla Clan Justicar title political action.
+     *
+     * @param clan required vampire clan name, must not be null
+     * @return configured political action builder
+     */
+    public static GameActionDefinitionBuilder clanJusticarAction(String clan) {
+        return PoliticalReferendumActions.clanJusticarAction(clan);
+    }
+
+    /**
      * Creates a {@link GameActionArgument} selecting any active (non-ousted)
      * Methuselah (used by {@code Disputed Territory}).
      *
@@ -6804,7 +6830,15 @@ public final class StandardGameActions {
         PoliticalReferendumActions.resolveEmpiresFall(game, referendum);
     }
 
-    static boolean isInPlayEquipment(Game game, View view) {
+    /**
+     * Returns {@code true} if {@code view} is an uncontested in-play Equipment permanent
+     * (excluding cards that count as locations rather than equipment in play, such as Living Manse).
+     *
+     * @param game the current game state
+     * @param view candidate permanent view
+     * @return {@code true} if {@code view} counts as in-play equipment
+     */
+    public static boolean isInPlayEquipment(Game game, View view) {
         return ActionModifierReactionHelpers.isInPlayEquipment(game, view);
     }
 

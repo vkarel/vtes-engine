@@ -341,6 +341,21 @@ public class GameActionView extends View {
         if (!validator.test(currentArg)) {
             return context.leave(false);
         }
+        if (Attributes.TARGET_MINION.equals(argumentName) && canonicalValue != null && !canonicalValue.isBlank()) {
+            try {
+                UUID targetId = UUID.fromString(canonicalValue.trim());
+                boolean blocked = game().views()
+                        .filter(v -> targetId.equals(v.id()))
+                        .findFirst()
+                        .map(v -> net.vekn.vtes.cards.CardRequirements.isBlockedByTargetingImmunity(this, v))
+                        .orElse(false);
+                if (blocked) {
+                    return context.leave(false);
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Non-UUID argument handled by validator
+            }
+        }
         set(argumentName, canonicalValue);
         clearArgumentPrompt();
         set(Attributes.CURRENT_ARGUMENT_INDEX, currentArgumentIndex() + 1);

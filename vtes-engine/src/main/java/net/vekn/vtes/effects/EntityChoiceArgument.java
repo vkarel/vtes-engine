@@ -133,6 +133,15 @@ public final class EntityChoiceArgument implements GameActionArgument {
         List<UUID> deduplicated = raw != null
                 ? List.copyOf(new LinkedHashSet<>(raw))
                 : List.of();
+        if (net.vekn.vtes.views.Attributes.TARGET_MINION.equals(name) && !deduplicated.isEmpty()) {
+            deduplicated = deduplicated.stream()
+                    .filter(id -> actionView.game().views()
+                            .filter(v -> id.equals(v.id()))
+                            .findFirst()
+                            .map(v -> !net.vekn.vtes.cards.CardRequirements.isBlockedByTargetingImmunity(actionView, v))
+                            .orElse(true))
+                    .toList();
+        }
         return new ArgumentPromptSpec.EntityChoiceSpec(
                 entityTypes, regions, deduplicated, minSelections, maxSelections);
     }

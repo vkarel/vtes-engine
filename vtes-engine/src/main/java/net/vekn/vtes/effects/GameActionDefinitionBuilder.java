@@ -1113,7 +1113,7 @@ public class GameActionDefinitionBuilder {
             @Override
             public boolean isAssignable(Game game, View subject) {
                 return CardRequirements.evaluateWithPlayAsVampire(
-                        game, subject, actionCardId.orElse(null),
+                        game, subject, actionCardId.orElse(null), actionType,
                         () -> actionAssignability == null || actionAssignability.test(game, subject));
             }
 
@@ -1128,7 +1128,7 @@ public class GameActionDefinitionBuilder {
                 }
                 if (actionUsability != null) {
                     return CardRequirements.evaluateWithPlayAsVampire(
-                            game, subject, actionCardId.orElse(null),
+                            game, subject, actionCardId.orElse(null), actionType,
                             () -> actionUsability.test(game, subject));
                 }
                 return true;

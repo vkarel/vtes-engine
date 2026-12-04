@@ -2686,17 +2686,30 @@ public class CombatView extends View {
                 && strike.kind() != StrikeKind.DODGE;
     }
 
+    private boolean hasUndodgeableStrikes(UUID strikerId) {
+        for (CombatEffectView eff : attachedEffects()) {
+            if (Optional.of(strikerId).equals(eff.subjectId())
+                    && eff.definition().undodgeableStrikes()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void resolveSingleStrike(UUID strikerId, DeclaredStrike declared, DeclaredStrike opposing) {
         View striker = game().getView(strikerId);
+        DeclaredStrike effectiveOpposing = (opposing.kind() == StrikeKind.DODGE && hasUndodgeableStrikes(strikerId))
+                ? DeclaredStrike.none()
+                : opposing;
         switch (declared.kind()) {
             case NONE, DODGE -> {
                 // No direct resolution effect
             }
             case HAND_STRIKE -> {
                 if (declared.optionalSourceCardId().isPresent() || declared.optionalStrikeDefinitionId().isPresent()) {
-                    resolveEffectStrike(strikerId, striker, declared, opposing);
+                    resolveEffectStrike(strikerId, striker, declared, effectiveOpposing);
                 } else {
-                    StrikeDefinition.handStrike().resolve(game(), this, striker, null, declared, opposing);
+                    StrikeDefinition.handStrike().resolve(game(), this, striker, null, declared, effectiveOpposing);
                 }
             }
             case WEAPON_STRIKE -> {
@@ -2709,14 +2722,14 @@ public class CombatView extends View {
                         weaponView.optionalCard()
                                 .flatMap(Card::weaponDefinition)
                                 .ifPresent(weapon -> weapon.strike().resolve(
-                                        game(), this, striker, weaponView, declared, opposing));
+                                        game(), this, striker, weaponView, declared, effectiveOpposing));
                         if (suppressed && snapshot != null) {
                             set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(snapshot));
                         }
                     }
                 }
             }
-            case SPECIAL, COMBAT_ENDS -> resolveEffectStrike(strikerId, striker, declared, opposing);
+            case SPECIAL, COMBAT_ENDS -> resolveEffectStrike(strikerId, striker, declared, effectiveOpposing);
         }
     }
 

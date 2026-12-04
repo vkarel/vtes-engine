@@ -1143,12 +1143,47 @@ final class StandardCardsEquipment {
         add(cards, CardBuilder.create("101114")
                 .name("Living Manse")
                 .type("Equipment")
+                .location()
                 .clan("Tzimisce")
                 .bloodCost(1)
+                .attributeEffect(Attributes.BLEED_AMOUNT, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 1, 0, 0, null)))
                         .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(1),
+                                (game, subject) -> subject != null
+                                        && subject.attachedViews().stream().noneMatch(att -> att.isInPlay()
+                                                && !att.isContested()
+                                                && "101114".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("101114:end_combat")
+                        .name("Living Manse: Burn to End Combat")
+                        .use()
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                hasActiveCombat(),
+                                inCombatStep(CombatStep.BEFORE_RANGE),
+                                hasCombatImpulse(),
+                                isCombatant()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && provider.optionalId(Attributes.ATTACHED_TO)
+                                        .map(subject.id()::equals)
+                                        .orElse(false))
+                        .evaluate((game, av) -> {
+                            av.provider().ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
+                            game.view().currentCombat().ifPresent(CombatView::enterEndOfCombat);
+                            game.reconcile();
+                        })));
 
         add(cards, CardBuilder.create("101115")
                 .name("Living Wood Staff")

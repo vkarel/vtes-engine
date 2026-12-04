@@ -18,6 +18,7 @@ import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRange;
@@ -34,12 +35,15 @@ import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.events.Events;
+import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
+import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatEffectView;
 import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.GameActionView;
+import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
@@ -121,6 +125,12 @@ final class StandardCardsAlliesAndRetainers {
                                 .bleed(0)
                                 .clan("Hecata")
                                 .bloodCost(2)
+                                .cannotGainLife()
+                                .untargetableByDirectedActionDisciplines("dom", "pre")
+                                .combatEffect(CombatEffectDefinition.builder("102286:undodgeable")
+                                                .duration(CombatEffectDuration.COMBAT)
+                                                .initialUses(-1)
+                                                .undodgeableStrikes(true))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(2, 0, false))
                                                 .assignable(allOf(isVampire(), hasClan("Hecata")))
@@ -1546,13 +1556,52 @@ final class StandardCardsAlliesAndRetainers {
                                 .type("Retainer")
                                 .disciplines("pro")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> StandardGameActions
+                                                                                .resolveEquipOrEmployAction(
+                                                                                                game, action, 0, 0, 1,
+                                                                                                Attributes.EFFECT_LEVEL_INFERIOR)))
                                                 .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> StandardGameActions
+                                                                                .resolveEquipOrEmployAction(
+                                                                                                game, action, 0, 0, 2,
+                                                                                                Attributes.EFFECT_LEVEL_SUPERIOR)))
                                                 .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .usable(StandardGameActions.handProviderUsable()))
+                                .providedGameAction(GameActionDefinitionBuilder.create("100932:unlock")
+                                                .name("Homunculus: Burn 1 Blood to Unlock")
+                                                .use()
+                                                .assignable(isVampire())
+                                                .usable(allOf(
+                                                                inPhase(Phase.UNLOCK),
+                                                                inWindow(GameWindow.UNLOCK_PHASE),
+                                                                isReady(),
+                                                                isLocked(),
+                                                                canPayBlood(1),
+                                                                (game, subject) -> game != null
+                                                                                && game.view().currentGameAction()
+                                                                                                .isEmpty()))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && subject != null
+                                                                && provider.optionalId(Attributes.ATTACHED_TO)
+                                                                                .map(subject.id()::equals)
+                                                                                .orElse(false))
+                                                .evaluate((game, av) -> av.subject().ifPresent(employer -> {
+                                                        StandardGameActions.payBlood(employer, 1);
+                                                        employer.set(Attributes.LOCKED, false);
+                                                        game.reconcile();
+                                                }))));
 
                 add(cards, CardBuilder.create("100956")
                                 .name("Ilomba")
@@ -2559,7 +2608,82 @@ final class StandardCardsAlliesAndRetainers {
                                                 .assignable(allOf(isVampire(), hasClan("Hecata")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
                                                                 canPayPool(1)))
-                                                .usable(StandardGameActions.handProviderUsable())));
+                                                .usable(StandardGameActions.handProviderUsable()))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102292:minus_stealth")
+                                                .name("Screamer: Burn for -1 Stealth")
+                                                .use()
+                                                .assignable(isPlayer())
+                                                .usable(allOf(
+                                                                hasActiveAction(),
+                                                                hasImpulse(),
+                                                                inActionState(
+                                                                                ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                                                                ActionState.MODIFY_ACTION,
+                                                                                ActionState.SELECT_BLOCKERS,
+                                                                                ActionState.BLOCK_ATTEMPT)))
+                                                .usable((game, provider, subject) -> {
+                                                        if (provider == null || provider.region() != Region.READY
+                                                                        || provider.isContested()
+                                                                        || !(subject instanceof PlayerView ctrl)
+                                                                        || !ctrl.id().equals(provider.controllerId())) {
+                                                                return false;
+                                                        }
+                                                        ActionView action = game.view().currentAction().orElse(null);
+                                                        if (action == null) {
+                                                                return false;
+                                                        }
+                                                        UUID actingPlayerId = action.actingPlayerId();
+                                                        return ctrl.optionalId(Attributes.PREDATOR)
+                                                                        .map(actingPlayerId::equals).orElse(false)
+                                                                        || ctrl.optionalId(Attributes.PREY)
+                                                                                        .map(actingPlayerId::equals)
+                                                                                        .orElse(false);
+                                                })
+                                                .evaluate((game, av) -> {
+                                                        av.provider().ifPresent(p -> StandardGameActions
+                                                                        .burnPermanentToAshHeap(game, p));
+                                                        game.view().currentAction().ifPresent(action -> action.set(
+                                                                        Attributes.STEALTH,
+                                                                        action.optionalInteger(Attributes.STEALTH, 0)
+                                                                                        - 1));
+                                                        game.reconcile();
+                                                }))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102292:fail_action")
+                                                .name("Screamer: Burn to Fail Action Directed at Your Ally")
+                                                .use()
+                                                .assignable(isPlayer())
+                                                .usable(allOf(
+                                                                hasActiveAction(),
+                                                                hasImpulse(),
+                                                                inActionState(ActionState.SELECT_BLOCKERS)))
+                                                .usable((game, provider, subject) -> {
+                                                        if (provider == null || provider.region() != Region.READY
+                                                                        || provider.isContested()
+                                                                        || subject == null
+                                                                        || !subject.id().equals(provider.controllerId())) {
+                                                                return false;
+                                                        }
+                                                        ActionView action = game.view().currentAction().orElse(null);
+                                                        if (action == null || !action.isDirected()
+                                                                        || action.blockingMinionId().isPresent()
+                                                                        || !action.attemptedBlockerIds().isEmpty()
+                                                                        || !action.declinedBlockPlayerIds().isEmpty()
+                                                                        || action.attachedEffects().stream().anyMatch(
+                                                                                        e -> e.effectKind() == GameActionType.REACTION)) {
+                                                                return false;
+                                                        }
+                                                        return action.targetMinion()
+                                                                        .filter(t -> isAlly().test(game, t)
+                                                                                        && subject.id().equals(
+                                                                                                        t.controllerId()))
+                                                                        .isPresent();
+                                                })
+                                                .evaluate((game, av) -> {
+                                                        av.provider().ifPresent(p -> StandardGameActions
+                                                                        .burnPermanentToAshHeap(game, p));
+                                                        game.view().currentAction().ifPresent(ActionView::failAction);
+                                                        game.reconcile();
+                                                })));
 
                 add(cards, CardBuilder.create("101734")
                                 .name("Shade")
@@ -2634,20 +2758,91 @@ final class StandardCardsAlliesAndRetainers {
                                 .bleed(1)
                                 .disciplines("obl")
                                 .bloodCost(1)
+                                .playNonActionDisciplineCardsAsVampire("obl")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(StandardGameActions.recruitAllyActionDefinition(1, 0, true,
-                                                                null, null, null, Attributes.EFFECT_LEVEL_INFERIOR))
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> {
+                                                                        boolean firstRecruit = action.actingMinion()
+                                                                                        .map(a -> !a.isUsedThisTurn("recruit_ally"))
+                                                                                        .orElse(false);
+                                                                        StandardGameActions.resolveRecruitAllyAction(
+                                                                                        game, action, 1, 0, true,
+                                                                                        null, null, null,
+                                                                                        Attributes.EFFECT_LEVEL_INFERIOR);
+                                                                        if (firstRecruit) {
+                                                                                action.actingMinion().ifPresent(
+                                                                                                a -> a.set(Attributes.LOCKED, false));
+                                                                        }
+                                                                }))
                                                 .assignable(allOf(isVampire(), hasDiscipline("obl")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
                                                                 canPayBlood(1)))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(StandardGameActions.recruitAllyActionDefinition(1, 0, true,
-                                                                null, null, null, Attributes.EFFECT_LEVEL_SUPERIOR))
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> {
+                                                                        boolean firstRecruit = action.actingMinion()
+                                                                                        .map(a -> !a.isUsedThisTurn("recruit_ally"))
+                                                                                        .orElse(false);
+                                                                        StandardGameActions.resolveRecruitAllyAction(
+                                                                                        game, action, 1, 0, true,
+                                                                                        null, null, null,
+                                                                                        Attributes.EFFECT_LEVEL_SUPERIOR);
+                                                                        if (firstRecruit) {
+                                                                                action.actingMinion().ifPresent(
+                                                                                                a -> a.set(Attributes.LOCKED, false));
+                                                                        }
+                                                                }))
                                                 .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
                                                                 canPayBlood(1)))
-                                                .usable(StandardGameActions.handProviderUsable())));
+                                                .usable(StandardGameActions.handProviderUsable()))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102296:keep")
+                                                .name("Spectral Servitor [OBL]: Burn 1 Pool to Keep")
+                                                .use()
+                                                .assignable(isPlayer())
+                                                .usable(allOf(
+                                                                isPlayer(),
+                                                                inPhase(Phase.UNLOCK),
+                                                                inWindow(GameWindow.UNLOCK_PHASE),
+                                                                isActivePlayer(),
+                                                                canPayPool(1),
+                                                                (game, subject) -> game != null
+                                                                                && game.view().currentGameAction()
+                                                                                                .isEmpty()))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                                                                                provider.optionalString(Attributes.EFFECT_LEVEL)
+                                                                                                .orElse(null))
+                                                                && !provider.isUsedThisTurn("keep")
+                                                                && subject != null
+                                                                && subject.id().equals(provider.controllerId()))
+                                                .evaluate((game, av) -> av.provider().ifPresent(servitor -> {
+                                                        StandardGameActions.payPool(game,
+                                                                        av.controller().as(PlayerView.class), 1);
+                                                        servitor.markUsedThisTurn("keep");
+                                                        game.reconcile();
+                                                })))
+                                .trigger(TriggerDefinitionBuilder.create("102296:unlock_burn")
+                                                .name("Spectral Servitor (Unlock Phase Burn)")
+                                                .onPhaseEnd(Phase.UNLOCK)
+                                                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                                                .matchSubject(true)
+                                                .optional(false)
+                                                .effect((game, trigger, context) -> trigger.source(game)
+                                                                .filter(servitor -> servitor.isInPlay()
+                                                                                && !servitor.isContested()
+                                                                                && !servitor.isUsedThisTurn("keep"))
+                                                                .ifPresent(servitor -> StandardGameActions
+                                                                                .burnPermanentToAshHeap(game,
+                                                                                                servitor)))
+                                                .build()));
 
                 add(cards, CardBuilder.create("101853")
                                 .name("Spiritual Protector")

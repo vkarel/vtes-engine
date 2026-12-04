@@ -12,6 +12,7 @@ import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.OptionChoiceArgument;
+import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
@@ -236,7 +237,51 @@ final class StandardCardsMasters {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable(inPhase(Phase.MASTER))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(card -> {
+                            card.moveTo(Region.IN_PLAY);
+                            game.reconcile();
+                        })))
+                .trigger(TriggerDefinitionBuilder.create("100055:unlock_burn")
+                        .name("Anarch Revolt (Unlock Phase Pool Burn)")
+                        .onPhaseEnd(Phase.UNLOCK)
+                        .subjectScope(TriggerSubjectScope.CONTROLLER)
+                        .matchSubject(false)
+                        .optional(false)
+                        .effect((game, trigger, context) -> trigger.source(game)
+                                .filter(card -> card.isInPlay() && !card.isContested())
+                                .ifPresent(card -> {
+                                    UUID activeId = game.view().activePlayerId();
+                                    if (activeId == null) {
+                                        return;
+                                    }
+                                    PlayerView activePlayer = game.view().player(activeId);
+                                    if (activePlayer.isOusted()) {
+                                        return;
+                                    }
+                                    boolean controlsReadyAnarch = controlsMinionMatching(
+                                            allOf(isReady(), hasSect(Sect.ANARCH)))
+                                            .test(game, activePlayer);
+                                    if (!controlsReadyAnarch) {
+                                        StandardGameActions.payPool(game, activePlayer, 1);
+                                        game.reconcile();
+                                    }
+                                }))
+                        .build())
+                .providedGameAction(GameActionDefinitionBuilder.create("100055:burn")
+                        .name("Anarch Revolt: Burn")
+                        .political(ReferendumDefinition.builder("100055:burn")
+                                .resolvePassed((game, referendum) -> referendum.sourceCard()
+                                        .filter(View::isInPlay)
+                                        .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card)))
+                                .build())
+                        .assignable(isVampire())
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && isReadyAndUnlocked().test(game, subject)
+                                && inPhase(Phase.MINION).test(game, subject))));
 
         add(cards, CardBuilder.create("100058")
                 .name("Anarch Troublemaker")
@@ -4037,20 +4082,17 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101350")
                 .name("Papillon")
                 .type("Master")
+                .unique()
                 .location()
                 .huntingGround()
                 .poolCost(3)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(3),
-                                controlsMinionMatching(
-                                        allOf(
-                                                isReady(),
-                                                isVampire(),
-                                                hasAnyTitle(Title.BARON, Title.PRINCE, Title.ARCHBISHOP)))))));
+                .gameAction(StandardGameActions.huntingGroundPlay(
+                        3,
+                        controlsMinionMatching(allOf(
+                                isReady(),
+                                isVampire(),
+                                hasAnyTitle(Title.BARON, Title.PRINCE, Title.ARCHBISHOP)))))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood(isTitled(), 2)));
 
         add(cards, CardBuilder.create("101351")
                 .name("Paragon")

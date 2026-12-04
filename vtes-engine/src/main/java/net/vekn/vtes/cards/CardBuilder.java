@@ -1453,6 +1453,53 @@ public final class CardBuilder {
     }
 
     /**
+     * Allows an ally to play non-action cards requiring the specified {@code disciplines} as a vampire
+     * (e.g., Spectral Servitor playing basic {@code [obl]} action modifiers, reactions, and combat cards).
+     *
+     * @param disciplines comma- or space-separated discipline codes
+     * @return this builder
+     */
+    public CardBuilder playNonActionDisciplineCardsAsVampire(String disciplines) {
+        if (disciplines != null && !disciplines.isBlank()) {
+            this.attributes.put(net.vekn.vtes.views.Attributes.PLAY_AS_VAMPIRE_DISCIPLINES, disciplines.trim());
+            this.attributes.put(net.vekn.vtes.views.Attributes.PLAY_AS_VAMPIRE_NON_ACTION_ONLY, "true");
+        }
+        return this;
+    }
+
+    /**
+     * Marks an ally as unable to gain life while in play (any life it would gain goes to the blood bank,
+     * e.g., Aggressive Corpse).
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotGainLife() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.CANNOT_GAIN_LIFE, "true");
+        return this;
+    }
+
+    /**
+     * Marks a minion as untargetable by directed actions requiring any of the specified 3-letter
+     * discipline codes (e.g., {@code "dom", "pre"} on Aggressive Corpse).
+     *
+     * @param disciplines 3-letter discipline codes
+     * @return this builder
+     */
+    public CardBuilder untargetableByDirectedActionDisciplines(String... disciplines) {
+        if (disciplines != null && disciplines.length > 0) {
+            String joined = java.util.Arrays.stream(disciplines)
+                    .filter(Objects::nonNull)
+                    .map(s -> s.trim().toLowerCase(java.util.Locale.ROOT))
+                    .filter(s -> !s.isBlank())
+                    .collect(java.util.stream.Collectors.joining(","));
+            if (!joined.isBlank()) {
+                this.attributes.put(net.vekn.vtes.views.Attributes.UNTARGETABLE_BY_DIRECTED_DISCIPLINES, joined);
+            }
+        }
+        return this;
+    }
+
+    /**
      * Grants {@code bonus} extra votes in a referendum after a Methuselah burns the Edge for a vote.
      *
      * @param bonus vote bonus amount

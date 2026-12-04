@@ -127,6 +127,17 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .argument("attribute", attribute)
                 .requireNonNull(attribute, "attribute is null");
         String current = get(attribute);
+        if (Attributes.LIFE.equals(attribute) && current != null && value != null
+                && isInPlay() && !isContested()
+                && "true".equalsIgnoreCase(get(Attributes.CANNOT_GAIN_LIFE))) {
+            try {
+                if (Integer.parseInt(value) > Integer.parseInt(current)) {
+                    return;
+                }
+            } catch (NumberFormatException ignored) {
+                // Non-numeric life value falls through
+            }
+        }
         if (!Objects.equals(current, value)) {
             if (!Attributes.INDEX.equals(attribute)) {
                 game.recordDirtyOrigin(this);

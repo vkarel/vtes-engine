@@ -10,6 +10,7 @@ import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.DamagePreventionSpec;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
+import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionResolutionTiming;
@@ -20,6 +21,7 @@ import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
@@ -1850,14 +1852,27 @@ final class StandardCardsReactions {
                 .name("Rat's Warning")
                 .type("Reaction")
                 .disciplines("ani")
+                .combatEffect(CombatEffectDefinition.builder("101547:press")
+                        .duration(CombatEffectDuration.UNTIL_USED)
+                        .initialUses(1)
+                        .pressGrant(PressGrant.builder("press")
+                                .direction(PressDirection.EITHER)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(s -> s.set(Attributes.LOCKED, false))))
                         .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(allOf(isReady(), isLocked())))
+                        .usable(allOf(isReady(), isLocked(), isBleedAction(), isDirectedAtController())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(s -> s.set(Attributes.LOCKED, false)))
+                                .combatCarryover(CombatCarryoverSpec.onBlocked(
+                                        CombatCarryoverSpec.Target.EFFECT_SUBJECT, "101547:press")))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(allOf(isReady(), isLocked()))));
+                        .usable(allOf(isReady(), isLocked(), isBleedAction(), isDirectedAtController()))));
 
         add(cards, CardBuilder.create("101559")
                 .name("Read the Winds")

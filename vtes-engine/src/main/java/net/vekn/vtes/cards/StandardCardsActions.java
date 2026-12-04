@@ -1238,13 +1238,37 @@ final class StandardCardsActions {
                 .type("Action")
                 .disciplines("obf")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .filter(target -> StandardGameActions.isInPlayEquipment(game, target))
+                                        .ifPresent(target -> StandardGameActions.burnPermanentToAshHeap(game, target))))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(EntityType.CARD)
+                                .candidates(av -> av.game().views()
+                                        .filter(v -> StandardGameActions.isInPlayEquipment(av.game(), v))
+                                        .map(View::id)
+                                        .toList())
+                                .build())
                         .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                existsViewMatching(StandardGameActions::isInPlayEquipment))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .filter(target -> isLocationPermanent().test(game, target))
+                                        .ifPresent(target -> StandardGameActions.burnPermanentToAshHeap(game, target))))
+                        .argument(StandardGameActions.anyInPlayLocationTargetArgument(Attributes.TARGET_CARD))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                existsViewMatching(isLocationPermanent())))));
 
         add(cards, CardBuilder.create("100393")
                 .name("Concert Tour")
@@ -3938,13 +3962,64 @@ final class StandardCardsActions {
                 .disciplines("pre")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .resolveAction((game, action) -> action.targetMinion()
+                                        .filter(target -> isReady().test(game, target)
+                                                && isVampire().test(game, target)
+                                                && !target.optionalBoolean(Attributes.LOCKED, false))
+                                        .ifPresent(target -> {
+                                            target.set(Attributes.LOCKED, true);
+                                            target.set(Attributes.STUN_COUNTERS,
+                                                    target.optionalInteger(Attributes.STUN_COUNTERS, 0) + 1);
+                                            game.reconcile();
+                                        })))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> av.game().views()
+                                        .filter(v -> isReady().test(av.game(), v)
+                                                && isVampire().test(av.game(), v)
+                                                && !v.optionalBoolean(Attributes.LOCKED, false))
+                                        .map(View::id)
+                                        .toList())
+                                .build())
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(1),
+                                existsViewMatching(allOf(isReady(), isVampire(), isUnlocked())))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> action.targetMinion()
+                                        .filter(target -> isReady().test(game, target)
+                                                && isVampire().test(game, target)
+                                                && !target.optionalBoolean(Attributes.LOCKED, false))
+                                        .ifPresent(target -> {
+                                            target.set(Attributes.LOCKED, true);
+                                            target.set(Attributes.STUN_COUNTERS,
+                                                    target.optionalInteger(Attributes.STUN_COUNTERS, 0) + 1);
+                                            game.reconcile();
+                                        })))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> av.game().views()
+                                        .filter(v -> isReady().test(av.game(), v)
+                                                && isVampire().test(av.game(), v)
+                                                && !v.optionalBoolean(Attributes.LOCKED, false))
+                                        .map(View::id)
+                                        .toList())
+                                .build())
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                canPayBlood(1),
+                                existsViewMatching(allOf(isReady(), isVampire(), isUnlocked()))))));
 
         add(cards, CardBuilder.create("101212")
                 .name("Mind of a Child")
