@@ -20,6 +20,7 @@ import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
@@ -29,6 +30,7 @@ import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
+import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 
@@ -38,6 +40,10 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  * Registry helper for standard Equipment library cards.
  */
 final class StandardCardsEquipment {
+
+    private static final Set<String> GRAPPLE_OR_AIM_CARD_IDS = Set.of(
+            "102373", "100850", "100959", "101209", "101771",
+            "101938", "101939", "101940", "101941", "101942");
 
     private StandardCardsEquipment() {
     }
@@ -441,10 +447,32 @@ final class StandardCardsEquipment {
                 .name("Codex of the Edenic Groundskeepers")
                 .type("Equipment")
                 .poolCost(1)
+                .unique()
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1))))
+                .providedGameAction(GameActionDefinitionBuilder.create("100374:bleed")
+                        .name("Codex of the Edenic Groundskeepers: Bleed (1 Blood)")
+                        .action(ActionDefinition.builder("100374:bleed")
+                                .bleed()
+                                .directed(true)
+                                .resolveAction((game, action) -> {
+                                    action.actingMinion().ifPresent(m -> StandardGameActions.payBlood(m, 1));
+                                    StandardGameActions.bleedActionDefinition().resolve(game, action);
+                                })
+                                .build())
+                        .assignable(isVampire())
+                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && subject.id().equals(provider.attachedToId().orElse(null)))));
 
         add(cards, CardBuilder.create("100379")
                 .name("Combat Shotgun")
@@ -749,10 +777,95 @@ final class StandardCardsEquipment {
                 .name("Heart of Nizchetus")
                 .type("Equipment")
                 .poolCost(1)
+                .unique()
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1))))
+                .providedGameAction(GameActionDefinitionBuilder.create("100903:draw")
+                        .name("Heart of Nizchetus: Draw up to 3 Cards")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || subject == null
+                                    || !subject.id().equals(provider.controllerId())
+                                    || !subject.id().equals(game.view().activePlayerId())
+                                    || game.view().phase() != Phase.UNLOCK) {
+                                return false;
+                            }
+                            boolean bearerReady = provider.attachedTo()
+                                    .map(b -> b.region() == Region.READY && !b.isContested())
+                                    .orElse(false);
+                            if (!bearerReady) {
+                                return false;
+                            }
+                            int round = game.view().optionalInteger(Attributes.ROUND, 1);
+                            if (provider.optionalInteger(Attributes.HEART_OF_NIZCHETUS_USED_ROUND, -1) == round) {
+                                return false;
+                            }
+                            PlayerView ctrl = game.view().player(provider.controllerId());
+                            return ctrl.optionalInteger(Attributes.HEART_OF_NIZCHETUS_PENDING_BOTTOM, 0) == 0
+                                    && !ctrl.library().isEmpty();
+                        })
+                        .argument(net.vekn.vtes.effects.NumberRangeArgument.builder(Attributes.AMOUNT)
+                                .min(1)
+                                .max(av -> Math.min(3, av.game().view().player(av.controllerId()).library().size()))
+                                .build())
+                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                            int round = game.view().optionalInteger(Attributes.ROUND, 1);
+                            provider.set(Attributes.HEART_OF_NIZCHETUS_USED_ROUND, round);
+                            PlayerView ctrl = game.view().player(provider.controllerId());
+                            int requested = Math.min(av.optionalInteger(Attributes.AMOUNT, 1), ctrl.library().size());
+                            int drawn = 0;
+                            for (int i = 0; i < requested; i++) {
+                                List<CardView> lib = ctrl.library();
+                                if (lib.isEmpty()) {
+                                    break;
+                                }
+                                CardView top = lib.getFirst();
+                                top.set(Attributes.INDEX, ctrl.hand().size());
+                                top.moveTo(Region.HAND);
+                                ctrl.reconcile();
+                                drawn++;
+                            }
+                            ctrl.set(Attributes.HEART_OF_NIZCHETUS_PENDING_BOTTOM, drawn);
+                        })))
+                .providedGameAction(GameActionDefinitionBuilder.create("100903:bottom")
+                        .name("Heart of Nizchetus: Put Card on Bottom of Library")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && subject.id().equals(provider.controllerId())
+                                && subject.id().equals(game.view().activePlayerId())
+                                && game.view().phase() == Phase.UNLOCK
+                                && game.view().player(provider.controllerId())
+                                        .optionalInteger(Attributes.HEART_OF_NIZCHETUS_PENDING_BOTTOM, 0) > 0
+                                && !game.view().player(provider.controllerId()).hand().isEmpty())
+                        .mandatory((game, subject) -> subject instanceof PlayerView p
+                                && p.optionalInteger(Attributes.HEART_OF_NIZCHETUS_PENDING_BOTTOM, 0) > 0)
+                        .argument(StandardGameActions.handCardArgument(Attributes.TARGET_CARD))
+                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                            PlayerView ctrl = game.view().player(provider.controllerId());
+                            View card = game.getView(av.mandatoryId(Attributes.TARGET_CARD));
+                            int nextIndex = ctrl.library().stream()
+                                    .mapToInt(c -> c.optionalInteger(Attributes.INDEX, 0))
+                                    .max()
+                                    .orElse(-1) + 1;
+                            card.set(Attributes.INDEX, nextIndex);
+                            card.moveTo(Region.LIBRARY);
+                            int remaining = Math.max(0,
+                                    ctrl.optionalInteger(Attributes.HEART_OF_NIZCHETUS_PENDING_BOTTOM, 0) - 1);
+                            ctrl.set(Attributes.HEART_OF_NIZCHETUS_PENDING_BOTTOM, remaining);
+                            ctrl.reconcile();
+                        }))));
 
         add(cards, CardBuilder.create("100909")
                 .name("Helicopter")
@@ -1591,10 +1704,79 @@ final class StandardCardsEquipment {
                 .type("Equipment")
                 .clan("Salubri")
                 .poolCost(2)
+                .unique()
+                .weapon(WeaponDefinition.builder(
+                        StrikeDefinition.builder("102261:strike", StrikeKind.WEAPON_STRIKE)
+                                .allowedRanges(CombatRange.CLOSE)
+                                .bonusDamage(1)
+                                .damageType(DamageType.AGGRAVATED)
+                                .resolver((game, combat, striker, source, declared, opposing) -> {
+                                    if (opposing.kind() == StrikeKind.DODGE) {
+                                        return;
+                                    }
+                                    int amount = Math.max(0, combat.effectiveStrength(striker.id()) + 1);
+                                    if (amount <= 0) {
+                                        return;
+                                    }
+                                    combat.set(Attributes.SWORD_ARCHANGEL_STRUCK_BY, striker.id());
+                                    combat.addPendingDamagePacket(DamagePacket.builder()
+                                            .packetId(combat.nextDamageSequence())
+                                            .targetMinionId(combat.opposingMinionId(striker.id()))
+                                            .sourceKind(DamageSourceKind.MINION)
+                                            .sourceEntityId(striker.id())
+                                            .sourceCardId("102261")
+                                            .damageType(DamageType.AGGRAVATED)
+                                            .initialAmount(amount)
+                                            .build());
+                                })
+                                .build())
+                        .weaponType(WeaponDefinition.WeaponType.MELEE))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 2, 0, null)))
                         .assignable(allOf(isVampire(), hasClan("Salubri")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2))))
+                .providedGameAction(GameActionDefinitionBuilder.create("102261:cancel_grapple_or_aim")
+                        .name("Sword of the Archangel: Cancel Grapple or Aim Card")
+                        .use()
+                        .assignable(allOf(isVampire(), hasClan("Salubri")))
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || subject == null
+                                    || game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                                    || !canPayBlood(1).test(game, subject)) {
+                                return false;
+                            }
+                            CombatView combat = game.view().currentCombat().orElse(null);
+                            if (combat == null || !combat.isCombatant(subject.id())) {
+                                return false;
+                            }
+                            if (combat.id().equals(provider
+                                    .optionalId(Attributes.SWORD_ARCHANGEL_CANCEL_USED_COMBAT).orElse(null))) {
+                                return false;
+                            }
+                            GameActionView currentGa = game.view().currentGameAction().orElse(null);
+                            if (currentGa == null) {
+                                return false;
+                            }
+                            UUID oppId = combat.opposingMinionId(subject.id());
+                            if (!oppId.equals(currentGa.subjectId().orElse(null))) {
+                                return false;
+                            }
+                            String playedCardId = currentGa.provider()
+                                    .flatMap(p -> p.optionalString(Attributes.CARD_ID))
+                                    .orElse(null);
+                            return playedCardId != null && GRAPPLE_OR_AIM_CARD_IDS.contains(playedCardId);
+                        })
+                        .evaluate((game, actionView) -> {
+                            actionView.subject().ifPresent(s -> StandardGameActions.payBlood(s, 1));
+                            actionView.provider().ifPresent(p -> game.view().currentCombat()
+                                    .ifPresent(c -> p.set(Attributes.SWORD_ARCHANGEL_CANCEL_USED_COMBAT, c.id())));
+                            actionView.cancelParent();
+                        })));
 
         add(cards, CardBuilder.create("101931")
                 .name("Talbot's Chainsaw")
@@ -1714,10 +1896,43 @@ final class StandardCardsEquipment {
                 .type("Equipment")
                 .clan("Ravnos")
                 .poolCost(1)
+                .unique()
+                .attributeEffect(Attributes.BLEED_AMOUNT, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 1, 0, null)))
                         .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1))))
+                .providedGameAction(GameActionDefinitionBuilder.create("102015:dodge")
+                        .name("Treasured Samadji: Strike: Dodge")
+                        .use()
+                        .assignable(allOf(isVampire(), hasClan("Ravnos")))
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || subject == null
+                                    || !subject.id().equals(provider.attachedToId().orElse(null))) {
+                                return false;
+                            }
+                            CombatView combat = game.view().currentCombat().orElse(null);
+                            return combat != null
+                                    && combat.isCombatant(subject.id())
+                                    && combat.step() == CombatStep.CHOOSE_STRIKES
+                                    && java.util.Optional.of(subject.controllerId()).equals(combat.impulsePlayerId())
+                                    && combat.declaredStrike(subject.id()).isEmpty()
+                                    && !combat.id().equals(provider
+                                            .optionalId(Attributes.TREASURED_SAMADJI_DODGE_COMBAT)
+                                            .orElse(null));
+                        })
+                        .evaluate((game, av) -> av.provider().ifPresent(provider ->
+                                game.view().currentCombat().ifPresent(combat -> {
+                                    provider.set(Attributes.TREASURED_SAMADJI_DODGE_COMBAT, combat.id());
+                                    combat.chooseStrike(
+                                            av.controllerId(), StrikeKind.DODGE, null, provider.id(), null, false,
+                                            false);
+                                })))));
 
         add(cards, CardBuilder.create("102078")
                 .name("Unlicensed Taxicab")

@@ -475,7 +475,22 @@ final class StandardCardsMasters {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurn()
                         .assignable(isPlayer())
-                        .usable(canPayPool(3))));
+                        .usable(allOf(canPayPool(3), (game, subject) -> {
+                            ActionView action = game.view().currentAction().orElse(null);
+                            return action != null
+                                    && action.actionKind() == ActionKind.BLEED
+                                    && action.state() == net.vekn.vtes.enums.ActionState.BLOCKS_DECLINED
+                                    && subject != null
+                                    && subject.id().equals(action.targetPlayerId().orElse(null))
+                                    && action.bleedAmount() >= 4;
+                        }))
+                        .evaluate((game, av) -> game.view().currentAction().ifPresent(action -> {
+                            game.queue().push(Events.changeMinionRegion(
+                                    action.actingMinionId(),
+                                    Region.ASH_HEAP,
+                                    net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
+                            action.failAction();
+                        }))));
 
         add(cards, CardBuilder.create("100095")
                 .name("Art Museum")
@@ -1004,15 +1019,13 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100297")
                 .name("Carfax Abbey")
                 .type("Master")
+                .unique()
+                .location()
+                .huntingGround()
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(
-                                        allOf(isReady(), isVampire(), hasSect(Sect.ANARCH)))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        2, controlsMinionMatching(allOf(isReady(), isVampire(), hasSect(Sect.ANARCH)))))
+                .providedGameAction(StandardGameActions.carfaxAbbeyGainBlood()));
 
         add(cards, CardBuilder.create("100299")
                 .name("Carnivale")
@@ -1038,12 +1051,83 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100303")
                 .name("Carver's Meat Packing and Storage")
                 .type("Master")
+                .unique()
                 .location()
                 .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                .gameAction(StandardGameActions.locationPlay(1, null))
+                .providedGameAction(GameActionDefinitionBuilder.create("100303:add_blood")
+                        .name("Carver's Meat Packing: Add X Blood")
+                        .use()
                         .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.MASTER),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject instanceof PlayerView player
+                                && player.id().equals(provider.controllerId())
+                                && game.views().anyMatch(v -> v.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) > 0)
+                                && game.views().anyMatch(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        && isVampire().test(game, v)))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> {
+                                    Game g = av.game();
+                                    UUID ctrlId = av.controllerId();
+                                    return g.views()
+                                            .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                    && isVampire().test(g, v))
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                            int hostageVamps = (int) game.views()
+                                    .filter(v -> v.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) > 0)
+                                    .count();
+                            if (hostageVamps <= 0 || provider.optionalBoolean(Attributes.LOCKED, false)) {
+                                return;
+                            }
+                            provider.set(Attributes.LOCKED, true);
+                            View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                            StandardGameActions.gainBloodCapped(target, hostageVamps);
+                        })))
+                .providedGameAction(GameActionDefinitionBuilder.create("100303:burn_hostage")
+                        .name("Carver's Meat Packing: Burn 2 Blood to Clear Hostage Counters")
+                        .use()
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isReady(),
+                                canPayBlood(2),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && game.views().anyMatch(v -> v.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) > 0))
+                        .variableBloodCost((game, av) -> 2)
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.TORPOR)
+                                .candidates(av -> av.game().views()
+                                        .filter(v -> v.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) > 0)
+                                        .map(View::id)
+                                        .toList())
+                                .build())
+                        .evaluate((game, actionView) -> {
+                            actionView.subject().ifPresent(s -> StandardGameActions.payBlood(s, 2));
+                            View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                            target.set(Attributes.HOSTAGE_COUNTERS, (String) null);
+                            game.reconcile();
+                        })));
 
         add(cards, CardBuilder.create("100310")
                 .name("Cavalier")
@@ -1222,12 +1306,35 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100366")
                 .name("Club Illusion")
                 .type("Master")
+                .unique()
                 .location()
                 .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                .gameAction(StandardGameActions.locationPlay(1, null))
+                .providedGameAction(GameActionDefinitionBuilder.create("100366:bleed")
+                        .name("Club Illusion: Burn 1 Blood for +1 Bleed")
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Club Illusion"))
+                        .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
+                        .usable(allOf(
+                                isActingMinion(),
+                                isBleedAction(),
+                                inActionState(
+                                        net.vekn.vtes.enums.ActionState.DECLARED,
+                                        net.vekn.vtes.enums.ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                        net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS),
+                                hasNoBlockingMinion(),
+                                canPayBlood(1)))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && game.view().currentAction()
+                                        .map(a -> !a.optionalBoolean(Attributes.CLUB_ILLUSION_USED, false))
+                                        .orElse(false))
+                        .evaluate((game, av) -> {
+                            av.subject().ifPresent(s -> StandardGameActions.payBlood(s, 1));
+                            game.view().currentAction()
+                                    .ifPresent(a -> a.set(Attributes.CLUB_ILLUSION_USED, true));
+                        })));
 
         add(cards, CardBuilder.create("100367")
                 .name("Club Zombie")
@@ -2060,16 +2167,25 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100777")
                 .name("Fortune Teller Shop")
                 .type("Master")
+                .unique()
                 .location()
                 .clan("Ravnos")
                 .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(2),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Ravnos")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        2, controlsMinionMatching(allOf(isReady(), hasClan("Ravnos")))))
+                .providedGameAction(GameActionDefinitionBuilder.create("100777:use")
+                        .name("Fortune Teller Shop: +1 Stealth")
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Fortune Teller Shop"))
+                        .assignable(allOf(isVampire(), hasClan("Ravnos")))
+                        .usable(allOf(isActingMinion(), canGainStealth()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject != null
+                                && provider.controllerId().equals(subject.controllerId()))
+                        .evaluate(av -> av.provider().ifPresent(provider -> provider.set(Attributes.LOCKED, true)))));
 
         add(cards, CardBuilder.create("102323")
                 .name("Forward Momentum")
@@ -2138,7 +2254,69 @@ final class StandardCardsMasters {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable(inPhase(Phase.MASTER))
+                        .evaluate((game, av) -> Optional.ofNullable(av.controller())
+                                .ifPresent(p -> StandardGameActions.putPlayedMasterInPlay(game, av, p))))
+                .providedGameAction(GameActionDefinitionBuilder.create("100794:enter_combat")
+                        .name("Frontal Assault: Enter Combat with Prey's Minion")
+                        .action(ActionDefinition.builder()
+                                .enterCombat()
+                                .directed(true)
+                                .resolveAction((game, action) -> action.targetMinionId()
+                                        .ifPresent(tId -> CombatView.createFromAction(game, action, tId, false))))
+                        .assignable(isMinion())
+                        .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked()))
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || subject == null || !provider.controllerId().equals(subject.controllerId())) {
+                                return false;
+                            }
+                            PlayerView prey = game.view().player(subject.controllerId()).prey();
+                            if (prey == null || prey.isOusted()) {
+                                return false;
+                            }
+                            return game.views().anyMatch(v -> prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && isMinion().test(game, v));
+                        })
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> {
+                                    Game g = av.game();
+                                    PlayerView prey = g.view().player(av.controllerId()).prey();
+                                    if (prey == null || prey.isOusted()) {
+                                        return java.util.List.of();
+                                    }
+                                    return g.views()
+                                            .filter(v -> prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                    && isMinion().test(g, v))
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build()))
+                .trigger(TriggerDefinitionBuilder.create("100794:influence_burn")
+                        .name("Frontal Assault (Influence Phase)")
+                        .onPhaseBegin(Phase.INFLUENCE)
+                        .subjectScope(TriggerSubjectScope.CONTROLLER)
+                        .matchSubject(true)
+                        .optional(false)
+                        .effect((game, trigger, context) -> trigger.source(game).ifPresent(src -> {
+                            PlayerView ctrl = game.view().player(src.controllerId());
+                            PlayerView prey = ctrl.prey();
+                            int readyPreyMinions = (prey != null && !prey.isOusted())
+                                    ? (int) game.views()
+                                            .filter(v -> prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                    && isMinion().test(game, v))
+                                            .count()
+                                    : 0;
+                            src.burn(Region.ASH_HEAP);
+                            if (readyPreyMinions > 0) {
+                                StandardGameActions.payPool(game, ctrl, readyPreyMinions);
+                            }
+                        }))));
 
         add(cards, CardBuilder.create("100798")
                 .name("Galaric's Legacy")
@@ -2230,11 +2408,77 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100809")
                 .name("Garibaldi-Meucci Museum")
                 .type("Master")
+                .unique()
                 .location()
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                .gameAction(StandardGameActions.locationPlay(0, null))
+                .providedGameAction(GameActionDefinitionBuilder.create("100809:exchange")
+                        .name("Garibaldi-Meucci Museum: Exchange Hand Card for Anarch Card in Ash Heap")
+                        .use()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || provider.optionalBoolean(Attributes.LOCKED, false)
+                                    || subject == null
+                                    || !subject.id().equals(provider.controllerId())
+                                    || !subject.id().equals(game.view().activePlayerId())
+                                    || game.view().phase() != Phase.UNLOCK
+                                    || !canPayPool(1).test(game, subject)) {
+                                return false;
+                            }
+                            PlayerView ctrl = game.view().player(provider.controllerId());
+                            return !ctrl.hand().isEmpty()
+                                    && ctrl.ashHeap().stream().anyMatch(StandardGameActions::isAnarchCard);
+                        })
+                        .argument(StandardGameActions.handCardArgument(Attributes.SOURCE_CARD))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(EntityType.CARD)
+                                .regions(Region.ASH_HEAP)
+                                .candidates(av -> av.provider()
+                                        .map(p -> av.game().view().player(p.controllerId()).ashHeap().stream()
+                                                .filter(StandardGameActions::isAnarchCard)
+                                                .map(View::id)
+                                                .toList())
+                                        .orElse(List.of()))
+                                .build())
+                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                            PlayerView ctrl = game.view().player(provider.controllerId());
+                            provider.set(Attributes.LOCKED, true);
+                            StandardGameActions.payPool(game, ctrl, 1);
+                            View handCard = game.getView(av.mandatoryId(Attributes.SOURCE_CARD));
+                            View ashCard = game.getView(av.mandatoryId(Attributes.TARGET_CARD));
+                            handCard.set(Attributes.INDEX, ctrl.ashHeap().size());
+                            handCard.moveTo(Region.ASH_HEAP);
+                            ashCard.set(Attributes.INDEX, ctrl.hand().size());
+                            ashCard.moveTo(Region.HAND);
+                            ctrl.reconcile();
+                        })))
+                .providedGameAction(GameActionDefinitionBuilder.create("100809:end_combat")
+                        .name("Garibaldi-Meucci Museum: End Anarch Combat")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || provider.optionalBoolean(Attributes.LOCKED, false)
+                                    || subject == null
+                                    || !subject.id().equals(provider.controllerId())) {
+                                return false;
+                            }
+                            CombatView combat = game.view().currentCombat().orElse(null);
+                            if (combat == null || combat.step() != CombatStep.BEFORE_RANGE) {
+                                return false;
+                            }
+                            View acting = combat.actingMinion();
+                            View defending = combat.defendingMinion();
+                            boolean bothAnarchs = hasSect(Sect.ANARCH).test(game, acting)
+                                    && hasSect(Sect.ANARCH).test(game, defending);
+                            boolean controlsOne = provider.controllerId().equals(acting.controllerId())
+                                    || provider.controllerId().equals(defending.controllerId());
+                            return bothAnarchs && controlsOne;
+                        })
+                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                            provider.set(Attributes.LOCKED, true);
+                            game.view().currentCombat().ifPresent(CombatView::enterEndOfCombat);
+                        }))));
 
         add(cards, CardBuilder.create("100824")
                 .name("Giant's Blood")
@@ -3565,16 +3809,25 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101326")
                 .name("Opium Den")
                 .type("Master")
+                .unique()
                 .location()
                 .clan("Ministry")
                 .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .assignable(isPlayer())
-                        .usable(allOf(
-                                inPhase(Phase.MASTER),
-                                canPayPool(1),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Ministry")))))));
+                .gameAction(StandardGameActions.locationPlay(
+                        1, controlsMinionMatching(allOf(isReady(), hasClan("Ministry")))))
+                .providedGameAction(GameActionDefinitionBuilder.create("101326:use")
+                        .name("Opium Den: +1 Stealth")
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Opium Den"))
+                        .assignable(allOf(isVampire(), hasClan("Ministry")))
+                        .usable(allOf(isActingMinion(), canGainStealth()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject != null
+                                && provider.controllerId().equals(subject.controllerId()))
+                        .evaluate(av -> av.provider().ifPresent(provider -> provider.set(Attributes.LOCKED, true)))));
 
         add(cards, CardBuilder.create("101331")
                 .name("Orun")
@@ -3890,12 +4143,46 @@ final class StandardCardsMasters {
                 .name("Power Structure")
                 .type("Master")
                 .clan("Lasombra")
+                .unique()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 inPhase(Phase.MASTER),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Lasombra")))))));
+                                controlsMinionMatching(allOf(isReady(), hasClan("Lasombra")))))
+                        .evaluate((game, actionView) -> Optional.ofNullable(actionView.controller())
+                                .ifPresent(player -> StandardGameActions.putPlayedMasterInPlay(
+                                        game, actionView, player))))
+                .providedGameAction(GameActionDefinitionBuilder.create("101430:use")
+                        .name("Power Structure: +1 Vote to Each Lasombra")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.POLLING)))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject instanceof PlayerView player
+                                && provider.controllerId().equals(player.id())
+                                && game.views().anyMatch(v -> v.isInPlay()
+                                        && !v.isContested()
+                                        && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && isVampire().test(game, v)
+                                        && hasClan("Lasombra").test(game, v)))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                            provider.set(Attributes.LOCKED, true);
+                            UUID ctrlId = actionView.controllerId();
+                            game.view().currentReferendum().ifPresent(ref -> game.views()
+                                    .filter(v -> v.isInPlay()
+                                            && !v.isContested()
+                                            && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && isVampire().test(game, v)
+                                            && hasClan("Lasombra").test(game, v))
+                                    .forEach(lasombra -> ref.addMinionBonusVotes(lasombra.id(), 1)));
+                        }))));
 
         add(cards, CardBuilder.create("101431")
                 .name("Powerbase: Barranquilla")
@@ -3944,11 +4231,80 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("101435")
                 .name("Powerbase: Los Angeles")
                 .type("Master")
+                .unique()
                 .location()
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .master()
+                .gameAction(StandardGameActions.locationPlay(0, null))
+                .providedGameAction(GameActionDefinitionBuilder.create("101435:discard_action")
+                        .name("Powerbase: Los Angeles: +1 Discard Phase Action")
+                        .use()
                         .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject != null
+                                && subject.id().equals(provider.controllerId())
+                                && subject.id().equals(game.view().activePlayerId())
+                                && game.view().phase() == Phase.DISCARD)
+                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                            PlayerView ctrl = game.view().player(provider.controllerId());
+                            provider.set(Attributes.LOCKED, true);
+                            ctrl.set(Attributes.DISCARD_ACTIONS, ctrl.discardActions() + 1);
+                            ctrl.set(Attributes.POWERBASE_LA_DISCARD_USES,
+                                    ctrl.optionalInteger(Attributes.POWERBASE_LA_DISCARD_USES, 0) + 1);
+                        })))
+                .providedGameAction(GameActionDefinitionBuilder.create("101435:unlock_anarch")
+                        .name("Powerbase: Los Angeles: Unlock Ready Anarch")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || subject == null
+                                    || !subject.id().equals(provider.controllerId())
+                                    || !subject.id().equals(game.view().activePlayerId())
+                                    || game.view().phase() != Phase.DISCARD) {
+                                return false;
+                            }
+                            PlayerView ctrl = game.view().player(provider.controllerId());
+                            if (ctrl.optionalInteger(Attributes.POWERBASE_LA_UNLOCK_PENDING, 0) <= 0) {
+                                return false;
+                            }
+                            return game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null)
+                                            == Region.READY
+                                    && !v.isContested()
+                                    && ctrl.id().equals(v.controllerId())
+                                    && v.optionalBoolean(Attributes.LOCKED, false)
+                                    && hasSect(Sect.ANARCH).test(game, v));
+                        })
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.CARD, EntityType.MINION)
+                                .regions(Region.READY)
+                                .candidates(av -> av.provider()
+                                        .map(p -> av.game().views()
+                                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null)
+                                                                == Region.READY
+                                                        && !v.isContested()
+                                                        && p.controllerId().equals(v.controllerId())
+                                                        && v.optionalBoolean(Attributes.LOCKED, false)
+                                                        && hasSect(Sect.ANARCH).test(av.game(), v))
+                                                .map(View::id)
+                                                .toList())
+                                        .orElse(List.of()))
+                                .build())
+                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                            PlayerView ctrl = game.view().player(provider.controllerId());
+                            int pending = ctrl.optionalInteger(Attributes.POWERBASE_LA_UNLOCK_PENDING, 0);
+                            if (pending > 0) {
+                                ctrl.set(Attributes.POWERBASE_LA_UNLOCK_PENDING, pending - 1);
+                            }
+                            View target = game.getView(av.mandatoryId(Attributes.TARGET_MINION));
+                            target.set(Attributes.LOCKED, false);
+                        })))
+                .providedGameAction(StandardGameActions.stealLocationAction(
+                        "101435:steal",
+                        "Steal Powerbase: Los Angeles",
+                        allOf(isVampire(), hasSect(Sect.ANARCH)),
+                        null)));
 
         add(cards, CardBuilder.create("101436")
                 .name("Powerbase: Luanda")
@@ -5037,6 +5393,7 @@ final class StandardCardsMasters {
         add(cards, CardBuilder.create("100052")
                 .name("The Anarch Free Press")
                 .type("Master")
+                .unique()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -5045,7 +5402,22 @@ final class StandardCardsMasters {
                                 inPhase(Phase.MASTER),
                                 canPayPool(1),
                                 controlsMinionMatching(
-                                        allOf(isReady(), isVampire(), hasSect(Sect.ANARCH)))))));
+                                        allOf(isReady(), isVampire(), hasSect(Sect.ANARCH)))))
+                        .evaluate((game, av) -> Optional.ofNullable(av.controller())
+                                .ifPresent(p -> StandardGameActions.putPlayedMasterInPlay(game, av, p))))
+                .providedGameAction(GameActionDefinitionBuilder.create("100052:intercept")
+                        .name("The Anarch Free Press: +1 Intercept")
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from The Anarch Free Press"))
+                        .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
+                        .usable(allOf(isReadyToReact(), canGainIntercept()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject != null
+                                && provider.controllerId().equals(subject.controllerId()))
+                        .evaluate(av -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true)))));
 
         add(cards, CardBuilder.create("100096")
                 .name("The Art of Love")
@@ -6551,7 +6923,126 @@ final class StandardCardsMasters {
                         .assignable(isPlayer())
                         .usable(allOf(
                                 inPhase(Phase.MASTER),
-                                controlsMinionMatching(allOf(isReady(), hasClan("Ravnos")))))));
+                                controlsMinionMatching(allOf(isReady(), hasClan("Ravnos"))),
+                                (game, subject) -> !game.view().optionalBoolean(
+                                        Attributes.WEEK_OF_NIGHTMARES_PLAYED, false)))
+                        .evaluate((game, actionView) -> Optional.ofNullable(actionView.controller())
+                                .ifPresent(player -> {
+                                    game.view().set(Attributes.WEEK_OF_NIGHTMARES_PLAYED, true);
+                                    StandardGameActions.putPlayedMasterInPlay(game, actionView, player);
+                                    actionView.provider()
+                                            .ifPresent(card -> card.set(Attributes.NIGHTMARE_COUNTERS, 10));
+                                })))
+                .providedGameAction(GameActionDefinitionBuilder.create("102166:hunt")
+                        .name("Week of Nightmares: Steal 1 Blood from Another Ravnos")
+                        .action(ActionDefinition.builder("102166:hunt")
+                                .hunt()
+                                .directed(true)
+                                .baseStealth(1)
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion().orElse(null);
+                                    View target = action.targetMinion().orElse(null);
+                                    if (actor != null && target != null && canPayBlood(1).test(game, target)) {
+                                        StandardGameActions.payBlood(target, 1);
+                                        StandardGameActions.gainBloodCapped(actor, 1);
+                                    }
+                                })
+                                .build())
+                        .assignable(allOf(isVampire(), hasClan("Ravnos")))
+                        .usable(allOf(isReadyAndUnlocked(), (game, subject) -> subject != null
+                                && game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null)
+                                                == Region.READY
+                                        && !v.isContested()
+                                        && !v.id().equals(subject.id())
+                                        && isVampire().test(game, v)
+                                        && hasClan("Ravnos").test(game, v)
+                                        && canPayBlood(1).test(game, v))))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested())
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.CARD, EntityType.MINION)
+                                .regions(Region.READY)
+                                .candidates(av -> av.subject()
+                                        .map(actor -> av.game().views()
+                                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null)
+                                                                == Region.READY
+                                                        && !v.isContested()
+                                                        && !v.id().equals(actor.id())
+                                                        && isVampire().test(av.game(), v)
+                                                        && hasClan("Ravnos").test(av.game(), v)
+                                                        && canPayBlood(1).test(av.game(), v))
+                                                .map(View::id)
+                                                .toList())
+                                        .orElse(List.of()))
+                                .build()))
+                .providedGameAction(GameActionDefinitionBuilder.create("102166:move_counter")
+                        .name("Week of Nightmares: Move Nightmare Counter to a Ravnos")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || provider.optionalInteger(Attributes.NIGHTMARE_COUNTERS, 0) <= 0
+                                    || subject == null
+                                    || !subject.id().equals(game.view().activePlayerId())
+                                    || game.view().phase() != Phase.UNLOCK) {
+                                return false;
+                            }
+                            String marker = game.view().optionalInteger(Attributes.ROUND, 1) + ":" + subject.id();
+                            if (marker.equals(game.view()
+                                    .optionalString(Attributes.WEEK_OF_NIGHTMARES_MOVED_TURN).orElse(null))) {
+                                return false;
+                            }
+                            return game.views().anyMatch(v -> v.isInPlay()
+                                    && !v.isContested()
+                                    && isVampire().test(game, v)
+                                    && hasClan("Ravnos").test(game, v));
+                        })
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.CARD, EntityType.MINION)
+                                .regions(Region.READY, Region.TORPOR)
+                                .candidates(av -> av.game().views()
+                                        .filter(v -> v.isInPlay()
+                                                && !v.isContested()
+                                                && isVampire().test(av.game(), v)
+                                                && hasClan("Ravnos").test(av.game(), v))
+                                        .map(View::id)
+                                        .toList())
+                                .build())
+                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                            String marker = game.view().optionalInteger(Attributes.ROUND, 1) + ":" + av.controllerId();
+                            game.view().set(Attributes.WEEK_OF_NIGHTMARES_MOVED_TURN, marker);
+                            int remaining = Math.max(
+                                    0, provider.optionalInteger(Attributes.NIGHTMARE_COUNTERS, 0) - 1);
+                            provider.set(Attributes.NIGHTMARE_COUNTERS, remaining);
+                            View target = game.getView(av.mandatoryId(Attributes.TARGET_MINION));
+                            target.set(Attributes.NIGHTMARE_COUNTERS,
+                                    target.optionalInteger(Attributes.NIGHTMARE_COUNTERS, 0) + 1);
+                            if (remaining <= 0) {
+                                game.views()
+                                        .filter(v -> v.isInPlay()
+                                                && isVampire().test(game, v)
+                                                && hasClan("Ravnos").test(game, v)
+                                                && v.optionalInteger(Attributes.NIGHTMARE_COUNTERS, 0) > 0)
+                                        .toList()
+                                        .forEach(ravnos -> {
+                                            int counters = ravnos.optionalInteger(Attributes.NIGHTMARE_COUNTERS, 0);
+                                            ravnos.set(Attributes.NIGHTMARE_COUNTERS, (String) null);
+                                            if (ravnos.optionalInteger(Attributes.BLOOD, 0) >= counters) {
+                                                StandardGameActions.payBlood(ravnos, counters);
+                                            } else {
+                                                game.queue().push(Events.changeMinionRegion(
+                                                        ravnos.id(),
+                                                        Region.ASH_HEAP,
+                                                        net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
+                                            }
+                                        });
+                                PlayerView owner = game.view().player(provider.ownerId());
+                                provider.set(Attributes.INDEX, owner.ashHeap().size());
+                                provider.moveTo(Region.ASH_HEAP);
+                                owner.reconcile();
+                            }
+                        }))));
 
         add(cards, CardBuilder.create("102167")
                 .name("Weeping Stone")

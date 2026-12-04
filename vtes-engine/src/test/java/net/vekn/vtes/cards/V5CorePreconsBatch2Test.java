@@ -420,7 +420,7 @@ class V5CorePreconsBatch2Test {
         chooseAction(t, t.bobExt(), t.bob(), "101989:burn", bobV.id(), gb.id());
         passCancelWindow(t);
         assertThat(t.game().view().currentAction().orElseThrow().optionalInteger(Attributes.STEALTH, 0)).isEqualTo(-1);
-        assertThat(t.game().view().currentAction().orElseThrow().stealth()).isEqualTo(0);
+        assertThat(t.game().view().currentAction().orElseThrow().stealth()).isEqualTo(-1);
         passAllActionImpulses(t);
         assertThat(gb.region()).isEqualTo(Region.ASH_HEAP);
 

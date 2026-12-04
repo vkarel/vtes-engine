@@ -595,7 +595,8 @@ public class ReferendumView extends View {
             }
         }
         return Math.max(0,
-                titleVotes + minionVotes + bonusVotes + edgeBurnedBonus + toreadorJusticarBonus
+                titleVotes + minionVotes + bonusVotes + minionBonusVotes(minion.id())
+                        + edgeBurnedBonus + toreadorJusticarBonus
                         + versaillesBonus + carterBonus - nonPathPenalty);
     }
 
@@ -761,13 +762,40 @@ public class ReferendumView extends View {
         set(Attributes.PLAYER_BONUS_VOTES, serialized.isEmpty() ? null : serialized);
     }
 
+    /**
+     * Grants additional minion-level votes to {@code minionId} for this referendum
+     * (e.g. {@code Power Structure}).
+     *
+     * @param minionId minion UUID receiving bonus votes
+     * @param amount   number of bonus votes to add (positive)
+     */
+    public void addMinionBonusVotes(UUID minionId, int amount) {
+        if (minionId == null || amount <= 0) {
+            return;
+        }
+        Map<UUID, Integer> bonuses = parseVoteBonuses(Attributes.MINION_BONUS_VOTES);
+        bonuses.merge(minionId, amount, Integer::sum);
+        String serialized = bonuses.entrySet().stream()
+                .map(e -> e.getKey() + ":" + e.getValue())
+                .collect(java.util.stream.Collectors.joining(","));
+        set(Attributes.MINION_BONUS_VOTES, serialized.isEmpty() ? null : serialized);
+    }
+
+    private int minionBonusVotes(UUID minionId) {
+        return minionId != null ? parseVoteBonuses(Attributes.MINION_BONUS_VOTES).getOrDefault(minionId, 0) : 0;
+    }
+
     private int playerBonusVotes(UUID playerId) {
-        return playerId != null ? parsePlayerBonusVotes().getOrDefault(playerId, 0) : 0;
+        return playerId != null ? parseVoteBonuses(Attributes.PLAYER_BONUS_VOTES).getOrDefault(playerId, 0) : 0;
     }
 
     private Map<UUID, Integer> parsePlayerBonusVotes() {
+        return parseVoteBonuses(Attributes.PLAYER_BONUS_VOTES);
+    }
+
+    private Map<UUID, Integer> parseVoteBonuses(String attribute) {
         Map<UUID, Integer> result = new java.util.LinkedHashMap<>();
-        String raw = optionalString(Attributes.PLAYER_BONUS_VOTES).orElse("");
+        String raw = optionalString(attribute).orElse("");
         if (raw.isBlank()) {
             return result;
         }

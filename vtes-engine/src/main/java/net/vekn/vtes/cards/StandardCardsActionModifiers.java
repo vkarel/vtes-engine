@@ -6,12 +6,15 @@ import java.util.UUID;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.CombatCarryoverSpec;
 import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.DamagePreventionSpec;
+import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.NumberRangeArgument;
 import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StrikeDefinition;
+import net.vekn.vtes.effects.TimedMinionRestrictions;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
@@ -20,6 +23,10 @@ import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
+import net.vekn.vtes.enums.EffectDuration;
+import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.MinionRestriction;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
@@ -729,13 +736,27 @@ final class StandardCardsActionModifiers {
                 .disciplines("obl")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .costModifier(ctx -> ctx.actionType() == GameActionType.REACTION
+                                        ? CostModifier.CostDelta.blood(1)
+                                        : CostModifier.CostDelta.ZERO))
                         .assignable(allOf(isVampire(), hasDiscipline("obl")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(isReady(), canPayBlood(1),
+                                inActionState(ActionState.DECLARED, ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                        ActionState.SELECT_BLOCKERS),
+                                hasNoBlockingMinion())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .costModifier(ctx -> ctx.actionType() == GameActionType.REACTION
+                                        ? CostModifier.CostDelta.blood(1)
+                                        : CostModifier.CostDelta.ZERO)
+                                .onAttach((game, action, effect) -> action.set(
+                                        Attributes.DELAY_REACTION_REPLACEMENT, true)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(allOf(isReady(), canPayBlood(1),
+                                inActionState(ActionState.DECLARED, ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                        ActionState.SELECT_BLOCKERS),
+                                hasNoBlockingMinion()))));
 
         add(cards, CardBuilder.create("100433")
                 .name("Council of Seraphim")
@@ -1153,11 +1174,15 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("pre pro")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Enchanting Gaze"))
                         .assignable(allOf(isVampire(), hasAllDisciplines("pre", "pro")))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Enchanting Gaze")
+                                .onAttach((game, action, effect) -> action.set(Attributes.ENCHANTING_GAZE_FAIL_USES,
+                                        action.optionalInteger(Attributes.ENCHANTING_GAZE_FAIL_USES, 0) + 1)))
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("pre", "pro")))
                         .usable(isReady())));
 
@@ -2398,9 +2423,24 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .bloodCost("X")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .limitedBleed())
+                        .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                                .min(1)
+                                .max(av -> Math.min(3, av.subject()
+                                        .map(s -> s.optionalInteger(Attributes.BLOOD, 0))
+                                        .orElse(0)))
+                                .unit("blood")
+                                .build())
                         .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                        .usable(isReady())));
+                        .usable(allOf(isReady(), canPayBlood(1), isBleedAction()))
+                        .variableBloodCost((game, av) -> av.optionalInteger(Attributes.AMOUNT, 1))
+                        .evaluate(av -> {
+                            int x = av.optionalInteger(Attributes.AMOUNT, 1);
+                            av.game().view().currentAction().ifPresent(a -> a.set(
+                                    Attributes.BLEED_AMOUNT,
+                                    a.optionalInteger(Attributes.BLEED_AMOUNT, 0) + x));
+                        })));
 
         add(cards, CardBuilder.create("101245")
                 .name("Mouthpiece")
@@ -2770,17 +2810,41 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("tem obt")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Pocket Out of Time")
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(s -> StandardGameActions.payBlood(s, 1))))
                         .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                        .usable(isReady()))
+                        .usable(allOf(isReady(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Pocket Out of Time"))
                         .assignable(allOf(isVampire(), hasDiscipline("tem")))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) ->
+                                        action.set(Attributes.POCKET_OUT_OF_TIME_ACTIVE, true)))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("tem")))
-                        .usable(isReady())));
+                        .usable(isReady()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .combat(CombatEffectDefinition.builder()
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.END_OF_COMBAT)
+                                .initialUses(1)
+                                .onAttach((game, combat, effectView) -> {
+                                    combat.parentAction()
+                                            .ifPresent(a -> a.set(Attributes.POCKET_OUT_OF_TIME_ACTIVE, true));
+                                    effectView.subject().ifPresent(s -> StandardGameActions.payBlood(s, 1));
+                                    StandardGameActions.queueNextCombatFromEndOfCombat(game, combat);
+                                }))
+                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tem")))
+                        .usable(allOf(isReady(), canPayBlood(1),
+                                StandardGameActions::canQueueCombatAtEndOfCombat,
+                                (g, s) -> g != null && s != null && g.view().currentCombat()
+                                        .flatMap(c -> c.parentAction())
+                                        .filter(a -> s.id().equals(a.actingMinionId()))
+                                        .isPresent()))));
 
         add(cards, CardBuilder.create("101429")
                 .name("Power of One")
@@ -3100,13 +3164,33 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("pre pro")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .limitedBleed()
+                                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Revelation of the Serpent"))
                         .assignable(allOf(isVampire(), hasAllDisciplines("pre", "pro")))
-                        .usable(isReady()))
+                        .usable(allOf(isReady(), isBleedAction())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .limitedBleed()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Revelation of the Serpent")
+                                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Revelation of the Serpent"))
+                        .assignable(allOf(isVampire(), hasAllDisciplines("pre", "pro")))
+                        .usable(allOf(isReady(), isBleedAction())))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .limitedBleed()
+                                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Revelation of the Serpent")
+                                .onSuccess(StandardGameActions::triggerRevelationOfTheSerpentUnlock))
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("pre", "pro")))
-                        .usable(isReady())));
+                        .usable(allOf(isReady(), isBleedAction())))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .limitedBleed()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Revelation of the Serpent")
+                                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Revelation of the Serpent")
+                                .onSuccess(StandardGameActions::triggerRevelationOfTheSerpentUnlock))
+                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("pre", "pro")))
+                        .usable(allOf(isReady(), isBleedAction()))));
 
         add(cards, CardBuilder.create("101642")
                 .name("Ritual of the Bitter Rose")
@@ -3692,13 +3776,24 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("obl")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .conditionalDelta(Attributes.INTERCEPT, -1, "-1 intercept from Stygian Shroud",
+                                        StandardGameActions.currentBlockAttemptActive()))
                         .assignable(allOf(isVampire(), hasDiscipline("obl")))
-                        .usable(isReady()))
+                        .usable(allOf(isReady(), inActionState(ActionState.BLOCK_ATTEMPT), hasBlockingMinion())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> {
+                                    effect.subject().ifPresent(s -> StandardGameActions.payBlood(s, 1));
+                                    action.blockingMinion().ifPresent(blocker -> {
+                                        effect.set(Attributes.TARGET_MINION, blocker.id());
+                                        action.failCurrentBlock();
+                                    });
+                                })
+                                .forbidsBlock(StandardGameActions.forbidTargetMinionBlock()))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
-                        .usable(isReady())));
+                        .usable(allOf(isReady(), canPayBlood(1),
+                                inActionState(ActionState.BLOCK_ATTEMPT), hasBlockingMinion()))));
 
         add(cards, CardBuilder.create("102341")
                 .name("Subversion")
@@ -4244,16 +4339,72 @@ final class StandardCardsActionModifiers {
                 .disciplines("dom")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> effect.optionalId(Attributes.TARGET_MINION)
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .ifPresent(target -> TimedMinionRestrictions.apply(
+                                                target,
+                                                MinionRestriction.CANNOT_PLAY_REACTION_CARDS,
+                                                EffectDuration.END_OF_ACTION,
+                                                action.actingPlayerId(),
+                                                "102263"))))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.CARD, EntityType.MINION)
+                                .candidates(av -> av.game().views()
+                                        .filter(v -> v.isInPlay()
+                                                && !v.isContested()
+                                                && isMinion().test(av.game(), v))
+                                        .map(View::id)
+                                        .toList())
+                                .selections(1, 1)
+                                .build())
                         .assignable(allOf(isVampire(), hasDiscipline("dom"), hasClan("Salubri")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(isReady(), canPayBlood(1),
+                                inActionState(ActionState.DECLARED, ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                        ActionState.SELECT_BLOCKERS),
+                                hasNoBlockingMinion())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> effect.optionalId(Attributes.TARGET_MINION)
+                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .ifPresent(target -> TimedMinionRestrictions.apply(
+                                                target,
+                                                MinionRestriction.CANNOT_PLAY_REACTION_CARDS,
+                                                EffectDuration.END_OF_ACTION,
+                                                action.actingPlayerId(),
+                                                "102263")))
+                                .costModifier(ctx -> {
+                                    if (ctx.actionType() != GameActionType.REACTION) {
+                                        return CostModifier.CostDelta.ZERO;
+                                    }
+                                    ActionView act = ctx.game().view().currentAction().orElse(null);
+                                    if (act == null) {
+                                        return CostModifier.CostDelta.ZERO;
+                                    }
+                                    boolean unconsumed = act.attachedEffects().stream()
+                                            .anyMatch(e -> "102263_2".equals(e.definition().id())
+                                                    && !e.optionalBoolean(
+                                                            Attributes.NEXT_REACTION_COST_CONSUMED, false));
+                                    return unconsumed ? CostModifier.CostDelta.blood(1) : CostModifier.CostDelta.ZERO;
+                                }))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.CARD, EntityType.MINION)
+                                .candidates(av -> av.game().views()
+                                        .filter(v -> v.isInPlay()
+                                                && !v.isContested()
+                                                && isMinion().test(av.game(), v))
+                                        .map(View::id)
+                                        .toList())
+                                .selections(1, 1)
+                                .build())
                         .assignable(allOf(
                                 isVampire(),
                                 hasSuperiorDiscipline("dom"),
                                 hasClan("Salubri")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(allOf(isReady(), canPayBlood(1),
+                                inActionState(ActionState.DECLARED, ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                        ActionState.SELECT_BLOCKERS),
+                                hasNoBlockingMinion()))));
 
         add(cards, CardBuilder.create("102346")
                 .name("Unthinkable Humiliation")
@@ -4375,16 +4526,22 @@ final class StandardCardsActionModifiers {
                 .clan("Ravnos")
                 .disciplines("pre")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .forbidsBlock((game, action, effect, blocker) ->
+                                        blocker.optionalCard().map(Card::isAlly).orElse(false)))
                         .assignable(allOf(isVampire(), hasDiscipline("pre"), hasClan("Ravnos")))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .forbidsBlock((game, action, effect, blocker) ->
+                                        blocker.optionalCard().map(Card::isAlly).orElse(false))
+                                .delta(Attributes.BLEED_AMOUNT, 2, "+2 bleed from Visions of Gehenna")
+                                .limitedBleed())
                         .assignable(allOf(
                                 isVampire(),
                                 hasSuperiorDiscipline("pre"),
                                 hasClan("Ravnos")))
-                        .usable(isReady())));
+                        .usable(allOf(isReady(), isBleedAction()))));
 
         add(cards, CardBuilder.create("102131")
                 .name("Voter Captivation")

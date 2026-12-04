@@ -205,7 +205,7 @@ class StandardCardsCryptTraitsTest {
                 .build();
         assertThat(appiusHunt.stealth()).isEqualTo(2);
 
-        // Stealth: Bela (-1) on 0-stealth action -> 0 (floored), on Hunt (base 1 + (-1)) -> 0
+        // Stealth: Bela (-1) on 0-stealth action -> -1 (not floored), on Hunt (base 1 + (-1)) -> 0
         ActionView belaBleed = ActionView.builder(game)
                 .actionDefinitionId(StandardGameActions.BLEED)
                 .actingMinionId(bela.id())
@@ -215,7 +215,7 @@ class StandardCardsCryptTraitsTest {
                 .baseStealth(0)
                 .argument(Attributes.TARGET_PLAYER, bob.id())
                 .build();
-        assertThat(belaBleed.stealth()).isZero();
+        assertThat(belaBleed.stealth()).isEqualTo(-1);
 
         ActionView belaHunt = ActionView.builder(game)
                 .actionDefinitionId(StandardGameActions.HUNT)

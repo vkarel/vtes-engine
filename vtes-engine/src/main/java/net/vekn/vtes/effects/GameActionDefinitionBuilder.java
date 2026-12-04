@@ -22,6 +22,7 @@ import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.MinionRestriction;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.views.ActionEffectView;
@@ -1187,6 +1188,7 @@ public class GameActionDefinitionBuilder {
                         if (actionEvaluator != null) {
                             actionEvaluator.accept(game, actionView);
                         }
+                        CombatStep stepBeforeAttach = combat.step();
                         CombatEffectView effectView = null;
                         if (resolvedCombatEffectDef != null) {
                             effectView = CombatEffectView.builder(game)
@@ -1219,10 +1221,11 @@ public class GameActionDefinitionBuilder {
                                     effectView.id(),
                                     effectView.definitionId(),
                                     strikeDef.firstStrike(),
-                                    false);
+                                    strikeDef.continueActionAfterCombat());
                             return;
                         }
-                        if (combat.isInteractiveImpulseStep(combat.step())
+                        if (combat.step() == stepBeforeAttach
+                                && combat.isInteractiveImpulseStep(combat.step())
                                 && Optional.of(actionView.controllerId()).equals(combat.impulsePlayerId())) {
                             combat.recordImpulsePlay(actionView.controllerId());
                         }
@@ -1359,6 +1362,8 @@ public class GameActionDefinitionBuilder {
                             CardRequirements.not(CardRequirements.isActingMinion()),
                             CardRequirements.not(CardRequirements.isActingPlayer()));
                 }
+                base = base.and((game, subject) -> subject == null
+                        || !TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_REACTION_CARDS));
                 yield cardId != null && !cardId.isBlank()
                         ? base.and(CardRequirements.notPlayedReactionInAction(cardId))
                         : base;

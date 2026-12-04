@@ -335,17 +335,17 @@ class CombatHandoffTest {
         assertEquals(Optional.of(Attributes.EFFECT_LEVEL_SUPERIOR), combat1.attachedEffects().get(0).effectLevel());
         assertEquals(ActionState.IN_COMBAT, action.state());
 
-        // Form of the Mist: continueActionAfterCombat while acting minion stays READY -> BLOCKS_DECLINED
+        // Form of the Mist: continueActionAfterCombat while acting minion stays READY -> SELECT_BLOCKERS
         combat1.setContinueActionAfterCombat(true);
         new GameEventHandler(game).handleResumeActionAfterCombat(
                 game, new ResumeActionAfterCombatEvent(combat1.id(), action.id()));
 
         assertTrue(game.view().currentCombat().isEmpty());
-        assertEquals(ActionState.BLOCKS_DECLINED, action.state());
+        assertEquals(ActionState.SELECT_BLOCKERS, action.state());
         assertTrue(action.blockingMinionId().isEmpty());
         assertTrue(action.outcome().isEmpty());
         assertEquals(Optional.of(p1Id), action.impulsePlayerId());
-        assertEquals(GameWindow.REACTION_WINDOW, game.view().currentWindow());
+        assertEquals(GameWindow.ACTION_DECLARATION, game.view().currentWindow());
 
         // If a subsequent block puts acting minion in TORPOR, continuation is skipped and action finalizes
         action.set(Attributes.BLOCKING_MINION, blockerId);

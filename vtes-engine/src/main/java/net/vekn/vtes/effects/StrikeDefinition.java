@@ -41,7 +41,7 @@ public final class StrikeDefinition {
                         .targetMinionId(target)
                         .sourceKind(DamageSourceKind.MINION)
                         .sourceEntityId(striker.id())
-                        .damageType(DamageType.NORMAL)
+                        .damageType(combat.handStrikeDamageType(striker.id()))
                         .initialAmount(amount)
                         .build());
             })
@@ -82,6 +82,7 @@ public final class StrikeDefinition {
     private final DamageType damageType;
     private final boolean undodgeable;
     private final boolean fortitudeUnpreventable;
+    private final boolean continueActionAfterCombat;
     private final StrikeResolver resolver;
 
     private StrikeDefinition(
@@ -94,6 +95,7 @@ public final class StrikeDefinition {
             DamageType damageType,
             boolean undodgeable,
             boolean fortitudeUnpreventable,
+            boolean continueActionAfterCombat,
             StrikeResolver resolver) {
         this.id = id;
         this.kind = kind;
@@ -104,6 +106,7 @@ public final class StrikeDefinition {
         this.damageType = damageType;
         this.undodgeable = undodgeable;
         this.fortitudeUnpreventable = fortitudeUnpreventable;
+        this.continueActionAfterCombat = continueActionAfterCombat;
         this.resolver = resolver;
     }
 
@@ -187,6 +190,16 @@ public final class StrikeDefinition {
      */
     public boolean fortitudeUnpreventable() {
         return fortitudeUnpreventable;
+    }
+
+    /**
+     * Returns {@code true} if resolving this {@code Combat Ends} strike resumes
+     * the suspended parent action as if unblocked.
+     *
+     * @return {@code true} when the suspended action continues after combat
+     */
+    public boolean continueActionAfterCombat() {
+        return continueActionAfterCombat;
     }
 
     /**
@@ -447,6 +460,7 @@ public final class StrikeDefinition {
         private DamageType damageType;
         private boolean undodgeable;
         private boolean fortitudeUnpreventable;
+        private boolean continueActionAfterCombat;
         private StrikeResolver resolver = (game, combat, striker, source, declared, opposing) -> {
         };
 
@@ -559,6 +573,18 @@ public final class StrikeDefinition {
         }
 
         /**
+         * Sets whether resolving this {@code Combat Ends} strike resumes the
+         * suspended parent action as if unblocked.
+         *
+         * @param continueActionAfterCombat {@code true} to resume the parent action unblocked
+         * @return this builder
+         */
+        public Builder continueActionAfterCombat(boolean continueActionAfterCombat) {
+            this.continueActionAfterCombat = continueActionAfterCombat;
+            return this;
+        }
+
+        /**
          * Sets the custom strike resolution strategy.
          *
          * @param resolver resolution callback, must not be null
@@ -585,6 +611,7 @@ public final class StrikeDefinition {
                     damageType,
                     undodgeable,
                     fortitudeUnpreventable,
+                    continueActionAfterCombat,
                     resolver);
         }
     }

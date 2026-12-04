@@ -158,6 +158,16 @@ public interface CombatEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if the subject's hand strikes deal aggravated damage while this effect
+     * is attached.
+     *
+     * @return {@code true} when hand-strike damage is aggravated
+     */
+    default boolean aggravatedHandDamage() {
+        return false;
+    }
+
+    /**
      * Returns the blood cost required per point of normal damage mended by the effect's subject.
      *
      * @return blood cost per point of normal damage (default {@code 1})
@@ -276,6 +286,7 @@ public interface CombatEffectDefinition {
         private int additionalStrikes;
         private boolean limitedAdditionalStrike;
         private boolean treatAggravatedAsNormal;
+        private boolean aggravatedHandDamage;
         private int mendingBloodCostPerPoint = 1;
         private boolean mendingForbidden;
         private boolean equipmentForbidden;
@@ -477,6 +488,17 @@ public interface CombatEffectDefinition {
         }
 
         /**
+         * Configures whether the subject's hand strikes deal aggravated damage while attached.
+         *
+         * @param aggravatedHandDamage {@code true} when hand strikes deal aggravated damage
+         * @return this builder
+         */
+        public Builder aggravatedHandDamage(boolean aggravatedHandDamage) {
+            this.aggravatedHandDamage = aggravatedHandDamage;
+            return this;
+        }
+
+        /**
          * Configures the blood cost per point of normal damage mended by the subject.
          *
          * @param cost positive blood cost per point
@@ -592,6 +614,7 @@ public interface CombatEffectDefinition {
             int builtAdditionalStrikes = additionalStrikes;
             boolean builtLimitedAdditionalStrike = limitedAdditionalStrike;
             boolean builtTreatAggAsNormal = treatAggravatedAsNormal;
+            boolean builtAggHandDamage = aggravatedHandDamage;
             int builtMendCost = mendingBloodCostPerPoint;
             boolean builtMendForbidden = mendingForbidden;
             boolean builtEquipmentForbidden = equipmentForbidden;
@@ -665,6 +688,11 @@ public interface CombatEffectDefinition {
                 @Override
                 public boolean treatAggravatedAsNormal() {
                     return builtTreatAggAsNormal;
+                }
+
+                @Override
+                public boolean aggravatedHandDamage() {
+                    return builtAggHandDamage;
                 }
 
                 @Override

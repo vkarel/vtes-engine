@@ -25,6 +25,7 @@ import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.DrawActionRole;
@@ -32,6 +33,7 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.MinionRestriction;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.ReferendumState;
@@ -39,6 +41,7 @@ import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.enums.VoteSide;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.TraceContext;
@@ -747,6 +750,37 @@ public final class StandardGameActions {
      */
     public static final String TRUTH_IN_DARKNESS_UNLOCK = "102284:unlock";
     /**
+     * Assigned modifier ID for {@code Enchanting Gaze [PRE][PRO]} (burn 1
+     * corruption counter from blocking minion to fail their block attempt).
+     */
+    public static final String ENCHANTING_GAZE_FAIL_BLOCK = "102221:fail_block";
+    /**
+     * Internal follow-up action ID for {@code Revelation of the Serpent [PRE][PRO]}
+     * (burn 2 corruption counters from a minion controlled by target Methuselah to
+     * unlock).
+     */
+    public static final String REVELATION_OF_THE_SERPENT_UNLOCK = "102233:unlock";
+    /**
+     * Assigned combat ability ID for superior {@code Pocket Out of Time [TEM]}
+     * (burn 1 blood in {@link CombatStep#END_OF_COMBAT} to queue another combat).
+     */
+    public static final String POCKET_OUT_OF_TIME_QUEUE_COMBAT = "101405:queue_combat";
+    /**
+     * Assigned combat ability ID for inferior {@code Show of Force [pot][pre]}
+     * (gain +1 strength in round 1 before range is determined).
+     */
+    public static final String SHOW_OF_FORCE_STRENGTH_INF = "101772:strength_inf";
+    /**
+     * Assigned combat ability ID for superior {@code Show of Force [POT][PRE]}
+     * (gain +2 strength in round 1 before range is determined).
+     */
+    public static final String SHOW_OF_FORCE_STRENGTH_SUP = "101772:strength_sup";
+    /**
+     * Internal follow-up action ID for {@code The Anarch Free Press}
+     * (optionally lock after an Anarch successfully hunts to add 1 blood).
+     */
+    public static final String ANARCH_FREE_PRESS_HUNT = "100052:hunt";
+    /**
      * Provided reaction ID on attached {@code Dogged Pursuit [ANI]} (burn for +1
      * intercept).
      */
@@ -838,7 +872,9 @@ public final class StandardGameActions {
 
     private static BiPredicate<Game, View> hasAnyVampireInTorpor() {
         return (game, subject) -> game != null && game.views()
-                .anyMatch(v -> isVampire().test(game, v) && inRegion(Region.TORPOR).test(game, v));
+                .anyMatch(v -> isVampire().test(game, v)
+                        && inRegion(Region.TORPOR).test(game, v)
+                        && !hasHostageCounters(v));
     }
 
     /**
@@ -889,6 +925,7 @@ public final class StandardGameActions {
         return (game, subject) -> game != null && game.views()
                 .anyMatch(v -> isVampire().test(game, v)
                         && inRegion(Region.TORPOR).test(game, v)
+                        && !hasHostageCounters(v)
                         && !hasAttemptedDiablerieOnTargetThisTurn(subject, v.id()));
     }
 
@@ -902,6 +939,7 @@ public final class StandardGameActions {
                     return game.views()
                             .filter(v -> isVampire().test(game, v)
                                     && inRegion(Region.TORPOR).test(game, v)
+                                    && !hasHostageCounters(v)
                                     && !hasAttemptedDiablerieOnTargetThisTurn(actor, v.id()))
                             .map(View::id)
                             .toList();
@@ -1019,10 +1057,38 @@ public final class StandardGameActions {
                         player.set(Attributes.DISCARD_ACTIONS, player.discardActions() - 1);
                     }
                     UUID cardId = actionView.mandatoryId(Attributes.TARGET_CARD);
+                    int pblaUses = player.optionalInteger(Attributes.POWERBASE_LA_DISCARD_USES, 0);
+                    if (pblaUses > 0) {
+                        player.set(Attributes.POWERBASE_LA_DISCARD_USES, pblaUses - 1);
+                        View discarded = game.getView(cardId);
+                        if (isAnarchCard(discarded)) {
+                            player.set(Attributes.POWERBASE_LA_UNLOCK_PENDING,
+                                    player.optionalInteger(Attributes.POWERBASE_LA_UNLOCK_PENDING, 0) + 1);
+                        }
+                    }
                     player.discardCard(cardId);
                     GameEventHandler.enqueueDrawToHandSize(game, player.id());
                 })
                 .build();
+    }
+
+    /**
+     * Returns whether the given card view requires an Anarch or makes a vampire Anarch
+     * (used by {@code Garibaldi-Meucci Museum} and {@code Powerbase: Los Angeles}).
+     *
+     * @param cardView the candidate card view, may be null
+     * @return {@code true} if the card requires an Anarch or grants Anarch sect
+     */
+    public static boolean isAnarchCard(View cardView) {
+        if (cardView == null) {
+            return false;
+        }
+        return cardView.optionalCard()
+                .map(card -> "Anarch".equalsIgnoreCase(card.get(Card.SECT))
+                        || card.attributeEffects().stream()
+                                .anyMatch(eff -> Attributes.SECT.equals(eff.attribute()))
+                        || Set.of("100051", "100054", "100807").contains(card.id()))
+                .orElse(false);
     }
 
     /**
@@ -1246,7 +1312,8 @@ public final class StandardGameActions {
                 UUID targetId = UUID.fromString(valueStr.trim());
                 View target = actionView.game().getView(targetId);
                 return isVampire().test(actionView.game(), target)
-                        && inRegion(Region.TORPOR).test(actionView.game(), target);
+                        && inRegion(Region.TORPOR).test(actionView.game(), target)
+                        && !hasHostageCounters(target);
             } catch (IllegalArgumentException | EngineNoSuchElementException e) {
                 return false;
             }
@@ -1280,7 +1347,10 @@ public final class StandardGameActions {
                 .orElse(false);
     }
 
-    private static void resolveHuntAction(ActionView action) {
+    private static void resolveHuntAction(Game game, ActionView action) {
+        if (action == null || action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+            return;
+        }
         action.actingMinion().ifPresent(actor -> {
             int amount = action.huntAmount();
             if (amount > 0) {
@@ -1294,6 +1364,27 @@ public final class StandardGameActions {
                     cv.set(Attributes.COAGULANT_PENALTY, false);
                     cv.moveTo(Region.ASH_HEAP);
                 }
+            }
+            if (game != null && hasSect(Sect.ANARCH).test(game, actor)) {
+                UUID controllerId = actor.controllerId();
+                game.views()
+                        .filter(CardView.class::isInstance)
+                        .map(CardView.class::cast)
+                        .filter(c -> c.isInPlay()
+                                && !c.isContested()
+                                && !c.optionalBoolean(Attributes.LOCKED, false)
+                                && controllerId.equals(c.controllerId())
+                                && "100052".equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .findFirst()
+                        .ifPresent(press -> openFollowUpPrompt(
+                                game,
+                                ANARCH_FREE_PRESS_HUNT,
+                                controllerId,
+                                controllerId,
+                                action.id(),
+                                Map.of(
+                                        Attributes.TARGET_CARD, press.id().toString(),
+                                        Attributes.TARGET_MINION, actor.id().toString())));
             }
         });
     }
@@ -1565,7 +1656,8 @@ public final class StandardGameActions {
         if (game == null || diablerist == null || victim == null) {
             return;
         }
-        if (victim.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+        if (victim.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR
+                || hasHostageCounters(victim)) {
             return;
         }
         int victimBlood = victim.optionalInteger(Attributes.BLOOD, 0);
@@ -1668,7 +1760,7 @@ public final class StandardGameActions {
     public static ActionDefinition huntActionDefinition() {
         return ActionDefinition.builder(HUNT)
                 .hunt()
-                .resolveAction((game, action) -> resolveHuntAction(action))
+                .resolveAction((game, action) -> resolveHuntAction(game, action))
                 .build();
     }
 
@@ -2046,6 +2138,9 @@ public final class StandardGameActions {
                     if (referendum.isForcedToAbstain(subject.id())) {
                         return false;
                     }
+                    if (TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_CAST_VOTES_OR_BALLOTS)) {
+                        return false;
+                    }
                     return maxAvailableVotesForSubject(game, referendum, subject) > 0;
                 })
                 .argument(voteSideArgument())
@@ -2109,6 +2204,9 @@ public final class StandardGameActions {
                         return false;
                     }
                     if (referendum.isForcedToAbstain(subject.id())) {
+                        return false;
+                    }
+                    if (TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_CAST_VOTES_OR_BALLOTS)) {
                         return false;
                     }
                     return referendum.availableBallotsForMinion(subject) > 0;
@@ -2200,7 +2298,7 @@ public final class StandardGameActions {
                         inWindow(GameWindow.MINION_PHASE_ACTION),
                         isActivePlayer(),
                         inRegion(Region.TORPOR),
-                        (game, subject) -> subject != null && !subject.isContested(),
+                        (game, subject) -> subject != null && !subject.isContested() && !hasHostageCounters(subject),
                         (game, subject) -> subject.optionalInteger(Attributes.BLOOD, 0) >= effectiveRescueCost(game,
                                 subject, subject)))
                 .build();
@@ -5453,7 +5551,13 @@ public final class StandardGameActions {
                 feverPitchAttachDecision(),
                 gnaeusUnlockDamageDecision(),
                 eyesOfTheWildIntercept(),
-                truthInDarknessUnlock()));
+                truthInDarknessUnlock(),
+                enchantingGazeFailBlock(),
+                revelationOfTheSerpentUnlock(),
+                pocketOutOfTimeQueueCombat(),
+                showOfForceStrengthInf(),
+                showOfForceStrengthSup(),
+                anarchFreePressHunt()));
         definitions.addAll(cards.gameActionDefinitions());
         return new GameActionDefinitionsRepository(definitions);
     }
@@ -5543,7 +5647,11 @@ public final class StandardGameActions {
      */
     public static CombatEffectDefinitions combatEffectDefinitions(Cards cards) {
         Objects.requireNonNull(cards, "Cards is null");
-        return new CombatEffectDefinitionsRepository(cards.combatEffectDefinitions());
+        List<CombatEffectDefinition> defs = new ArrayList<>(cards.combatEffectDefinitions());
+        defs.add(pocketOutOfTimeQueueCombatEffect());
+        defs.add(showOfForceStrengthInfEffect());
+        defs.add(showOfForceStrengthSupEffect());
+        return new CombatEffectDefinitionsRepository(defs);
     }
 
     /**
@@ -6260,6 +6368,21 @@ public final class StandardGameActions {
                 || !isVampire().test(game, targetMinion)) {
             return;
         }
+        moveVampireToUncontrolled(game, targetMinion);
+    }
+
+    /**
+     * Moves an in-play vampire to its owner's {@link Region#UNCONTROLLED} region, keeping blood
+     * counters and attached cards while clearing locked state and restoring controller to owner.
+     *
+     * @param game         the game state, must not be null
+     * @param targetMinion the vampire view to move, ignored if null
+     */
+    public static void moveVampireToUncontrolled(Game game, View targetMinion) {
+        Objects.requireNonNull(game, "Game is null");
+        if (targetMinion == null || !isVampire().test(game, targetMinion)) {
+            return;
+        }
         UUID ownerId = targetMinion.ownerId();
         UUID previousControllerId = targetMinion.optionalId(Attributes.CONTROLLER).orElse(ownerId);
         PlayerView ownerPlayer = resolvePlayerView(game, ownerId);
@@ -6277,6 +6400,40 @@ public final class StandardGameActions {
         }
         if (previousController != null && !previousController.id().equals(ownerId)) {
             previousController.reconcile();
+        }
+    }
+
+    /**
+     * Returns any minions under temporary control (marked with
+     * {@link Attributes#TEMPORARY_CONTROL_RETURN_TO}) to their previous controller at the end of
+     * the turn, or removes them from the game if that Methuselah has been ousted.
+     *
+     * @param game the game state, ignored if null
+     */
+    public static void returnTemporaryControlMinions(Game game) {
+        if (game == null) {
+            return;
+        }
+        List<View> temporaryMinions = game.views()
+                .filter(v -> v.optionalId(Attributes.TEMPORARY_CONTROL_RETURN_TO).isPresent())
+                .toList();
+        for (View minion : temporaryMinions) {
+            UUID returnToId = minion.optionalId(Attributes.TEMPORARY_CONTROL_RETURN_TO).orElse(null);
+            minion.set(Attributes.TEMPORARY_CONTROL_RETURN_TO, (UUID) null);
+            PlayerView returnPlayer = returnToId != null ? resolvePlayerView(game, returnToId) : null;
+            PlayerView currentCtrl = minion.optionalId(Attributes.CONTROLLER)
+                    .map(id -> resolvePlayerView(game, id))
+                    .orElse(null);
+            if (returnPlayer == null || returnPlayer.isOusted()) {
+                minion.moveTo(Region.REMOVED);
+            } else {
+                minion.set(Attributes.CONTROLLER, returnToId);
+                game.checkContest(minion);
+                returnPlayer.reconcile();
+            }
+            if (currentCtrl != null && (returnPlayer == null || !currentCtrl.id().equals(returnPlayer.id()))) {
+                currentCtrl.reconcile();
+            }
         }
     }
 
@@ -6556,6 +6713,7 @@ public final class StandardGameActions {
         List<ActionEffectDefinition> defs = new ArrayList<>(cards.actionEffectDefinitions());
         defs.add(eyesOfTheWildInterceptEffect());
         defs.add(truthInDarknessUnlockEffect());
+        defs.add(enchantingGazeFailBlockEffect());
         return new ActionEffectDefinitionsRepository(defs);
     }
 
@@ -10452,6 +10610,37 @@ public final class StandardGameActions {
                 .getOrDefault(placingPlayerId, 0);
     }
 
+    /**
+     * Burns {@code amount} corruption counters placed by {@code placingPlayerId}
+     * from {@code minion} if at least that many are present.
+     *
+     * @param minion          the target minion view, may be {@code null}
+     * @param placingPlayerId player UUID who placed the counters, may be {@code null}
+     * @param amount          positive number of counters to burn
+     * @return {@code true} if {@code amount} counters were burned; {@code false} otherwise
+     */
+    public static boolean burnCorruptionCounters(View minion, UUID placingPlayerId, int amount) {
+        if (minion == null || placingPlayerId == null || amount <= 0) {
+            return false;
+        }
+        Map<UUID, Integer> map = parsePlayerCountMap(minion.optionalString(Attributes.CORRUPTION_COUNTERS).orElse(""));
+        int current = map.getOrDefault(placingPlayerId, 0);
+        if (current < amount) {
+            return false;
+        }
+        int remaining = current - amount;
+        if (remaining <= 0) {
+            map.remove(placingPlayerId);
+        } else {
+            map.put(placingPlayerId, remaining);
+        }
+        String serialized = map.entrySet().stream()
+                .map(e -> e.getKey() + ":" + e.getValue())
+                .collect(java.util.stream.Collectors.joining(","));
+        minion.set(Attributes.CORRUPTION_COUNTERS, serialized.isEmpty() ? null : serialized);
+        return true;
+    }
+
     private static Map<UUID, Integer> parsePlayerCountMap(String raw) {
         Map<UUID, Integer> result = new LinkedHashMap<>();
         if (raw == null || raw.isBlank()) {
@@ -11514,6 +11703,7 @@ public final class StandardGameActions {
         UUID defendingId = game.view().optionalId(Attributes.QUEUED_COMBAT_DEFENDING).orElse(null);
         game.view().set(Attributes.QUEUED_COMBAT_ACTING, (UUID) null);
         game.view().set(Attributes.QUEUED_COMBAT_DEFENDING, (UUID) null);
+        game.view().set(Attributes.QUEUED_COMBAT_PARENT_ACTION, (UUID) null);
         if (actingId == null || defendingId == null) {
             return;
         }
@@ -12573,5 +12763,635 @@ public final class StandardGameActions {
                             game.reconcile();
                         }))
                 .build();
+    }
+
+    /**
+     * Returns {@code true} if {@code subject} has already played {@code Form of Mist}
+     * at superior during the current action (or current standalone combat).
+     *
+     * @param game    the current game instance, may be {@code null}
+     * @param subject the vampire being checked, may be {@code null}
+     * @return {@code true} if superior {@code Form of Mist} was already used by {@code subject}
+     */
+    public static boolean isFormOfMistSuperiorUsed(Game game, View subject) {
+        if (game == null || subject == null) {
+            return false;
+        }
+        Optional<CombatView> combatOpt = game.view().currentCombat();
+        if (combatOpt.isEmpty()) {
+            return false;
+        }
+        CombatView combat = combatOpt.get();
+        View scope = combat.parentAction().map(View.class::cast).orElse(combat);
+        String raw = scope.optionalString(Attributes.FORM_OF_MIST_SUPERIOR_USED).orElse("");
+        if (raw.isBlank()) {
+            return false;
+        }
+        String subjectId = subject.id().toString();
+        for (String token : raw.split(",")) {
+            if (subjectId.equals(token.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if {@code subject} is the acting vampire in a blocked
+     * action's combat and can burn 1 blood to continue the action with superior
+     * {@code Form of Mist}.
+     *
+     * @param game    the current game instance, may be {@code null}
+     * @param subject the vampire being checked, may be {@code null}
+     * @return {@code true} if continuing the action is legal
+     */
+    public static boolean canContinueWithFormOfMistSuperior(Game game, View subject) {
+        if (game == null || subject == null || isFormOfMistSuperiorUsed(game, subject)) {
+            return false;
+        }
+        return game.view().currentCombat()
+                .flatMap(CombatView::parentAction)
+                .filter(a -> subject.id().equals(a.actingMinionId())
+                        && a.outcome().orElse(null) == ActionOutcome.BLOCKED)
+                .isPresent();
+    }
+
+    /**
+     * Records that {@code subjectId} has played {@code Form of Mist} at superior
+     * during the current action (or current standalone combat).
+     *
+     * @param combat    the active combat view, may be {@code null}
+     * @param subjectId the vampire UUID, may be {@code null}
+     */
+    public static void recordFormOfMistSuperiorUsed(CombatView combat, UUID subjectId) {
+        if (combat == null || subjectId == null) {
+            return;
+        }
+        View scope = combat.parentAction().map(View.class::cast).orElse(combat);
+        String idStr = subjectId.toString();
+        String existing = scope.optionalString(Attributes.FORM_OF_MIST_SUPERIOR_USED).orElse("");
+        if (existing.isBlank()) {
+            scope.set(Attributes.FORM_OF_MIST_SUPERIOR_USED, idStr);
+            return;
+        }
+        for (String token : existing.split(",")) {
+            if (idStr.equals(token.trim())) {
+                return;
+            }
+        }
+        scope.set(Attributes.FORM_OF_MIST_SUPERIOR_USED, existing + "," + idStr);
+    }
+
+    /**
+     * Resolves superior {@code Form of Mist [PRO]}: when the acting vampire chose to
+     * continue the action after combat ends ({@code continueActionAfterCombat}) and
+     * was blocked, burns 1 blood and grants {@code +1 stealth} to the parent action;
+     * otherwise clears {@code continueActionAfterCombat} so combat ends normally.
+     *
+     * @param game     the current game instance
+     * @param combat   the active combat view
+     * @param striker  the striking vampire view
+     * @param source   the strike source view
+     * @param declared the declared strike
+     * @param opposing the opposing declared strike
+     */
+    public static void resolveFormOfMistSuperiorStrike(
+            Game game,
+            CombatView combat,
+            View striker,
+            View source,
+            DeclaredStrike declared,
+            DeclaredStrike opposing) {
+        if (combat == null || declared == null || !declared.continueActionAfterCombat()) {
+            return;
+        }
+        ActionView parentAction = combat.parentAction().orElse(null);
+        boolean canContinue = parentAction != null
+                && striker != null
+                && striker.id().equals(parentAction.actingMinionId())
+                && parentAction.outcome().orElse(null) == ActionOutcome.BLOCKED
+                && striker.optionalInteger(Attributes.BLOOD, 0) >= 1;
+        if (canContinue) {
+            combat.set(Attributes.FORM_OF_MIST_CONTINUE_PENDING, true);
+        } else {
+            combat.setContinueActionAfterCombat(false);
+        }
+    }
+
+    private static ActionEffectDefinition enchantingGazeFailBlockEffect() {
+        return ActionEffectDefinition.modifier()
+                .id(ENCHANTING_GAZE_FAIL_BLOCK)
+                .onAttach((game, action, effect) -> {
+                    int uses = action.optionalInteger(Attributes.ENCHANTING_GAZE_FAIL_USES, 0);
+                    if (uses > 0) {
+                        action.set(Attributes.ENCHANTING_GAZE_FAIL_USES, uses - 1);
+                        action.blockingMinion().ifPresent(blocker -> {
+                            if (burnCorruptionCounters(blocker, action.actingPlayerId(), 1)) {
+                                action.failCurrentBlock();
+                            }
+                        });
+                    }
+                })
+                .build();
+    }
+
+    private static GameActionDefinition enchantingGazeFailBlock() {
+        return GameActionDefinitionBuilder.create(ENCHANTING_GAZE_FAIL_BLOCK)
+                .name("Enchanting Gaze: Fail Block Attempt")
+                .modifier(enchantingGazeFailBlockEffect())
+                .assignable(isVampire())
+                .usable(allOf(
+                        isReady(),
+                        CardRequirements.inActionState(ActionState.BLOCK_ATTEMPT),
+                        CardRequirements.hasBlockingMinion(),
+                        (game, subject) -> game != null && subject != null
+                                && game.view().currentAction()
+                                        .filter(a -> subject.id().equals(a.actingMinionId())
+                                                && a.optionalInteger(Attributes.ENCHANTING_GAZE_FAIL_USES, 0) > 0
+                                                && a.blockingMinion()
+                                                        .map(b -> corruptionCounters(b, a.actingPlayerId()) >= 1)
+                                                        .orElse(false))
+                                        .isPresent()))
+                .build();
+    }
+
+    /**
+     * Triggers the optional superior {@code Revelation of the Serpent [PRE][PRO]}
+     * follow-up prompt after a successful bleed if the target Methuselah controls
+     * at least one ready minion with at least 2 of the acting player's corruption
+     * counters.
+     *
+     * @param game   the current game instance, may be {@code null}
+     * @param action the resolved bleed action view, may be {@code null}
+     * @param effect the attached action effect view, may be {@code null}
+     */
+    public static void triggerRevelationOfTheSerpentUnlock(Game game, ActionView action, ActionEffectView effect) {
+        if (game == null || action == null || action.actionKind() != ActionKind.BLEED) {
+            return;
+        }
+        Optional<View> actorOpt = action.actingMinion()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY);
+        Optional<PlayerView> targetOpt = action.targetPlayer().filter(p -> !p.isOusted());
+        if (actorOpt.isEmpty() || targetOpt.isEmpty()) {
+            return;
+        }
+        UUID actingPlayerId = action.actingPlayerId();
+        UUID targetPlayerId = targetOpt.get().id();
+        boolean hasEligibleTarget = game.views()
+                .anyMatch(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && isMinion().test(game, v)
+                        && corruptionCounters(v, actingPlayerId) >= 2);
+        if (hasEligibleTarget) {
+            openFollowUpPrompt(game, REVELATION_OF_THE_SERPENT_UNLOCK, actingPlayerId,
+                    actorOpt.get().id(), null,
+                    Map.of(Attributes.TARGET_PLAYER, targetPlayerId.toString()));
+        }
+    }
+
+    private static GameActionDefinition revelationOfTheSerpentUnlock() {
+        return GameActionDefinitionBuilder.create(REVELATION_OF_THE_SERPENT_UNLOCK)
+                .name("Revelation of the Serpent: Burn 2 Corruption Counters to Unlock")
+                .use()
+                .assignable(isVampire())
+                .usable((game, subject) -> false)
+                .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) -> {
+                    if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                        return false;
+                    }
+                    String trimmed = valueStr.trim();
+                    if ("none".equalsIgnoreCase(trimmed) || "skip".equalsIgnoreCase(trimmed)) {
+                        return true;
+                    }
+                    UUID targetId;
+                    try {
+                        targetId = UUID.fromString(trimmed);
+                    } catch (IllegalArgumentException e) {
+                        return false;
+                    }
+                    UUID targetPlayerId = actionView.optionalId(Attributes.TARGET_PLAYER).orElse(null);
+                    if (targetPlayerId == null) {
+                        return false;
+                    }
+                    UUID actingPlayerId = actionView.controllerId();
+                    return actionView.game().views()
+                            .filter(v -> targetId.equals(v.id()))
+                            .anyMatch(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && isMinion().test(actionView.game(), v)
+                                    && corruptionCounters(v, actingPlayerId) >= 2);
+                })
+                .evaluate((game, actionView) -> {
+                    String raw = actionView.optionalString(Attributes.TARGET_MINION).orElse("");
+                    if (!"none".equalsIgnoreCase(raw.trim()) && !"skip".equalsIgnoreCase(raw.trim())) {
+                        UUID targetId = UUID.fromString(raw.trim());
+                        View target = game.getView(targetId);
+                        if (burnCorruptionCounters(target, actionView.controllerId(), 2)) {
+                            actionView.subject().ifPresent(s -> s.set(Attributes.LOCKED, false));
+                        }
+                    }
+                    finishParentFollowUp(game, actionView);
+                })
+                .build();
+    }
+
+    /**
+     * Returns {@code true} if a combat is currently queued on the {@link net.vekn.vtes.views.GameView}.
+     *
+     * @param game the current game instance, may be {@code null}
+     * @return {@code true} when a queued combat is present
+     */
+    public static boolean hasQueuedCombat(Game game) {
+        return game != null && game.view().optionalId(Attributes.QUEUED_COMBAT_ACTING).isPresent();
+    }
+
+    /**
+     * Returns {@code true} if {@code subject} is in an active combat at
+     * {@link CombatStep#END_OF_COMBAT} and both combatants remain ready and
+     * staying in the ready region (eligible to start a new round).
+     *
+     * @param game    the current game instance, may be {@code null}
+     * @param subject the combatant view, may be {@code null}
+     * @return {@code true} when a new round can be started from {@code END_OF_COMBAT}
+     */
+    public static boolean canStartNewRoundAtEndOfCombat(Game game, View subject) {
+        if (game == null || subject == null) {
+            return false;
+        }
+        return game.view().currentCombat()
+                .filter(c -> c.step() == CombatStep.END_OF_COMBAT
+                        && c.isCombatant(subject.id())
+                        && c.areBothCombatantsReadyAndStaying())
+                .isPresent();
+    }
+
+    /**
+     * Returns {@code true} if {@code subject} can queue a new combat from
+     * {@link CombatStep#END_OF_COMBAT} (both combatants ready/staying and no
+     * combat is already queued).
+     *
+     * @param game    the current game instance, may be {@code null}
+     * @param subject the combatant view, may be {@code null}
+     * @return {@code true} when a new combat can be queued
+     */
+    public static boolean canQueueCombatAtEndOfCombat(Game game, View subject) {
+        return canStartNewRoundAtEndOfCombat(game, subject) && !hasQueuedCombat(game);
+    }
+
+    /**
+     * Queues a new combat between the current combat's acting and defending
+     * minions when {@code combat} ends, canceling any pending after-combat
+     * action-continuation effects (such as superior {@code Form of Mist}).
+     *
+     * @param game   the current game instance, may be {@code null}
+     * @param combat the active combat view, may be {@code null}
+     */
+    public static void queueNextCombatFromEndOfCombat(Game game, CombatView combat) {
+        if (game == null || combat == null) {
+            return;
+        }
+        combat.cancelAfterCombatEffects();
+        game.view().set(Attributes.QUEUED_COMBAT_ACTING, combat.actingMinionId());
+        game.view().set(Attributes.QUEUED_COMBAT_DEFENDING, combat.defendingMinionId());
+        game.view().set(Attributes.QUEUED_COMBAT_PARENT_ACTION, combat.parentActionId().orElse(null));
+    }
+
+    /**
+     * Launches a queued combat belonging to {@code action} if present and both
+     * combatants are still ready and uncontested, leaving {@code action} in
+     * {@link ActionState#IN_COMBAT}.
+     *
+     * @param game   the current game instance, may be {@code null}
+     * @param action the suspended parent action view, may be {@code null}
+     * @return {@code true} if a new combat was launched for {@code action}
+     */
+    public static boolean launchQueuedCombatForActionIfPresent(Game game, ActionView action) {
+        if (game == null || action == null || game.view().currentCombatId().isPresent()) {
+            return false;
+        }
+        UUID parentId = game.view().optionalId(Attributes.QUEUED_COMBAT_PARENT_ACTION).orElse(null);
+        if (!action.id().equals(parentId)) {
+            return false;
+        }
+        UUID actingId = game.view().optionalId(Attributes.QUEUED_COMBAT_ACTING).orElse(null);
+        UUID defendingId = game.view().optionalId(Attributes.QUEUED_COMBAT_DEFENDING).orElse(null);
+        game.view().set(Attributes.QUEUED_COMBAT_ACTING, (UUID) null);
+        game.view().set(Attributes.QUEUED_COMBAT_DEFENDING, (UUID) null);
+        game.view().set(Attributes.QUEUED_COMBAT_PARENT_ACTION, (UUID) null);
+        if (actingId == null || defendingId == null) {
+            return false;
+        }
+        boolean actingReady = game.views().anyMatch(v -> actingId.equals(v.id())
+                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !v.isContested());
+        boolean defendingReady = game.views().anyMatch(v -> defendingId.equals(v.id())
+                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !v.isContested());
+        if (actingReady && defendingReady) {
+            CombatView.createFromAction(game, action, defendingId, true);
+            return true;
+        }
+        return false;
+    }
+
+    private static CombatEffectDefinition pocketOutOfTimeQueueCombatEffect() {
+        return CombatEffectDefinition.builder(POCKET_OUT_OF_TIME_QUEUE_COMBAT)
+                .duration(CombatEffectDuration.COMBAT)
+                .usableSteps(CombatStep.END_OF_COMBAT)
+                .initialUses(1)
+                .onAttach((game, combat, effectView) -> {
+                    effectView.subject().ifPresent(s -> payBlood(s, 1));
+                    queueNextCombatFromEndOfCombat(game, combat);
+                })
+                .build();
+    }
+
+    private static GameActionDefinition pocketOutOfTimeQueueCombat() {
+        return GameActionDefinitionBuilder.create(POCKET_OUT_OF_TIME_QUEUE_COMBAT)
+                .name("Pocket Out of Time: Burn 1 Blood to Queue Combat")
+                .combat(pocketOutOfTimeQueueCombatEffect())
+                .assignable(isVampire())
+                .usable(allOf(
+                        isReady(),
+                        canPayBlood(1),
+                        StandardGameActions::canQueueCombatAtEndOfCombat,
+                        (game, subject) -> game != null && subject != null && game.view().currentCombat()
+                                .flatMap(CombatView::parentAction)
+                                .filter(a -> subject.id().equals(a.actingMinionId())
+                                        && a.optionalBoolean(Attributes.POCKET_OUT_OF_TIME_ACTIVE, false))
+                                .isPresent()))
+                .build();
+    }
+
+    /**
+     * Returns {@code true} if {@code subject} has already played {@code Quickness}
+     * in the current round of the active combat.
+     *
+     * @param game    the current game instance, may be {@code null}
+     * @param subject the vampire being checked, may be {@code null}
+     * @return {@code true} if {@code Quickness} was already played this round
+     */
+    public static boolean isQuicknessUsedThisRound(Game game, View subject) {
+        if (game == null || subject == null) {
+            return false;
+        }
+        return game.view().currentCombat()
+                .map(c -> (c.id() + ":" + c.round())
+                        .equals(subject.optionalString(Attributes.QUICKNESS_USED_COMBAT_ROUND).orElse("")))
+                .orElse(false);
+    }
+
+    /**
+     * Records that {@code subject} played {@code Quickness} in the current round
+     * of {@code combat}.
+     *
+     * @param combat  the active combat view, may be {@code null}
+     * @param subject the vampire view, may be {@code null}
+     */
+    public static void recordQuicknessUsedThisRound(CombatView combat, View subject) {
+        if (combat == null || subject == null) {
+            return;
+        }
+        subject.set(Attributes.QUICKNESS_USED_COMBAT_ROUND, combat.id() + ":" + combat.round());
+    }
+
+    private static CombatEffectDefinition showOfForceStrengthInfEffect() {
+        return showOfForceStrengthEffect(SHOW_OF_FORCE_STRENGTH_INF, 1);
+    }
+
+    private static CombatEffectDefinition showOfForceStrengthSupEffect() {
+        return showOfForceStrengthEffect(SHOW_OF_FORCE_STRENGTH_SUP, 2);
+    }
+
+    private static CombatEffectDefinition showOfForceStrengthEffect(String id, int amount) {
+        return CombatEffectDefinition.builder(id)
+                .duration(CombatEffectDuration.COMBAT)
+                .usableSteps(CombatStep.BEFORE_RANGE)
+                .initialUses(1)
+                .delta(Attributes.STRENGTH, amount, "+" + amount + " strength from Show of Force")
+                .onAttach((game, combat, effectView) -> combat.set(Attributes.SHOW_OF_FORCE_USED, true))
+                .build();
+    }
+
+    private static GameActionDefinition showOfForceStrengthInf() {
+        return showOfForceStrengthAction(SHOW_OF_FORCE_STRENGTH_INF, showOfForceStrengthInfEffect(), false, 1);
+    }
+
+    private static GameActionDefinition showOfForceStrengthSup() {
+        return showOfForceStrengthAction(SHOW_OF_FORCE_STRENGTH_SUP, showOfForceStrengthSupEffect(), true, 2);
+    }
+
+    private static GameActionDefinition showOfForceStrengthAction(
+            String id,
+            CombatEffectDefinition effectDef,
+            boolean superior,
+            int amount) {
+        return GameActionDefinitionBuilder.create(id)
+                .name("Show of Force: +" + amount + " Strength")
+                .combat(effectDef)
+                .assignable(isVampire())
+                .usable(allOf(
+                        isReady(),
+                        (game, subject) -> game != null && subject != null && game.view().currentCombat()
+                                .filter(c -> c.step() == CombatStep.BEFORE_RANGE
+                                        && c.round() == 1
+                                        && !c.optionalBoolean(Attributes.SHOW_OF_FORCE_USED, false))
+                                .flatMap(CombatView::parentAction)
+                                .filter(a -> "101772".equals(a.optionalString(Attributes.CARD_ID).orElse(null))
+                                        && subject.id().equals(a.actingMinionId())
+                                        && (superior ? "101772_2" : "101772").equals(a.definition().id()))
+                                .isPresent()))
+                .build();
+    }
+
+    private static GameActionDefinition anarchFreePressHunt() {
+        return GameActionDefinitionBuilder.create(ANARCH_FREE_PRESS_HUNT)
+                .name("The Anarch Free Press: Lock to Add 1 Blood")
+                .use()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argumentValidator(Attributes.ANARCH_FREE_PRESS_CHOICE, (actionView, valueStr) -> {
+                    if (valueStr == null || valueStr.isBlank()) {
+                        return false;
+                    }
+                    String trimmed = valueStr.trim();
+                    return "YES".equalsIgnoreCase(trimmed) || "NO".equalsIgnoreCase(trimmed);
+                })
+                .evaluate((game, actionView) -> {
+                    String choice = actionView.optionalString(Attributes.ANARCH_FREE_PRESS_CHOICE).orElse("NO").trim();
+                    if ("YES".equalsIgnoreCase(choice)) {
+                        actionView.optionalId(Attributes.TARGET_CARD)
+                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                .filter(press -> press.isInPlay()
+                                        && !press.isContested()
+                                        && !press.optionalBoolean(Attributes.LOCKED, false))
+                                .ifPresent(press -> {
+                                    press.set(Attributes.LOCKED, true);
+                                    actionView.optionalId(Attributes.TARGET_MINION)
+                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                            .ifPresent(actor -> actor.set(Attributes.BLOOD,
+                                                    actor.optionalInteger(Attributes.BLOOD, 0) + 1));
+                                });
+                    }
+                    finishParentFollowUp(game, actionView);
+                })
+                .build();
+    }
+
+    /**
+     * Creates the unlock-phase action for {@code Carfax Abbey}: feeds 1 ready
+     * Anarch you control, or up to 2 different ready Anarchs if you control a
+     * ready Baron.
+     *
+     * @return configured in-play {@code Carfax Abbey} unlock action builder
+     */
+    public static GameActionDefinitionBuilder carfaxAbbeyGainBlood() {
+        return GameActionDefinitionBuilder.create()
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                .usable((game, provider, subject) -> {
+                    if (provider == null
+                            || !provider.isInPlay()
+                            || provider.isContested()
+                            || !(subject instanceof PlayerView player)
+                            || !isControlledBy(provider, player.id())) {
+                        return false;
+                    }
+                    int maxUses = controlsMinionMatching(
+                            allOf(isReady(), isVampire(), CardRequirements.hasTitle(Title.BARON))).test(game, player)
+                            ? 2 : 1;
+                    return provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) < maxUses
+                            && !eligibleHuntingGroundTargets(game, player, hasSect(Sect.ANARCH)).isEmpty();
+                })
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(actionView -> eligibleHuntingGroundTargets(
+                                actionView.game(),
+                                actionView.controller().as(PlayerView.class),
+                                hasSect(Sect.ANARCH)))
+                        .build())
+                .evaluate((game, actionView) -> {
+                    Optional<View> providerOpt = actionView.provider();
+                    if (providerOpt.isEmpty()) {
+                        return;
+                    }
+                    View provider = providerOpt.get();
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    int maxUses = controlsMinionMatching(
+                            allOf(isReady(), isVampire(), CardRequirements.hasTitle(Title.BARON))).test(game, player)
+                            ? 2 : 1;
+                    int used = provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0);
+                    if (!provider.isInPlay()
+                            || provider.isContested()
+                            || !isControlledBy(provider, player.id())
+                            || used >= maxUses) {
+                        return;
+                    }
+                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
+                    if (target.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) != 0) {
+                        return;
+                    }
+                    provider.set(Attributes.HUNTING_GROUND_USED, used + 1);
+                    target.set(Attributes.HUNTING_GROUND_BLOOD_GAINED, 1);
+                    gainBloodCapped(target, 1);
+                });
+    }
+
+    /**
+     * Applies {@code Frontal Assault}: when a ready minion controlled by a player's
+     * prey is burned or sent to torpor, that player gains 1 pool for each
+     * uncontested {@code Frontal Assault} they control.
+     *
+     * @param game              the current game instance, may be {@code null}
+     * @param removedController controller of the burned/torporized minion, may be {@code null}
+     */
+    public static void applyFrontalAssaultOnMinionRemoved(Game game, PlayerView removedController) {
+        if (game == null || removedController == null) {
+            return;
+        }
+        UUID removedCtrlId = removedController.id();
+        for (View v : List.copyOf(game.views().toList())) {
+            if (v.isInPlay()
+                    && !v.isContested()
+                    && "100794".equals(v.optionalString(Attributes.CARD_ID).orElse(null))) {
+                UUID ctrlId = v.optionalId(Attributes.CONTROLLER).orElse(null);
+                PlayerView ctrl = ctrlId != null ? resolvePlayerView(game, ctrlId) : null;
+                if (ctrl != null && !ctrl.isOusted() && ctrl.prey() != null
+                        && removedCtrlId.equals(ctrl.prey().id())) {
+                    ctrl.set(Attributes.POOL, ctrl.pool() + 1);
+                    ctrl.reconcile();
+                }
+            }
+        }
+    }
+
+    /**
+     * Resolves {@code Heroic Might}: puts the card in play attached to the acting
+     * vampire and records its discipline level ({@code inferior} or
+     * {@code superior}).
+     *
+     * @param game     the current game instance, may be {@code null}
+     * @param action   the ongoing action view, may be {@code null}
+     * @param superior {@code true} if played at superior Potence
+     */
+    public static void resolveAttachHeroicMight(Game game, ActionView action, boolean superior) {
+        if (game == null || action == null) {
+            return;
+        }
+        View actor = action.actingMinion().orElse(null);
+        View card = action.sourceCard().orElse(null);
+        if (actor == null || card == null) {
+            return;
+        }
+        card.moveTo(Region.IN_PLAY);
+        card.set(Attributes.EFFECT_LEVEL,
+                superior ? Attributes.EFFECT_LEVEL_SUPERIOR : Attributes.EFFECT_LEVEL_INFERIOR);
+        actor.attachView(card);
+        action.actingPlayer().ifPresent(PlayerView::reconcile);
+    }
+
+    /**
+     * Returns {@code true} if {@code minion} has one or more hostage counters
+     * placed by {@code Carver's Meat Packing and Storage}.
+     *
+     * @param minion the minion view, may be {@code null}
+     * @return {@code true} if hostage counters are present
+     */
+    public static boolean hasHostageCounters(View minion) {
+        return minion != null && minion.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) > 0;
+    }
+
+    /**
+     * Applies {@code Carver's Meat Packing and Storage}: when a vampire with
+     * capacity 3 or less goes to torpor while an uncontested {@code 100303} is in
+     * play, places 1 hostage counter on that vampire.
+     *
+     * @param game   the current game instance, may be {@code null}
+     * @param minion the vampire entering torpor, may be {@code null}
+     */
+    public static void applyCarversHostageOnTorpor(Game game, View minion) {
+        if (game == null || minion == null || !isVampire().test(game, minion)) {
+            return;
+        }
+        int capacity = minion.integerValue(Attributes.CAPACITY, 0).value();
+        if (capacity > 3) {
+            return;
+        }
+        boolean hasCarversInPlay = game.views()
+                .anyMatch(v -> v.isInPlay()
+                        && !v.isContested()
+                        && "100303".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (hasCarversInPlay) {
+            minion.set(Attributes.HOSTAGE_COUNTERS,
+                    minion.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) + 1);
+        }
     }
 }

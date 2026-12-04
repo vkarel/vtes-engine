@@ -1,15 +1,22 @@
 package net.vekn.vtes.cards;
 
 import java.util.Map;
+import java.util.UUID;
+import net.vekn.vtes.effects.AllocationArgument;
+import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.TimedMinionRestrictions;
 import net.vekn.vtes.enums.Clan;
+import net.vekn.vtes.enums.EffectDuration;
+import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
 
@@ -203,9 +210,42 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(ReferendumDefinition.builder()
+                                .term(EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
+                                        .entityTypes(EntityType.PLAYER)
+                                        .candidates(av -> av.game().view().players().stream()
+                                                .filter(p -> !p.isOusted())
+                                                .map(PlayerView::id)
+                                                .toList())
+                                        .selections(1, 1)
+                                        .build())
+                                .term(AllocationArgument.builder(Attributes.ALLOCATIONS)
+                                        .targetEntityTypes(EntityType.PLAYER)
+                                        .candidates(av -> {
+                                            UUID chosen = av.optionalId(Attributes.TARGET_PLAYER).orElse(null);
+                                            return av.game().view().players().stream()
+                                                    .filter(p -> !p.isOusted())
+                                                    .map(PlayerView::id)
+                                                    .filter(pid -> !pid.equals(chosen))
+                                                    .toList();
+                                        })
+                                        .exactTotal(5)
+                                        .minTargets(2)
+                                        .minPerTarget(1)
+                                        .unit("pool")
+                                        .build())
+                                .resolvePassed((game, ref) -> {
+                                    StandardGameActions.resolvePoolBurnAllocations(game, ref);
+                                    ref.optionalId(Attributes.TARGET_PLAYER).ifPresent(pid -> {
+                                        PlayerView p = game.view().player(pid);
+                                        if (!p.isOusted()) {
+                                            p.set(Attributes.POOL, p.pool() + 1);
+                                        }
+                                    });
+                                }))
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA), isTitled()))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1),
+                                hasAtLeastActivePlayers(3)))));
 
         add(cards, CardBuilder.create("100289")
                 .name("Can't Take it with You")
@@ -637,7 +677,35 @@ final class StandardCardsPoliticalActions {
                 .name("Expulsion")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(ReferendumDefinition.builder()
+                                .term(EntityChoiceArgument.builder(Attributes.TARGET_MINIONS)
+                                        .entityTypes(EntityType.CARD, EntityType.MINION)
+                                        .candidates(av -> av.game().views()
+                                                .filter(v -> v.isInPlay()
+                                                        && !v.isContested()
+                                                        && isMinion().test(av.game(), v))
+                                                .map(View::id)
+                                                .toList())
+                                        .selections(0, 2)
+                                        .build())
+                                .resolvePassed((game, ref) -> {
+                                    String raw = ref.optionalString(Attributes.TARGET_MINIONS).orElse("");
+                                    if (raw.isBlank()) {
+                                        return;
+                                    }
+                                    UUID callerPlayerId = ref.callingPlayer().map(PlayerView::id).orElse(null);
+                                    for (String token : raw.split(",")) {
+                                        String trimmed = token.trim();
+                                        if (!trimmed.isEmpty()) {
+                                            UUID minionId = UUID.fromString(trimmed);
+                                            game.views()
+                                                    .filter(v -> minionId.equals(v.id()))
+                                                    .findFirst()
+                                                    .ifPresent(v -> TimedMinionRestrictions.applySilence(
+                                                            v, EffectDuration.END_OF_TURN, callerPlayerId, "102276"));
+                                        }
+                                    }
+                                }))
                         .assignable(allOf(isVampire(), hasAnyTitle(Title.PRIMOGEN, Title.PRINCE)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
 

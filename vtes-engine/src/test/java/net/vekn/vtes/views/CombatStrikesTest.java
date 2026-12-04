@@ -546,11 +546,11 @@ class CombatStrikesTest {
         assertThat(f.actor().blood()).isEqualTo(4);
         assertThat(f.combat().attachedEffects()).isEmpty();
 
-        // Closing END_OF_COMBAT resumes suspended parent action unblocked in BLOCKS_DECLINED!
+        // Closing END_OF_COMBAT resumes suspended parent action in SELECT_BLOCKERS!
         passBothPlayers(f);
         assertThat(f.game().view().currentCombat()).isEmpty();
-        assertThat(f.parentAction().state()).isEqualTo(ActionState.BLOCKS_DECLINED);
-        assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.REACTION_WINDOW);
+        assertThat(f.parentAction().state()).isEqualTo(ActionState.SELECT_BLOCKERS);
+        assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.ACTION_DECLARATION);
     }
 
     @Test

@@ -143,6 +143,13 @@ public class GameActionView extends View {
                         player.addDelayedReplacement(this.definition.delayedReplacementUntil());
                         set(Attributes.DELAYED_REPLACEMENT_ADDED, true);
                     }
+                    if (actionType() == GameActionType.REACTION
+                            && game().view().currentAction()
+                                    .map(a -> a.optionalBoolean(Attributes.DELAY_REACTION_REPLACEMENT, false))
+                                    .orElse(false)
+                            && controller() instanceof PlayerView player) {
+                        player.addDelayedActionReplacement();
+                    }
                     if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
                         card.controller().reconcile();
                     }

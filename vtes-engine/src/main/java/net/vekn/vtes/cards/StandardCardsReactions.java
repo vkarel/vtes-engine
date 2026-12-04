@@ -112,9 +112,17 @@ final class StandardCardsReactions {
                 .name("Bait and Switch")
                 .type("Reaction")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
                         .assignable(allOf(isVampire(), hasTitle(Title.BARON)))
-                        .usable(isReadyToReact())));
+                        .usable(allOf(
+                                isReadyToReact(),
+                                inActionState(ActionState.BLOCKS_DECLINED),
+                                isBleedAction(),
+                                isDirectedAtController(),
+                                hasBleedRedirectTarget()))
+                        .argumentValidator(Attributes.TARGET_PLAYER,
+                                StandardGameActions.bleedRedirectTargetValidator())));
 
         add(cards, CardBuilder.create("100132")
                 .name("Banner of Neutrality")
@@ -1472,15 +1480,41 @@ final class StandardCardsReactions {
                 .clan("Ravnos")
                 .disciplines("obf pre")
                 .bloodCost(1)
+                .combatEffect(CombatEffectDefinition.builder("102254:sce")
+                        .duration(CombatEffectDuration.ROUND)
+                        .usableSteps(net.vekn.vtes.enums.CombatStep.CHOOSE_STRIKES)
+                        .initialUses(1)
+                        .strikeDefinition(net.vekn.vtes.effects.StrikeDefinition.builder(
+                                        "102254:sce_strike", StrikeKind.COMBAT_ENDS)
+                                .allowedRanges(
+                                        net.vekn.vtes.enums.CombatRange.CLOSE,
+                                        net.vekn.vtes.enums.CombatRange.LONG)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((game, action, effect) -> {
+                                    int currentStealth = action.stealth();
+                                    if (currentStealth > 0) {
+                                        action.set(Attributes.STEALTH,
+                                                action.optionalInteger(Attributes.STEALTH, 0) - currentStealth);
+                                    }
+                                }))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllDisciplines("obf", "pre"),
                                 hasClan("Ravnos")))
                         .usable(allOf(isReadyToReact(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((game, action, effect) -> {
+                                    int currentStealth = action.stealth();
+                                    if (currentStealth > 0) {
+                                        action.set(Attributes.STEALTH,
+                                                action.optionalInteger(Attributes.STEALTH, 0) - currentStealth);
+                                    }
+                                })
+                                .combatCarryover(CombatCarryoverSpec.onBlocked(
+                                        CombatCarryoverSpec.Target.EFFECT_SUBJECT, "102254:sce")))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAllSuperiorDisciplines("obf", "pre"),

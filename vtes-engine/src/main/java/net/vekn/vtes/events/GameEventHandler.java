@@ -343,6 +343,11 @@ public class GameEventHandler {
 
         permanent.attachedTo().ifPresent(host -> host.detachView(permanent));
         permanent.revokeProvidedGameActions();
+        if ("100303".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))) {
+            game.views()
+                    .filter(v -> v.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) > 0)
+                    .forEach(v -> v.set(Attributes.HOSTAGE_COUNTERS, (String) null));
+        }
 
         if (permanent.optionalBoolean(Attributes.LOCKED, false)) {
             permanent.set(Attributes.LOCKED, false);
@@ -675,6 +680,10 @@ public class GameEventHandler {
             context.leave();
             return;
         }
+        if (targetRegion == Region.READY && minionView.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) > 0) {
+            context.leave();
+            return;
+        }
 
         UUID ownerId = minionView.optionalId(Attributes.OWNER).orElse(null);
         UUID previousControllerId = minionView.optionalId(Attributes.CONTROLLER).orElse(null);
@@ -743,6 +752,7 @@ public class GameEventHandler {
             }
             if (currentRegion == Region.READY) {
                 StandardGameActions.applyTensionInTheRanks(game, previousController);
+                StandardGameActions.applyFrontalAssaultOnMinionRemoved(game, previousController);
             }
             reconcileAffectedPlayers(ownerPlayer, previousController);
             enqueueCheckGameState(game);
@@ -757,8 +767,10 @@ public class GameEventHandler {
         }
         if (targetRegion == Region.TORPOR && previousRegion != Region.TORPOR) {
             game.queue().push(new TriggerEvent(TriggerContext.of(TriggerType.MINION_ENTER_TORPOR, minionView.id())));
+            StandardGameActions.applyCarversHostageOnTorpor(game, minionView);
             if (previousRegion == Region.READY) {
                 StandardGameActions.applyTensionInTheRanks(game, previousController);
+                StandardGameActions.applyFrontalAssaultOnMinionRemoved(game, previousController);
             }
         }
         reconcileAffectedPlayers(ownerPlayer, previousController);
@@ -1086,21 +1098,23 @@ public class GameEventHandler {
                 }
             }
             if (!action.optionalBoolean(Attributes.COST_FIZZLED, false)) {
-                action.definition().resolve(game, action);
-                if (action.state() == ActionState.IN_COMBAT
-                        || game.view().currentGameAction().isPresent()) {
-                    context.leave();
-                    return;
-                }
-                StandardGameActions.applySuccessfulActionArchetypes(game, action, effects);
-                StandardGameActions.burnLoupOnSuccessfulToreadorAction(game, action);
-                if (StandardGameActions.maybePromptFeverPitchAttach(game, action, effects)) {
-                    context.leave();
-                    return;
-                }
-                if (openPostActionWindowIfApplicable(game, game.view(), action)) {
-                    context.leave();
-                    return;
+                if (!action.optionalBoolean(Attributes.POST_ACTION_DONE, false)) {
+                    action.definition().resolve(game, action);
+                    if (action.state() == ActionState.IN_COMBAT
+                            || game.view().currentGameAction().isPresent()) {
+                        context.leave();
+                        return;
+                    }
+                    StandardGameActions.applySuccessfulActionArchetypes(game, action, effects);
+                    StandardGameActions.burnLoupOnSuccessfulToreadorAction(game, action);
+                    if (StandardGameActions.maybePromptFeverPitchAttach(game, action, effects)) {
+                        context.leave();
+                        return;
+                    }
+                    if (openPostActionWindowIfApplicable(game, game.view(), action)) {
+                        context.leave();
+                        return;
+                    }
                 }
             } else {
                 action.actingMinion().ifPresent(actor -> {
@@ -1481,7 +1495,7 @@ public class GameEventHandler {
      * {@link Attributes#CURRENT_COMBAT},
      * and either resumes the suspended {@link ActionState#IN_COMBAT} parent
      * {@link ActionView}
-     * in {@link ActionState#BLOCKS_DECLINED} (when
+     * in {@link ActionState#SELECT_BLOCKERS} (when
      * {@code continueActionAfterCombat} is set and the
      * acting minion remains ready and uncontested) or completes standard
      * post-action finalization
@@ -1508,6 +1522,7 @@ public class GameEventHandler {
         }
         CombatView combat = optionalCombat.get();
         boolean continueAction = combat.continueActionAfterCombat();
+        boolean formOfMistContinuePending = combat.optionalBoolean(Attributes.FORM_OF_MIST_CONTINUE_PENDING, false);
         UUID actingMinionId = combat.actingMinionId();
         UUID defendingMinionId = combat.defendingMinionId();
         UUID parentActionId = event.actionId() != null
@@ -1561,6 +1576,7 @@ public class GameEventHandler {
             if (gameView.currentWindow().isCombatWindow()) {
                 gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
             }
+            StandardGameActions.launchQueuedCombatIfPresent(game);
             enqueueCheckGameState(game);
             context.leave();
             return;
@@ -1568,6 +1584,10 @@ public class GameEventHandler {
 
         ActionView action = optionalAction.get();
         StandardGameActions.applyPostCombatArchetypes(game, actingMinionId, defendingMinionId, action);
+        if (StandardGameActions.launchQueuedCombatForActionIfPresent(game, action)) {
+            context.leave();
+            return;
+        }
         Optional<View> actingMinion = game.views().filter(v -> actingMinionId.equals(v.id())).findFirst();
         boolean actingReadyAndUncontested = actingMinion
                 .map(m -> m.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -1575,14 +1595,22 @@ public class GameEventHandler {
                 .orElse(false);
 
         if (continueAction && actingReadyAndUncontested) {
-            action.set(Attributes.BLOCKING_MINION, (UUID) null);
-            action.set(Attributes.ACTION_OUTCOME, (String) null);
-            action.set(Attributes.CONSECUTIVE_PASSES, 0);
-            action.set(Attributes.ACTION_STEP, ActionState.BLOCKS_DECLINED);
-            action.set(Attributes.IMPULSE_PLAYER, action.actingPlayerId());
-            gameView.setWindow(GameWindow.REACTION_WINDOW);
-            context.leave();
-            return;
+            boolean canFinishContinuation = true;
+            if (formOfMistContinuePending) {
+                View actor = actingMinion.get();
+                if (actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                    StandardGameActions.payBlood(actor, 1);
+                    action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
+                } else {
+                    canFinishContinuation = false;
+                }
+            }
+            if (canFinishContinuation) {
+                UUID previousBlockerId = action.blockingMinionId().orElse(defendingMinionId);
+                action.resumeSelectBlockersAfterCombat(previousBlockerId);
+                context.leave();
+                return;
+            }
         }
 
         ActionOutcome outcome = action.outcome().orElse(ActionOutcome.FAILED);

@@ -22,12 +22,14 @@ import net.vekn.vtes.effects.BlockRestrictionPredicate;
 import net.vekn.vtes.effects.GameActionArgument;
 import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.TimedMinionRestrictions;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.MinionRestriction;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.events.Events;
@@ -875,8 +877,7 @@ public class ActionView extends View {
      * Computes the live total stealth of this action (combining inherent {@code +1}
      * stealth for
      * political action cards, action stealth modifiers, and ongoing stealth on the
-     * acting minion),
-     * floored at {@code 0}.
+     * acting minion).
      *
      * @return effective action stealth
      */
@@ -924,9 +925,17 @@ public class ActionView extends View {
                         .map(ignored -> 1)
                         .orElse(0)
                 : 0;
-        return Math.max(0,
-                inherentStealth + actionStealth + minionStealth + putVampStealth
-                        + loupStealth + taxicabStealth + frauSchadelStealth);
+        int codexStealthPenalty = actionKind() == ActionKind.BLEED
+                ? actingMinion()
+                        .filter(actor -> actor.attachedViews().stream()
+                                .anyMatch(v -> v.isInPlay()
+                                        && !v.isContested()
+                                        && "100374".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))
+                        .map(ignored -> -2)
+                        .orElse(0)
+                : 0;
+        return inherentStealth + actionStealth + minionStealth + putVampStealth
+                + loupStealth + taxicabStealth + frauSchadelStealth + codexStealthPenalty;
     }
 
     /**
@@ -1073,7 +1082,19 @@ public class ActionView extends View {
                                 || CardRequirements.hasClan("Ventrue").test(game(), v))))
                 .map(ignored -> 1)
                 .orElse(0);
-        return Math.max(0, baseBleed + deltaBleed + dynamicEffectBleed + tierOfSoulsBonus + osvaldoBleedBonus);
+        int codexBleedBonus = "100374:bleed".equals(definition().id())
+                ? targetPlayer()
+                        .filter(tp -> game().views().noneMatch(v ->
+                                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        && !v.isContested()
+                                        && tp.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && !v.optionalBoolean(Attributes.LOCKED, false)
+                                        && CardRequirements.isMinion().test(game(), v)))
+                        .map(ignored -> 3)
+                        .orElse(0)
+                : 0;
+        return Math.max(0, baseBleed + deltaBleed + dynamicEffectBleed + tierOfSoulsBonus
+                + osvaldoBleedBonus + codexBleedBonus);
     }
 
     /**
@@ -1114,6 +1135,9 @@ public class ActionView extends View {
     public boolean isBlockingForbidden(View candidateMinion) {
         if (candidateMinion == null) {
             return false;
+        }
+        if (TimedMinionRestrictions.hasRestriction(candidateMinion, MinionRestriction.CANNOT_BLOCK)) {
+            return true;
         }
         if (Boolean.parseBoolean(candidateMinion.get(Attributes.CANNOT_BLOCK_TITLED_WHILE_UNTITLED))) {
             Title blockerTitle = candidateMinion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
@@ -1437,6 +1461,20 @@ public class ActionView extends View {
      */
     public void failCurrentBlock() {
         blockingMinionId().ifPresent(this::returnFromFailedOrCeasedBlock);
+    }
+
+    /**
+     * Resumes a suspended action in {@link ActionState#SELECT_BLOCKERS} after
+     * combat ended with {@code continueActionAfterCombat} (e.g., superior
+     * {@code Form of Mist}), recording {@code previousBlockerId} in
+     * {@code ATTEMPTED_BLOCKERS} so that minion cannot attempt to block this
+     * action again.
+     *
+     * @param previousBlockerId UUID of the minion that blocked before combat, may be {@code null}
+     */
+    public void resumeSelectBlockersAfterCombat(UUID previousBlockerId) {
+        set(Attributes.ACTION_OUTCOME, (String) null);
+        returnFromFailedOrCeasedBlock(previousBlockerId);
     }
 
     /**
@@ -1927,6 +1965,13 @@ public class ActionView extends View {
                     .flatMap(id -> findView(game(), id))
                     .ifPresent(card -> net.vekn.vtes.effects.StandardGameActions
                             .recordActionDisciplines(this, card));
+        } else if (effectView.effectKind() == GameActionType.REACTION
+                && effectView.optionalId(Attributes.SOURCE_CARD).isPresent()) {
+            attachedEffects().stream()
+                    .filter(eff -> "102263_2".equals(eff.definition().id())
+                            && !eff.optionalBoolean(Attributes.NEXT_REACTION_COST_CONSUMED, false))
+                    .findFirst()
+                    .ifPresent(eff -> eff.set(Attributes.NEXT_REACTION_COST_CONSUMED, true));
         }
         if (def.requiresBlockDeclaration() && blockingMinionId().isEmpty()) {
             effectView.optionalId(Attributes.TARGET_MINION)

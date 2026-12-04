@@ -7,6 +7,8 @@ import net.vekn.vtes.Constants;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Cards;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.TimedMinionRestrictions;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Title;
@@ -74,6 +76,33 @@ public final class StandardTriggers {
                                         if (grandBallLocked) {
                                             return;
                                         }
+                                        boolean puppetMasterLocked = v.attachedViews().stream()
+                                                .anyMatch(att -> att.isInPlay()
+                                                        && "101215".equals(att.optionalString(Attributes.CARD_ID)
+                                                                .orElse(null)));
+                                        if (puppetMasterLocked) {
+                                            return;
+                                        }
+                                        View touchOfOblivion = v.attachedViews().stream()
+                                                .filter(att -> att.isInPlay()
+                                                        && "102283".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                                                        && att.optionalInteger(Attributes.COUNTERS, 0) > 0)
+                                                .findFirst()
+                                                .orElse(null);
+                                        if (touchOfOblivion != null) {
+                                            int remaining = touchOfOblivion.optionalInteger(Attributes.COUNTERS, 0) - 1;
+                                            if (remaining > 0) {
+                                                touchOfOblivion.set(Attributes.COUNTERS, remaining);
+                                            } else {
+                                                v.detachView(touchOfOblivion);
+                                                touchOfOblivion.moveTo(net.vekn.vtes.enums.Region.ASH_HEAP);
+                                                v.reconcile();
+                                                touchOfOblivion.optionalId(Attributes.OWNER)
+                                                        .map(game.view()::player)
+                                                        .ifPresent(PlayerView::reconcile);
+                                            }
+                                            return;
+                                        }
                                         int stuns = v.optionalInteger(Attributes.STUN_COUNTERS, 0);
                                         if (stuns > 0) {
                                             int remaining = stuns - 1;
@@ -82,6 +111,14 @@ public final class StandardTriggers {
                                             v.set(Attributes.LOCKED, false);
                                         }
                                     });
+                            game.views()
+                                    .filter(card -> card.isInPlay()
+                                            && player.id().equals(card.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && "101215".equals(card.optionalString(Attributes.CARD_ID).orElse(null))
+                                            && !card.optionalBoolean(Attributes.PUPPET_MASTER_ARMED, false))
+                                    .toList()
+                                    .forEach(card -> card.set(Attributes.PUPPET_MASTER_ARMED, true));
+                            StandardGameActions.returnTemporaryControlMinions(game);
                             game.views()
                                     .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                     .filter(v -> v.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN).isPresent())
@@ -106,6 +143,8 @@ public final class StandardTriggers {
                                     .filter(v -> v.optionalString(Attributes.CURMUDGEON_TARGET).isPresent())
                                     .toList()
                                     .forEach(v -> v.set(Attributes.CURMUDGEON_TARGET, (String) null));
+                            TimedMinionRestrictions.expireForTurnEnd(game);
+                            TimedMinionRestrictions.expireForPlayerUnlock(game, player.id());
                             game.views()
                                     .filter(v -> v.optionalString(Attributes.TRIFLE_USED_THIS_TURN).isPresent())
                                     .toList()

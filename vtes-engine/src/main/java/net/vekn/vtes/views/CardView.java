@@ -4,6 +4,9 @@ import java.util.List;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
@@ -108,5 +111,42 @@ public class CardView extends View {
      */
     public int life() {
         return optionalInteger(Attributes.LIFE, 0);
+    }
+
+    @Override
+    protected List<AttributeEffect> extraAttributeEffects() {
+        if (game() == null || !isInPlay() || isContested()) {
+            return List.of();
+        }
+        boolean isRavnosVampire = optionalCard().map(Card::isVampire).orElse(false)
+                && optionalString(Attributes.CLAN)
+                        .or(() -> optionalCard().map(c -> c.get(Card.CLAN)))
+                        .map(cl -> "Ravnos".equalsIgnoreCase(cl))
+                        .orElse(false);
+        if (!isRavnosVampire) {
+            return List.of();
+        }
+        boolean weekOfNightmaresInPlay = game().views().anyMatch(v -> v.isInPlay()
+                && !v.isContested()
+                && "102166".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (!weekOfNightmaresInPlay) {
+            return List.of();
+        }
+        return List.of(
+                new NumericAttributeEffect(
+                        Attributes.BLEED_AMOUNT, v -> v + 1, "+1 bleed from Week of Nightmares", null, null),
+                new NumericAttributeEffect(
+                        Attributes.STRENGTH, v -> v + 1, "+1 strength from Week of Nightmares", null, null),
+                new AttributeEffect() {
+                    @Override
+                    public String attribute() {
+                        return Attributes.CANNOT_HUNT;
+                    }
+
+                    @Override
+                    public Value<String> alter(Value<String> current) {
+                        return current.alter("true", "Cannot hunt normally during Week of Nightmares");
+                    }
+                });
     }
 }

@@ -19,6 +19,7 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.TimedMinionRestrictions;
 import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
@@ -251,9 +252,18 @@ public class GameView extends View {
                 net.vekn.vtes.effects.StandardGameActions.burnShadowCloaksForPlayer(game(), active.id());
                 net.vekn.vtes.effects.StandardGameActions.clearShadowSentinelForPlayer(game(), active.id());
                 net.vekn.vtes.effects.StandardGameActions.maybeTriggerGnaeusUnlock(game(), active);
+                TimedMinionRestrictions.expireForPlayerUnlock(game(), active.id());
             }
             if (phase == Phase.DISCARD) {
                 active.set(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0);
+                game().views()
+                        .filter(v -> v.optionalBoolean(Attributes.UNLOCK_NEXT_DISCARD_PHASE, false))
+                        .forEach(v -> {
+                            v.set(Attributes.UNLOCK_NEXT_DISCARD_PHASE, (String) null);
+                            if (v.region() == Region.READY && v.optionalBoolean(Attributes.LOCKED, false)) {
+                                v.set(Attributes.LOCKED, false);
+                            }
+                        });
             }
             if (!active.isOusted() && active.releaseDelayedReplacements(phase) > 0
                     && active.hand().size() < active.effectiveHandSize()) {
@@ -360,7 +370,11 @@ public class GameView extends View {
         Phase outgoingPhase = phase();
         fireTriggers(TriggerContext.phaseEnd(outgoingPhase, outgoing.id()));
         set(Attributes.LOUP_PLAYED_THIS_TURN, (String) null);
+        outgoing.set(Attributes.POWERBASE_LA_DISCARD_USES, (String) null);
+        outgoing.set(Attributes.POWERBASE_LA_UNLOCK_PENDING, (String) null);
         net.vekn.vtes.effects.StandardGameActions.burnAllInPlayLoups(game());
+        StandardGameActions.returnTemporaryControlMinions(game());
+        TimedMinionRestrictions.expireForTurnEnd(game());
         UUID incomingId = outgoing.preyId();
         set(Attributes.ACTIVE_PLAYER, incomingId);
         set(Attributes.PHASE, Phase.UNLOCK);
@@ -369,6 +383,7 @@ public class GameView extends View {
         PlayerView incoming = player(incomingId);
         net.vekn.vtes.effects.StandardGameActions.burnShadowCloaksForPlayer(game(), incomingId);
         net.vekn.vtes.effects.StandardGameActions.clearShadowSentinelForPlayer(game(), incomingId);
+        TimedMinionRestrictions.expireForPlayerUnlock(game(), incomingId);
         if (!incoming.isOusted() && incoming.releaseDelayedReplacements(Phase.UNLOCK) > 0
                 && incoming.hand().size() < incoming.effectiveHandSize()) {
             game().queue().push(Events.drawToHandsize(incoming.id()));
@@ -774,6 +789,7 @@ public class GameView extends View {
             getEntity().set(Attributes.CURRENT_ACTION_LOG_ID, null);
             markDirty();
         });
+        TimedMinionRestrictions.expireForActionEnd(game());
     }
 
     /**
@@ -853,6 +869,7 @@ public class GameView extends View {
             getEntity().set(Attributes.CURRENT_COMBAT, null);
             markDirty();
         });
+        TimedMinionRestrictions.expireForCombatEnd(game());
     }
 
     /**

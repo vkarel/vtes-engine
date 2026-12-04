@@ -35,6 +35,7 @@ import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
@@ -1214,6 +1215,15 @@ public class CombatView extends View {
                 }
             }
         }
+        for (View attached : minion.attachedViews()) {
+            if (attached.isInPlay()
+                    && !attached.isContested()
+                    && "100913".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))) {
+                boolean sup = Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                        attached.optionalString(Attributes.EFFECT_LEVEL).orElse(null));
+                delta += sup ? 2 : 1;
+            }
+        }
         UUID opponentId = isActingMinion(minionId) ? defendingMinionId() : actingMinionId();
         View opponent = opponentId != null ? findViewById(opponentId).orElse(null) : null;
         if (opponent != null) {
@@ -1586,6 +1596,68 @@ public class CombatView extends View {
             }
         }
         return bonus;
+    }
+
+    /**
+     * Returns the {@link DamageType} dealt by {@code minionId}'s hand strikes during this round,
+     * returning {@link DamageType#AGGRAVATED} when any attached {@link CombatEffectView} sets
+     * {@link CombatEffectDefinition#aggravatedHandDamage()}.
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @return hand-strike damage type ({@link DamageType#NORMAL} or {@link DamageType#AGGRAVATED})
+     */
+    public DamageType handStrikeDamageType(UUID minionId) {
+        Objects.requireNonNull(minionId, "minionId is null");
+        for (CombatEffectView eff : attachedEffects()) {
+            if (Optional.of(minionId).equals(eff.subjectId())
+                    && eff.definition().aggravatedHandDamage()) {
+                return DamageType.AGGRAVATED;
+            }
+        }
+        return DamageType.NORMAL;
+    }
+
+    /**
+     * Upgrades any already-created pending normal hand-strike {@link DamagePacket}s dealt by
+     * {@code minionId} during this round to {@link DamageType#AGGRAVATED} (used when cards such as
+     * {@code Claws of the Dead} are played during {@link CombatStep#DAMAGE_RESOLUTION}).
+     *
+     * @param minionId striking minion UUID, ignored if null
+     */
+    public void upgradePendingHandDamageToAggravated(UUID minionId) {
+        if (minionId == null) {
+            return;
+        }
+        List<DamagePacket> current = pendingDamagePackets();
+        if (current.isEmpty()) {
+            return;
+        }
+        List<DamagePacket> updated = new ArrayList<>(current.size());
+        boolean changed = false;
+        for (DamagePacket p : current) {
+            if (p.sourceKind() == DamageSourceKind.MINION
+                    && minionId.equals(p.sourceEntityId())
+                    && p.sourceCardId() == null
+                    && p.damageType() == DamageType.NORMAL) {
+                updated.add(new DamagePacket(
+                        p.packetId(),
+                        p.targetMinionId(),
+                        p.sourceKind(),
+                        p.sourceEntityId(),
+                        p.sourceCardId(),
+                        DamageType.AGGRAVATED,
+                        p.initialAmount(),
+                        p.preventedAmount(),
+                        p.fortitudeUnpreventable(),
+                        p.unpreventable()));
+                changed = true;
+            } else {
+                updated.add(p);
+            }
+        }
+        if (changed) {
+            set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(updated));
+        }
     }
 
     /**
@@ -3081,6 +3153,30 @@ public class CombatView extends View {
         for (CombatEffectView effect : List.copyOf(attachedEffects())) {
             effect.definition().onCombatEnd(game(), this, effect);
         }
+        optionalId(Attributes.SWORD_ARCHANGEL_STRUCK_BY).ifPresent(bearerId -> {
+            if (!isCombatantReadyAndStaying(bearerId)) {
+                return;
+            }
+            UUID oppId = opposingMinionId(bearerId);
+            View opp = game().getView(oppId);
+            boolean oppBurnedVampire = net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), opp)
+                    && (pendingRegionChange(oppId).map(c -> c.targetRegion() == Region.ASH_HEAP).orElse(false)
+                            || opp.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP);
+            if (!oppBurnedVampire) {
+                return;
+            }
+            View bearer = game().getView(bearerId);
+            int round = game().view().optionalInteger(Attributes.ROUND, 1);
+            bearer.attachedViews().stream()
+                    .filter(v -> v.isInPlay()
+                            && "102261".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                            && v.optionalInteger(Attributes.SWORD_ARCHANGEL_UNLOCK_ROUND, -1) != round)
+                    .findFirst()
+                    .ifPresent(sword -> {
+                        bearer.set(Attributes.LOCKED, false);
+                        sword.set(Attributes.SWORD_ARCHANGEL_UNLOCK_ROUND, round);
+                    });
+        });
         set(Attributes.CONSECUTIVE_PASSES, 0);
         clearImpulsePlayer();
         for (PendingRegionChange change : pendingRegionChanges().values()) {
@@ -3095,6 +3191,46 @@ public class CombatView extends View {
         View minion = game().getView(minionId);
         return minion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && !isLeavingReadyRegion(minionId);
+    }
+
+    /**
+     * Returns {@code true} if both the acting and defending combatants are currently
+     * in {@link Region#READY} and neither has a pending region change away from ready.
+     *
+     * @return {@code true} when both combatants are ready and staying
+     */
+    public boolean areBothCombatantsReadyAndStaying() {
+        return isCombatantReadyAndStaying(actingMinionId())
+                && isCombatantReadyAndStaying(defendingMinionId());
+    }
+
+    /**
+     * Cancels pending after-combat action-continuation effects (such as superior
+     * {@code Form of Mist}) when combat continues into a new round or a new combat
+     * is queued.
+     */
+    public void cancelAfterCombatEffects() {
+        setContinueActionAfterCombat(false);
+        set(Attributes.FORM_OF_MIST_CONTINUE_PENDING, false);
+    }
+
+    /**
+     * Interrupts {@link CombatStep#END_OF_COMBAT} to immediately start a new combat
+     * round (used by {@code Telepathic Tracking [AUS]} and {@code Relentless Reaper [THN]}),
+     * canceling any pending after-combat effects and resetting round state.
+     */
+    public void startNewRoundFromEndOfCombat() {
+        cancelAfterCombatEffects();
+        set(Attributes.COMBAT_ENDED_BY_STRIKE, false);
+        removeEffectsByDuration(CombatEffectDuration.STRIKE);
+        removeEffectsByDuration(CombatEffectDuration.ROUND);
+        reconcile();
+        set(Attributes.COMBAT_ROUND, round() + 1);
+        setRange(CombatRange.CLOSE);
+        clearRoundTrackers();
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        setImpulsePlayer(actingPlayerId());
+        setStep(CombatStep.BEFORE_RANGE);
     }
 
     private record GrantSource<G>(View sourceView, G grant) {

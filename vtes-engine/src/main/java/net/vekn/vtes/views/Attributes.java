@@ -661,4 +661,68 @@ public interface Attributes {
     String MASTER_ACTION_SPENT = "masterActionSpent";
     /** Boolean flag on {@code GameActionView} tracking whether a delayed replacement was added on init. */
     String DELAYED_REPLACEMENT_ADDED = "delayedReplacementAdded";
+    /** Boolean flag on {@code ActionView} delaying replacement of reaction cards until action end ({@code Consign to Oblivion}). */
+    String DELAY_REACTION_REPLACEMENT = "delayReactionReplacement";
+    /** Semicolon-delimited timed minion restrictions formatted as {@code restriction|duration|sourcePlayerId|sourceCardId}. */
+    String TIMED_RESTRICTIONS = "timedRestrictions";
+    /** Boolean flag on {@code CombatEffectView} marking that its strike resolved ({@code Pass Through Shadow}). */
+    String STRIKE_RESOLVED = "strikeResolved";
+    /** Integer attribute on {@code PlayerView} tracking remaining {@code The Gate of Acheron} unlock-phase counters to pay. */
+    String GATE_OF_ACHERON_PENDING = "gateOfAcheronPending";
+    /** Integer attribute on {@code PlayerView} tracking remaining {@code Constant Revolution} unlock-phase counters to pay. */
+    String CONSTANT_REVOLUTION_PENDING = "constantRevolutionPending";
+    /** Comma-delimited {@code minionId:amount} bonus votes on {@code ReferendumView}. */
+    String MINION_BONUS_VOTES = "minionBonusVotes";
+    /** Boolean flag on {@code ActionEffectView} marking that a one-shot next-reaction cost modifier was consumed. */
+    String NEXT_REACTION_COST_CONSUMED = "nextReactionCostConsumed";
+    /** Combat UUID in which {@code Sword of the Archangel} already canceled a grapple/aim card. */
+    String SWORD_ARCHANGEL_CANCEL_USED_COMBAT = "swordArchangelCancelUsedCombat";
+    /** Round number in which {@code Sword of the Archangel} already unlocked its bearer. */
+    String SWORD_ARCHANGEL_UNLOCK_ROUND = "swordArchangelUnlockRound";
+    /** Minion UUID of the combatant who struck with {@code Sword of the Archangel} in the current combat. */
+    String SWORD_ARCHANGEL_STRUCK_BY = "swordArchangelStruckBy";
+    /** Boolean attribute on an attached {@code Puppet Master} indicating the controller's next unlock phase has arrived. */
+    String PUPPET_MASTER_ARMED = "puppetMasterArmed";
+    /** UUID attribute on a minion recording the Methuselah to whom temporary control returns at end of turn. */
+    String TEMPORARY_CONTROL_RETURN_TO = "temporaryControlReturnTo";
+    /** Boolean flag on a minion to unlock it at the start of the next discard phase ({@code Feral Hound [ani]}). */
+    String UNLOCK_NEXT_DISCARD_PHASE = "unlockNextDiscardPhase";
+    /** {@code "<combatId>:<round>"} marker on a vampire enforcing once-per-round {@code Pack Alpha}. */
+    String PACK_ALPHA_USED_COMBAT_ROUND = "packAlphaUsedCombatRound";
+    /** Combat UUID in which {@code Treasured Samadji}'s once-per-combat {@code strike: dodge} was used. */
+    String TREASURED_SAMADJI_DODGE_COMBAT = "treasuredSamadjiDodgeCombat";
+    /** Boolean flag on {@code ActionView} enforcing once-per-action {@code Club Illusion} bleed bonus. */
+    String CLUB_ILLUSION_USED = "clubIllusionUsed";
+    /** Boolean flag on {@code GameView} enforcing that only one {@code Week of Nightmares} can be played per game. */
+    String WEEK_OF_NIGHTMARES_PLAYED = "weekOfNightmaresPlayed";
+    /** Integer nightmare counter count on {@code Week of Nightmares} and Ravnos vampires. */
+    String NIGHTMARE_COUNTERS = "nightmareCounters";
+    /** {@code "<round>:<playerId>"} marker on {@code GameView} enforcing once-per-unlock-phase counter move. */
+    String WEEK_OF_NIGHTMARES_MOVED_TURN = "weekOfNightmaresMovedTurn";
+    /** Integer count of {@code Powerbase: Los Angeles} discard phase actions remaining this discard phase. */
+    String POWERBASE_LA_DISCARD_USES = "powerbaseLaDiscardUses";
+    /** Integer count of pending Anarch unlocks earned from discarding an Anarch card via {@code Powerbase: Los Angeles}. */
+    String POWERBASE_LA_UNLOCK_PENDING = "powerbaseLaUnlockPending";
+    /** Integer round in which {@code Heart of Nizchetus} was last used to draw cards. */
+    String HEART_OF_NIZCHETUS_USED_ROUND = "heartOfNizchetusUsedRound";
+    /** Integer count of hand cards still to be moved to the bottom of the library via {@code Heart of Nizchetus}. */
+    String HEART_OF_NIZCHETUS_PENDING_BOTTOM = "heartOfNizchetusPendingBottom";
+    /** Comma-separated vampire UUIDs that already played {@code Form of Mist} at superior during this action. */
+    String FORM_OF_MIST_SUPERIOR_USED = "formOfMistSuperiorUsed";
+    /** Integer count of remaining superior {@code Enchanting Gaze} block-fail uses available during this action. */
+    String ENCHANTING_GAZE_FAIL_USES = "enchantingGazeFailUses";
+    /** Boolean flag on {@code CombatView} deferring superior {@code Form of Mist} 1 blood burn and +1 stealth until combat resumes the action. */
+    String FORM_OF_MIST_CONTINUE_PENDING = "formOfMistContinuePending";
+    /** Optional parent {@code ActionView} UUID on {@code GameView} for a combat queued during an action's combat. */
+    String QUEUED_COMBAT_PARENT_ACTION = "queuedCombatParentAction";
+    /** Boolean flag on {@code ActionView} marking superior {@code Pocket Out of Time} active for all combats of this action. */
+    String POCKET_OUT_OF_TIME_ACTIVE = "pocketOutOfTimeActive";
+    /** {@code "<combatId>:<round>"} marker on a vampire enforcing once-per-round {@code Quickness}. */
+    String QUICKNESS_USED_COMBAT_ROUND = "quicknessUsedCombatRound";
+    /** Boolean flag on {@code CombatView} enforcing once-per-combat {@code Show of Force} strength bonus. */
+    String SHOW_OF_FORCE_USED = "showOfForceUsed";
+    /** Choice argument key for {@code The Anarch Free Press} post-hunt blood trigger ({@code YES} or {@code NO}). */
+    String ANARCH_FREE_PRESS_CHOICE = "anarchFreePressChoice";
+    /** Integer count of hostage counters on a vampire in torpor placed by {@code Carver's Meat Packing and Storage}. */
+    String HOSTAGE_COUNTERS = "hostageCounters";
 }

@@ -1041,19 +1041,75 @@ final class StandardCardsAlliesAndRetainers {
                 add(cards, CardBuilder.create("102249")
                                 .name("Feral Hound")
                                 .type("Retainer")
+                                .subtype("Animal")
                                 .clan("Ravnos")
                                 .disciplines("ani")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> {
+                                                                        StandardGameActions.resolveEquipOrEmployAction(
+                                                                                        game, action, 0, 0, 1,
+                                                                                        Attributes.EFFECT_LEVEL_INFERIOR);
+                                                                        if (action.sourceCard()
+                                                                                        .map(View::isInPlay)
+                                                                                        .orElse(false)) {
+                                                                                action.actingMinion().ifPresent(m -> m.set(
+                                                                                                Attributes.UNLOCK_NEXT_DISCARD_PHASE,
+                                                                                                true));
+                                                                        }
+                                                                }))
                                                 .assignable(allOf(isVampire(), hasDiscipline("ani"), hasClan("Ravnos")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> {
+                                                                        StandardGameActions.resolveEquipOrEmployAction(
+                                                                                        game, action, 0, 0, 1,
+                                                                                        Attributes.EFFECT_LEVEL_SUPERIOR);
+                                                                        if (action.sourceCard()
+                                                                                        .map(View::isInPlay)
+                                                                                        .orElse(false)) {
+                                                                                action.actingMinion().ifPresent(m -> m.set(
+                                                                                                Attributes.LOCKED,
+                                                                                                false));
+                                                                        }
+                                                                }))
                                                 .assignable(allOf(
                                                                 isVampire(),
                                                                 hasSuperiorDiscipline("ani"),
                                                                 hasClan("Ravnos")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102249:intercept")
+                                                .name("Feral Hound: Lock for +1 Intercept")
+                                                .use()
+                                                .assignable(isPlayer())
+                                                .usable((game, provider, subject) -> {
+                                                        if (provider == null || !provider.isInPlay()
+                                                                        || provider.isContested()
+                                                                        || provider.optionalBoolean(Attributes.LOCKED, false)
+                                                                        || subject == null
+                                                                        || !subject.id().equals(provider.controllerId())) {
+                                                                return false;
+                                                        }
+                                                        UUID bearerId = provider.attachedToId().orElse(null);
+                                                        ActionView action = game.view().currentAction().orElse(null);
+                                                        return bearerId != null && action != null
+                                                                        && bearerId.equals(action.blockingMinionId()
+                                                                                        .orElse(null));
+                                                })
+                                                .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                                                        ActionView action = game.view().currentAction().orElse(null);
+                                                        if (action != null && !provider.optionalBoolean(Attributes.LOCKED,
+                                                                        false)) {
+                                                                provider.set(Attributes.LOCKED, true);
+                                                                action.set(Attributes.INTERCEPT, action.optionalInteger(
+                                                                                Attributes.INTERCEPT, 0) + 1);
+                                                        }
+                                                }))));
 
                 add(cards, CardBuilder.create("102322")
                                 .name("Fiorella, Empty One")

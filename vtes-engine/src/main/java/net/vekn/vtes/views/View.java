@@ -1065,6 +1065,13 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                     .ifPresent(host -> provided.stream()
                             .filter(def -> def.isAssignable(game, host))
                             .forEach(def -> host.gameActions.add(entityId, def)));
+            for (View target : game.views().toList()) {
+                if (target.type() == EntityType.PLAYER && target.canReceiveProvidedGameActions()) {
+                    provided.stream()
+                            .filter(def -> def.isAssignable(game, target))
+                            .forEach(def -> target.gameActions.add(entityId, def));
+                }
+            }
         } else if (!requiresAttachment()) {
             for (View target : game.views().toList()) {
                 if (!target.id().equals(entityId) && target.canReceiveProvidedGameActions()) {
