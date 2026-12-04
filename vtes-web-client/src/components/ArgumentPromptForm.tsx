@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
+  translateActionDescription,
   translateArgumentLabel,
   translateEntityType,
   translateGameAction,
@@ -46,6 +47,17 @@ export function ArgumentPromptForm({ gameId, playerId, prompt }: ArgumentPromptF
     dispatch(sendGameMessage(buildProvideArgumentCommand(gameId, playerId, prompt, value)));
   };
 
+  const handleCancelAction = () => {
+    dispatch(
+      sendGameMessage({
+        type: 'CANCEL_GAME_ACTION',
+        gameId,
+        playerId,
+        gameActionId: prompt.gameActionId,
+      }),
+    );
+  };
+
   const actionLabel =
     prompt.actionName && prompt.actionName.trim().length > 0
       ? translateGameAction(t, prompt.gameActionDefinitionId, prompt.actionName)
@@ -54,6 +66,11 @@ export function ArgumentPromptForm({ gameId, playerId, prompt }: ArgumentPromptF
     prompt.argumentDescription && prompt.argumentDescription.trim().length > 0
       ? prompt.argumentDescription
       : translateArgumentLabel(t, prompt.gameActionDefinitionId, prompt.argumentName);
+  const actionDescription = translateActionDescription(
+    t,
+    prompt.actionDescriptionI18n,
+    prompt.actionDescription,
+  );
   const title = `${actionLabel}: ${argLabel}`;
 
   return (
@@ -61,9 +78,9 @@ export function ArgumentPromptForm({ gameId, playerId, prompt }: ArgumentPromptF
       <div className="prompt-header">
         <div>
           <div className="prompt-title">{title}</div>
-          {prompt.actionDescription && (
+          {actionDescription && (
             <div className="muted" style={{ fontSize: '0.85em', marginTop: 2 }}>
-              {prompt.actionDescription}
+              {actionDescription}
             </div>
           )}
         </div>
@@ -104,6 +121,14 @@ export function ArgumentPromptForm({ gameId, playerId, prompt }: ArgumentPromptF
 
       {prompt.spec?.kind === 'OPTION_CHOICE' && (
         <OptionChoiceInput spec={prompt.spec} onSubmit={submitValue} />
+      )}
+
+      {prompt.cancellable && (
+        <div className="prompt-actions" style={{ marginTop: 8 }}>
+          <button type="button" className="btn-secondary" onClick={handleCancelAction}>
+            {t('argumentPrompt.cancelAction')}
+          </button>
+        </div>
       )}
     </div>
   );

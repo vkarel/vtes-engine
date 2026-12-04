@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.client.ClientLocalizedText;
 import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
@@ -44,6 +45,36 @@ public interface GameActionDefinition {
      */
     default String description() {
         return null;
+    }
+
+    /**
+     * Optional human-readable summary of what this game action does in the context of
+     * {@code game} and {@code subject} (for example, evaluating combatant strength for
+     * hand-strike cards). Defaults to {@link #description()}.
+     *
+     * @param game    the current game instance, may be {@code null}
+     * @param subject the subject view, may be {@code null}
+     * @return contextual action description, or {@code null} if none
+     */
+    default String description(Game game, View subject) {
+        return description();
+    }
+
+    /**
+     * Optional structured localization descriptor for {@link #description(Game, View)}.
+     * Defaults to wrapping a non-blank {@link #description(Game, View)} with key
+     * {@code "actionDesc.byAction." + id()}.
+     *
+     * @param game    the current game instance, may be {@code null}
+     * @param subject the subject view, may be {@code null}
+     * @return localized text descriptor, or {@code null} if none
+     */
+    default ClientLocalizedText localizedDescription(Game game, View subject) {
+        String desc = description(game, subject);
+        if (desc == null || desc.isBlank()) {
+            return null;
+        }
+        return ClientLocalizedText.of("actionDesc.byAction." + id(), desc);
     }
 
     /**

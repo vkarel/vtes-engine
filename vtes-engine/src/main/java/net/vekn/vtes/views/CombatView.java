@@ -49,10 +49,14 @@ import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.Conversions;
 
 /**
- * View projection representing an active VTES combat encounter between an acting minion and a
- * defending minion. All combat state (round, step, range, impulse, declared strikes, pending
- * damage packets, pending minion region changes, and usage trackers) is stored strictly inside
- * entity attributes so JSON serialization and {@link #reconcile()} remain completely lossless.
+ * View projection representing an active VTES combat encounter between an
+ * acting minion and a
+ * defending minion. All combat state (round, step, range, impulse, declared
+ * strikes, pending
+ * damage packets, pending minion region changes, and usage trackers) is stored
+ * strictly inside
+ * entity attributes so JSON serialization and {@link #reconcile()} remain
+ * completely lossless.
  */
 public class CombatView extends View {
     private List<CombatEffectView> attachedEffects = List.of();
@@ -77,7 +81,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Creates a new fluent builder for constructing a {@link CombatView} bound to {@code game}.
+     * Creates a new fluent builder for constructing a {@link CombatView} bound to
+     * {@code game}.
      *
      * @param game the game instance, must not be null
      * @return a new builder
@@ -87,16 +92,22 @@ public class CombatView extends View {
     }
 
     /**
-     * Initiates, registers, and reconciles a {@link CombatView} from a parent minion {@link ActionView}
-     * (either blocked or an enter-combat action), marks {@code GameView#currentCombat()}, transitions
-     * {@code action} into {@link ActionState#IN_COMBAT}, opens {@link GameWindow#COMBAT_BEFORE_RANGE},
-     * and promotes all matching action and effect {@link CombatCarryoverSpec} grants into attached
+     * Initiates, registers, and reconciles a {@link CombatView} from a parent
+     * minion {@link ActionView}
+     * (either blocked or an enter-combat action), marks
+     * {@code GameView#currentCombat()}, transitions
+     * {@code action} into {@link ActionState#IN_COMBAT}, opens
+     * {@link GameWindow#COMBAT_BEFORE_RANGE},
+     * and promotes all matching action and effect {@link CombatCarryoverSpec}
+     * grants into attached
      * {@link CombatEffectView} instances.
      *
      * @param game              the current game instance, must not be null
-     * @param action            the parent ongoing minion action view, must not be null
+     * @param action            the parent ongoing minion action view, must not be
+     *                          null
      * @param defendingMinionId UUID of the defending minion, must not be null
-     * @param fromBlock         {@code true} when combat results from a successful block, {@code false} from an enter-combat action
+     * @param fromBlock         {@code true} when combat results from a successful
+     *                          block, {@code false} from an enter-combat action
      * @return the initialized combat view
      */
     public static CombatView createFromAction(
@@ -114,10 +125,13 @@ public class CombatView extends View {
      * the acting minion during combat).
      *
      * @param game              the current game, must not be null
-     * @param action            the parent ongoing minion action view, must not be null
-     * @param actingMinionId    UUID of the acting minion in combat, must not be null
+     * @param action            the parent ongoing minion action view, must not be
+     *                          null
+     * @param actingMinionId    UUID of the acting minion in combat, must not be
+     *                          null
      * @param defendingMinionId UUID of the defending minion, must not be null
-     * @param fromBlock         {@code true} when combat results from a successful block, {@code false} from an enter-combat action
+     * @param fromBlock         {@code true} when combat results from a successful
+     *                          block, {@code false} from an enter-combat action
      * @return the initialized combat view
      */
     public static CombatView createFromAction(
@@ -160,7 +174,8 @@ public class CombatView extends View {
                     case DEFENDING_MINION -> defendingMinionId;
                 };
                 promoteCarryover(game, combat, spec.combatEffectDefinitionId(), beneficiary,
-                        action.sourceCardId().orElse(null), action.optionalString(Attributes.CARD_ID).orElse(null), null);
+                        action.sourceCardId().orElse(null), action.optionalString(Attributes.CARD_ID).orElse(null),
+                        null);
             }
         }
 
@@ -191,12 +206,16 @@ public class CombatView extends View {
     }
 
     /**
-     * Instantiates, registers, and initializes a standalone {@link CombatView} with no
-     * parent {@link ActionView} (such as a queued combat from {@code Hedonism [for]/[pre]}),
-     * setting {@link Attributes#CURRENT_COMBAT} and entering {@link GameWindow#COMBAT_BEFORE_RANGE}.
+     * Instantiates, registers, and initializes a standalone {@link CombatView} with
+     * no
+     * parent {@link ActionView} (such as a queued combat from
+     * {@code Hedonism [for]/[pre]}),
+     * setting {@link Attributes#CURRENT_COMBAT} and entering
+     * {@link GameWindow#COMBAT_BEFORE_RANGE}.
      *
      * @param game              the current game, must not be null
-     * @param actingMinionId    UUID of the acting minion in combat, must not be null
+     * @param actingMinionId    UUID of the acting minion in combat, must not be
+     *                          null
      * @param defendingMinionId UUID of the defending minion, must not be null
      * @return the initialized standalone combat view
      */
@@ -250,8 +269,8 @@ public class CombatView extends View {
         if (fromBlock && !defending.isContested()
                 && "201812".equals(defending.optionalString(Attributes.CARD_ID).orElse(null))
                 && net.vekn.vtes.cards.CardRequirements.isVampire().test(game, acting)
-                && acting.integerValue(Attributes.CAPACITY, 0).value()
-                        > defending.integerValue(Attributes.CAPACITY, 0).value()) {
+                && acting.integerValue(Attributes.CAPACITY, 0).value() > defending.integerValue(Attributes.CAPACITY, 0)
+                        .value()) {
             List<CardView> hand = game.view().player(defending.controllerId()).hand();
             if (!hand.isEmpty()) {
                 CardView chosen = hand.get(
@@ -374,7 +393,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns the mandatory UUID of the Methuselah controlling the defending minion.
+     * Returns the mandatory UUID of the Methuselah controlling the defending
+     * minion.
      *
      * @return defending player UUID
      */
@@ -392,7 +412,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code minionId} is either the acting or defending combatant.
+     * Returns {@code true} if {@code minionId} is either the acting or defending
+     * combatant.
      *
      * @param minionId candidate minion UUID, may be null
      * @return {@code true} if participating in this combat
@@ -426,7 +447,8 @@ public class CombatView extends View {
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @return opposing minion UUID
-     * @throws EngineInvalidArgumentException if {@code minionId} is null or not in this combat
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not in
+     *                                        this combat
      */
     public UUID opposingMinionId(UUID minionId) {
         TraceContext context = TraceContext.of(this, "opposingMinionId")
@@ -446,7 +468,8 @@ public class CombatView extends View {
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @return controller player UUID
-     * @throws EngineInvalidArgumentException if {@code minionId} is null or not in this combat
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not in
+     *                                        this combat
      */
     public UUID controllerOf(UUID minionId) {
         TraceContext context = TraceContext.of(this, "controllerOf")
@@ -471,7 +494,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns the current {@link CombatStep} (default {@link CombatStep#BEFORE_RANGE}).
+     * Returns the current {@link CombatStep} (default
+     * {@link CombatStep#BEFORE_RANGE}).
      *
      * @return current combat step
      */
@@ -480,7 +504,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Updates {@link Attributes#COMBAT_STEP} and synchronizes {@link GameView#currentWindow()}
+     * Updates {@link Attributes#COMBAT_STEP} and synchronizes
+     * {@link GameView#currentWindow()}
      * to {@link CombatStep#window()}.
      *
      * @param step target combat step, must not be null
@@ -517,7 +542,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns the number of consecutive impulse passes in the current step (default {@code 0}).
+     * Returns the number of consecutive impulse passes in the current step (default
+     * {@code 0}).
      *
      * @return consecutive pass count
      */
@@ -526,7 +552,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns the 0-based strike pass counter within the current round ({@code 0} standard,
+     * Returns the 0-based strike pass counter within the current round ({@code 0}
+     * standard,
      * {@code 1+} additional strike pass).
      *
      * @return strike pass index
@@ -536,7 +563,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Increments and returns the next deterministic sequence index for attaching {@link CombatEffectView}s.
+     * Increments and returns the next deterministic sequence index for attaching
+     * {@link CombatEffectView}s.
      *
      * @return the prior sequence value reserved for the new effect
      */
@@ -547,7 +575,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Increments and returns the next monotonic damage packet ID within this combat.
+     * Increments and returns the next monotonic damage packet ID within this
+     * combat.
      *
      * @return unique non-negative packet identifier
      */
@@ -558,7 +587,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if the net press state indicates combat will continue into another round.
+     * Returns {@code true} if the net press state indicates combat will continue
+     * into another round.
      *
      * @return {@code true} when continuing
      */
@@ -567,7 +597,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Sets whether the net press outcome causes combat to continue to another round.
+     * Sets whether the net press outcome causes combat to continue to another
+     * round.
      *
      * @param continues {@code true} to continue
      */
@@ -585,7 +616,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns remaining additional strikes granted to {@code minionId} in the current round.
+     * Returns remaining additional strikes granted to {@code minionId} in the
+     * current round.
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @return remaining additional strikes count ({@code >= 0})
@@ -597,7 +629,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code minionId}'s current resolving strike is a dodge.
+     * Returns {@code true} if {@code minionId}'s current resolving strike is a
+     * dodge.
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @return {@code true} if dodging in the current strike resolution pass
@@ -609,7 +642,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if resolving Combat Ends should resume the suspended parent action
+     * Returns {@code true} if resolving Combat Ends should resume the suspended
+     * parent action
      * in {@link net.vekn.vtes.enums.ActionState#BLOCKS_DECLINED}.
      *
      * @return {@code true} to continue parent action unblocked
@@ -637,7 +671,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Resolves and returns the optional suspended parent {@link ActionView} if still present.
+     * Resolves and returns the optional suspended parent {@link ActionView} if
+     * still present.
      *
      * @return optional parent action view
      */
@@ -681,7 +716,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns the optional UUID of the last minion to use a maneuver in the current round.
+     * Returns the optional UUID of the last minion to use a maneuver in the current
+     * round.
      *
      * @return optional last maneuvering minion UUID
      */
@@ -690,7 +726,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns the optional UUID of the last minion to use a press in the current round.
+     * Returns the optional UUID of the last minion to use a press in the current
+     * round.
      *
      * @return optional last pressing minion UUID
      */
@@ -699,7 +736,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns the optional {@link CombatStep} to resume once damage resolution completes.
+     * Returns the optional {@link CombatStep} to resume once damage resolution
+     * completes.
      *
      * @return optional return combat step
      */
@@ -708,7 +746,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns the acting minion's declared strike for the current strike pass, if recorded.
+     * Returns the acting minion's declared strike for the current strike pass, if
+     * recorded.
      *
      * @return optional declared strike
      */
@@ -717,7 +756,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns the defending minion's declared strike for the current strike pass, if recorded.
+     * Returns the defending minion's declared strike for the current strike pass,
+     * if recorded.
      *
      * @return optional declared strike
      */
@@ -730,7 +770,8 @@ public class CombatView extends View {
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @param strike   declared strike, must not be null
-     * @throws EngineInvalidArgumentException if {@code minionId} or {@code strike} is null, or minion is not in combat
+     * @throws EngineInvalidArgumentException if {@code minionId} or {@code strike}
+     *                                        is null, or minion is not in combat
      */
     public void setDeclaredStrike(UUID minionId, DeclaredStrike strike) {
         TraceContext context = TraceContext.of(this, "setDeclaredStrike")
@@ -757,7 +798,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns the optional card UUID queued to start a chained combat at end of combat.
+     * Returns the optional card UUID queued to start a chained combat at end of
+     * combat.
      *
      * @return optional chained combat card UUID
      */
@@ -775,7 +817,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Appends a new {@link DamagePacket} to {@link Attributes#PENDING_DAMAGE_PACKETS}.
+     * Appends a new {@link DamagePacket} to
+     * {@link Attributes#PENDING_DAMAGE_PACKETS}.
      *
      * @param packet damage packet to add, must not be null
      */
@@ -796,7 +839,8 @@ public class CombatView extends View {
                     && net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), target);
             if (!upgradeToAggravated) {
                 View sourceMinion = findViewById(packet.sourceEntityId()).orElse(null);
-                String aggClans = sourceMinion != null ? sourceMinion.get(Attributes.AGGRAVATED_DAMAGE_AGAINST_CLAN) : null;
+                String aggClans = sourceMinion != null ? sourceMinion.get(Attributes.AGGRAVATED_DAMAGE_AGAINST_CLAN)
+                        : null;
                 String targetClan = target.get(net.vekn.vtes.cards.Card.CLAN);
                 if (aggClans != null && !aggClans.isBlank() && targetClan != null) {
                     for (String token : aggClans.split(",")) {
@@ -870,10 +914,13 @@ public class CombatView extends View {
     }
 
     /**
-     * Replaces an existing {@link DamagePacket} matching {@code updatedPacket.packetId()}.
+     * Replaces an existing {@link DamagePacket} matching
+     * {@code updatedPacket.packetId()}.
      *
      * @param updatedPacket updated damage packet, must not be null
-     * @throws EngineInvalidArgumentException if no packet with {@code updatedPacket.packetId()} exists
+     * @throws EngineInvalidArgumentException if no packet with
+     *                                        {@code updatedPacket.packetId()}
+     *                                        exists
      */
     public void updateDamagePacket(DamagePacket updatedPacket) {
         TraceContext context = TraceContext.of(this, "updateDamagePacket")
@@ -901,7 +948,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if at least one pending damage packet still has {@code remaining() > 0}.
+     * Returns {@code true} if at least one pending damage packet still has
+     * {@code remaining() > 0}.
      *
      * @return {@code true} if unprevented damage remains
      */
@@ -910,7 +958,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns the insertion-ordered map of minions scheduled to transition out of {@link Region#READY}
+     * Returns the insertion-ordered map of minions scheduled to transition out of
+     * {@link Region#READY}
      * at end of combat.
      *
      * @return unmodifiable map keyed by minion UUID
@@ -920,8 +969,10 @@ public class CombatView extends View {
     }
 
     /**
-     * Records or updates a pending end-of-combat region transition for a minion. Recording
-     * {@link Region#ASH_HEAP} supersedes any prior non-burn transition for that minion.
+     * Records or updates a pending end-of-combat region transition for a minion.
+     * Recording
+     * {@link Region#ASH_HEAP} supersedes any prior non-burn transition for that
+     * minion.
      *
      * @param change pending region change to record, must not be null
      */
@@ -948,7 +999,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code minionId} is queued to enter {@link Region#TORPOR} at end of combat.
+     * Returns {@code true} if {@code minionId} is queued to enter
+     * {@link Region#TORPOR} at end of combat.
      *
      * @param minionId minion UUID, may be null
      * @return {@code true} when marked for torpor
@@ -960,7 +1012,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code minionId} is queued to enter {@link Region#INCAPACITATED} at end of combat.
+     * Returns {@code true} if {@code minionId} is queued to enter
+     * {@link Region#INCAPACITATED} at end of combat.
      *
      * @param minionId minion UUID, may be null
      * @return {@code true} when an Imbued minion is marked incapacitated
@@ -972,7 +1025,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code minionId} is queued to be burned to {@link Region#ASH_HEAP} at end of combat.
+     * Returns {@code true} if {@code minionId} is queued to be burned to
+     * {@link Region#ASH_HEAP} at end of combat.
      *
      * @param minionId minion UUID, may be null
      * @return {@code true} when marked for burning
@@ -984,7 +1038,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code minionId} is pending any exit from {@link Region#READY}
+     * Returns {@code true} if {@code minionId} is pending any exit from
+     * {@link Region#READY}
      * ({@code TORPOR}, {@code INCAPACITATED}, or {@code ASH_HEAP}).
      *
      * @param minionId minion UUID, may be null
@@ -1014,7 +1069,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Records a once-per-round usage token cleared at {@link CombatStep#END_OF_ROUND}.
+     * Records a once-per-round usage token cleared at
+     * {@link CombatStep#END_OF_ROUND}.
      *
      * @param token usage token, must not be blank
      */
@@ -1033,7 +1089,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Records an equipped weapon UUID as already used to strike in the current round.
+     * Records an equipped weapon UUID as already used to strike in the current
+     * round.
      *
      * @param weaponId weapon entity UUID, must not be null
      */
@@ -1043,7 +1100,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code weaponId} has already been used to strike this round.
+     * Returns {@code true} if {@code weaponId} has already been used to strike this
+     * round.
      *
      * @param weaponId weapon entity UUID, may be null
      * @return {@code true} if already struck with this round
@@ -1053,7 +1111,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Increments the round-scoped blood-lost-to-damage counter for {@code minionId}.
+     * Increments the round-scoped blood-lost-to-damage counter for
+     * {@code minionId}.
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @param amount   non-negative blood points burned directly to damage
@@ -1069,7 +1128,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns blood lost specifically to damage by {@code minionId} during the current round.
+     * Returns blood lost specifically to damage by {@code minionId} during the
+     * current round.
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @return blood points lost to damage this round
@@ -1082,7 +1142,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Increments total unprevented damage inflicted on {@code minionId} during the current round.
+     * Increments total unprevented damage inflicted on {@code minionId} during the
+     * current round.
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @param amount   non-negative damage points inflicted
@@ -1100,14 +1161,16 @@ public class CombatView extends View {
         View target = findViewById(minionId).orElse(null);
         if (inflictor != null && target != null && !inflictor.isContested()
                 && "201797".equals(inflictor.optionalString(Attributes.CARD_ID).orElse(null))
-                && !id().toString().equals(inflictor.optionalString(Attributes.ELIE_CORRUPTION_COMBAT_ID).orElse(null))) {
+                && !id().toString()
+                        .equals(inflictor.optionalString(Attributes.ELIE_CORRUPTION_COMBAT_ID).orElse(null))) {
             inflictor.set(Attributes.ELIE_CORRUPTION_COMBAT_ID, id().toString());
             net.vekn.vtes.effects.StandardGameActions.addCorruptionCounter(target, inflictor.controllerId(), 1);
         }
     }
 
     /**
-     * Returns total unprevented damage inflicted on {@code minionId} during the current round.
+     * Returns total unprevented damage inflicted on {@code minionId} during the
+     * current round.
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @return unprevented damage points inflicted this round
@@ -1120,8 +1183,10 @@ public class CombatView extends View {
     }
 
     /**
-     * Evaluates the effective combat strength of {@code minionId}, combining its minion strength
-     * (base card/entity strength plus equipment/card attribute effects) with combat-attached
+     * Evaluates the effective combat strength of {@code minionId}, combining its
+     * minion strength
+     * (base card/entity strength plus equipment/card attribute effects) with
+     * combat-attached
      * strength deltas targeting {@code minionId}, clamped at {@code >= 0}.
      *
      * @param minionId combatant minion UUID, must not be null
@@ -1179,7 +1244,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Clears round-scoped trackers, strikes, and counters when transitioning to a new round.
+     * Clears round-scoped trackers, strikes, and counters when transitioning to a
+     * new round.
      */
     public void clearRoundTrackers() {
         set(Attributes.COMBAT_ROUND_USED_ACTIONS, "");
@@ -1202,12 +1268,15 @@ public class CombatView extends View {
         set(Attributes.DEFENDING_WEAPON_DAMAGE_SUPPRESSED_ROUND, false);
         getEntity().set(Attributes.LAST_MANEUVER_MINION, null);
         getEntity().set(Attributes.LAST_PRESS_MINION, null);
+        getEntity().set(Attributes.ACTING_COMMITTED_STRIKE_SOURCE, null);
+        getEntity().set(Attributes.DEFENDING_COMMITTED_STRIKE_SOURCE, null);
         getEntity().set(Attributes.RETURN_COMBAT_STEP, null);
         clearDeclaredStrikes();
     }
 
     /**
-     * Removes all attached {@link CombatEffectView} entities whose {@link CombatEffectView#duration()}
+     * Removes all attached {@link CombatEffectView} entities whose
+     * {@link CombatEffectView#duration()}
      * matches {@code duration}.
      *
      * @param duration target lifetime duration to remove, must not be null
@@ -1222,8 +1291,10 @@ public class CombatView extends View {
     }
 
     /**
-     * Handles a Methuselah being ousted while this combat is active: if either combatant is
-     * controlled by {@code oustedPlayerId}, clears impulse, disables round continuation, and moves
+     * Handles a Methuselah being ousted while this combat is active: if either
+     * combatant is
+     * controlled by {@code oustedPlayerId}, clears impulse, disables round
+     * continuation, and moves
      * combat immediately to {@link CombatStep#END_OF_COMBAT}.
      *
      * @param oustedPlayerId UUID of the newly ousted player, must not be null
@@ -1238,12 +1309,14 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code step} uses alternating Methuselah impulses driven by
+     * Returns {@code true} if {@code step} uses alternating Methuselah impulses
+     * driven by
      * {@link net.vekn.vtes.messages.PassCombatImpulse}.
      *
      * @param step combat step to test, may be null
-     * @return {@code true} for interactive impulse steps; {@code false} for {@link CombatStep#CHOOSE_STRIKES},
-     * {@link CombatStep#RESOLVE_STRIKES}, or {@code null}
+     * @return {@code true} for interactive impulse steps; {@code false} for
+     *         {@link CombatStep#CHOOSE_STRIKES},
+     *         {@link CombatStep#RESOLVE_STRIKES}, or {@code null}
      */
     public boolean isInteractiveImpulseStep(CombatStep step) {
         if (step == null) {
@@ -1251,7 +1324,8 @@ public class CombatView extends View {
         }
         return switch (step) {
             case BEFORE_RANGE, DETERMINE_RANGE, BEFORE_STRIKES, DAMAGE_RESOLUTION,
-                    GAIN_ADDITIONAL_STRIKE, PRESS, END_OF_ROUND, END_OF_COMBAT -> true;
+                    GAIN_ADDITIONAL_STRIKE, PRESS, END_OF_ROUND, END_OF_COMBAT ->
+                true;
             case CHOOSE_STRIKES, RESOLVE_STRIKES -> false;
         };
     }
@@ -1261,7 +1335,8 @@ public class CombatView extends View {
      *
      * @param playerId acting or defending Methuselah player UUID, must not be null
      * @return the combatant minion UUID
-     * @throws EngineInvalidArgumentException if {@code playerId} is null or not a participant player
+     * @throws EngineInvalidArgumentException if {@code playerId} is null or not a
+     *                                        participant player
      */
     public UUID combatantForPlayer(UUID playerId) {
         TraceContext context = TraceContext.of(this, "combatantForPlayer")
@@ -1281,7 +1356,8 @@ public class CombatView extends View {
      *
      * @param playerId acting or defending Methuselah player UUID, must not be null
      * @return the opposing Methuselah player UUID
-     * @throws EngineInvalidArgumentException if {@code playerId} is null or not a participant player
+     * @throws EngineInvalidArgumentException if {@code playerId} is null or not a
+     *                                        participant player
      */
     public UUID opposingPlayerId(UUID playerId) {
         TraceContext context = TraceContext.of(this, "opposingPlayerId")
@@ -1297,11 +1373,13 @@ public class CombatView extends View {
     }
 
     /**
-     * Increments remaining additional strikes for {@code minionId} during the current round.
+     * Increments remaining additional strikes for {@code minionId} during the
+     * current round.
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @param count    non-negative number of additional strikes to add
-     * @throws EngineInvalidArgumentException if {@code minionId} is null, not in combat, or {@code count < 0}
+     * @throws EngineInvalidArgumentException if {@code minionId} is null, not in
+     *                                        combat, or {@code count < 0}
      */
     public void addAdditionalStrikes(UUID minionId, int count) {
         TraceContext context = TraceContext.of(this, "addAdditionalStrikes")
@@ -1324,7 +1402,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns the total number of additional strikes gained by {@code minionId} in the current round.
+     * Returns the total number of additional strikes gained by {@code minionId} in
+     * the current round.
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @return additional strikes gained this round ({@code >= 0})
@@ -1336,10 +1415,12 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code minionId} has already gained a limited additional strike this round.
+     * Returns {@code true} if {@code minionId} has already gained a limited
+     * additional strike this round.
      *
      * @param minionId acting or defending minion UUID, must not be null
-     * @return {@code true} when a limited additional strike has already been used this round
+     * @return {@code true} when a limited additional strike has already been used
+     *         this round
      */
     public boolean limitedAdditionalStrikeUsed(UUID minionId) {
         return isActingMinion(Objects.requireNonNull(minionId, "minionId is null"))
@@ -1348,7 +1429,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code minionId} can gain a limited additional strike this round
+     * Returns {@code true} if {@code minionId} can gain a limited additional strike
+     * this round
      * (no additional strikes have been gained yet this round).
      *
      * @param minionId acting or defending minion UUID, must not be null
@@ -1360,8 +1442,10 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code minionId} can gain an unrestricted additional strike this round
-     * (no limited additional strike has already locked out further additional strikes this round).
+     * Returns {@code true} if {@code minionId} can gain an unrestricted additional
+     * strike this round
+     * (no limited additional strike has already locked out further additional
+     * strikes this round).
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @return {@code true} when an additional strike is allowed
@@ -1372,11 +1456,13 @@ public class CombatView extends View {
     }
 
     /**
-     * Grants 1 limited additional strike to {@code minionId} and marks that no further additional
+     * Grants 1 limited additional strike to {@code minionId} and marks that no
+     * further additional
      * strikes may be gained by {@code minionId} in the current round.
      *
      * @param minionId acting or defending minion UUID, must not be null
-     * @throws EngineInvalidArgumentException if {@code minionId} is null or not in combat
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not in
+     *                                        combat
      */
     public void addLimitedAdditionalStrike(UUID minionId) {
         addAdditionalStrikes(minionId, 1);
@@ -1387,11 +1473,13 @@ public class CombatView extends View {
     }
 
     /**
-     * Marks that {@code minionId}'s strikes with weapons inflict no damage for the remainder
+     * Marks that {@code minionId}'s strikes with weapons inflict no damage for the
+     * remainder
      * of the current combat round.
      *
      * @param minionId acting or defending minion UUID, must not be null
-     * @throws EngineInvalidArgumentException if {@code minionId} is null or not in combat
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not in
+     *                                        combat
      */
     public void suppressWeaponDamageThisRound(UUID minionId) {
         TraceContext.of(this, "suppressWeaponDamageThisRound")
@@ -1405,10 +1493,12 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code minionId}'s strikes with weapons inflict no damage this round.
+     * Returns {@code true} if {@code minionId}'s strikes with weapons inflict no
+     * damage this round.
      *
      * @param minionId acting or defending minion UUID, must not be null
-     * @return {@code true} when weapon damage is suppressed for {@code minionId} this round
+     * @return {@code true} when weapon damage is suppressed for {@code minionId}
+     *         this round
      */
     public boolean isWeaponDamageSuppressedThisRound(UUID minionId) {
         return isActingMinion(Objects.requireNonNull(minionId, "minionId is null"))
@@ -1417,10 +1507,12 @@ public class CombatView extends View {
     }
 
     /**
-     * Marks that frenzy cards cannot be used on {@code minionId} for the remainder of this combat.
+     * Marks that frenzy cards cannot be used on {@code minionId} for the remainder
+     * of this combat.
      *
      * @param minionId acting or defending minion UUID, must not be null
-     * @throws EngineInvalidArgumentException if {@code minionId} is null or not in combat
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not in
+     *                                        combat
      */
     public void blockFrenzyForMinion(UUID minionId) {
         TraceContext.of(this, "blockFrenzyForMinion")
@@ -1434,7 +1526,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if frenzy cards cannot be used on {@code minionId} this combat.
+     * Returns {@code true} if frenzy cards cannot be used on {@code minionId} this
+     * combat.
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @return {@code true} when frenzy cards are blocked on {@code minionId}
@@ -1446,8 +1539,10 @@ public class CombatView extends View {
     }
 
     /**
-     * Cancels all attached frenzy combat effects targeting {@code minionId}, invoking their
-     * {@link CombatEffectDefinition#onCombatEnd(Game, CombatView, CombatEffectView)} hook and
+     * Cancels all attached frenzy combat effects targeting {@code minionId},
+     * invoking their
+     * {@link CombatEffectDefinition#onCombatEnd(Game, CombatView, CombatEffectView)}
+     * hook and
      * removing them from combat.
      *
      * @param minionId acting or defending minion UUID, must not be null
@@ -1470,7 +1565,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns the total additive hand-strike damage bonus granted to {@code minionId} by
+     * Returns the total additive hand-strike damage bonus granted to
+     * {@code minionId} by
      * attached combat effects (via {@link Attributes#HAND_STRIKE_DAMAGE_BONUS}).
      *
      * @param minionId acting or defending minion UUID, must not be null
@@ -1493,11 +1589,13 @@ public class CombatView extends View {
     }
 
     /**
-     * Records an active combat play by {@code playerId}, resetting consecutive passes to {@code 0}
+     * Records an active combat play by {@code playerId}, resetting consecutive
+     * passes to {@code 0}
      * and transferring combat impulse to the opposing Methuselah.
      *
      * @param playerId Methuselah player UUID performing the play, must not be null
-     * @throws EngineInvalidArgumentException if {@code playerId} is null or does not hold combat impulse
+     * @throws EngineInvalidArgumentException if {@code playerId} is null or does
+     *                                        not hold combat impulse
      */
     public void recordImpulsePlay(UUID playerId) {
         TraceContext context = TraceContext.of(this, "recordImpulsePlay")
@@ -1510,11 +1608,14 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code minionId} currently has at least one applicable, unused,
-     * usable mandatory {@link ManeuverGrant} that is not blocked by consecutive-maneuver restrictions.
+     * Returns {@code true} if {@code minionId} currently has at least one
+     * applicable, unused,
+     * usable mandatory {@link ManeuverGrant} that is not blocked by
+     * consecutive-maneuver restrictions.
      *
      * @param minionId combatant minion UUID, must not be null
-     * @return {@code true} if passing combat impulse must be blocked until a mandatory maneuver is used
+     * @return {@code true} if passing combat impulse must be blocked until a
+     *         mandatory maneuver is used
      */
     public boolean hasUnfulfilledMandatoryManeuver(UUID minionId) {
         Objects.requireNonNull(minionId, "minionId is null");
@@ -1537,7 +1638,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if the combatant controlled by {@code playerId} currently has an
+     * Returns {@code true} if the combatant controlled by {@code playerId}
+     * currently has an
      * unfulfilled mandatory maneuver in {@link CombatStep#DETERMINE_RANGE}.
      *
      * @param playerId acting or defending Methuselah player UUID, must not be null
@@ -1548,11 +1650,14 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if {@code minionId} currently has at least one applicable, unused,
-     * usable mandatory {@link PressGrant} that is not blocked by consecutive-press restrictions.
+     * Returns {@code true} if {@code minionId} currently has at least one
+     * applicable, unused,
+     * usable mandatory {@link PressGrant} that is not blocked by consecutive-press
+     * restrictions.
      *
      * @param minionId combatant minion UUID, must not be null
-     * @return {@code true} if passing combat impulse must be blocked until a mandatory press is used
+     * @return {@code true} if passing combat impulse must be blocked until a
+     *         mandatory press is used
      */
     public boolean hasUnfulfilledMandatoryPress(UUID minionId) {
         Objects.requireNonNull(minionId, "minionId is null");
@@ -1575,7 +1680,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if the combatant controlled by {@code playerId} currently has an
+     * Returns {@code true} if the combatant controlled by {@code playerId}
+     * currently has an
      * unfulfilled mandatory press in {@link CombatStep#PRESS}.
      *
      * @param playerId acting or defending Methuselah player UUID, must not be null
@@ -1586,15 +1692,21 @@ public class CombatView extends View {
     }
 
     /**
-     * Activates a {@link ManeuverGrant} owned by {@code playerId}'s combatant during
-     * {@link CombatStep#DETERMINE_RANGE}, updating combat range, recording usage and consecutive
+     * Activates a {@link ManeuverGrant} owned by {@code playerId}'s combatant
+     * during
+     * {@link CombatStep#DETERMINE_RANGE}, updating combat range, recording usage
+     * and consecutive
      * maneuver state, and transferring impulse to the opposing Methuselah.
      *
      * @param playerId    Methuselah declaring the maneuver, must not be null
-     * @param sourceId    UUID of the {@link CombatEffectView} or equipped source providing the grant, must not be null
-     * @param grantId     identifier of the {@link ManeuverGrant} on {@code sourceId}, must not be blank
-     * @param targetRange desired resulting {@link CombatRange}, must not be null and must differ from current range
-     * @throws EngineInvalidArgumentException if step, impulse, consecutive-maneuver, range, usage,
+     * @param sourceId    UUID of the {@link CombatEffectView} or equipped source
+     *                    providing the grant, must not be null
+     * @param grantId     identifier of the {@link ManeuverGrant} on
+     *                    {@code sourceId}, must not be blank
+     * @param targetRange desired resulting {@link CombatRange}, must not be null
+     *                    and must differ from current range
+     * @throws EngineInvalidArgumentException if step, impulse,
+     *                                        consecutive-maneuver, range, usage,
      *                                        or grant matching validation fails
      */
     public void declareManeuver(UUID playerId, UUID sourceId, String grantId, CombatRange targetRange) {
@@ -1642,12 +1754,22 @@ public class CombatView extends View {
         context.require(() -> grant.isUsable(game(), this, minion, sourceView),
                 "Maneuver grant is not currently usable");
 
+        boolean providesStrike = sourceView.optionalCard().flatMap(Card::weaponDefinition).isPresent()
+                || (sourceView instanceof CombatEffectView ce && ce.definition().strikeDefinition().isPresent());
+        UUID committedSourceId = sourceView.id();
+
         consumeGrant(grant.usage(), token, sourceView);
         if (grant.bloodCost() > 0) {
             net.vekn.vtes.effects.StandardGameActions.payBlood(minion, grant.bloodCost());
         }
         setRange(targetRange);
         set(Attributes.LAST_MANEUVER_MINION, minionId);
+        if (providesStrike) {
+            set(isActingMinion(minionId)
+                    ? Attributes.ACTING_COMMITTED_STRIKE_SOURCE
+                    : Attributes.DEFENDING_COMMITTED_STRIKE_SOURCE,
+                    committedSourceId);
+        }
         recordCombatLog("RANGE_CHANGE", minionId,
                 combatantDisplayName(minionId) + " maneuvers to " + targetRange.name());
         recordImpulsePlay(playerId);
@@ -1656,14 +1778,19 @@ public class CombatView extends View {
 
     /**
      * Activates a {@link PressGrant} owned by {@code playerId}'s combatant during
-     * {@link CombatStep#PRESS}, updating {@link #pressContinues()}, recording usage and consecutive
+     * {@link CombatStep#PRESS}, updating {@link #pressContinues()}, recording usage
+     * and consecutive
      * press state, and transferring impulse to the opposing Methuselah.
      *
      * @param playerId  Methuselah declaring the press, must not be null
-     * @param sourceId  UUID of the {@link CombatEffectView} or equipped source providing the grant, must not be null
-     * @param grantId   identifier of the {@link PressGrant} on {@code sourceId}, must not be blank
-     * @param direction concrete press direction ({@link PressDirection#CONTINUE} or {@link PressDirection#END}), must not be null
-     * @throws EngineInvalidArgumentException if step, impulse, consecutive-press, direction, usage,
+     * @param sourceId  UUID of the {@link CombatEffectView} or equipped source
+     *                  providing the grant, must not be null
+     * @param grantId   identifier of the {@link PressGrant} on {@code sourceId},
+     *                  must not be blank
+     * @param direction concrete press direction ({@link PressDirection#CONTINUE} or
+     *                  {@link PressDirection#END}), must not be null
+     * @throws EngineInvalidArgumentException if step, impulse, consecutive-press,
+     *                                        direction, usage,
      *                                        or grant matching validation fails
      */
     public void declarePress(UUID playerId, UUID sourceId, String grantId, PressDirection direction) {
@@ -1732,12 +1859,15 @@ public class CombatView extends View {
     }
 
     /**
-     * Passes combat impulse for {@code playerId} during an interactive combat step, advancing
+     * Passes combat impulse for {@code playerId} during an interactive combat step,
+     * advancing
      * the combat state machine automatically once two consecutive passes occur.
      *
      * @param playerId Methuselah passing combat impulse, must not be null
-     * @throws EngineInvalidArgumentException if {@code playerId} is null, step is not interactive,
-     *                                        player does not hold impulse, or an unfulfilled mandatory
+     * @throws EngineInvalidArgumentException if {@code playerId} is null, step is
+     *                                        not interactive,
+     *                                        player does not hold impulse, or an
+     *                                        unfulfilled mandatory
      *                                        maneuver or press applies
      */
     public void passImpulse(UUID playerId) {
@@ -1771,8 +1901,10 @@ public class CombatView extends View {
     }
 
     /**
-     * Transitions combat into {@link CombatStep#END_OF_ROUND}, resets consecutive passes and impulse
-     * to the acting Methuselah, and invokes {@link CombatEffectDefinition#onRoundEnd(Game, CombatView, CombatEffectView)}
+     * Transitions combat into {@link CombatStep#END_OF_ROUND}, resets consecutive
+     * passes and impulse
+     * to the acting Methuselah, and invokes
+     * {@link CombatEffectDefinition#onRoundEnd(Game, CombatView, CombatEffectView)}
      * on all active attached effects.
      */
     public void enterEndOfRound() {
@@ -1788,7 +1920,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Transitions combat into {@link CombatStep#END_OF_COMBAT}, resetting consecutive passes and
+     * Transitions combat into {@link CombatStep#END_OF_COMBAT}, resetting
+     * consecutive passes and
      * assigning initial impulse to the acting Methuselah.
      */
     public void enterEndOfCombat() {
@@ -1799,11 +1932,13 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns the declared strike for {@code minionId} during the current strike pass, if present.
+     * Returns the declared strike for {@code minionId} during the current strike
+     * pass, if present.
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @return optional declared strike
-     * @throws EngineInvalidArgumentException if {@code minionId} is null or not a participant
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not a
+     *                                        participant
      */
     public Optional<DeclaredStrike> declaredStrike(UUID minionId) {
         TraceContext context = TraceContext.of(this, "declaredStrike")
@@ -1814,12 +1949,15 @@ public class CombatView extends View {
     }
 
     /**
-     * Evaluates all attached {@link StrikeRestrictionPredicate}s for {@code strikerId} declaring
-     * {@code candidate}, returning the first diagnostic restriction reason if forbidden.
+     * Evaluates all attached {@link StrikeRestrictionPredicate}s for
+     * {@code strikerId} declaring
+     * {@code candidate}, returning the first diagnostic restriction reason if
+     * forbidden.
      *
      * @param strikerId acting or defending minion UUID, must not be null
      * @param candidate candidate strike being evaluated, must not be null
-     * @return non-empty diagnostic reason if forbidden, or {@link Optional#empty()} if permitted
+     * @return non-empty diagnostic reason if forbidden, or {@link Optional#empty()}
+     *         if permitted
      */
     public Optional<String> strikeRestrictionReason(UUID strikerId, StrikeCandidate candidate) {
         Objects.requireNonNull(strikerId, "strikerId is null");
@@ -1837,7 +1975,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Read-only summary of a currently usable combat maneuver grant for a combatant minion.
+     * Read-only summary of a currently usable combat maneuver grant for a combatant
+     * minion.
      *
      * @param sourceId    backing combat effect or equipped source entity UUID
      * @param grant       underlying {@link ManeuverGrant} definition
@@ -1847,25 +1986,30 @@ public class CombatView extends View {
     }
 
     /**
-     * Read-only summary of a currently usable combat press grant for a combatant minion.
+     * Read-only summary of a currently usable combat press grant for a combatant
+     * minion.
      *
      * @param sourceId  backing combat effect or equipped source entity UUID
      * @param grant     underlying {@link PressGrant} definition
-     * @param direction concrete press direction ({@link PressDirection#CONTINUE} or {@link PressDirection#END})
+     * @param direction concrete press direction ({@link PressDirection#CONTINUE} or
+     *                  {@link PressDirection#END})
      */
     public record AvailablePress(UUID sourceId, PressGrant grant, PressDirection direction) {
     }
 
     /**
-     * Read-only summary of a currently usable damage prevention grant and matching pending packets.
+     * Read-only summary of a currently usable damage prevention grant and matching
+     * pending packets.
      *
      * @param sourceId        backing combat effect entity UUID
      * @param spec            underlying {@link DamagePreventionSpec} definition
-     * @param targetPacketIds matching pending damage packet IDs eligible for prevention
+     * @param targetPacketIds matching pending damage packet IDs eligible for
+     *                        prevention
      */
     public record AvailablePrevention(UUID sourceId, DamagePreventionSpec spec, List<Integer> targetPacketIds) {
         /**
-         * Constructs an {@link AvailablePrevention}, defensively copying packet identifiers.
+         * Constructs an {@link AvailablePrevention}, defensively copying packet
+         * identifiers.
          */
         public AvailablePrevention {
             targetPacketIds = targetPacketIds != null ? List.copyOf(targetPacketIds) : List.of();
@@ -1874,12 +2018,14 @@ public class CombatView extends View {
 
     /**
      * Returns all currently usable maneuver grants for {@code minionId} during
-     * {@link CombatStep#DETERMINE_RANGE}, respecting consecutive-maneuver restrictions, usage
+     * {@link CombatStep#DETERMINE_RANGE}, respecting consecutive-maneuver
+     * restrictions, usage
      * budgets, range applicability, and contextual predicates.
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @return unmodifiable list of currently available maneuvers
-     * @throws EngineInvalidArgumentException if {@code minionId} is null or not a participant
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not a
+     *                                        participant
      */
     public List<AvailableManeuver> availableManeuverGrants(UUID minionId) {
         TraceContext context = TraceContext.of(this, "availableManeuverGrants")
@@ -1906,13 +2052,16 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns all currently usable press grants for {@code minionId} during {@link CombatStep#PRESS},
-     * respecting consecutive-press restrictions, usage budgets, net-press applicability, and
+     * Returns all currently usable press grants for {@code minionId} during
+     * {@link CombatStep#PRESS},
+     * respecting consecutive-press restrictions, usage budgets, net-press
+     * applicability, and
      * contextual predicates.
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @return unmodifiable list of currently available presses
-     * @throws EngineInvalidArgumentException if {@code minionId} is null or not a participant
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not a
+     *                                        participant
      */
     public List<AvailablePress> availablePressGrants(UUID minionId) {
         TraceContext context = TraceContext.of(this, "availablePressGrants")
@@ -1942,12 +2091,14 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns all currently usable damage prevention grants and matching pending packet IDs for
+     * Returns all currently usable damage prevention grants and matching pending
+     * packet IDs for
      * {@code minionId} during {@link CombatStep#DAMAGE_RESOLUTION}.
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @return unmodifiable list of currently available prevention options
-     * @throws EngineInvalidArgumentException if {@code minionId} is null or not a participant
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not a
+     *                                        participant
      */
     public List<AvailablePrevention> availablePreventionGrants(UUID minionId) {
         TraceContext context = TraceContext.of(this, "availablePreventionGrants")
@@ -1993,15 +2144,33 @@ public class CombatView extends View {
     }
 
     /**
-     * Computes all currently legal {@link StrikeCandidate} options for {@code minionId} at the
-     * current {@link #range()} after filtering by once-per-round weapon rules and active
-     * {@link StrikeRestrictionPredicate}s. Falls back to {@link StrikeKind#NONE} only when no other
+     * Computes all currently legal {@link StrikeCandidate} options for
+     * {@code minionId} at the
+     * current {@link #range()} after filtering by once-per-round weapon rules and
+     * active
+     * {@link StrikeRestrictionPredicate}s. Falls back to {@link StrikeKind#NONE}
+     * only when no other
      * legal strike option exists.
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @return unmodifiable list of legal strike candidates
-     * @throws EngineInvalidArgumentException if {@code minionId} is null or not a participant
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not a
+     *                                        participant
      */
+    /**
+     * Returns the UUID of the weapon or combat-effect source whose maneuver
+     * committed
+     * {@code minionId}'s initial strike during the current round, if any.
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @return optional committed strike source UUID
+     */
+    public Optional<UUID> committedStrikeSource(UUID minionId) {
+        return optionalId(isActingMinion(Objects.requireNonNull(minionId, "minionId is null"))
+                ? Attributes.ACTING_COMMITTED_STRIKE_SOURCE
+                : Attributes.DEFENDING_COMMITTED_STRIKE_SOURCE);
+    }
+
     public List<StrikeCandidate> legalStrikeCandidates(UUID minionId) {
         TraceContext context = TraceContext.of(this, "legalStrikeCandidates")
                 .argument("minionId", minionId)
@@ -2034,7 +2203,8 @@ public class CombatView extends View {
                                 .firstStrike(strikeDef.firstStrike())
                                 .allowedRanges(strikeDef.allowedRanges())
                                 .build();
-                        if (candidate.usableAt(currentRange) && strikeRestrictionReason(minionId, candidate).isEmpty()) {
+                        if (candidate.usableAt(currentRange)
+                                && strikeRestrictionReason(minionId, candidate).isEmpty()) {
                             candidates.add(candidate);
                         }
                     });
@@ -2059,9 +2229,15 @@ public class CombatView extends View {
             }
         }
 
+        UUID committedSourceId = strikePass() == 0 ? committedStrikeSource(minionId).orElse(null) : null;
+        if (committedSourceId != null) {
+            candidates.removeIf(c -> !committedSourceId.equals(c.weaponCardId())
+                    && !committedSourceId.equals(c.sourceCardId()));
+        }
+
         if (candidates.isEmpty()) {
             StrikeCandidate none = StrikeCandidate.builder(StrikeKind.NONE).build();
-            if (strikeRestrictionReason(minionId, none).isEmpty()) {
+            if (committedSourceId != null || strikeRestrictionReason(minionId, none).isEmpty()) {
                 candidates.add(none);
             }
         }
@@ -2069,19 +2245,31 @@ public class CombatView extends View {
     }
 
     /**
-     * Validates and records a strike declared by {@code playerId}'s combatant during
-     * {@link CombatStep#CHOOSE_STRIKES}. Once both combatants have declared strikes on the current
-     * pass, immediately executes {@link CombatStep#RESOLVE_STRIKES} in priority order
-     * ({@code COMBAT_ENDS} &rarr; {@code FIRST_STRIKE} &rarr; {@code NORMAL_STRIKE}).
+     * Validates and records a strike declared by {@code playerId}'s combatant
+     * during
+     * {@link CombatStep#CHOOSE_STRIKES}. Once both combatants have declared strikes
+     * on the current
+     * pass, immediately executes {@link CombatStep#RESOLVE_STRIKES} in priority
+     * order
+     * ({@code COMBAT_ENDS} &rarr; {@code FIRST_STRIKE} &rarr;
+     * {@code NORMAL_STRIKE}).
      *
-     * @param playerId                  Methuselah holding combat impulse, must not be null
+     * @param playerId                  Methuselah holding combat impulse, must not
+     *                                  be null
      * @param kind                      strike classification, must not be null
-     * @param weaponCardId              equipped weapon entity UUID (required for {@link StrikeKind#WEAPON_STRIKE})
-     * @param sourceCardId              optional backing combat card or effect entity UUID
-     * @param strikeDefinitionId        optional static strike or combat effect definition identifier
-     * @param firstStrike               {@code true} if the strike carries First Strike timing
-     * @param continueActionAfterCombat {@code true} if resolving Combat Ends should resume parent action unblocked
-     * @throws EngineInvalidArgumentException if step, impulse, range, weapon, restriction, or duplicate declaration fails
+     * @param weaponCardId              equipped weapon entity UUID (required for
+     *                                  {@link StrikeKind#WEAPON_STRIKE})
+     * @param sourceCardId              optional backing combat card or effect
+     *                                  entity UUID
+     * @param strikeDefinitionId        optional static strike or combat effect
+     *                                  definition identifier
+     * @param firstStrike               {@code true} if the strike carries First
+     *                                  Strike timing
+     * @param continueActionAfterCombat {@code true} if resolving Combat Ends should
+     *                                  resume parent action unblocked
+     * @throws EngineInvalidArgumentException if step, impulse, range, weapon,
+     *                                        restriction, or duplicate declaration
+     *                                        fails
      */
     public void chooseStrike(
             UUID playerId,
@@ -2108,6 +2296,21 @@ public class CombatView extends View {
                 "Minion has already declared a strike in this pass");
         context.require(() -> !continueActionAfterCombat || kind == StrikeKind.COMBAT_ENDS,
                 "continueActionAfterCombat is only valid for COMBAT_ENDS");
+        if (strikePass() == 0 && kind != StrikeKind.NONE) {
+            UUID committedSourceId = committedStrikeSource(minionId).orElse(null);
+            if (committedSourceId != null) {
+                boolean matchesCommitted = committedSourceId.equals(weaponCardId)
+                        || committedSourceId.equals(sourceCardId)
+                        || (sourceCardId != null && findViewById(committedSourceId)
+                                .filter(CombatEffectView.class::isInstance)
+                                .map(CombatEffectView.class::cast)
+                                .flatMap(CombatEffectView::sourceCardId)
+                                .map(sourceCardId::equals)
+                                .orElse(false));
+                context.require(() -> matchesCommitted,
+                        "Minion is committed to strike with the maneuver source");
+            }
+        }
 
         CombatRange currentRange = range();
         String normalizedDefId = (strikeDefinitionId == null || strikeDefinitionId.isBlank())
@@ -2215,9 +2418,11 @@ public class CombatView extends View {
             default -> throw context.invalidArgument("Unsupported StrikeKind: " + kind).build();
         }
 
-        Optional<String> forbiddenReason = strikeRestrictionReason(minionId, candidate);
-        if (forbiddenReason.isPresent()) {
-            throw context.invalidArgument(forbiddenReason.get()).build();
+        if (kind != StrikeKind.NONE) {
+            Optional<String> forbiddenReason = strikeRestrictionReason(minionId, candidate);
+            if (forbiddenReason.isPresent()) {
+                throw context.invalidArgument(forbiddenReason.get()).build();
+            }
         }
 
         if (usedWeapon != null) {
@@ -2293,7 +2498,8 @@ public class CombatView extends View {
         DeclaredStrike acting = actingDeclaredStrike().orElse(DeclaredStrike.none());
         DeclaredStrike defending = defendingDeclaredStrike().orElse(DeclaredStrike.none());
 
-        // Priority 1: Strike: Combat Ends resolves BEFORE First Strike and cancels all opposing strikes.
+        // Priority 1: Strike: Combat Ends resolves BEFORE First Strike and cancels all
+        // opposing strikes.
         if (acting.kind() == StrikeKind.COMBAT_ENDS || defending.kind() == StrikeKind.COMBAT_ENDS) {
             set(Attributes.COMBAT_ENDED_BY_STRIKE, true);
             if ((acting.kind() == StrikeKind.COMBAT_ENDS && acting.continueActionAfterCombat())
@@ -2508,17 +2714,27 @@ public class CombatView extends View {
     }
 
     /**
-     * Applies a {@link DamagePreventionSpec} owned by {@code playerId}'s combatant to reduce
-     * remaining damage on a specific {@link DamagePacket} during {@link CombatStep#DAMAGE_RESOLUTION}.
-     * If all pending packets reach zero remaining damage, automatically resolves damage and exits
-     * {@link CombatStep#DAMAGE_RESOLUTION}; otherwise transfers impulse to the opposing Methuselah.
+     * Applies a {@link DamagePreventionSpec} owned by {@code playerId}'s combatant
+     * to reduce
+     * remaining damage on a specific {@link DamagePacket} during
+     * {@link CombatStep#DAMAGE_RESOLUTION}.
+     * If all pending packets reach zero remaining damage, automatically resolves
+     * damage and exits
+     * {@link CombatStep#DAMAGE_RESOLUTION}; otherwise transfers impulse to the
+     * opposing Methuselah.
      *
      * @param playerId Methuselah holding combat impulse, must not be null
-     * @param sourceId UUID of the {@link CombatEffectView} or backing card providing prevention, must not be null
-     * @param grantId  identifier of the {@link DamagePreventionSpec} on {@code sourceId}, must not be blank
-     * @param packetId monotonic ID of the target {@link DamagePacket}, must be non-negative
-     * @param amount   strictly positive damage points to prevent (clamped by packet remaining and grant budget)
-     * @throws EngineInvalidArgumentException if step, impulse, packet, target, filter, budget, or usage validation fails
+     * @param sourceId UUID of the {@link CombatEffectView} or backing card
+     *                 providing prevention, must not be null
+     * @param grantId  identifier of the {@link DamagePreventionSpec} on
+     *                 {@code sourceId}, must not be blank
+     * @param packetId monotonic ID of the target {@link DamagePacket}, must be
+     *                 non-negative
+     * @param amount   strictly positive damage points to prevent (clamped by packet
+     *                 remaining and grant budget)
+     * @throws EngineInvalidArgumentException if step, impulse, packet, target,
+     *                                        filter, budget, or usage validation
+     *                                        fails
      */
     public void preventDamage(UUID playerId, UUID sourceId, String grantId, int packetId, int amount) {
         TraceContext context = TraceContext.of(this, "preventDamage")
@@ -2551,7 +2767,8 @@ public class CombatView extends View {
                 || isAttachedToMinion(minionId, packet.targetMinionId());
         context.require(() -> targetsControlled, "Player cannot prevent damage targeting opposing side");
 
-        GrantSource<DamagePreventionSpec> match = findMatchingPreventionSpec(minionId, sourceId, trimmedGrantId, context);
+        GrantSource<DamagePreventionSpec> match = findMatchingPreventionSpec(minionId, sourceId, trimmedGrantId,
+                context);
         DamagePreventionSpec spec = match.grant();
         View sourceView = match.sourceView();
         String token = usageToken(minionId, sourceView.id(), spec.grantId());
@@ -2585,8 +2802,10 @@ public class CombatView extends View {
     }
 
     /**
-     * Applies {@code amount} damage prevention directly to {@code packetId} from an external
-     * non-combatant effect (such as Martyr's Resilience) during {@link CombatStep#DAMAGE_RESOLUTION},
+     * Applies {@code amount} damage prevention directly to {@code packetId} from an
+     * external
+     * non-combatant effect (such as Martyr's Resilience) during
+     * {@link CombatStep#DAMAGE_RESOLUTION},
      * completing damage resolution if no unprevented damage remains.
      *
      * @param packetId target damage packet ID
@@ -2664,10 +2883,14 @@ public class CombatView extends View {
     }
 
     /**
-     * Resolves all remaining unprevented {@link DamagePacket}s in {@link Attributes#PENDING_DAMAGE_PACKETS}
-     * according to VEKN rules (normal damage mended before aggravated damage on vampires, life deduction
-     * on allies/Imbued/retainers with {@link Region#INCAPACITATED} for zero-life Imbued), records
-     * blood lost to damage and inflicted damage counters, clears pending packets, and enqueues a
+     * Resolves all remaining unprevented {@link DamagePacket}s in
+     * {@link Attributes#PENDING_DAMAGE_PACKETS}
+     * according to VEKN rules (normal damage mended before aggravated damage on
+     * vampires, life deduction
+     * on allies/Imbued/retainers with {@link Region#INCAPACITATED} for zero-life
+     * Imbued), records
+     * blood lost to damage and inflicted damage counters, clears pending packets,
+     * and enqueues a
      * game-state check.
      */
     private void applyPendingDamageAndMending() {
@@ -2773,7 +2996,8 @@ public class CombatView extends View {
             }
         }
 
-        // Step B: Resolve aggravated damage second (1st point marks torpor with 0 blood; additional points burn 1 or destroy at 0 blood)
+        // Step B: Resolve aggravated damage second (1st point marks torpor with 0
+        // blood; additional points burn 1 or destroy at 0 blood)
         for (int i = 0; i < effectiveAgg; i++) {
             PendingRegionChange existing = pendingRegionChange(vampireId).orElse(null);
             if (existing != null && existing.targetRegion() == Region.ASH_HEAP) {
@@ -2921,7 +3145,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns {@code true} if an active combat effect forbids {@code minionId} from using
+     * Returns {@code true} if an active combat effect forbids {@code minionId} from
+     * using
      * equipment during this combat.
      *
      * @param minionId combatant minion UUID, may be null
@@ -2975,7 +3200,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns all {@link CombatEffectView} instances currently attached to this combat, sorted
+     * Returns all {@link CombatEffectView} instances currently attached to this
+     * combat, sorted
      * deterministically by attachment index and UUID.
      *
      * @return unmodifiable list of attached combat effect views
@@ -3034,7 +3260,8 @@ public class CombatView extends View {
     /**
      * Appends a chronological combat log entry to {@link Attributes#COMBAT_LOG}.
      *
-     * @param kind          entry kind (e.g. {@code STRIKE}, {@code DAMAGE}, {@code RANGE_CHANGE})
+     * @param kind          entry kind (e.g. {@code STRIKE}, {@code DAMAGE},
+     *                      {@code RANGE_CHANGE})
      * @param actorMinionId optional minion UUID associated with the event
      * @param message       human-readable summary
      */
@@ -3051,7 +3278,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Returns the chronological list of combat log entries recorded during this combat.
+     * Returns the chronological list of combat log entries recorded during this
+     * combat.
      *
      * @return unmodifiable list of {@link ClientCombatLogEntry} records
      */
@@ -3116,7 +3344,8 @@ public class CombatView extends View {
     }
 
     /**
-     * Fluent builder for constructing, registering, and binding a {@link CombatView}.
+     * Fluent builder for constructing, registering, and binding a
+     * {@link CombatView}.
      */
     public static final class Builder {
         private Game game;
@@ -3177,7 +3406,8 @@ public class CombatView extends View {
         }
 
         /**
-         * Sets the mandatory acting player controller UUID (defaults from acting minion if omitted).
+         * Sets the mandatory acting player controller UUID (defaults from acting minion
+         * if omitted).
          *
          * @param actingPlayerId acting player UUID
          * @return this builder
@@ -3188,7 +3418,8 @@ public class CombatView extends View {
         }
 
         /**
-         * Sets the mandatory defending player controller UUID (defaults from defending minion if omitted).
+         * Sets the mandatory defending player controller UUID (defaults from defending
+         * minion if omitted).
          *
          * @param defendingPlayerId defending player UUID
          * @return this builder
@@ -3210,7 +3441,8 @@ public class CombatView extends View {
         }
 
         /**
-         * Sets the initial {@link CombatStep} (default {@link CombatStep#BEFORE_RANGE}).
+         * Sets the initial {@link CombatStep} (default
+         * {@link CombatStep#BEFORE_RANGE}).
          *
          * @param step initial step, must not be null
          * @return this builder

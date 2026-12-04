@@ -3964,6 +3964,7 @@ final class StandardCardsVampiresGroup6 {
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                                 .initialUses(1)
+                                .limitedAdditionalStrike(true)
                                 .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
                                     if (combat.canGainLimitedAdditionalStrike(subject.id())) {
                                         combat.addLimitedAdditionalStrike(subject.id());

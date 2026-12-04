@@ -1,6 +1,7 @@
 package net.vekn.vtes.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.UUID;
@@ -19,6 +20,8 @@ import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
+import net.vekn.vtes.messages.CancelGameAction;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.DeclareBlock;
 import net.vekn.vtes.messages.DeclareBlocked;
@@ -132,15 +135,29 @@ class GameActionMetadataAndLogTest {
         assertThat(defs.get(0).displayLabel()).isEqualTo("Dust Up [ani]");
         assertThat(defs.get(0).requiredDisciplines()).containsExactly("ani");
         assertThat(defs.get(0).effectLevel()).isEqualTo("inferior");
-        assertThat(defs.get(0).description()).isEqualTo("Hand strike");
+        assertThat(defs.get(0).description()).isEqualTo("Hand strike (+1, undodgeable)");
 
         assertThat(defs.get(1).displayLabel()).isEqualTo("Dust Up [cel]");
         assertThat(defs.get(1).requiredDisciplines()).containsExactly("cel");
-        assertThat(defs.get(1).description()).isEqualTo("Dodge");
+        assertThat(defs.get(1).description()).isEqualTo("Dodge, +1 limited additional strike");
 
         assertThat(defs.get(2).displayLabel()).isEqualTo("Dust Up [pot]");
         assertThat(defs.get(2).requiredDisciplines()).containsExactly("pot");
-        assertThat(defs.get(2).description()).isEqualTo("Hand strike");
+        assertThat(defs.get(2).description()).isEqualTo("Hand strike (+2)");
+
+        // Verify Blur and Arms of Ahriman static additional-strike descriptions
+        List<GameActionDefinition> blurDefs = t.env().cards().byId("100227").gameActions(t.game()).toList();
+        assertThat(blurDefs.get(0).description()).isEqualTo("+1 additional strike");
+        assertThat(blurDefs.get(0).localizedDescription(t.game(), null).key())
+                .isEqualTo("actionDesc.combat.additionalStrikeOne");
+        assertThat(blurDefs.get(1).description()).isEqualTo("+2 additional strikes");
+        assertThat(blurDefs.get(1).localizedDescription(t.game(), null).key())
+                .isEqualTo("actionDesc.combat.additionalStrikeMany");
+        assertThat(blurDefs.get(1).localizedDescription(t.game(), null).params())
+                .containsEntry("count", 2);
+
+        List<GameActionDefinition> armsDefs = t.env().cards().byId("102275").gameActions(t.game()).toList();
+        assertThat(armsDefs.get(1).description()).isEqualTo("Dodge, +1 limited additional strike");
 
         CardView torque = spawnMinion(t, t.alice(), "201820", 7); // Anarch with CEL, POT
         CardView opp = spawnMinion(t, t.bob(), "201800", 4);
@@ -165,10 +182,55 @@ class GameActionMetadataAndLogTest {
                 .containsExactlyInAnyOrder("Dust Up [cel]", "Dust Up [pot]");
         assertThat(dustUpChoices).extracting(ClientChooseAction::effectLevel)
                 .containsOnly("inferior");
-        assertThat(dustUpChoices).allSatisfy(c -> {
-            assertThat(c.disciplines()).isNotEmpty();
-            assertThat(c.description()).isNotBlank();
-        });
+
+        ClientChooseAction celChoice = dustUpChoices.stream()
+                .filter(c -> "Dust Up [cel]".equals(c.label()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(celChoice.description()).isEqualTo("Dodge, +1 limited additional strike");
+        assertThat(celChoice.descriptionI18n()).isNotNull();
+        assertThat(celChoice.descriptionI18n().parts())
+                .extracting(ClientLocalizedText::key)
+                .containsExactly("actionDesc.strike.dodge", "actionDesc.combat.limitedAdditionalStrike");
+
+        ClientChooseAction potChoice = dustUpChoices.stream()
+                .filter(c -> "Dust Up [pot]".equals(c.label()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(potChoice.description()).isEqualTo("Hand strike for 3");
+        assertThat(potChoice.descriptionI18n()).isNotNull();
+        assertThat(potChoice.descriptionI18n().key()).isEqualTo("actionDesc.strike.handStrikeFor");
+        assertThat(potChoice.descriptionI18n().params()).containsEntry("amount", 3);
+
+        // Extra strength dynamically updates evaluated total
+        torque.set(Attributes.STRENGTH, 2);
+        ClientGameUpdate boostedState = ClientStateSerializer.create().project(t.game(), t.alice().id());
+        ClientEntity boostedTorque = boostedState.entities().stream()
+                .filter(e -> e.id().equals(torque.id()))
+                .findFirst()
+                .orElseThrow();
+        ClientChooseAction boostedPot = boostedTorque.usableGameActions().stream()
+                .filter(c -> "Dust Up [pot]".equals(c.label()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(boostedPot.description()).isEqualTo("Hand strike for 4");
+        assertThat(boostedPot.descriptionI18n().params()).containsEntry("amount", 4);
+
+        // Verify Dust Up [ani] dynamically shows evaluated total + undodgeable qualifier
+        CardView durok = spawnMinion(t, t.alice(), "201795", 7); // Anarch with ANI
+        CombatView aniCombat = CombatView.createStandalone(t.game(), durok.id(), opp.id());
+        aniCombat.setStep(CombatStep.CHOOSE_STRIKES);
+        aniCombat.setRange(CombatRange.CLOSE);
+        aniCombat.set(Attributes.IMPULSE_PLAYER, t.alice().id());
+        ClientLocalizedText aniI18n = defs.get(0).localizedDescription(t.game(), durok);
+        assertThat(aniI18n.fallback()).isEqualTo("Hand strike for 2 (undodgeable)");
+        assertThat(aniI18n.key()).isEqualTo("actionDesc.withQualifiers");
+        assertThat(((ClientLocalizedText) aniI18n.params().get("base")).key())
+                .isEqualTo("actionDesc.strike.handStrikeFor");
+        assertThat(((ClientLocalizedText) aniI18n.params().get("base")).params())
+                .containsEntry("amount", 2);
+        assertThat(((ClientLocalizedText) aniI18n.params().get("qualifiers")).key())
+                .isEqualTo("actionDesc.qualifier.undodgeable");
     }
 
     @Test
@@ -280,5 +342,93 @@ class GameActionMetadataAndLogTest {
                 .filter(l -> "block_succeeded".equals(l.gameActionId()))
                 .count();
         assertThat(blockSucceededCount).isEqualTo(1);
+    }
+
+    @Test
+    void cancelDuringArgumentsRollsBackStateAndHidesUnrevealedCardFromOpponents() {
+        Table t = createTable();
+        t.game().view().setPhase(Phase.MASTER);
+        t.alice().set(Attributes.MASTER_ACTIONS, 1);
+        CardView vampire = spawnMinion(t, t.alice(), "201800", 4);
+        CardView bloodDoll = spawnHandCard(t, t.alice(), "100199"); // Blood Doll (Master)
+
+        // Alice plays Blood Doll from hand -> enters GATHERING_ARGUMENTS (target vampire)
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId("100199")
+                .subjectId(t.alice().id())
+                .providerId(bloodDoll.id())
+                .build());
+        t.game().handleAllEvents();
+
+        assertThat(bloodDoll.region()).isEqualTo(Region.AS_IS_PLAYED);
+        assertThat(t.alice().masterActions()).isEqualTo(0);
+        assertThat(t.game().view().currentGameAction()).isPresent();
+
+        // Alice sees cancellable=true on her argument prompt
+        ClientGameUpdate aliceState = ClientStateSerializer.create().project(t.game(), t.alice().id());
+        assertThat(aliceState.prompts().argumentPrompt()).isNotNull();
+        assertThat(aliceState.prompts().argumentPrompt().cancellable()).isTrue();
+        assertThat(aliceState.gameAction()).isNotNull();
+
+        // Bob does NOT see the unrevealed card in AS_IS_PLAYED, pending gameAction, or actionLog,
+        // and Alice's handCount still reflects 1 card in hand
+        ClientGameUpdate bobState = ClientStateSerializer.create().project(t.game(), t.bob().id());
+        assertThat(bobState.gameAction()).isNull();
+        assertThat(bobState.actionLog()).isNullOrEmpty();
+        assertThat(bobState.entities()).noneMatch(e -> e.id().equals(bloodDoll.id()));
+        ClientPlayer aliceForBob = bobState.players().stream()
+                .filter(p -> p.id().equals(t.alice().id()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(aliceForBob.handCount()).isEqualTo(1);
+
+        // Opponent cannot cancel Alice's action
+        assertThatThrownBy(() -> {
+            t.game().input().receive(t.bobExt(), CancelGameAction.builder()
+                    .gameId(t.game().id())
+                    .playerId(t.bob().id())
+                    .build());
+            t.game().handleAllEvents();
+        }).isInstanceOf(EngineInvalidArgumentException.class);
+
+        // Alice cancels during GATHERING_ARGUMENTS -> everything rolls back cleanly
+        t.game().input().receive(t.aliceExt(), CancelGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .build());
+        t.game().handleAllEvents();
+
+        assertThat(bloodDoll.region()).isEqualTo(Region.HAND);
+        assertThat(t.alice().masterActions()).isEqualTo(1);
+        assertThat(t.game().view().currentGameAction()).isEmpty();
+        assertThat(t.game().views().filter(ActionLogView.class::isInstance)).isEmpty();
+
+        // Alice can play Blood Doll again and submit target; once in CANCEL_WINDOW, cancel is rejected
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId("100199")
+                .subjectId(t.alice().id())
+                .providerId(bloodDoll.id())
+                .build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.aliceExt(), net.vekn.vtes.messages.ProvideGameActionArgument.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .argumentName(Attributes.TARGET_MINION)
+                .value(vampire.id().toString())
+                .build());
+        t.game().handleAllEvents();
+
+        assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+        assertThatThrownBy(() -> {
+            t.game().input().receive(t.aliceExt(), CancelGameAction.builder()
+                    .gameId(t.game().id())
+                    .playerId(t.alice().id())
+                    .build());
+            t.game().handleAllEvents();
+        }).isInstanceOf(EngineInvalidArgumentException.class);
     }
 }

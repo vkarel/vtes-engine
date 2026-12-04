@@ -503,6 +503,16 @@ public class GameView extends View {
             builder.attribute(Attributes.PARENT, parentActionId.toString());
         });
 
+        boolean cancellable = def.drawRole() == DrawActionRole.NONE
+                && def.type() != GameActionType.PAY_COST
+                && def.type() != GameActionType.REFERENDUM
+                && !StandardGameActions.GAME_OF_MALKAV_CHOOSE.equals(actionId)
+                && !StandardGameActions.GOLCONDA_CANCEL_PROMPT.equals(actionId)
+                && !net.vekn.vtes.effects.CardCostCalculator.PAY_COST_ACTION_ID.equals(actionId);
+        if (cancellable) {
+            builder.attribute(Attributes.CANCELLABLE_DURING_ARGUMENTS, "true");
+        }
+
         Entity actionEntity = builder.build();
         game().registerEntity(actionEntity);
 

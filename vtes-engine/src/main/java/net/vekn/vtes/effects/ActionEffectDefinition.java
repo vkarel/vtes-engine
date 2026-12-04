@@ -156,6 +156,29 @@ public interface ActionEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if this reaction or modifier may only be played after the acting
+     * player has declared the action blocked ({@link net.vekn.vtes.enums.ActionState#ACTION_BLOCKED}),
+     * such as {@code Obedience}.
+     *
+     * @return {@code true} if usable only in {@code ACTION_BLOCKED}
+     */
+    default boolean isUsableOnlyWhenBlocked() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this effect modifies {@link Attributes#STEALTH} or
+     * {@link Attributes#INTERCEPT}.
+     *
+     * @return {@code true} if any attribute effect targets stealth or intercept
+     */
+    default boolean modifiesStealthOrIntercept() {
+        return attributeEffects().stream()
+                .anyMatch(e -> Attributes.STEALTH.equals(e.attribute())
+                        || Attributes.INTERCEPT.equals(e.attribute()));
+    }
+
+    /**
      * Returns {@code true} if this modifier is played in {@link net.vekn.vtes.enums.ActionState#POST_ACTION}
      * immediately after a successful action resolves (such as {@code Shadow Cast [OBL]} or
      * {@code Shadow Cloak [OBL]}).
@@ -269,6 +292,7 @@ public interface ActionEffectDefinition {
         private boolean usableByNonActingMinion;
         private boolean usableAfterBlocking;
         private boolean usablePostAction;
+        private boolean onlyWhenBlocked;
         private ActionEffectConsumer onAttachEffect;
 
         private Builder() {
@@ -647,6 +671,18 @@ public interface ActionEffectDefinition {
         }
 
         /**
+         * Marks this reaction or modifier as playable only in
+         * {@link net.vekn.vtes.enums.ActionState#ACTION_BLOCKED} after the acting player has
+         * declared the action blocked (such as {@code Obedience}).
+         *
+         * @return this builder
+         */
+        public Builder onlyWhenBlocked() {
+            this.onlyWhenBlocked = true;
+            return this;
+        }
+
+        /**
          * Registers a combat carryover specification promoted into any matching combat resulting
          * from the host action.
          *
@@ -698,6 +734,7 @@ public interface ActionEffectDefinition {
             final boolean nonActingModifier = this.usableByNonActingMinion;
             final boolean afterBlockingReaction = this.usableAfterBlocking;
             final boolean postActionModifier = this.usablePostAction;
+            final boolean blockedOnly = this.onlyWhenBlocked;
             final ActionEffectConsumer attachConsumer = this.onAttachEffect;
 
             return new ActionEffectDefinition() {
@@ -774,6 +811,11 @@ public interface ActionEffectDefinition {
                 @Override
                 public boolean isUsablePostAction() {
                     return postActionModifier;
+                }
+
+                @Override
+                public boolean isUsableOnlyWhenBlocked() {
+                    return blockedOnly;
                 }
 
                 @Override

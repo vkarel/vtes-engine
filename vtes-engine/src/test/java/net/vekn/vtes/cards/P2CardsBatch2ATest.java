@@ -287,9 +287,7 @@ class P2CardsBatch2ATest {
 
         // Now superior Walk of Flame is usable and deals 2 aggravated damage -> sends blocker to torpor
         playCardAction(t, t.alice(), wof, 1, actor);
-        send(t, t.alice(), ChooseStrike.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .kind(StrikeKind.SPECIAL).strikeDefinitionId("102139:sup").build());
+        assertThat(combat.actingDeclaredStrike()).isPresent();
         send(t, t.bob(), ChooseStrike.builder()
                 .gameId(t.game().id()).playerId(t.bob().id())
                 .kind(StrikeKind.DODGE).build());
@@ -335,9 +333,7 @@ class P2CardsBatch2ATest {
         }
 
         playCardAction(t, t.alice(), wof, 1, actor);
-        send(t, t.alice(), ChooseStrike.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .kind(StrikeKind.SPECIAL).strikeDefinitionId("102139:sup").build());
+        assertThat(combat.actingDeclaredStrike()).isPresent();
         send(t, t.bob(), ChooseStrike.builder()
                 .gameId(t.game().id()).playerId(t.bob().id())
                 .kind(StrikeKind.HAND_STRIKE).build());

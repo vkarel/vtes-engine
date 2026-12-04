@@ -20,6 +20,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param argumentDescription    optional human-readable description of what the argument expects
  * @param remainingArgumentNames ordered list of remaining argument names (including {@code argumentName})
  * @param spec                   optional structured {@link ArgumentPromptSpec} evaluated by the argument definition
+ * @param actionDescriptionI18n  optional structured localization descriptor for {@code actionDescription}
+ * @param cancellable            {@code true} when the controller can cancel this action before submitting arguments
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ClientArgumentPrompt(
@@ -32,7 +34,9 @@ public record ClientArgumentPrompt(
         String argumentName,
         String argumentDescription,
         List<String> remainingArgumentNames,
-        ArgumentPromptSpec spec) {
+        ArgumentPromptSpec spec,
+        ClientLocalizedText actionDescriptionI18n,
+        Boolean cancellable) {
 
     /**
      * Backward-compatible constructor omitting extended action metadata and prompt spec.
@@ -48,7 +52,7 @@ public record ClientArgumentPrompt(
             String argumentName,
             List<String> remainingArgumentNames) {
         this(gameActionId, gameActionDefinitionId, gameActionDefinitionId, null, null, null,
-                argumentName, null, remainingArgumentNames, null);
+                argumentName, null, remainingArgumentNames, null, null, null);
     }
 
     /**
@@ -71,7 +75,67 @@ public record ClientArgumentPrompt(
             List<String> remainingArgumentNames,
             ArgumentPromptSpec spec) {
         this(gameActionId, gameActionDefinitionId, actionName, null, null, sourceCardId,
-                argumentName, null, remainingArgumentNames, spec);
+                argumentName, null, remainingArgumentNames, spec, null, null);
+    }
+
+    /**
+     * Backward-compatible 10-argument constructor omitting {@code actionDescriptionI18n}.
+     *
+     * @param gameActionId           active game action entity UUID, must not be null
+     * @param gameActionDefinitionId static {@code GameActionDefinition} identifier, must not be null
+     * @param actionName             human-readable display name of the action
+     * @param actionDescription      optional human-readable summary of what the action does
+     * @param disciplines            optional ordered list of required discipline codes
+     * @param sourceCardId           optional card ID backing the action
+     * @param argumentName           currently expected argument name, must not be null
+     * @param argumentDescription    optional human-readable description of what the argument expects
+     * @param remainingArgumentNames ordered list of remaining argument names
+     * @param spec                   optional structured {@link ArgumentPromptSpec}
+     */
+    public ClientArgumentPrompt(
+            UUID gameActionId,
+            String gameActionDefinitionId,
+            String actionName,
+            String actionDescription,
+            List<String> disciplines,
+            String sourceCardId,
+            String argumentName,
+            String argumentDescription,
+            List<String> remainingArgumentNames,
+            ArgumentPromptSpec spec) {
+        this(gameActionId, gameActionDefinitionId, actionName, actionDescription, disciplines, sourceCardId,
+                argumentName, argumentDescription, remainingArgumentNames, spec, null, null);
+    }
+
+    /**
+     * Backward-compatible 11-argument constructor omitting {@code cancellable}.
+     *
+     * @param gameActionId           active game action entity UUID, must not be null
+     * @param gameActionDefinitionId static {@code GameActionDefinition} identifier, must not be null
+     * @param actionName             human-readable display name of the action
+     * @param actionDescription      optional human-readable summary of what the action does
+     * @param disciplines            optional ordered list of required discipline codes
+     * @param sourceCardId           optional card ID backing the action
+     * @param argumentName           currently expected argument name, must not be null
+     * @param argumentDescription    optional human-readable description of what the argument expects
+     * @param remainingArgumentNames ordered list of remaining argument names
+     * @param spec                   optional structured {@link ArgumentPromptSpec}
+     * @param actionDescriptionI18n  optional structured localization descriptor
+     */
+    public ClientArgumentPrompt(
+            UUID gameActionId,
+            String gameActionDefinitionId,
+            String actionName,
+            String actionDescription,
+            List<String> disciplines,
+            String sourceCardId,
+            String argumentName,
+            String argumentDescription,
+            List<String> remainingArgumentNames,
+            ArgumentPromptSpec spec,
+            ClientLocalizedText actionDescriptionI18n) {
+        this(gameActionId, gameActionDefinitionId, actionName, actionDescription, disciplines, sourceCardId,
+                argumentName, argumentDescription, remainingArgumentNames, spec, actionDescriptionI18n, null);
     }
 
     /**

@@ -162,6 +162,21 @@ public final class ClientStateSerializer {
         List<CardView> viewerHandCards = new ArrayList<>();
         List<View> tableCandidates = new ArrayList<>();
 
+        Optional<GameActionView> currentGameAction = game.view().currentGameAction();
+        GameActionView hiddenGatheringAction = currentGameAction
+                .filter(ga -> ga.isCancellableDuringArguments()
+                        && (viewerPlayerId == null || !viewerPlayerId.equals(ga.controllerId())))
+                .orElse(null);
+        UUID hiddenCardId = hiddenGatheringAction != null
+                ? hiddenGatheringAction.optionalId(Attributes.PLAYED_FROM_HAND_CARD).orElse(null)
+                : null;
+        UUID hiddenLogId = hiddenGatheringAction != null
+                ? hiddenGatheringAction.optionalId(Attributes.ACTION_LOG_ID).orElse(null)
+                : null;
+        Optional<GameActionView> visibleGameAction = hiddenGatheringAction != null
+                ? Optional.ofNullable(hiddenGatheringAction.parent())
+                : currentGameAction;
+
         for (View view : game.views().toList()) {
             viewsById.put(view.id(), view);
             EntityType type = view.type();
@@ -175,6 +190,10 @@ public final class ClientStateSerializer {
             Region region = view.optionalEnum(Attributes.REGION, Region.class, null);
             UUID controllerId = view.optionalId(Attributes.CONTROLLER).orElse(null);
             if (controllerId != null && region != null) {
+                if (hiddenCardId != null && view.id().equals(hiddenCardId) && region == Region.AS_IS_PLAYED) {
+                    handCounts.merge(controllerId, 1, Integer::sum);
+                    continue;
+                }
                 switch (region) {
                     case CRYPT -> cryptCounts.merge(controllerId, 1, Integer::sum);
                     case LIBRARY -> libraryCounts.merge(controllerId, 1, Integer::sum);
@@ -203,7 +222,6 @@ public final class ClientStateSerializer {
         PlayerView viewerPlayer = resolveViewerPlayer(viewsById, viewerPlayerId);
         boolean viewerCanAct = viewerPlayer != null && !viewerPlayer.isOusted();
 
-        Optional<GameActionView> currentGameAction = resolveCurrentGameAction(game, viewsById);
         Optional<ActionView> currentAction = game.view().currentAction();
         Optional<ReferendumView> currentReferendum = game.view().currentReferendum();
         Optional<CombatView> currentCombat = game.view().currentCombat();
@@ -230,8 +248,8 @@ public final class ClientStateSerializer {
             List<ClientEntity> entities = projectAndSortEntities(
                     game, tableCandidates, viewerPlayerId, viewerCanAct, viewerHandCards, hasOngoingAction,
                     minionMandatoryOnly);
-            ClientGameAction clientGameAction = currentGameAction.map(ClientStateSerializer::projectGameAction).orElse(null);
-            List<ClientGameAction> gameActionStack = projectGameActionStack(currentGameAction);
+            ClientGameAction clientGameAction = visibleGameAction.map(ClientStateSerializer::projectGameAction).orElse(null);
+            List<ClientGameAction> gameActionStack = projectGameActionStack(visibleGameAction);
             ClientAction clientAction = currentAction.map(ClientStateSerializer::projectAction).orElse(null);
             ClientReferendum clientReferendum = currentReferendum.map(ClientStateSerializer::projectReferendum).orElse(null);
             ClientCombat clientCombat = currentCombat.map(ClientStateSerializer::projectCombat).orElse(null);
@@ -254,7 +272,7 @@ public final class ClientStateSerializer {
                     clientReferendum,
                     clientCombat,
                     prompts,
-                    projectAllActionLogs(viewsById),
+                    projectAllActionLogs(viewsById, hiddenLogId),
                     gameActionStack,
                     Boolean.TRUE);
         }
@@ -271,6 +289,8 @@ public final class ClientStateSerializer {
                 hasOngoingAction,
                 minionMandatoryOnly,
                 currentGameAction,
+                visibleGameAction,
+                hiddenLogId,
                 currentAction,
                 currentReferendum,
                 currentCombat,
@@ -338,6 +358,8 @@ public final class ClientStateSerializer {
             boolean hasOngoingAction,
             boolean minionMandatoryOnly,
             Optional<GameActionView> currentGameAction,
+            Optional<GameActionView> visibleGameAction,
+            UUID hiddenLogId,
             Optional<ActionView> currentAction,
             Optional<ReferendumView> currentReferendum,
             Optional<CombatView> currentCombat,
@@ -412,10 +434,10 @@ public final class ClientStateSerializer {
                 || referendumDirty
                 || combatDirty;
         ClientGameAction clientGameAction = anyContextDirty
-                ? currentGameAction.map(ClientStateSerializer::projectGameAction).orElse(null)
+                ? visibleGameAction.map(ClientStateSerializer::projectGameAction).orElse(null)
                 : null;
         List<ClientGameAction> gameActionStack = anyContextDirty
-                ? projectGameActionStack(currentGameAction)
+                ? projectGameActionStack(visibleGameAction)
                 : null;
         ClientAction clientAction = anyContextDirty
                 ? currentAction.map(ClientStateSerializer::projectAction).orElse(null)
@@ -448,7 +470,7 @@ public final class ClientStateSerializer {
                 clientReferendum,
                 clientCombat,
                 prompts,
-                projectDirtyActionLogs(game, viewsById),
+                projectDirtyActionLogs(game, viewsById, hiddenLogId),
                 gameActionStack,
                 anyContextDirty ? Boolean.TRUE : null);
     }
@@ -752,21 +774,26 @@ public final class ClientStateSerializer {
                 usableActions);
     }
 
-    private static List<ClientActionLogEntry> projectAllActionLogs(Map<UUID, View> viewsById) {
+    private static List<ClientActionLogEntry> projectAllActionLogs(Map<UUID, View> viewsById, UUID hiddenLogId) {
         List<ClientActionLogEntry> entries = viewsById.values().stream()
                 .filter(ActionLogView.class::isInstance)
                 .map(ActionLogView.class::cast)
+                .filter(log -> hiddenLogId == null || !hiddenLogId.equals(log.id()))
                 .sorted(Comparator.comparingInt(ActionLogView::sequence))
                 .map(ClientStateSerializer::projectActionLog)
                 .toList();
         return entries.isEmpty() ? null : entries;
     }
 
-    private static List<ClientActionLogEntry> projectDirtyActionLogs(Game game, Map<UUID, View> viewsById) {
+    private static List<ClientActionLogEntry> projectDirtyActionLogs(
+            Game game,
+            Map<UUID, View> viewsById,
+            UUID hiddenLogId) {
         List<ClientActionLogEntry> entries = game.dirtyEntities().stream()
                 .map(viewsById::get)
                 .filter(ActionLogView.class::isInstance)
                 .map(ActionLogView.class::cast)
+                .filter(log -> hiddenLogId == null || !hiddenLogId.equals(log.id()))
                 .sorted(Comparator.comparingInt(ActionLogView::sequence))
                 .map(ClientStateSerializer::projectActionLog)
                 .toList();
@@ -1019,17 +1046,23 @@ public final class ClientStateSerializer {
                 .flatMap(ga -> ga.currentArgumentName().map(argName -> {
                     GameActionDefinition def = ga.definition();
                     List<String> discs = def.requiredDisciplines();
+                    ClientLocalizedText actionDescI18n = def.localizedDescription(game, null);
+                    String actionDesc = actionDescI18n != null ? actionDescI18n.fallback() : def.description();
                     return new ClientArgumentPrompt(
                             ga.id(),
                             def.id(),
                             def.displayLabel(),
-                            def.description(),
+                            actionDesc,
                             discs.isEmpty() ? null : discs,
                             resolveGameActionCardId(ga),
                             argName,
                             ga.currentArgument().map(GameActionArgument::description).orElse(null),
                             ga.remainingArgumentNames(),
-                            ga.argumentPromptSpec().orElse(null));
+                            ga.argumentPromptSpec().orElse(null),
+                            actionDescI18n,
+                            ga.isCancellableDuringArguments() && viewerId.equals(ga.controllerId())
+                                    ? Boolean.TRUE
+                                    : Boolean.FALSE);
                 }))
                 .orElse(null);
 
@@ -1179,6 +1212,7 @@ public final class ClientStateSerializer {
                 && state != ActionState.MODIFY_ACTION
                 && state != ActionState.SELECT_BLOCKERS
                 && state != ActionState.BLOCK_ATTEMPT
+                && state != ActionState.ACTION_BLOCKED
                 && state != ActionState.BLOCKS_DECLINED
                 && state != ActionState.POST_BLOCK) {
             return null;
@@ -1411,13 +1445,13 @@ public final class ClientStateSerializer {
                 continue;
             }
             if (def.isUsable(game, provider, player)) {
-                actions.add(toChooseAction(def, player.id(), entry.providerId()));
+                actions.add(toChooseAction(game, player, def, entry.providerId()));
             }
         }
         if (game.view().currentWindow() == GameWindow.PAY_COST) {
             GameActionDefinition payRemDef = game.gameActionDefinitions().byId(StandardGameActions.PAY_REMAINING_COST);
             if (payRemDef.isAssignable(game, player) && payRemDef.isUsable(game, player, player)) {
-                actions.add(toChooseAction(payRemDef, player.id(), null));
+                actions.add(toChooseAction(game, player, payRemDef, null));
             }
         }
         for (CardView handCard : viewerHandCards) {
@@ -1427,7 +1461,7 @@ public final class ClientStateSerializer {
                         .filter(def -> isActionAllowedNow(def, hasOngoingAction))
                         .filter(def -> !minionMandatoryOnly || def.isMandatory(game, handCard, player))
                         .filter(def -> def.isAssignable(game, player) && def.isUsable(game, handCard, player))
-                        .forEach(def -> actions.add(toChooseAction(def, handCard.id(), handCard.id())));
+                        .forEach(def -> actions.add(toChooseAction(game, handCard, def, handCard.id())));
             }
         }
         return List.copyOf(actions);
@@ -1450,7 +1484,7 @@ public final class ClientStateSerializer {
                 continue;
             }
             if (def.isUsable(game, provider, minion)) {
-                actions.add(toChooseAction(def, minion.id(), entry.providerId()));
+                actions.add(toChooseAction(game, minion, def, entry.providerId()));
             }
         }
         for (CardView handCard : viewerHandCards) {
@@ -1460,7 +1494,7 @@ public final class ClientStateSerializer {
                         .filter(def -> isActionAllowedNow(def, hasOngoingAction))
                         .filter(def -> !minionMandatoryOnly || def.isMandatory(game, handCard, minion))
                         .filter(def -> def.isAssignable(game, minion) && def.isUsable(game, handCard, minion))
-                        .forEach(def -> actions.add(toChooseAction(def, minion.id(), handCard.id())));
+                        .forEach(def -> actions.add(toChooseAction(game, minion, def, handCard.id())));
             }
         }
         return List.copyOf(actions);
@@ -1482,25 +1516,29 @@ public final class ClientStateSerializer {
                 continue;
             }
             if (def.isUsable(game, provider, target)) {
-                actions.add(toChooseAction(def, target.id(), entry.providerId()));
+                actions.add(toChooseAction(game, target, def, entry.providerId()));
             }
         }
         return List.copyOf(actions);
     }
 
     private static ClientChooseAction toChooseAction(
+            Game game,
+            View target,
             GameActionDefinition def,
-            UUID subjectId,
             UUID providerId) {
         List<String> discs = def.requiredDisciplines();
+        ClientLocalizedText descI18n = def.localizedDescription(game, target);
+        String desc = descI18n != null ? descI18n.fallback() : def.description(game, target);
         return new ClientChooseAction(
                 def.id(),
-                subjectId,
+                target.id(),
                 providerId,
                 def.displayLabel(),
-                def.description(),
+                desc,
                 discs.isEmpty() ? null : discs,
-                def.effectLevel());
+                def.effectLevel(),
+                descI18n);
     }
 
     private static View resolveActionProvider(Game game, UUID providerId, View fallback) {

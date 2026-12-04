@@ -33,6 +33,13 @@ public enum ActionState {
     BLOCK_ATTEMPT,
 
     /**
+     * Acting player has declared the action blocked; players may still play eligible modifiers or reactions
+     * (including blocked-window reactions such as Obedience) before combat begins, but cannot withdraw from
+     * blocking or gain additional stealth or intercept.
+     */
+    ACTION_BLOCKED,
+
+    /**
      * All eligible blockers have declined to block and players exchange final impulse for post-decline
      * modifiers and reactions (such as bleed redirection) prior to resolution.
      */

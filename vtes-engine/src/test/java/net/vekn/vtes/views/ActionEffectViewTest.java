@@ -66,6 +66,7 @@ class ActionEffectViewTest {
                 ActionState.MODIFY_ACTION,
                 ActionState.SELECT_BLOCKERS,
                 ActionState.BLOCK_ATTEMPT,
+                ActionState.ACTION_BLOCKED,
                 ActionState.BLOCKS_DECLINED,
                 ActionState.REFERENDUM,
                 ActionState.IN_COMBAT,

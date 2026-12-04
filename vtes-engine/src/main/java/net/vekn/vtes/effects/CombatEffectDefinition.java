@@ -128,6 +128,26 @@ public interface CombatEffectDefinition {
     }
 
     /**
+     * Returns the number of unconditional additional strikes granted by this combat effect
+     * (used as declarative metadata for UI descriptions).
+     *
+     * @return number of additional strikes granted (default {@code 0})
+     */
+    default int additionalStrikes() {
+        return 0;
+    }
+
+    /**
+     * Returns {@code true} if this combat effect grants a limited additional strike
+     * (used as declarative metadata for UI descriptions).
+     *
+     * @return {@code true} when a limited additional strike is granted
+     */
+    default boolean limitedAdditionalStrike() {
+        return false;
+    }
+
+    /**
      * Returns {@code true} if aggravated damage suffered by the effect's subject is treated as
      * normal damage during mending (allowing standard blood mending).
      *
@@ -253,6 +273,8 @@ public interface CombatEffectDefinition {
         private final List<DamagePreventionSpec> preventionSpecs = new ArrayList<>();
         private final List<StrikeRestrictionPredicate> strikeRestrictions = new ArrayList<>();
         private StrikeDefinition strikeDefinition;
+        private int additionalStrikes;
+        private boolean limitedAdditionalStrike;
         private boolean treatAggravatedAsNormal;
         private int mendingBloodCostPerPoint = 1;
         private boolean mendingForbidden;
@@ -416,6 +438,34 @@ public interface CombatEffectDefinition {
         }
 
         /**
+         * Declares the number of unconditional additional strikes granted by this combat effect
+         * for UI description derivation.
+         *
+         * @param additionalStrikes non-negative additional strike count
+         * @return this builder
+         * @throws IllegalArgumentException if {@code additionalStrikes < 0}
+         */
+        public Builder additionalStrikes(int additionalStrikes) {
+            if (additionalStrikes < 0) {
+                throw new IllegalArgumentException("additionalStrikes must be >= 0, got: " + additionalStrikes);
+            }
+            this.additionalStrikes = additionalStrikes;
+            return this;
+        }
+
+        /**
+         * Declares whether this combat effect grants a limited additional strike
+         * for UI description derivation.
+         *
+         * @param limitedAdditionalStrike {@code true} when a limited additional strike is granted
+         * @return this builder
+         */
+        public Builder limitedAdditionalStrike(boolean limitedAdditionalStrike) {
+            this.limitedAdditionalStrike = limitedAdditionalStrike;
+            return this;
+        }
+
+        /**
          * Configures whether aggravated damage on the subject may be mended as normal damage.
          *
          * @param treatAggravatedAsNormal {@code true} to allow normal mending for aggravated damage
@@ -539,6 +589,8 @@ public interface CombatEffectDefinition {
             List<DamagePreventionSpec> builtPreventions = List.copyOf(preventionSpecs);
             List<StrikeRestrictionPredicate> builtStrikeRestrictions = List.copyOf(strikeRestrictions);
             StrikeDefinition builtStrikeDef = strikeDefinition;
+            int builtAdditionalStrikes = additionalStrikes;
+            boolean builtLimitedAdditionalStrike = limitedAdditionalStrike;
             boolean builtTreatAggAsNormal = treatAggravatedAsNormal;
             int builtMendCost = mendingBloodCostPerPoint;
             boolean builtMendForbidden = mendingForbidden;
@@ -598,6 +650,16 @@ public interface CombatEffectDefinition {
                 @Override
                 public Optional<StrikeDefinition> strikeDefinition() {
                     return Optional.ofNullable(builtStrikeDef);
+                }
+
+                @Override
+                public int additionalStrikes() {
+                    return builtAdditionalStrikes;
+                }
+
+                @Override
+                public boolean limitedAdditionalStrike() {
+                    return builtLimitedAdditionalStrike;
                 }
 
                 @Override

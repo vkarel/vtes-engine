@@ -37,6 +37,14 @@ export interface ClientValue {
   explanations?: string[] | null;
 }
 
+export interface ClientLocalizedText {
+  key?: string | null;
+  params?: Record<string, string | number | boolean | ClientLocalizedText> | null;
+  parts?: ClientLocalizedText[] | null;
+  separator?: string | null;
+  fallback?: string | null;
+}
+
 export interface ClientChooseAction {
   actionId: string;
   subjectId?: string | null;
@@ -45,6 +53,7 @@ export interface ClientChooseAction {
   description?: string | null;
   disciplines?: string[] | null;
   effectLevel?: string | null;
+  descriptionI18n?: ClientLocalizedText | null;
 }
 
 export interface ClientGame {
@@ -144,6 +153,8 @@ export interface ClientArgumentPrompt {
   argumentDescription?: string | null;
   remainingArgumentNames: string[];
   spec?: ArgumentPromptSpec | null;
+  actionDescriptionI18n?: ClientLocalizedText | null;
+  cancellable?: boolean | null;
 }
 
 export interface ClientActionPrompt {
@@ -583,9 +594,18 @@ export interface DeclarePressCommand {
   correlationId?: string;
 }
 
+export interface CancelGameActionCommand {
+  type: 'CANCEL_GAME_ACTION';
+  gameId: string;
+  playerId: string;
+  gameActionId?: string | null;
+  correlationId?: string;
+}
+
 export type OutboundGameplayCommand =
   | ChooseGameActionCommand
   | ProvideGameActionArgumentCommand
+  | CancelGameActionCommand
   | PassImpulseCommand
   | ChooseStrikeCommand
   | DeclareManeuverCommand

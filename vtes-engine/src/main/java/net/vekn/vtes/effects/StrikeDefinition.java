@@ -2,6 +2,8 @@ package net.vekn.vtes.effects;
 
 import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 
@@ -22,6 +24,8 @@ import net.vekn.vtes.views.View;
 public final class StrikeDefinition {
     private static final StrikeDefinition HAND_STRIKE = builder("hand-strike", StrikeKind.HAND_STRIKE)
             .allowedRanges(CombatRange.CLOSE)
+            .bonusDamage(0)
+            .damageType(DamageType.NORMAL)
             .resolver((game, combat, striker, source, declared, opposing) -> {
                 if (opposing.kind() == StrikeKind.DODGE) {
                     return;
@@ -73,6 +77,11 @@ public final class StrikeDefinition {
     private final StrikeKind kind;
     private final Set<CombatRange> allowedRanges;
     private final boolean firstStrike;
+    private final Integer bonusDamage;
+    private final Integer fixedDamage;
+    private final DamageType damageType;
+    private final boolean undodgeable;
+    private final boolean fortitudeUnpreventable;
     private final StrikeResolver resolver;
 
     private StrikeDefinition(
@@ -80,11 +89,21 @@ public final class StrikeDefinition {
             StrikeKind kind,
             Set<CombatRange> allowedRanges,
             boolean firstStrike,
+            Integer bonusDamage,
+            Integer fixedDamage,
+            DamageType damageType,
+            boolean undodgeable,
+            boolean fortitudeUnpreventable,
             StrikeResolver resolver) {
         this.id = id;
         this.kind = kind;
         this.allowedRanges = allowedRanges;
         this.firstStrike = firstStrike;
+        this.bonusDamage = bonusDamage;
+        this.fixedDamage = fixedDamage;
+        this.damageType = damageType;
+        this.undodgeable = undodgeable;
+        this.fortitudeUnpreventable = fortitudeUnpreventable;
         this.resolver = resolver;
     }
 
@@ -122,6 +141,52 @@ public final class StrikeDefinition {
      */
     public boolean firstStrike() {
         return firstStrike;
+    }
+
+    /**
+     * Returns the optional additive damage bonus above the striking minion's effective strength,
+     * when this strike deals strength-based damage.
+     *
+     * @return optional strength damage bonus
+     */
+    public OptionalInt bonusDamage() {
+        return bonusDamage != null ? OptionalInt.of(bonusDamage) : OptionalInt.empty();
+    }
+
+    /**
+     * Returns the optional fixed damage amount dealt by this strike, when defined.
+     *
+     * @return optional fixed damage amount
+     */
+    public OptionalInt fixedDamage() {
+        return fixedDamage != null ? OptionalInt.of(fixedDamage) : OptionalInt.empty();
+    }
+
+    /**
+     * Returns the optional {@link DamageType} inflicted by this strike.
+     *
+     * @return optional damage type
+     */
+    public Optional<DamageType> damageType() {
+        return Optional.ofNullable(damageType);
+    }
+
+    /**
+     * Returns {@code true} if this strike cannot be dodged.
+     *
+     * @return {@code true} when undodgeable
+     */
+    public boolean undodgeable() {
+        return undodgeable;
+    }
+
+    /**
+     * Returns {@code true} if damage dealt by this strike cannot be prevented by cards requiring Fortitude.
+     *
+     * @return {@code true} when Fortitude-unpreventable
+     */
+    public boolean fortitudeUnpreventable() {
+        return fortitudeUnpreventable;
     }
 
     /**
@@ -228,6 +293,9 @@ public final class StrikeDefinition {
         return builder(id, kind)
                 .allowedRanges(ranges)
                 .firstStrike(firstStrike)
+                .fixedDamage(amount)
+                .damageType(damageType)
+                .fortitudeUnpreventable(fortitudeUnpreventable)
                 .resolver((game, combat, striker, source, declared, opposing) -> {
                     if (opposing.kind() == StrikeKind.DODGE || amount <= 0) {
                         return;
@@ -326,6 +394,10 @@ public final class StrikeDefinition {
         return builder(id, kind)
                 .allowedRanges(CombatRange.CLOSE)
                 .firstStrike(firstStrike)
+                .bonusDamage(bonusDamage)
+                .damageType(damageType)
+                .undodgeable(undodgeable)
+                .fortitudeUnpreventable(fortitudeUnpreventable)
                 .resolver((game, combat, striker, source, declared, opposing) -> {
                     if (!undodgeable && opposing.kind() == StrikeKind.DODGE) {
                         return;
@@ -370,6 +442,11 @@ public final class StrikeDefinition {
         private final StrikeKind kind;
         private Set<CombatRange> allowedRanges = EnumSet.of(CombatRange.CLOSE);
         private boolean firstStrike;
+        private Integer bonusDamage;
+        private Integer fixedDamage;
+        private DamageType damageType;
+        private boolean undodgeable;
+        private boolean fortitudeUnpreventable;
         private StrikeResolver resolver = (game, combat, striker, source, declared, opposing) -> {
         };
 
@@ -427,6 +504,61 @@ public final class StrikeDefinition {
         }
 
         /**
+         * Sets the additive damage bonus above effective strength for strength-based strikes.
+         *
+         * @param bonusDamage strength damage bonus
+         * @return this builder
+         */
+        public Builder bonusDamage(int bonusDamage) {
+            this.bonusDamage = bonusDamage;
+            return this;
+        }
+
+        /**
+         * Sets the fixed damage amount dealt by this strike.
+         *
+         * @param fixedDamage fixed damage amount
+         * @return this builder
+         */
+        public Builder fixedDamage(int fixedDamage) {
+            this.fixedDamage = fixedDamage;
+            return this;
+        }
+
+        /**
+         * Sets the {@link DamageType} inflicted by this strike.
+         *
+         * @param damageType damage type, may be null
+         * @return this builder
+         */
+        public Builder damageType(DamageType damageType) {
+            this.damageType = damageType;
+            return this;
+        }
+
+        /**
+         * Sets whether this strike cannot be dodged.
+         *
+         * @param undodgeable {@code true} when undodgeable
+         * @return this builder
+         */
+        public Builder undodgeable(boolean undodgeable) {
+            this.undodgeable = undodgeable;
+            return this;
+        }
+
+        /**
+         * Sets whether damage from this strike cannot be prevented by cards requiring Fortitude.
+         *
+         * @param fortitudeUnpreventable {@code true} when Fortitude-unpreventable
+         * @return this builder
+         */
+        public Builder fortitudeUnpreventable(boolean fortitudeUnpreventable) {
+            this.fortitudeUnpreventable = fortitudeUnpreventable;
+            return this;
+        }
+
+        /**
          * Sets the custom strike resolution strategy.
          *
          * @param resolver resolution callback, must not be null
@@ -443,7 +575,17 @@ public final class StrikeDefinition {
          * @return constructed {@link StrikeDefinition}
          */
         public StrikeDefinition build() {
-            return new StrikeDefinition(id, kind, Set.copyOf(allowedRanges), firstStrike, resolver);
+            return new StrikeDefinition(
+                    id,
+                    kind,
+                    Set.copyOf(allowedRanges),
+                    firstStrike,
+                    bonusDamage,
+                    fixedDamage,
+                    damageType,
+                    undodgeable,
+                    fortitudeUnpreventable,
+                    resolver);
         }
     }
 }

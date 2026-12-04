@@ -233,6 +233,29 @@ public class PlayerView extends View {
     }
 
     /**
+     * Removes one pending delayed card replacement for {@code releasePhase} (e.g., when
+     * cancelling an action before its arguments are submitted).
+     *
+     * @param releasePhase the phase whose delayed replacement count should be decremented
+     */
+    public void removeDelayedReplacement(Phase releasePhase) {
+        if (releasePhase == null) {
+            return;
+        }
+        java.util.Map<Phase, Integer> counts = parseDelayedReplacements();
+        Integer current = counts.get(releasePhase);
+        if (current == null || current <= 0) {
+            return;
+        }
+        if (current == 1) {
+            counts.remove(releasePhase);
+        } else {
+            counts.put(releasePhase, current - 1);
+        }
+        writeDelayedReplacements(counts);
+    }
+
+    /**
      * Returns the total number of pending delayed card replacements across all
      * phases.
      *

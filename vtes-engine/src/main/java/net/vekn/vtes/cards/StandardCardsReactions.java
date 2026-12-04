@@ -1492,11 +1492,11 @@ final class StandardCardsReactions {
                 .type("Reaction")
                 .disciplines("dom")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction().onlyWhenBlocked())
                         .assignable(allOf(isVampire(), hasDiscipline("dom")))
                         .usable(isReadyToReact()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction().onlyWhenBlocked())
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
                         .usable(isReadyToReact())));
 

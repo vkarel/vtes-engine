@@ -224,6 +224,7 @@ class ActionMessagesTest {
         assertThat(typeNames).containsExactlyInAnyOrder(
                 "CHOOSE_GAME_ACTION",
                 "PROVIDE_GAME_ACTION_ARGUMENT",
+                "CANCEL_GAME_ACTION",
                 "DECLARE_BLOCK",
                 "CEASE_BLOCK",
                 "DECLINE_BLOCKS",

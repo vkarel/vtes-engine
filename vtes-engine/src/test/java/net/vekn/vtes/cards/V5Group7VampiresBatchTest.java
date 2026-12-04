@@ -611,7 +611,7 @@ class V5Group7VampiresBatchTest {
         }
         assertThat(combat.step()).isEqualTo(CombatStep.CHOOSE_STRIKES);
 
-        // Pass 0: Torque plays Dust Up [pot] (action index 2) -> +2 hand strike damage (1 + 2 = 3)
+        // Pass 0: Torque plays Dust Up [pot] (action index 2) -> auto-declares and locks the 3-damage hand strike
         var dustUpActions = t.env().cards().byId("100597").gameActions(t.game())
                 .map(def -> def.id())
                 .toList();
@@ -619,19 +619,8 @@ class V5Group7VampiresBatchTest {
         chooseAction(t, t.aliceExt(), t.alice(), dustUpActions.get(2), torque.id(), dustUp.id());
         passCancelWindow(t);
 
-        CombatEffectView dustUpEffect = combat.attachedEffects().stream()
-                .filter(e -> "100597".equals(e.cardId()))
-                .findFirst()
-                .orElseThrow();
-
-        // Torque chooses Dust Up's hand strike; opponent chooses plain hand strike
-        t.game().input().receive(t.aliceExt(), ChooseStrike.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .kind(StrikeKind.HAND_STRIKE)
-                .sourceCardId(dustUpEffect.id())
-                .strikeDefinitionId(dustUpEffect.definitionId())
-                .build());
-        t.game().handleAllEvents();
+        assertThat(combat.actingDeclaredStrike()).isPresent();
+        assertThat(combat.impulsePlayerId()).contains(t.bob().id());
         t.game().input().receive(t.bobExt(), ChooseStrike.builder()
                 .gameId(t.game().id()).playerId(t.bob().id())
                 .kind(StrikeKind.HAND_STRIKE)

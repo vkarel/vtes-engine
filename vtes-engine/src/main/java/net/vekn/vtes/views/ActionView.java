@@ -726,7 +726,7 @@ public class ActionView extends View {
     public List<UUID> impulseOrder() {
         List<UUID> order = new ArrayList<>();
         UUID actorId = actingPlayerId();
-        if (state() == ActionState.BLOCK_ATTEMPT) {
+        if (state() == ActionState.BLOCK_ATTEMPT || state() == ActionState.ACTION_BLOCKED) {
             currentBlockingPlayerId().ifPresent(id -> addIfActive(order, id));
             addIfActive(order, actorId);
         } else {
@@ -1757,6 +1757,7 @@ public class ActionView extends View {
         if (order.size() <= 1 || blockingPlayerId.equals(actingPlayerId())) {
             enterResolving(ActionOutcome.BLOCKED);
         } else {
+            set(Attributes.ACTION_STEP, ActionState.ACTION_BLOCKED);
             set(Attributes.CONSECUTIVE_PASSES, order.size() - 1);
             set(Attributes.IMPULSE_PLAYER, blockingPlayerId);
             syncGameWindow();
@@ -1790,6 +1791,7 @@ public class ActionView extends View {
                 || current == ActionState.MODIFY_ACTION
                 || current == ActionState.SELECT_BLOCKERS
                 || current == ActionState.BLOCK_ATTEMPT
+                || current == ActionState.ACTION_BLOCKED
                 || current == ActionState.BLOCKS_DECLINED
                 || current == ActionState.POST_BLOCK
                 || current == ActionState.POST_ACTION,
@@ -1863,6 +1865,20 @@ public class ActionView extends View {
             return;
         }
 
+        if (current == ActionState.ACTION_BLOCKED) {
+            UUID blockerId = blockingMinionId().orElse(null);
+            UUID blockerPlayerId = currentBlockingPlayerId().orElse(actingPlayerId());
+            game().view().recordActionStatusLog(
+                    blockerPlayerId,
+                    blockerId,
+                    "block_succeeded",
+                    "Block succeeded",
+                    intercept() + " vs " + stealth());
+            enterResolving(ActionOutcome.BLOCKED);
+            context.leave();
+            return;
+        }
+
         // BLOCK_ATTEMPT with full-table passes
         if (intercept() >= stealth()) {
             UUID blockerId = blockingMinionId().orElse(null);
@@ -1930,6 +1946,8 @@ public class ActionView extends View {
                 || state() == ActionState.BLOCKS_DECLINED) {
             enforceBlockRestrictions();
             syncGameWindow();
+        } else if (state() == ActionState.ACTION_BLOCKED) {
+            syncGameWindow();
         } else if (state() == ActionState.REFERENDUM) {
             game().view().currentReferendum().ifPresent(ref -> ref.onEffectAttached(effectView));
         }
@@ -1948,6 +1966,7 @@ public class ActionView extends View {
                 || current == ActionState.MODIFY_ACTION
                 || current == ActionState.SELECT_BLOCKERS
                 || current == ActionState.BLOCK_ATTEMPT
+                || current == ActionState.ACTION_BLOCKED
                 || current == ActionState.BLOCKS_DECLINED) {
             enterResolving(ActionOutcome.FAILED);
         }
@@ -1989,6 +2008,7 @@ public class ActionView extends View {
                 && current != ActionState.MODIFY_ACTION
                 && current != ActionState.SELECT_BLOCKERS
                 && current != ActionState.BLOCK_ATTEMPT
+                && current != ActionState.ACTION_BLOCKED
                 && current != ActionState.BLOCKS_DECLINED) {
             return;
         }
@@ -2049,6 +2069,7 @@ public class ActionView extends View {
                 && current != ActionState.MODIFY_ACTION
                 && current != ActionState.SELECT_BLOCKERS
                 && current != ActionState.BLOCK_ATTEMPT
+                && current != ActionState.ACTION_BLOCKED
                 && current != ActionState.BLOCKS_DECLINED) {
             return;
         }
@@ -2287,6 +2308,7 @@ public class ActionView extends View {
                 && current != ActionState.MODIFY_ACTION
                 && current != ActionState.SELECT_BLOCKERS
                 && current != ActionState.BLOCK_ATTEMPT
+                && current != ActionState.ACTION_BLOCKED
                 && current != ActionState.BLOCKS_DECLINED) {
             return;
         }

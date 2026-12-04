@@ -361,23 +361,12 @@ class TwoPlayerCombatBatchC2Test {
         passBothCombatImpulses(f, combat); // DETERMINE_RANGE -> BEFORE_STRIKES
         passBothCombatImpulses(f, combat); // BEFORE_STRIKES -> CHOOSE_STRIKES
 
-        // Alice plays [ani] Dust Up -> hand strike +1 (2N), cannot be dodged
+        // Alice plays [ani] Dust Up -> hand strike +1 (2N), cannot be dodged (auto-declared)
         playCombatCard(f, f.alice(), aliceActor, aliceDustAni, "100597");
-        CombatEffectView aniEffect = combat.attachedEffects().stream()
-                .filter(e -> "100597".equals(e.definitionId())).findFirst().orElseThrow();
-        f.game().input().receive(f.aliceExtId(), ChooseStrike.builder()
-                .gameId(f.game().id()).playerId(f.alice().id())
-                .kind(StrikeKind.HAND_STRIKE).sourceCardId(aniEffect.id()).strikeDefinitionId("100597:ani").build());
-        drainEvents(f.game());
+        assertThat(combat.actingDeclaredStrike()).isPresent();
 
         // Bob plays Dodge, but [ani] Dust Up cannot be dodged -> Bob still takes 2 damage
         playCombatCard(f, f.bob(), bobDefender, bobDodge, "100567");
-        CombatEffectView dodgeEffect = combat.attachedEffects().stream()
-                .filter(e -> "100567".equals(e.definitionId())).findFirst().orElseThrow();
-        f.game().input().receive(f.bobExtId(), ChooseStrike.builder()
-                .gameId(f.game().id()).playerId(f.bob().id())
-                .kind(StrikeKind.DODGE).sourceCardId(dodgeEffect.id()).strikeDefinitionId("100567").build());
-        drainEvents(f.game());
 
         assertThat(combat.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
         passBothCombatImpulses(f, combat);
@@ -395,20 +384,9 @@ class TwoPlayerCombatBatchC2Test {
         View aliceDustCel = addHandCard(f.game(), f.alice(), "100597", 2);
         playCombatCard(f, f.alice(), aliceActor, aliceDustCel, "100597_2");
         assertThat(combat.additionalStrikes(aliceActor.id())).isEqualTo(1);
-        CombatEffectView celEffect = combat.attachedEffects().stream()
-                .filter(e -> "100597_2".equals(e.definitionId())).findFirst().orElseThrow();
-        f.game().input().receive(f.aliceExtId(), ChooseStrike.builder()
-                .gameId(f.game().id()).playerId(f.alice().id())
-                .kind(StrikeKind.DODGE).sourceCardId(celEffect.id()).strikeDefinitionId("100597:dodge").build());
-        drainEvents(f.game());
+        assertThat(combat.actingDeclaredStrike()).isPresent();
 
         playCombatCard(f, f.bob(), bobDefender, bobDustPot, "100597_3");
-        CombatEffectView potEffect = combat.attachedEffects().stream()
-                .filter(e -> "100597_3".equals(e.definitionId())).findFirst().orElseThrow();
-        f.game().input().receive(f.bobExtId(), ChooseStrike.builder()
-                .gameId(f.game().id()).playerId(f.bob().id())
-                .kind(StrikeKind.HAND_STRIKE).sourceCardId(potEffect.id()).strikeDefinitionId("100597:pot").build());
-        drainEvents(f.game());
         assertThat(aliceActor.blood()).isEqualTo(5); // Dodged Bob's [pot] strike
         assertThat(combat.step()).isEqualTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
     }
@@ -438,13 +416,7 @@ class TwoPlayerCombatBatchC2Test {
         combat.setRange(CombatRange.CLOSE);
         playCombatCard(f, f.alice(), aliceActor, bloodFury, "100201_2"); // costs 1 blood -> 4 left
         assertThat(aliceActor.blood()).isEqualTo(4);
-        CombatEffectView furyEffect = combat.attachedEffects().stream()
-                .filter(e -> "100201_2".equals(e.definitionId())).findFirst().orElseThrow();
-
-        f.game().input().receive(f.aliceExtId(), ChooseStrike.builder()
-                .gameId(f.game().id()).playerId(f.alice().id())
-                .kind(StrikeKind.HAND_STRIKE).sourceCardId(furyEffect.id()).strikeDefinitionId("100201:sup").build());
-        drainEvents(f.game());
+        assertThat(combat.actingDeclaredStrike()).isPresent();
         f.game().input().receive(f.bobExtId(), ChooseStrike.builder()
                 .gameId(f.game().id()).playerId(f.bob().id())
                 .kind(StrikeKind.WEAPON_STRIKE).weaponCardId(magnum.id()).build());
@@ -491,13 +463,7 @@ class TwoPlayerCombatBatchC2Test {
         passBothCombatImpulses(f, combat); // BEFORE_STRIKES -> CHOOSE_STRIKES
 
         playCombatCard(f, f.alice(), aliceActor, soulBurn, "101829_2"); // costs 1 blood -> 4 left
-        CombatEffectView burnEffect = combat.attachedEffects().stream()
-                .filter(e -> "101829_2".equals(e.definitionId())).findFirst().orElseThrow();
-
-        f.game().input().receive(f.aliceExtId(), ChooseStrike.builder()
-                .gameId(f.game().id()).playerId(f.alice().id())
-                .kind(StrikeKind.SPECIAL).sourceCardId(burnEffect.id()).strikeDefinitionId("101829:sup").build());
-        drainEvents(f.game());
+        assertThat(combat.actingDeclaredStrike()).isPresent();
         f.game().input().receive(f.bobExtId(), ChooseStrike.builder()
                 .gameId(f.game().id()).playerId(f.bob().id())
                 .kind(StrikeKind.WEAPON_STRIKE).weaponCardId(magnum.id()).build());
@@ -630,16 +596,11 @@ class TwoPlayerCombatBatchC2Test {
 
         playCombatCard(f, f.alice(), aliceActor, vermin, "102266_2");
         assertThat(combat.additionalStrikes(aliceActor.id())).isEqualTo(1);
-        CombatEffectView dodgeEffect = combat.attachedEffects().stream()
-                .filter(e -> "102266_2".equals(e.definitionId())).findFirst().orElseThrow();
         CombatEffectView burnEffect = combat.attachedEffects().stream()
                 .filter(e -> "102266:burn_weapon".equals(e.definitionId())).findFirst().orElseThrow();
 
-        // Pass 0: Alice dodges Bob's .44 Magnum shot
-        f.game().input().receive(f.aliceExtId(), ChooseStrike.builder()
-                .gameId(f.game().id()).playerId(f.alice().id())
-                .kind(StrikeKind.DODGE).sourceCardId(dodgeEffect.id()).strikeDefinitionId("102266:dodge_sup").build());
-        drainEvents(f.game());
+        // Pass 0: Alice's Dodge was auto-declared when playing Voracious Vermin; Bob shoots .44 Magnum
+        assertThat(combat.actingDeclaredStrike()).isPresent();
         f.game().input().receive(f.bobExtId(), ChooseStrike.builder()
                 .gameId(f.game().id()).playerId(f.bob().id())
                 .kind(StrikeKind.WEAPON_STRIKE).weaponCardId(magnum.id()).build());
@@ -678,11 +639,8 @@ class TwoPlayerCombatBatchC2Test {
         CombatEffectView windEffect = combat.attachedEffects().stream()
                 .filter(e -> "102185_2".equals(e.definitionId())).findFirst().orElseThrow();
 
-        // Pass 0: Alice dodges Bob's first hand strike
-        f.game().input().receive(f.aliceExtId(), ChooseStrike.builder()
-                .gameId(f.game().id()).playerId(f.alice().id())
-                .kind(StrikeKind.DODGE).sourceCardId(windEffect.id()).strikeDefinitionId("102185:dodge_sup").build());
-        drainEvents(f.game());
+        // Pass 0: Wind Dance auto-declared Alice's dodge; Bob declares first hand strike
+        assertThat(combat.actingDeclaredStrike()).isPresent();
         f.game().input().receive(f.bobExtId(), ChooseStrike.builder()
                 .gameId(f.game().id()).playerId(f.bob().id())
                 .kind(StrikeKind.HAND_STRIKE).build());

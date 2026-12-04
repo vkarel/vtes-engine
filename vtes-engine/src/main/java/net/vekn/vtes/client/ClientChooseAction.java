@@ -15,10 +15,11 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param actionId    game action definition identifier, must not be null
  * @param subjectId   subject entity UUID (nullable)
  * @param providerId  provider entity UUID (nullable)
- * @param label       optional human-readable display label (e.g. {@code "Dust Up [ani]"})
- * @param description optional human-readable summary of what the action does
- * @param disciplines optional ordered list of required discipline codes (lowercase = inferior, UPPERCASE = superior)
- * @param effectLevel optional mode level ({@code "inferior"} or {@code "superior"})
+ * @param label           optional human-readable display label (e.g. {@code "Dust Up [ani]"})
+ * @param description     optional human-readable summary of what the action does
+ * @param disciplines     optional ordered list of required discipline codes (lowercase = inferior, UPPERCASE = superior)
+ * @param effectLevel     optional mode level ({@code "inferior"} or {@code "superior"})
+ * @param descriptionI18n optional structured localization descriptor for {@code description}
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ClientChooseAction(
@@ -28,7 +29,8 @@ public record ClientChooseAction(
         String label,
         String description,
         List<String> disciplines,
-        String effectLevel) {
+        String effectLevel,
+        ClientLocalizedText descriptionI18n) {
 
     /**
      * Backward-compatible constructor omitting presentation metadata.
@@ -38,7 +40,29 @@ public record ClientChooseAction(
      * @param providerId provider entity UUID (nullable)
      */
     public ClientChooseAction(String actionId, UUID subjectId, UUID providerId) {
-        this(actionId, subjectId, providerId, null, null, null, null);
+        this(actionId, subjectId, providerId, null, null, null, null, null);
+    }
+
+    /**
+     * Backward-compatible constructor omitting {@code descriptionI18n}.
+     *
+     * @param actionId    game action definition identifier, must not be null
+     * @param subjectId   subject entity UUID (nullable)
+     * @param providerId  provider entity UUID (nullable)
+     * @param label       optional human-readable display label
+     * @param description optional human-readable summary of what the action does
+     * @param disciplines optional ordered list of required discipline codes
+     * @param effectLevel optional mode level ({@code "inferior"} or {@code "superior"})
+     */
+    public ClientChooseAction(
+            String actionId,
+            UUID subjectId,
+            UUID providerId,
+            String label,
+            String description,
+            List<String> disciplines,
+            String effectLevel) {
+        this(actionId, subjectId, providerId, label, description, disciplines, effectLevel, null);
     }
 
     /**

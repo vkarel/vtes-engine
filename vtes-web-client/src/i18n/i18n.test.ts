@@ -4,9 +4,11 @@ import { formatPairedActionOptionLabel } from '../components/cardInteractionUtil
 import { formatStrikeOptionLabel } from '../components/combatPromptUtils';
 import { buildReferendumTally } from '../components/referendumOverlayUtils';
 import i18n, {
+  translateActionDescription,
   translateArgumentLabel,
   translateEntityType,
   translateGameAction,
+  translateLocalizedText,
   translateOptionDomain,
   translateOptionLabel,
   translatePhase,
@@ -134,6 +136,90 @@ describe('i18n', () => {
     );
     expect(tally.inFavor.voters.map((v) => v.label)).toEqual(['p1', 'Blok Prisků']);
     expect(tally.against.voters[0]?.amountLabel).toBe('Hlas');
+
+    await i18n.changeLanguage('en');
+  });
+
+  it('translates structured ClientLocalizedText action and strike descriptions in EN and CS', async () => {
+    const dustUpCel = {
+      parts: [
+        { key: 'actionDesc.strike.dodge', fallback: 'Dodge' },
+        { key: 'actionDesc.combat.limitedAdditionalStrike', fallback: '+1 limited additional strike' },
+      ],
+      separator: ', ',
+      fallback: 'Dodge, +1 limited additional strike',
+    };
+    const dustUpPot = {
+      key: 'actionDesc.strike.handStrikeFor',
+      params: { amount: 3 },
+      fallback: 'Hand strike for 3',
+    };
+    const dustUpAni = {
+      key: 'actionDesc.withQualifiers',
+      params: {
+        base: {
+          key: 'actionDesc.strike.handStrikeFor',
+          params: { amount: 2 },
+          fallback: 'Hand strike for 2',
+        },
+        qualifiers: {
+          key: 'actionDesc.qualifier.undodgeable',
+          fallback: 'undodgeable',
+        },
+      },
+      fallback: 'Hand strike for 2 (undodgeable)',
+    };
+    const blurSup = {
+      key: 'actionDesc.combat.additionalStrikeMany',
+      params: { count: 2 },
+      fallback: '+2 additional strikes',
+    };
+    const bleedStealth = {
+      key: 'actionDesc.action.withStealth',
+      params: {
+        action: { key: 'actionDesc.action.bleed', fallback: 'Bleed' },
+        stealth: 1,
+      },
+      fallback: 'Bleed (+1 stealth)',
+    };
+    const customUnknown = {
+      key: 'actionDesc.byAction.custom_card',
+      fallback: 'Custom effect fallback',
+    };
+
+    await i18n.changeLanguage('en');
+    expect(translateLocalizedText(i18n.t, dustUpCel)).toBe('Dodge, +1 limited additional strike');
+    expect(translateLocalizedText(i18n.t, dustUpPot)).toBe('Hand strike for 3');
+    expect(translateLocalizedText(i18n.t, dustUpAni)).toBe('Hand strike for 2 (undodgeable)');
+    expect(translateLocalizedText(i18n.t, blurSup)).toBe('+2 additional strikes');
+    expect(translateLocalizedText(i18n.t, bleedStealth)).toBe('Bleed (+1 stealth)');
+    expect(translateLocalizedText(i18n.t, customUnknown)).toBe('Custom effect fallback');
+
+    await i18n.changeLanguage('cs');
+    expect(translateLocalizedText(i18n.t, dustUpCel)).toBe('Úhyb, +1 omezený další úder');
+    expect(translateLocalizedText(i18n.t, dustUpPot)).toBe('Úder rukou za 3');
+    expect(translateLocalizedText(i18n.t, dustUpAni)).toBe('Úder rukou za 2 (nelze uhnout)');
+    expect(translateLocalizedText(i18n.t, blurSup)).toBe('+2 další údery');
+    expect(translateLocalizedText(i18n.t, bleedStealth)).toBe('Bleed (+1 nenápadnost)');
+    expect(translateLocalizedText(i18n.t, customUnknown)).toBe('Custom effect fallback');
+    expect(translateActionDescription(i18n.t, null, 'Plain fallback')).toBe('Plain fallback');
+
+    expect(
+      formatPairedActionOptionLabel(
+        {
+          actionId: '100597_cel',
+          subjectId: 'm1',
+          providerId: 'c1',
+          label: 'Dust Up [cel]',
+          description: 'Dodge, +1 limited additional strike',
+          descriptionI18n: dustUpCel,
+        },
+        0,
+        [],
+        undefined,
+        i18n.t,
+      ),
+    ).toBe('Dust Up [cel] — Úhyb, +1 omezený další úder');
 
     await i18n.changeLanguage('en');
   });

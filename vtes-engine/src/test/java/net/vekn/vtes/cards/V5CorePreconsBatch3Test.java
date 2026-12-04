@@ -216,17 +216,8 @@ class V5CorePreconsBatch3Test {
         t.game().view().setWindow(GameWindow.COMBAT_CHOOSE_STRIKES);
         chooseAction(t, t.aliceExt(), t.alice(), "201547:dodge", flavio.id(), flavio.id());
         passCancelWindow(t);
-        var strikes = combat.legalStrikeCandidates(flavio.id()).stream()
-                .filter(c -> c.kind() == StrikeKind.DODGE)
-                .toList();
-        assertThat(strikes).isNotEmpty();
-        t.game().input().receive(t.aliceExt(), ChooseStrike.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .kind(StrikeKind.DODGE)
-                .sourceCardId(strikes.getFirst().sourceCardId())
-                .strikeDefinitionId(strikes.getFirst().strikeDefinitionId())
-                .build());
-        t.game().handleAllEvents();
+        assertThat(combat.actingDeclaredStrike()).isPresent();
+        assertThat(combat.impulsePlayerId()).contains(t.bob().id());
         assertThat(flavio.optionalId(Attributes.FLAVIO_DODGE_COMBAT_ID)).contains(combat.id());
 
         t.game().view().set(Attributes.CURRENT_COMBAT, (UUID) null);

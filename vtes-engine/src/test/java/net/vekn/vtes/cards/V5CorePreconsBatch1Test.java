@@ -320,16 +320,7 @@ class V5CorePreconsBatch1Test {
         String infRoundId = t.env().cards().byId("102215").gameActions(t.game()).toList().get(0).id();
         chooseAction(t, t.aliceExt(), t.alice(), infRoundId, larissa.id(), roundhouse.id());
         passCancelWindow(t);
-        var strikes = combat2.legalStrikeCandidates(larissa.id()).stream()
-                .filter(c -> c.strikeDefinitionId() != null)
-                .toList();
-        assertThat(strikes).isNotEmpty();
-        t.game().input().receive(t.aliceExt(), ChooseStrike.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .kind(strikes.getFirst().kind())
-                .sourceCardId(strikes.getFirst().sourceCardId())
-                .strikeDefinitionId(strikes.getFirst().strikeDefinitionId()).build());
-        t.game().handleAllEvents();
+        assertThat(combat2.actingDeclaredStrike()).isPresent();
         t.game().input().receive(t.bobExt(), ChooseStrike.builder()
                 .gameId(t.game().id()).playerId(t.bob().id())
                 .kind(StrikeKind.HAND_STRIKE).build());

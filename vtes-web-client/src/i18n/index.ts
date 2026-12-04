@@ -2,6 +2,7 @@ import i18next, { type TFunction } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 import { loadPersistedSettings } from '../store/settingsSlice';
+import type { ClientLocalizedText } from '../types/protocol';
 import cs from './locales/cs.json';
 import en from './locales/en.json';
 
@@ -103,6 +104,66 @@ export function translateOptionLabel(
   fallbackLabel: string,
 ): string {
   return t(`options.${domain}.${value}`, { defaultValue: fallbackLabel });
+}
+
+/**
+ * Recursively resolves a structured {@link ClientLocalizedText} descriptor using {@code t},
+ * falling back to {@code fallback} when a key has no translation.
+ */
+export function translateLocalizedText(
+  t: TFunction,
+  text: ClientLocalizedText | null | undefined,
+): string | null {
+  if (!text) {
+    return null;
+  }
+  if (text.parts && text.parts.length > 0) {
+    const translatedParts = text.parts
+      .map((part) => translateLocalizedText(t, part))
+      .filter((part): part is string => part !== null && part.length > 0);
+    if (translatedParts.length > 0) {
+      return translatedParts.join(text.separator ?? ', ');
+    }
+  }
+  if (text.key) {
+    const resolvedParams: Record<string, string | number | boolean> = {};
+    if (text.params) {
+      for (const [paramKey, paramValue] of Object.entries(text.params)) {
+        if (paramValue !== null && typeof paramValue === 'object') {
+          const nested = translateLocalizedText(t, paramValue);
+          if (nested !== null) {
+            resolvedParams[paramKey] = nested;
+          }
+        } else {
+          resolvedParams[paramKey] = paramValue;
+        }
+      }
+    }
+    return t(text.key, {
+      ...resolvedParams,
+      defaultValue: text.fallback ?? text.key,
+    });
+  }
+  return text.fallback ?? null;
+}
+
+/**
+ * Translates an action description using its structured {@link ClientLocalizedText} when present,
+ * falling back to the plain {@code fallbackDescription} string.
+ */
+export function translateActionDescription(
+  t: TFunction,
+  i18nText: ClientLocalizedText | null | undefined,
+  fallbackDescription: string | null | undefined,
+): string | null {
+  const translated = translateLocalizedText(t, i18nText);
+  if (translated && translated.trim().length > 0) {
+    return translated;
+  }
+  if (fallbackDescription && fallbackDescription.trim().length > 0) {
+    return fallbackDescription;
+  }
+  return null;
 }
 
 export default i18next;

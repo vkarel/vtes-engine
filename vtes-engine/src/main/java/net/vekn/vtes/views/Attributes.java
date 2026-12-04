@@ -267,6 +267,10 @@ public interface Attributes {
     String ACTING_WEAPON_DAMAGE_SUPPRESSED_ROUND = "actingWeaponDamageSuppressedRound";
     /** Attribute key indicating whether the defending minion's weapon strikes inflict no damage this round. */
     String DEFENDING_WEAPON_DAMAGE_SUPPRESSED_ROUND = "defendingWeaponDamageSuppressedRound";
+    /** Attribute key for the weapon or combat-effect UUID whose maneuver committed the acting minion's initial strike this round. */
+    String ACTING_COMMITTED_STRIKE_SOURCE = "actingCommittedStrikeSource";
+    /** Attribute key for the weapon or combat-effect UUID whose maneuver committed the defending minion's initial strike this round. */
+    String DEFENDING_COMMITTED_STRIKE_SOURCE = "defendingCommittedStrikeSource";
     /** Attribute key indicating whether frenzy cards cannot be used on the acting minion this combat. */
     String ACTING_FRENZY_BLOCKED = "actingFrenzyBlocked";
     /** Attribute key indicating whether frenzy cards cannot be used on the defending minion this combat. */
@@ -649,4 +653,12 @@ public interface Attributes {
     String QADIR_EQUIP_USED = "qadirEquipUsed";
     /** Combat UUID on {@code Torque} tracking the combat in which he gained a limited additional strike. */
     String TORQUE_ADDITIONAL_STRIKE_COMBAT_ID = "torqueAdditionalStrikeCombatId";
+    /** Boolean flag on {@code GameActionView} marking whether it may be cancelled while gathering arguments. */
+    String CANCELLABLE_DURING_ARGUMENTS = "cancellableDuringArguments";
+    /** Card UUID on {@code GameActionView} tracking a card moved from {@code HAND} to {@code AS_IS_PLAYED} on init. */
+    String PLAYED_FROM_HAND_CARD = "playedFromHandCard";
+    /** Boolean flag on {@code GameActionView} tracking whether a master phase action was spent on init. */
+    String MASTER_ACTION_SPENT = "masterActionSpent";
+    /** Boolean flag on {@code GameActionView} tracking whether a delayed replacement was added on init. */
+    String DELAYED_REPLACEMENT_ADDED = "delayedReplacementAdded";
 }

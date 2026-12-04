@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 
-import i18n from '../i18n';
+import i18n, { translateActionDescription } from '../i18n';
 import type {
   ClientChooseAction,
   ClientEntity,
@@ -114,9 +114,8 @@ export function formatPairedActionOptionLabel(
   t: TFunction = i18n.t,
 ): string {
   if (choice.label && choice.label.trim().length > 0) {
-    return choice.description && choice.description.trim().length > 0
-      ? `${choice.label} — ${choice.description}`
-      : choice.label;
+    const desc = translateActionDescription(t, choice.descriptionI18n, choice.description);
+    return desc ? `${choice.label} — ${desc}` : choice.label;
   }
   if (allChoices.length === 2 && card?.id) {
     const discs = card.disciplines ?? [];

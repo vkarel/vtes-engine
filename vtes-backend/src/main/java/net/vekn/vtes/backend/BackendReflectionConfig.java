@@ -31,6 +31,7 @@ import net.vekn.vtes.client.ClientStrikeOption;
 import net.vekn.vtes.client.ClientValue;
 import net.vekn.vtes.client.ClientVoteSource;
 import net.vekn.vtes.messages.ArgumentValue;
+import net.vekn.vtes.messages.CancelGameAction;
 import net.vekn.vtes.messages.CastBallot;
 import net.vekn.vtes.messages.CastVotes;
 import net.vekn.vtes.messages.CeaseBlock;
@@ -108,6 +109,7 @@ import net.vekn.vtes.protocol.SubscribeGameRequest;
         OutboundGameMessage.class,
         ChooseGameAction.class,
         ProvideGameActionArgument.class,
+        CancelGameAction.class,
         ArgumentValue.class,
         ArgumentValue.NumberValue.class,
         ArgumentValue.EntitiesValue.class,

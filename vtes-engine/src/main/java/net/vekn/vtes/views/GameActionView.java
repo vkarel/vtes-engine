@@ -16,6 +16,7 @@ import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
@@ -132,12 +133,15 @@ public class GameActionView extends View {
                                 && s.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND))
                 .ifPresent(card -> {
                     card.moveTo(Region.AS_IS_PLAYED);
+                    set(Attributes.PLAYED_FROM_HAND_CARD, card.id());
                     if (actionType() == GameActionType.MASTER && controller() instanceof PlayerView player) {
                         player.set(Attributes.MASTER_ACTIONS, player.masterActions() - 1);
+                        set(Attributes.MASTER_ACTION_SPENT, true);
                     }
                     if (this.definition.delayedReplacementUntil() != null
                             && controller() instanceof PlayerView player) {
                         player.addDelayedReplacement(this.definition.delayedReplacementUntil());
+                        set(Attributes.DELAYED_REPLACEMENT_ADDED, true);
                     }
                     if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
                         card.controller().reconcile();
@@ -348,6 +352,8 @@ public class GameActionView extends View {
         }
         if (currentArgumentIndex() >= definition().arguments().size()) {
             clearArgumentPrompt();
+            optionalId(Attributes.ACTION_LOG_ID).ifPresent(game()::markDirty);
+            optionalId(Attributes.PLAYED_FROM_HAND_CARD).ifPresent(game()::markDirty);
             String defId = definition().id();
             boolean nonCancellableCardlessAction = actionType() == GameActionType.ACTION
                     && (StandardGameActions.BLEED.equals(defId)
@@ -373,6 +379,75 @@ public class GameActionView extends View {
     public void cancel() {
         clearArgumentPrompt();
         setState(GameActionState.CANCELLED);
+    }
+
+    /**
+     * Returns {@code true} if this action is currently in {@link GameActionState#GATHERING_ARGUMENTS}
+     * and may be cancelled by its controller before any arguments are revealed.
+     *
+     * @return {@code true} when cancellable during argument gathering
+     */
+    public boolean isCancellableDuringArguments() {
+        return state() == GameActionState.GATHERING_ARGUMENTS
+                && optionalBoolean(Attributes.CANCELLABLE_DURING_ARGUMENTS, false)
+                && game().view().currentWindow() != GameWindow.CANCEL_WINDOW
+                && currentArgumentIndex() < definition().arguments().size();
+    }
+
+    /**
+     * Cancels this action while in {@link GameActionState#GATHERING_ARGUMENTS}, rolling back any
+     * card moved from {@link Region#HAND} to {@link Region#AS_IS_PLAYED}, spent master phase
+     * actions, delayed replacements, action log entries, and removing the action from the stack.
+     *
+     * @throws net.vekn.vtes.exceptions.EngineInvalidArgumentException if the action cannot be
+     *                                                                 cancelled during arguments
+     */
+    public void cancelDuringArguments() {
+        TraceContext context = TraceContext.of(this, "cancelDuringArguments").enter();
+        context.require(this::isCancellableDuringArguments,
+                "GameAction cannot be cancelled during arguments in state ${this.actionState}");
+        clearArgumentPrompt();
+        optionalId(Attributes.PLAYED_FROM_HAND_CARD)
+                .flatMap(cardId -> game().views().filter(v -> cardId.equals(v.id())).findFirst())
+                .ifPresent(card -> {
+                    if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED) {
+                        card.moveTo(Region.HAND);
+                        if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
+                            card.controller().reconcile();
+                        }
+                    }
+                });
+        if (optionalBoolean(Attributes.MASTER_ACTION_SPENT, false)
+                && controller() instanceof PlayerView player) {
+            player.set(Attributes.MASTER_ACTIONS, player.masterActions() + 1);
+        }
+        if (optionalBoolean(Attributes.DELAYED_REPLACEMENT_ADDED, false)
+                && definition().delayedReplacementUntil() != null
+                && controller() instanceof PlayerView player) {
+            player.removeDelayedReplacement(definition().delayedReplacementUntil());
+        }
+        optionalId(Attributes.ACTION_LOG_ID).ifPresent(logId -> {
+            if (game().view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)
+                    .map(logId::equals)
+                    .orElse(false)) {
+                game().view().set(Attributes.CURRENT_ACTION_LOG_ID, (UUID) null);
+            }
+            game().views()
+                    .filter(v -> logId.equals(v.id()))
+                    .findFirst()
+                    .ifPresent(ignored -> game().removeEntity(logId));
+        });
+        boolean stackEmpty = game().removeGameAction(this);
+        if (!stackEmpty) {
+            game().view().currentGameAction().ifPresent(parent -> {
+                if (game().view().currentWindow() == GameWindow.CANCEL_WINDOW
+                        && game().view().priorityPlayerId().isEmpty()) {
+                    parent.optionalId(Attributes.PRIORITY_PLAYER)
+                            .ifPresent(game().view()::setPriorityPlayer);
+                }
+            });
+        }
+        context.leave();
     }
 
     /**

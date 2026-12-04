@@ -144,6 +144,7 @@
     "valueSelected": "Value (selected {{id}})",
     "useSelected": "Use Selected",
     "submit": "Submit",
+    "cancelAction": "Cancel Action",
     "chooseRange": "Choose {{range}}{{unit}}",
     "selectTarget": "Select {{count}} target ({{types}}) — highlighted on table",
     "noEligibleTargets": "No eligible targets available.",
@@ -562,5 +563,52 @@
     "priscusBlock": "Priscus Block",
     "ballot": "Ballot",
     "abstain": "Abstain"
+  },
+  "actionDesc": {
+    "withQualifiers": "{{base}} ({{qualifiers}})",
+    "strike": {
+      "dodge": "Dodge",
+      "combatEnds": "Combat ends",
+      "handStrike": "Hand strike",
+      "handStrikeFor": "Hand strike for {{amount}}",
+      "handStrikeForAggravated": "Hand strike for {{amount}} aggravated",
+      "weaponStrike": "Weapon strike",
+      "weaponStrikeFor": "Weapon strike for {{amount}}",
+      "weaponStrikeForAggravated": "Weapon strike for {{amount}} aggravated",
+      "generic": "Strike",
+      "aggravatedAmount": "{{amount}} aggravated"
+    },
+    "qualifier": {
+      "aggravated": "aggravated",
+      "undodgeable": "undodgeable",
+      "firstStrike": "first strike"
+    },
+    "combat": {
+      "maneuver": "Maneuver",
+      "press": "Press",
+      "preventDamage": "Prevent damage",
+      "additionalStrikeOne": "+1 additional strike",
+      "additionalStrikeMany": "+{{count}} additional strikes",
+      "limitedAdditionalStrike": "+1 limited additional strike",
+      "additionalStrike": "Additional strike",
+      "effect": "Combat effect"
+    },
+    "modifier": {
+      "reaction": "Reaction",
+      "actionModifier": "Action modifier"
+    },
+    "action": {
+      "bleed": "Bleed",
+      "hunt": "Hunt",
+      "political": "Political action",
+      "enterCombat": "Enter combat",
+      "rescue": "Rescue",
+      "equip": "Equip",
+      "employ": "Employ retainer",
+      "recruit": "Recruit ally",
+      "directed": "Directed action",
+      "undirected": "Undirected action",
+      "withStealth": "{{action}} (+{{stealth}} stealth)"
+    }
   }
 }

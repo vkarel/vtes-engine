@@ -176,6 +176,38 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
     }
 
     /**
+     * Handles a {@link CancelGameAction} message, cancelling the active game action if it is
+     * still in {@link net.vekn.vtes.enums.GameActionState#GATHERING_ARGUMENTS} and controlled
+     * by {@code message.playerId()}.
+     *
+     * @param message the cancel message, must not be null
+     * @throws EngineInvalidArgumentException if {@code message} is null, targets a different action,
+     *                                        is not controlled by {@code message.playerId()}, or is
+     *                                        not cancellable during argument gathering
+     * @throws EngineNoSuchElementException   if no active game action exists
+     */
+    public void handleCancelGameAction(CancelGameAction message) {
+        TraceContext context = TraceContext.of(this, "handleCancelGameAction")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null")
+                .enter();
+        GameView gameView = game.getView(game.id(), GameView.class);
+        GameActionView current = gameView.currentGameAction()
+                .orElseThrow(() -> context.noSuchElement("No active game action found").build());
+        if (message.gameActionId() != null) {
+            context.require(() -> message.gameActionId().equals(current.id()),
+                    "Requested gameActionId '${message.gameActionId}' does not match current game action '${current.id}'");
+        }
+        context.require(current::isCancellableDuringArguments,
+                "GameAction cannot be cancelled once arguments are completed");
+        context.require(() -> message.playerId().equals(current.controllerId()),
+                "Only the controller of the game action may cancel it during argument gathering");
+        current.cancelDuringArguments();
+        context.fine("Cancelled game action " + current.id() + " during argument gathering");
+        context.leave();
+    }
+
+    /**
      * Handles a {@link DeclareBlock} message by validating blocker eligibility and impulse
      * synchronously before queueing a {@link net.vekn.vtes.events.DeclareBlockEvent}.
      *
@@ -316,6 +348,7 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
                 || action.state() == ActionState.MODIFY_ACTION
                 || action.state() == ActionState.SELECT_BLOCKERS
                 || action.state() == ActionState.BLOCK_ATTEMPT
+                || action.state() == ActionState.ACTION_BLOCKED
                 || action.state() == ActionState.BLOCKS_DECLINED
                 || action.state() == ActionState.POST_BLOCK
                 || action.state() == ActionState.POST_ACTION,

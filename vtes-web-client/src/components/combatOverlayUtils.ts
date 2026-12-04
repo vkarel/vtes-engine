@@ -1,7 +1,8 @@
 import type { TFunction } from 'i18next';
 
-import i18n from '../i18n';
+import i18n, { translateActionDescription } from '../i18n';
 import type {
+  ClientChooseAction,
   ClientCombat,
   ClientCombatEffect,
   ClientCombatPrompt,
@@ -68,14 +69,14 @@ function resolveEffectName(
 }
 
 function formatUsableGameActionLabel(
-  choice: { actionId: string; providerId?: string | null; label?: string | null; description?: string | null },
+  choice: ClientChooseAction,
   entitiesById: Record<string, ClientEntity>,
   cardsById: Record<string, KrcgCard>,
+  t: TFunction = i18n.t,
 ): string {
   if (choice.label && choice.label.trim().length > 0) {
-    return choice.description && choice.description.trim().length > 0
-      ? `${choice.label} — ${choice.description}`
-      : choice.label;
+    const desc = translateActionDescription(t, choice.descriptionI18n, choice.description);
+    return desc ? `${choice.label} — ${desc}` : choice.label;
   }
   const { actionId, providerId } = choice;
   const directCard = cardsById[actionId];
@@ -223,7 +224,7 @@ export function buildCombatantActions(params: {
     minionEntity.usableGameActions.forEach((choice, idx) => {
       items.push({
         key: `usable-${choice.actionId}-${choice.providerId ?? ''}-${idx}`,
-        label: formatUsableGameActionLabel(choice, entitiesById, cardsById),
+        label: formatUsableGameActionLabel(choice, entitiesById, cardsById, t),
         usable: true,
         command: {
           type: 'CHOOSE_GAME_ACTION',

@@ -345,6 +345,7 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("102275:dodge", StrikeKind.DODGE)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build())
+                                .limitedAdditionalStrike(true)
                                 .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
                                     if (combat.canGainLimitedAdditionalStrike(subject.id())) {
                                         combat.addLimitedAdditionalStrike(subject.id());
@@ -708,6 +709,7 @@ final class StandardCardsCombat {
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
                                         CombatStep.GAIN_ADDITIONAL_STRIKE)
+                                .additionalStrikes(1)
                                 .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
                                     combat.addAdditionalStrikes(subject.id(), 1);
                                 })))
@@ -718,6 +720,7 @@ final class StandardCardsCombat {
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
                                         CombatStep.GAIN_ADDITIONAL_STRIKE)
+                                .additionalStrikes(2)
                                 .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
                                     combat.addAdditionalStrikes(subject.id(), 2);
                                 })))
@@ -1855,6 +1858,7 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("100597:dodge", StrikeKind.DODGE)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build())
+                                .limitedAdditionalStrike(true)
                                 .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
                                     if (combat.canGainLimitedAdditionalStrike(subject.id())) {
                                         combat.addLimitedAdditionalStrike(subject.id());
@@ -5849,6 +5853,7 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("102266:dodge_sup", StrikeKind.DODGE)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build())
+                                .additionalStrikes(1)
                                 .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
                                     combat.addAdditionalStrikes(subject.id(), 1);
                                     CombatEffectView.builder(game)
@@ -6155,6 +6160,7 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("102185:dodge_sup", StrikeKind.DODGE)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build())
+                                .limitedAdditionalStrike(true)
                                 .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
                                     if (combat.canGainLimitedAdditionalStrike(subject.id())) {
                                         combat.addLimitedAdditionalStrike(subject.id());
@@ -6511,6 +6517,7 @@ final class StandardCardsCombat {
                 .duration(CombatEffectDuration.ROUND)
                 .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
                         CombatStep.GAIN_ADDITIONAL_STRIKE)
+                .limitedAdditionalStrike(true)
                 .onAttach((game, combat, effect) -> effect.subject()
                         .ifPresent(subject -> combat.addLimitedAdditionalStrike(subject.id())));
     }

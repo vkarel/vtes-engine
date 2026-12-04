@@ -144,6 +144,7 @@
     "valueSelected": "Hodnota (vybráno {{id}})",
     "useSelected": "Použít vybrané",
     "submit": "Odeslat",
+    "cancelAction": "Zrušit akci",
     "chooseRange": "Vyberte {{range}}{{unit}}",
     "selectTarget": "Vyberte {{count}} cíl ({{types}}) — zvýrazněno na stole",
     "noEligibleTargets": "Nejsou dostupné žádné platné cíle.",
@@ -562,5 +563,52 @@
     "priscusBlock": "Blok Prisků",
     "ballot": "Hlas",
     "abstain": "Zdržel se"
+  },
+  "actionDesc": {
+    "withQualifiers": "{{base}} ({{qualifiers}})",
+    "strike": {
+      "dodge": "Úhyb",
+      "combatEnds": "Konec boje",
+      "handStrike": "Úder rukou",
+      "handStrikeFor": "Úder rukou za {{amount}}",
+      "handStrikeForAggravated": "Úder rukou za {{amount}} agravované",
+      "weaponStrike": "Úder zbraní",
+      "weaponStrikeFor": "Úder zbraní za {{amount}}",
+      "weaponStrikeForAggravated": "Úder zbraní za {{amount}} agravované",
+      "generic": "Úder",
+      "aggravatedAmount": "{{amount}} agravované"
+    },
+    "qualifier": {
+      "aggravated": "agravované",
+      "undodgeable": "nelze uhnout",
+      "firstStrike": "první úder"
+    },
+    "combat": {
+      "maneuver": "Manévr",
+      "press": "Tlak (Press)",
+      "preventDamage": "Prevence zranění",
+      "additionalStrikeOne": "+1 další úder",
+      "additionalStrikeMany": "+{{count}} další údery",
+      "limitedAdditionalStrike": "+1 omezený další úder",
+      "additionalStrike": "Další úder",
+      "effect": "Bojový efekt"
+    },
+    "modifier": {
+      "reaction": "Reakce",
+      "actionModifier": "Modifikátor akce"
+    },
+    "action": {
+      "bleed": "Bleed",
+      "hunt": "Lov",
+      "political": "Politická akce",
+      "enterCombat": "Vstup do boje",
+      "rescue": "Záchrana",
+      "equip": "Vybavení",
+      "employ": "Najmout pomocníka",
+      "recruit": "Naverbovat spojence",
+      "directed": "Směrovaná akce",
+      "undirected": "Nesmérovaná akce",
+      "withStealth": "{{action}} (+{{stealth}} nenápadnost)"
+    }
   }
 }

@@ -473,7 +473,7 @@ class TwoPlayerActionModifiersHybridTest {
         CombatView combat = f.game().view().currentCombat().orElseThrow();
         passCombatToStep(f.game(), f.alice(), f.bob(), CombatStep.CHOOSE_STRIKES);
 
-        // Alice plays Form of the Cobra [pro] and declares its special strike
+        // Alice plays Form of the Cobra [pro], automatically declaring its special strike
         List<GameActionDefinition> combatDefs = usableDefinitions(f.game(), cobraCombat, f.aliceVamp());
         assertThat(combatDefs).hasSize(1);
         f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
@@ -483,16 +483,7 @@ class TwoPlayerActionModifiersHybridTest {
         drain(f.game());
         passAllCancel(f.game());
         drain(f.game());
-        if (f.bob().id().equals(f.game().view().currentCombat().flatMap(CombatView::impulsePlayerId).orElse(null))) {
-            f.game().input().receive(f.bobExtId(), PassCombatImpulse.builder()
-                    .gameId(f.game().id()).playerId(f.bob().id()).build());
-            drain(f.game());
-        }
-
-        f.game().input().receive(f.aliceExtId(), ChooseStrike.builder()
-                .gameId(f.game().id()).playerId(f.alice().id())
-                .kind(StrikeKind.SPECIAL).strikeDefinitionId("102224:strike").build());
-        drain(f.game());
+        assertThat(combat.actingDeclaredStrike()).isPresent();
         f.game().input().receive(f.bobExtId(), ChooseStrike.builder()
                 .gameId(f.game().id()).playerId(f.bob().id())
                 .kind(StrikeKind.HAND_STRIKE).build());
@@ -647,16 +638,7 @@ class TwoPlayerActionModifiersHybridTest {
         drain(f.game());
         passAllCancel(f.game());
         drain(f.game());
-        if (f.bob().id().equals(f.game().view().currentCombat().flatMap(CombatView::impulsePlayerId).orElse(null))) {
-            f.game().input().receive(f.bobExtId(), PassCombatImpulse.builder()
-                    .gameId(f.game().id()).playerId(f.bob().id()).build());
-            drain(f.game());
-        }
-
-        f.game().input().receive(f.aliceExtId(), ChooseStrike.builder()
-                .gameId(f.game().id()).playerId(f.alice().id())
-                .kind(StrikeKind.DODGE).build());
-        drain(f.game());
+        assertThat(combat.actingDeclaredStrike()).isPresent();
         f.game().input().receive(f.bobExtId(), ChooseStrike.builder()
                 .gameId(f.game().id()).playerId(f.bob().id())
                 .kind(StrikeKind.HAND_STRIKE).build());

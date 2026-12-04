@@ -199,12 +199,8 @@ class ClientContextAndPromptsProjectionTest {
         assertThat(aliceGather.prompts().argumentPrompt().argumentName()).isEqualTo(Attributes.TARGET_CARD);
         assertThat(bobGather.prompts().argumentPrompt()).isNull();
         assertThat(specGather.prompts()).isNull();
-        // Card played from hand moved to AS_IS_PLAYED and is publicly visible
-        assertThat(bobGather.entities())
-                .anySatisfy(e -> {
-                    assertThat(e.id()).isEqualTo(publicTrust.id());
-                    assertThat(e.region()).isEqualTo(Region.AS_IS_PLAYED);
-                });
+        // Card played from hand stays hidden from opponents while still gathering arguments
+        assertThat(bobGather.entities()).noneMatch(e -> e.id().equals(publicTrust.id()));
 
         // Provide argument -> enters CANCEL_WINDOW with Bob holding priority/impulse while Alice remains active
         t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
@@ -216,6 +212,11 @@ class ClientContextAndPromptsProjectionTest {
                 .build());
         drain(t.game());
         ClientGameUpdate cancelWindow = serializer.project(t.game(), t.bob(), ClientSerializationMode.ALL);
+        assertThat(cancelWindow.entities())
+                .anySatisfy(e -> {
+                    assertThat(e.id()).isEqualTo(publicTrust.id());
+                    assertThat(e.region()).isEqualTo(Region.AS_IS_PLAYED);
+                });
         assertThat(cancelWindow.game().activePlayerId()).isEqualTo(t.alice().id());
         assertThat(cancelWindow.game().impulsePlayerId()).isEqualTo(t.bob().id());
 
