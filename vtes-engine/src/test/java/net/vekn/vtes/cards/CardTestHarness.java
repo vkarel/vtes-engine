@@ -1,0 +1,1175 @@
+package net.vekn.vtes.cards;
+
+import java.util.Objects;
+import java.util.UUID;
+
+import net.vekn.vtes.Environment;
+import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.CombatRange;
+import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.PressDirection;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.events.GameEvent;
+import net.vekn.vtes.messages.ChooseGameAction;
+import net.vekn.vtes.messages.ChooseStrike;
+import net.vekn.vtes.messages.DeclareBlock;
+import net.vekn.vtes.messages.DeclareManeuver;
+import net.vekn.vtes.messages.DeclarePress;
+import net.vekn.vtes.messages.DeclineBlocks;
+import net.vekn.vtes.messages.PassActionImpulse;
+import net.vekn.vtes.messages.PassCombatImpulse;
+import net.vekn.vtes.messages.ProvideGameActionArgument;
+import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.utils.EntityUtils;
+import net.vekn.vtes.views.ActionView;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.CombatEffectView;
+import net.vekn.vtes.views.CombatView;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.Views;
+
+/**
+ * Shared integration-test harness for VTES card and rules tests.
+ * <p>
+ * Caches a single immutable {@link Environment} backed by {@link StandardCards#create()}
+ * across tests in the JVM and provides concise, fluent helpers for spawning entities,
+ * switching phases, playing masters and actions, resolving blocking/impulse windows,
+ * and driving combat steps.
+ */
+public final class CardTestHarness {
+    private static final int DEFAULT_POOL = 20;
+    private static final int DEFAULT_HAND_SIZE = 7;
+    private static final int IMPULSE_GUARD = 24;
+
+    private static final Cards SHARED_CARDS = StandardCards.create();
+    private static final Environment SHARED_ENV = Environment.builder()
+            .cards(SHARED_CARDS)
+            .views(Views.instance())
+            .gameActionDefinitions(StandardGameActions.create(SHARED_CARDS))
+            .actionDefinitions(StandardGameActions.actionDefinitions(SHARED_CARDS))
+            .actionEffectDefinitions(StandardGameActions.actionEffectDefinitions(SHARED_CARDS))
+            .referendumDefinitions(StandardGameActions.referendumDefinitions(SHARED_CARDS))
+            .combatEffectDefinitions(StandardGameActions.combatEffectDefinitions(SHARED_CARDS))
+            .build();
+
+    private final Environment env;
+    private final Game game;
+    private final PlayerView alice;
+    private final UUID aliceExt;
+    private final PlayerView bob;
+    private final UUID bobExt;
+    private final PlayerView carol;
+    private final UUID carolExt;
+
+    /**
+     * Named game-action argument pair supplied when playing cards or abilities through the harness.
+     *
+     * @param name  argument attribute key (e.g. {@link Attributes#TARGET_MINION})
+     * @param value serialized argument value
+     */
+    public record Arg(String name, String value) {
+        /**
+         * Creates an argument pair from a string value.
+         *
+         * @param name  argument key, must not be null
+         * @param value argument value, must not be null
+         * @return argument record
+         */
+        public static Arg of(String name, String value) {
+            return new Arg(
+                    Objects.requireNonNull(name, "Argument name is null"),
+                    Objects.requireNonNull(value, "Argument value is null"));
+        }
+
+        /**
+         * Creates an argument pair from an entity UUID.
+         *
+         * @param name argument key, must not be null
+         * @param id   target entity UUID, must not be null
+         * @return argument record
+         */
+        public static Arg of(String name, UUID id) {
+            return new Arg(
+                    Objects.requireNonNull(name, "Argument name is null"),
+                    Objects.requireNonNull(id, "Argument entity id is null").toString());
+        }
+
+        /**
+         * Creates an argument pair from a {@link View}'s entity UUID.
+         *
+         * @param name argument key, must not be null
+         * @param view target view, must not be null
+         * @return argument record
+         */
+        public static Arg of(String name, View view) {
+            return of(name, Objects.requireNonNull(view, "Argument view is null").id());
+        }
+    }
+
+    private CardTestHarness(
+            Environment env,
+            Game game,
+            PlayerView alice,
+            UUID aliceExt,
+            PlayerView bob,
+            UUID bobExt,
+            PlayerView carol,
+            UUID carolExt) {
+        this.env = env;
+        this.game = game;
+        this.alice = alice;
+        this.aliceExt = aliceExt;
+        this.bob = bob;
+        this.bobExt = bobExt;
+        this.carol = carol;
+        this.carolExt = carolExt;
+    }
+
+    /**
+     * Returns the JVM-shared immutable {@link Cards} catalog built by {@link StandardCards#create()}.
+     *
+     * @return shared standard card catalog
+     */
+    public static Cards sharedCards() {
+        return SHARED_CARDS;
+    }
+
+    /**
+     * Returns the JVM-shared immutable {@link Environment} backed by {@link #sharedCards()}.
+     *
+     * @return shared engine environment
+     */
+    public static Environment sharedEnvironment() {
+        return SHARED_ENV;
+    }
+
+    /**
+     * Creates a three-player table ({@code Alice -> Bob -> Carol -> Alice}) initialized in
+     * {@link Phase#MINION} with {@code Alice} as active player, 20 pool each, and hand size 7.
+     *
+     * @return initialized three-player harness
+     */
+    public static CardTestHarness threePlayer() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameE = EntityUtils.createTestGame(gameId);
+        gameE.set(Attributes.ROUND, "1");
+        gameE.set(Attributes.PHASE, Phase.MINION.name());
+        gameE.set(Attributes.GAME_WINDOW, GameWindow.MINION_PHASE_ACTION.name());
+
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+        UUID carolExt = UUID.randomUUID();
+        Entity aliceE = playerEntity("Alice", gameId, aliceExt);
+        Entity bobE = playerEntity("Bob", gameId, bobExt);
+        Entity carolE = playerEntity("Carol", gameId, carolExt);
+
+        aliceE.set(Attributes.PREY, bobE.id().toString());
+        aliceE.set(Attributes.PREDATOR, carolE.id().toString());
+        bobE.set(Attributes.PREY, carolE.id().toString());
+        bobE.set(Attributes.PREDATOR, aliceE.id().toString());
+        carolE.set(Attributes.PREY, aliceE.id().toString());
+        carolE.set(Attributes.PREDATOR, bobE.id().toString());
+        gameE.set(Attributes.ACTIVE_PLAYER, aliceE.id().toString());
+
+        Game game = new Game.Builder()
+                .environment(SHARED_ENV)
+                .id(gameId)
+                .entity(gameE)
+                .entity(aliceE)
+                .entity(bobE)
+                .entity(carolE)
+                .build();
+        game.reconcile();
+
+        return new CardTestHarness(
+                SHARED_ENV,
+                game,
+                game.getView(aliceE.id(), PlayerView.class),
+                aliceExt,
+                game.getView(bobE.id(), PlayerView.class),
+                bobExt,
+                game.getView(carolE.id(), PlayerView.class),
+                carolExt);
+    }
+
+    /**
+     * Creates a two-player table ({@code Alice <-> Bob}) initialized in {@link Phase#MINION}
+     * with {@code Alice} as active player, 20 pool each, and hand size 7.
+     *
+     * @return initialized two-player harness
+     */
+    public static CardTestHarness twoPlayer() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameE = EntityUtils.createTestGame(gameId);
+        gameE.set(Attributes.ROUND, "1");
+        gameE.set(Attributes.PHASE, Phase.MINION.name());
+        gameE.set(Attributes.GAME_WINDOW, GameWindow.MINION_PHASE_ACTION.name());
+
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+        Entity aliceE = playerEntity("Alice", gameId, aliceExt);
+        Entity bobE = playerEntity("Bob", gameId, bobExt);
+
+        aliceE.set(Attributes.PREY, bobE.id().toString());
+        aliceE.set(Attributes.PREDATOR, bobE.id().toString());
+        bobE.set(Attributes.PREY, aliceE.id().toString());
+        bobE.set(Attributes.PREDATOR, aliceE.id().toString());
+        gameE.set(Attributes.ACTIVE_PLAYER, aliceE.id().toString());
+
+        Game game = new Game.Builder()
+                .environment(SHARED_ENV)
+                .id(gameId)
+                .entity(gameE)
+                .entity(aliceE)
+                .entity(bobE)
+                .build();
+        game.reconcile();
+
+        return new CardTestHarness(
+                SHARED_ENV,
+                game,
+                game.getView(aliceE.id(), PlayerView.class),
+                aliceExt,
+                game.getView(bobE.id(), PlayerView.class),
+                bobExt,
+                null,
+                null);
+    }
+
+    private static Entity playerEntity(String name, UUID gameId, UUID extId) {
+        Entity e = EntityUtils.player(name, gameId, extId);
+        e.set(Attributes.POOL, String.valueOf(DEFAULT_POOL));
+        e.set(Attributes.HAND_SIZE, String.valueOf(DEFAULT_HAND_SIZE));
+        return e;
+    }
+
+    /**
+     * Returns the shared {@link Environment}.
+     *
+     * @return engine environment
+     */
+    public Environment env() {
+        return env;
+    }
+
+    /**
+     * Returns the shared {@link Cards} catalog.
+     *
+     * @return standard cards repository
+     */
+    public Cards cards() {
+        return SHARED_CARDS;
+    }
+
+    /**
+     * Returns the {@link Game} under test.
+     *
+     * @return active game instance
+     */
+    public Game game() {
+        return game;
+    }
+
+    /**
+     * Returns player Alice.
+     *
+     * @return Alice's player view
+     */
+    public PlayerView alice() {
+        return alice;
+    }
+
+    /**
+     * Returns player Bob (Alice's prey).
+     *
+     * @return Bob's player view
+     */
+    public PlayerView bob() {
+        return bob;
+    }
+
+    /**
+     * Returns player Carol (Bob's prey / Alice's predator on a 3-player table, or {@code null} on a 2-player table).
+     *
+     * @return Carol's player view, or {@code null} in two-player mode
+     */
+    public PlayerView carol() {
+        return carol;
+    }
+
+    /**
+     * Returns Alice's external sender UUID.
+     *
+     * @return Alice external UUID
+     */
+    public UUID aliceExt() {
+        return aliceExt;
+    }
+
+    /**
+     * Returns Bob's external sender UUID.
+     *
+     * @return Bob external UUID
+     */
+    public UUID bobExt() {
+        return bobExt;
+    }
+
+    /**
+     * Returns Carol's external sender UUID, or {@code null} on a two-player table.
+     *
+     * @return Carol external UUID, or {@code null}
+     */
+    public UUID carolExt() {
+        return carolExt;
+    }
+
+    /**
+     * Resolves the external sender UUID corresponding to {@code playerId}.
+     *
+     * @param playerId player entity UUID, must not be null
+     * @return external sender UUID
+     * @throws IllegalArgumentException if {@code playerId} does not belong to this table
+     */
+    public UUID extFor(UUID playerId) {
+        Objects.requireNonNull(playerId, "PlayerId is null");
+        if (playerId.equals(alice.id())) {
+            return aliceExt;
+        }
+        if (playerId.equals(bob.id())) {
+            return bobExt;
+        }
+        if (carol != null && playerId.equals(carol.id())) {
+            return carolExt;
+        }
+        throw new IllegalArgumentException("Unknown playerId: " + playerId);
+    }
+
+    /**
+     * Resolves the external sender UUID corresponding to {@code player}.
+     *
+     * @param player player view, must not be null
+     * @return external sender UUID
+     */
+    public UUID extFor(PlayerView player) {
+        return extFor(Objects.requireNonNull(player, "Player is null").id());
+    }
+
+    /**
+     * Returns the {@link PlayerView} for {@code playerId}.
+     *
+     * @param playerId player entity UUID, must not be null
+     * @return player view
+     */
+    public PlayerView player(UUID playerId) {
+        return game.view().player(Objects.requireNonNull(playerId, "PlayerId is null"));
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase transitions
+    // -------------------------------------------------------------------------
+
+    /**
+     * Sets {@code activePlayer}, switches the game to {@code phase} and its base {@link GameWindow},
+     * and reconciles the game.
+     *
+     * @param activePlayer Methuselah whose turn is active, must not be null
+     * @param phase        target turn phase, must not be null
+     * @return this harness
+     */
+    public CardTestHarness enterPhase(PlayerView activePlayer, Phase phase) {
+        Objects.requireNonNull(activePlayer, "Active player is null");
+        Objects.requireNonNull(phase, "Phase is null");
+        game.view().set(Attributes.ACTIVE_PLAYER, activePlayer.id());
+        game.view().setPhase(phase);
+        GameWindow window = switch (phase) {
+            case UNLOCK -> GameWindow.UNLOCK_PHASE;
+            case MASTER -> GameWindow.MASTER_PHASE;
+            case MINION -> GameWindow.MINION_PHASE_ACTION;
+            case INFLUENCE -> GameWindow.INFLUENCE_PHASE;
+            case DISCARD -> GameWindow.DISCARD_PHASE;
+        };
+        game.view().setWindow(window);
+        game.reconcile();
+        return this;
+    }
+
+    /**
+     * Enters {@link Phase#UNLOCK} for {@code activePlayer}.
+     *
+     * @param activePlayer Methuselah whose unlock phase begins
+     * @return this harness
+     */
+    public CardTestHarness enterUnlockPhase(PlayerView activePlayer) {
+        return enterPhase(activePlayer, Phase.UNLOCK);
+    }
+
+    /**
+     * Enters {@link Phase#MASTER} for {@code activePlayer} and grants {@code masterActions}.
+     *
+     * @param activePlayer  Methuselah whose master phase begins
+     * @param masterActions number of master phase actions available
+     * @return this harness
+     */
+    public CardTestHarness enterMasterPhase(PlayerView activePlayer, int masterActions) {
+        enterPhase(activePlayer, Phase.MASTER);
+        activePlayer.set(Attributes.MASTER_ACTIONS, masterActions);
+        game.reconcile();
+        return this;
+    }
+
+    /**
+     * Enters {@link Phase#MINION} for {@code activePlayer}.
+     *
+     * @param activePlayer Methuselah whose minion phase begins
+     * @return this harness
+     */
+    public CardTestHarness enterMinionPhase(PlayerView activePlayer) {
+        return enterPhase(activePlayer, Phase.MINION);
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity spawning
+    // -------------------------------------------------------------------------
+
+    /**
+     * Spawns a ready, unlocked vampire in {@link Region#READY} with the specified {@code blood}.
+     *
+     * @param owner  owning and controlling Methuselah
+     * @param cardId KRCG vampire card ID
+     * @param blood  starting blood counters
+     * @return spawned vampire view
+     */
+    public CardView spawnVampire(PlayerView owner, String cardId, int blood) {
+        Entity e = EntityUtils.card(cardId, Region.READY, owner.id(), owner.id());
+        e.set(Attributes.BLOOD, String.valueOf(blood));
+        e.set(Attributes.LOCKED, "false");
+        game.registerEntity(e);
+        game.reconcile();
+        return game.getView(e.id(), CardView.class);
+    }
+
+    /**
+     * Spawns a locked vampire in {@link Region#TORPOR} with the specified {@code blood}.
+     *
+     * @param owner  owning and controlling Methuselah
+     * @param cardId KRCG vampire card ID
+     * @param blood  starting blood counters
+     * @return spawned torpor vampire view
+     */
+    public CardView spawnTorporVampire(PlayerView owner, String cardId, int blood) {
+        Entity e = EntityUtils.card(cardId, Region.TORPOR, owner.id(), owner.id());
+        e.set(Attributes.BLOOD, String.valueOf(blood));
+        e.set(Attributes.LOCKED, "true");
+        game.registerEntity(e);
+        game.reconcile();
+        return game.getView(e.id(), CardView.class);
+    }
+
+    /**
+     * Spawns a crypt card in {@link Region#UNCONTROLLED} with the specified {@code blood}.
+     *
+     * @param owner  owning and controlling Methuselah
+     * @param cardId KRCG crypt card ID
+     * @param blood  starting blood counters
+     * @return spawned uncontrolled card view
+     */
+    public CardView spawnUncontrolled(PlayerView owner, String cardId, int blood) {
+        Entity e = EntityUtils.card(cardId, Region.UNCONTROLLED, owner.id(), owner.id());
+        e.set(Attributes.BLOOD, String.valueOf(blood));
+        game.registerEntity(e);
+        game.reconcile();
+        return game.getView(e.id(), CardView.class);
+    }
+
+    /**
+     * Spawns a ready, unlocked ally in {@link Region#READY} with the specified {@code life}.
+     *
+     * @param owner  owning and controlling Methuselah
+     * @param cardId KRCG ally card ID
+     * @param life   starting life counters
+     * @return spawned ally view
+     */
+    public CardView spawnAlly(PlayerView owner, String cardId, int life) {
+        Entity e = EntityUtils.card(cardId, Region.READY, owner.id(), owner.id());
+        e.set(Attributes.LIFE, String.valueOf(life));
+        e.set(Attributes.LOCKED, "false");
+        game.registerEntity(e);
+        game.reconcile();
+        return game.getView(e.id(), CardView.class);
+    }
+
+    /**
+     * Spawns a library card in {@code owner}'s {@link Region#HAND} at the next sequential hand index.
+     *
+     * @param owner  owning and controlling Methuselah
+     * @param cardId KRCG card ID
+     * @return spawned hand card view
+     */
+    public CardView spawnHandCard(PlayerView owner, String cardId) {
+        Entity e = EntityUtils.card(cardId, Region.HAND, owner.id(), owner.id());
+        e.set(Attributes.INDEX, String.valueOf(owner.hand().size()));
+        game.registerEntity(e);
+        game.reconcile();
+        return game.getView(e.id(), CardView.class);
+    }
+
+    /**
+     * Spawns a library card in {@code owner}'s {@link Region#LIBRARY} at the next sequential index.
+     *
+     * @param owner  owning and controlling Methuselah
+     * @param cardId KRCG card ID
+     * @return spawned library card view
+     */
+    public CardView spawnLibraryCard(PlayerView owner, String cardId) {
+        Entity e = EntityUtils.card(cardId, Region.LIBRARY, owner.id(), owner.id());
+        e.set(Attributes.INDEX, String.valueOf(owner.library().size()));
+        game.registerEntity(e);
+        game.reconcile();
+        return game.getView(e.id(), CardView.class);
+    }
+
+    /**
+     * Spawns a card in {@code owner}'s {@link Region#ASH_HEAP} at the next sequential index.
+     *
+     * @param owner  owning and controlling Methuselah
+     * @param cardId KRCG card ID
+     * @return spawned ash-heap card view
+     */
+    public CardView spawnAshHeapCard(PlayerView owner, String cardId) {
+        Entity e = EntityUtils.card(cardId, Region.ASH_HEAP, owner.id(), owner.id());
+        e.set(Attributes.INDEX, String.valueOf(owner.ashHeap().size()));
+        game.registerEntity(e);
+        game.reconcile();
+        return game.getView(e.id(), CardView.class);
+    }
+
+    /**
+     * Spawns a standalone permanent in {@link Region#IN_PLAY} controlled by {@code owner}.
+     *
+     * @param owner  owning and controlling Methuselah
+     * @param cardId KRCG card ID
+     * @return spawned in-play card view
+     */
+    public CardView spawnInPlayCard(PlayerView owner, String cardId) {
+        Entity e = EntityUtils.card(cardId, Region.IN_PLAY, owner.id(), owner.id());
+        game.registerEntity(e);
+        game.reconcile();
+        return game.getView(e.id(), CardView.class);
+    }
+
+    /**
+     * Spawns an in-play permanent controlled by {@code owner}, attaches it to {@code host},
+     * synchronizes its provided game actions, and reconciles.
+     *
+     * @param owner  owning and controlling Methuselah
+     * @param host   host view (minion or player) to attach to
+     * @param cardId KRCG card ID
+     * @return spawned and attached card view
+     */
+    public CardView attachInPlayCard(PlayerView owner, View host, String cardId) {
+        CardView card = spawnInPlayCard(owner, cardId);
+        host.attachView(card);
+        card.syncProvidedGameActions();
+        game.reconcile();
+        return card;
+    }
+
+    // -------------------------------------------------------------------------
+    // Game actions, arguments, and cancel/cost windows
+    // -------------------------------------------------------------------------
+
+    /**
+     * Sends a {@link ChooseGameAction} without an explicit provider and processes all queued events.
+     *
+     * @param player   acting Methuselah
+     * @param actionId game action definition ID
+     * @param subject  subject view (player or minion)
+     * @return this harness
+     */
+    public CardTestHarness chooseAction(PlayerView player, String actionId, View subject) {
+        game.input().receive(extFor(player), ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .actionId(actionId)
+                .subjectId(subject.id())
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * Sends a {@link ChooseGameAction} with an explicit provider and processes all queued events.
+     *
+     * @param player   acting Methuselah
+     * @param actionId game action definition ID
+     * @param subject  subject view (player or minion)
+     * @param provider provider card/entity view
+     * @return this harness
+     */
+    public CardTestHarness chooseAction(PlayerView player, String actionId, View subject, View provider) {
+        game.input().receive(extFor(player), ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .actionId(actionId)
+                .subjectId(subject.id())
+                .providerId(provider.id())
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * Supplies a string argument to the currently active game action and processes all queued events.
+     *
+     * @param player  Methuselah providing the argument
+     * @param argName argument key
+     * @param value   argument string value
+     * @return this harness
+     */
+    public CardTestHarness provideArg(PlayerView player, String argName, String value) {
+        game.input().receive(extFor(player), ProvideGameActionArgument.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .argumentName(argName)
+                .value(value)
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * Supplies an entity UUID argument to the currently active game action and processes all queued events.
+     *
+     * @param player  Methuselah providing the argument
+     * @param argName argument key
+     * @param id      entity UUID
+     * @return this harness
+     */
+    public CardTestHarness provideArg(PlayerView player, String argName, UUID id) {
+        return provideArg(player, argName, Objects.requireNonNull(id, "Argument entity id is null").toString());
+    }
+
+    /**
+     * Supplies a view's entity UUID argument to the currently active game action.
+     *
+     * @param player  Methuselah providing the argument
+     * @param argName argument key
+     * @param view    target view
+     * @return this harness
+     */
+    public CardTestHarness provideArg(PlayerView player, String argName, View view) {
+        return provideArg(player, argName, Objects.requireNonNull(view, "Argument view is null").id());
+    }
+
+    /**
+     * Passes all priority in {@link GameWindow#CANCEL_WINDOW} and pays remaining default costs in
+     * {@link GameWindow#PAY_COST} until neither window is active.
+     *
+     * @return this harness
+     */
+    public CardTestHarness passCancelWindow() {
+        int guard = 0;
+        while ((game.view().currentWindow() == GameWindow.CANCEL_WINDOW
+                || game.view().currentWindow() == GameWindow.PAY_COST)
+                && guard++ < IMPULSE_GUARD) {
+            if (game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
+                UUID prio = game.view().priorityPlayerId().orElse(null);
+                if (prio == null) {
+                    break;
+                }
+                game.queue().push(Events.passCancelPriority(prio));
+                game.handleAllEvents();
+            } else if (game.view().currentWindow() == GameWindow.PAY_COST) {
+                UUID prio = game.view().priorityPlayerId().orElse(alice.id());
+                game.input().receive(extFor(prio), ChooseGameAction.builder()
+                        .gameId(game.id())
+                        .playerId(prio)
+                        .actionId(StandardGameActions.PAY_REMAINING_COST)
+                        .subjectId(prio)
+                        .build());
+                game.handleAllEvents();
+            }
+        }
+        return this;
+    }
+
+    /**
+     * Plays a Master card from hand using its primary card ID action, supplies any required arguments,
+     * and passes cancel/cost windows so the master resolves immediately.
+     *
+     * @param player Methuselah playing the master card
+     * @param card   master card view in hand
+     * @param args   optional arguments in prompt order
+     * @return this harness
+     */
+    public CardTestHarness playMaster(PlayerView player, CardView card, Arg... args) {
+        return playAction(player, card.card().id(), player, card, args);
+    }
+
+    /**
+     * Plays any card or ability action (Master, Action, Modifier, Reaction, Combat, or Use),
+     * supplies optional arguments in order, and passes cancel/cost windows.
+     *
+     * @param player   Methuselah choosing the action
+     * @param actionId game action definition ID
+     * @param subject  subject view (player or minion)
+     * @param provider provider card/permanent view (may be {@code null} for innate actions)
+     * @param args     optional arguments in prompt order
+     * @return this harness
+     */
+    public CardTestHarness playAction(
+            PlayerView player, String actionId, View subject, View provider, Arg... args) {
+        if (provider == null) {
+            chooseAction(player, actionId, subject);
+        } else {
+            chooseAction(player, actionId, subject, provider);
+        }
+        for (Arg arg : args) {
+            provideArg(player, arg.name(), arg.value());
+        }
+        return passCancelWindow();
+    }
+
+    /**
+     * Declares an innate {@link StandardGameActions#BLEED} action for {@code actingMinion}
+     * and passes cancel/cost windows.
+     *
+     * @param player       acting Methuselah
+     * @param actingMinion ready unlocked minion
+     * @return the opened {@link ActionView}
+     */
+    public ActionView declareBleed(PlayerView player, View actingMinion) {
+        playAction(player, StandardGameActions.BLEED, actingMinion, null);
+        return currentAction();
+    }
+
+    // -------------------------------------------------------------------------
+    // Action impulse & blocking
+    // -------------------------------------------------------------------------
+
+    /**
+     * Returns the currently active {@link ActionView}.
+     *
+     * @return current action view
+     */
+    public ActionView currentAction() {
+        return game.view().currentAction().orElseThrow();
+    }
+
+    /**
+     * Sends {@link PassActionImpulse} for {@code player} and handles events.
+     *
+     * @param player Methuselah holding action impulse
+     * @return this harness
+     */
+    public CardTestHarness passActionImpulse(PlayerView player) {
+        game.input().receive(extFor(player), PassActionImpulse.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * If another Methuselah currently holds action impulse, passes their impulse until
+     * {@code targetPlayer} holds impulse (or the action ends).
+     *
+     * @param targetPlayer desired impulse holder
+     * @return this harness
+     */
+    public CardTestHarness passActionImpulseTo(PlayerView targetPlayer) {
+        int guard = 0;
+        while (game.view().currentAction().isPresent() && guard++ < IMPULSE_GUARD) {
+            UUID imp = game.view().currentAction().orElseThrow().impulsePlayerId().orElse(null);
+            if (imp == null || imp.equals(targetPlayer.id())) {
+                break;
+            }
+            passActionImpulse(player(imp));
+        }
+        return this;
+    }
+
+    /**
+     * Declares a block attempt by {@code blockingMinion} controlled by {@code blockerPlayer}.
+     *
+     * @param blockerPlayer  blocking Methuselah
+     * @param blockingMinion ready unlocked candidate blocker
+     * @return this harness
+     */
+    public CardTestHarness declareBlock(PlayerView blockerPlayer, View blockingMinion) {
+        game.input().receive(extFor(blockerPlayer), DeclareBlock.builder()
+                .gameId(game.id())
+                .playerId(blockerPlayer.id())
+                .minionId(blockingMinion.id())
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * Declines blocking on the current action for {@code player}.
+     *
+     * @param player Methuselah declining to block
+     * @return this harness
+     */
+    public CardTestHarness declineBlocks(PlayerView player) {
+        game.input().receive(extFor(player), DeclineBlocks.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * Passes action impulses and declines blocks until the current action resolves,
+     * enters combat, or opens a follow-up prompt ({@code currentGameAction}).
+     *
+     * @return this harness
+     */
+    public CardTestHarness resolveCurrentActionUnblocked() {
+        int guard = 0;
+        while (game.view().currentAction().isPresent()
+                && game.view().currentCombat().isEmpty()
+                && game.view().currentGameAction().isEmpty()
+                && guard++ < IMPULSE_GUARD) {
+            ActionView act = game.view().currentAction().orElseThrow();
+            UUID imp = act.impulsePlayerId().orElse(null);
+            if (imp == null) {
+                break;
+            }
+            if (act.currentBlockingPlayerId().map(imp::equals).orElse(false)) {
+                declineBlocks(player(imp));
+            } else {
+                passActionImpulse(player(imp));
+            }
+            passCancelWindow();
+        }
+        return this;
+    }
+
+    // -------------------------------------------------------------------------
+    // Combat helpers
+    // -------------------------------------------------------------------------
+
+    /**
+     * Opens a standalone {@link CombatView} between {@code acting} and {@code defending}.
+     *
+     * @param acting    acting minion in combat
+     * @param defending defending minion in combat
+     * @return initialized combat view
+     */
+    public CombatView startStandaloneCombat(View acting, View defending) {
+        return CombatView.createStandalone(game, acting.id(), defending.id());
+    }
+
+    /**
+     * Returns the currently active {@link CombatView}.
+     *
+     * @return current combat view
+     */
+    public CombatView currentCombat() {
+        return game.view().currentCombat().orElseThrow();
+    }
+
+    /**
+     * Sends {@link PassCombatImpulse} for {@code player} and handles events.
+     *
+     * @param player Methuselah holding combat impulse
+     * @return this harness
+     */
+    public CardTestHarness passCombatImpulse(PlayerView player) {
+        game.input().receive(extFor(player), PassCombatImpulse.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * If the opposing Methuselah currently holds combat impulse, passes their impulse so
+     * {@code targetPlayer} holds impulse.
+     *
+     * @param targetPlayer desired combat impulse holder
+     * @return this harness
+     */
+    public CardTestHarness passCombatImpulseTo(PlayerView targetPlayer) {
+        CombatView combat = game.view().currentCombat().orElse(null);
+        if (combat == null) {
+            return this;
+        }
+        UUID imp = combat.impulsePlayerId().orElse(null);
+        if (imp != null && !imp.equals(targetPlayer.id())) {
+            passCombatImpulse(player(imp));
+        }
+        return this;
+    }
+
+    /**
+     * Passes combat impulses until the active {@link CombatStep} changes or combat closes.
+     *
+     * @return this harness
+     */
+    public CardTestHarness passCombatStep() {
+        CombatView combat = game.view().currentCombat().orElse(null);
+        if (combat == null) {
+            return this;
+        }
+        CombatStep initial = combat.step();
+        int guard = 0;
+        while (game.view().currentCombat().isPresent()
+                && game.view().currentCombat().orElseThrow().step() == initial
+                && guard++ < 8) {
+            UUID imp = game.view().currentCombat().orElseThrow().impulsePlayerId().orElse(null);
+            if (imp == null) {
+                break;
+            }
+            passCombatImpulse(player(imp));
+            passCancelWindow();
+        }
+        return this;
+    }
+
+    /**
+     * Advances combat step-by-step until {@code target} step is reached.
+     *
+     * @param target target combat step
+     * @return this harness
+     * @throws IllegalStateException if combat ends or does not reach {@code target}
+     */
+    public CardTestHarness advanceCombatTo(CombatStep target) {
+        int guard = 0;
+        while (game.view().currentCombat().isPresent()
+                && game.view().currentCombat().orElseThrow().step() != target
+                && guard++ < IMPULSE_GUARD) {
+            passCombatStep();
+        }
+        CombatView combat = game.view().currentCombat()
+                .orElseThrow(() -> new IllegalStateException("Combat ended before reaching " + target));
+        if (combat.step() != target) {
+            throw new IllegalStateException("Expected combat step " + target + " but was " + combat.step());
+        }
+        return this;
+    }
+
+    /**
+     * Declares a basic strike ({@link StrikeKind#HAND_STRIKE}, {@link StrikeKind#NONE}, etc.).
+     *
+     * @param player striking Methuselah
+     * @param kind   strike kind
+     * @return this harness
+     */
+    public CardTestHarness chooseStrike(PlayerView player, StrikeKind kind) {
+        game.input().receive(extFor(player), ChooseStrike.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .kind(kind)
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * Declares a {@link StrikeKind#WEAPON_STRIKE} using {@code weaponCard}.
+     *
+     * @param player     striking Methuselah
+     * @param weaponCard equipped weapon card view
+     * @return this harness
+     */
+    public CardTestHarness chooseWeaponStrike(PlayerView player, View weaponCard) {
+        game.input().receive(extFor(player), ChooseStrike.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .kind(StrikeKind.WEAPON_STRIKE)
+                .weaponCardId(weaponCard.id())
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * Declares a maneuver using an explicit {@code sourceId} and {@code grantId}.
+     *
+     * @param player      Methuselah holding combat impulse
+     * @param sourceId    combat effect or weapon entity UUID
+     * @param grantId     maneuver grant identifier
+     * @param targetRange desired combat range
+     * @return this harness
+     */
+    public CardTestHarness maneuver(
+            PlayerView player, UUID sourceId, String grantId, CombatRange targetRange) {
+        passCombatImpulseTo(player);
+        game.input().receive(extFor(player), DeclareManeuver.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .sourceId(sourceId)
+                .grantId(grantId)
+                .targetRange(targetRange)
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * Finds the active {@link CombatEffectView} matching {@code cardId} for {@code subject}
+     * and declares a maneuver from it.
+     *
+     * @param player      Methuselah declaring the maneuver
+     * @param subject     beneficiary combatant minion
+     * @param cardId      KRCG card ID of the effect source
+     * @param grantId     maneuver grant identifier
+     * @param targetRange desired combat range
+     * @return this harness
+     */
+    public CardTestHarness maneuverFromCard(
+            PlayerView player, View subject, String cardId, String grantId, CombatRange targetRange) {
+        UUID effectId = findCombatEffectByCard(subject, cardId).id();
+        return maneuver(player, effectId, grantId, targetRange);
+    }
+
+    /**
+     * Declares a press using an explicit {@code sourceId} and {@code grantId}.
+     *
+     * @param player    Methuselah declaring the press
+     * @param sourceId  combat effect or weapon entity UUID
+     * @param grantId   press grant identifier
+     * @param direction {@link PressDirection#CONTINUE} or {@link PressDirection#END}
+     * @return this harness
+     */
+    public CardTestHarness press(
+            PlayerView player, UUID sourceId, String grantId, PressDirection direction) {
+        passCombatImpulseTo(player);
+        game.input().receive(extFor(player), DeclarePress.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .sourceId(sourceId)
+                .grantId(grantId)
+                .direction(direction)
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * Finds the active {@link CombatEffectView} matching {@code cardId} for {@code subject}
+     * and declares a press from it.
+     *
+     * @param player    Methuselah declaring the press
+     * @param subject   beneficiary combatant minion
+     * @param cardId    KRCG card ID of the effect source
+     * @param grantId   press grant identifier
+     * @param direction {@link PressDirection#CONTINUE} or {@link PressDirection#END}
+     * @return this harness
+     */
+    public CardTestHarness pressFromCard(
+            PlayerView player, View subject, String cardId, String grantId, PressDirection direction) {
+        UUID effectId = findCombatEffectByCard(subject, cardId).id();
+        return press(player, effectId, grantId, direction);
+    }
+
+    /**
+     * Finds the active {@link CombatEffectView} matching {@code definitionId} and declares a press from it.
+     *
+     * @param player       Methuselah declaring the press
+     * @param definitionId combat effect definition ID (e.g. {@code "102228:press"})
+     * @param grantId      press grant identifier
+     * @param direction    {@link PressDirection#CONTINUE} or {@link PressDirection#END}
+     * @return this harness
+     */
+    public CardTestHarness pressFromEffect(
+            PlayerView player, String definitionId, String grantId, PressDirection direction) {
+        UUID effectId = currentCombat().attachedEffects().stream()
+                .filter(e -> definitionId.equals(e.definition().id()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No combat effect with definitionId " + definitionId))
+                .id();
+        return press(player, effectId, grantId, direction);
+    }
+
+    /**
+     * Finds an attached {@link CombatEffectView} on the current combat matching {@code subject} and {@code cardId}.
+     *
+     * @param subject beneficiary minion
+     * @param cardId  KRCG card ID
+     * @return matching combat effect view
+     */
+    public CombatEffectView findCombatEffectByCard(View subject, String cardId) {
+        return currentCombat().attachedEffects().stream()
+                .filter(e -> cardId.equals(e.optionalString(Attributes.CARD_ID).orElse(null))
+                        && e.subjectId().map(subject.id()::equals).orElse(false))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "No combat effect for cardId=" + cardId + " subject=" + subject.id()));
+    }
+
+    /**
+     * Passes remaining combat impulses through {@link CombatStep#END_OF_ROUND} and
+     * {@link CombatStep#END_OF_COMBAT} until combat closes.
+     *
+     * @return this harness
+     */
+    public CardTestHarness finishCombat() {
+        int guard = 0;
+        while (game.view().currentCombat().isPresent() && guard++ < IMPULSE_GUARD) {
+            passCombatStep();
+        }
+        return this;
+    }
+
+    // -------------------------------------------------------------------------
+    // Synthetic cancel windows & events
+    // -------------------------------------------------------------------------
+
+    /**
+     * Opens a synthetic {@link GameWindow#CANCEL_WINDOW} simulating {@code cardOwner} playing
+     * {@code card} as {@code actionId} with {@code subject}, giving priority to {@code priorityPlayer}.
+     *
+     * @param cardOwner      Methuselah playing the card
+     * @param subject        subject of the played game action
+     * @param card           provider card view
+     * @param actionId       game action definition ID being played
+     * @param priorityPlayer Methuselah given initial cancel priority
+     * @return UUID of the synthetic {@code GAME_ACTION} entity
+     */
+    public UUID openSyntheticCancelWindow(
+            PlayerView cardOwner, View subject, View card, String actionId, PlayerView priorityPlayer) {
+        Entity ga = Entity.builder()
+                .id(UUID.randomUUID())
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.GAME_ACTION_ID, actionId)
+                .attribute(Attributes.OWNER, cardOwner.id())
+                .attribute(Attributes.CONTROLLER, cardOwner.id())
+                .attribute(Attributes.SUBJECT, subject.id())
+                .attribute(Attributes.PROVIDER, card.id())
+                .build();
+        game.registerEntity(ga);
+        game.view().set(Attributes.GAME_ACTION, ga.id());
+        game.view().set(Attributes.PRIORITY_PLAYER, priorityPlayer.id());
+        game.view().setWindow(GameWindow.CANCEL_WINDOW);
+        game.reconcile();
+        return ga.id();
+    }
+
+    /**
+     * Pushes {@code event} onto the game queue and processes all resulting events.
+     *
+     * @param event event to enqueue
+     * @return this harness
+     */
+    public CardTestHarness pushAndHandle(GameEvent event) {
+        game.queue().push(Objects.requireNonNull(event, "GameEvent is null"));
+        game.handleAllEvents();
+        return this;
+    }
+}

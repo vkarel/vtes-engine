@@ -41,3 +41,8 @@ Thumbs.db
 # Node / Web Client
 node_modules/
 dist/
+
+# Local card catalog cache & Python bytecode
+.cache/
+__pycache__/
+*.pyc

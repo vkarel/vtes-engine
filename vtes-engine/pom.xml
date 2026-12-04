@@ -16,6 +16,10 @@
     <name>VTES Engine</name>
     <description>Vampire: The Eternal Struggle (VTES) Rules Engine and Card Library</description>
 
+    <properties>
+        <test.logging.config>${project.build.testOutputDirectory}/logging.properties</test.logging.config>
+    </properties>
+
     <dependencies>
         <!-- Lombok -->
         <dependency>
@@ -85,7 +89,7 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <systemPropertyVariables>
-                        <java.util.logging.config.file>${project.build.testOutputDirectory}/logging.properties</java.util.logging.config.file>
+                        <java.util.logging.config.file>${test.logging.config}</java.util.logging.config.file>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
