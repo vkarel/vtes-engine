@@ -1,29 +1,40 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.DamagePacket;
+import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
+import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.VoteSide;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameEvent;
+import net.vekn.vtes.messages.CastVotes;
+import net.vekn.vtes.messages.CeaseBlock;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.ChooseStrike;
 import net.vekn.vtes.messages.DeclareBlock;
+import net.vekn.vtes.messages.DeclareBlocked;
 import net.vekn.vtes.messages.DeclareManeuver;
 import net.vekn.vtes.messages.DeclarePress;
 import net.vekn.vtes.messages.DeclineBlocks;
 import net.vekn.vtes.messages.PassActionImpulse;
 import net.vekn.vtes.messages.PassCombatImpulse;
+import net.vekn.vtes.messages.PassReferendumImpulse;
+import net.vekn.vtes.messages.PreventDamage;
 import net.vekn.vtes.messages.ProvideGameActionArgument;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
@@ -33,6 +44,7 @@ import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatEffectView;
 import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
 
@@ -398,6 +410,7 @@ public final class CardTestHarness {
             case DISCARD -> GameWindow.DISCARD_PHASE;
         };
         game.view().setWindow(window);
+        game.handleAllEvents();
         game.reconcile();
         return this;
     }
@@ -410,6 +423,23 @@ public final class CardTestHarness {
      */
     public CardTestHarness enterUnlockPhase(PlayerView activePlayer) {
         return enterPhase(activePlayer, Phase.UNLOCK);
+    }
+
+    /**
+     * Transitions {@code activePlayer} through {@link Phase#DISCARD} into a fresh {@link Phase#UNLOCK},
+     * ensuring phase-change and unlock-phase triggers fire even when already in {@link Phase#UNLOCK}.
+     *
+     * @param activePlayer Methuselah whose next unlock phase begins
+     * @return this harness
+     */
+    public CardTestHarness advanceToNextUnlock(PlayerView activePlayer) {
+        Objects.requireNonNull(activePlayer, "Active player is null");
+        game.view().set(Attributes.ACTIVE_PLAYER, activePlayer.id());
+        game.view().setPhase(Phase.DISCARD);
+        game.view().setPhase(Phase.UNLOCK);
+        game.handleAllEvents();
+        game.reconcile();
+        return this;
     }
 
     /**
@@ -434,6 +464,16 @@ public final class CardTestHarness {
      */
     public CardTestHarness enterMinionPhase(PlayerView activePlayer) {
         return enterPhase(activePlayer, Phase.MINION);
+    }
+
+    /**
+     * Enters {@link Phase#DISCARD} for {@code activePlayer}.
+     *
+     * @param activePlayer Methuselah whose discard phase begins
+     * @return this harness
+     */
+    public CardTestHarness enterDiscardPhase(PlayerView activePlayer) {
+        return enterPhase(activePlayer, Phase.DISCARD);
     }
 
     // -------------------------------------------------------------------------
@@ -485,6 +525,7 @@ public final class CardTestHarness {
     public CardView spawnUncontrolled(PlayerView owner, String cardId, int blood) {
         Entity e = EntityUtils.card(cardId, Region.UNCONTROLLED, owner.id(), owner.id());
         e.set(Attributes.BLOOD, String.valueOf(blood));
+        e.set(Attributes.INDEX, String.valueOf(owner.uncontrolled().size()));
         game.registerEntity(e);
         game.reconcile();
         return game.getView(e.id(), CardView.class);
@@ -532,6 +573,21 @@ public final class CardTestHarness {
     public CardView spawnLibraryCard(PlayerView owner, String cardId) {
         Entity e = EntityUtils.card(cardId, Region.LIBRARY, owner.id(), owner.id());
         e.set(Attributes.INDEX, String.valueOf(owner.library().size()));
+        game.registerEntity(e);
+        game.reconcile();
+        return game.getView(e.id(), CardView.class);
+    }
+
+    /**
+     * Spawns a crypt card in {@code owner}'s {@link Region#CRYPT} at the next sequential index.
+     *
+     * @param owner  owning and controlling Methuselah
+     * @param cardId KRCG crypt card ID
+     * @return spawned crypt card view
+     */
+    public CardView spawnCryptCard(PlayerView owner, String cardId) {
+        Entity e = EntityUtils.card(cardId, Region.CRYPT, owner.id(), owner.id());
+        e.set(Attributes.INDEX, String.valueOf(owner.crypt().size()));
         game.registerEntity(e);
         game.reconcile();
         return game.getView(e.id(), CardView.class);
@@ -740,6 +796,56 @@ public final class CardTestHarness {
     }
 
     /**
+     * Returns all {@link GameActionDefinition}s on {@code provider}'s card that are assignable
+     * and currently usable for {@code subject}.
+     *
+     * @param provider provider card view
+     * @param subject  subject view (player or minion)
+     * @return list of usable game action definitions
+     */
+    public List<GameActionDefinition> usableActions(View provider, View subject) {
+        return provider.optionalString(Attributes.CARD_ID)
+                .map(game.cards()::byId)
+                .map(card -> card.gameActions(game)
+                        .filter(def -> def.isAssignable(game, subject) && def.isUsable(game, provider, subject))
+                        .toList())
+                .orElse(List.of());
+    }
+
+    /**
+     * Plays the {@code actionIndex}-th game action defined on {@code card}, supplies any required
+     * arguments, and passes cancel/cost windows.
+     *
+     * @param player      Methuselah choosing the action
+     * @param card        provider card view
+     * @param actionIndex zero-based index into {@code card.card().gameActionIds()}
+     * @param subject     subject view (player or minion)
+     * @param args        optional arguments in prompt order
+     * @return this harness
+     */
+    public CardTestHarness playCardAction(
+            PlayerView player, CardView card, int actionIndex, View subject, Arg... args) {
+        String actionId = card.card().gameActionIds().get(actionIndex);
+        return playAction(player, actionId, subject, card, args);
+    }
+
+    /**
+     * Plays the first currently usable action defined on {@code provider} for {@code subject},
+     * supplies any arguments, and passes cancel/cost windows.
+     *
+     * @param player   Methuselah choosing the action
+     * @param subject  subject view (player or minion)
+     * @param provider provider card view
+     * @param args     optional arguments in prompt order
+     * @return this harness
+     */
+    public CardTestHarness playFirstUsableAction(
+            PlayerView player, View subject, View provider, Arg... args) {
+        String actionId = usableActions(provider, subject).getFirst().id();
+        return playAction(player, actionId, subject, provider, args);
+    }
+
+    /**
      * Declares an innate {@link StandardGameActions#BLEED} action for {@code actingMinion}
      * and passes cancel/cost windows.
      *
@@ -750,6 +856,26 @@ public final class CardTestHarness {
     public ActionView declareBleed(PlayerView player, View actingMinion) {
         playAction(player, StandardGameActions.BLEED, actingMinion, null);
         return currentAction();
+    }
+
+    /**
+     * Declares a bleed by {@code actingMinion}, blocks it with {@code blockingMinion}, and
+     * passes action impulses until combat starts.
+     *
+     * @param actingPlayer   acting Methuselah
+     * @param actingMinion   ready unlocked acting minion
+     * @param blockerPlayer  blocking Methuselah
+     * @param blockingMinion ready unlocked blocking minion
+     * @return the opened {@link CombatView}
+     */
+    public CombatView bleedAndBlock(
+            PlayerView actingPlayer, View actingMinion, PlayerView blockerPlayer, View blockingMinion) {
+        declareBleed(actingPlayer, actingMinion);
+        passActionImpulse(actingPlayer);
+        declareBlock(blockerPlayer, blockingMinion);
+        passActionImpulse(blockerPlayer);
+        passAllActionImpulse();
+        return currentCombat();
     }
 
     // -------------------------------------------------------------------------
@@ -817,6 +943,38 @@ public final class CardTestHarness {
     }
 
     /**
+     * Declares that the acting minion's current block attempt succeeds ({@link DeclareBlocked})
+     * and handles queued events.
+     *
+     * @param actingPlayer acting Methuselah conceding the block
+     * @return this harness
+     */
+    public CardTestHarness declareBlocked(PlayerView actingPlayer) {
+        game.input().receive(extFor(actingPlayer), DeclareBlocked.builder()
+                .gameId(game.id())
+                .playerId(actingPlayer.id())
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * Ceases the current block attempt ({@link CeaseBlock}) for {@code blockerPlayer}
+     * and handles queued events.
+     *
+     * @param blockerPlayer blocking Methuselah ceasing the block attempt
+     * @return this harness
+     */
+    public CardTestHarness ceaseBlock(PlayerView blockerPlayer) {
+        game.input().receive(extFor(blockerPlayer), CeaseBlock.builder()
+                .gameId(game.id())
+                .playerId(blockerPlayer.id())
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
      * Declines blocking on the current action for {@code player}.
      *
      * @param player Methuselah declining to block
@@ -832,8 +990,31 @@ public final class CardTestHarness {
     }
 
     /**
+     * Passes action impulses (without calling {@link #declineBlocks}) until the current action
+     * resolves, opens a follow-up prompt, opens a referendum, or enters combat.
+     *
+     * @return this harness
+     */
+    public CardTestHarness passAllActionImpulse() {
+        int guard = 0;
+        while (game.view().currentAction().isPresent()
+                && game.view().currentCombat().isEmpty()
+                && game.view().currentGameAction().isEmpty()
+                && game.view().currentReferendum().isEmpty()
+                && guard++ < IMPULSE_GUARD) {
+            UUID imp = game.view().currentAction().orElseThrow().impulsePlayerId().orElse(null);
+            if (imp == null) {
+                break;
+            }
+            passActionImpulse(player(imp));
+            passCancelWindow();
+        }
+        return this;
+    }
+
+    /**
      * Passes action impulses and declines blocks until the current action resolves,
-     * enters combat, or opens a follow-up prompt ({@code currentGameAction}).
+     * enters combat, opens a referendum, or opens a follow-up prompt ({@code currentGameAction}).
      *
      * @return this harness
      */
@@ -842,6 +1023,7 @@ public final class CardTestHarness {
         while (game.view().currentAction().isPresent()
                 && game.view().currentCombat().isEmpty()
                 && game.view().currentGameAction().isEmpty()
+                && game.view().currentReferendum().isEmpty()
                 && guard++ < IMPULSE_GUARD) {
             ActionView act = game.view().currentAction().orElseThrow();
             UUID imp = act.impulsePlayerId().orElse(null);
@@ -858,6 +1040,176 @@ public final class CardTestHarness {
         return this;
     }
 
+    /**
+     * Passes action impulses and declines blocks until the current action reaches {@code target}.
+     *
+     * @param target desired {@link ActionState}
+     * @return current action view at {@code target}
+     * @throws IllegalStateException if the action ends or does not reach {@code target}
+     */
+    public ActionView advanceActionTo(ActionState target) {
+        int guard = 0;
+        while (game.view().currentAction().isPresent()
+                && game.view().currentAction().orElseThrow().state() != target
+                && guard++ < IMPULSE_GUARD) {
+            ActionView act = game.view().currentAction().orElseThrow();
+            UUID imp = act.impulsePlayerId().orElse(null);
+            if (imp == null) {
+                break;
+            }
+            if (act.currentBlockingPlayerId().map(imp::equals).orElse(false)) {
+                declineBlocks(player(imp));
+            } else {
+                passActionImpulse(player(imp));
+            }
+            passCancelWindow();
+        }
+        ActionView act = game.view().currentAction()
+                .orElseThrow(() -> new IllegalStateException("Action ended before reaching " + target));
+        if (act.state() != target) {
+            throw new IllegalStateException("Expected action state " + target + " but was " + act.state());
+        }
+        return act;
+    }
+
+    // -------------------------------------------------------------------------
+    // Referendum helpers
+    // -------------------------------------------------------------------------
+
+    /**
+     * Returns the currently active {@link ReferendumView}.
+     *
+     * @return current referendum view
+     */
+    public ReferendumView currentReferendum() {
+        return game.view().currentReferendum().orElseThrow();
+    }
+
+    /**
+     * Sends {@link PassReferendumImpulse} for {@code player} and handles events.
+     *
+     * @param player Methuselah holding referendum impulse
+     * @return this harness
+     */
+    public CardTestHarness passReferendumImpulse(PlayerView player) {
+        game.input().receive(extFor(player), PassReferendumImpulse.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * Passes referendum impulses until the current referendum reaches {@code target}.
+     *
+     * @param target desired {@link ReferendumState}
+     * @return current referendum view at {@code target}
+     * @throws IllegalStateException if the referendum ends or does not reach {@code target}
+     */
+    public ReferendumView advanceReferendumTo(ReferendumState target) {
+        int guard = 0;
+        while (game.view().currentReferendum().isPresent()
+                && game.view().currentReferendum().orElseThrow().state() != target
+                && guard++ < IMPULSE_GUARD) {
+            UUID imp = game.view().currentReferendum().orElseThrow().impulsePlayerId().orElse(null);
+            if (imp == null) {
+                break;
+            }
+            passReferendumImpulse(player(imp));
+            passCancelWindow();
+        }
+        ReferendumView ref = game.view().currentReferendum()
+                .orElseThrow(() -> new IllegalStateException("Referendum ended before reaching " + target));
+        if (ref.state() != target) {
+            throw new IllegalStateException("Expected referendum state " + target + " but was " + ref.state());
+        }
+        return ref;
+    }
+
+    /**
+     * Casts {@code amount} votes from {@code source} on {@code side} during polling.
+     *
+     * @param player voting Methuselah
+     * @param source voting minion or source view
+     * @param side   {@link VoteSide#FOR} or {@link VoteSide#AGAINST}
+     * @param amount number of votes to cast
+     * @return this harness
+     */
+    public CardTestHarness castVotes(PlayerView player, View source, VoteSide side, int amount) {
+        game.input().receive(extFor(player), CastVotes.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .sourceId(source.id())
+                .side(side)
+                .amount(amount)
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * Advances the active referendum to {@link ReferendumState#POLLING}, casts votes from
+     * {@code votingMinion} (if provided), and passes all remaining referendum impulses until
+     * the referendum closes.
+     *
+     * @param voter        voting Methuselah (may be {@code null} to cast no votes)
+     * @param votingMinion voting minion (may be {@code null} to cast no votes)
+     * @param side         vote side
+     * @param amount       number of votes to cast, or {@code < 0} to cast all votes available to {@code votingMinion}
+     * @return this harness
+     */
+    public CardTestHarness resolveReferendum(
+            PlayerView voter, View votingMinion, VoteSide side, int amount) {
+        if (game.view().currentReferendum().isEmpty()) {
+            return this;
+        }
+        ReferendumView ref = currentReferendum();
+        if (ref.state() == ReferendumState.PRE_POLLING) {
+            ref = advanceReferendumTo(ReferendumState.POLLING);
+        }
+        if (voter != null && votingMinion != null && amount != 0) {
+            int guard = 0;
+            while (game.view().currentReferendum().isPresent()
+                    && game.view().currentReferendum().orElseThrow().state() == ReferendumState.POLLING
+                    && !game.view().currentReferendum().orElseThrow().impulsePlayerId()
+                            .map(voter.id()::equals).orElse(false)
+                    && guard++ < IMPULSE_GUARD) {
+                UUID imp = game.view().currentReferendum().orElseThrow().impulsePlayerId().orElse(null);
+                if (imp == null) {
+                    break;
+                }
+                passReferendumImpulse(player(imp));
+            }
+            int votes = amount < 0 ? ref.totalVotesForMinion(votingMinion) : amount;
+            if (votes > 0) {
+                castVotes(voter, votingMinion, side, votes);
+            }
+        }
+        int guard = 0;
+        while (game.view().currentReferendum().isPresent() && guard++ < IMPULSE_GUARD) {
+            UUID imp = game.view().currentReferendum().orElseThrow().impulsePlayerId().orElse(null);
+            if (imp == null) {
+                break;
+            }
+            passReferendumImpulse(player(imp));
+            passCancelWindow();
+        }
+        return this;
+    }
+
+    /**
+     * Advances the active referendum to polling, casts all votes available to {@code votingMinion}
+     * {@link VoteSide#FOR}, and passes all remaining referendum impulses until the referendum closes.
+     *
+     * @param voter        voting Methuselah
+     * @param votingMinion voting minion
+     * @return this harness
+     */
+    public CardTestHarness resolveReferendumFor(PlayerView voter, View votingMinion) {
+        return resolveReferendum(voter, votingMinion, VoteSide.FOR, -1);
+    }
+
     // -------------------------------------------------------------------------
     // Combat helpers
     // -------------------------------------------------------------------------
@@ -871,6 +1223,26 @@ public final class CardTestHarness {
      */
     public CombatView startStandaloneCombat(View acting, View defending) {
         return CombatView.createStandalone(game, acting.id(), defending.id());
+    }
+
+    /**
+     * Opens a standalone {@link CombatView} at {@link CombatRange#CLOSE} positioned directly at
+     * {@code step} with {@code impulsePlayer} holding combat impulse.
+     *
+     * @param acting        acting minion in combat
+     * @param defending     defending minion in combat
+     * @param step          initial combat step (e.g. {@link CombatStep#CHOOSE_STRIKES})
+     * @param impulsePlayer Methuselah holding initial combat impulse
+     * @return initialized combat view
+     */
+    public CombatView startCombatAtStep(
+            View acting, View defending, CombatStep step, PlayerView impulsePlayer) {
+        CombatView combat = CombatView.createStandalone(game, acting.id(), defending.id());
+        combat.setStep(step);
+        combat.setRange(CombatRange.CLOSE);
+        combat.set(Attributes.IMPULSE_PLAYER, impulsePlayer.id());
+        game.view().setWindow(step.window());
+        return combat;
     }
 
     /**
@@ -999,6 +1371,124 @@ public final class CardTestHarness {
     }
 
     /**
+     * Declares a {@link StrikeKind#WEAPON_STRIKE} using {@code weaponCard} and an explicit
+     * {@code strikeDefinitionId}.
+     *
+     * @param player             striking Methuselah
+     * @param weaponCard         equipped weapon card view
+     * @param strikeDefinitionId strike definition identifier
+     * @return this harness
+     */
+    public CardTestHarness chooseWeaponStrike(
+            PlayerView player, View weaponCard, String strikeDefinitionId) {
+        game.input().receive(extFor(player), ChooseStrike.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .kind(StrikeKind.WEAPON_STRIKE)
+                .weaponCardId(weaponCard.id())
+                .strikeDefinitionId(strikeDefinitionId)
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * Declares a card-backed strike (such as a special strike, dodge, or combat-ends card)
+     * supplying both {@code sourceCard} and {@code strikeDefinitionId}.
+     *
+     * @param player             striking Methuselah
+     * @param kind               strike kind
+     * @param sourceCard         card providing the strike
+     * @param strikeDefinitionId strike definition identifier
+     * @return this harness
+     */
+    public CardTestHarness chooseCardStrike(
+            PlayerView player, StrikeKind kind, View sourceCard, String strikeDefinitionId) {
+        game.input().receive(extFor(player), ChooseStrike.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .kind(kind)
+                .sourceCardId(sourceCard.id())
+                .strikeDefinitionId(strikeDefinitionId)
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * Declares damage prevention on {@code packetId} during {@link CombatStep#DAMAGE_RESOLUTION},
+     * passing combat impulse to {@code player} first if needed.
+     *
+     * @param player   Methuselah preventing damage
+     * @param packetId target damage packet ID
+     * @param sourceId combat effect or permanent UUID granting prevention
+     * @param grantId  prevention grant identifier
+     * @param amount   damage amount to prevent
+     * @return this harness
+     */
+    public CardTestHarness preventDamage(
+            PlayerView player, int packetId, UUID sourceId, String grantId, int amount) {
+        passCombatImpulseTo(player);
+        game.input().receive(extFor(player), PreventDamage.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .packetId(packetId)
+                .sourceId(sourceId)
+                .grantId(grantId)
+                .amount(amount)
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
+     * Resolves an entire combat by choosing {@link StrikeKind#HAND_STRIKE} during
+     * {@link CombatStep#CHOOSE_STRIKES} and passing combat impulse in all other steps
+     * until combat closes.
+     *
+     * @return this harness
+     */
+    public CardTestHarness resolveHandStrikeCombat() {
+        int guard = 0;
+        while (game.view().currentCombat().isPresent() && guard++ < 36) {
+            CombatView combat = game.view().currentCombat().orElseThrow();
+            UUID imp = combat.impulsePlayerId().orElse(null);
+            if (imp == null) {
+                break;
+            }
+            PlayerView holder = player(imp);
+            if (combat.step() == CombatStep.CHOOSE_STRIKES) {
+                chooseStrike(holder, StrikeKind.HAND_STRIKE);
+            } else {
+                passCombatImpulse(holder);
+            }
+            passCancelWindow();
+        }
+        return this;
+    }
+
+    /**
+     * Declares a strike backed by a specific {@code strikeDefinitionId} (e.g. a combat-effect
+     * {@link StrikeKind#COMBAT_ENDS} strike).
+     *
+     * @param player             striking Methuselah
+     * @param kind               strike kind
+     * @param strikeDefinitionId strike definition identifier
+     * @return this harness
+     */
+    public CardTestHarness chooseStrikeDefinition(
+            PlayerView player, StrikeKind kind, String strikeDefinitionId) {
+        game.input().receive(extFor(player), ChooseStrike.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .kind(kind)
+                .strikeDefinitionId(strikeDefinitionId)
+                .build());
+        game.handleAllEvents();
+        return this;
+    }
+
+    /**
      * Declares a maneuver using an explicit {@code sourceId} and {@code grantId}.
      *
      * @param player      Methuselah holding combat impulse
@@ -1095,6 +1585,33 @@ public final class CardTestHarness {
                 .orElseThrow(() -> new IllegalStateException("No combat effect with definitionId " + definitionId))
                 .id();
         return press(player, effectId, grantId, direction);
+    }
+
+    /**
+     * Finds an attached {@link CombatEffectView} on the current combat matching {@code definitionId}.
+     *
+     * @param definitionId combat effect definition ID
+     * @return matching combat effect view
+     */
+    public CombatEffectView findCombatEffect(String definitionId) {
+        return currentCombat().attachedEffects().stream()
+                .filter(e -> definitionId.equals(e.definitionId()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No combat effect with definitionId " + definitionId));
+    }
+
+    /**
+     * Finds the first pending {@link DamagePacket} targeting {@code targetMinion}.
+     *
+     * @param targetMinion minion receiving pending damage
+     * @return matching damage packet
+     */
+    public DamagePacket damagePacketFor(View targetMinion) {
+        return currentCombat().pendingDamagePackets().stream()
+                .filter(p -> targetMinion.id().equals(p.targetMinionId()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "No pending damage packet for minion " + targetMinion.id()));
     }
 
     /**
