@@ -19,6 +19,7 @@ The project is work in progress.
 - **Pattern:** Use fluent builders (e.g. builder-style API for objects)
 - **Pattern:** Prefer composition over inheritance
 - **Naming Conventions:** CamelCase for classes, interfaces and methods. PascalCase for enums. UPPER_SNAKE_CASE for constants. Do not use get/set prefix for property accessors.
+- **File Size Limit:** Keep every source file **≤ 300 KB** (strictly below the 512 KB IDE diff-preview truncation limit, which otherwise corrupts files with `... [truncated for diff preview]` when accepted/saved). Split large card registries or action catalogs into smaller shards (e.g., alphabetical ranges such as `AtoG`, `HtoP`, `QtoZ`, or group-based files) before they exceed 300 KB.
 - **Serialization & State Management:**
     - Everything that needs to be serialized must be stored within an `Entity` (`id`, `type`, `attributes`).
     - All references to other entities or static definitions (`Card`, `GameActionDefinition`, `ActionDefinition`, `ActionEffectDefinition`, etc.) must be persisted in `Entity` attributes strictly as IDs (`UUID` or `String`).
