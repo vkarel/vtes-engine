@@ -8,7 +8,6 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
@@ -27,12 +26,12 @@ import static net.vekn.vtes.cards.CardRequirements.allOf;
 import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
 import static net.vekn.vtes.cards.CardRequirements.hasActivePoliticalReferendum;
 import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
 import static net.vekn.vtes.cards.CardRequirements.inReferendumState;
 import static net.vekn.vtes.cards.CardRequirements.isPlayer;
 import static net.vekn.vtes.cards.CardRequirements.isReady;
 import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
 import static net.vekn.vtes.cards.CardRequirements.isVampire;
+import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
 
 /**
  * Registry helper for standard Vampire crypt cards of Group 4.
@@ -1464,7 +1463,6 @@ final class StandardCardsVampiresGroup4 {
                         })
                         .assignable(isVampire())
                         .usable(allOf(
-                                inPhase(Phase.MINION),
                                 isReadyAndUnlocked(),
                                 (game, subject) -> {
                                     if (!(subject.controller() instanceof PlayerView ctrl)) {
@@ -1904,7 +1902,7 @@ final class StandardCardsVampiresGroup4 {
                                 .directed(true)
                                 .resolveAction(StandardGameActions::resolveBleedAction))
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("200702")
                 .name("Jezebelle (G4)")
@@ -2902,7 +2900,7 @@ final class StandardCardsVampiresGroup4 {
                 .providedGameAction(GameActionDefinitionBuilder.create("201026:force_vote")
                         .name("Mustafa, The Heir: Force Vote")
                         .use()
-                        .assignable(allOf(isVampire(), hasClan("Toreador")))
+                        .assignable(vampireOfClan("Toreador"))
                         .usable((game, provider, subject) -> {
                             if (provider == null
                                     || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY

@@ -1451,7 +1451,8 @@ final class StandardCardsVampiresGroup7 {
                                             < actor.integerValue(Attributes.CAPACITY, 0).value();
                         })
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
                                 (game, subject) -> subject != null && game.views().anyMatch(v ->
                                         !v.id().equals(subject.id())
                                                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY

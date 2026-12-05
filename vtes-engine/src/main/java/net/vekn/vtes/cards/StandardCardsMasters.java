@@ -15,7 +15,6 @@ import net.vekn.vtes.effects.OptionChoiceArgument;
 import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
@@ -90,10 +89,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
+                                                        canPayPool(1),
+                                                        controlsMinionMatching(
                                                                                 allOf(
                                                                                                 isReady(),
                                                                                                 isVampire(),
@@ -117,11 +115,7 @@ final class StandardCardsMasters {
                                 .clan("Blood Brother")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Blood Brother")))))));
+                                                .usable(controlsReadyClan("Blood Brother"))));
 
                 add(cards, CardBuilder.create("100018")
                                 .name("Aching Beauty")
@@ -130,12 +124,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan("Toreador")))))
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Toreador")))
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions.controlledVampireTargetValidator(
                                                                                 allOf(isReady(), hasClan("Toreador"))))
@@ -152,20 +141,14 @@ final class StandardCardsMasters {
                                 .clan("Giovanni")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Giovanni")))))));
+                                                .usable(controlsReadyClan("Giovanni"))));
 
                 add(cards, CardBuilder.create("100025")
                                 .name("Agent of Power")
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100026")
                                 .name("Aggressive Tactics")
@@ -173,8 +156,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("100035")
                                 .name("Al's Army Apparatus")
@@ -183,11 +165,7 @@ final class StandardCardsMasters {
                                 .clan("Brujah")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Brujah")))))));
+                                                .usable(controlsReadyClan("Brujah"))));
 
                 add(cards, CardBuilder.create("100037")
                                 .name("Alamut")
@@ -197,12 +175,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Banu Haqim")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Banu Haqim")))));
 
                 add(cards, CardBuilder.create("100041")
                                 .name("Alvusia")
@@ -210,11 +183,7 @@ final class StandardCardsMasters {
                                 .clan("Tremere")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Tremere")))))));
+                                                .usable(controlsReadyClan("Tremere"))));
 
                 add(cards, CardBuilder.create("100049")
                                 .name("Amusement Park Hunting Ground")
@@ -233,8 +202,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("100054")
                                 .name("Anarch Railroad")
@@ -254,8 +222,6 @@ final class StandardCardsMasters {
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> {
                                                                         card.moveTo(Region.IN_PLAY);
@@ -267,11 +233,11 @@ final class StandardCardsMasters {
                                                 .mandatory()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer(),
-                                                                (game, subject) -> game != null && game.view()
+                                                        isPlayer(),
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer(),
+                                                        (game, subject) -> game != null && game.view()
                                                                                 .currentGameAction().isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -315,8 +281,6 @@ final class StandardCardsMasters {
                                 .unique()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> {
                                                                         card.moveTo(Region.IN_PLAY);
@@ -496,16 +460,13 @@ final class StandardCardsMasters {
                                 .name("Ancestor Spirit")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100067")
                                 .name("Angel of Berlin")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
                                                 .usable(controlsMinionMatching(allOf(isReady(), isImbued())))));
 
                 add(cards, CardBuilder.create("100070")
@@ -518,9 +479,7 @@ final class StandardCardsMasters {
                                 .name("Antediluvian Awakening")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100081")
                                 .name("Arcane Library")
@@ -531,12 +490,7 @@ final class StandardCardsMasters {
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan("Tremere")))))
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Tremere")))
                                                 .evaluate((game, actionView) -> Optional
                                                                 .ofNullable(actionView.controller())
                                                                 .ifPresent(player -> StandardGameActions
@@ -548,9 +502,9 @@ final class StandardCardsMasters {
                                                 .use()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.INFLUENCE),
-                                                                isActivePlayer()))
+                                                        isPlayer(),
+                                                        inPhase(Phase.INFLUENCE),
+                                                        isActivePlayer()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -580,9 +534,7 @@ final class StandardCardsMasters {
                                 .type("Master")
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100085")
                                 .name("Archon Investigation")
@@ -590,8 +542,9 @@ final class StandardCardsMasters {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(canPayPool(3), (game, subject) -> {
+                                                .usable(allOf(
+                                                        canPayPool(3),
+                                                        (game, subject) -> {
                                                         ActionView action = game.view().currentAction().orElse(null);
                                                         return action != null
                                                                         && action.actionKind() == ActionKind.BLEED
@@ -619,12 +572,7 @@ final class StandardCardsMasters {
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan("Toreador")))))
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Toreador")))
                                                 .evaluate((game, actionView) -> Optional
                                                                 .ofNullable(actionView.controller())
                                                                 .ifPresent(player -> StandardGameActions
@@ -636,9 +584,9 @@ final class StandardCardsMasters {
                                                 .use()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.INFLUENCE),
-                                                                isActivePlayer()))
+                                                        isPlayer(),
+                                                        inPhase(Phase.INFLUENCE),
+                                                        isActivePlayer()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -670,20 +618,13 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Brujah")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Brujah")))));
 
                 add(cards, CardBuilder.create("100104")
                                 .name("Ascendance")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))
                                                 .evaluate((game, actionView) -> {
                                                         PlayerView player = actionView.controller()
                                                                         .as(PlayerView.class);
@@ -695,9 +636,7 @@ final class StandardCardsMasters {
                                 .name("Ashur Tablets")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100108")
                                 .name("Asylum Hunting Ground")
@@ -721,9 +660,7 @@ final class StandardCardsMasters {
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100126")
                                 .name("Backways")
@@ -756,9 +693,7 @@ final class StandardCardsMasters {
                                 .type("Master")
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100141")
                                 .name("Battle Frenzy")
@@ -766,8 +701,7 @@ final class StandardCardsMasters {
                                 .clan("Osebo")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
-                                                .usable(controlsMinionMatching(allOf(isReady(), hasClan("Osebo"))))));
+                                                .usable(controlsReadyClan("Osebo"))));
 
                 add(cards, CardBuilder.create("100143")
                                 .name("Bay and Howl")
@@ -775,12 +709,7 @@ final class StandardCardsMasters {
                                 .clan("Gangrel antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Gangrel antitribu")))))));
+                                                .usable(controlsReadyClan("Gangrel antitribu"))));
 
                 add(cards, CardBuilder.create("100154")
                                 .name("Bestial Visage")
@@ -788,13 +717,10 @@ final class StandardCardsMasters {
                                 .attributeEffect(Attributes.STEALTH, -1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                existsViewMatching(allOf(
+                                                .usable(existsViewMatching(allOf(
                                                                                 isVampire(),
                                                                                 hasClan("Gangrel antitribu"),
-                                                                                anyOf(isReady(), isInTorpor())))))
+                                                                                anyOf(isReady(), isInTorpor()))))
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions.minionTargetValidator(
                                                                                 allOf(isVampire(), hasClan(
@@ -811,9 +737,7 @@ final class StandardCardsMasters {
                                 .name("Betrayer")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102287")
                                 .name("Biotech Company Hunting Ground")
@@ -841,9 +765,8 @@ final class StandardCardsMasters {
                                                                 .resolvePassed((game, ref) -> ref.callingPlayer()
                                                                                 .ifPresent(p -> p.set(Attributes.POOL,
                                                                                                 p.pool() + 2))))
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isActivePlayer(),
-                                                                isReadyAndUnlocked()))
+                                                .assignable(vampireOfSect(Sect.SABBAT))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -869,8 +792,7 @@ final class StandardCardsMasters {
                                                                                                                 .equalsIgnoreCase(
                                                                                                                                 c.get(Card.SUBTYPE)))
                                                                                                 .orElse(false)))
-                                                .usable(allOf(inPhase(Phase.MINION), isActivePlayer(),
-                                                                isReadyAndUnlocked()))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -889,11 +811,7 @@ final class StandardCardsMasters {
                                 .clan("Ravnos")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ravnos")))))
+                                                .usable(controlsReadyClan("Ravnos"))
                                                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                                                 .entityTypes(EntityType.CARD)
                                                                 .regions(Region.LIBRARY)
@@ -1008,16 +926,13 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
                                                 .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("100181")
                                 .name("Blessed Resilience")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100184")
                                 .name("Blessing of the Beast")
@@ -1026,11 +941,7 @@ final class StandardCardsMasters {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ahrimane")))))));
+                                                .usable(controlsReadyClan("Ahrimane"))));
 
                 add(cards, CardBuilder.create("100186")
                                 .name("Blessings of the Loa")
@@ -1039,19 +950,13 @@ final class StandardCardsMasters {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Samedi")))))));
+                                                .usable(controlsReadyClan("Samedi"))));
 
                 add(cards, CardBuilder.create("100188")
                                 .name("Blind Spot")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100196")
                                 .name("Blood Buff")
@@ -1060,21 +965,14 @@ final class StandardCardsMasters {
                                 .clan("Blood Brother")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Blood Brother")))))));
+                                                .usable(controlsReadyClan("Blood Brother"))));
 
                 add(cards, CardBuilder.create("100199")
                                 .name("Blood Doll")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isVampire(), isReady()))))
+                                                .usable(controlsMinionMatching(allOf(isVampire(), isReady())))
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions.controlledVampireTargetValidator(
                                                                                 isReady()))
@@ -1088,8 +986,10 @@ final class StandardCardsMasters {
                                                 .name("Blood Doll: Move 1 Blood to Pool")
                                                 .use()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MASTER), inWindow(GameWindow.MASTER_PHASE),
-                                                                isActivePlayer()))
+                                                .usable(allOf(
+                                                        inPhase(Phase.MASTER),
+                                                        inWindow(GameWindow.MASTER_PHASE),
+                                                        isActivePlayer()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -1113,8 +1013,10 @@ final class StandardCardsMasters {
                                                 .name("Blood Doll: Move 1 Pool to Blood")
                                                 .use()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MASTER), inWindow(GameWindow.MASTER_PHASE),
-                                                                isActivePlayer()))
+                                                .usable(allOf(
+                                                        inPhase(Phase.MASTER),
+                                                        inWindow(GameWindow.MASTER_PHASE),
+                                                        isActivePlayer()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -1151,20 +1053,14 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("100216")
                                 .name("Blood Turnip")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), isVampire(), hasSect(
-                                                                                                Sect.ANARCH)))))));
+                                                .usable(controlsReadyVampireOfSect(Sect.ANARCH))));
 
                 add(cards, CardBuilder.create("100221")
                                 .name("Blooding by the Code")
@@ -1173,30 +1069,22 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Salubri antitribu")))))));
+                                                        canPayPool(1),
+                                                        controlsReadyClan("Salubri antitribu")))));
 
                 add(cards, CardBuilder.create("100242")
                                 .name("Bounty")
                                 .type("Master")
                                 .poolCost("X")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100245")
                                 .name("Brainwash")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100247")
                                 .name("Bravo")
@@ -1208,9 +1096,7 @@ final class StandardCardsMasters {
                                 .name("Brothers Grimm")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100260")
                                 .name("Brujah Debate")
@@ -1219,19 +1105,13 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Brujah")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Brujah")))));
 
                 add(cards, CardBuilder.create("100261")
                                 .name("Brujah Frenzy")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("100268")
                                 .name("Burden the Mind")
@@ -1239,16 +1119,13 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("100269")
                                 .name("Bureaucratic Overload")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102311")
                                 .name("Burial Site Hunting Ground")
@@ -1268,9 +1145,7 @@ final class StandardCardsMasters {
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100277")
                                 .name("Cairo Int'l Airport")
@@ -1279,23 +1154,19 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("102269")
                                 .name("Camarilla Conclave")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
+                                                .usable(controlsMinionMatching(
                                                                                 allOf(
                                                                                                 isReady(),
                                                                                                 isVampire(),
                                                                                                 hasAnyTitle(Title.INNER_CIRCLE,
-                                                                                                                Title.JUSTICAR)))))));
+                                                                                                                Title.JUSTICAR))))));
 
                 add(cards, CardBuilder.create("100288")
                                 .name("Campground Hunting Ground")
@@ -1341,9 +1212,7 @@ final class StandardCardsMasters {
                                 .name("Carnivale")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100302")
                                 .name("Carthage Remembered")
@@ -1352,12 +1221,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Brujah")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Brujah")))));
 
                 add(cards, CardBuilder.create("100303")
                                 .name("Carver's Meat Packing and Storage")
@@ -1371,10 +1235,10 @@ final class StandardCardsMasters {
                                                 .use()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.MASTER),
-                                                                isActivePlayer(),
-                                                                (game, subject) -> game != null && game.view()
+                                                        isPlayer(),
+                                                        inPhase(Phase.MASTER),
+                                                        isActivePlayer(),
+                                                        (game, subject) -> game != null && game.view()
                                                                                 .currentGameAction().isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -1436,11 +1300,11 @@ final class StandardCardsMasters {
                                                 .use()
                                                 .assignable(isVampire())
                                                 .usable(allOf(
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isReady(),
-                                                                canPayBlood(2),
-                                                                (game, subject) -> game != null && game.view()
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isReady(),
+                                                        canPayBlood(2),
+                                                        (game, subject) -> game != null && game.view()
                                                                                 .currentGameAction().isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -1513,12 +1377,7 @@ final class StandardCardsMasters {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(3),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ministry")))))));
+                                                .usable(allOf(canPayPool(3), controlsReadyClan("Ministry")))));
 
                 add(cards, CardBuilder.create("100312")
                                 .name("Celerity")
@@ -1532,8 +1391,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("100315")
                                 .name("Centralized Background Check")
@@ -1550,11 +1408,7 @@ final class StandardCardsMasters {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Kiasyd")))))));
+                                                .usable(controlsReadyClan("Kiasyd"))));
 
                 add(cards, CardBuilder.create("100327")
                                 .name("Channel 10")
@@ -1573,11 +1427,7 @@ final class StandardCardsMasters {
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan("Tremere")))))
+                                                .usable(controlsReadyClan("Tremere"))
                                                 .evaluate((game, actionView) -> Optional
                                                                 .ofNullable(actionView.controller())
                                                                 .ifPresent(player -> StandardGameActions
@@ -1589,22 +1439,19 @@ final class StandardCardsMasters {
                                                 .use()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                isActivePlayer(),
-                                                                existsViewMatching(allOf(
+                                                        inPhase(Phase.MASTER),
+                                                        isActivePlayer(),
+                                                        existsViewMatching(allOf(
                                                                                 isVampire(),
                                                                                 hasClan("Tremere"),
                                                                                 inRegion(Region.TORPOR))),
-                                                                anyOf(
+                                                        anyOf(
                                                                                 canPayPool(1),
                                                                                 controlsMinionMatching(allOf(
                                                                                                 isReady(),
                                                                                                 hasClan("Tremere"),
                                                                                                 canPayBlood(1))))))
-                                                .usable((game, provider, subject) -> provider != null
-                                                                && provider.isInPlay()
-                                                                && !provider.isContested()
-                                                                && !provider.optionalBoolean(Attributes.LOCKED, false))
+                                                .usable(providerUnlocked())
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions.minionTargetValidator(
                                                                                 allOf(isVampire(), hasClan("Tremere"),
@@ -1659,8 +1506,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("100342")
                                 .name("Chimerstry")
@@ -1676,12 +1522,7 @@ final class StandardCardsMasters {
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), isVampire(), hasSect(
-                                                                                                Sect.SABBAT)))))));
+                                                .usable(controlsReadyVampireOfSect(Sect.SABBAT))));
 
                 add(cards, CardBuilder.create("100351")
                                 .name("City Gangrel Connections")
@@ -1706,16 +1547,16 @@ final class StandardCardsMasters {
                                                 .modifier(ActionEffectDefinition.modifier()
                                                                 .delta(Attributes.BLEED_AMOUNT, 1,
                                                                                 "+1 bleed from Club Illusion"))
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
+                                                .assignable(vampireOfSect(Sect.ANARCH))
                                                 .usable(allOf(
-                                                                isActingMinion(),
-                                                                isBleedAction(),
-                                                                inActionState(
+                                                        isActingMinion(),
+                                                        isBleedAction(),
+                                                        inActionState(
                                                                                 net.vekn.vtes.enums.ActionState.DECLARED,
                                                                                 net.vekn.vtes.enums.ActionState.AS_THE_ACTION_IS_ANNOUNCED,
                                                                                 net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS),
-                                                                hasNoBlockingMinion(),
-                                                                canPayBlood(1)))
+                                                        hasNoBlockingMinion(),
+                                                        canPayBlood(1)))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -1746,13 +1587,9 @@ final class StandardCardsMasters {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Salubri antitribu")))))));
+                                                        canPayPool(2),
+                                                        controlsReadyClan("Salubri antitribu")))));
 
                 add(cards, CardBuilder.create("100383")
                                 .name("Command Performance")
@@ -1762,13 +1599,9 @@ final class StandardCardsMasters {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Daughter of Cacophony")))))));
+                                                        canPayPool(2),
+                                                        controlsReadyClan("Daughter of Cacophony")))));
 
                 add(cards, CardBuilder.create("100385")
                                 .name("Communal Haven: Cathedral")
@@ -1777,8 +1610,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("100386")
                                 .name("Communal Haven: Temple")
@@ -1799,13 +1631,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Daughter of Cacophony")))))));
+                                                        canPayPool(1),
+                                                        controlsReadyClan("Daughter of Cacophony")))));
 
                 add(cards, CardBuilder.create("100407")
                                 .name("Conniver")
@@ -1819,16 +1647,13 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
                                                 .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("100420")
                                 .name("Contract")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100421")
                                 .name("Convergence")
@@ -1836,11 +1661,7 @@ final class StandardCardsMasters {
                                 .clan("Pander")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Pander")))))));
+                                                .usable(controlsReadyClan("Pander"))));
 
                 add(cards, CardBuilder.create("100424")
                                 .name("Coroner's Contact")
@@ -1848,17 +1669,14 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("100425")
                                 .name("Corporal Reservoir")
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100426")
                                 .name("Corporate Hunting Ground")
@@ -1878,13 +1696,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Malkavian antitribu")))))));
+                                                        canPayPool(1),
+                                                        controlsReadyClan("Malkavian antitribu")))));
 
                 add(cards, CardBuilder.create("100442")
                                 .name("Creep Show")
@@ -1919,9 +1733,7 @@ final class StandardCardsMasters {
                                 .name("Cultivated Blood Shortage")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100482")
                                 .name("Curmudgeon")
@@ -1935,9 +1747,7 @@ final class StandardCardsMasters {
                                 .name("Curse of Nitocris")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102313")
                                 .name("Cursed Abattoir")
@@ -1990,9 +1800,7 @@ final class StandardCardsMasters {
                                 .name("Danse Macabre")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100493")
                                 .name("Dark Influences")
@@ -2000,7 +1808,6 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
                                                 .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("102299")
@@ -2054,11 +1861,11 @@ final class StandardCardsMasters {
                                 .providedGameAction(GameActionDefinitionBuilder.create("102299:bleed")
                                                 .name("Dead Pool: Burn 1 Counter for +2 Bleed")
                                                 .use()
-                                                .assignable(allOf(isVampire(), hasClan("Lasombra")))
+                                                .assignable(vampireOfClan("Lasombra"))
                                                 .usable(allOf(
-                                                                isActingMinion(),
-                                                                isBleedAction(),
-                                                                inActionState(
+                                                        isActingMinion(),
+                                                        isBleedAction(),
+                                                        inActionState(
                                                                                 net.vekn.vtes.enums.ActionState.DECLARED,
                                                                                 net.vekn.vtes.enums.ActionState.AS_THE_ACTION_IS_ANNOUNCED,
                                                                                 net.vekn.vtes.enums.ActionState.MODIFY_ACTION,
@@ -2091,11 +1898,11 @@ final class StandardCardsMasters {
                                 .providedGameAction(GameActionDefinitionBuilder.create("102299:votes")
                                                 .name("Dead Pool: Burn 1 Counter for +2 Votes")
                                                 .use()
-                                                .assignable(allOf(isVampire(), hasClan("Lasombra")))
+                                                .assignable(vampireOfClan("Lasombra"))
                                                 .usable(allOf(
-                                                                isReady(),
-                                                                hasActiveReferendum(),
-                                                                inReferendumState(ReferendumState.POLLING)))
+                                                        isReady(),
+                                                        hasActiveReferendum(),
+                                                        inReferendumState(ReferendumState.POLLING)))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.isInPlay()
@@ -2137,9 +1944,7 @@ final class StandardCardsMasters {
                                 .name("Deal with the Devil")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100521")
                                 .name("Dementation")
@@ -2154,13 +1959,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Ventrue antitribu")))))));
+                                                        canPayPool(1),
+                                                        controlsReadyClan("Ventrue antitribu")))));
 
                 add(cards, CardBuilder.create("100526")
                                 .name("Depravity")
@@ -2170,11 +1971,9 @@ final class StandardCardsMasters {
                                 .attributeEffect(Attributes.STRENGTH, 1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
+                                                        canPayPool(1),
+                                                        controlsMinionMatching(
                                                                                 allOf(isReady(), isVampire()))))
                                                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                                                 .entityTypes(EntityType.MINION)
@@ -2208,18 +2007,14 @@ final class StandardCardsMasters {
                                 .name("Detection")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100535")
                                 .name("Development")
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100545")
                                 .name("Direct Intervention")
@@ -2227,11 +2022,10 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inWindow(GameWindow.CANCEL_WINDOW),
-                                                                currentActionIsMinionCard(),
-                                                                canPayPool(1)))
+                                                        inWindow(GameWindow.CANCEL_WINDOW),
+                                                        currentActionIsMinionCard(),
+                                                        canPayPool(1)))
                                                 .evaluate((game, actionView) -> {
                                                         actionView.cancelParent();
                                                         StandardGameActions.discardPlayedMasterCard(game, actionView);
@@ -2244,11 +2038,7 @@ final class StandardCardsMasters {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Samedi")))))));
+                                                .usable(controlsReadyClan("Samedi"))));
 
                 add(cards, CardBuilder.create("100548")
                                 .name("Dis Pater")
@@ -2256,11 +2046,7 @@ final class StandardCardsMasters {
                                 .clan("Giovanni")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Giovanni")))))));
+                                                .usable(controlsReadyClan("Giovanni"))));
 
                 add(cards, CardBuilder.create("100572")
                                 .name("Dominate")
@@ -2272,9 +2058,7 @@ final class StandardCardsMasters {
                                 .name("Dominion")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100588")
                                 .name("Dreams of the Sphinx")
@@ -2283,8 +2067,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))
+                                                .usable(canPayPool(1))
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> {
                                                                         card.moveTo(Region.IN_PLAY);
@@ -2295,12 +2078,7 @@ final class StandardCardsMasters {
                                                 .name("Dreams of the Sphinx: +2 Hand Size")
                                                 .use()
                                                 .assignable(isPlayer())
-                                                .usable((game, provider, subject) -> provider != null
-                                                                && provider.isInPlay()
-                                                                && !provider.isContested()
-                                                                && !provider.optionalBoolean(Attributes.LOCKED, false)
-                                                                && subject != null
-                                                                && subject.id().equals(provider.controllerId()))
+                                                .usable(providerUnlockedControlledBySubject())
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> {
                                                                         PlayerView ctrl = game.view()
@@ -2402,11 +2180,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(), isVampire(),
+                                                        canPayPool(1),
+                                                        controlsMinionMatching(allOf(isReady(), isVampire(),
                                                                                 isBlackHand()))))));
 
                 add(cards, CardBuilder.create("100594")
@@ -2423,11 +2199,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                (game, subject) -> !game.view().optionalBoolean(
+                                                        canPayPool(1),
+                                                        (game, subject) -> !game.view().optionalBoolean(
                                                                                 Attributes.DIA_DE_LOS_MUERTOS_PLAYED,
                                                                                 false)))
                                                 .evaluate((game, actionView) -> {
@@ -2447,7 +2221,6 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
                                                 .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("100609")
@@ -2466,8 +2239,7 @@ final class StandardCardsMasters {
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), hasCardsInCrypt()))
+                                                .usable(hasCardsInCrypt())
                                                 .evaluate((game, actionView) -> {
                                                         actionView.controller().as(PlayerView.class).drawCryptCard();
                                                         StandardGameActions.discardPlayedMasterCard(game, actionView);
@@ -2482,8 +2254,7 @@ final class StandardCardsMasters {
                                 .attributeEffect(Attributes.HAND_SIZE, 1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))
+                                                .usable(canPayPool(1))
                                                 .evaluate((game, actionView) -> {
                                                         PlayerView player = actionView.controller()
                                                                         .as(PlayerView.class);
@@ -2513,17 +2284,14 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("100631")
                                 .name("Elysium: The Arboretum")
                                 .type("Master")
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100632")
                                 .name("Elysium: The Palace of Versailles")
@@ -2533,8 +2301,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))
+                                                .usable(canPayPool(2))
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> {
                                                                         card.moveTo(Region.IN_PLAY);
@@ -2578,8 +2345,7 @@ final class StandardCardsMasters {
                                 .name("Emergency Preparations")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("100646")
                                 .name("Ennoia's Theater")
@@ -2588,12 +2354,9 @@ final class StandardCardsMasters {
                                 .clan("Gangrel / Gangrel antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
+                                                .usable(controlsMinionMatching(
                                                                                 allOf(isReady(), hasAnyClan("Gangrel",
-                                                                                                "Gangrel antitribu")))))));
+                                                                                                "Gangrel antitribu"))))));
 
                 add(cards, CardBuilder.create("100654")
                                 .name("Ephor")
@@ -2602,28 +2365,20 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ventrue")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Ventrue")))));
 
                 add(cards, CardBuilder.create("100662")
                                 .name("Esgrima")
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100676")
                                 .name("Extremis Boon")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("100691")
                                 .name("Failsafe")
@@ -2632,8 +2387,6 @@ final class StandardCardsMasters {
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))
                                                 .evaluate((game, actionView) -> {
                                                         PlayerView player = actionView.controller()
                                                                         .as(PlayerView.class);
@@ -2652,10 +2405,7 @@ final class StandardCardsMasters {
                                 .unique()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                existsViewMatching(allOf(isVampire(), isReady()))))
+                                                .usable(existsViewMatching(allOf(isVampire(), isReady())))
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions.readyVampireTargetValidator())
                                                 .evaluate((game, actionView) -> StandardGameActions
@@ -2685,11 +2435,11 @@ final class StandardCardsMasters {
                                                 .mandatory()
                                                 .assignable(isVampire())
                                                 .usable(allOf(
-                                                                isVampire(),
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer(),
-                                                                (game, subject) -> game != null && game.view()
+                                                        isVampire(),
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer(),
+                                                        (game, subject) -> game != null && game.view()
                                                                                 .currentGameAction().isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -2723,16 +2473,13 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("100721")
                                 .name("Feral Spirit")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100722")
                                 .name("Ferraille")
@@ -2740,11 +2487,7 @@ final class StandardCardsMasters {
                                 .clan("Ministry")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ministry")))))));
+                                                .usable(controlsReadyClan("Ministry"))));
 
                 add(cards, CardBuilder.create("100723")
                                 .name("Festivo dello Estinto")
@@ -2752,8 +2495,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("100724")
                                 .name("Fetish Club Hunting Ground")
@@ -2772,21 +2514,14 @@ final class StandardCardsMasters {
                                 .location()
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100740")
                                 .name("Flames of Insurrection")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), isVampire(), hasSect(
-                                                                                                Sect.ANARCH)))))));
+                                                .usable(controlsReadyVampireOfSect(Sect.ANARCH))));
 
                 add(cards, CardBuilder.create("102354")
                                 .name("Fleshforge Chamber")
@@ -2806,12 +2541,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Malkavian")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Malkavian")))));
 
                 add(cards, CardBuilder.create("100774")
                                 .name("Fortitude")
@@ -2823,9 +2553,7 @@ final class StandardCardsMasters {
                                 .name("Fortschritt Library")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100777")
                                 .name("Fortune Teller Shop")
@@ -2841,7 +2569,7 @@ final class StandardCardsMasters {
                                                 .modifier(ActionEffectDefinition.modifier()
                                                                 .delta(Attributes.STEALTH, 1,
                                                                                 "+1 stealth from Fortune Teller Shop"))
-                                                .assignable(allOf(isVampire(), hasClan("Ravnos")))
+                                                .assignable(vampireOfClan("Ravnos"))
                                                 .usable(allOf(isActingMinion(), canGainStealth()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -2870,12 +2598,7 @@ final class StandardCardsMasters {
                                 .clan("Toreador antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Toreador antitribu")))))));
+                                                .usable(controlsReadyClan("Toreador antitribu"))));
 
                 add(cards, CardBuilder.create("100785")
                                 .name("Fragment of the Book of Nod")
@@ -2895,19 +2618,13 @@ final class StandardCardsMasters {
                                 .clan("Ventrue antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Ventrue antitribu")))))));
+                                                .usable(controlsReadyClan("Ventrue antitribu"))));
 
                 add(cards, CardBuilder.create("100791")
                                 .name("Frenzy")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("100793")
                                 .name("From a Sinking Ship")
@@ -2915,16 +2632,13 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("100794")
                                 .name("Frontal Assault")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))
                                                 .evaluate((game, av) -> Optional.ofNullable(av.controller())
                                                                 .ifPresent(p -> StandardGameActions
                                                                                 .putPlayedMasterInPlay(game, av, p))))
@@ -2940,8 +2654,7 @@ final class StandardCardsMasters {
                                                                                                                 tId,
                                                                                                                 false))))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isActivePlayer(),
-                                                                isReadyAndUnlocked()))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable((game, provider, subject) -> {
                                                         if (provider == null || !provider.isInPlay()
                                                                         || provider.isContested()
@@ -3062,9 +2775,7 @@ final class StandardCardsMasters {
                                 .name("Gambit Accepted")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
         }
 
         private static void registerPart5(Map<String, Card> cards) {
@@ -3074,11 +2785,7 @@ final class StandardCardsMasters {
                                 .clan("Malkavian")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Malkavian")))))
+                                                .usable(controlsReadyClan("Malkavian"))
                                                 .evaluate(StandardGameActions::resolveGameOfMalkav)));
 
                 add(cards, CardBuilder.create("100803")
@@ -3089,13 +2796,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Brujah antitribu")))))));
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Brujah antitribu")))));
 
                 add(cards, CardBuilder.create("100804")
                                 .name("Gangrel Atavism")
@@ -3103,13 +2804,10 @@ final class StandardCardsMasters {
                                 .attributeEffect(Attributes.BLEED_AMOUNT, -1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                existsViewMatching(allOf(
+                                                .usable(existsViewMatching(allOf(
                                                                                 isVampire(),
                                                                                 hasClan("Gangrel"),
-                                                                                anyOf(isReady(), isInTorpor())))))
+                                                                                anyOf(isReady(), isInTorpor()))))
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions.minionTargetValidator(
                                                                                 allOf(isVampire(), hasClan("Gangrel"),
@@ -3127,9 +2825,7 @@ final class StandardCardsMasters {
                                 .clan("Gangrel antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
-                                                .usable(controlsMinionMatching(
-                                                                allOf(isReady(), hasClan("Gangrel antitribu"))))));
+                                                .usable(controlsReadyClan("Gangrel antitribu"))));
 
                 add(cards, CardBuilder.create("100807")
                                 .name("Gangrel Revel")
@@ -3138,12 +2834,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Gangrel")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Gangrel")))));
 
                 add(cards, CardBuilder.create("100809")
                                 .name("Garibaldi-Meucci Museum")
@@ -3240,10 +2931,7 @@ final class StandardCardsMasters {
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                (game, subject) -> game != null
+                                                .usable((game, subject) -> game != null
                                                                                 && !game.view().optionalBoolean(
                                                                                                 Attributes.GIANTS_BLOOD_PLAYED,
                                                                                                 false)
@@ -3252,7 +2940,7 @@ final class StandardCardsMasters {
                                                                                                                 game, v)
                                                                                                                 && anyOf(isReady(),
                                                                                                                                 inRegion(Region.TORPOR))
-                                                                                                                                .test(game, v))))
+                                                                                                                                .test(game, v)))
                                                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                                                 .regions(Region.READY, Region.TORPOR)
@@ -3288,9 +2976,7 @@ final class StandardCardsMasters {
                                 .name("Gift of Experience")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100830")
                                 .name("Giovanni Discrimination")
@@ -3298,16 +2984,13 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("100831")
                                 .name("Gird Minions")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100837")
                                 .name("Glass Walker Pact")
@@ -3316,12 +2999,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Giovanni")))))));
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Giovanni")))));
 
                 add(cards, CardBuilder.create("100839")
                                 .name("Glutton")
@@ -3330,11 +3008,7 @@ final class StandardCardsMasters {
                                 .poolCost("X")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ishtarri")))))));
+                                                .usable(controlsReadyClan("Ishtarri"))));
 
                 add(cards, CardBuilder.create("100842")
                                 .name("Golconda: Inner Peace")
@@ -3348,12 +3022,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ravnos")))))));
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Ravnos")))));
 
                 add(cards, CardBuilder.create("100848")
                                 .name("Grand Temple of Set")
@@ -3363,12 +3032,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ministry")))))));
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Ministry")))));
 
                 add(cards, CardBuilder.create("100853")
                                 .name("Great Symposium")
@@ -3376,11 +3040,7 @@ final class StandardCardsMasters {
                                 .clan("Kiasyd")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Kiasyd")))))));
+                                                .usable(controlsReadyClan("Kiasyd"))));
 
                 add(cards, CardBuilder.create("100860")
                                 .name("Grooming the Prot\u00e9g\u00e9")
@@ -3393,9 +3053,9 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2),
-                                                                controlsMinionMatching(allOf(isReady(), isVampire()))))
+                                                .usable(allOf(
+                                                        canPayPool(2),
+                                                        controlsMinionMatching(allOf(isReady(), isVampire()))))
                                                 .argumentValidator(Attributes.TARGET_MINION, (av, valueStr) -> {
                                                         if (av == null || valueStr == null || valueStr.isBlank()) {
                                                                 return false;
@@ -3497,17 +3157,13 @@ final class StandardCardsMasters {
                                 .name("Guide and Mentor")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100870")
                                 .name("Guinea-Bissau Carnival")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100871")
                                 .name("Gurchon Hall")
@@ -3516,11 +3172,9 @@ final class StandardCardsMasters {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(3),
-                                                                controlsMinionMatching(
+                                                        canPayPool(3),
+                                                        controlsMinionMatching(
                                                                                 allOf(
                                                                                                 isReady(),
                                                                                                 isVampire(),
@@ -3538,18 +3192,14 @@ final class StandardCardsMasters {
                                 .type("Master")
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100880")
                                 .name("Hand Contract")
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100883")
                                 .name("Hanging Fermata")
@@ -3557,9 +3207,7 @@ final class StandardCardsMasters {
                                 .clan("Daughter of Cacophony")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
-                                                .usable(controlsMinionMatching(
-                                                                allOf(isReady(), hasClan("Daughter of Cacophony"))))));
+                                                .usable(controlsReadyClan("Daughter of Cacophony"))));
 
                 add(cards, CardBuilder.create("100884")
                                 .name("Haqim's Law: Judgment")
@@ -3568,11 +3216,7 @@ final class StandardCardsMasters {
                                 .clan("Banu Haqim")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Banu Haqim")))))));
+                                                .usable(controlsReadyClan("Banu Haqim"))));
 
                 add(cards, CardBuilder.create("102226")
                                 .name("Haqim's Law: Retribution")
@@ -3580,11 +3224,7 @@ final class StandardCardsMasters {
                                 .clan("Banu Haqim")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Banu Haqim")))))
+                                                .usable(controlsReadyClan("Banu Haqim"))
                                                 .evaluate((game, actionView) -> StandardGameActions
                                                                 .putPlayedMasterInPlay(
                                                                                 game, actionView,
@@ -3592,17 +3232,17 @@ final class StandardCardsMasters {
                                 .providedGameAction(GameActionDefinitionBuilder.create("102226:bleed")
                                                 .name("Haqim's Law: Retribution: Discard Combat Card for +1 Bleed")
                                                 .use()
-                                                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
+                                                .assignable(vampireOfClan("Banu Haqim"))
                                                 .usable(allOf(
-                                                                hasActiveAction(),
-                                                                hasImpulse(),
-                                                                isActingMinion(),
-                                                                isBleedAction(),
-                                                                inActionState(
+                                                        hasActiveAction(),
+                                                        hasImpulse(),
+                                                        isActingMinion(),
+                                                        isBleedAction(),
+                                                        inActionState(
                                                                                 net.vekn.vtes.enums.ActionState.DECLARED,
                                                                                 net.vekn.vtes.enums.ActionState.AS_THE_ACTION_IS_ANNOUNCED,
                                                                                 net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS),
-                                                                hasNoBlockingMinion()))
+                                                        hasNoBlockingMinion()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -3646,28 +3286,21 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Tzimisce")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Tzimisce")))));
 
                 add(cards, CardBuilder.create("100897")
                                 .name("Haven Uncovered")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER),
-                                                                (game, subject) -> game != null && game.views()
+                                                .usable((game, subject) -> game != null && game.views()
                                                                                 .anyMatch(v -> v.optionalEnum(
                                                                                                 Attributes.REGION,
                                                                                                 Region.class,
                                                                                                 null) == Region.READY
                                                                                                 && isVampire().test(
                                                                                                                 game,
-                                                                                                                v))))
+                                                                                                                v)))
                                                 .argumentValidator(Attributes.TARGET_MINION, (av, valueStr) -> {
                                                         if (av == null || valueStr == null || valueStr.isBlank()) {
                                                                 return false;
@@ -3754,12 +3387,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Banu Haqim")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Banu Haqim")))));
 
                 add(cards, CardBuilder.create("100908")
                                 .name("Heidelberg Castle, Germany")
@@ -3768,17 +3396,14 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("100926")
                                 .name("High Museum of Art, Atlanta")
                                 .type("Master")
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100938")
                                 .name("Hospital Food")
@@ -3786,12 +3411,7 @@ final class StandardCardsMasters {
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), isVampire(), hasSect(
-                                                                                                Sect.ANARCH)))))));
+                                                .usable(controlsReadyVampireOfSect(Sect.ANARCH))));
 
                 add(cards, CardBuilder.create("100939")
                                 .name("Hostile Takeover")
@@ -3800,12 +3420,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ventrue")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Ventrue")))));
 
                 add(cards, CardBuilder.create("100940")
                                 .name("Houngan")
@@ -3814,12 +3429,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Samedi")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Samedi")))));
 
                 add(cards, CardBuilder.create("100942")
                                 .name("House of Sorrow")
@@ -3828,32 +3438,25 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("100943")
                                 .name("Humanitas")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100951")
                                 .name("Illegal Search and Seizure")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100967")
                                 .name("In Memory of the Two Lands")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100968")
                                 .name("Inbase Discotek, Frankfurt")
@@ -3862,8 +3465,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
         }
 
         private static void registerPart6(Map<String, Card> cards) {
@@ -3871,25 +3473,19 @@ final class StandardCardsMasters {
                                 .name("Inceptor")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100975")
                                 .name("Infamous Insurgent")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100976")
                                 .name("Infamous Warlock")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100979")
                                 .name("Infernal Pact")
@@ -3898,13 +3494,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Tremere antitribu")))))));
+                                                        canPayPool(1),
+                                                        controlsReadyClan("Tremere antitribu")))));
 
                 add(cards, CardBuilder.create("100984")
                                 .name("Information Highway")
@@ -3913,8 +3505,6 @@ final class StandardCardsMasters {
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> {
                                                                         card.moveTo(Region.IN_PLAY);
@@ -3929,21 +3519,15 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Nosferatu antitribu")))))));
+                                                        canPayPool(1),
+                                                        controlsReadyClan("Nosferatu antitribu")))));
 
                 add(cards, CardBuilder.create("100993")
                                 .name("Instability")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100996")
                                 .name("Institution Hunting Ground")
@@ -3960,18 +3544,14 @@ final class StandardCardsMasters {
                                 .name("Insurance Scam")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101000")
                                 .name("Into the Fire")
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101012")
                                 .name("Ishtarri Warlord")
@@ -3980,12 +3560,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ishtarri")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Ishtarri")))));
 
                 add(cards, CardBuilder.create("101013")
                                 .name("Island of Yiaros")
@@ -3995,20 +3570,13 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ventrue")))))));
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Ventrue")))));
 
                 add(cards, CardBuilder.create("101019")
                                 .name("Jake Washington")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101024")
                                 .name("Joseph Pander")
@@ -4016,11 +3584,7 @@ final class StandardCardsMasters {
                                 .clan("Pander")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Pander")))))));
+                                                .usable(controlsReadyClan("Pander"))));
 
                 add(cards, CardBuilder.create("101030")
                                 .name("Jungle Hunting Ground")
@@ -4048,9 +3612,7 @@ final class StandardCardsMasters {
                                 .name("Kaymakli Nightmares")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101048")
                                 .name("Khobar Towers, Al-Khubar")
@@ -4060,12 +3622,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ministry")))))));
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Ministry")))));
 
                 add(cards, CardBuilder.create("101054")
                                 .name("Kindred Society Games")
@@ -4073,19 +3630,13 @@ final class StandardCardsMasters {
                                 .clan("Toreador")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Toreador")))))));
+                                                .usable(controlsReadyClan("Toreador"))));
 
                 add(cards, CardBuilder.create("101059")
                                 .name("King's Rising")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101060")
                                 .name("Kingston Penitentiary, Ontario")
@@ -4095,8 +3646,7 @@ final class StandardCardsMasters {
                                 .poolCost(4)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(4)))));
+                                                .usable(canPayPool(4))));
 
                 add(cards, CardBuilder.create("101068")
                                 .name("Kumpania")
@@ -4112,7 +3662,7 @@ final class StandardCardsMasters {
                                                 .reaction(ActionEffectDefinition.reaction()
                                                                 .delta(Attributes.INTERCEPT, 1,
                                                                                 "+1 intercept from Kumpania"))
-                                                .assignable(allOf(isVampire(), hasClan("Ravnos"), hasMinCapacity(5)))
+                                                .assignable(allOf(vampireOfClan("Ravnos"), hasMinCapacity(5)))
                                                 .usable(isReady())
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
@@ -4130,8 +3680,7 @@ final class StandardCardsMasters {
                                 .poolCost(6)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(6)))));
+                                                .usable(canPayPool(6))));
 
                 add(cards, CardBuilder.create("101076")
                                 .name("Lazarene Inquisitor")
@@ -4140,34 +3689,25 @@ final class StandardCardsMasters {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Harbinger of Skulls")))))));
+                                                .usable(controlsReadyClan("Harbinger of Skulls"))));
 
                 add(cards, CardBuilder.create("101078")
                                 .name("Leadership Vacuum")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("101084")
                                 .name("Left for Dead")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("101086")
                                 .name("Legacy of Caine")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101091")
                                 .name("Legendary Vampire")
@@ -4175,23 +3715,19 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("101095")
                                 .name("Lesser Boon")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("101097")
                                 .name("Letter from Vienna")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101100")
                                 .name("Libertas")
@@ -4199,13 +3735,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), isVampire(), hasSect(
-                                                                                                Sect.ANARCH)))))));
+                                                        canPayPool(1),
+                                                        controlsReadyVampireOfSect(Sect.ANARCH)))));
 
                 add(cards, CardBuilder.create("101102")
                                 .name("Library Hunting Ground")
@@ -4222,8 +3754,7 @@ final class StandardCardsMasters {
                                 .name("Life Boon")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("101104")
                                 .name("Life in the City")
@@ -4238,16 +3769,13 @@ final class StandardCardsMasters {
                                 .banned()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("101112")
                                 .name("Liquidation")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101120")
                                 .name("London Evening Star, Tabloid Newspaper")
@@ -4256,8 +3784,7 @@ final class StandardCardsMasters {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(3)))));
+                                                .usable(canPayPool(3))));
 
                 add(cards, CardBuilder.create("101121")
                                 .name("Loner")
@@ -4271,8 +3798,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("101136")
                                 .name("Maabara")
@@ -4281,12 +3807,7 @@ final class StandardCardsMasters {
                                 .clan("Harbinger of Skulls")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Harbinger of Skulls")))))));
+                                                .usable(controlsReadyClan("Harbinger of Skulls"))));
         }
 
         private static void registerPart7(Map<String, Card> cards) {
@@ -4296,11 +3817,7 @@ final class StandardCardsMasters {
                                 .clan("Malkavian")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Malkavian")))))));
+                                                .usable(controlsReadyClan("Malkavian"))));
 
                 add(cards, CardBuilder.create("101140")
                                 .name("Madness of the Bard")
@@ -4310,19 +3827,13 @@ final class StandardCardsMasters {
                                 .banned()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Malkavian")))))));
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Malkavian")))));
 
                 add(cards, CardBuilder.create("101145")
                                 .name("Major Boon")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("101149")
                                 .name("Maleficia")
@@ -4335,9 +3846,7 @@ final class StandardCardsMasters {
                                 .name("Malkavian Dementia")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101151")
                                 .name("Malkavian Derangement: Alternate Personality")
@@ -4345,16 +3854,13 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("101152")
                                 .name("Malkavian Derangement: Paranoia")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101153")
                                 .name("Malkavian Game")
@@ -4362,12 +3868,7 @@ final class StandardCardsMasters {
                                 .clan("Malkavian antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Malkavian antitribu")))))));
+                                                .usable(controlsReadyClan("Malkavian antitribu"))));
 
                 add(cards, CardBuilder.create("101155")
                                 .name("Malkavian Prank")
@@ -4375,11 +3876,7 @@ final class StandardCardsMasters {
                                 .clan("Malkavian")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Malkavian")))))));
+                                                .usable(controlsReadyClan("Malkavian"))));
 
                 add(cards, CardBuilder.create("101158")
                                 .name("Malkavian Time Auction")
@@ -4387,11 +3884,7 @@ final class StandardCardsMasters {
                                 .clan("Malkavian")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Malkavian")))))));
+                                                .usable(controlsReadyClan("Malkavian"))));
 
                 add(cards, CardBuilder.create("101163")
                                 .name("Mapatano Utando")
@@ -4399,11 +3892,7 @@ final class StandardCardsMasters {
                                 .clan("Akunanse")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Akunanse")))))));
+                                                .usable(controlsReadyClan("Akunanse"))));
 
                 add(cards, CardBuilder.create("101171")
                                 .name("Market Square")
@@ -4419,7 +3908,7 @@ final class StandardCardsMasters {
                                                 .reaction(ActionEffectDefinition.reaction()
                                                                 .delta(Attributes.INTERCEPT, 1,
                                                                                 "+1 intercept from Market Square"))
-                                                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
+                                                .assignable(vampireOfClan("Banu Haqim"))
                                                 .usable(allOf(isBlockingMinion(), canGainIntercept()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -4435,8 +3924,7 @@ final class StandardCardsMasters {
                                 .name("Masquerade Endangered")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("101189")
                                 .name("Mbare Market, Harare")
@@ -4445,8 +3933,7 @@ final class StandardCardsMasters {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(3)))));
+                                                .usable(canPayPool(3))));
 
                 add(cards, CardBuilder.create("102252")
                                 .name("Meditative Grove")
@@ -4485,41 +3972,34 @@ final class StandardCardsMasters {
                                 .banned()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("101207")
                                 .name("Metro Underground")
                                 .type("Master")
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101210")
                                 .name("Millicent Smith, Puritan Vampire Hunter")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101217")
                                 .name("Minion Tap")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                (game, subject) -> subject instanceof PlayerView player
+                                                        (game, subject) -> subject instanceof PlayerView player
                                                                                 && player.pool() >= StandardGameActions
                                                                                                 .countControlledCardsInPlay(
                                                                                                                 game,
                                                                                                                 player.id(),
                                                                                                                 StandardGameActions.CARD_VILLEIN),
-                                                                controlsMinionMatching(allOf(
+                                                        controlsMinionMatching(allOf(
                                                                                 isVampire(),
                                                                                 anyOf(isReady(), isInTorpor()),
                                                                                 canPayBlood(1)))))
@@ -4557,8 +4037,7 @@ final class StandardCardsMasters {
                                 .name("Minor Boon")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("101225")
                                 .name("Misdirection")
@@ -4566,11 +4045,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                existsViewMatching(allOf(isMinion(),
+                                                        canPayPool(1),
+                                                        existsViewMatching(allOf(isMinion(),
                                                                                 isReadyAndUnlocked()))))
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions.minionTargetValidator(
@@ -4587,17 +4064,14 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("102241")
                                 .name("Mithraic Cultist")
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101229")
                                 .name("Mob Connections")
@@ -4618,14 +4092,12 @@ final class StandardCardsMasters {
                                                                                 .build())
                                                                 .build())
                                                 .assignable(isMinion())
-                                                .usable(allOf(
-                                                                isReady(),
-                                                                (game, subject) -> game != null && subject != null
+                                                .usable((game, subject) -> game != null && subject != null
                                                                                 && game.view().currentCombat()
                                                                                                 .filter(c -> c.step() == CombatStep.PRESS)
                                                                                                 .filter(c -> c.isCombatant(
                                                                                                                 subject.id()))
-                                                                                                .isPresent()))
+                                                                                                .isPresent())
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.isInPlay()
@@ -4645,11 +4117,8 @@ final class StandardCardsMasters {
                                                                                                                 game,
                                                                                                                 card))))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
-                                                .usable((game, provider, subject) -> provider != null
-                                                                && provider.isInPlay()
-                                                                && !provider.isContested()
-                                                                && subject != null)));
+                                                .usable(isReadyAndUnlocked())
+                                                .usable(providerInPlay())));
 
                 add(cards, CardBuilder.create("102242")
                                 .name("Mobile HQ, Operation Antigen")
@@ -4658,16 +4127,13 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("101237")
                                 .name("Momentum's Edge")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101238")
                                 .name("Monastery of Shadows")
@@ -4676,8 +4142,7 @@ final class StandardCardsMasters {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(3)))));
+                                                .usable(canPayPool(3))));
 
                 add(cards, CardBuilder.create("101242")
                                 .name("Monster")
@@ -4700,8 +4165,7 @@ final class StandardCardsMasters {
                                 .name("Mundane")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("101267")
                                 .name("Necromancy")
@@ -4717,20 +4181,13 @@ final class StandardCardsMasters {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(3),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Brujah")))))));
+                                                .usable(allOf(canPayPool(3), controlsReadyClan("Brujah")))));
 
                 add(cards, CardBuilder.create("101278")
                                 .name("New in Town")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101294")
                                 .name("Nocturn Theater")
@@ -4739,17 +4196,14 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("101295")
                                 .name("Nod")
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101298")
                                 .name("Nosferatu Hosting")
@@ -4758,12 +4212,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Nosferatu")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Nosferatu")))));
 
                 add(cards, CardBuilder.create("101300")
                                 .name("Nosferatu Kingdom")
@@ -4773,13 +4222,9 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Nosferatu antitribu")))))));
+                                                        canPayPool(2),
+                                                        controlsReadyClan("Nosferatu antitribu")))));
 
                 add(cards, CardBuilder.create("101303")
                                 .name("Not to Be")
@@ -4787,16 +4232,13 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
                                                 .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("101308")
                                 .name("Oath of Loyalty")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101310")
                                 .name("Obfuscate")
@@ -4818,8 +4260,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("101312")
                                 .name("Obtenebration")
@@ -4841,7 +4282,7 @@ final class StandardCardsMasters {
                                                 .modifier(ActionEffectDefinition.modifier()
                                                                 .delta(Attributes.STEALTH, 1,
                                                                                 "+1 stealth from Opium Den"))
-                                                .assignable(allOf(isVampire(), hasClan("Ministry")))
+                                                .assignable(vampireOfClan("Ministry"))
                                                 .usable(allOf(isActingMinion(), canGainStealth()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -4858,9 +4299,7 @@ final class StandardCardsMasters {
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101335")
                                 .name("Out of Control")
@@ -4868,17 +4307,14 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("101336")
                                 .name("Out of the Frying Pan")
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101341")
                                 .name("Oxford University, England")
@@ -4908,19 +4344,13 @@ final class StandardCardsMasters {
                                 .clan("Toreador antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Toreador antitribu")))))));
+                                                .usable(controlsReadyClan("Toreador antitribu"))));
 
                 add(cards, CardBuilder.create("101347")
                                 .name("Pallid")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("101350")
                                 .name("Papillon")
@@ -4944,11 +4374,7 @@ final class StandardCardsMasters {
                                 .clan("Ventrue")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ventrue")))))));
+                                                .usable(controlsReadyClan("Ventrue"))));
 
                 add(cards, CardBuilder.create("101352")
                                 .name("Paris Opera House")
@@ -4959,13 +4385,9 @@ final class StandardCardsMasters {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Daughter of Cacophony")))))));
+                                                        canPayPool(2),
+                                                        controlsReadyClan("Daughter of Cacophony")))));
 
                 add(cards, CardBuilder.create("101354")
                                 .name("Park Hunting Ground")
@@ -4982,17 +4404,13 @@ final class StandardCardsMasters {
                                 .name("Path of Death and the Soul")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101361")
                                 .name("Path of Evil Revelations")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101372")
                                 .name("Path of the Void")
@@ -5000,8 +4418,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("101383")
                                 .name("Pentex\u2122 Loves You!")
@@ -5010,8 +4427,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("101384")
                                 .name("Pentex\u2122 Subversion")
@@ -5020,9 +4436,9 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2),
-                                                                (game, subject) -> game != null && game.views()
+                                                .usable(allOf(
+                                                        canPayPool(2),
+                                                        (game, subject) -> game != null && game.views()
                                                                                 .anyMatch(v -> v.optionalEnum(
                                                                                                 Attributes.REGION,
                                                                                                 Region.class,
@@ -5092,23 +4508,19 @@ final class StandardCardsMasters {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(3)))));
+                                                .usable(canPayPool(3))));
 
                 add(cards, CardBuilder.create("101401")
                                 .name("Piper")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                (game, subject) -> subject instanceof PlayerView player
+                                                .usable((game, subject) -> subject instanceof PlayerView player
                                                                                 && !StandardGameActions
                                                                                                 .piperEligibleAnarchs(
                                                                                                                 game,
                                                                                                                 player)
-                                                                                                .isEmpty()))
+                                                                                                .isEmpty())
                                                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                                                 .regions(Region.READY)
@@ -5143,9 +4555,7 @@ final class StandardCardsMasters {
                                 .poolCost("X")
                                 .banned()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101404")
                                 .name("Poacher's Hunting Ground")
@@ -5161,9 +4571,7 @@ final class StandardCardsMasters {
                                 .type("Master")
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101415")
                                 .name("Political Hunting Ground")
@@ -5184,12 +4592,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Lasombra")))))));
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Lasombra")))));
 
                 add(cards, CardBuilder.create("101421")
                                 .name("Port Hunting Ground")
@@ -5215,11 +4618,7 @@ final class StandardCardsMasters {
                                 .unique()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan("Lasombra")))))
+                                                .usable(controlsReadyClan("Lasombra"))
                                                 .evaluate((game, actionView) -> Optional
                                                                 .ofNullable(actionView.controller())
                                                                 .ifPresent(player -> StandardGameActions
@@ -5231,9 +4630,9 @@ final class StandardCardsMasters {
                                                 .use()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                hasActiveReferendum(),
-                                                                inReferendumState(ReferendumState.POLLING)))
+                                                        isPlayer(),
+                                                        hasActiveReferendum(),
+                                                        inReferendumState(ReferendumState.POLLING)))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -5276,8 +4675,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("101432")
                                 .name("Powerbase: Berlin")
@@ -5286,11 +4684,7 @@ final class StandardCardsMasters {
                                 .clan("Ventrue")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ventrue")))))));
+                                                .usable(controlsReadyClan("Ventrue"))));
 
                 add(cards, CardBuilder.create("101433")
                                 .name("Powerbase: Cape Verde")
@@ -5299,11 +4693,7 @@ final class StandardCardsMasters {
                                 .clan("Giovanni")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Giovanni")))))));
+                                                .usable(controlsReadyClan("Giovanni"))));
 
                 add(cards, CardBuilder.create("101434")
                                 .name("Powerbase: Chicago")
@@ -5312,8 +4702,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("101435")
                                 .name("Powerbase: Los Angeles")
@@ -5414,12 +4803,7 @@ final class StandardCardsMasters {
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), isVampire(), hasSect(
-                                                                                                Sect.LAIBON)))))));
+                                                .usable(controlsReadyVampireOfSect(Sect.LAIBON))));
 
                 add(cards, CardBuilder.create("101437")
                                 .name("Powerbase: Madrid")
@@ -5451,9 +4835,9 @@ final class StandardCardsMasters {
                                                 .use()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                hasActiveReferendum(),
-                                                                inReferendumState(ReferendumState.POLLING)))
+                                                        isPlayer(),
+                                                        hasActiveReferendum(),
+                                                        inReferendumState(ReferendumState.POLLING)))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.isInPlay()
@@ -5501,8 +4885,7 @@ final class StandardCardsMasters {
                                                                                                 Attributes.COUNTERS,
                                                                                                 0))))
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isActivePlayer(),
-                                                                isReadyAndUnlocked()))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.isInPlay()
@@ -5518,8 +4901,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("101439")
                                 .name("Powerbase: Montreal")
@@ -5528,8 +4910,6 @@ final class StandardCardsMasters {
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))
                                                 .evaluate((game, actionView) -> Optional
                                                                 .ofNullable(actionView.controller())
                                                                 .ifPresent(player -> StandardGameActions
@@ -5541,9 +4921,9 @@ final class StandardCardsMasters {
                                                 .use()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.INFLUENCE),
-                                                                isActivePlayer()))
+                                                        isPlayer(),
+                                                        inPhase(Phase.INFLUENCE),
+                                                        isActivePlayer()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -5582,7 +4962,7 @@ final class StandardCardsMasters {
                                                                                                                                 loc,
                                                                                                                                 player)))))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -5611,26 +4991,21 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("101441")
                                 .name("Powerbase: Rome")
                                 .type("Master")
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101442")
                                 .name("Powerbase: Savannah")
                                 .type("Master")
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101443")
                                 .name("Powerbase: Tshwane")
@@ -5638,12 +5013,7 @@ final class StandardCardsMasters {
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), isVampire(), hasSect(
-                                                                                                Sect.LAIBON)))))));
+                                                .usable(controlsReadyVampireOfSect(Sect.LAIBON))));
 
                 add(cards, CardBuilder.create("101444")
                                 .name("Powerbase: Washington, D.C.")
@@ -5652,17 +5022,14 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("101445")
                                 .name("Powerbase: Z\u00fcrich")
                                 .type("Master")
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101480")
                                 .name("Presence")
@@ -5678,12 +5045,9 @@ final class StandardCardsMasters {
                                 .clan("Banu Haqim")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Banu Haqim"))),
-                                                                (game, subject) -> {
+                                                        controlsReadyClan("Banu Haqim"),
+                                                        (game, subject) -> {
                                                                         if (game == null || !(subject instanceof PlayerView player)) {
                                                                                 return false;
                                                                         }
@@ -5767,7 +5131,7 @@ final class StandardCardsMasters {
                                                                                                                 hostId,
                                                                                                                 false)))
                                                                 .build())
-                                                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
+                                                .assignable(vampireOfClan("Banu Haqim"))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -5824,14 +5188,11 @@ final class StandardCardsMasters {
                                 .unique()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionsMatching(2,
+                                                .usable(controlsMinionsMatching(2,
                                                                                 allOf(
                                                                                                 isReady(),
                                                                                                 isVampire(),
-                                                                                                hasPath("Power and the Inner Voice")))))
+                                                                                                hasPath("Power and the Inner Voice"))))
                                                 .evaluate((game, actionView) -> Optional
                                                                 .ofNullable(actionView.controller())
                                                                 .ifPresent(player -> StandardGameActions
@@ -5843,9 +5204,7 @@ final class StandardCardsMasters {
                                 .name("Prophecies of Gehenna")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101498")
                                 .name("Protean")
@@ -5859,8 +5218,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("101502")
                                 .name("Protracted Investment")
@@ -5868,8 +5226,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("101504")
                                 .name("Proxy Kissed")
@@ -5877,26 +5234,21 @@ final class StandardCardsMasters {
                                 .clan("Giovanni")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
-                                                .usable(controlsMinionMatching(
-                                                                allOf(isReady(), hasClan("Giovanni"))))));
+                                                .usable(controlsReadyClan("Giovanni"))));
 
                 add(cards, CardBuilder.create("101520")
                                 .name("Purchase Pact")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
+                                                .usable(controlsMinionMatching(
                                                                                 allOf(
                                                                                                 isReady(),
                                                                                                 isVampire(),
                                                                                                 hasAnyTitle(Title.ARCHBISHOP,
                                                                                                                 Title.CARDINAL,
                                                                                                                 Title.PRISCUS,
-                                                                                                                Title.REGENT)))))));
+                                                                                                                Title.REGENT))))));
 
                 add(cards, CardBuilder.create("101385")
                                 .name("P\u00e8re Lachaise, France")
@@ -5905,8 +5257,7 @@ final class StandardCardsMasters {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(3)))));
+                                                .usable(canPayPool(3))));
 
                 add(cards, CardBuilder.create("101534")
                                 .name("Quietus")
@@ -5920,11 +5271,7 @@ final class StandardCardsMasters {
                                 .clan("Kiasyd")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Kiasyd")))))));
+                                                .usable(controlsReadyClan("Kiasyd"))));
 
                 add(cards, CardBuilder.create("101552")
                                 .name("Ravnos Cache")
@@ -5963,23 +5310,19 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("101577")
                                 .name("Redeem the Lost Soul")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101580")
                                 .name("Redline")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("101584")
                                 .name("Regarhagan's Hold")
@@ -5987,7 +5330,6 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
                                                 .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("101586")
@@ -5998,12 +5340,7 @@ final class StandardCardsMasters {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Samedi")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Samedi")))));
 
                 add(cards, CardBuilder.create("101587")
                                 .name("Regent")
@@ -6013,11 +5350,9 @@ final class StandardCardsMasters {
                                 .attributeEffect(Attributes.TITLE, Title.REGENT)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(
+                                                        canPayPool(1),
+                                                        controlsMinionMatching(allOf(
                                                                                 isReady(),
                                                                                 isVampire(),
                                                                                 hasSect(Sect.SABBAT),
@@ -6058,9 +5393,8 @@ final class StandardCardsMasters {
                                                                 .directed(true)
                                                                 .enterCombat()
                                                                 .resolveAction(StandardGameActions::resolveEnterCombatAction))
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isActivePlayer(),
-                                                                isReadyAndUnlocked()))
+                                                .assignable(vampireOfSect(Sect.SABBAT))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.isInPlay()
@@ -6081,34 +5415,26 @@ final class StandardCardsMasters {
                                 .name("Remover")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101607")
                                 .name("Research")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101619")
                                 .name("Retribution")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101647")
                                 .name("Rogue")
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101659")
                                 .name("Ruins of Charizel")
@@ -6117,18 +5443,13 @@ final class StandardCardsMasters {
                                 .clan("Baali")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan("Baali")))))));
+                                                .usable(controlsReadyClan("Baali"))));
 
                 add(cards, CardBuilder.create("101654")
                                 .name("R\u00f6tschreck")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("102257")
                                 .name("Saulot's Avenging Fist")
@@ -6166,26 +5487,20 @@ final class StandardCardsMasters {
                                 .name("Seattle Committee")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101707")
                                 .name("Secret Horde")
                                 .type("Master")
                                 .poolCost("X")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101710")
                                 .name("Secret Passage")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
         }
 
         private static void registerPart10(Map<String, Card> cards) {
@@ -6198,11 +5513,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(
+                                                        canPayPool(1),
+                                                        controlsMinionMatching(allOf(
                                                                                 anyOf(isReady(), inRegion(
                                                                                                 Region.TORPOR)),
                                                                                 (game, minion) -> minion.attachedViews()
@@ -6279,17 +5592,13 @@ final class StandardCardsMasters {
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101726")
                                 .name("Sermon of Caine")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101728")
                                 .name("Serpentis")
@@ -6301,9 +5610,7 @@ final class StandardCardsMasters {
                                 .name("Servitor of Irad")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101748")
                                 .name("Shakar")
@@ -6311,8 +5618,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("101749")
                                 .name("Shakar: the Hunt")
@@ -6320,11 +5626,8 @@ final class StandardCardsMasters {
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(), isVampire(),
-                                                                                isBlackHand()))))));
+                                                .usable(controlsMinionMatching(allOf(isReady(), isVampire(),
+                                                                                isBlackHand())))));
 
                 add(cards, CardBuilder.create("101753")
                                 .name("Shanty Town Hunting Ground")
@@ -6343,16 +5646,13 @@ final class StandardCardsMasters {
                                 .poolCost("X")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
+                                                .usable(controlsMinionMatching(
                                                                                 allOf(
                                                                                                 isReady(),
                                                                                                 isVampire(),
                                                                                                 hasAnyTitle(Title.ARCHBISHOP,
                                                                                                                 Title.CARDINAL,
-                                                                                                                Title.REGENT)))))));
+                                                                                                                Title.REGENT))))));
 
                 add(cards, CardBuilder.create("101769")
                                 .name("Short-Term Investment")
@@ -6360,8 +5660,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("101780")
                                 .name("Sight Beyond Sight")
@@ -6372,11 +5671,7 @@ final class StandardCardsMasters {
                                 .attributeEffect(Attributes.INTERCEPT, 1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan("Salubri")))))
+                                                .usable(controlsReadyClan("Salubri"))
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions.controlledVampireTargetValidator(
                                                                                 allOf(hasClan("Salubri"), anyOf(
@@ -6395,8 +5690,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("101808")
                                 .name("Slum Hunting Ground")
@@ -6415,13 +5709,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), isVampire(), hasSect(
-                                                                                                Sect.ANARCH)))))));
+                                                        canPayPool(1),
+                                                        controlsReadyVampireOfSect(Sect.ANARCH)))));
 
                 add(cards, CardBuilder.create("101811")
                                 .name("Smiling Jack, The Anarch")
@@ -6429,8 +5719,6 @@ final class StandardCardsMasters {
                                 .unique()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> {
                                                                         card.moveTo(Region.IN_PLAY);
@@ -6443,11 +5731,11 @@ final class StandardCardsMasters {
                                                 .mandatory()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer(),
-                                                                (game, subject) -> game != null && game.view()
+                                                        isPlayer(),
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer(),
+                                                        (game, subject) -> game != null && game.view()
                                                                                 .currentGameAction().isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -6479,11 +5767,11 @@ final class StandardCardsMasters {
                                                 .mandatory()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer(),
-                                                                (game, subject) -> game != null && game.view()
+                                                        isPlayer(),
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer(),
+                                                        (game, subject) -> game != null && game.view()
                                                                                 .currentGameAction().isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -6513,11 +5801,11 @@ final class StandardCardsMasters {
                                                 .use()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer(),
-                                                                (game, subject) -> game != null && game.view()
+                                                        isPlayer(),
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer(),
+                                                        (game, subject) -> game != null && game.view()
                                                                                 .currentGameAction().isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -6604,9 +5892,7 @@ final class StandardCardsMasters {
                                 .name("Social Ladder")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101821")
                                 .name("Society Hunting Ground")
@@ -6623,9 +5909,7 @@ final class StandardCardsMasters {
                                 .name("Society of Leopold")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101823")
                                 .name("Sociopath")
@@ -6637,16 +5921,13 @@ final class StandardCardsMasters {
                                 .name("Special Report")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("101842")
                                 .name("Specialization")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101849")
                                 .name("Spirit Summoning Chamber")
@@ -6656,13 +5937,9 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Tremere antitribu")))))));
+                                                        canPayPool(2),
+                                                        controlsReadyClan("Tremere antitribu")))));
 
                 add(cards, CardBuilder.create("101855")
                                 .name("Spontaneous Power")
@@ -6670,20 +5947,14 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("101862")
                                 .name("Static Virtue")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), isVampire(), hasSect(
-                                                                                                Sect.LAIBON)))))));
+                                                .usable(controlsReadyVampireOfSect(Sect.LAIBON))));
 
                 add(cards, CardBuilder.create("101868")
                                 .name("Steam Tunnels")
@@ -6692,12 +5963,7 @@ final class StandardCardsMasters {
                                 .clan("Nosferatu antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Nosferatu antitribu")))))));
+                                                .usable(controlsReadyClan("Nosferatu antitribu"))));
 
                 add(cards, CardBuilder.create("101877")
                                 .name("Storage Annex")
@@ -6713,19 +5979,13 @@ final class StandardCardsMasters {
                                 .clan("Nosferatu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Nosferatu")))))));
+                                                .usable(controlsReadyClan("Nosferatu"))));
 
                 add(cards, CardBuilder.create("101879")
                                 .name("Strained Vitae Supply")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101884")
                                 .name("Striga")
@@ -6739,8 +5999,7 @@ final class StandardCardsMasters {
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("101893")
                                 .name("Succubus Club")
@@ -6748,9 +6007,7 @@ final class StandardCardsMasters {
                                 .location()
                                 .banned()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101896")
                                 .name("Sudden Reversal")
@@ -6764,8 +6021,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("101912")
                                 .name("Svadharma")
@@ -6773,11 +6029,7 @@ final class StandardCardsMasters {
                                 .clan("Ravnos")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ravnos")))))));
+                                                .usable(controlsReadyClan("Ravnos"))));
 
                 add(cards, CardBuilder.create("101917")
                                 .name("Swiss Cut")
@@ -6785,11 +6037,7 @@ final class StandardCardsMasters {
                                 .clan("Giovanni")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Giovanni")))))));
+                                                .usable(controlsReadyClan("Giovanni"))));
 
                 add(cards, CardBuilder.create("101924")
                                 .name("Tabriz Assembly")
@@ -6798,11 +6046,7 @@ final class StandardCardsMasters {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("True Brujah")))))));
+                                                .usable(controlsReadyClan("True Brujah"))));
 
                 add(cards, CardBuilder.create("101927")
                                 .name("Tajdid")
@@ -6810,11 +6054,7 @@ final class StandardCardsMasters {
                                 .clan("Banu Haqim")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Banu Haqim")))))));
+                                                .usable(controlsReadyClan("Banu Haqim"))));
 
                 add(cards, CardBuilder.create("101933")
                                 .name("Talons of the Dead")
@@ -6823,13 +6063,9 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Gangrel antitribu")))))));
+                                                        canPayPool(2),
+                                                        controlsReadyClan("Gangrel antitribu")))));
 
                 add(cards, CardBuilder.create("101953")
                                 .name("Temple Hunting Ground")
@@ -6849,11 +6085,9 @@ final class StandardCardsMasters {
                                 .banned()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(3),
-                                                                controlsMinionMatching(
+                                                        canPayPool(3),
+                                                        controlsMinionMatching(
                                                                                 allOf(isReady(), isVampire(), hasTitle(
                                                                                                 Title.JUSTICAR)))))));
         }
@@ -6865,11 +6099,7 @@ final class StandardCardsMasters {
                                 .clan("Baali")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan("Baali")))))));
+                                                .usable(controlsReadyClan("Baali"))));
 
                 add(cards, CardBuilder.create("101958")
                                 .name("Tension in the Ranks")
@@ -6902,11 +6132,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                existsViewMatching(allOf(
+                                                        canPayPool(1),
+                                                        existsViewMatching(allOf(
                                                                                 isReady(),
                                                                                 isVampire(),
                                                                                 hasPath("Cathari"),
@@ -6950,9 +6178,7 @@ final class StandardCardsMasters {
                                 .name("The Admonitions")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100052")
                                 .name("The Anarch Free Press")
@@ -6961,13 +6187,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), isVampire(),
-                                                                                                hasSect(Sect.ANARCH)))))
+                                                        canPayPool(1),
+                                                        controlsReadyVampireOfSect(Sect.ANARCH)))
                                                 .evaluate((game, av) -> Optional.ofNullable(av.controller())
                                                                 .ifPresent(p -> StandardGameActions
                                                                                 .putPlayedMasterInPlay(game, av, p))))
@@ -6976,7 +6198,7 @@ final class StandardCardsMasters {
                                                 .reaction(ActionEffectDefinition.reaction()
                                                                 .delta(Attributes.INTERCEPT, 1,
                                                                                 "+1 intercept from The Anarch Free Press"))
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
+                                                .assignable(vampireOfSect(Sect.ANARCH))
                                                 .usable(allOf(isReadyToReact(), canGainIntercept()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -6994,12 +6216,7 @@ final class StandardCardsMasters {
                                 .clan("Toreador antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Toreador antitribu")))))));
+                                                .usable(controlsReadyClan("Toreador antitribu"))));
 
                 add(cards, CardBuilder.create("100098")
                                 .name("The Art of Pain")
@@ -7008,13 +6225,9 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Toreador antitribu")))))));
+                                                        canPayPool(2),
+                                                        controlsReadyClan("Toreador antitribu")))));
 
                 add(cards, CardBuilder.create("100135")
                                 .name("The Barrens")
@@ -7023,8 +6236,6 @@ final class StandardCardsMasters {
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))
                                                 .evaluate((game, actionView) -> Optional
                                                                 .ofNullable(actionView.controller())
                                                                 .ifPresent(player -> StandardGameActions
@@ -7036,13 +6247,10 @@ final class StandardCardsMasters {
                                                 .use()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isActivePlayer(),
-                                                                (game, subject) -> subject instanceof PlayerView pv
+                                                        isActivePlayer(),
+                                                        (game, subject) -> subject instanceof PlayerView pv
                                                                                 && !pv.hand().isEmpty()))
-                                                .usable((game, provider, subject) -> provider != null
-                                                                && provider.isInPlay()
-                                                                && !provider.isContested()
-                                                                && !provider.optionalBoolean(Attributes.LOCKED, false))
+                                                .usable(providerUnlocked())
                                                 .argumentValidator(Attributes.TARGET_CARD,
                                                                 StandardGameActions.handCardArgumentValidator())
                                                 .evaluate((game, actionView) -> {
@@ -7067,12 +6275,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Banu Haqim")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Banu Haqim")))));
 
                 add(cards, CardBuilder.create("102236")
                                 .name("The British Museum, London")
@@ -7081,8 +6284,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("100348")
                                 .name("The Church of Vindicated Faith")
@@ -7091,11 +6293,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
+                                                        canPayPool(1),
+                                                        controlsMinionMatching(
                                                                                 allOf(isReady(), isImbued()))))));
 
                 add(cards, CardBuilder.create("100435")
@@ -7105,8 +6305,6 @@ final class StandardCardsMasters {
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))
                                                 .evaluate((game, actionView) -> {
                                                         PlayerView player = actionView.controller()
                                                                         .as(PlayerView.class);
@@ -7155,11 +6353,7 @@ final class StandardCardsMasters {
                                 .clan("Ministry")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ministry")))))));
+                                                .usable(controlsReadyClan("Ministry"))));
 
                 add(cards, CardBuilder.create("100490")
                                 .name("The Damned")
@@ -7167,23 +6361,19 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("100543")
                                 .name("The Diamond Thunderbolt")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("100656")
                                 .name("The Erciyes Fragments")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("100667")
                                 .name("The Eternals of Sirius")
@@ -7191,8 +6381,7 @@ final class StandardCardsMasters {
                                 .poolCost(4)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(4)))));
+                                                .usable(canPayPool(4))));
 
                 add(cards, CardBuilder.create("100945")
                                 .name("The Hungry Coyote")
@@ -7206,9 +6395,7 @@ final class StandardCardsMasters {
                                 .name("The Hunt Club")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101042")
                                 .name("The Khabar: Community")
@@ -7217,12 +6404,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Banu Haqim")))))));
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Banu Haqim")))));
 
                 add(cards, CardBuilder.create("101070")
                                 .name("The Labyrinth")
@@ -7233,12 +6415,7 @@ final class StandardCardsMasters {
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Nosferatu")))))
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Nosferatu")))
                                                 .evaluate((game, actionView) -> Optional
                                                                 .ofNullable(actionView.controller())
                                                                 .ifPresent(player -> StandardGameActions
@@ -7250,7 +6427,7 @@ final class StandardCardsMasters {
                                                 .modifier(ActionEffectDefinition.modifier()
                                                                 .delta(Attributes.STEALTH, 1,
                                                                                 "+1 stealth from The Labyrinth"))
-                                                .assignable(allOf(isVampire(), hasClan("Nosferatu")))
+                                                .assignable(vampireOfClan("Nosferatu"))
                                                 .usable(allOf(isActingMinion(), canGainStealth()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -7283,11 +6460,7 @@ final class StandardCardsMasters {
                                 .clan("Toreador")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Toreador")))))));
+                                                .usable(controlsReadyClan("Toreador"))));
 
                 add(cards, CardBuilder.create("101157")
                                 .name("The Malkavian Seven Miseries")
@@ -7296,20 +6469,13 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Malkavian")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Malkavian")))));
 
                 add(cards, CardBuilder.create("101172")
                                 .name("The Marrakesh Codex")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101187")
                                 .name("The Mausoleum, Venice")
@@ -7329,8 +6495,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("101355")
                                 .name("The Parthenon")
@@ -7348,12 +6513,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Banu Haqim")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Banu Haqim")))));
 
                 add(cards, CardBuilder.create("101359")
                                 .name("The Path of Bone")
@@ -7362,12 +6522,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Giovanni")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Giovanni")))));
 
                 add(cards, CardBuilder.create("101362")
                                 .name("The Path of Harmony")
@@ -7376,20 +6531,13 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ahrimane")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Ahrimane")))));
 
                 add(cards, CardBuilder.create("101363")
                                 .name("The Path of Lilith")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("101364")
                                 .name("The Path of Metamorphosis")
@@ -7398,12 +6546,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Tzimisce")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Tzimisce")))));
 
                 add(cards, CardBuilder.create("101365")
                                 .name("The Path of Night")
@@ -7412,12 +6555,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Lasombra")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Lasombra")))));
 
                 add(cards, CardBuilder.create("101366")
                                 .name("The Path of Paradox")
@@ -7426,12 +6564,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ravnos")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Ravnos")))));
 
                 add(cards, CardBuilder.create("101367")
                                 .name("The Path of Retribution")
@@ -7440,13 +6573,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Salubri antitribu")))))));
+                                                        canPayPool(1),
+                                                        controlsReadyClan("Salubri antitribu")))));
 
                 add(cards, CardBuilder.create("101368")
                                 .name("The Path of Service")
@@ -7455,12 +6584,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Gargoyle")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Gargoyle")))));
 
                 add(cards, CardBuilder.create("101369")
                                 .name("The Path of Tears")
@@ -7469,11 +6593,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Salubri")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Salubri")))));
 
                 add(cards, CardBuilder.create("101373")
                                 .name("The Path of Typhon")
@@ -7482,12 +6602,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ministry")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Ministry")))));
         }
 
         private static void registerPart12(Map<String, Card> cards) {
@@ -7498,13 +6613,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Gangrel antitribu")))))));
+                                                        canPayPool(1),
+                                                        controlsReadyClan("Gangrel antitribu")))));
 
                 add(cards, CardBuilder.create("101536")
                                 .name("The Rack")
@@ -7521,11 +6632,7 @@ final class StandardCardsMasters {
                                 .clan("Ministry")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ministry")))))));
+                                                .usable(controlsReadyClan("Ministry"))));
 
                 add(cards, CardBuilder.create("101653")
                                 .name("The Rose Foundation")
@@ -7534,8 +6641,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("101662")
                                 .name("The Rumor Mill, Tabloid Newspaper")
@@ -7555,12 +6661,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Nosferatu")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Nosferatu")))));
 
                 add(cards, CardBuilder.create("102244")
                                 .name("The Shard, London")
@@ -7600,11 +6701,7 @@ final class StandardCardsMasters {
                                 .clan("Nosferatu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Nosferatu")))))));
+                                                .usable(controlsReadyClan("Nosferatu"))));
 
                 add(cards, CardBuilder.create("101881")
                                 .name("The Stranger Among Us")
@@ -7612,8 +6709,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("102017")
                                 .name("The Treatment")
@@ -7622,12 +6718,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ravnos")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Ravnos")))));
 
                 add(cards, CardBuilder.create("101968")
                                 .name("Therbold Realty")
@@ -7644,12 +6735,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Blood Brother")))))));
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Blood Brother")))));
 
                 add(cards, CardBuilder.create("101980")
                                 .name("Threestar Cab Company")
@@ -7670,8 +6756,7 @@ final class StandardCardsMasters {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(3)))));
+                                                .usable(canPayPool(3))));
 
                 add(cards, CardBuilder.create("101989")
                                 .name("Toreador Grand Ball")
@@ -7680,11 +6765,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                (game, subject) -> game != null && subject != null
+                                                        canPayPool(1),
+                                                        (game, subject) -> game != null && subject != null
                                                                                 && game.views()
                                                                                                 .filter(v -> v.optionalEnum(
                                                                                                                 Attributes.REGION,
@@ -7804,12 +6887,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Giovanni")))))));
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Giovanni")))));
 
                 add(cards, CardBuilder.create("102002")
                                 .name("Toy Chest Test")
@@ -7817,11 +6895,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
+                                                        canPayPool(1),
+                                                        controlsMinionMatching(
                                                                                 allOf(
                                                                                                 isReady(),
                                                                                                 isVampire(),
@@ -7839,18 +6915,14 @@ final class StandardCardsMasters {
                                 .name("Tragic Love Affair")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102009")
                                 .name("Transcendent Laibon")
                                 .type("Master")
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102018")
                                 .name("Treaty of Laibach")
@@ -7858,13 +6930,9 @@ final class StandardCardsMasters {
                                 .clan("Ministry / Tremere")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan("Ministry"))),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Tremere")))))));
+                                                        controlsReadyClan("Ministry"),
+                                                        controlsReadyClan("Tremere")))));
 
                 add(cards, CardBuilder.create("102020")
                                 .name("Tremere Convocation")
@@ -7872,19 +6940,13 @@ final class StandardCardsMasters {
                                 .clan("Tremere")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Tremere")))))));
+                                                .usable(controlsReadyClan("Tremere"))));
 
                 add(cards, CardBuilder.create("102023")
                                 .name("Tribute to the Master")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))
                                                 .evaluate((game, actionView) -> {
                                                         PlayerView player = actionView.controller()
                                                                         .as(PlayerView.class);
@@ -7912,106 +6974,80 @@ final class StandardCardsMasters {
                                 .name("Trophy: Chosen")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102028")
                                 .name("Trophy: Clan Respect")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102029")
                                 .name("Trophy: Diablerie")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102030")
                                 .name("Trophy: Discipline")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102031")
                                 .name("Trophy: Domain")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102032")
                                 .name("Trophy: Hunting Ground")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102033")
                                 .name("Trophy: Library")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102034")
                                 .name("Trophy: No Questions")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102035")
                                 .name("Trophy: Progeny")
                                 .type("Master")
                                 .capacity(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102036")
                                 .name("Trophy: Retainers")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102037")
                                 .name("Trophy: Revered")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102038")
                                 .name("Trophy: Safe Passage")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102039")
                                 .name("Trophy: Wealth")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102040")
                                 .name("True Faith")
@@ -8019,16 +7055,13 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("102049")
                                 .name("Twilight Camp")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102050")
                                 .name("Twisted Forest")
@@ -8053,16 +7086,13 @@ final class StandardCardsMasters {
                                 .type("Master")
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("102055")
                                 .name("Unacceptable Appearance")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102066")
                                 .name("Underworld Hunting Ground")
@@ -8081,11 +7111,9 @@ final class StandardCardsMasters {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(3),
-                                                                hasUncontrolledVampireMatching(allOf(
+                                                        canPayPool(3),
+                                                        hasUncontrolledVampireMatching(allOf(
                                                                                 hasSect(Sect.SABBAT), isTitled()))))
                                                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                                                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -8124,12 +7152,9 @@ final class StandardCardsMasters {
                                 .clan("Visionary")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
+                                                .usable(controlsMinionMatching(
                                                                                 allOf(isReady(), isImbued(), hasClan(
-                                                                                                "Visionary")))))));
+                                                                                                "Visionary"))))));
 
                 add(cards, CardBuilder.create("102075")
                                 .name("University Hunting Ground")
@@ -8148,8 +7173,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(2)))));
+                                                .usable(canPayPool(2))));
 
                 add(cards, CardBuilder.create("102084")
                                 .name("Uptown Hunting Ground")
@@ -8169,29 +7193,21 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Nosferatu antitribu")))))));
+                                                        canPayPool(1),
+                                                        controlsReadyClan("Nosferatu antitribu")))));
 
                 add(cards, CardBuilder.create("102088")
                                 .name("Vampiric Disease")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102092")
                                 .name("Vast Wealth")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))
                                                 .evaluate((game, actionView) -> Optional
                                                                 .ofNullable(actionView.controller())
                                                                 .ifPresent(player -> StandardGameActions
@@ -8204,7 +7220,7 @@ final class StandardCardsMasters {
                                                                 .actionKind(ActionKind.EQUIP)
                                                                 .resolveAction(StandardGameActions::resolveVastWealthEquip))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -8223,12 +7239,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ventrue")))))));
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Ventrue")))));
 
                 add(cards, CardBuilder.create("102109")
                                 .name("Ventrue Headquarters")
@@ -8239,12 +7250,7 @@ final class StandardCardsMasters {
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan("Ventrue")))))
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Ventrue")))
                                                 .evaluate((game, actionView) -> Optional
                                                                 .ofNullable(actionView.controller())
                                                                 .ifPresent(player -> StandardGameActions
@@ -8256,9 +7262,9 @@ final class StandardCardsMasters {
                                                 .use()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                hasActiveReferendum(),
-                                                                inReferendumState(ReferendumState.POLLING)))
+                                                        isPlayer(),
+                                                        hasActiveReferendum(),
+                                                        inReferendumState(ReferendumState.POLLING)))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -8297,12 +7303,7 @@ final class StandardCardsMasters {
                                 .clan("Ventrue antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan(
-                                                                                                "Ventrue antitribu")))))));
+                                                .usable(controlsReadyClan("Ventrue antitribu"))));
 
                 add(cards, CardBuilder.create("102113")
                                 .name("Vessel")
@@ -8323,9 +7324,7 @@ final class StandardCardsMasters {
                                 .name("Vicissitude Poisoning")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102119")
                                 .name("Vigil: The Thin Line")
@@ -8333,12 +7332,9 @@ final class StandardCardsMasters {
                                 .clan("Defender")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
+                                                .usable(controlsMinionMatching(
                                                                                 allOf(isReady(), isImbued(), hasClan(
-                                                                                                "Defender")))))));
+                                                                                                "Defender"))))));
 
                 add(cards, CardBuilder.create("102121")
                                 .name("Villein")
@@ -8351,9 +7347,7 @@ final class StandardCardsMasters {
                                 .type("Master")
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102126")
                                 .name("Visit from the Capuchin")
@@ -8361,8 +7355,6 @@ final class StandardCardsMasters {
                                 .unique()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> {
                                                                         card.set(Attributes.COUNTERS, 4);
@@ -8434,15 +7426,13 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
-                                                .assignable(isPlayer())
                                                 .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("102133")
                                 .name("Vox Senis")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("102134")
                                 .name("Vulnerability")
@@ -8450,8 +7440,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("102189")
                                 .name("WMRH Talk Radio")
@@ -8476,8 +7465,8 @@ final class StandardCardsMasters {
                                                                                 "+1 intercept from Wall Street Night"))
                                                 .assignable(isMinion())
                                                 .usable(allOf(
-                                                                isReady(),
-                                                                (game, subject) -> game != null
+                                                        isReady(),
+                                                        (game, subject) -> game != null
                                                                                 && game.view().currentAction()
                                                                                                 .filter(a -> !a.isDirected())
                                                                                                 .isPresent()))
@@ -8541,9 +7530,8 @@ final class StandardCardsMasters {
                                                                 .build())
                                                 .assignable(isMinion())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                (game, subject) -> game != null && game.views()
+                                                        isReadyAndUnlocked(),
+                                                        (game, subject) -> game != null && game.views()
                                                                                 .anyMatch(v -> v.isInPlay()
                                                                                                 && !v.isContested()
                                                                                                 && v.optionalInteger(
@@ -8572,8 +7560,7 @@ final class StandardCardsMasters {
                                 .name("Warning Sirens")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
 
                 add(cards, CardBuilder.create("102149")
                                 .name("Warsaw Station")
@@ -8584,12 +7571,7 @@ final class StandardCardsMasters {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(2),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Nosferatu")))))
+                                                .usable(allOf(canPayPool(2), controlsReadyClan("Nosferatu")))
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> {
                                                                         card.moveTo(Region.IN_PLAY);
@@ -8726,11 +7708,9 @@ final class StandardCardsMasters {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(), isVampire(),
+                                                        canPayPool(1),
+                                                        controlsMinionMatching(allOf(isReady(), isVampire(),
                                                                                 isSeraph()))))));
 
                 add(cards, CardBuilder.create("102156")
@@ -8740,11 +7720,9 @@ final class StandardCardsMasters {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(), isVampire(),
+                                                        canPayPool(1),
+                                                        controlsMinionMatching(allOf(isReady(), isVampire(),
                                                                                 isSeraph()))))));
 
                 add(cards, CardBuilder.create("102158")
@@ -8754,11 +7732,9 @@ final class StandardCardsMasters {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(), isVampire(),
+                                                        canPayPool(1),
+                                                        controlsMinionMatching(allOf(isReady(), isVampire(),
                                                                                 isSeraph()))))));
 
                 add(cards, CardBuilder.create("102166")
@@ -8767,12 +7743,9 @@ final class StandardCardsMasters {
                                 .clan("Ravnos")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), hasClan("Ravnos"))),
-                                                                (game, subject) -> !game.view().optionalBoolean(
+                                                        controlsReadyClan("Ravnos"),
+                                                        (game, subject) -> !game.view().optionalBoolean(
                                                                                 Attributes.WEEK_OF_NIGHTMARES_PLAYED,
                                                                                 false)))
                                                 .evaluate((game, actionView) -> Optional
@@ -8806,8 +7779,10 @@ final class StandardCardsMasters {
                                                                         }
                                                                 })
                                                                 .build())
-                                                .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                                                .usable(allOf(isReadyAndUnlocked(), (game, subject) -> subject != null
+                                                .assignable(vampireOfClan("Ravnos"))
+                                                .usable(allOf(
+                                                        isReadyAndUnlocked(),
+                                                        (game, subject) -> subject != null
                                                                 && game.views().anyMatch(v -> v.optionalEnum(
                                                                                 Attributes.REGION, Region.class,
                                                                                 null) == Region.READY
@@ -8816,9 +7791,7 @@ final class StandardCardsMasters {
                                                                                 && isVampire().test(game, v)
                                                                                 && hasClan("Ravnos").test(game, v)
                                                                                 && canPayBlood(1).test(game, v))))
-                                                .usable((game, provider, subject) -> provider != null
-                                                                && provider.isInPlay()
-                                                                && !provider.isContested())
+                                                .usable(providerInPlay())
                                                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                                                 .entityTypes(EntityType.CARD, EntityType.MINION)
                                                                 .regions(Region.READY)
@@ -8956,9 +7929,7 @@ final class StandardCardsMasters {
                                 .name("Whispers of the Nictuku")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102180")
                                 .name("Wider View")
@@ -8967,8 +7938,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))
+                                                .usable(canPayPool(1))
                                                 .evaluate((game, actionView) -> {
                                                         PlayerView player = actionView.controller()
                                                                         .as(PlayerView.class);
@@ -8983,8 +7953,7 @@ final class StandardCardsMasters {
                                 .name("XTC-Laced Blood")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .assignable(isPlayer())));
+                                                .masterOutOfTurn()));
         }
 
         private static void registerPart14(Map<String, Card> cards) {
@@ -9006,12 +7975,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Banu Haqim")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Banu Haqim")))));
 
                 add(cards, CardBuilder.create("102207")
                                 .name("Zillah's Valley")
@@ -9019,11 +7983,9 @@ final class StandardCardsMasters {
                                 .poolCost(5)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(5),
-                                                                hasUncontrolledVampireMatching(hasMinCapacity(8))))
+                                                        canPayPool(5),
+                                                        hasUncontrolledVampireMatching(hasMinCapacity(8))))
                                                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                                                 .regions(Region.UNCONTROLLED)
@@ -9059,8 +8021,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("102212")
                                 .name("Zoo Hunting Ground")
@@ -9080,20 +8041,14 @@ final class StandardCardsMasters {
                                 .clan("Brujah")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Brujah")))))));
+                                                .usable(controlsReadyClan("Brujah"))));
 
                 add(cards, CardBuilder.create("102371")
                                 .name("Bar \u00daltimo Trago, Campina Grande")
                                 .type("Master")
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102374")
                                 .name("Circulatory System Outlet")
@@ -9117,8 +8072,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                                .usable(canPayPool(1))));
 
                 add(cards, CardBuilder.create("102377")
                                 .name("Destilaria Estrela da Para\u00edba")
@@ -9128,21 +8082,14 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Nosferatu")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Nosferatu")))));
 
                 add(cards, CardBuilder.create("102378")
                                 .name("Double Spiral Corporation")
                                 .type("Master")
                                 .location()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102387")
                                 .name("Palavra Sagrada, Rio de Janeiro")
@@ -9152,28 +8099,19 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Caitiff")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Caitiff")))));
 
                 add(cards, CardBuilder.create("102366")
                                 .name("Porto de Santos")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102388")
                                 .name("Respected Representative")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .master()));
 
                 add(cards, CardBuilder.create("102390")
                                 .name("St. Patrick's Cathedral, New York")
@@ -9183,12 +8121,7 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Lasombra")))))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Lasombra")))));
 
                 add(cards, CardBuilder.create("102369")
                                 .name("The Art Hole, New York")
@@ -9197,11 +8130,9 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(
+                                                        canPayPool(1),
+                                                        controlsMinionMatching(
                                                                                 allOf(isReady(), isVampire(), hasTitle(
                                                                                                 Title.PRIMOGEN)))))));
         }

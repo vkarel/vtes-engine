@@ -2008,7 +2008,8 @@ final class StandardCardsVampiresGroup6 {
                                 })
                                 .build())
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1),
+                        .usable(allOf(
+                                readyWithBlood(1),
                                 (game, subject) -> subject != null
                                         && game.views().anyMatch(v ->
                                                 v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
@@ -3766,7 +3767,8 @@ final class StandardCardsVampiresGroup6 {
                                     && !hasSect(Sect.SABBAT).test(av.game(), target);
                         })
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
                                 (game, subject) -> subject != null && game.views().anyMatch(v ->
                                         !v.id().equals(subject.id())
                                                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -4076,7 +4078,8 @@ final class StandardCardsVampiresGroup6 {
                                     && !ctrlId.equals(target.controllerId());
                         })
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1),
+                        .usable(allOf(
+                                readyWithBlood(1),
                                 (game, subject) -> subject != null && game.views().anyMatch(v ->
                                         !v.isContested()
                                                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -4134,7 +4137,8 @@ final class StandardCardsVampiresGroup6 {
                             return targetLocs > actorLocs;
                         })
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1),
+                        .usable(allOf(
+                                readyWithBlood(1),
                                 (game, subject) -> {
                                     if (subject == null) {
                                         return false;

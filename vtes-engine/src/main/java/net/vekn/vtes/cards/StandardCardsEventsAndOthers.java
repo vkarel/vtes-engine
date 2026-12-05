@@ -31,8 +31,7 @@ final class StandardCardsEventsAndOthers {
                 .disciplines("red")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isImbued(), hasDiscipline("red")))
-                        .usable(isReady())));
+                        .assignable(imbuedWith("red"))));
 
         add(cards, CardBuilder.create("100011")
                 .name("Absimiliard's Army")
@@ -97,7 +96,7 @@ final class StandardCardsEventsAndOthers {
                 .disciplines("def")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
-                        .assignable(allOf(isImbued(), hasDiscipline("def")))
+                        .assignable(imbuedWith("def"))
                         .usable(allOf(isReady(), canPayConviction(2)))));
 
         add(cards, CardBuilder.create("100409")
@@ -114,7 +113,7 @@ final class StandardCardsEventsAndOthers {
                 .disciplines("jud")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
-                        .assignable(allOf(isImbued(), hasDiscipline("jud")))
+                        .assignable(imbuedWith("jud"))
                         .usable(isReady())));
 
         add(cards, CardBuilder.create("100575")
@@ -123,16 +122,16 @@ final class StandardCardsEventsAndOthers {
                 .disciplines("mar")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
-                        .assignable(allOf(isImbued(), hasDiscipline("mar")))
+                        .assignable(imbuedWith("mar"))
                         .usable(allOf(isReady(), canPayConviction(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
-                        .assignable(allOf(isImbued(), hasDiscipline("mar")))
+                        .assignable(imbuedWith("mar"))
                         .usable(allOf(isReady(), canPayConviction(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isImbued(), hasDiscipline("mar")))
-                        .usable(allOf(isReady(), canPayConviction(1)))));
+                        .assignable(imbuedWith("mar"))
+                        .usable(canPayConviction(1))));
 
         add(cards, CardBuilder.create("100577")
                 .name("Dr. Marisa Fletcher, CDC")
@@ -189,8 +188,8 @@ final class StandardCardsEventsAndOthers {
                 .disciplines("viz")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isImbued(), hasDiscipline("viz")))
-                        .usable(allOf(isReady(), canPayConviction(1)))));
+                        .assignable(imbuedWith("viz"))
+                        .usable(canPayConviction(1))));
 
         add(cards, CardBuilder.create("100796")
                 .name("Fueled by Heart's Blood")
@@ -206,11 +205,11 @@ final class StandardCardsEventsAndOthers {
                 .disciplines("inn")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
-                        .assignable(allOf(isImbued(), hasDiscipline("inn")))
+                        .assignable(imbuedWith("inn"))
                         .usable(allOf(isReady(), canPayConviction(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
-                        .assignable(allOf(isImbued(), hasDiscipline("inn")))
+                        .assignable(imbuedWith("inn"))
                         .usable(allOf(isReady(), canPayConviction(1)))));
 
         add(cards, CardBuilder.create("100944")
@@ -227,7 +226,7 @@ final class StandardCardsEventsAndOthers {
                 .disciplines("inn")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .use()
-                        .assignable(allOf(isImbued(), hasDiscipline("inn")))
+                        .assignable(imbuedWith("inn"))
                         .usable(isReady())));
 
         add(cards, CardBuilder.create("100970")
@@ -244,7 +243,7 @@ final class StandardCardsEventsAndOthers {
                 .disciplines("inn")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isImbued(), hasDiscipline("inn")))
+                        .assignable(imbuedWith("inn"))
                         .usable(allOf(isReady(), canPayConviction(1)))));
 
         add(cards, CardBuilder.create("101305")
@@ -293,7 +292,7 @@ final class StandardCardsEventsAndOthers {
                 .disciplines("mar")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
-                        .assignable(allOf(isImbued(), hasDiscipline("mar")))
+                        .assignable(imbuedWith("mar"))
                         .usable(allOf(isReady(), canPayConviction(1)))));
 
         add(cards, CardBuilder.create("101557")
@@ -318,7 +317,7 @@ final class StandardCardsEventsAndOthers {
                 .disciplines("def")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isImbued(), hasDiscipline("def")))
+                        .assignable(imbuedWith("def"))
                         .usable(allOf(isReady(), canPayConviction(1)))));
 
         add(cards, CardBuilder.create("101611")
@@ -327,11 +326,11 @@ final class StandardCardsEventsAndOthers {
                 .disciplines("red")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isImbued(), hasDiscipline("red")))
+                        .assignable(imbuedWith("red"))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isImbued(), hasDiscipline("red")))
+                        .assignable(imbuedWith("red"))
                         .usable(allOf(isReady(), canPayConviction(1)))));
 
         add(cards, CardBuilder.create("101614")
@@ -372,8 +371,8 @@ final class StandardCardsEventsAndOthers {
                 .disciplines("red")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isImbued(), hasDiscipline("red")))
-                        .usable(allOf(isReady(), canPayConviction(2)))));
+                        .assignable(imbuedWith("red"))
+                        .usable(canPayConviction(2))));
     }
 
     private static void registerPart2(Map<String, Card> cards) {
@@ -391,11 +390,11 @@ final class StandardCardsEventsAndOthers {
                 .disciplines("ven")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isImbued(), hasDiscipline("ven")))
-                        .usable(allOf(isReady(), canPayConviction(1))))
+                        .assignable(imbuedWith("ven"))
+                        .usable(canPayConviction(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
-                        .assignable(allOf(isImbued(), hasDiscipline("ven")))
+                        .assignable(imbuedWith("ven"))
                         .usable(allOf(isReady(), canPayConviction(1)))));
 
         add(cards, CardBuilder.create("100163")
@@ -492,11 +491,11 @@ final class StandardCardsEventsAndOthers {
                 .disciplines("jud")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
-                        .assignable(allOf(isImbued(), hasDiscipline("jud")))
+                        .assignable(imbuedWith("jud"))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
-                        .assignable(allOf(isImbued(), hasDiscipline("jud")))
+                        .assignable(imbuedWith("jud"))
                         .usable(allOf(isReady(), isLocked(), canPayConviction(1)))));
 
         add(cards, CardBuilder.create("102136")

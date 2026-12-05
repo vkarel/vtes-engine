@@ -2480,6 +2480,276 @@ public final class CardRequirements {
         return not(hasArchetype());
     }
 
+    /**
+     * Requires {@code subject} to be a vampire possessing at least inferior proficiency
+     * in {@code discipline}, preserving discipline-tag metadata for {@link #extractDisciplines}.
+     *
+     * @param discipline discipline name or 3-letter code, must not be null
+     * @return composite vampire + discipline requirement predicate
+     */
+    public static BiPredicate<Game, View> vampireWith(String discipline) {
+        return allOf(isVampire(), hasDiscipline(discipline));
+    }
+
+    /**
+     * Requires {@code subject} to be a vampire possessing superior proficiency in
+     * {@code discipline}, preserving discipline-tag metadata for {@link #extractDisciplines}.
+     *
+     * @param discipline discipline name or 3-letter code, must not be null
+     * @return composite vampire + superior discipline requirement predicate
+     */
+    public static BiPredicate<Game, View> vampireWithSuperior(String discipline) {
+        return allOf(isVampire(), hasSuperiorDiscipline(discipline));
+    }
+
+    /**
+     * Requires {@code subject} to be a vampire possessing at least inferior proficiency
+     * in all of {@code disciplines}.
+     *
+     * @param disciplines discipline names or 3-letter codes, must not be null
+     * @return composite vampire + all-disciplines requirement predicate
+     */
+    public static BiPredicate<Game, View> vampireWithAll(String... disciplines) {
+        return allOf(isVampire(), hasAllDisciplines(disciplines));
+    }
+
+    /**
+     * Requires {@code subject} to be a vampire possessing superior proficiency in
+     * all of {@code disciplines}.
+     *
+     * @param disciplines discipline names or 3-letter codes, must not be null
+     * @return composite vampire + all-superior-disciplines requirement predicate
+     */
+    public static BiPredicate<Game, View> vampireWithAllSuperior(String... disciplines) {
+        return allOf(isVampire(), hasAllSuperiorDisciplines(disciplines));
+    }
+
+    /**
+     * Requires {@code subject} to be a vampire possessing at least inferior proficiency
+     * in at least one of {@code disciplines}.
+     *
+     * @param disciplines discipline names or 3-letter codes, must not be null
+     * @return composite vampire + any-discipline requirement predicate
+     */
+    public static BiPredicate<Game, View> vampireWithAny(String... disciplines) {
+        return allOf(isVampire(), hasAnyDiscipline(disciplines));
+    }
+
+    /**
+     * Requires {@code subject} to be a vampire possessing superior proficiency in
+     * at least one of {@code disciplines}.
+     *
+     * @param disciplines discipline names or 3-letter codes, must not be null
+     * @return composite vampire + any-superior-discipline requirement predicate
+     */
+    public static BiPredicate<Game, View> vampireWithAnySuperior(String... disciplines) {
+        return allOf(isVampire(), hasAnySuperiorDiscipline(disciplines));
+    }
+
+    /**
+     * Requires {@code subject} to be a vampire of the given {@code clan}.
+     *
+     * @param clan required clan name, must not be null
+     * @return composite vampire + clan requirement predicate
+     */
+    public static BiPredicate<Game, View> vampireOfClan(String clan) {
+        return allOf(isVampire(), hasClan(clan));
+    }
+
+    /**
+     * Requires {@code subject} to be a vampire belonging to the given {@code sect}.
+     *
+     * @param sect required sect, must not be null
+     * @return composite vampire + sect requirement predicate
+     */
+    public static BiPredicate<Game, View> vampireOfSect(Sect sect) {
+        return allOf(isVampire(), hasSect(sect));
+    }
+
+    /**
+     * Requires {@code subject} to be a vampire holding one of the specified {@code titles}.
+     *
+     * @param titles one or more acceptable titles, must not be null or empty
+     * @return composite vampire + title requirement predicate
+     */
+    public static BiPredicate<Game, View> vampireWithTitle(Title... titles) {
+        Objects.requireNonNull(titles, "titles is null");
+        if (titles.length == 1) {
+            return allOf(isVampire(), hasTitle(titles[0]));
+        }
+        return allOf(isVampire(), hasAnyTitle(titles));
+    }
+
+    /**
+     * Requires {@code subject} to be an Imbued possessing at least inferior proficiency
+     * in the given virtue {@code discipline}, preserving discipline-tag metadata.
+     *
+     * @param discipline virtue name or 3-letter code, must not be null
+     * @return composite Imbued + virtue requirement predicate
+     */
+    public static BiPredicate<Game, View> imbuedWith(String discipline) {
+        return allOf(isImbued(), hasDiscipline(discipline));
+    }
+
+    /**
+     * Requires a Methuselah subject to control at least one ready minion of {@code clan}.
+     *
+     * @param clan required clan name, must not be null
+     * @return player requirement predicate checking control of a ready clan minion
+     */
+    public static BiPredicate<Game, View> controlsReadyClan(String clan) {
+        return controlsMinionMatching(allOf(isReady(), hasClan(clan)));
+    }
+
+    /**
+     * Requires a Methuselah subject to control at least one ready vampire of {@code sect}.
+     *
+     * @param sect required sect, must not be null
+     * @return player requirement predicate checking control of a ready sect vampire
+     */
+    public static BiPredicate<Game, View> controlsReadyVampireOfSect(Sect sect) {
+        return controlsMinionMatching(allOf(isReady(), isVampire(), hasSect(sect)));
+    }
+
+    /**
+     * Requires {@code subject} to be ready, unlocked, and able to pay {@code cost} blood.
+     *
+     * @param cost required blood cost
+     * @return composite ready-unlocked + blood-cost requirement predicate
+     */
+    public static BiPredicate<Game, View> readyWithBlood(int cost) {
+        return allOf(isReadyAndUnlocked(), canPayBlood(cost));
+    }
+
+    /**
+     * Requires {@code subject} to be ready, unlocked, and able to pay {@code cost} pool.
+     *
+     * @param cost required pool cost
+     * @return composite ready-unlocked + pool-cost requirement predicate
+     */
+    public static BiPredicate<Game, View> readyWithPool(int cost) {
+        return allOf(isReadyAndUnlocked(), canPayPool(cost));
+    }
+
+    /**
+     * Requires {@code subject} to be ready to react and able to pay {@code cost} blood.
+     *
+     * @param cost required blood cost
+     * @return composite ready-to-react + blood-cost requirement predicate
+     */
+    public static BiPredicate<Game, View> readyToReactWithBlood(int cost) {
+        return allOf(isReadyToReact(), canPayBlood(cost));
+    }
+
+    /**
+     * Requires the action {@code provider} to be non-null, in play, and uncontested.
+     *
+     * @return in-play uncontested provider predicate
+     */
+    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerInPlay() {
+        return (game, provider, subject) -> provider != null
+                && provider.isInPlay()
+                && !provider.isContested();
+    }
+
+    /**
+     * Requires the action {@code provider} to be in play, uncontested, and unlocked.
+     *
+     * @return unlocked in-play provider predicate
+     */
+    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerUnlocked() {
+        return (game, provider, subject) -> provider != null
+                && provider.isInPlay()
+                && !provider.isContested()
+                && !provider.optionalBoolean(Attributes.LOCKED, false);
+    }
+
+    /**
+     * Requires the action {@code provider} to be in play, uncontested, and controlled
+     * by {@code subject} (or by {@code subject}'s controller when {@code subject} is a minion).
+     *
+     * @return controller-matched in-play provider predicate
+     */
+    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerControlledBySubject() {
+        return (game, provider, subject) -> {
+            if (provider == null || subject == null || !provider.isInPlay() || provider.isContested()) {
+                return false;
+            }
+            UUID subjectPlayerId = resolvePlayerId(subject);
+            return subjectPlayerId != null
+                    && subjectPlayerId.equals(provider.optionalId(Attributes.CONTROLLER).orElse(null));
+        };
+    }
+
+    /**
+     * Requires the action {@code provider} to be in play, uncontested, unlocked, and controlled
+     * by {@code subject} (or by {@code subject}'s controller when {@code subject} is a minion).
+     *
+     * @return unlocked controller-matched in-play provider predicate
+     */
+    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerUnlockedControlledBySubject() {
+        return (game, provider, subject) -> providerUnlocked().test(game, provider, subject)
+                && providerControlledBySubject().test(game, provider, subject);
+    }
+
+    /**
+     * Requires the action {@code provider} to be in play, uncontested, and attached directly
+     * to {@code subject}.
+     *
+     * @return attached-to-subject in-play provider predicate
+     */
+    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerAttachedToSubject() {
+        return (game, provider, subject) -> provider != null
+                && subject != null
+                && provider.isInPlay()
+                && !provider.isContested()
+                && subject.id().equals(provider.optionalId(Attributes.ATTACHED_TO).orElse(null));
+    }
+
+    /**
+     * Requires the action {@code provider} to be in play, uncontested, unlocked, and attached
+     * directly to {@code subject}.
+     *
+     * @return unlocked attached-to-subject in-play provider predicate
+     */
+    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerUnlockedAttachedToSubject() {
+        return (game, provider, subject) -> providerUnlocked().test(game, provider, subject)
+                && providerAttachedToSubject().test(game, provider, subject);
+    }
+
+    /**
+     * Requires the action {@code provider} not to have consumed its default once-per-turn usage slot.
+     *
+     * @return once-per-turn provider usage predicate
+     */
+    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerNotUsedThisTurn() {
+        return (game, provider, subject) -> provider != null && !provider.isUsedThisTurn();
+    }
+
+    /**
+     * Requires the action {@code provider} not to have consumed the given once-per-turn usage {@code key}.
+     *
+     * @param key non-blank usage key
+     * @return keyed once-per-turn provider usage predicate
+     */
+    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerNotUsedThisTurn(
+            String key) {
+        Objects.requireNonNull(key, "key is null");
+        return (game, provider, subject) -> provider != null && !provider.isUsedThisTurn(key);
+    }
+
+    /**
+     * Requires the action {@code provider} not to have consumed the given once-per-round usage {@code key}.
+     *
+     * @param key non-blank usage key
+     * @return keyed once-per-round provider usage predicate
+     */
+    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerNotUsedInRound(
+            String key) {
+        Objects.requireNonNull(key, "key is null");
+        return (game, provider, subject) -> provider != null && !provider.isUsedInRound(key);
+    }
+
     private static UUID resolvePlayerId(View subject) {
         if (subject == null) {
             return null;

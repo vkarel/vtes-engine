@@ -1034,7 +1034,9 @@ public class GameActionDefinitionBuilder {
         this.builtCombatEffectDefinition = resolvedCombatEffectDef;
 
         final boolean effectiveLimitedBleed = resolvedEffectDef != null && resolvedEffectDef.isLimitedBleed();
-        final BiPredicate<Game, View> actionAssignability = this.assignability;
+        final BiPredicate<Game, View> actionAssignability = this.assignability != null
+                ? this.assignability
+                : (actionType == GameActionType.MASTER ? CardRequirements.isPlayer() : null);
         final BiPredicate<Game, View> actionMandatory = this.mandatoryPredicate;
         final ProviderPredicate actionProviderUsability = this.providerUsability;
         final BiPredicate<Game, View> baselineUsability = buildBaselineUsability(

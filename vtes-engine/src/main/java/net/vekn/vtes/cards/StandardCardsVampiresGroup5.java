@@ -32,7 +32,6 @@ import net.vekn.vtes.views.View;
 import static net.vekn.vtes.cards.CardRequirements.allOf;
 import static net.vekn.vtes.cards.CardRequirements.inPhase;
 import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
 import static net.vekn.vtes.cards.CardRequirements.isLocked;
 import static net.vekn.vtes.cards.CardRequirements.isPlayer;
 import static net.vekn.vtes.cards.CardRequirements.isReady;
@@ -308,7 +307,6 @@ final class StandardCardsVampiresGroup5 {
                         })
                         .assignable(isVampire())
                         .usable(allOf(
-                                inPhase(Phase.MINION),
                                 isReadyAndUnlocked(),
                                 (game, subject) -> {
                                     int actorCap = subject.integerValue(Attributes.CAPACITY, 0).value();
@@ -477,7 +475,7 @@ final class StandardCardsVampiresGroup5 {
                                 .resolvePassed((game, ref) -> ref.callingPlayer()
                                         .ifPresent(p -> p.set(Attributes.HAND_SIZE, p.handSize() + 1))))
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("200193")
                 .name("Beth Malcolm (G5)")
@@ -2444,7 +2442,6 @@ final class StandardCardsVampiresGroup5 {
                                 }))
                         .assignable(isVampire())
                         .usable(allOf(
-                                inPhase(Phase.MINION),
                                 isReadyAndUnlocked(),
                                 (game, subject) -> subject.enumValue(Attributes.TITLE, Title.class, null).value() != Title.PRINCE
                                         && game.views().anyMatch(v ->

@@ -81,8 +81,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .clan("Brujah")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 0, false))
-                                                .assignable(allOf(isVampire(), hasClan("Brujah")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .assignable(vampireOfClan("Brujah"))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102217:reduce_bleed")
                                                 .name("47th Street Royals: Burn to Reduce Bleed by 3")
@@ -90,12 +90,11 @@ final class StandardCardsAlliesAndRetainers {
                                                                 .delta(Attributes.BLEED_AMOUNT, -3,
                                                                                 "-3 bleed from 47th Street Royals"))
                                                 .assignable(isPlayer())
-                                                .usable(allOf(isPlayer(), isBleedAction(), isDirectedAtController()))
-                                                .usable((game, provider, subject) -> provider != null
-                                                                && provider.isInPlay()
-                                                                && !provider.isContested()
-                                                                && subject != null
-                                                                && provider.controllerId().equals(subject.id()))
+                                                .usable(allOf(
+                                                        isPlayer(),
+                                                        isBleedAction(),
+                                                        isDirectedAtController()))
+                                                .usable(providerControlledBySubject())
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(ally -> {
                                                                         ally.moveTo(Region.ASH_HEAP);
@@ -112,9 +111,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Lasombra")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Lasombra"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102286")
@@ -134,9 +132,8 @@ final class StandardCardsAlliesAndRetainers {
                                                 .undodgeableStrikes(true))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(2, 0, false))
-                                                .assignable(allOf(isVampire(), hasClan("Hecata")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))
+                                                .assignable(vampireOfClan("Hecata"))
+                                                .usable(readyWithBlood(2))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0)));
 
@@ -151,8 +148,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 4, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(4)))
+                                                .usable(readyWithPool(4))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100039")
@@ -165,7 +161,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 0, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100042")
@@ -179,9 +175,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Ministry")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Ministry"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0)));
 
@@ -196,9 +191,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Giovanni"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100051")
@@ -211,9 +205,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(4)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 4, false))
-                                                .assignable(allOf(isVampire(), hasClan("Guruhi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(4)))
+                                                .assignable(vampireOfClan("Guruhi"))
+                                                .usable(readyWithPool(4))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyGainLifeAction(1, 1)));
 
@@ -227,8 +220,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .clan("Toreador")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 0, false))
-                                                .assignable(allOf(isVampire(), hasClan("Toreador")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .assignable(vampireOfClan("Toreador"))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100083")
@@ -241,8 +234,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100090")
@@ -254,8 +246,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .clan("Brujah")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 0, false))
-                                                .assignable(allOf(isVampire(), hasClan("Brujah")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .assignable(vampireOfClan("Brujah"))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100103")
@@ -268,9 +260,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(2, 0, false))
-                                                .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))
+                                                .assignable(vampireOfClan("Tzimisce"))
+                                                .usable(readyWithBlood(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100160")
@@ -283,9 +274,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(1, 0, false))
-                                                .assignable(allOf(isVampire(), hasClan("Ministry")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))
+                                                .assignable(vampireOfClan("Ministry"))
+                                                .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100170")
@@ -298,9 +288,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(4)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 4, false))
-                                                .assignable(allOf(isVampire(), hasClan("Gangrel antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(4)))
+                                                .assignable(vampireOfClan("Gangrel antitribu"))
+                                                .usable(readyWithPool(4))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .trigger(StandardGameActions.allyUnlockPhaseHealTrigger(1)));
 
@@ -318,19 +307,14 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(1, 0, false,
                                                                 null, null, null, Attributes.EFFECT_LEVEL_INFERIOR))
-                                                .assignable(allOf(isVampire(), hasDiscipline("obl"), hasClan("Hecata")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))
+                                                .assignable(allOf(vampireWith("obl"), hasClan("Hecata")))
+                                                .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(1, 0, false,
                                                                 null, null, null, Attributes.EFFECT_LEVEL_SUPERIOR))
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasSuperiorDiscipline("obl"),
-                                                                hasClan("Hecata")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))
+                                                .assignable(allOf(vampireWithSuperior("obl"), hasClan("Hecata")))
+                                                .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102293:lock_shambler")
                                                 .name("Bone Shambler: Lock Another Bone Shambler for +1 Bleed")
@@ -479,9 +463,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Giovanni"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100276")
@@ -495,8 +478,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100286")
@@ -506,9 +488,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Lasombra")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireOfClan("Lasombra"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100298")
                                 .name("Carlton Van Wyk")
@@ -521,8 +502,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100331")
@@ -531,8 +511,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .clan("Giovanni")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Giovanni"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100335")
                                 .name("Charnas the Imp")
@@ -578,12 +558,10 @@ final class StandardCardsAlliesAndRetainers {
                                                                 }))
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions.minionTargetValidator(isReady()))
-                                                .assignable(allOf(isVampire(), hasClan("Tremere")))
+                                                .assignable(vampireOfClan("Tremere"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                (g, s) -> g != null && existsViewMatching(
+                                                        readyWithBlood(1),
+                                                        (g, s) -> g != null && existsViewMatching(
                                                                                 allOf(isMinion(), isReady()))
                                                                                 .test(g, s)))
                                                 .usable(StandardGameActions.handProviderUsable()))
@@ -678,9 +656,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 0, 1, 1,
                                                                                                 null)))
-                                                .assignable(allOf(isVampire(), hasClan("Malkavian")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .assignable(vampireOfClan("Malkavian"))
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("102234")
                                 .name("City Star Taxi")
@@ -705,16 +682,15 @@ final class StandardCardsAlliesAndRetainers {
                                                                 .build()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Ravnos"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102234:stealth")
                                                 .name("City Star Taxi: Lock for +1 Stealth")
                                                 .modifier(ActionEffectDefinition.modifier()
                                                                 .delta(Attributes.STEALTH, 1,
                                                                                 "+1 stealth from City Star Taxi"))
-                                                .assignable(allOf(isVampire(), hasClan("Ravnos")))
+                                                .assignable(vampireOfClan("Ravnos"))
                                                 .usable(isActingMinion())
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -733,12 +709,12 @@ final class StandardCardsAlliesAndRetainers {
                                 .disciplines("vic")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("vic"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("vic"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100428")
                                 .name("Corpse Minion")
@@ -747,9 +723,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Tremere")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .assignable(vampireOfClan("Tremere"))
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("100429")
                                 .name("Corrupt Construction")
@@ -762,16 +737,14 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false,
                                                                 null, null, null, Attributes.EFFECT_LEVEL_INFERIOR))
-                                                .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireWith("vic"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false, 2,
                                                                 null, null, Attributes.EFFECT_LEVEL_SUPERIOR))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireWithSuperior("vic"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100434")
@@ -784,9 +757,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(2, 0, false))
-                                                .assignable(allOf(isVampire(), hasClan("Nosferatu antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))
+                                                .assignable(vampireOfClan("Nosferatu antitribu"))
+                                                .usable(readyWithBlood(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100475")
@@ -798,8 +770,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .unique()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 0, false))
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .assignable(vampireOfSect(Sect.ANARCH))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0)));
 
@@ -819,17 +791,16 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 0, 1, 3,
                                                                                                 null)))
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireOfSect(Sect.ANARCH))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("100476:cancel_block")
                                                 .name("Crypt's Sons: Burn 1 Life to Cancel Block")
                                                 .use()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
+                                                .assignable(vampireOfSect(Sect.ANARCH))
                                                 .usable(allOf(
-                                                                isActingMinion(),
-                                                                inActionState(ActionState.ACTION_BLOCKED)))
+                                                        isActingMinion(),
+                                                        inActionState(ActionState.ACTION_BLOCKED)))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.isInPlay()
@@ -873,8 +844,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 0, 0, 2,
                                                                                                 null)))
-                                                .assignable(allOf(isVampire(), hasClan("Baali")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Baali"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102235")
                                 .name("Dark Web Procurer")
@@ -887,9 +858,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Banu Haqim"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100500")
@@ -902,9 +872,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Malkavian antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Malkavian antitribu"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100536")
@@ -917,8 +886,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .clan("Banu Haqim")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 0, false))
-                                                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .assignable(vampireOfClan("Banu Haqim"))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100568")
@@ -928,9 +897,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Gangrel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))));
+                                                .assignable(vampireOfClan("Gangrel"))
+                                                .usable(readyWithPool(2))));
 
                 add(cards, CardBuilder.create("102220")
                                 .name("Double Deuce")
@@ -944,9 +912,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Gangrel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Gangrel"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .trigger(StandardGameActions.allyUnlockPhaseHealTrigger(1)));
 
@@ -961,8 +928,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 0, false))
-                                                .assignable(allOf(isVampire(), hasClan("Kiasyd")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .assignable(vampireOfClan("Kiasyd"))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102317")
@@ -981,9 +948,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 1, 0, 2,
                                                                                                 Attributes.EFFECT_LEVEL_INFERIOR)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani"), hasPath("Caine")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))
+                                                .assignable(allOf(vampireWith("ani"), hasPath("Caine")))
+                                                .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
@@ -994,12 +960,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 1, 0, 2,
                                                                                                 Attributes.EFFECT_LEVEL_SUPERIOR)))
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasSuperiorDiscipline("ani"),
-                                                                hasPath("Caine")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))
+                                                .assignable(allOf(vampireWithSuperior("ani"), hasPath("Caine")))
+                                                .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102317:press")
                                                 .name("Dread Mastiff: 1 Optional Press")
@@ -1039,9 +1001,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Akunanse")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Akunanse"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102237")
                                 .name("ECTU Operative")
@@ -1053,8 +1014,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100607")
@@ -1067,9 +1027,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Toreador antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Toreador antitribu"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
         }
 
@@ -1080,9 +1039,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfSect(Sect.LAIBON))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100634")
                                 .name("Emerald Legionnaire")
@@ -1095,9 +1053,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
-                                                .assignable(allOf(isVampire(), hasClan("Harbinger of Skulls")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireOfClan("Harbinger of Skulls"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100661")
@@ -1110,9 +1067,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Malkavian antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Malkavian antitribu"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0)));
 
@@ -1123,8 +1079,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100719")
                                 .name("Felix \"Fix\" Hessian")
@@ -1137,9 +1092,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Giovanni"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102249")
@@ -1164,8 +1118,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                 true));
                                                                         }
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani"), hasClan("Ravnos")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("ani"), hasClan("Ravnos")))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
@@ -1182,11 +1136,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                 false));
                                                                         }
                                                                 }))
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasSuperiorDiscipline("ani"),
-                                                                hasClan("Ravnos")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWithSuperior("ani"), hasClan("Ravnos")))
+                                                .usable(isReadyAndUnlocked()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102249:intercept")
                                                 .name("Feral Hound: Lock for +1 Intercept")
                                                 .use()
@@ -1227,23 +1178,22 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
                                                 .assignable(allOf(isVampire(), hasPath("Death and the Soul")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102322:stealth")
                                                 .name("Fiorella, Empty One: Lock for +1 Stealth")
                                                 .use()
                                                 .assignable(isMinion())
                                                 .usable(allOf(
-                                                                isActingMinion(),
-                                                                inActionState(
+                                                        isActingMinion(),
+                                                        inActionState(
                                                                                 ActionState.DECLARED,
                                                                                 ActionState.AS_THE_ACTION_IS_ANNOUNCED,
                                                                                 ActionState.MODIFY_ACTION,
                                                                                 ActionState.SELECT_BLOCKERS,
                                                                                 ActionState.BLOCK_ATTEMPT,
                                                                                 ActionState.BLOCKS_DECLINED),
-                                                                (game, subject) -> subject != null
+                                                        (game, subject) -> subject != null
                                                                                 && subject.optionalCard()
                                                                                                 .map(c -> c.isAlly()
                                                                                                                 && StandardGameActions
@@ -1273,8 +1223,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 "+1 intercept from Fiorella, Empty One"))
                                                 .assignable(isMinion())
                                                 .usable(allOf(
-                                                                isReady(),
-                                                                (game, subject) -> subject != null
+                                                        isReady(),
+                                                        (game, subject) -> subject != null
                                                                                 && subject.optionalCard()
                                                                                                 .map(c -> c.isAlly()
                                                                                                                 && StandardGameActions
@@ -1297,9 +1247,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Ravnos"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102324")
                                 .name("Freakish Conglomeration")
@@ -1314,21 +1263,17 @@ final class StandardCardsAlliesAndRetainers {
                                                 .action(StandardGameActions.recruitAllyActionDefinition(2, 0, false,
                                                                 null, null, null, Attributes.EFFECT_LEVEL_INFERIOR))
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnyDiscipline("obl", "tha"),
-                                                                hasPath("Death and the Soul")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))
+                                                        vampireWithAny("obl", "tha"),
+                                                        hasPath("Death and the Soul")))
+                                                .usable(readyWithBlood(2))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(2, 0, false, 4,
                                                                 null, null, Attributes.EFFECT_LEVEL_SUPERIOR))
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnySuperiorDiscipline("obl", "tha"),
-                                                                hasPath("Death and the Soul")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))
+                                                        vampireWithAnySuperior("obl", "tha"),
+                                                        hasPath("Death and the Soul")))
+                                                .usable(readyWithBlood(2))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102324:unlock_burn_life")
@@ -1336,8 +1281,10 @@ final class StandardCardsAlliesAndRetainers {
                                                 .use()
                                                 .mandatory((game, subject) -> true)
                                                 .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer()))
+                                                .usable(allOf(
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject instanceof PlayerView player
                                                                 && provider.isInPlay()
@@ -1367,9 +1314,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Tremere antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Tremere antitribu"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100817")
@@ -1378,15 +1324,15 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100818")
                                 .name("Ghoul Messenger")
                                 .type("Retainer")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.LAIBON))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100819")
                                 .name("Ghoul Retainer")
@@ -1395,8 +1341,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))));
+                                                .usable(readyWithPool(2))));
 
                 add(cards, CardBuilder.create("100821")
                                 .name("Ghouled Street Thug")
@@ -1408,9 +1353,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Pander")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Pander"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100823")
@@ -1424,9 +1368,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
-                                                .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireOfClan("Giovanni"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100832")
@@ -1440,9 +1383,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(1, 0, false))
-                                                .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))
+                                                .assignable(vampireOfClan("Giovanni"))
+                                                .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100833")
@@ -1451,8 +1393,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .clan("Giovanni")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Giovanni"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100844")
                                 .name("Goth Band")
@@ -1465,9 +1407,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Toreador antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Toreador antitribu"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102326")
@@ -1482,22 +1423,16 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(2, 0, false,
                                                                 null, null, null, Attributes.EFFECT_LEVEL_INFERIOR))
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasDiscipline("obl"),
-                                                                hasPath("Death and the Soul")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))
+                                                .assignable(allOf(vampireWith("obl"), hasPath("Death and the Soul")))
+                                                .usable(readyWithBlood(2))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(2, 0, false,
                                                                 null, null, null, Attributes.EFFECT_LEVEL_SUPERIOR))
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasSuperiorDiscipline("obl"),
-                                                                hasPath("Death and the Soul")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))
+                                                        vampireWithSuperior("obl"),
+                                                        hasPath("Death and the Soul")))
+                                                .usable(readyWithBlood(2))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102326:prevent")
                                                 .name("Gravebound Drone: Burn 1 Life to Prevent 1 Damage to Another Copy")
@@ -1516,9 +1451,7 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .build())
                                                                 .build())
                                                 .assignable(isMinion())
-                                                .usable(allOf(
-                                                                isReady(),
-                                                                (game, subject) -> game != null && subject != null
+                                                .usable((game, subject) -> game != null && subject != null
                                                                                 && "102326".equals(subject
                                                                                                 .optionalString(Attributes.CARD_ID)
                                                                                                 .orElse(null))
@@ -1526,7 +1459,7 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                 .filter(c -> c.step() == CombatStep.DAMAGE_RESOLUTION
                                                                                                                 && c.isCombatant(subject
                                                                                                                                 .id()))
-                                                                                                .isPresent()))
+                                                                                                .isPresent())
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.isInPlay()
@@ -1550,16 +1483,16 @@ final class StandardCardsAlliesAndRetainers {
                                                 .use()
                                                 .assignable(isMinion())
                                                 .usable(allOf(
-                                                                isActingMinion(),
-                                                                isBleedAction(),
-                                                                inActionState(
+                                                        isActingMinion(),
+                                                        isBleedAction(),
+                                                        inActionState(
                                                                                 ActionState.DECLARED,
                                                                                 ActionState.AS_THE_ACTION_IS_ANNOUNCED,
                                                                                 ActionState.MODIFY_ACTION,
                                                                                 ActionState.SELECT_BLOCKERS,
                                                                                 ActionState.BLOCK_ATTEMPT,
                                                                                 ActionState.BLOCKS_DECLINED),
-                                                                (game, subject) -> subject != null
+                                                        (game, subject) -> subject != null
                                                                                 && "102326".equals(subject
                                                                                                 .optionalString(Attributes.CARD_ID)
                                                                                                 .orElse(null))
@@ -1604,8 +1537,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100858")
@@ -1618,9 +1550,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(2, 0, false))
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))
+                                                .assignable(vampireOfSect(Sect.ANARCH))
+                                                .usable(readyWithBlood(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100867")
@@ -1633,9 +1564,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
-                                                .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireOfClan("Tzimisce"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100875")
@@ -1650,9 +1580,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .banned()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Gangrel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Gangrel"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100890")
@@ -1665,10 +1594,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(5)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 5, false))
-                                                .assignable(allOf(isVampire(),
-                                                                hasAnyTitle(Title.CARDINAL, Title.REGENT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(5)))
+                                                .assignable(vampireWithTitle(Title.CARDINAL, Title.REGENT))
+                                                .usable(readyWithPool(5))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .trigger(StandardGameActions.allyUnlockPhaseHealTrigger(1)));
 
@@ -1679,14 +1606,12 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("pro", "ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWithAll("pro", "ser"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("pro", "ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithAllSuperior("pro", "ser"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102327")
                                 .name("Heartrender")
@@ -1700,8 +1625,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
                                                 .assignable(allOf(isVampire(), hasPath("Death and the Soul")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create("102327:burn_ally_or_retainer")
                                                 .name("Heartrender: Remove from Game to Burn Ally or Retainer")
@@ -1755,7 +1679,7 @@ final class StandardCardsAlliesAndRetainers {
                                                         }
                                                 })
                                                 .assignable(isAlly())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.inPlaySelfProviderUsable())));
 
                 add(cards, CardBuilder.create("100911")
@@ -1769,8 +1693,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .trigger(StandardGameActions.allyUnlockPhaseHealTrigger(1)));
 
@@ -1784,9 +1707,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Baali")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Baali"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0))
                                 .trigger(StandardGameActions.allyUnlockPhaseHealTrigger(1)));
@@ -1801,9 +1723,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
-                                                .assignable(allOf(isVampire(), hasClan("Tremere antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireOfClan("Tremere antitribu"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100929")
@@ -1818,9 +1739,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(4)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 4, false))
-                                                .assignable(allOf(isVampire(), hasClan("Ahrimane")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(4)))
+                                                .assignable(vampireOfClan("Ahrimane"))
+                                                .usable(readyWithPool(4))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0))
                                 .trigger(StandardGameActions.allyUnlockPhaseHealTrigger(1)));
@@ -1837,8 +1757,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 0, 0, 1,
                                                                                                 Attributes.EFFECT_LEVEL_INFERIOR)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .assignable(vampireWith("pro"))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
@@ -1848,20 +1768,20 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 0, 0, 2,
                                                                                                 Attributes.EFFECT_LEVEL_SUPERIOR)))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .assignable(vampireWithSuperior("pro"))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("100932:unlock")
                                                 .name("Homunculus: Burn 1 Blood to Unlock")
                                                 .use()
                                                 .assignable(isVampire())
                                                 .usable(allOf(
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isReady(),
-                                                                isLocked(),
-                                                                canPayBlood(1),
-                                                                (game, subject) -> game != null
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isReady(),
+                                                        isLocked(),
+                                                        canPayBlood(1),
+                                                        (game, subject) -> game != null
                                                                                 && game.view().currentGameAction()
                                                                                                 .isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
@@ -1882,8 +1802,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .type("Retainer")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.LAIBON))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100966")
                                 .name("Impundulu")
@@ -1896,8 +1816,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(3, 0, false))
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3)))
+                                                .usable(readyWithBlood(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100978")
@@ -1907,9 +1826,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWith("tha"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100981")
                                 .name("Infernal Servitor")
@@ -1923,17 +1841,14 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, true,
                                                                 null, null, null, Attributes.EFFECT_LEVEL_INFERIOR))
-                                                .assignable(allOf(isVampire(), hasDiscipline("dai"), isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(allOf(vampireWith("dai"), isInfernal()))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, true,
                                                                 null, null, null, Attributes.EFFECT_LEVEL_SUPERIOR))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dai"),
-                                                                isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100983")
@@ -1946,8 +1861,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .clan("Ishtarri")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 0, false))
-                                                .assignable(allOf(isVampire(), hasClan("Ishtarri")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .assignable(vampireOfClan("Ishtarri"))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101015")
@@ -1964,7 +1879,7 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                 game, action, 0, 0, 1,
                                                                                                 null)))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101017")
                                 .name("Jackal")
@@ -1973,14 +1888,12 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("ani"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101018")
                                 .name("Jackie Therman")
@@ -1988,7 +1901,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101047")
                                 .name("Kherebutu")
@@ -2001,9 +1914,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(5)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 5, false))
-                                                .assignable(allOf(isVampire(), hasClan("Ministry")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(5)))
+                                                .assignable(vampireOfClan("Ministry"))
+                                                .usable(readyWithPool(5))
                                                 .usable(StandardGameActions.handProviderUsable())));
         }
 
@@ -2019,9 +1931,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
-                                                .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireOfClan("Giovanni"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101129")
@@ -2034,9 +1945,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
-                                                .assignable(allOf(isVampire(), hasClan("Brujah")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireOfClan("Brujah"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101148")
@@ -2046,8 +1956,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), hasNotSect(Sect.CAMARILLA)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("101164")
                                 .name("Marijava Ghoul")
@@ -2056,8 +1965,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101165")
                                 .name("Marijava Thuggee")
@@ -2069,8 +1977,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
                                                 .assignable(allOf(isVampire(), isBlackHand()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101182")
@@ -2080,14 +1987,12 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101194")
                                 .name("Mehemet of the Ahl-i-Batin")
@@ -2100,8 +2005,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101197")
@@ -2113,8 +2017,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .clan("Daughter of Cacophony")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 0, false))
-                                                .assignable(allOf(isVampire(), hasClan("Daughter of Cacophony")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .assignable(vampireOfClan("Daughter of Cacophony"))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102239")
@@ -2128,8 +2032,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101231")
@@ -2143,8 +2046,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
                                                 .assignable(isImbued())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101249")
@@ -2161,7 +2063,7 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                 game, action, 0, 0, 1,
                                                                                                 null)))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101250")
                                 .name("Muddled Vampire Hunter")
@@ -2174,9 +2076,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Malkavian")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Malkavian"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(true, null, 0, 0)));
 
@@ -2221,9 +2122,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 1, 0, 1,
                                                                                                 Attributes.EFFECT_LEVEL_INFERIOR)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
@@ -2232,9 +2132,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 1, 0, 2,
                                                                                                 Attributes.EFFECT_LEVEL_SUPERIOR)))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("ani"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101261")
                                 .name("Mylan Horseed")
@@ -2247,8 +2146,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101264")
@@ -2258,9 +2156,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .assignable(vampireOfClan("Banu Haqim"))
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("101270")
                                 .name("Neighborhood Watch Commander")
@@ -2272,8 +2169,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(2, 0, false))
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))
+                                                .usable(readyWithBlood(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101272")
@@ -2286,9 +2182,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Tremere antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Tremere antitribu"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101273")
@@ -2302,9 +2197,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Ministry")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Ministry"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0)));
 
@@ -2319,16 +2213,14 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(1, 0, true,
                                                                 null, null, null, Attributes.EFFECT_LEVEL_INFERIOR))
-                                                .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))
+                                                .assignable(vampireWith("obt"))
+                                                .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(1, 0, true,
                                                                 null, null, null, Attributes.EFFECT_LEVEL_SUPERIOR))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))
+                                                .assignable(vampireWithSuperior("obt"))
+                                                .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101317")
@@ -2342,9 +2234,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Ahrimane")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Ahrimane"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .trigger(StandardGameActions.allyUnlockPhaseHealTrigger(1)));
 
@@ -2355,9 +2246,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .assignable(vampireOfClan("Banu Haqim"))
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("101329")
                                 .name("Order of Hermes Cabal")
@@ -2370,8 +2260,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 4, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(4)))
+                                                .usable(readyWithPool(4))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(true, hasClan("Tremere"), 0, 0)));
 
@@ -2386,8 +2275,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(true, null, 0, 1)));
 
@@ -2401,9 +2289,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Tremere")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Tremere"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101340")
@@ -2432,9 +2319,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 0, 1, 1,
                                                                                                 Attributes.EFFECT_LEVEL_INFERIOR)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
@@ -2444,9 +2330,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 0, 1, 2,
                                                                                                 Attributes.EFFECT_LEVEL_SUPERIOR)))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireWithSuperior("ani"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101411")
@@ -2460,9 +2345,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Ventrue")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Ventrue"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101412")
@@ -2475,9 +2359,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Ventrue antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Ventrue antitribu"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101419")
@@ -2492,9 +2375,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Tremere")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Tremere"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101484")
@@ -2504,9 +2386,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Ministry")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Ministry"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101491")
                                 .name("Procurer")
@@ -2518,8 +2399,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(2, 0, false))
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))
+                                                .usable(readyWithBlood(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101519")
@@ -2533,16 +2413,14 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false,
                                                                 null, null, null, Attributes.EFFECT_LEVEL_INFERIOR))
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false, 2,
                                                                 null, null, Attributes.EFFECT_LEVEL_SUPERIOR))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101527")
@@ -2556,9 +2434,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Ministry")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Ministry"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101537")
@@ -2571,8 +2448,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101545")
@@ -2582,14 +2458,12 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("ani"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101550")
                                 .name("Raven Spy")
@@ -2606,9 +2480,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 1, 0, 1,
                                                                                                 Attributes.EFFECT_LEVEL_INFERIOR)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
@@ -2617,9 +2490,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 1, 0, 2,
                                                                                                 Attributes.EFFECT_LEVEL_SUPERIOR)))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("ani"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101556")
                                 .name("Razor Bat")
@@ -2628,9 +2500,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Gargoyle")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))));
+                                                .assignable(vampireOfClan("Gargoyle"))
+                                                .usable(readyWithPool(2))));
 
                 add(cards, CardBuilder.create("101563")
                                 .name("Reanimated Corpse")
@@ -2645,16 +2516,16 @@ final class StandardCardsAlliesAndRetainers {
                                                                 false, Attributes.EFFECT_LEVEL_INFERIOR))
                                                 .argument(StandardGameActions
                                                                 .variableBloodCostArgument(Attributes.AMOUNT, 0))
-                                                .assignable(allOf(isVampire(), hasDiscipline("thn")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .assignable(vampireWith("thn"))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitVariableBloodAllyActionDefinition(
                                                                 false, Attributes.EFFECT_LEVEL_SUPERIOR))
                                                 .argument(StandardGameActions
                                                                 .variableBloodCostArgument(Attributes.AMOUNT, 0))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("thn")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .assignable(vampireWithSuperior("thn"))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101576")
@@ -2664,14 +2535,12 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("myt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("myt"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("myt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("myt"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101600")
                                 .name("Remnant of the Endless Storm")
@@ -2683,9 +2552,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(6)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 6, false))
-                                                .assignable(allOf(isVampire(), hasTitle(Title.MAGAJI)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(6)))
+                                                .assignable(vampireWithTitle(Title.MAGAJI))
+                                                .usable(readyWithPool(6))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0))
                                 .trigger(StandardGameActions.allyUnlockPhaseHealTrigger(1)));
@@ -2700,9 +2568,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(5)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 5, false))
-                                                .assignable(allOf(isVampire(), hasClan("Gangrel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(5)))
+                                                .assignable(vampireOfClan("Gangrel"))
+                                                .usable(readyWithPool(5))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 1))
                                 .trigger(StandardGameActions.allyUnlockPhaseHealTrigger(1)));
@@ -2720,8 +2587,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(1, 0, false))
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))
+                                                .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101612")
@@ -2730,8 +2596,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .clan("Toreador")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Toreador")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Toreador"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101628")
                                 .name("Revenant")
@@ -2747,9 +2613,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 1, 0, 2,
                                                                                                 null)))
-                                                .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Tzimisce"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101644")
                                 .name("Robert Carter")
@@ -2758,8 +2623,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101645")
                                 .name("Rock Cat")
@@ -2771,9 +2635,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(4)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 4, false))
-                                                .assignable(allOf(isVampire(), hasClan("Gargoyle")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(4)))
+                                                .assignable(vampireOfClan("Gargoyle"))
+                                                .usable(readyWithPool(4))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0)));
 
@@ -2788,9 +2651,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .banned()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Ravnos"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102304")
@@ -2823,9 +2685,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                         action.actingPlayerId(),
                                                                                                         action.id()));
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasDiscipline("obl"), hasClan("Hecata")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3)))
+                                                .assignable(allOf(vampireWith("obl"), hasClan("Hecata")))
+                                                .usable(readyWithBlood(3))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
@@ -2846,12 +2707,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                         action.actingPlayerId(),
                                                                                                         action.id()));
                                                                 }))
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasSuperiorDiscipline("obl"),
-                                                                hasClan("Hecata")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3)))
+                                                .assignable(allOf(vampireWithSuperior("obl"), hasClan("Hecata")))
+                                                .usable(readyWithBlood(3))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 1, 0))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102304:press")
@@ -2908,9 +2765,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Ministry")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Ministry"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101675")
@@ -2924,8 +2780,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 5, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(5)))
+                                                .usable(readyWithPool(5))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .trigger(StandardGameActions.allyUnlockPhaseHealTrigger(1)));
 
@@ -2940,9 +2795,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Giovanni"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102292")
@@ -2955,18 +2809,17 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
-                                                .assignable(allOf(isVampire(), hasClan("Hecata")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireOfClan("Hecata"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102292:minus_stealth")
                                                 .name("Screamer: Burn for -1 Stealth")
                                                 .use()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                hasActiveAction(),
-                                                                hasImpulse(),
-                                                                inActionState(
+                                                        hasActiveAction(),
+                                                        hasImpulse(),
+                                                        inActionState(
                                                                                 ActionState.AS_THE_ACTION_IS_ANNOUNCED,
                                                                                 ActionState.MODIFY_ACTION,
                                                                                 ActionState.SELECT_BLOCKERS,
@@ -3003,9 +2856,9 @@ final class StandardCardsAlliesAndRetainers {
                                                 .use()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                hasActiveAction(),
-                                                                hasImpulse(),
-                                                                inActionState(ActionState.SELECT_BLOCKERS)))
+                                                        hasActiveAction(),
+                                                        hasImpulse(),
+                                                        inActionState(ActionState.SELECT_BLOCKERS)))
                                                 .usable((game, provider, subject) -> {
                                                         if (provider == null || provider.region() != Region.READY
                                                                         || provider.isContested()
@@ -3042,14 +2895,12 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("obt"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("obt"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101737")
                                 .name("Shadow Court Satyr")
@@ -3061,9 +2912,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Gangrel antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Gangrel antitribu"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101750")
@@ -3072,9 +2922,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfSect(Sect.LAIBON))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101751")
                                 .name("Shambling Hordes")
@@ -3087,16 +2936,14 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(3, 0, false,
                                                                 null, null, null, Attributes.EFFECT_LEVEL_INFERIOR))
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3)))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(readyWithBlood(3))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(3, 0, false, 4,
                                                                 null, null, Attributes.EFFECT_LEVEL_SUPERIOR))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3)))
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(readyWithBlood(3))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0)));
 
@@ -3126,9 +2973,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                 a -> a.set(Attributes.LOCKED, false));
                                                                         }
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasDiscipline("obl")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))
+                                                .assignable(vampireWith("obl"))
+                                                .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
@@ -3147,21 +2993,20 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                 a -> a.set(Attributes.LOCKED, false));
                                                                         }
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))
+                                                .assignable(vampireWithSuperior("obl"))
+                                                .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102296:keep")
                                                 .name("Spectral Servitor [OBL]: Burn 1 Pool to Keep")
                                                 .use()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer(),
-                                                                canPayPool(1),
-                                                                (game, subject) -> game != null
+                                                        isPlayer(),
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer(),
+                                                        canPayPool(1),
+                                                        (game, subject) -> game != null
                                                                                 && game.view().currentGameAction()
                                                                                                 .isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
@@ -3185,11 +3030,11 @@ final class StandardCardsAlliesAndRetainers {
                                                 .mandatory()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer(),
-                                                                (game, subject) -> game != null
+                                                        isPlayer(),
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer(),
+                                                        (game, subject) -> game != null
                                                                                 && game.view().currentGameAction()
                                                                                                 .isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
@@ -3211,9 +3056,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3)))));
+                                                .assignable(vampireOfClan("Giovanni"))
+                                                .usable(readyWithBlood(3))));
 
                 add(cards, CardBuilder.create("101873")
                                 .name("Stone Dog")
@@ -3222,9 +3066,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Gargoyle")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))));
+                                                .assignable(vampireOfClan("Gargoyle"))
+                                                .usable(readyWithPool(3))));
 
                 add(cards, CardBuilder.create("101892")
                                 .name("Succubus")
@@ -3236,9 +3079,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(4)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 4, false))
-                                                .assignable(allOf(isVampire(), hasClan("Tremere antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(4)))
+                                                .assignable(vampireOfClan("Tremere antitribu"))
+                                                .usable(readyWithPool(4))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101910")
@@ -3251,9 +3093,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Brujah antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Brujah antitribu"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101914")
@@ -3262,9 +3103,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfSect(Sect.LAIBON))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102360")
                                 .name("Szlachta Assistant")
@@ -3279,8 +3119,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 0, 0, 2,
                                                                                                 null)))
-                                                .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .assignable(vampireOfClan("Tzimisce"))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102360:reduce_cost")
                                                 .name("Szlachta Assistant: Reduce Ghoul Ally Cost (-2)")
@@ -3357,9 +3197,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 1, 0, 2,
                                                                                                 null)))
-                                                .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))
+                                                .assignable(vampireOfClan("Tzimisce"))
+                                                .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102361:prevent")
                                                 .name("Szlachta Bodyguard: Lock to Prevent 1 Damage")
@@ -3453,8 +3292,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101937")
@@ -3468,9 +3306,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Ravnos"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101943")
@@ -3487,7 +3324,7 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                 game, action, 0, 0, 1,
                                                                                                 null)))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101961")
                                 .name("Terrorists")
@@ -3500,9 +3337,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .banned()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Banu Haqim"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101963")
@@ -3529,9 +3365,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                 .build()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Tremere")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Tremere"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create("101963:burn_blood")
                                                 .name("Thadius Zho: Burn Blood")
@@ -3547,7 +3382,7 @@ final class StandardCardsAlliesAndRetainers {
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions.minionTargetValidator(isVampire()))
                                                 .assignable(isAlly())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.inPlaySelfProviderUsable())));
 
                 add(cards, CardBuilder.create("100259")
@@ -3561,9 +3396,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Brujah antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Brujah antitribu"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100822")
@@ -3577,9 +3411,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Banu Haqim"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101063")
@@ -3593,9 +3426,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
-                                                .assignable(allOf(isVampire(), hasClan("Brujah")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireOfClan("Brujah"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101799")
@@ -3609,9 +3441,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
-                                                .assignable(allOf(isVampire(), hasClan("Brujah")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireOfClan("Brujah"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102363")
@@ -3644,9 +3475,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                         action.actingPlayerId(),
                                                                                                         action.id()));
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(4)))
+                                                .assignable(vampireOfClan("Tzimisce"))
+                                                .usable(readyWithPool(4))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(true, null, 0, 0))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102363:prevent")
@@ -3666,16 +3496,14 @@ final class StandardCardsAlliesAndRetainers {
                                                                                 .build())
                                                                 .build())
                                                 .assignable(isMinion())
-                                                .usable(allOf(
-                                                                isReady(),
-                                                                (game, subject) -> game != null && subject != null
+                                                .usable((game, subject) -> game != null && subject != null
                                                                                 && !subject.isUsedInCombatRound(
                                                                                                 "102363:prevent")
                                                                                 && game.view().currentCombat()
                                                                                                 .filter(c -> c.step() == CombatStep.DAMAGE_RESOLUTION
                                                                                                                 && c.isCombatant(subject
                                                                                                                                 .id()))
-                                                                                                .isPresent()))
+                                                                                                .isPresent())
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.id().equals(subject.id())
@@ -3688,10 +3516,10 @@ final class StandardCardsAlliesAndRetainers {
                                                 .use()
                                                 .assignable(isMinion())
                                                 .usable(allOf(
-                                                                inWindow(GameWindow.CANCEL_WINDOW),
-                                                                hasPriority(),
-                                                                isReady(),
-                                                                (game, subject) -> {
+                                                        inWindow(GameWindow.CANCEL_WINDOW),
+                                                        hasPriority(),
+                                                        isReady(),
+                                                        (game, subject) -> {
                                                                         if (game == null || subject == null
                                                                                         || subject.optionalInteger(
                                                                                                         Attributes.LIFE,
@@ -3812,9 +3640,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                 return false;
                                                         }
                                                 })
-                                                .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Tzimisce"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(true, null, 0, 0))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102364:steal_blood")
@@ -4014,9 +3841,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                 return false;
                                                         }
                                                 })
-                                                .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Tzimisce"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102267:discard_for_life")
@@ -4112,9 +3938,8 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                         action.actingPlayerId(),
                                                                                                         action.id()));
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(4)))
+                                                .assignable(vampireOfClan("Tzimisce"))
+                                                .usable(readyWithPool(4))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(true, null, 0, 0))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102365:prevent")
@@ -4150,9 +3975,7 @@ final class StandardCardsAlliesAndRetainers {
                                                                 })
                                                                 .build())
                                                 .assignable(isMinion())
-                                                .usable(allOf(
-                                                                isReady(),
-                                                                (game, subject) -> game != null && subject != null
+                                                .usable((game, subject) -> game != null && subject != null
                                                                                 && !subject.isUsedInCombat(
                                                                                                 "102365:prevent")
                                                                                 && game.view().currentCombat()
@@ -4169,7 +3992,7 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                 .anyMatch(c -> c.optionalCard()
                                                                                                                 .map(card -> card
                                                                                                                                 .get(Disciplines.PROTEAN) != null)
-                                                                                                                .orElse(false))))
+                                                                                                                .orElse(false)))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.id().equals(subject.id())
@@ -4191,12 +4014,12 @@ final class StandardCardsAlliesAndRetainers {
                                 .providedGameAction(GameActionDefinitionBuilder.create("102365:unlock")
                                                 .name("The Vozhd of Szczecin: Burn 1 Blood to Unlock")
                                                 .use()
-                                                .assignable(allOf(isVampire(), hasClan("Tzimisce")))
+                                                .assignable(vampireOfClan("Tzimisce"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                not(isActivePlayer()),
-                                                                isReady(),
-                                                                canPayBlood(1)))
+                                                        inPhase(Phase.MINION),
+                                                        not(isActivePlayer()),
+                                                        isReady(),
+                                                        canPayBlood(1)))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.isInPlay()
@@ -4224,9 +4047,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(4)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 4, false))
-                                                .assignable(allOf(isVampire(), hasClan("Akunanse")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(4)))
+                                                .assignable(vampireOfClan("Akunanse"))
+                                                .usable(readyWithPool(4))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .trigger(StandardGameActions.allyUnlockPhaseHealTrigger(1)));
 
@@ -4241,9 +4063,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(4)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 4, false))
-                                                .assignable(allOf(isVampire(), hasClan("Ministry")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(4)))
+                                                .assignable(vampireOfClan("Ministry"))
+                                                .usable(readyWithPool(4))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102344")
@@ -4262,8 +4083,7 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                 game, action, 0, 1, 3,
                                                                                                 null)))
                                                 .assignable(allOf(isVampire(), hasPath("Caine")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102344:enter_combat")
                                                 .name("Twisted Bloodhound: Enter Combat")
@@ -4281,8 +4101,7 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                                                 valueStr.trim()))
                                                                                                                 .controllerId()))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isActivePlayer(),
-                                                                isReadyAndUnlocked()))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.isInPlay()
@@ -4303,9 +4122,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
-                                                .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Giovanni"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
         }
 
@@ -4329,16 +4147,14 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(1, 0, false,
                                                                 null, null, null, Attributes.EFFECT_LEVEL_INFERIOR))
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(1, 0, false, 2,
                                                                 1, null, Attributes.EFFECT_LEVEL_SUPERIOR))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))
+                                                .assignable(vampireWithSuperior("ani"))
+                                                .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102065:press")
                                                 .name("Underbridge Stray: Burn 1 Life for 1 Press")
@@ -4471,7 +4287,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 0, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102087:heal_ally")
                                                 .name("Vagabond Mystic: Lock to Add 1 Life to Ally")
@@ -4543,8 +4359,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102103")
@@ -4560,9 +4375,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
-                                                .assignable(allOf(isVampire(), hasClan("Baali"), isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(allOf(vampireOfClan("Baali"), isInfernal()))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102107")
@@ -4572,9 +4386,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Harbinger of Skulls")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Harbinger of Skulls"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102128")
                                 .name("Vivienne G\u00e9roux")
@@ -4586,9 +4399,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireOfSect(Sect.ANARCH))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102141")
@@ -4602,8 +4414,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102144")
@@ -4644,17 +4455,15 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                         action.actingPlayerId(),
                                                                                                         action.id()));
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .assignable(vampireOfClan("Tzimisce"))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(true, null, 0, 0))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102144:burn_location")
                                                 .name("War Ghoul: Lock and Burn Self to Burn a Location")
                                                 .use()
                                                 .assignable(isMinion())
-                                                .usable(allOf(
-                                                                (game, subject) -> game != null
+                                                .usable((game, subject) -> game != null
                                                                                 && subject != null
                                                                                 && !subject.optionalBoolean(Attributes.LOCKED, false)
                                                                                 && game.view().currentCombat().isEmpty()
@@ -4662,7 +4471,7 @@ final class StandardCardsAlliesAndRetainers {
                                                                                                 && !v.isContested()
                                                                                                 && v.optionalCard()
                                                                                                                 .map(Card::isLocation)
-                                                                                                                .orElse(false))))
+                                                                                                                .orElse(false)))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.id().equals(subject.id())
@@ -4710,8 +4519,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(3)))
+                                                .usable(readyWithPool(3))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0))
                                 .trigger(StandardGameActions.allyUnlockPhaseHealTrigger(1)));
@@ -4727,9 +4535,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(4)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 4, false))
-                                                .assignable(allOf(isVampire(), hasClan("Gangrel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(4)))
+                                                .assignable(vampireOfClan("Gangrel"))
+                                                .usable(readyWithPool(4))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102191")
@@ -4740,14 +4547,12 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("ani"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102202")
                                 .name("Young Bloods")
@@ -4760,8 +4565,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102210")
@@ -4771,9 +4575,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Giovanni"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102367")
                                 .name("Aaron Fletcher, Silent Investor")
@@ -4786,8 +4589,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102372")
@@ -4801,9 +4603,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Nosferatu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Nosferatu"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102380")
@@ -4817,8 +4618,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 1, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102382")
@@ -4832,9 +4632,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
-                                                .assignable(allOf(isVampire(), hasClan("Malkavian")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .assignable(vampireOfClan("Malkavian"))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102386")
@@ -4847,8 +4646,8 @@ final class StandardCardsAlliesAndRetainers {
                                 .clan("Hecata")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 0, false))
-                                                .assignable(allOf(isVampire(), hasClan("Hecata")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .assignable(vampireOfClan("Hecata"))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102389")
@@ -4862,8 +4661,7 @@ final class StandardCardsAlliesAndRetainers {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(StandardGameActions.recruitAllyActionDefinition(0, 2, false))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))
+                                                .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
         }
 

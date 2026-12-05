@@ -82,16 +82,13 @@ final class StandardCardsCombat {
                 .disciplines("myt dom")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("dom")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("myt")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("myt")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("myt")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("myt"))));
 
         add(cards, CardBuilder.create("100020")
                 .name("Acrobatics")
@@ -100,12 +97,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("cel"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("cel"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100021")
                 .name("Adaptability")
@@ -114,12 +111,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pro"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pro"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100027")
                 .name("Ahriman's Demesne")
@@ -128,12 +125,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("obt"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("obt"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("100029")
                 .name("Aid from Bats")
@@ -158,8 +155,7 @@ final class StandardCardsCombat {
                                         .direction(CombatRangeDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("ani")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("100029:sup")
                                 .duration(CombatEffectDuration.ROUND)
@@ -184,8 +180,7 @@ final class StandardCardsCombat {
                                         .direction(PressDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("ani"))));
 
         add(cards, CardBuilder.create("100040")
                 .name("Alpha Glint")
@@ -194,20 +189,19 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("ani", "for")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWithAll("ani", "for"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("ani", "for")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithAllSuperior("ani", "for"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100043")
                 .name("Amaranth")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isVampire())
-                        .usable(isReady())));
+                        .assignable(isVampire())));
 
         add(cards, CardBuilder.create("100047")
                 .name("Amria")
@@ -215,12 +209,10 @@ final class StandardCardsCombat {
                 .disciplines("chi")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("chi")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("chi"))));
 
         add(cards, CardBuilder.create("100066")
                 .name("Anesthetic Touch")
@@ -228,16 +220,13 @@ final class StandardCardsCombat {
                 .disciplines("obe aus")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("aus")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obe")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("obe")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obe")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("obe"))));
 
         add(cards, CardBuilder.create("102349")
                 .name("Angel's Gift")
@@ -291,15 +280,13 @@ final class StandardCardsCombat {
                                             .toList();
                                 })
                                 .build())
-                        .assignable(allOf(isVampire(), hasClan("Salubri")))
-                        .usable(allOf(
-                                isReady(),
-                                (game, subject) -> game != null && subject != null
+                        .assignable(vampireOfClan("Salubri"))
+                        .usable((game, subject) -> game != null && subject != null
                                         && !subject.isUsedInCombatRound("102349")
                                         && game.view().currentCombat()
                                                 .filter(c -> c.step() == CombatStep.BEFORE_RANGE
                                                         && c.isCombatant(subject.id()))
-                                                .isPresent()))
+                                                .isPresent())
                         .usable(StandardGameActions.handProviderUsable())
                         .evaluate((game, av) -> {
                             View subject = av.subject().orElse(null);
@@ -359,15 +346,13 @@ final class StandardCardsCombat {
                                         .direction(CombatRangeDirection.CLOSE)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasClan("Salubri")))
-                        .usable(allOf(
-                                isReady(),
-                                (game, subject) -> game != null && subject != null
+                        .assignable(vampireOfClan("Salubri"))
+                        .usable((game, subject) -> game != null && subject != null
                                         && !subject.isUsedInCombatRound("102349")
                                         && game.view().currentCombat()
                                                 .filter(c -> c.step() == CombatStep.BEFORE_RANGE
                                                         && c.isCombatant(subject.id()))
-                                                .isPresent()))
+                                                .isPresent())
                         .usable(StandardGameActions.handProviderUsable())
                         .evaluate((game, av) -> av.subject().ifPresent(s -> s.markUsedInCombatRound("102349")))));
 
@@ -461,9 +446,8 @@ final class StandardCardsCombat {
                                             .toList();
                                 })
                                 .build())
-                        .assignable(allOf(isVampire(), hasDiscipline("aus"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWith("aus"), hasClan("Salubri")))
                         .usable(allOf(
-                                isReady(),
                                 inCombatRange(CombatRange.CLOSE),
                                 (game, subject) -> game != null && subject != null
                                         && game.view().currentCombat()
@@ -480,10 +464,7 @@ final class StandardCardsCombat {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .cancelWindow()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasSuperiorDiscipline("aus"),
-                                hasClan("Salubri")))
+                        .assignable(allOf(vampireWithSuperior("aus"), hasClan("Salubri")))
                         .usable(allOf(
                                 isReady(),
                                 canPayBlood(1),
@@ -521,12 +502,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("chi"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("chi"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100077")
                 .name("Apportation")
@@ -540,8 +521,7 @@ final class StandardCardsCombat {
                                         .direction(PressDirection.CONTINUE)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("tha")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -550,8 +530,7 @@ final class StandardCardsCombat {
                                         .direction(CombatRangeDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("tha"))));
 
         add(cards, CardBuilder.create("100087")
                 .name("Armor of Caine's Fury")
@@ -560,16 +539,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pre"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("val")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("val"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("val"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100089")
                 .name("Armor of Vitality")
@@ -578,12 +557,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("for"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("for"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("102275")
                 .name("Arms of Ahriman")
@@ -591,8 +570,8 @@ final class StandardCardsCombat {
                 .disciplines("obl")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(limitedAdditionalStrikeEffect())
-                        .assignable(allOf(isVampire(), hasDiscipline("obl")))
-                        .usable(allOf(isReady(), canGainLimitedAdditionalStrike())))
+                        .assignable(vampireWith("obl"))
+                        .usable(canGainLimitedAdditionalStrike()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.STRIKE)
@@ -607,8 +586,7 @@ final class StandardCardsCombat {
                                         combat.addLimitedAdditionalStrike(subject.id());
                                     }
                                 })))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("obl"))));
 
         add(cards, CardBuilder.create("100091")
                 .name("Arms of the Abyss")
@@ -616,12 +594,10 @@ final class StandardCardsCombat {
                 .disciplines("obt")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("obt")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("obt"))));
 
         add(cards, CardBuilder.create("100105")
                 .name("Ashes to Ashes")
@@ -629,16 +605,13 @@ final class StandardCardsCombat {
                 .disciplines("thn for")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("for")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("thn")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("thn")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("thn")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("thn"))));
 
         add(cards, CardBuilder.create("100113")
                 .name("Aura Reading")
@@ -646,12 +619,10 @@ final class StandardCardsCombat {
                 .disciplines("aus")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("aus")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("aus"))));
 
         add(cards, CardBuilder.create("100117")
                 .name("Autonomic Mastery")
@@ -659,12 +630,10 @@ final class StandardCardsCombat {
                 .disciplines("dom")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("dom")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("dom"))));
 
         add(cards, CardBuilder.create("100121")
                 .name("Baal's Bloody Talons")
@@ -673,20 +642,19 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("qui"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("qui"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100123")
                 .name("Backflip")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("100124")
                 .name("Backstab")
@@ -695,20 +663,19 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("cel"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("cel"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("100125")
                 .name("Backstep")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("100138")
                 .name("Basilisk's Touch")
@@ -717,16 +684,16 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("myt")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("myt"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("myt")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("myt"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("100145")
                 .name("Bear's Skin")
@@ -746,8 +713,8 @@ final class StandardCardsCombat {
                                                 DamageSourceKind.CARD)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasAllDisciplines("ani", "pro")))
-                        .usable(allOf(isReady(), notPlayedCombatCardInCombat("100145"))))
+                        .assignable(vampireWithAll("ani", "pro"))
+                        .usable(notPlayedCombatCardInCombat("100145")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.COMBAT)
@@ -762,8 +729,8 @@ final class StandardCardsCombat {
                                                 DamageSourceKind.CARD)
                                         .usage(CombatGrantUsage.ONCE_PER_ROUND)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("ani", "pro")))
-                        .usable(allOf(isReady(), notPlayedCombatCardInCombat("100145")))));
+                        .assignable(vampireWithAllSuperior("ani", "pro"))
+                        .usable(notPlayedCombatCardInCombat("100145"))));
 
         add(cards, CardBuilder.create("100149")
                 .name("Behind You!")
@@ -771,12 +738,10 @@ final class StandardCardsCombat {
                 .disciplines("obf")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("obf")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("obf"))));
 
         add(cards, CardBuilder.create("100153")
                 .name("Bestial Vengeance")
@@ -784,15 +749,10 @@ final class StandardCardsCombat {
                 .disciplines("ani")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani"), hasSect(Sect.LAIBON)))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("ani"), hasSect(Sect.LAIBON))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasSuperiorDiscipline("ani"),
-                                hasSect(Sect.LAIBON)))
-                        .usable(isReady())));
+                        .assignable(allOf(vampireWithSuperior("ani"), hasSect(Sect.LAIBON)))));
 
         add(cards, CardBuilder.create("100180")
                 .name("Blessed Blade")
@@ -800,16 +760,14 @@ final class StandardCardsCombat {
                 .disciplines("val")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
-                        .assignable(allOf(isVampire(), hasDiscipline("val")))
+                        .assignable(vampireWith("val"))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("val")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("val")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("val"))));
 
         add(cards, CardBuilder.create("100183")
                 .name("Blessing of Durga Syn")
@@ -818,12 +776,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("chi"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("chi"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("100187")
                 .name("Blight")
@@ -831,12 +789,10 @@ final class StandardCardsCombat {
                 .disciplines("nec")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("nec")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("nec"))));
 
         add(cards, CardBuilder.create("100190")
                 .name("Blissful Agony")
@@ -845,16 +801,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("ani"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("val")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("val"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("val"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100192")
                 .name("Blood Agony")
@@ -863,12 +819,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("qui"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("qui"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100201")
                 .name("Blood Fury")
@@ -883,8 +839,8 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
                                         "100201:inf", 1, DamageType.NORMAL, false, false, true))
                                 .onAttach(StandardCardsCombat::suppressOpposingWeaponDamage))
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(1), inCombatRange(CombatRange.CLOSE))))
+                        .assignable(vampireWith("tha"))
+                        .usable(allOf(canPayBlood(1), inCombatRange(CombatRange.CLOSE))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.STRIKE)
@@ -893,8 +849,8 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
                                         "100201:sup", 2, DamageType.NORMAL, false, false, true))
                                 .onAttach(StandardCardsCombat::suppressOpposingWeaponDamage))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(1), inCombatRange(CombatRange.CLOSE)))));
+                        .assignable(vampireWithSuperior("tha"))
+                        .usable(allOf(canPayBlood(1), inCombatRange(CombatRange.CLOSE)))));
 
         add(cards, CardBuilder.create("100208")
                 .name("Blood Rage")
@@ -908,8 +864,8 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
                                         "100208:inf", 0, DamageType.NORMAL, false, false, true))
                                 .onAttach(StandardCardsCombat::suppressOpposingWeaponDamage))
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(isReady(), inCombatRange(CombatRange.CLOSE))))
+                        .assignable(vampireWith("tha"))
+                        .usable(inCombatRange(CombatRange.CLOSE)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.STRIKE)
@@ -918,8 +874,8 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
                                         "100208:sup", 1, DamageType.NORMAL, false, false, true))
                                 .onAttach(StandardCardsCombat::suppressOpposingWeaponDamage))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(allOf(isReady(), inCombatRange(CombatRange.CLOSE)))));
+                        .assignable(vampireWithSuperior("tha"))
+                        .usable(inCombatRange(CombatRange.CLOSE))));
 
         add(cards, CardBuilder.create("100211")
                 .name("Blood Sweat")
@@ -928,12 +884,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("qui"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("qui"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100203")
                 .name("Blood of Acid")
@@ -942,12 +898,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("vic"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("vic"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("100205")
                 .name("Blood of the Cobra")
@@ -955,12 +911,10 @@ final class StandardCardsCombat {
                 .disciplines("qui")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("qui")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("qui"))));
 
         add(cards, CardBuilder.create("100214")
                 .name("Blood to Water")
@@ -969,12 +923,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("tha"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("tha"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("100219")
                 .name("Bloodform")
@@ -982,12 +936,10 @@ final class StandardCardsCombat {
                 .disciplines("vic")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("vic")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("vic"))));
     }
 
     private static void registerPart2(Map<String, Card> cards) {
@@ -1005,8 +957,8 @@ final class StandardCardsCombat {
                                 .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
                                     combat.addAdditionalStrikes(subject.id(), 1);
                                 })))
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(1), canGainAdditionalStrike())))
+                        .assignable(vampireWith("cel"))
+                        .usable(allOf(canPayBlood(1), canGainAdditionalStrike())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -1016,8 +968,8 @@ final class StandardCardsCombat {
                                 .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
                                     combat.addAdditionalStrikes(subject.id(), 2);
                                 })))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(1), canGainAdditionalStrike()))));
+                        .assignable(vampireWithSuperior("cel"))
+                        .usable(allOf(canPayBlood(1), canGainAdditionalStrike()))));
 
         add(cards, CardBuilder.create("100228")
                 .name("Body Arsenal")
@@ -1026,12 +978,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("vic"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("vic"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("100230")
                 .name("Body Flare")
@@ -1050,8 +1002,8 @@ final class StandardCardsCombat {
                                         DamageType.AGGRAVATED,
                                         Set.of(CombatRange.CLOSE),
                                         false)))
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("pro"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.STRIKE)
@@ -1064,8 +1016,8 @@ final class StandardCardsCombat {
                                         DamageType.AGGRAVATED,
                                         Set.of(CombatRange.CLOSE, CombatRange.LONG),
                                         false)))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("pro"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("100231")
                 .name("Body of Sun")
@@ -1074,12 +1026,12 @@ final class StandardCardsCombat {
                 .bloodCost(4)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(4))))
+                        .assignable(vampireWith("pro"))
+                        .usable(canPayBlood(4)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(4)))));
+                        .assignable(vampireWithSuperior("pro"))
+                        .usable(canPayBlood(4))));
 
         add(cards, CardBuilder.create("100232")
                 .name("Bollix")
@@ -1087,16 +1039,13 @@ final class StandardCardsCombat {
                 .disciplines("cel pre tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("cel"), hasSect(Sect.ANARCH))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pre"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("pre"), hasSect(Sect.ANARCH))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha"), hasSect(Sect.ANARCH)))
-                        .usable(isReady())));
+                        .assignable(allOf(vampireWith("tha"), hasSect(Sect.ANARCH)))));
 
         add(cards, CardBuilder.create("100235")
                 .name("Bond with the Mountain")
@@ -1105,16 +1054,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("tha"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vis")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("vis"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vis")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("vis"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100237")
                 .name("Bone Spur")
@@ -1123,12 +1072,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pro"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pro"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100238")
                 .name("Bonecraft")
@@ -1137,28 +1086,26 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("vic"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("vic"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100241")
                 .name("Botched Move")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("100244")
                 .name("Boxed In")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("100250")
                 .name("Breath of the Dragon")
@@ -1167,12 +1114,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("vic"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("vic"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100252")
                 .name("Brick by Brick")
@@ -1181,16 +1128,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("tha"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vis")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("vis"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vis")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("vis"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100257")
                 .name("Brother's Blood")
@@ -1198,18 +1145,10 @@ final class StandardCardsCombat {
                 .disciplines("san")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasDiscipline("san"),
-                                hasClan("Blood Brother")))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("san"), hasClan("Blood Brother"))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasSuperiorDiscipline("san"),
-                                hasClan("Blood Brother")))
-                        .usable(isReady())));
+                        .assignable(allOf(vampireWithSuperior("san"), hasClan("Blood Brother")))));
 
         add(cards, CardBuilder.create("100264")
                 .name("Brute Force")
@@ -1217,12 +1156,10 @@ final class StandardCardsCombat {
                 .disciplines("pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pot"))));
 
         add(cards, CardBuilder.create("100271")
                 .name("Burning Wrath")
@@ -1231,12 +1168,12 @@ final class StandardCardsCombat {
                 .bloodCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(3))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(3)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(3)))));
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable(canPayBlood(3))));
 
         add(cards, CardBuilder.create("100273")
                 .name("Burst of Sunlight")
@@ -1244,12 +1181,10 @@ final class StandardCardsCombat {
                 .disciplines("tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("tha")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("tha"))));
 
         add(cards, CardBuilder.create("100281")
                 .name("Call the Lamprey")
@@ -1257,12 +1192,10 @@ final class StandardCardsCombat {
                 .disciplines("obt")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("obt")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("obt"))));
 
         add(cards, CardBuilder.create("100282")
                 .name("Call the Wild Hunt")
@@ -1270,12 +1203,10 @@ final class StandardCardsCombat {
                 .disciplines("ani pro")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("ani", "pro")))
-                        .usable(isReady()))
+                        .assignable(vampireWithAll("ani", "pro")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("ani", "pro")))
-                        .usable(isReady())));
+                        .assignable(vampireWithAllSuperior("ani", "pro"))));
 
         add(cards, CardBuilder.create("100290")
                 .name("Canine Horde")
@@ -1283,12 +1214,10 @@ final class StandardCardsCombat {
                 .disciplines("ani")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("ani")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("ani"))));
 
         add(cards, CardBuilder.create("100301")
                 .name("Carrion Crows")
@@ -1312,8 +1241,8 @@ final class StandardCardsCombat {
                                             .initialAmount(1)
                                             .build());
                                 })))
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(allOf(isReady(), notPlayedCombatCardInCombat("100301"))))
+                        .assignable(vampireWith("ani"))
+                        .usable(notPlayedCombatCardInCombat("100301")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.COMBAT)
@@ -1332,8 +1261,8 @@ final class StandardCardsCombat {
                                             .initialAmount(2)
                                             .build());
                                 })))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(allOf(isReady(), notPlayedCombatCardInCombat("100301")))));
+                        .assignable(vampireWithSuperior("ani"))
+                        .usable(notPlayedCombatCardInCombat("100301"))));
 
         add(cards, CardBuilder.create("100304")
                 .name("Caseless Rounds")
@@ -1342,7 +1271,7 @@ final class StandardCardsCombat {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .assignable(isMinion())
-                        .usable(allOf(isReady(), canPayPool(1)))));
+                        .usable(canPayPool(1))));
 
         add(cards, CardBuilder.create("100307")
                 .name("Catatonic Fear")
@@ -1357,8 +1286,8 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("100307:inf", StrikeKind.COMBAT_ENDS)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(allOf(isReady(), canPayBlood(1)))
+                        .assignable(vampireWith("pre"))
+                        .usable(canPayBlood(1))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("100307:sup")
@@ -1407,8 +1336,8 @@ final class StandardCardsCombat {
                                                 }
                                             });
                                 }))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                        .usable(allOf(isReady(), canPayBlood(1)))
+                        .assignable(vampireWithSuperior("pre"))
+                        .usable(canPayBlood(1))
                         .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100309")
@@ -1418,12 +1347,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("tha"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("tha"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100321")
                 .name("Chameleon's Colors")
@@ -1432,16 +1361,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("ani"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("spi")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("spi"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("spi")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("spi"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100328")
                 .name("Channeling the Beast")
@@ -1450,7 +1379,7 @@ final class StandardCardsCombat {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .assignable(isVampire())
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100333")
                 .name("Charismatic Aura")
@@ -1458,12 +1387,10 @@ final class StandardCardsCombat {
                 .disciplines("aus pre")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("aus", "pre")))
-                        .usable(isReady()))
+                        .assignable(vampireWithAll("aus", "pre")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "pre")))
-                        .usable(isReady())));
+                        .assignable(vampireWithAllSuperior("aus", "pre"))));
 
         add(cards, CardBuilder.create("100343")
                 .name("Chiram's Hold")
@@ -1472,7 +1399,7 @@ final class StandardCardsCombat {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .assignable(isVampire())
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100344")
                 .name("Chiropteran Marauder")
@@ -1480,12 +1407,10 @@ final class StandardCardsCombat {
                 .disciplines("vic")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("vic")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("vic"))));
 
         add(cards, CardBuilder.create("100349")
                 .name("Circle")
@@ -1493,8 +1418,7 @@ final class StandardCardsCombat {
                 .disciplines("fli")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isMinion(), hasDiscipline("fli")))
-                        .usable(isReady())));
+                        .assignable(allOf(isMinion(), hasDiscipline("fli")))));
 
         add(cards, CardBuilder.create("100356")
                 .name("Claws of the Dead")
@@ -1512,8 +1436,8 @@ final class StandardCardsCombat {
                                 .aggravatedHandDamage(true)
                                 .onAttach((game, combat, effect) ->
                                         effect.subjectId().ifPresent(combat::upgradePendingHandDamageToAggravated)))
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pro"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -1522,8 +1446,8 @@ final class StandardCardsCombat {
                                         .direction(CombatRangeDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pro"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100358")
                 .name("Cleave")
@@ -1531,8 +1455,7 @@ final class StandardCardsCombat {
                 .disciplines("ven")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isImbued(), hasDiscipline("ven")))
-                        .usable(isReady())));
+                        .assignable(imbuedWith("ven"))));
 
         add(cards, CardBuilder.create("100363")
                 .name("Clockwerx")
@@ -1540,12 +1463,10 @@ final class StandardCardsCombat {
                 .disciplines("san")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("san")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("san")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("san")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("san"))));
 
         add(cards, CardBuilder.create("100368")
                 .name("Coagulate Blood")
@@ -1553,12 +1474,10 @@ final class StandardCardsCombat {
                 .disciplines("qui")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("qui")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("qui"))));
 
         add(cards, CardBuilder.create("100370")
                 .name("Cobra Fangs")
@@ -1567,12 +1486,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("ser"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("ser"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100376")
                 .name("Cold Aura")
@@ -1581,12 +1500,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("nec"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("nec"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100377")
                 .name("Collapse the Arches")
@@ -1594,16 +1513,13 @@ final class StandardCardsCombat {
                 .disciplines("vis tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("tha")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vis")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("vis")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vis")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("vis"))));
 
         add(cards, CardBuilder.create("100378")
                 .name("Coma")
@@ -1627,8 +1543,8 @@ final class StandardCardsCombat {
                                             }
                                         })
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                        .usable(allOf(isReady(), canPayBlood(3))))
+                        .assignable(vampireWith("dem"))
+                        .usable(canPayBlood(3)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("100378:sup")
                                 .duration(CombatEffectDuration.ROUND)
@@ -1648,8 +1564,8 @@ final class StandardCardsCombat {
                                             }
                                         })
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                        .usable(allOf(isReady(), canPayBlood(3)))));
+                        .assignable(vampireWithSuperior("dem"))
+                        .usable(canPayBlood(3))));
 
         add(cards, CardBuilder.create("100389")
                 .name("Compress")
@@ -1658,24 +1574,23 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("thn")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("thn"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("thn")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("thn"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("100392")
                 .name("Concealed Weapon")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("100403")
                 .name("Conflagration")
@@ -1684,16 +1599,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("dai")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("dai"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("dai")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("dai"))
+                        .usable(canPayBlood(1))));
     }
 
     private static void registerPart3(Map<String, Card> cards) {
@@ -1703,12 +1618,10 @@ final class StandardCardsCombat {
                 .disciplines("ani")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("ani")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("ani"))));
 
         add(cards, CardBuilder.create("102352")
                 .name("Contraband")
@@ -1719,9 +1632,8 @@ final class StandardCardsCombat {
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.COMBAT)
                                 .usableSteps(CombatStep.BEFORE_RANGE))
-                        .assignable(allOf(isVampire(), hasDiscipline("obf"), hasClan("Ravnos")))
+                        .assignable(allOf(vampireWith("obf"), hasClan("Ravnos")))
                         .usable(allOf(
-                                isReady(),
                                 notPlayedCombatCardInCombat("102352"),
                                 (game, subject) -> hasContrabandEquipment(game, subject, false)))
                         .argument(contrabandEquipmentArgument(false))
@@ -1730,12 +1642,8 @@ final class StandardCardsCombat {
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.COMBAT)
                                 .usableSteps(CombatStep.BEFORE_RANGE))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasSuperiorDiscipline("obf"),
-                                hasClan("Ravnos")))
+                        .assignable(allOf(vampireWithSuperior("obf"), hasClan("Ravnos")))
                         .usable(allOf(
-                                isReady(),
                                 notPlayedCombatCardInCombat("102352"),
                                 (game, subject) -> hasContrabandEquipment(game, subject, true)))
                         .argument(contrabandEquipmentArgument(true))
@@ -1763,18 +1671,10 @@ final class StandardCardsCombat {
                 .disciplines("san")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasDiscipline("san"),
-                                hasClan("Blood Brother")))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("san"), hasClan("Blood Brother"))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasSuperiorDiscipline("san"),
-                                hasClan("Blood Brother")))
-                        .usable(isReady())));
+                        .assignable(allOf(vampireWithSuperior("san"), hasClan("Blood Brother")))));
 
         add(cards, CardBuilder.create("100439")
                 .name("Crawling Chamber")
@@ -1782,16 +1682,13 @@ final class StandardCardsCombat {
                 .disciplines("vis tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("tha")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vis")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("vis")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vis")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("vis"))));
 
         add(cards, CardBuilder.create("100443")
                 .name("Creeping Infection")
@@ -1800,12 +1697,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("thn")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("thn"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("thn")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("thn"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100488")
                 .name("Dagon's Call")
@@ -1814,12 +1711,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("qui"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("qui"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100489")
                 .name("Dam the Heart's River")
@@ -1827,12 +1724,10 @@ final class StandardCardsCombat {
                 .disciplines("qui")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("qui")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("qui"))));
 
         add(cards, CardBuilder.create("102315")
                 .name("Dance with the Devil")
@@ -1846,11 +1741,7 @@ final class StandardCardsCombat {
                                         .direction(CombatRangeDirection.CLOSE)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnyDiscipline("obf", "tha"),
-                                hasPath("Caine")))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWithAny("obf", "tha"), hasPath("Caine"))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -1864,11 +1755,7 @@ final class StandardCardsCombat {
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .bloodCost(1)
                                         .build()))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnySuperiorDiscipline("obf", "tha"),
-                                hasPath("Caine")))
-                        .usable(isReady())));
+                        .assignable(allOf(vampireWithAnySuperior("obf", "tha"), hasPath("Caine")))));
 
         add(cards, CardBuilder.create("100495")
                 .name("Dark Steel")
@@ -1876,12 +1763,10 @@ final class StandardCardsCombat {
                 .disciplines("obt pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("obt", "pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWithAll("obt", "pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("obt", "pot")))
-                        .usable(isReady())));
+                        .assignable(vampireWithAllSuperior("obt", "pot"))));
 
         add(cards, CardBuilder.create("100496")
                 .name("Darkling Trickery")
@@ -1889,16 +1774,13 @@ final class StandardCardsCombat {
                 .disciplines("myt obt")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("obt")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("myt")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("myt")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("myt")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("myt"))));
 
         add(cards, CardBuilder.create("100497")
                 .name("Darkness Within")
@@ -1907,12 +1789,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("obt"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("obt"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100503")
                 .name("Dead Hand")
@@ -1920,20 +1802,17 @@ final class StandardCardsCombat {
                 .disciplines("nec")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("nec")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("nec"))));
 
         add(cards, CardBuilder.create("100504")
                 .name("Dead-End Alley")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("100510")
                 .name("Death Seeker")
@@ -1942,8 +1821,8 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasClan("Salubri antitribu")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireOfClan("Salubri antitribu"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100508")
                 .name("Death of the Drum")
@@ -1952,16 +1831,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("cel"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("mel")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("mel"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("mel")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("mel"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100511")
                 .name("Decapitate")
@@ -1970,12 +1849,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("100537")
                 .name("Devil-Channel: Back")
@@ -1983,16 +1862,14 @@ final class StandardCardsCombat {
                 .disciplines("abo")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
-                        .assignable(allOf(isVampire(), hasDiscipline("abo")))
+                        .assignable(vampireWith("abo"))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("abo")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("abo")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("abo")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("abo"))));
 
         add(cards, CardBuilder.create("100538")
                 .name("Devil-Channel: Feet")
@@ -2001,16 +1878,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
-                        .assignable(allOf(isVampire(), hasDiscipline("abo")))
+                        .assignable(vampireWith("abo"))
                         .usable(allOf(isReady(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("abo")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("abo"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("abo")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("abo"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100539")
                 .name("Devil-Channel: Hands")
@@ -2019,16 +1896,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
-                        .assignable(allOf(isVampire(), hasDiscipline("abo")))
+                        .assignable(vampireWith("abo"))
                         .usable(allOf(isReady(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("abo")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("abo"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("abo")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("abo"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100549")
                 .name("Disarm")
@@ -2087,11 +1964,7 @@ final class StandardCardsCombat {
                         .use()
                         .assignable(isVampire())
                         .usable(allOf(isReady(), canPayBlood(3)))
-                        .usable((game, provider, subject) -> provider != null
-                                && subject != null
-                                && provider.isInPlay()
-                                && !provider.isContested()
-                                && subject.id().equals(provider.optionalId(Attributes.ATTACHED_TO).orElse(null)))
+                        .usable(providerAttachedToSubject())
                         .evaluate((game, av) -> av.provider().ifPresent(card -> av.subject().ifPresent(vamp -> {
                             StandardGameActions.payBlood(vamp, 3);
                             StandardGameActions.burnPermanentToAshHeap(game, card);
@@ -2118,9 +1991,8 @@ final class StandardCardsCombat {
                                     combat.recordPendingRegionChange(new PendingRegionChange(
                                             oppId, Region.TORPOR, RegionChangeCause.CARD_EFFECT));
                                 })))
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
+                        .assignable(vampireWith("pot"))
                         .usable(allOf(
-                                isReady(),
                                 inCombatRange(CombatRange.CLOSE),
                                 opposingCombatantIsVampire(),
                                 (game, subject) -> game != null && subject != null
@@ -2158,9 +2030,8 @@ final class StandardCardsCombat {
                                     combat.recordPendingRegionChange(new PendingRegionChange(
                                             oppId, Region.TORPOR, RegionChangeCause.CARD_EFFECT));
                                 })))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
+                        .assignable(vampireWithSuperior("pot"))
                         .usable(allOf(
-                                isReady(),
                                 inCombatRange(CombatRange.CLOSE),
                                 opposingCombatantIsVampire(),
                                 (game, subject) -> game != null && subject != null
@@ -2187,20 +2058,19 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("qui"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("qui"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100554")
                 .name("Disengage")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("100555")
                 .name("Disguised Weapon")
@@ -2208,12 +2078,10 @@ final class StandardCardsCombat {
                 .disciplines("obf")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("obf")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("obf"))));
 
         add(cards, CardBuilder.create("100558")
                 .name("Dissolution")
@@ -2222,12 +2090,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pro"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pro"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100563")
                 .name("Diversion")
@@ -2235,8 +2103,8 @@ final class StandardCardsCombat {
                 .disciplines("cel for tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(limitedAdditionalStrikeEffect())
-                        .assignable(allOf(isVampire(), hasDiscipline("cel"), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReady(), canGainLimitedAdditionalStrike())))
+                        .assignable(allOf(vampireWith("cel"), hasSect(Sect.ANARCH)))
+                        .usable(canGainLimitedAdditionalStrike()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -2250,8 +2118,8 @@ final class StandardCardsCombat {
                                                 DamageSourceKind.CARD)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("for"), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReady(), hasPendingDamage())))
+                        .assignable(allOf(vampireWith("for"), hasSect(Sect.ANARCH)))
+                        .usable(hasPendingDamage()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("100563:tha")
                                 .duration(CombatEffectDuration.ROUND)
@@ -2265,8 +2133,7 @@ final class StandardCardsCombat {
                                         .direction(CombatRangeDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("tha"), hasSect(Sect.ANARCH)))
-                        .usable(isReady())));
+                        .assignable(allOf(vampireWith("tha"), hasSect(Sect.ANARCH)))));
 
         add(cards, CardBuilder.create("100567")
                 .name("Dodge")
@@ -2279,8 +2146,7 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("100567:dodge", StrikeKind.DODGE)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("100576")
                 .name("Donnybrook")
@@ -2288,24 +2154,20 @@ final class StandardCardsCombat {
                 .disciplines("obf pro ser")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obf"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("obf"), hasSect(Sect.ANARCH))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pro"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("pro"), hasSect(Sect.ANARCH))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ser"), hasSect(Sect.ANARCH)))
-                        .usable(isReady())));
+                        .assignable(allOf(vampireWith("ser"), hasSect(Sect.ANARCH)))));
 
         add(cards, CardBuilder.create("100580")
                 .name("Dragon's Breath Rounds")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("100582")
                 .name("Drain Essence")
@@ -2314,12 +2176,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("tha"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("tha"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100585")
                 .name("Drawing Out the Beast")
@@ -2327,12 +2189,10 @@ final class StandardCardsCombat {
                 .disciplines("ani")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("ani")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("ani"))));
 
         add(cards, CardBuilder.create("100597")
                 .name("Dust Up")
@@ -2345,8 +2205,7 @@ final class StandardCardsCombat {
                                 .initialUses(1)
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
                                         "100597:ani", 1, DamageType.NORMAL, false, true, false)))
-                        .assignable(allOf(isVampire(), hasDiscipline("ani"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("ani"), hasSect(Sect.ANARCH))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.STRIKE)
@@ -2361,8 +2220,7 @@ final class StandardCardsCombat {
                                         combat.addLimitedAdditionalStrike(subject.id());
                                     }
                                 })))
-                        .assignable(allOf(isVampire(), hasDiscipline("cel"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("cel"), hasSect(Sect.ANARCH))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.STRIKE)
@@ -2370,8 +2228,7 @@ final class StandardCardsCombat {
                                 .initialUses(1)
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
                                         "100597:pot", 2, DamageType.NORMAL, false)))
-                        .assignable(allOf(isVampire(), hasDiscipline("pot"), hasSect(Sect.ANARCH)))
-                        .usable(isReady())));
+                        .assignable(allOf(vampireWith("pot"), hasSect(Sect.ANARCH)))));
 
         add(cards, CardBuilder.create("100596")
                 .name("Dust to Dust")
@@ -2379,16 +2236,13 @@ final class StandardCardsCombat {
                 .disciplines("thn obf")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("obf")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("thn")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("thn")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("thn")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("thn"))));
 
         add(cards, CardBuilder.create("100601")
                 .name("Earth Meld")
@@ -2402,8 +2256,7 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("100601:sce", StrikeKind.COMBAT_ENDS)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pro")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.STRIKE)
@@ -2414,8 +2267,7 @@ final class StandardCardsCombat {
                                         .resolver((game, combat, striker, source, declared, opposing) ->
                                                 striker.set(Attributes.LOCKED, false))
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pro"))));
 
         add(cards, CardBuilder.create("100602")
                 .name("Earth Swords")
@@ -2423,16 +2275,13 @@ final class StandardCardsCombat {
                 .disciplines("myt pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("myt")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("myt")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("myt")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("myt"))));
 
         add(cards, CardBuilder.create("100604")
                 .name("Earthshock")
@@ -2441,12 +2290,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100624")
                 .name("Eldritch Glimmer")
@@ -2455,12 +2304,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("tha"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("tha"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100625")
                 .name("Elemental Stoicism")
@@ -2468,34 +2317,25 @@ final class StandardCardsCombat {
                 .disciplines("for obf")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                        .assignable(vampireWith("for"))
+                        .usable(isReadyAndUnlocked()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("for")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("for", "obf")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                        .assignable(vampireWithAll("for", "obf"))
+                        .usable(isReadyAndUnlocked()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("for", "obf")))
-                        .usable(isReady()))
+                        .assignable(vampireWithAll("for", "obf")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasSuperiorDiscipline("for"),
-                                hasDiscipline("obf")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                        .assignable(allOf(vampireWithSuperior("for"), hasDiscipline("obf")))
+                        .usable(isReadyAndUnlocked()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasSuperiorDiscipline("for"),
-                                hasDiscipline("obf")))
-                        .usable(isReady())));
+                        .assignable(allOf(vampireWithSuperior("for"), hasDiscipline("obf")))));
 
         add(cards, CardBuilder.create("100651")
                 .name("Entombment")
@@ -2504,12 +2344,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("obt"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("obt"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("100659")
                 .name("Eruption of Vitae")
@@ -2518,12 +2358,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("qui"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("qui"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100674")
                 .name("Expiate")
@@ -2531,8 +2371,7 @@ final class StandardCardsCombat {
                 .disciplines("mar")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isImbued(), hasDiscipline("mar")))
-                        .usable(isReady())));
+                        .assignable(imbuedWith("mar"))));
     }
 
     private static void registerPart4(Map<String, Card> cards) {
@@ -2542,12 +2381,10 @@ final class StandardCardsCombat {
                 .disciplines("qui")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("qui")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("qui"))));
 
         add(cards, CardBuilder.create("100679")
                 .name("Eye of Unforgiving Heaven")
@@ -2555,12 +2392,10 @@ final class StandardCardsCombat {
                 .disciplines("aus val")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("aus", "val")))
-                        .usable(isReady()))
+                        .assignable(vampireWithAll("aus", "val")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "val")))
-                        .usable(isReady())));
+                        .assignable(vampireWithAllSuperior("aus", "val"))));
 
         add(cards, CardBuilder.create("100681")
                 .name("Eyes of Blades")
@@ -2568,12 +2403,10 @@ final class StandardCardsCombat {
                 .disciplines("aus cel")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("aus", "cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWithAll("aus", "cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "cel")))
-                        .usable(isReady())));
+                        .assignable(vampireWithAllSuperior("aus", "cel"))));
 
         add(cards, CardBuilder.create("100688")
                 .name("Fade from View")
@@ -2582,20 +2415,19 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("obf"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("obf"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100693")
                 .name("Fake Out")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("100702")
                 .name("Far Fatuus")
@@ -2604,12 +2436,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("chi"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("chi"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("100704")
                 .name("Fast Hands")
@@ -2618,12 +2450,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("cel"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("cel"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100711")
                 .name("Fear of the Void Below")
@@ -2632,16 +2464,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("obf"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("dai")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("dai"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("dai")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("dai"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100734")
                 .name("Fire in the Blood")
@@ -2650,12 +2482,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100738")
                 .name("Fists of Death")
@@ -2664,12 +2496,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100741")
                 .name("Flames of the Netherworld")
@@ -2677,16 +2509,13 @@ final class StandardCardsCombat {
                 .disciplines("dai tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("tha")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("dai")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("dai")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("dai")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("dai"))));
 
         add(cards, CardBuilder.create("100744")
                 .name("Flash")
@@ -2701,8 +2530,7 @@ final class StandardCardsCombat {
                                         .direction(CombatRangeDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .name("Flash [cel] (Press)")
                         .combat(CombatEffectDefinition.builder()
@@ -2712,8 +2540,7 @@ final class StandardCardsCombat {
                                         .direction(PressDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .name("Flash [CEL] (Maneuver + Optional Press)")
                         .combat(CombatEffectDefinition.builder()
@@ -2728,8 +2555,7 @@ final class StandardCardsCombat {
                                         .direction(PressDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("cel"))));
 
         add(cards, CardBuilder.create("100748")
                 .name("Flesh Bond")
@@ -2738,12 +2564,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("ani"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("ani"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100749")
                 .name("Flesh of Marble")
@@ -2751,12 +2577,10 @@ final class StandardCardsCombat {
                 .disciplines("pro")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pro")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pro"))));
 
         add(cards, CardBuilder.create("100750")
                 .name("Fleshcraft")
@@ -2764,12 +2588,10 @@ final class StandardCardsCombat {
                 .disciplines("vic")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("vic")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("vic"))));
 
         add(cards, CardBuilder.create("100751")
                 .name("Flow Within the Mountain")
@@ -2778,16 +2600,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("tha"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vis")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("vis"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vis")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("vis"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100753")
                 .name("Focus the Blood")
@@ -2795,16 +2617,14 @@ final class StandardCardsCombat {
                 .clan("Banu Haqim")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                        .usable(isReady())));
+                        .assignable(vampireOfClan("Banu Haqim"))));
 
         add(cards, CardBuilder.create("100763")
                 .name("Forearm Block")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("100771")
                 .name("Form of Mist")
@@ -2818,8 +2638,7 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("100771:dodge", StrikeKind.DODGE)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pro")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.STRIKE)
@@ -2832,9 +2651,8 @@ final class StandardCardsCombat {
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .resolver(StandardGameActions::resolveFormOfMistSuperiorStrike)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(allOf(isReady(),
-                                (g, s) -> !StandardGameActions.isFormOfMistSuperiorUsed(g, s))))
+                        .assignable(vampireWithSuperior("pro"))
+                        .usable((g, s) -> !StandardGameActions.isFormOfMistSuperiorUsed(g, s)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.STRIKE)
@@ -2849,9 +2667,8 @@ final class StandardCardsCombat {
                                         .continueActionAfterCombat(true)
                                         .resolver(StandardGameActions::resolveFormOfMistSuperiorStrike)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(1),
-                                StandardGameActions::canContinueWithFormOfMistSuperior))));
+                        .assignable(vampireWithSuperior("pro"))
+                        .usable(allOf(canPayBlood(1), StandardGameActions::canContinueWithFormOfMistSuperior))));
 
         add(cards, CardBuilder.create("100772")
                 .name("Form of the Ghost")
@@ -2859,12 +2676,10 @@ final class StandardCardsCombat {
                 .disciplines("pro")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pro")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pro"))));
 
         add(cards, CardBuilder.create("102225")
                 .name("Form of the Wolf")
@@ -2875,8 +2690,8 @@ final class StandardCardsCombat {
                                 .duration(CombatEffectDuration.COMBAT)
                                 .usableSteps(CombatStep.BEFORE_RANGE)
                                 .delta(Attributes.STRENGTH, 1, "+1 strength from Form of the Wolf"))
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(allOf(isReady(), notPlayedCombatCardInCombat("102225"))))
+                        .assignable(vampireWith("pro"))
+                        .usable(notPlayedCombatCardInCombat("102225")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.COMBAT)
@@ -2886,8 +2701,8 @@ final class StandardCardsCombat {
                                         .direction(PressDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(allOf(isReady(), notPlayedCombatCardInCombat("102225")))));
+                        .assignable(vampireWithSuperior("pro"))
+                        .usable(notPlayedCombatCardInCombat("102225"))));
 
         add(cards, CardBuilder.create("100783")
                 .name("Fractura")
@@ -2896,16 +2711,13 @@ final class StandardCardsCombat {
                 .bloodCost("X")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("str")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("str")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("str")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("str"))));
 
         add(cards, CardBuilder.create("100784")
                 .name("Fractured Armament")
@@ -2913,12 +2725,10 @@ final class StandardCardsCombat {
                 .disciplines("pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pot"))));
 
         add(cards, CardBuilder.create("100789")
                 .name("Free Fight")
@@ -2926,12 +2736,10 @@ final class StandardCardsCombat {
                 .disciplines("san")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("san")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("san")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("san")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("san"))));
 
         add(cards, CardBuilder.create("100814")
                 .name("Gemini's Mirror")
@@ -2940,12 +2748,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("obf"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("obf"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100834")
                 .name("Glancing Blow")
@@ -2962,15 +2770,14 @@ final class StandardCardsCombat {
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
                         .assignable(isMinion())
-                        .usable(allOf(isReady(), hasOpposingMinionDamage()))));
+                        .usable(hasOpposingMinionDamage())));
 
         add(cards, CardBuilder.create("100836")
                 .name("Glaser Rounds")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("100838")
                 .name("Gleam of Red Eyes")
@@ -2978,12 +2785,10 @@ final class StandardCardsCombat {
                 .disciplines("pro")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pro")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pro"))));
 
         add(cards, CardBuilder.create("100850")
                 .name("Grasp of the Python")
@@ -2992,12 +2797,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("ser"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("ser"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100859")
                 .name("Groaning Corpse")
@@ -3006,20 +2811,17 @@ final class StandardCardsCombat {
                 .bloodCost("X")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("thn")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("thn")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("thn")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("thn"))));
 
         add(cards, CardBuilder.create("100861")
                 .name("Groundfighting")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                        .usable(isReady())));
+                        .assignable(vampireOfSect(Sect.ANARCH))));
 
         add(cards, CardBuilder.create("100862")
                 .name("Growing Fury")
@@ -3027,12 +2829,10 @@ final class StandardCardsCombat {
                 .disciplines("pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pot"))));
 
         add(cards, CardBuilder.create("100879")
                 .name("Hall of Mirrors")
@@ -3040,20 +2840,17 @@ final class StandardCardsCombat {
                 .disciplines("chi")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("chi")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("chi"))));
 
         add(cards, CardBuilder.create("100900")
                 .name("Haymaker")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("100907")
                 .name("Heaven's Gate")
@@ -3062,16 +2859,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .assignable(vampireWith("nec"))
+                        .usable(readyWithBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obe")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
+                        .assignable(vampireWith("obe"))
+                        .usable(readyWithBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obe")))
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("obe"))
+                        .usable(readyWithBlood(1))));
 
         add(cards, CardBuilder.create("100910")
                 .name("Hell-for-Leather")
@@ -3079,16 +2876,13 @@ final class StandardCardsCombat {
                 .disciplines("ani cel obt")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("ani"), hasSect(Sect.ANARCH))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("cel"), hasSect(Sect.ANARCH))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obt"), hasSect(Sect.ANARCH)))
-                        .usable(isReady())));
+                        .assignable(allOf(vampireWith("obt"), hasSect(Sect.ANARCH)))));
 
         add(cards, CardBuilder.create("100915")
                 .name("Hexe")
@@ -3097,16 +2891,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("dai")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("dai"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("str")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("str"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("str")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("str"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100918")
                 .name("Hidden Strength")
@@ -3122,8 +2916,9 @@ final class StandardCardsCombat {
                                 .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(isReady(), inCombatStep(CombatStep.DAMAGE_RESOLUTION),
+                        .assignable(vampireWith("for"))
+                        .usable(allOf(
+                                inCombatStep(CombatStep.DAMAGE_RESOLUTION),
                                 (game, subject) -> hasPreventableCombatDamageForFortitude(game)))
                         .argument(NumberRangeArgument.builder(Attributes.BLOOD_TO_BURN)
                                 .min(actionView -> 0)
@@ -3135,8 +2930,9 @@ final class StandardCardsCombat {
                         .evaluate((game, actionView) -> applyHiddenStrength(game, actionView, false)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(allOf(isReady(), inCombatStep(CombatStep.DAMAGE_RESOLUTION),
+                        .assignable(vampireWithSuperior("for"))
+                        .usable(allOf(
+                                inCombatStep(CombatStep.DAMAGE_RESOLUTION),
                                 (game, subject) -> hasPreventableCombatDamageForFortitude(game)))
                         .argument(NumberRangeArgument.builder(Attributes.BLOOD_TO_BURN)
                                 .min(actionView -> 0)
@@ -3152,8 +2948,7 @@ final class StandardCardsCombat {
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("100934")
                 .name("Horrid Form")
@@ -3162,12 +2957,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("vic"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("vic"))
+                        .usable(canPayBlood(1))));
     }
 
     private static void registerPart5(Map<String, Card> cards) {
@@ -3178,12 +2973,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("chi"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("chi"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("102227")
                 .name("Hunger of Marduk")
@@ -3195,18 +2990,13 @@ final class StandardCardsCombat {
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.BEFORE_RANGE)
                                 .strikeDefinition(stealBloodStrikeDefinition("102227:inf", 1)))
-                        .assignable(allOf(isVampire(), hasDiscipline("tha"), hasClan("Banu Haqim")))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("tha"), hasClan("Banu Haqim"))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("102227:sup")
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.BEFORE_RANGE)
                                 .strikeDefinition(stealBloodStrikeDefinition("102227:sup", 2)))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasSuperiorDiscipline("tha"),
-                                hasClan("Banu Haqim")))
-                        .usable(isReady())));
+                        .assignable(allOf(vampireWithSuperior("tha"), hasClan("Banu Haqim")))));
 
         add(cards, CardBuilder.create("102329")
                 .name("Hunting the Quarry")
@@ -3236,12 +3026,8 @@ final class StandardCardsCombat {
                                                         }
                                                     });
                                         })))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnyDiscipline("cel", "tha"),
-                                hasPath("Caine")))
+                        .assignable(allOf(vampireWithAny("cel", "tha"), hasPath("Caine")))
                         .usable(allOf(
-                                isReady(),
                                 StandardGameActions::canStartNewRoundAtEndOfCombat,
                                 (game, subject) -> !subject.isUsedInCombat("102329"))))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -3257,12 +3043,8 @@ final class StandardCardsCombat {
                                             StandardGameActions.payBlood(subject, 1);
                                             combat.startNewRoundFromEndOfCombat();
                                         })))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnySuperiorDiscipline("cel", "tha"),
-                                hasPath("Caine")))
+                        .assignable(allOf(vampireWithAnySuperior("cel", "tha"), hasPath("Caine")))
                         .usable(allOf(
-                                isReady(),
                                 canPayBlood(1),
                                 StandardGameActions::canQueueCombatAtEndOfCombat,
                                 (game, subject) -> !subject.isUsedInCombat("102329"))))
@@ -3274,7 +3056,7 @@ final class StandardCardsCombat {
                                 .enterCombat()
                                 .resolveAction(StandardGameActions::resolveEnterCombatAction))
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked()))
+                        .usable(isReadyAndUnlocked())
                         .usable((game, provider, subject) -> provider != null
                                 && subject != null
                                 && provider.isInPlay()
@@ -3299,16 +3081,13 @@ final class StandardCardsCombat {
                 .disciplines("dai ser")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("ser")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("dai")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("dai")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("dai")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("dai"))));
 
         add(cards, CardBuilder.create("100954")
                 .name("Illusions of the Kindred")
@@ -3317,12 +3096,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("chi"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("chi"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("100958")
                 .name("Immense Size")
@@ -3330,12 +3109,10 @@ final class StandardCardsCombat {
                 .disciplines("vic")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("vic")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("vic"))));
 
         add(cards, CardBuilder.create("100959")
                 .name("Immortal Grapple")
@@ -3350,8 +3127,8 @@ final class StandardCardsCombat {
                                                 && candidate.kind() != StrikeKind.HAND_STRIKE
                                                 ? Optional.of("Immortal Grapple allows only hand strikes at close range")
                                                 : Optional.empty()))
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), atCombatRange(CombatRange.CLOSE))))
+                        .assignable(vampireWith("pot"))
+                        .usable(atCombatRange(CombatRange.CLOSE)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -3365,8 +3142,8 @@ final class StandardCardsCombat {
                                         .direction(PressDirection.CONTINUE)
                                         .usage(CombatGrantUsage.ONCE_PER_ROUND)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(isReady(), atCombatRange(CombatRange.CLOSE)))));
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable(atCombatRange(CombatRange.CLOSE))));
 
         add(cards, CardBuilder.create("100962")
                 .name("Imposing Phantasm")
@@ -3375,12 +3152,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("chi"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("chi"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("100963")
                 .name("Imprison")
@@ -3389,8 +3166,8 @@ final class StandardCardsCombat {
                 .convictionCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isImbued(), hasDiscipline("jud")))
-                        .usable(allOf(isReady(), canPayConviction(2)))));
+                        .assignable(imbuedWith("jud"))
+                        .usable(canPayConviction(2))));
 
         add(cards, CardBuilder.create("100965")
                 .name("Improvised Tactics")
@@ -3398,16 +3175,13 @@ final class StandardCardsCombat {
                 .disciplines("aus pot pro")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("aus"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("aus"), hasSect(Sect.ANARCH))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("pot"), hasSect(Sect.ANARCH))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pro"), hasSect(Sect.ANARCH)))
-                        .usable(isReady())));
+                        .assignable(allOf(vampireWith("pro"), hasSect(Sect.ANARCH)))));
 
         add(cards, CardBuilder.create("100971")
                 .name("Increased Strength")
@@ -3415,12 +3189,10 @@ final class StandardCardsCombat {
                 .disciplines("pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pot"))));
 
         add(cards, CardBuilder.create("100973")
                 .name("Indomitability")
@@ -3439,8 +3211,8 @@ final class StandardCardsCombat {
                                                 DamageSourceKind.CARD)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(isReady(), hasPendingDamage())))
+                        .assignable(vampireWith("for"))
+                        .usable(hasPendingDamage()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -3458,8 +3230,7 @@ final class StandardCardsCombat {
                                         .direction(PressDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("for"))));
 
         add(cards, CardBuilder.create("100977")
                 .name("Infection")
@@ -3468,16 +3239,16 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("for"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("thn")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("thn"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("thn")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("thn"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("100980")
                 .name("Infernal Pursuit")
@@ -3485,12 +3256,10 @@ final class StandardCardsCombat {
                 .disciplines("cel")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("cel"))));
 
         add(cards, CardBuilder.create("100982")
                 .name("Inflict")
@@ -3499,8 +3268,8 @@ final class StandardCardsCombat {
                 .convictionCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isImbued(), hasDiscipline("mar")))
-                        .usable(allOf(isReady(), canPayConviction(1)))));
+                        .assignable(imbuedWith("mar"))
+                        .usable(canPayConviction(1))));
 
         add(cards, CardBuilder.create("100986")
                 .name("Inner Essence")
@@ -3508,12 +3277,10 @@ final class StandardCardsCombat {
                 .disciplines("vic")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("vic")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("vic"))));
 
         add(cards, CardBuilder.create("101005")
                 .name("Invoke Poison Glands")
@@ -3521,16 +3288,14 @@ final class StandardCardsCombat {
                 .disciplines("abo")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
-                        .assignable(allOf(isVampire(), hasDiscipline("abo")))
+                        .assignable(vampireWith("abo"))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("abo")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("abo")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("abo")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("abo"))));
 
         add(cards, CardBuilder.create("101006")
                 .name("Invoking the Beast")
@@ -3538,16 +3303,14 @@ final class StandardCardsCombat {
                 .disciplines("abo")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
-                        .assignable(allOf(isVampire(), hasDiscipline("abo")))
+                        .assignable(vampireWith("abo"))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("abo")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("abo")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("abo")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("abo"))));
 
         add(cards, CardBuilder.create("101027")
                 .name("Jua Vema")
@@ -3555,12 +3318,10 @@ final class StandardCardsCombat {
                 .disciplines("for")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("for")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("for"))));
 
         add(cards, CardBuilder.create("101057")
                 .name("King of the Mountain")
@@ -3569,12 +3330,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("for"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("for"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("102330")
                 .name("Kiss of Cathari")
@@ -3589,11 +3350,8 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("102330:inf", StrikeKind.COMBAT_ENDS)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnyDiscipline("obf", "pre"),
-                                hasPath("Cathari")))
-                        .usable(allOf(isReady(), canPayBlood(1)))
+                        .assignable(allOf(vampireWithAny("obf", "pre"), hasPath("Cathari")))
+                        .usable(canPayBlood(1))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("102330:sup")
@@ -3623,11 +3381,8 @@ final class StandardCardsCombat {
                                                         opp.optionalInteger(Attributes.STUN_COUNTERS, 0) + 1);
                                             });
                                 }))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnySuperiorDiscipline("obf", "pre"),
-                                hasPath("Cathari")))
-                        .usable(allOf(isReady(), canPayBlood(1)))
+                        .assignable(allOf(vampireWithAnySuperior("obf", "pre"), hasPath("Cathari")))
+                        .usable(canPayBlood(1))
                         .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101066")
@@ -3637,12 +3392,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("vic"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("vic"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101071")
                 .name("Lam Into")
@@ -3650,16 +3405,13 @@ final class StandardCardsCombat {
                 .disciplines("for pot vic")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("for"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("for"), hasSect(Sect.ANARCH))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
+                        .assignable(allOf(vampireWith("pot"), hasSect(Sect.ANARCH))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic"), hasSect(Sect.ANARCH)))
-                        .usable(isReady())));
+                        .assignable(allOf(vampireWith("vic"), hasSect(Sect.ANARCH)))));
 
         add(cards, CardBuilder.create("101072")
                 .name("Lapse")
@@ -3668,16 +3420,16 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tem")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("tem"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tem")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("tem"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("101077")
                 .name("Lead Fist")
@@ -3685,16 +3437,13 @@ final class StandardCardsCombat {
                 .disciplines("vis tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("tha")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vis")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("vis")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vis")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("vis"))));
 
         add(cards, CardBuilder.create("101079")
                 .name("Leapfrog")
@@ -3702,16 +3451,13 @@ final class StandardCardsCombat {
                 .disciplines("spi obf")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("obf")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("spi")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("spi")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("spi")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("spi"))));
 
         add(cards, CardBuilder.create("101082")
                 .name("Leathery Hide")
@@ -3719,8 +3465,7 @@ final class StandardCardsCombat {
                 .clan("Gangrel antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasClan("Gangrel antitribu")))
-                        .usable(isReady())));
+                        .assignable(vampireOfClan("Gangrel antitribu"))));
 
         add(cards, CardBuilder.create("101096")
                 .name("Lessons in the Steel")
@@ -3728,12 +3473,10 @@ final class StandardCardsCombat {
                 .disciplines("aus for")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("aus", "for")))
-                        .usable(isReady()))
+                        .assignable(vampireWithAll("aus", "for")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "for")))
-                        .usable(isReady())));
+                        .assignable(vampireWithAllSuperior("aus", "for"))));
 
         add(cards, CardBuilder.create("101107")
                 .name("Lightning Reflexes")
@@ -3742,12 +3485,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("cel"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("cel"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101111")
                 .name("Liquefy the Mortal Coil")
@@ -3756,12 +3499,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("vic"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("vic"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("101128")
                 .name("Loving Agony")
@@ -3770,24 +3513,23 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("ani"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("val")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("val"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("val"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101131")
                 .name("Lucky Blow")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("101137")
                 .name("Machine Blitz")
@@ -3795,20 +3537,17 @@ final class StandardCardsCombat {
                 .disciplines("tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("tha")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("tha"))));
 
         add(cards, CardBuilder.create("101142")
                 .name("Magazine")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("101144")
                 .name("Majesty")
@@ -3823,8 +3562,8 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("101144:sce", StrikeKind.COMBAT_ENDS)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pre"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.STRIKE)
@@ -3835,16 +3574,15 @@ final class StandardCardsCombat {
                                         .resolver((game, combat, striker, source, declared, opposing) ->
                                                 striker.set(Attributes.LOCKED, false))
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pre"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101160")
                 .name("Manstopper Rounds")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("101175")
                 .name("Martyr's Resilience")
@@ -3853,7 +3591,7 @@ final class StandardCardsCombat {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .nonCombatant()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("aus", "for")))
+                        .assignable(vampireWithAll("aus", "for"))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 inCombatStep(CombatStep.DAMAGE_RESOLUTION),
@@ -3862,7 +3600,7 @@ final class StandardCardsCombat {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .nonCombatant()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "for")))
+                        .assignable(vampireWithAllSuperior("aus", "for"))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 inCombatStep(CombatStep.DAMAGE_RESOLUTION),
@@ -3888,12 +3626,10 @@ final class StandardCardsCombat {
                 .disciplines("pre")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pre")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pre"))));
 
         add(cards, CardBuilder.create("101181")
                 .name("Masque of Judas")
@@ -3902,12 +3638,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("aus", "obf")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWithAll("aus", "obf"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "obf")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithAllSuperior("aus", "obf"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101188")
                 .name("Mayaparisatya")
@@ -3916,12 +3652,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("chi"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("chi"))
+                        .usable(canPayBlood(2))));
     }
 
     private static void registerPart6(Map<String, Card> cards) {
@@ -3931,12 +3667,10 @@ final class StandardCardsCombat {
                 .disciplines("vic")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("vic")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("vic"))));
 
         add(cards, CardBuilder.create("101202")
                 .name("Mercury's Arrow")
@@ -3945,12 +3679,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("cel"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("cel"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101203")
                 .name("Mercy for Seth")
@@ -3959,12 +3693,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("nec"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("nec"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101204")
                 .name("Mercy for the Weak")
@@ -3973,7 +3707,7 @@ final class StandardCardsCombat {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .assignable(isVampire())
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("101209")
                 .name("Mighty Grapple")
@@ -3981,20 +3715,17 @@ final class StandardCardsCombat {
                 .disciplines("pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pot"))));
 
         add(cards, CardBuilder.create("101235")
                 .name("Molotov Cocktail")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("102253")
                 .name("Monstrous Form")
@@ -4007,10 +3738,8 @@ final class StandardCardsCombat {
                                 .usableSteps(CombatStep.BEFORE_RANGE)
                                 .delta(Attributes.STRENGTH, 1, "+1 strength from Monstrous Form")
                                 .build())
-                        .assignable(allOf(isVampire(), hasAllDisciplines("dom", "pro")))
-                        .usable(allOf(
-                                isReady(),
-                                (game, subject) -> subject != null && !subject.isUsedInCombatRound("102253")))
+                        .assignable(vampireWithAll("dom", "pro"))
+                        .usable((game, subject) -> subject != null && !subject.isUsedInCombatRound("102253"))
                         .usable(StandardGameActions.handProviderUsable())
                         .evaluate((game, av) -> av.subject().ifPresent(v -> v.markUsedInCombatRound("102253"))))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -4023,8 +3752,8 @@ final class StandardCardsCombat {
                                             actor.attachView(card);
                                             game.reconcile();
                                         }))))
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("dom", "pro")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .assignable(vampireWithAllSuperior("dom", "pro"))
+                        .usable(isReadyAndUnlocked())
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create("102253:strength")
                         .name("Monstrous Form: Lock for +1 Strength")
@@ -4036,7 +3765,6 @@ final class StandardCardsCombat {
                                 .delta(Attributes.STRENGTH, 1, "+1 strength from Monstrous Form")
                                 .build())
                         .assignable(isVampire())
-                        .usable(isReady())
                         .usable((game, provider, subject) -> provider != null
                                 && subject != null
                                 && provider.isInPlay()
@@ -4056,7 +3784,6 @@ final class StandardCardsCombat {
                                         .build())
                                 .build())
                         .assignable(isVampire())
-                        .usable(isReady())
                         .usable((game, provider, subject) -> provider != null
                                 && subject != null
                                 && provider.isInPlay()
@@ -4076,7 +3803,6 @@ final class StandardCardsCombat {
                                         .build())
                                 .build())
                         .assignable(isVampire())
-                        .usable(isReady())
                         .usable((game, provider, subject) -> provider != null
                                 && subject != null
                                 && provider.isInPlay()
@@ -4091,14 +3817,8 @@ final class StandardCardsCombat {
                 .disciplines("obl tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(morbidityEffect(false))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnyDiscipline("obl", "tha"),
-                                hasPath("Death and the Soul")))
-                        .usable(allOf(
-                                isReady(),
-                                opposingCombatantIsVampire(),
-                                notPlayedMorbidityThisRound())))
+                        .assignable(allOf(vampireWithAny("obl", "tha"), hasPath("Death and the Soul")))
+                        .usable(allOf(opposingCombatantIsVampire(), notPlayedMorbidityThisRound())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(morbidityEffect(true)
                                 .costModifier(ctx -> {
@@ -4119,14 +3839,8 @@ final class StandardCardsCombat {
                                                     && Optional.of(oppId).equals(eff.subjectId()));
                                     return activeMorbidity ? CostDelta.blood(1) : CostDelta.ZERO;
                                 }))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnySuperiorDiscipline("obl", "tha"),
-                                hasPath("Death and the Soul")))
-                        .usable(allOf(
-                                isReady(),
-                                opposingCombatantIsVampire(),
-                                notPlayedMorbidityThisRound()))));
+                        .assignable(allOf(vampireWithAnySuperior("obl", "tha"), hasPath("Death and the Soul")))
+                        .usable(allOf(opposingCombatantIsVampire(), notPlayedMorbidityThisRound()))));
 
         add(cards, CardBuilder.create("101244")
                 .name("Morphean Blow")
@@ -4135,16 +3849,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("cel"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("val")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("val"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("val"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101246")
                 .name("Movement of the Mind")
@@ -4152,12 +3866,10 @@ final class StandardCardsCombat {
                 .disciplines("tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("tha")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("tha"))));
 
         add(cards, CardBuilder.create("101251")
                 .name("Mummify")
@@ -4165,12 +3877,10 @@ final class StandardCardsCombat {
                 .disciplines("ser")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("ser")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("ser"))));
 
         add(cards, CardBuilder.create("101262")
                 .name("Mythic Form")
@@ -4191,12 +3901,8 @@ final class StandardCardsCombat {
                                                 DamageSourceKind.CARD)
                                         .usage(CombatGrantUsage.ONCE_PER_ROUND)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(allOf(
-                                isReady(),
-                                canPayBlood(3),
-                                inCombatRound(1),
-                                notPlayedCombatCardInCombat("101262"))))
+                        .assignable(vampireWith("pro"))
+                        .usable(allOf(canPayBlood(3), inCombatRound(1), notPlayedCombatCardInCombat("101262"))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.COMBAT)
@@ -4244,12 +3950,8 @@ final class StandardCardsCombat {
                                     }
                                     return Optional.empty();
                                 }))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(allOf(
-                                isReady(),
-                                canPayBlood(3),
-                                inCombatRound(1),
-                                notPlayedCombatCardInCombat("101262")))));
+                        .assignable(vampireWithSuperior("pro"))
+                        .usable(allOf(canPayBlood(3), inCombatRound(1), notPlayedCombatCardInCombat("101262")))));
 
         add(cards, CardBuilder.create("101268")
                 .name("Necrosis")
@@ -4257,16 +3959,13 @@ final class StandardCardsCombat {
                 .disciplines("thn pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("thn")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("thn")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("thn")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("thn"))));
 
         add(cards, CardBuilder.create("101269")
                 .name("Neebi")
@@ -4274,8 +3973,7 @@ final class StandardCardsCombat {
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                        .usable(isReady())));
+                        .assignable(vampireOfSect(Sect.LAIBON))));
 
         add(cards, CardBuilder.create("101288")
                 .name("Nimble Feet")
@@ -4283,12 +3981,10 @@ final class StandardCardsCombat {
                 .disciplines("cel")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("cel"))));
 
         add(cards, CardBuilder.create("101292")
                 .name("No Trace")
@@ -4302,8 +3998,8 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("101292:inf", StrikeKind.COMBAT_ENDS)
                                         .allowedRanges(CombatRange.LONG)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(allOf(isReady(), canPayBlood(1), atCombatRange(CombatRange.LONG))))
+                        .assignable(vampireWith("obf"))
+                        .usable(allOf(canPayBlood(1), atCombatRange(CombatRange.LONG))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("101292:sup")
                                 .duration(CombatEffectDuration.ROUND)
@@ -4311,16 +4007,15 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("101292:sup", StrikeKind.COMBAT_ENDS)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("obf"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101302")
                 .name("Nosferatu Putrescence")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("101314")
                 .name("Octopod")
@@ -4329,18 +4024,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasDiscipline("san"),
-                                hasClan("Blood Brother")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(allOf(vampireWith("san"), hasClan("Blood Brother")))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasSuperiorDiscipline("san"),
-                                hasClan("Blood Brother")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(allOf(vampireWithSuperior("san"), hasClan("Blood Brother")))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101319")
                 .name("Olid Loa")
@@ -4348,24 +4037,21 @@ final class StandardCardsCombat {
                 .clan("Samedi")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasClan("Samedi")))
-                        .usable(isReady())));
+                        .assignable(vampireOfClan("Samedi"))));
 
         add(cards, CardBuilder.create("101323")
                 .name("Open Grate")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("101330")
                 .name("Orgy of Blood")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("101334")
                 .name("Oubliette")
@@ -4374,12 +4060,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("obt"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("obt"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101338")
                 .name("Outside the Hourglass")
@@ -4387,16 +4073,13 @@ final class StandardCardsCombat {
                 .disciplines("tem obf")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("obf")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tem")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("tem")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tem")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("tem"))));
 
         add(cards, CardBuilder.create("101342")
                 .name("Pack Alpha")
@@ -4407,7 +4090,7 @@ final class StandardCardsCombat {
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.BEFORE_RANGE))
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
+                        .assignable(vampireWith("ani"))
                         .usable((game, subject) -> isReady().test(game, subject)
                                 && notPlayedPackAlphaThisRound(game, subject)
                                 && !Boolean.parseBoolean(subject.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS))
@@ -4423,7 +4106,7 @@ final class StandardCardsCombat {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
+                        .assignable(vampireWithSuperior("ani"))
                         .usable((game, subject) -> isReady().test(game, subject)
                                 && notPlayedPackAlphaThisRound(game, subject)
                                 && notHasAttachedCard("101342").test(game, subject)
@@ -4450,8 +4133,8 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("102279:sce", StrikeKind.COMBAT_ENDS)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("obl")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("obl"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.COMBAT)
@@ -4480,8 +4163,8 @@ final class StandardCardsCombat {
                                                         .ifPresent(PlayerView::reconcile);
                                             }));
                                 }))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWithSuperior("obl"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create("102279:burn_stealth")
                         .name("Pass Through Shadow: Burn for +1 Stealth")
                         .modifier(ActionEffectDefinition.modifier()
@@ -4507,12 +4190,10 @@ final class StandardCardsCombat {
                 .disciplines("dem")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("dem")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("dem"))));
 
         add(cards, CardBuilder.create("101426")
                 .name("Pounce")
@@ -4520,8 +4201,7 @@ final class StandardCardsCombat {
                 .disciplines("fli")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isMinion(), hasDiscipline("fli")))
-                        .usable(isReady())));
+                        .assignable(allOf(isMinion(), hasDiscipline("fli")))));
 
         add(cards, CardBuilder.create("101482")
                 .name("Preternatural Evasion")
@@ -4529,12 +4209,10 @@ final class StandardCardsCombat {
                 .disciplines("cel")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("cel"))));
 
         add(cards, CardBuilder.create("101485")
                 .name("Primal Instincts")
@@ -4543,12 +4221,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("aus"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("aus"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101493")
                 .name("Projectile")
@@ -4556,12 +4234,10 @@ final class StandardCardsCombat {
                 .disciplines("cel")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("cel"))));
 
         add(cards, CardBuilder.create("101507")
                 .name("Psyche!")
@@ -4576,8 +4252,7 @@ final class StandardCardsCombat {
                                         .direction(PressDirection.EITHER)
                                         .usage(CombatGrantUsage.ONCE_PER_COMBAT)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.COMBAT)
@@ -4585,8 +4260,8 @@ final class StandardCardsCombat {
                                 .initialUses(1)
                                 .onAttach((game, combat, effectView) ->
                                         StandardGameActions.queueNextCombatFromEndOfCombat(game, combat)))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(allOf(isReady(), StandardGameActions::canQueueCombatAtEndOfCombat))));
+                        .assignable(vampireWithSuperior("cel"))
+                        .usable(StandardGameActions::canQueueCombatAtEndOfCombat)));
 
         add(cards, CardBuilder.create("101508")
                 .name("Psychic Assault")
@@ -4594,12 +4269,10 @@ final class StandardCardsCombat {
                 .disciplines("aus")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("aus")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("aus"))));
 
         add(cards, CardBuilder.create("101515")
                 .name("Pulled Fangs")
@@ -4647,9 +4320,7 @@ final class StandardCardsCombat {
                                 .build())
                         .assignable(isVampire())
                         .usable(allOf(
-                                inPhase(Phase.MINION),
                                 inWindow(GameWindow.MINION_PHASE_ACTION),
-                                isActivePlayer(),
                                 isReadyAndUnlocked(),
                                 not(hasActiveAction()))))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -4676,7 +4347,6 @@ final class StandardCardsCombat {
                                 })))
                         .assignable(isMinion())
                         .usable(allOf(
-                                isReady(),
                                 inCombatRange(CombatRange.CLOSE),
                                 opposingCombatantIsVampire(),
                                 (game, subject) -> game != null && subject != null
@@ -4702,11 +4372,10 @@ final class StandardCardsCombat {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(isMinion(), hasDiscipline("red")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                        .usable(isReadyAndUnlocked()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isMinion(), hasDiscipline("red")))
-                        .usable(isReady())));
+                        .assignable(allOf(isMinion(), hasDiscipline("red")))));
 
         add(cards, CardBuilder.create("101523")
                 .name("Pursuit")
@@ -4720,12 +4389,11 @@ final class StandardCardsCombat {
                                         .direction(CombatRangeDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(limitedAdditionalStrikeEffect())
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(allOf(isReady(), canGainLimitedAdditionalStrike()))));
+                        .assignable(vampireWithSuperior("cel"))
+                        .usable(canGainLimitedAdditionalStrike())));
 
         add(cards, CardBuilder.create("101524")
                 .name("Pushing the Limit")
@@ -4734,12 +4402,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101525")
                 .name("Putrefaction")
@@ -4748,16 +4416,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pre"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("thn")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("thn"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("thn")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("thn"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101528")
                 .name("Quick Exit")
@@ -4765,20 +4433,17 @@ final class StandardCardsCombat {
                 .disciplines("obf")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("obf")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("obf"))));
 
         add(cards, CardBuilder.create("101529")
                 .name("Quick Jab")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("101530")
                 .name("Quick Meld")
@@ -4786,12 +4451,10 @@ final class StandardCardsCombat {
                 .disciplines("pro")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pro")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pro"))));
     }
 
     private static void registerPart7(Map<String, Card> cards) {
@@ -4809,8 +4472,9 @@ final class StandardCardsCombat {
                                     StandardGameActions.recordQuicknessUsedThisRound(combat, subject);
                                     combat.addLimitedAdditionalStrike(subject.id());
                                 })))
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(allOf(isReady(), canGainAdditionalStrike(),
+                        .assignable(vampireWith("cel"))
+                        .usable(allOf(
+                                canGainAdditionalStrike(),
                                 (g, s) -> !StandardGameActions.isQuicknessUsedThisRound(g, s))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
@@ -4822,9 +4486,8 @@ final class StandardCardsCombat {
                                     StandardGameActions.recordQuicknessUsedThisRound(combat, subject);
                                     combat.addAdditionalStrikes(subject.id(), 1);
                                 })))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(allOf(isReady(),
-                                (g, s) -> !StandardGameActions.isQuicknessUsedThisRound(g, s)))));
+                        .assignable(vampireWithSuperior("cel"))
+                        .usable((g, s) -> !StandardGameActions.isQuicknessUsedThisRound(g, s))));
 
         add(cards, CardBuilder.create("102336")
                 .name("Rage of Apedemak")
@@ -4833,24 +4496,12 @@ final class StandardCardsCombat {
                 .frenzy()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(rageOfApedemakEffect(1))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnyDiscipline("ani", "pot"),
-                                hasPath("Caine")))
-                        .usable(allOf(
-                                isReady(),
-                                notPlayedCombatCardInCombat("102336"),
-                                notFrenzyBlockedInCombat())))
+                        .assignable(allOf(vampireWithAny("ani", "pot"), hasPath("Caine")))
+                        .usable(allOf(notPlayedCombatCardInCombat("102336"), notFrenzyBlockedInCombat())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(rageOfApedemakEffect(2))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnySuperiorDiscipline("ani", "pot"),
-                                hasPath("Caine")))
-                        .usable(allOf(
-                                isReady(),
-                                notPlayedCombatCardInCombat("102336"),
-                                notFrenzyBlockedInCombat()))));
+                        .assignable(allOf(vampireWithAnySuperior("ani", "pot"), hasPath("Caine")))
+                        .usable(allOf(notPlayedCombatCardInCombat("102336"), notFrenzyBlockedInCombat()))));
 
         add(cards, CardBuilder.create("101538")
                 .name("Raking Talons")
@@ -4858,8 +4509,7 @@ final class StandardCardsCombat {
                 .clan("Gargoyle")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasClan("Gargoyle")))
-                        .usable(isReady())));
+                        .assignable(vampireOfClan("Gargoyle"))));
 
         add(cards, CardBuilder.create("101544")
                 .name("Rapid Thought")
@@ -4867,12 +4517,10 @@ final class StandardCardsCombat {
                 .disciplines("cel")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("cel"))));
 
         add(cards, CardBuilder.create("101558")
                 .name("Read Intentions")
@@ -4880,12 +4528,10 @@ final class StandardCardsCombat {
                 .disciplines("aus")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("aus")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("aus"))));
 
         add(cards, CardBuilder.create("101561")
                 .name("Reality Mirror")
@@ -4893,8 +4539,7 @@ final class StandardCardsCombat {
                 .clan("Malkavian antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasClan("Malkavian antitribu")))
-                        .usable(isReady())));
+                        .assignable(vampireOfClan("Malkavian antitribu"))));
 
         add(cards, CardBuilder.create("101588")
                 .name("Rego Motum")
@@ -4911,9 +4556,8 @@ final class StandardCardsCombat {
                                         .allowedSources(DamageSourceKind.MINION)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
+                        .assignable(vampireWith("tha"))
                         .usable(allOf(
-                                isReady(),
                                 canPayBlood(1),
                                 hasOpposingMinionDamage(),
                                 notPlayedCombatCardInCombat("101588"))))
@@ -4927,9 +4571,8 @@ final class StandardCardsCombat {
                                         .allowedSources(DamageSourceKind.MINION)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
+                        .assignable(vampireWithSuperior("tha"))
                         .usable(allOf(
-                                isReady(),
                                 canPayBlood(1),
                                 hasOpposingMinionDamage(),
                                 notPlayedCombatCardInCombat("101588")))));
@@ -4941,12 +4584,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101595")
                 .name("Relentless Reaper")
@@ -4958,8 +4601,7 @@ final class StandardCardsCombat {
                                 .usableSteps(CombatStep.DAMAGE_RESOLUTION)
                                 .initialUses(1)
                                 .preventionSpec(DamagePreventionSpec.builder("prevent").amount(1).build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("for")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -4969,8 +4611,7 @@ final class StandardCardsCombat {
                                         .direction(PressDirection.EITHER)
                                         .usage(CombatGrantUsage.ONCE_PER_COMBAT)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("thn")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("thn")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.COMBAT)
@@ -4980,9 +4621,8 @@ final class StandardCardsCombat {
                                     effectView.subject().ifPresent(s -> StandardGameActions.payBlood(s, 1));
                                     combat.startNewRoundFromEndOfCombat();
                                 }))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("thn")))
-                        .usable(allOf(isReady(), canPayBlood(1),
-                                StandardGameActions::canStartNewRoundAtEndOfCombat))));
+                        .assignable(vampireWithSuperior("thn"))
+                        .usable(allOf(canPayBlood(1), StandardGameActions::canStartNewRoundAtEndOfCombat))));
 
         add(cards, CardBuilder.create("101608")
                 .name("Resilience")
@@ -4990,12 +4630,10 @@ final class StandardCardsCombat {
                 .disciplines("for")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("for")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("for"))));
 
         add(cards, CardBuilder.create("101626")
                 .name("Revelation of Wrath")
@@ -5003,12 +4641,10 @@ final class StandardCardsCombat {
                 .disciplines("ser")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("ser")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("ser"))));
 
         add(cards, CardBuilder.create("101635")
                 .name("Righteous Aura")
@@ -5016,8 +4652,7 @@ final class StandardCardsCombat {
                 .clan("Salubri antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasClan("Salubri antitribu")))
-                        .usable(isReady())));
+                        .assignable(vampireOfClan("Salubri antitribu"))));
 
         add(cards, CardBuilder.create("101636")
                 .name("Rigor Mortis")
@@ -5026,16 +4661,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pre"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("thn")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("thn"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("thn")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("thn"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101637")
                 .name("Riposte")
@@ -5044,12 +4679,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("cel"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("cel"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101646")
                 .name("Rockheart")
@@ -5057,16 +4692,13 @@ final class StandardCardsCombat {
                 .disciplines("vis tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("tha")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vis")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("vis")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vis")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("vis"))));
 
         add(cards, CardBuilder.create("101648")
                 .name("Roll")
@@ -5074,8 +4706,7 @@ final class StandardCardsCombat {
                 .disciplines("fli")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isMinion(), hasDiscipline("fli")))
-                        .usable(isReady())));
+                        .assignable(allOf(isMinion(), hasDiscipline("fli")))));
 
         add(cards, CardBuilder.create("101649")
                 .name("Rolling with the Punches")
@@ -5094,8 +4725,8 @@ final class StandardCardsCombat {
                                                 DamageSourceKind.CARD)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(isReady(), hasPendingDamage())))
+                        .assignable(vampireWith("for"))
+                        .usable(hasPendingDamage()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -5107,8 +4738,8 @@ final class StandardCardsCombat {
                                         .duration(CombatEffectDuration.ROUND)
                                         .usage(CombatGrantUsage.UNLIMITED)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(allOf(isReady(), hasOpposingMinionDamage()))));
+                        .assignable(vampireWithSuperior("for"))
+                        .usable(hasOpposingMinionDamage())));
 
         add(cards, CardBuilder.create("102215")
                 .name("Roundhouse")
@@ -5121,8 +4752,8 @@ final class StandardCardsCombat {
                                 .initialUses(1)
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
                                         "102215:inf", 2, DamageType.NORMAL, false, false, true)))
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), inCombatRange(CombatRange.CLOSE))))
+                        .assignable(vampireWith("pot"))
+                        .usable(inCombatRange(CombatRange.CLOSE)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.STRIKE)
@@ -5130,8 +4761,8 @@ final class StandardCardsCombat {
                                 .initialUses(1)
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
                                         "102215:sup", 3, DamageType.NORMAL, false, false, true)))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(isReady(), inCombatRange(CombatRange.CLOSE)))));
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable(inCombatRange(CombatRange.CLOSE))));
 
         add(cards, CardBuilder.create("101669")
                 .name("Sacrament of Carnage")
@@ -5140,12 +4771,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101678")
                 .name("Sanguinary Wind")
@@ -5153,12 +4784,10 @@ final class StandardCardsCombat {
                 .disciplines("cel")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("cel"))));
 
         add(cards, CardBuilder.create("101679")
                 .name("Sanguine Entrapment")
@@ -5166,12 +4795,10 @@ final class StandardCardsCombat {
                 .disciplines("cel qui")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("cel", "qui")))
-                        .usable(isReady()))
+                        .assignable(vampireWithAll("cel", "qui")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("cel", "qui")))
-                        .usable(isReady())));
+                        .assignable(vampireWithAllSuperior("cel", "qui"))));
 
         add(cards, CardBuilder.create("101684")
                 .name("Save Face")
@@ -5186,8 +4813,7 @@ final class StandardCardsCombat {
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("101693")
                 .name("Scorpion Sting")
@@ -5195,12 +4821,10 @@ final class StandardCardsCombat {
                 .disciplines("ani")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("ani")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("ani"))));
 
         add(cards, CardBuilder.create("101694")
                 .name("Scorpion's Touch")
@@ -5209,12 +4833,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("qui"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("qui"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101696")
                 .name("Scourge of Alecto")
@@ -5222,12 +4846,10 @@ final class StandardCardsCombat {
                 .disciplines("cel pre")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("cel", "pre")))
-                        .usable(isReady()))
+                        .assignable(vampireWithAll("cel", "pre")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("cel", "pre")))
-                        .usable(isReady())));
+                        .assignable(vampireWithAllSuperior("cel", "pre"))));
 
         add(cards, CardBuilder.create("102260")
                 .name("Sculpt the Flesh")
@@ -5242,8 +4864,7 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
                                         "102260:inf_strike", 0, DamageType.AGGRAVATED, false, false, false))
                                 .build())
-                        .assignable(allOf(isVampire(), hasDiscipline("pro"), hasClan("Tzimisce")))
-                        .usable(isReady())
+                        .assignable(allOf(vampireWith("pro"), hasClan("Tzimisce")))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("102260:sup")
@@ -5283,11 +4904,7 @@ final class StandardCardsCombat {
                                         })
                                         .build())
                                 .build())
-                        .assignable(allOf(
-                                isVampire(),
-                                hasSuperiorDiscipline("pro"),
-                                hasClan("Tzimisce")))
-                        .usable(isReady())
+                        .assignable(allOf(vampireWithSuperior("pro"), hasClan("Tzimisce")))
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create("102260:unlock_burn")
                         .name("Sculpt the Flesh: Burn 1 Blood or Life")
@@ -5346,7 +4963,7 @@ final class StandardCardsCombat {
                                     game.view().appendCurrentActionLogDetail("burned Sculpt the Flesh");
                                 })))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .usable(isReadyAndUnlocked())
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
                                 && !provider.isContested()
@@ -5358,12 +4975,10 @@ final class StandardCardsCombat {
                 .disciplines("qui")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("qui")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("qui"))));
 
         add(cards, CardBuilder.create("101727")
                 .name("Serpent's Numbing Kiss")
@@ -5371,12 +4986,10 @@ final class StandardCardsCombat {
                 .disciplines("pre ser")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("pre", "ser")))
-                        .usable(isReady()))
+                        .assignable(vampireWithAll("pre", "ser")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("pre", "ser")))
-                        .usable(isReady())));
+                        .assignable(vampireWithAllSuperior("pre", "ser"))));
 
         add(cards, CardBuilder.create("101735")
                 .name("Shadow Body")
@@ -5385,12 +4998,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("obt"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("obt"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101738")
                 .name("Shadow Feint")
@@ -5399,12 +5012,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("cel", "obf")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWithAll("cel", "obf"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("cel", "obf")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithAllSuperior("cel", "obf"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101742")
                 .name("Shadow Parasite")
@@ -5413,12 +5026,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("obt"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("obt"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("102305")
                 .name("Shadow Shift")
@@ -5426,8 +5039,8 @@ final class StandardCardsCombat {
                 .disciplines("obl")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(limitedAdditionalStrikeEffect())
-                        .assignable(allOf(isVampire(), hasDiscipline("obl")))
-                        .usable(allOf(isReady(), canGainLimitedAdditionalStrike())))
+                        .assignable(vampireWith("obl"))
+                        .usable(canGainLimitedAdditionalStrike()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -5436,8 +5049,7 @@ final class StandardCardsCombat {
                                         .direction(CombatRangeDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("obl"))));
 
         add(cards, CardBuilder.create("101744")
                 .name("Shadow Step")
@@ -5445,12 +5057,10 @@ final class StandardCardsCombat {
                 .disciplines("obt")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("obt")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("obt"))));
 
         add(cards, CardBuilder.create("101745")
                 .name("Shadow Strike")
@@ -5459,12 +5069,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("obt"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("obt"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101741")
                 .name("Shadow of the Wolf")
@@ -5473,12 +5083,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("pro"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("pro"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("101756")
                 .name("Shared Strength")
@@ -5487,12 +5097,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("for"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("for"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101760")
                 .name("Shattering Blow")
@@ -5500,12 +5110,10 @@ final class StandardCardsCombat {
                 .disciplines("pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pot"))));
 
         add(cards, CardBuilder.create("101770")
                 .name("Shotgun Ritual")
@@ -5514,20 +5122,19 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("tha"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("tha"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("101771")
                 .name("Shoulder Drop")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
     }
 
     private static void registerPart8(Map<String, Card> cards) {
@@ -5543,12 +5150,11 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("101778:dodge", StrikeKind.DODGE)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(limitedAdditionalStrikeEffect())
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(allOf(isReady(), canGainLimitedAdditionalStrike()))));
+                        .assignable(vampireWithSuperior("cel"))
+                        .usable(canGainLimitedAdditionalStrike())));
 
         add(cards, CardBuilder.create("101779")
                 .name("Sideslip")
@@ -5556,12 +5162,10 @@ final class StandardCardsCombat {
                 .disciplines("cel")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("cel"))));
 
         add(cards, CardBuilder.create("101782")
                 .name("Silence of Death")
@@ -5570,12 +5174,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("qui"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("qui"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101795")
                 .name("Skin Trap")
@@ -5584,12 +5188,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("vic"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("vic"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101790")
                 .name("Skin of Night")
@@ -5597,12 +5201,10 @@ final class StandardCardsCombat {
                 .disciplines("for")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("for")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("for"))));
 
         add(cards, CardBuilder.create("101791")
                 .name("Skin of Rock")
@@ -5610,12 +5212,10 @@ final class StandardCardsCombat {
                 .disciplines("for")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("for")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("for"))));
 
         add(cards, CardBuilder.create("101792")
                 .name("Skin of Steel")
@@ -5635,8 +5235,8 @@ final class StandardCardsCombat {
                                                 DamageSourceKind.CARD)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(isReady(), canPayBlood(1), hasPendingDamage())))
+                        .assignable(vampireWith("for"))
+                        .usable(allOf(canPayBlood(1), hasPendingDamage())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -5654,8 +5254,8 @@ final class StandardCardsCombat {
                                         .direction(PressDirection.CONTINUE)
                                         .usage(CombatGrantUsage.ONCE_PER_ROUND)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(allOf(isReady(), canPayBlood(1), hasPendingDamage()))));
+                        .assignable(vampireWithSuperior("for"))
+                        .usable(allOf(canPayBlood(1), hasPendingDamage()))));
 
         add(cards, CardBuilder.create("101793")
                 .name("Skin of the Adder")
@@ -5664,12 +5264,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("ser"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("ser"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101798")
                 .name("Slam")
@@ -5683,8 +5283,8 @@ final class StandardCardsCombat {
                                 .initialUses(1)
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
                                         "101798:inf", 2, DamageType.NORMAL, false)))
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -5699,8 +5299,8 @@ final class StandardCardsCombat {
                                         .direction(CombatRangeDirection.CLOSE)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101812")
                 .name("Smite")
@@ -5709,8 +5309,8 @@ final class StandardCardsCombat {
                 .convictionCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isImbued(), hasDiscipline("ven")))
-                        .usable(allOf(isReady(), canPayConviction(3)))));
+                        .assignable(imbuedWith("ven"))
+                        .usable(canPayConviction(3))));
 
         add(cards, CardBuilder.create("101817")
                 .name("Soak")
@@ -5729,8 +5329,8 @@ final class StandardCardsCombat {
                                                 DamageSourceKind.CARD)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(isReady(), hasPendingDamage(DamageType.NORMAL))))
+                        .assignable(vampireWith("for"))
+                        .usable(hasPendingDamage(DamageType.NORMAL)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -5744,8 +5344,8 @@ final class StandardCardsCombat {
                                                 DamageSourceKind.CARD)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(allOf(isReady(), hasPendingDamage(DamageType.NORMAL)))));
+                        .assignable(vampireWithSuperior("for"))
+                        .usable(hasPendingDamage(DamageType.NORMAL))));
 
         add(cards, CardBuilder.create("101825")
                 .name("Song in the Dark")
@@ -5754,12 +5354,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("ani"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("ani"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("101827")
                 .name("Song of Serenity")
@@ -5767,12 +5367,10 @@ final class StandardCardsCombat {
                 .disciplines("ani")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("ani")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("ani"))));
 
         add(cards, CardBuilder.create("101829")
                 .name("Soul Burn")
@@ -5793,8 +5391,8 @@ final class StandardCardsCombat {
                                         false,
                                         true))
                                 .onAttach(StandardCardsCombat::suppressOpposingWeaponDamage))
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("tha"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.STRIKE)
@@ -5809,8 +5407,8 @@ final class StandardCardsCombat {
                                         false,
                                         true))
                                 .onAttach(StandardCardsCombat::suppressOpposingWeaponDamage))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("tha"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("102340")
                 .name("Soulgrinder")
@@ -5823,11 +5421,8 @@ final class StandardCardsCombat {
                                 .initialUses(1)
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
                                         "102340:inf", 2, DamageType.NORMAL, false, false, false)))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnyDiscipline("pot", "tha"),
-                                hasPath("Caine")))
-                        .usable(allOf(isReady(), inCombatRange(CombatRange.CLOSE))))
+                        .assignable(allOf(vampireWithAny("pot", "tha"), hasPath("Caine")))
+                        .usable(inCombatRange(CombatRange.CLOSE)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("102340:sup")
                                 .duration(CombatEffectDuration.STRIKE)
@@ -5835,11 +5430,8 @@ final class StandardCardsCombat {
                                 .initialUses(1)
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
                                         "102340:sup", 2, DamageType.NORMAL, false, false, true)))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnySuperiorDiscipline("pot", "tha"),
-                                hasPath("Caine")))
-                        .usable(allOf(isReady(), inCombatRange(CombatRange.CLOSE)))));
+                        .assignable(allOf(vampireWithAnySuperior("pot", "tha"), hasPath("Caine")))
+                        .usable(inCombatRange(CombatRange.CLOSE))));
 
         add(cards, CardBuilder.create("101847")
                 .name("Spirit Claws")
@@ -5848,16 +5440,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pro"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("pro", "spi")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWithAll("pro", "spi"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("pro", "spi")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .assignable(vampireWithAllSuperior("pro", "spi"))
+                        .usable(readyWithBlood(1))));
 
         add(cards, CardBuilder.create("101851")
                 .name("Spiritual Guidance")
@@ -5865,8 +5457,7 @@ final class StandardCardsCombat {
                 .clan("Giovanni")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                        .usable(isReady())));
+                        .assignable(vampireOfClan("Giovanni"))));
 
         add(cards, CardBuilder.create("101852")
                 .name("Spiritual Intervention")
@@ -5874,12 +5465,10 @@ final class StandardCardsCombat {
                 .disciplines("nec")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("nec")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("nec"))));
 
         add(cards, CardBuilder.create("101859")
                 .name("Staredown")
@@ -5887,12 +5476,10 @@ final class StandardCardsCombat {
                 .disciplines("pre")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pre")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pre"))));
 
         add(cards, CardBuilder.create("101861")
                 .name("Starvation of Marena")
@@ -5901,12 +5488,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("vic"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("vic"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101869")
                 .name("Steely Tenacity")
@@ -5915,16 +5502,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani"), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(allOf(vampireWith("ani"), hasSect(Sect.ANARCH)))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasDiscipline("dom"), hasSect(Sect.ANARCH)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
+                        .assignable(allOf(vampireWith("dom"), hasSect(Sect.ANARCH)))
+                        .usable(readyWithBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui"), hasSect(Sect.ANARCH)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .assignable(allOf(vampireWith("qui"), hasSect(Sect.ANARCH)))
+                        .usable(readyWithBlood(1))));
 
         add(cards, CardBuilder.create("101871")
                 .name("Still the Mortal Flesh")
@@ -5933,12 +5520,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("dom"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("dom"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101874")
                 .name("Stone Quills")
@@ -5947,16 +5534,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("tha"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vis")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("vis"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vis")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("vis"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101876")
                 .name("Stonestrength")
@@ -5964,16 +5551,13 @@ final class StandardCardsCombat {
                 .disciplines("vis tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("tha")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("vis")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("vis")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("vis")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("vis"))));
 
         add(cards, CardBuilder.create("101882")
                 .name("Street Cred")
@@ -5982,12 +5566,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101883")
                 .name("Strength of the Bear")
@@ -5996,16 +5580,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("ani"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("spi")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("spi"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("spi")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("spi"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101885")
                 .name("Strike at the True Flesh")
@@ -6013,12 +5597,10 @@ final class StandardCardsCombat {
                 .disciplines("qui")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("qui")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("qui"))));
 
         add(cards, CardBuilder.create("101888")
                 .name("Stunt Cycle")
@@ -6026,12 +5608,10 @@ final class StandardCardsCombat {
                 .disciplines("pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pot"))));
 
         add(cards, CardBuilder.create("101889")
                 .name("Stutter-Step")
@@ -6039,12 +5619,10 @@ final class StandardCardsCombat {
                 .disciplines("cel")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("cel"))));
 
         add(cards, CardBuilder.create("101905")
                 .name("Superior Mettle")
@@ -6053,12 +5631,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("for"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("for"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101918")
                 .name("Swoop")
@@ -6066,8 +5644,7 @@ final class StandardCardsCombat {
                 .disciplines("fli")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isMinion(), hasDiscipline("fli")))
-                        .usable(isReady())));
+                        .assignable(allOf(isMinion(), hasDiscipline("fli")))));
 
         add(cards, CardBuilder.create("101921")
                 .name("Sword of the Righteous")
@@ -6076,16 +5653,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("ani"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("val")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("val"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("val"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101923")
                 .name("Sympathetic Agony")
@@ -6093,12 +5670,10 @@ final class StandardCardsCombat {
                 .disciplines("chi for")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("chi", "for")))
-                        .usable(isReady()))
+                        .assignable(vampireWithAll("chi", "for")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("chi", "for")))
-                        .usable(isReady())));
+                        .assignable(vampireWithAllSuperior("chi", "for"))));
 
         add(cards, CardBuilder.create("101934")
                 .name("Taming the Beast")
@@ -6106,48 +5681,42 @@ final class StandardCardsCombat {
                 .disciplines("abo")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
-                        .assignable(allOf(isVampire(), hasDiscipline("abo")))
+                        .assignable(vampireWith("abo"))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("abo")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("abo")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("abo")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("abo"))));
 
         add(cards, CardBuilder.create("101938")
                 .name("Target Hand")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("101939")
                 .name("Target Head")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("101940")
                 .name("Target Leg")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("101941")
                 .name("Target Retainer")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("101942")
                 .name("Target Vitals")
@@ -6158,15 +5727,13 @@ final class StandardCardsCombat {
                                 .usableSteps(CombatStep.CHOOSE_STRIKES)
                                 .initialUses(1))
                         .assignable(isMinion())
-                        .usable(allOf(
-                                isReady(),
-                                (game, subject) -> game != null && subject != null
+                        .usable((game, subject) -> game != null && subject != null
                                         && game.view().currentCombat()
                                                 .filter(c -> c.step() == CombatStep.CHOOSE_STRIKES
                                                         && c.isCombatant(subject.id())
                                                         && c.declaredStrike(subject.id()).isEmpty()
                                                         && !subject.isUsedInCombatRound("aim_pass_" + c.strikePass()))
-                                                .isPresent()))
+                                                .isPresent())
                         .usable(StandardGameActions.handProviderUsable())
                         .evaluate((game, av) -> av.subject().ifPresent(subject -> game.view().currentCombat()
                                 .ifPresent(c -> subject.markUsedInCombatRound("aim_pass_" + c.strikePass()))))));
@@ -6178,12 +5745,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("qui"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("qui"))
+                        .usable(canPayBlood(1))));
     }
 
     private static void registerPart9(Map<String, Card> cards) {
@@ -6202,7 +5769,10 @@ final class StandardCardsCombat {
                                     }
                                 })))
                         .assignable(isVampire())
-                        .usable(allOf(isVampire(), notLeavingReadyRegion(), opposingMinionLostBloodToDamageThisRound()))));
+                        .usable(allOf(
+                                isVampire(),
+                                notLeavingReadyRegion(),
+                                opposingMinionLostBloodToDamageThisRound()))));
 
         add(cards, CardBuilder.create("101950")
                 .name("Telepathic Tracking")
@@ -6228,17 +5798,16 @@ final class StandardCardsCombat {
                                         .usableWhen((g, c, m, s) -> s != null && c instanceof CombatView cv
                                                 && s.optionalInteger(Attributes.COMBAT_ROUND, -1) + 1 == cv.round())
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("aus"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.COMBAT)
                                 .usableSteps(CombatStep.END_OF_COMBAT)
                                 .initialUses(1)
                                 .onAttach((game, combat, effectView) -> combat.startNewRoundFromEndOfCombat()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                        .usable(allOf(isReady(), canPayBlood(1),
-                                StandardGameActions::canStartNewRoundAtEndOfCombat))));
+                        .assignable(vampireWithSuperior("aus"))
+                        .usable(allOf(canPayBlood(1), StandardGameActions::canStartNewRoundAtEndOfCombat))));
 
         add(cards, CardBuilder.create("101960")
                 .name("Terror Frenzy")
@@ -6254,9 +5823,8 @@ final class StandardCardsCombat {
                                 .onAttach((game, combat, effect) -> effect.subjectId()
                                         .ifPresent(casterId -> effect.set(
                                                 Attributes.SUBJECT, combat.opposingMinionId(casterId)))))
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
+                        .assignable(vampireWith("ani"))
                         .usable(allOf(
-                                isReady(),
                                 canPayBlood(1),
                                 (game, subject) -> game != null
                                         && game.view().currentCombat()
@@ -6285,9 +5853,8 @@ final class StandardCardsCombat {
                                 .onAttach((game, combat, effect) -> effect.subjectId()
                                         .ifPresent(casterId -> effect.set(
                                                 Attributes.SUBJECT, combat.opposingMinionId(casterId)))))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
+                        .assignable(vampireWithSuperior("ani"))
                         .usable(allOf(
-                                isReady(),
                                 canPayBlood(1),
                                 (game, subject) -> subject != null && !subject.isUsedInCombat("101960:sup")))
                         .usable(StandardGameActions.handProviderUsable())
@@ -6300,8 +5867,7 @@ final class StandardCardsCombat {
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasClan("Salubri antitribu")))
-                        .usable(isReady())));
+                        .assignable(vampireOfClan("Salubri antitribu"))));
 
         add(cards, CardBuilder.create("100507")
                 .name("The Death of My Conscience")
@@ -6310,15 +5876,12 @@ final class StandardCardsCombat {
                 .bloodCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot"), hasMinCapacity(6)))
-                        .usable(allOf(isReady(), canPayBlood(3))))
+                        .assignable(allOf(vampireWith("pot"), hasMinCapacity(6)))
+                        .usable(canPayBlood(3)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasSuperiorDiscipline("pot"),
-                                hasMinCapacity(6)))
-                        .usable(allOf(isReady(), canPayBlood(3)))));
+                        .assignable(allOf(vampireWithSuperior("pot"), hasMinCapacity(6)))
+                        .usable(canPayBlood(3))));
 
         add(cards, CardBuilder.create("101023")
                 .name("The Jones")
@@ -6326,12 +5889,10 @@ final class StandardCardsCombat {
                 .disciplines("ser")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("ser")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("ser"))));
 
         add(cards, CardBuilder.create("101044")
                 .name("The Khabar: Honor")
@@ -6339,8 +5900,7 @@ final class StandardCardsCombat {
                 .clan("Banu Haqim")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                        .usable(isReady())));
+                        .assignable(vampireOfClan("Banu Haqim"))));
 
         add(cards, CardBuilder.create("101966")
                 .name("Theft of Vitae")
@@ -6351,15 +5911,13 @@ final class StandardCardsCombat {
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES)
                                 .strikeDefinition(stealBloodStrikeDefinition("101966:inf", 1)))
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("tha")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("101966:sup")
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES)
                                 .strikeDefinition(stealBloodStrikeDefinition("101966:sup", 2)))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("tha"))));
 
         add(cards, CardBuilder.create("101970")
                 .name("Thin Blood")
@@ -6368,12 +5926,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("qui"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("qui"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101976")
                 .name("Thoughts Betrayed")
@@ -6382,12 +5940,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("dom"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("dom"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("101979")
                 .name("Three's a Crowd")
@@ -6396,8 +5954,8 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasClan("Blood Brother")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireOfClan("Blood Brother"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("101982")
                 .name("Thrown Gate")
@@ -6405,12 +5963,10 @@ final class StandardCardsCombat {
                 .disciplines("pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pot"))));
 
         add(cards, CardBuilder.create("101983")
                 .name("Thrown Sewer Lid")
@@ -6418,12 +5974,10 @@ final class StandardCardsCombat {
                 .disciplines("pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pot"))));
 
         add(cards, CardBuilder.create("101988")
                 .name("Tongue of the Serpent")
@@ -6431,12 +5985,10 @@ final class StandardCardsCombat {
                 .disciplines("ser")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("ser")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("ser"))));
 
         add(cards, CardBuilder.create("101991")
                 .name("Toreador's Bane")
@@ -6444,16 +5996,13 @@ final class StandardCardsCombat {
                 .disciplines("mel pre")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pre")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("mel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("mel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("mel")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("mel"))));
 
         add(cards, CardBuilder.create("101992")
                 .name("Torment the Soul")
@@ -6461,12 +6010,10 @@ final class StandardCardsCombat {
                 .disciplines("nec")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("nec")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("nec"))));
 
         add(cards, CardBuilder.create("101993")
                 .name("Torn Signpost")
@@ -6477,15 +6024,15 @@ final class StandardCardsCombat {
                                 .duration(CombatEffectDuration.COMBAT)
                                 .usableSteps(CombatStep.BEFORE_STRIKES)
                                 .delta(Attributes.STRENGTH, 1, "+1 strength from Torn Signpost"))
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), (game, subject) -> !hasPreternaturalStrength(subject))))
+                        .assignable(vampireWith("pot"))
+                        .usable((game, subject) -> !hasPreternaturalStrength(subject)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.COMBAT)
                                 .usableSteps(CombatStep.BEFORE_STRIKES)
                                 .delta(Attributes.STRENGTH, 2, "+2 strength from Torn Signpost"))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(isReady(), (game, subject) -> !hasPreternaturalStrength(subject)))));
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable((game, subject) -> !hasPreternaturalStrength(subject))));
 
         add(cards, CardBuilder.create("101995")
                 .name("Torrent")
@@ -6494,12 +6041,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("cel"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("cel"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("101996")
                 .name("Tortured Confession")
@@ -6508,7 +6055,7 @@ final class StandardCardsCombat {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .assignable(isVampire())
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("102283")
                 .name("Touch of Oblivion")
@@ -6544,8 +6091,8 @@ final class StandardCardsCombat {
                                             }
                                         })
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("obl")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("obl"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.STRIKE)
@@ -6566,8 +6113,8 @@ final class StandardCardsCombat {
                                                     oppId, dest, RegionChangeCause.UNMENDED_DAMAGE));
                                         })
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("obl"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("102262")
                 .name("Touch of Valeren")
@@ -6591,8 +6138,8 @@ final class StandardCardsCombat {
                                 .resolveAction(StandardGameActions::resolveTouchOfValerenAction))
                         .argumentValidator(Attributes.TARGET_MINION,
                                 StandardGameActions.minionTargetValidator(isReady()))
-                        .assignable(allOf(isVampire(), hasDiscipline("for"), hasClan("Salubri")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
+                        .assignable(allOf(vampireWith("for"), hasClan("Salubri")))
+                        .usable(readyWithBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -6603,17 +6150,13 @@ final class StandardCardsCombat {
                                         .allowedSources(DamageSourceKind.MINION)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("for"), hasClan("Salubri")))
-                        .usable(allOf(isReady(), canPayBlood(1), hasOpposingMinionDamage())))
+                        .assignable(allOf(vampireWith("for"), hasClan("Salubri")))
+                        .usable(allOf(canPayBlood(1), hasOpposingMinionDamage())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .nonCombatant()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasSuperiorDiscipline("for"),
-                                hasClan("Salubri")))
+                        .assignable(allOf(vampireWithSuperior("for"), hasClan("Salubri")))
                         .usable(allOf(
-                                isReady(),
                                 canPayBlood(1),
                                 (game, subject) -> game != null && subject != null
                                         && game.view().currentCombat()
@@ -6655,8 +6198,7 @@ final class StandardCardsCombat {
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasClan("Salubri antitribu")))
-                        .usable(isReady())));
+                        .assignable(vampireOfClan("Salubri antitribu"))));
 
         add(cards, CardBuilder.create("102008")
                 .name("Tranquility")
@@ -6664,12 +6206,10 @@ final class StandardCardsCombat {
                 .disciplines("dom")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("dom")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("dom"))));
 
         add(cards, CardBuilder.create("102362")
                 .name("Tranquility Shield")
@@ -6679,23 +6219,19 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(tranquilityShieldEffect(1))
-                        .assignable(allOf(isVampire(), hasDiscipline("for"), hasClan("Salubri")))
-                        .usable(allOf(isReady(), canPayBlood(1), inCombatRound(1))))
+                        .assignable(allOf(vampireWith("for"), hasClan("Salubri")))
+                        .usable(allOf(canPayBlood(1), inCombatRound(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(tranquilityShieldEffect(2))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasSuperiorDiscipline("for"),
-                                hasClan("Salubri")))
-                        .usable(allOf(isReady(), canPayBlood(1), inCombatRound(1)))));
+                        .assignable(allOf(vampireWithSuperior("for"), hasClan("Salubri")))
+                        .usable(allOf(canPayBlood(1), inCombatRound(1)))));
 
         add(cards, CardBuilder.create("102012")
                 .name("Trap")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("102051")
                 .name("Twisting the Knife")
@@ -6704,12 +6240,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("102054")
                 .name("Typhonic Beast")
@@ -6718,16 +6254,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("ser"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("pot", "ser")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWithAll("pot", "ser"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("pot", "ser")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithAllSuperior("pot", "ser"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("102060")
                 .name("Undead Persistence")
@@ -6735,12 +6271,10 @@ final class StandardCardsCombat {
                 .disciplines("for")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("for")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("for"))));
 
         add(cards, CardBuilder.create("102061")
                 .name("Undead Strength")
@@ -6748,12 +6282,10 @@ final class StandardCardsCombat {
                 .disciplines("pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pot"))));
 
         add(cards, CardBuilder.create("102068")
                 .name("Undying Tenacity")
@@ -6761,12 +6293,10 @@ final class StandardCardsCombat {
                 .disciplines("for")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("for")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("for"))));
 
         add(cards, CardBuilder.create("102071")
                 .name("Unflinching Persistence")
@@ -6785,8 +6315,8 @@ final class StandardCardsCombat {
                                                 DamageSourceKind.CARD)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("for")))
-                        .usable(allOf(isReady(), hasPendingDamage())))
+                        .assignable(vampireWith("for"))
+                        .usable(hasPendingDamage()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("102071:sup")
                                 .duration(CombatEffectDuration.ROUND)
@@ -6804,8 +6334,7 @@ final class StandardCardsCombat {
                                                 DamageSourceKind.CARD)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("for"))));
 
         add(cards, CardBuilder.create("102072")
                 .name("Unholy Penance")
@@ -6814,12 +6343,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pre"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pre"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("102083")
                 .name("Up Yours!")
@@ -6828,7 +6357,7 @@ final class StandardCardsCombat {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .assignable(isVampire())
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("102089")
                 .name("Vampiric Speed")
@@ -6836,12 +6365,10 @@ final class StandardCardsCombat {
                 .disciplines("cel")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("cel"))));
 
         add(cards, CardBuilder.create("102090")
                 .name("Vanish from the Mind's Eye")
@@ -6849,12 +6376,10 @@ final class StandardCardsCombat {
                 .disciplines("obf")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("obf")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("obf"))));
 
         add(cards, CardBuilder.create("102091")
                 .name("Vascular Explosion")
@@ -6863,12 +6388,12 @@ final class StandardCardsCombat {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .assignable(vampireWith("qui"))
+                        .usable(canPayBlood(2)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .assignable(vampireWithSuperior("qui"))
+                        .usable(canPayBlood(2))));
 
         add(cards, CardBuilder.create("102106")
                 .name("Vengeance of Samiel")
@@ -6877,16 +6402,16 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pot"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("val")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("val"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("val"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("102127")
                 .name("Vitae Block")
@@ -6894,16 +6419,13 @@ final class StandardCardsCombat {
                 .disciplines("obe ani")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("ani")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("obe")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("obe")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("obe")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("obe"))));
 
         add(cards, CardBuilder.create("102266")
                 .name("Voracious Vermin")
@@ -6957,8 +6479,7 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("102266:dodge", StrikeKind.DODGE)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("ani")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.STRIKE)
@@ -6982,8 +6503,7 @@ final class StandardCardsCombat {
                                             .build();
                                     combat.reconcile();
                                 })))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("ani"))));
 
         add(cards, CardBuilder.create("102139")
                 .name("Walk of Flame")
@@ -7000,10 +6520,8 @@ final class StandardCardsCombat {
                                         DamageType.AGGRAVATED,
                                         Set.of(CombatRange.CLOSE, CombatRange.LONG),
                                         false)))
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(
-                                isReady(),
-                                (g, s) -> g.view().currentCombat().map(c -> c.round() > 1).orElse(false))))
+                        .assignable(vampireWith("tha"))
+                        .usable((g, s) -> g.view().currentCombat().map(c -> c.round() > 1).orElse(false)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("102139:sup")
                                 .duration(CombatEffectDuration.ROUND)
@@ -7015,10 +6533,8 @@ final class StandardCardsCombat {
                                         DamageType.AGGRAVATED,
                                         Set.of(CombatRange.CLOSE, CombatRange.LONG),
                                         false)))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(allOf(
-                                isReady(),
-                                (g, s) -> g.view().currentCombat().map(c -> c.round() > 1).orElse(false)))));
+                        .assignable(vampireWithSuperior("tha"))
+                        .usable((g, s) -> g.view().currentCombat().map(c -> c.round() > 1).orElse(false))));
     }
 
     private static void registerPart10(Map<String, Card> cards) {
@@ -7055,7 +6571,6 @@ final class StandardCardsCombat {
                         .combat()
                         .assignable(isVampire())
                         .usable(allOf(
-                                isReady(),
                                 hasActiveCombat(),
                                 inCombatStep(CombatStep.DAMAGE_RESOLUTION),
                                 (game, subject) -> game != null && subject != null
@@ -7100,26 +6615,16 @@ final class StandardCardsCombat {
                                                 })))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(wallOfFilthAttachEffect(DisciplineLevel.INFERIOR))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnyDiscipline("pro", "tha"),
-                                hasPath("Caine")))
-                        .usable(allOf(
-                                isReady(),
-                                (game, subject) -> subject != null && subject.attachedViews().stream()
+                        .assignable(allOf(vampireWithAny("pro", "tha"), hasPath("Caine")))
+                        .usable((game, subject) -> subject != null && subject.attachedViews().stream()
                                         .noneMatch(v -> v.isInPlay()
-                                                && "102347".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))))
+                                                && "102347".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(wallOfFilthAttachEffect(DisciplineLevel.SUPERIOR))
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnySuperiorDiscipline("pro", "tha"),
-                                hasPath("Caine")))
-                        .usable(allOf(
-                                isReady(),
-                                (game, subject) -> subject != null && subject.attachedViews().stream()
+                        .assignable(allOf(vampireWithAnySuperior("pro", "tha"), hasPath("Caine")))
+                        .usable((game, subject) -> subject != null && subject.attachedViews().stream()
                                         .noneMatch(v -> v.isInPlay()
-                                                && "102347".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))))));
+                                                && "102347".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))));
 
         add(cards, CardBuilder.create("102161")
                 .name("Wave of Lethargy")
@@ -7128,12 +6633,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("qui"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("qui"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("102163")
                 .name("Weakness")
@@ -7142,12 +6647,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("qui"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("qui"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("102164")
                 .name("Weather Control")
@@ -7155,12 +6660,10 @@ final class StandardCardsCombat {
                 .disciplines("tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("tha")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("tha"))));
 
         add(cards, CardBuilder.create("102169")
                 .name("Weighted Walking Stick")
@@ -7220,7 +6723,7 @@ final class StandardCardsCombat {
                                                     .ifPresent(PlayerView::reconcile);
                                         }))))
                         .assignable(isMinion())
-                        .usable(allOf(isReady(), notHasAttachedCard("102169")))));
+                        .usable(notHasAttachedCard("102169"))));
 
         add(cards, CardBuilder.create("102171")
                 .name("Well-Aimed Car")
@@ -7228,12 +6731,10 @@ final class StandardCardsCombat {
                 .disciplines("pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pot"))));
 
         add(cards, CardBuilder.create("102177")
                 .name("Whistling Up the Beast")
@@ -7241,16 +6742,14 @@ final class StandardCardsCombat {
                 .disciplines("abo")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
-                        .assignable(allOf(isVampire(), hasDiscipline("abo")))
+                        .assignable(vampireWith("abo"))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("abo")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("abo")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("abo")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("abo"))));
 
         add(cards, CardBuilder.create("102185")
                 .name("Wind Dance")
@@ -7264,8 +6763,7 @@ final class StandardCardsCombat {
                                 .strikeDefinition(StrikeDefinition.builder("102185:dodge", StrikeKind.DODGE)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("tha")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -7288,8 +6786,7 @@ final class StandardCardsCombat {
                                     }
                                     return Optional.empty();
                                 }))
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("tha"))));
 
         add(cards, CardBuilder.create("102188")
                 .name("Withering")
@@ -7297,16 +6794,13 @@ final class StandardCardsCombat {
                 .disciplines("thn ani")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("ani")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("thn")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("thn")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("thn")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("thn"))));
 
         add(cards, CardBuilder.create("102190")
                 .name("Wolf Claws")
@@ -7315,20 +6809,19 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(vampireWith("pro"))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("pro"))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("102208")
                 .name("Zip Gun")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+                        .assignable(isMinion())));
 
         add(cards, CardBuilder.create("102373")
                 .name("Chave de Bra\u00e7o")
@@ -7336,12 +6829,10 @@ final class StandardCardsCombat {
                 .disciplines("pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWith("pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(isReady())));
+                        .assignable(vampireWithSuperior("pot"))));
 
         add(cards, CardBuilder.create("102381")
                 .name("H\u00e1lito Negro")
@@ -7350,18 +6841,12 @@ final class StandardCardsCombat {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnyDiscipline("obl", "tha"),
-                                hasPath("Death and the Soul")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .assignable(allOf(vampireWithAny("obl", "tha"), hasPath("Death and the Soul")))
+                        .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnySuperiorDiscipline("obl", "tha"),
-                                hasPath("Death and the Soul")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .assignable(allOf(vampireWithAnySuperior("obl", "tha"), hasPath("Death and the Soul")))
+                        .usable(canPayBlood(1))));
 
         add(cards, CardBuilder.create("102385")
                 .name("Meia Lua")
@@ -7369,12 +6854,10 @@ final class StandardCardsCombat {
                 .disciplines("cel pot")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("cel", "pot")))
-                        .usable(isReady()))
+                        .assignable(vampireWithAll("cel", "pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("cel", "pot")))
-                        .usable(isReady())));
+                        .assignable(vampireWithAllSuperior("cel", "pot"))));
     }
 
     private static CombatEffectDefinition.Builder rageOfApedemakEffect(int bonus) {

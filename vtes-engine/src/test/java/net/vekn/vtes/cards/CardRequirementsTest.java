@@ -842,4 +842,110 @@ class CardRequirementsTest {
         action.set(Attributes.IMPULSE_PLAYER, p3Entity.id());
         assertThat(CardRequirements.canDeclareCrossTableBlock().test(g, charlesAnneke)).isFalse();
     }
+
+    @Test
+    void shouldEvaluateCompositeVampireImbuedControlAndUsableHelpers() {
+        // Vampire discipline / clan / sect / title composites + extractDisciplines preservation
+        var vAni = CardRequirements.vampireWith("ani");
+        var vSupAni = CardRequirements.vampireWithSuperior("ani");
+        assertThat(CardRequirements.extractDisciplines(vAni)).containsExactly("ani");
+        assertThat(CardRequirements.extractDisciplines(vSupAni)).containsExactly("ANI");
+        assertThat(vAni.test(game, caineVampire)).isTrue();
+        assertThat(vAni.test(game, allyView)).isFalse();
+        assertThat(vSupAni.test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.vampireWithSuperior("tha").test(game, caineVampire)).isFalse();
+
+        assertThat(CardRequirements.vampireWithAll("ani", "tha").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.vampireWithAll("ani", "dom").test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.vampireWithAllSuperior("ANI", "CEL").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.vampireWithAllSuperior("ANI", "tha").test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.vampireWithAny("obf", "pro").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.vampireWithAnySuperior("obf", "PRO").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.vampireWithAnySuperior("obf", "tha").test(game, caineVampire)).isFalse();
+
+        assertThat(CardRequirements.vampireOfClan("Tzimisce").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.vampireOfClan("Toreador").test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.vampireOfSect(Sect.SABBAT).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.vampireOfSect(Sect.CAMARILLA).test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.vampireWithTitle(Title.BISHOP).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.vampireWithTitle(Title.PRINCE, Title.BISHOP).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.vampireWithTitle(Title.CARDINAL).test(game, caineVampire)).isFalse();
+
+        var imbMar = CardRequirements.imbuedWith("mar");
+        assertThat(CardRequirements.extractDisciplines(imbMar)).containsExactly("mar");
+        assertThat(imbMar.test(game, imbuedView)).isTrue();
+        assertThat(imbMar.test(game, caineVampire)).isFalse();
+
+        // Player control composites
+        assertThat(CardRequirements.controlsReadyClan("Tzimisce").test(game, player1)).isTrue();
+        assertThat(CardRequirements.controlsReadyClan("Tzimisce").test(game, player2)).isFalse();
+        assertThat(CardRequirements.controlsReadyVampireOfSect(Sect.SABBAT).test(game, player1)).isTrue();
+        assertThat(CardRequirements.controlsReadyVampireOfSect(Sect.ANARCH).test(game, player1)).isFalse();
+
+        // Ready + cost composites
+        assertThat(CardRequirements.readyWithBlood(5).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.readyWithBlood(6).test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.readyWithBlood(1).test(game, camarillaPrince)).isFalse(); // locked
+        int p1Pool = player1.pool();
+        assertThat(CardRequirements.readyWithPool(p1Pool).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.readyWithPool(p1Pool + 1).test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.readyToReactWithBlood(5).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.readyToReactWithBlood(1).test(game, camarillaPrince)).isFalse(); // locked
+    }
+
+    @Test
+    void shouldEvaluateProviderPredicateHelpersAndDefaultMasterAssignability() {
+        Entity permEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, player1.id())
+                .attribute(Attributes.CONTROLLER, player1.id())
+                .attribute(Attributes.CARD_ID, "a_carlton")
+                .attribute(Attributes.REGION, Region.IN_PLAY)
+                .attribute(Attributes.LOCKED, false)
+                .attribute(Attributes.ATTACHED_TO, caineVampire.id())
+                .build();
+        game.registerEntity(permEntity);
+        View perm = game.getView(permEntity.id());
+
+        assertThat(CardRequirements.providerInPlay().test(game, perm, caineVampire)).isTrue();
+        assertThat(CardRequirements.providerUnlocked().test(game, perm, caineVampire)).isTrue();
+        assertThat(CardRequirements.providerControlledBySubject().test(game, perm, player1)).isTrue();
+        assertThat(CardRequirements.providerControlledBySubject().test(game, perm, caineVampire)).isTrue();
+        assertThat(CardRequirements.providerControlledBySubject().test(game, perm, player2)).isFalse();
+        assertThat(CardRequirements.providerUnlockedControlledBySubject().test(game, perm, player1)).isTrue();
+        assertThat(CardRequirements.providerAttachedToSubject().test(game, perm, caineVampire)).isTrue();
+        assertThat(CardRequirements.providerAttachedToSubject().test(game, perm, camarillaPrince)).isFalse();
+        assertThat(CardRequirements.providerUnlockedAttachedToSubject().test(game, perm, caineVampire)).isTrue();
+        assertThat(CardRequirements.providerNotUsedThisTurn().test(game, perm, caineVampire)).isTrue();
+        assertThat(CardRequirements.providerNotUsedThisTurn("k").test(game, perm, caineVampire)).isTrue();
+        assertThat(CardRequirements.providerNotUsedInRound("r").test(game, perm, caineVampire)).isTrue();
+
+        perm.set(Attributes.LOCKED, true);
+        assertThat(CardRequirements.providerUnlocked().test(game, perm, caineVampire)).isFalse();
+        assertThat(CardRequirements.providerUnlockedControlledBySubject().test(game, perm, player1)).isFalse();
+        assertThat(CardRequirements.providerUnlockedAttachedToSubject().test(game, perm, caineVampire)).isFalse();
+
+        perm.markUsedThisTurn();
+        perm.markUsedThisTurn("k");
+        perm.markUsedInRound("r");
+        assertThat(CardRequirements.providerNotUsedThisTurn().test(game, perm, caineVampire)).isFalse();
+        assertThat(CardRequirements.providerNotUsedThisTurn("k").test(game, perm, caineVampire)).isFalse();
+        assertThat(CardRequirements.providerNotUsedInRound("r").test(game, perm, caineVampire)).isFalse();
+
+        perm.set(Attributes.CONTESTED, true);
+        assertThat(CardRequirements.providerInPlay().test(game, perm, caineVampire)).isFalse();
+
+        // MASTER actions default assignability to isPlayer() when omitted
+        GameActionDefinition masterDef = GameActionDefinitionBuilder.create("ga_master_default")
+                .master()
+                .build();
+        assertThat(masterDef.isAssignable(game, player1)).isTrue();
+        assertThat(masterDef.isAssignable(game, caineVampire)).isFalse();
+
+        GameActionDefinition masterOotDef = GameActionDefinitionBuilder.create("ga_master_oot_default")
+                .masterOutOfTurn()
+                .build();
+        assertThat(masterOotDef.isAssignable(game, player1)).isTrue();
+        assertThat(masterOotDef.isAssignable(game, caineVampire)).isFalse();
+    }
 }

@@ -81,8 +81,8 @@ final class StandardCardsActions {
                                 .clan("Osebo")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Osebo")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Osebo"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100004")
                                 .name("Abactor")
@@ -90,7 +90,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100006")
                                 .name("Abbot")
@@ -113,11 +113,10 @@ final class StandardCardsActions {
                                                                                                                         false);
                                                                                                         actor.reconcile();
                                                                                                 }))))
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
+                                                .assignable(vampireOfSect(Sect.SABBAT))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                (game, subject) -> subject.attachedViews().stream()
+                                                        isReadyAndUnlocked(),
+                                                        (game, subject) -> subject.attachedViews().stream()
                                                                                 .noneMatch(v -> v.isInPlay()
                                                                                                 && "100006".equals(v
                                                                                                                 .optionalString(Attributes.CARD_ID)
@@ -130,12 +129,12 @@ final class StandardCardsActions {
                                 .disciplines("for")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("for"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("for"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100010")
                                 .name("Abomination")
@@ -145,8 +144,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isNonSterile()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("102309")
                                 .name("Abuse of Power")
@@ -167,7 +165,7 @@ final class StandardCardsActions {
                                                                                                                                 valueStr.trim()))
                                                                                                                 .controllerId()))
                                                 .assignable(allOf(isVampire(), hasPath("Caine")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100028")
                                 .name("Ahrimane Protectorate")
@@ -175,8 +173,8 @@ final class StandardCardsActions {
                                 .clan("Ahrimane")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Ahrimane")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Ahrimane"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100046")
                                 .name("Ambush")
@@ -206,7 +204,7 @@ final class StandardCardsActions {
                                                                                                                                 valueStr.trim()))
                                                                                                                 .controllerId()))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100057")
                                 .name("Anarch Secession")
@@ -214,7 +212,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), hasNotSect(Sect.ANARCH), isTitled()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100068")
                                 .name("Anima Gathering")
@@ -222,12 +220,12 @@ final class StandardCardsActions {
                                 .disciplines("aus")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("aus"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("aus"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100072")
                                 .name("Anonymous Freight")
@@ -235,7 +233,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100075")
                                 .name("Antithesis")
@@ -243,8 +241,8 @@ final class StandardCardsActions {
                                 .disciplines("jud")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isImbued(), hasDiscipline("jud")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(imbuedWith("jud"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100079")
                                 .name("Aranthebes, The Immortal")
@@ -270,24 +268,23 @@ final class StandardCardsActions {
                                                                                                         player.reconcile();
                                                                                                 }))))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("100079:stealth")
                                                 .name("Aranthebes, The Immortal: Lock for -1 Stealth to Predator")
                                                 .use()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                hasActiveAction(),
-                                                                inActionState(
+                                                        isPlayer(),
+                                                        hasActiveAction(),
+                                                        inActionState(
                                                                                 net.vekn.vtes.enums.ActionState.DECLARED,
                                                                                 net.vekn.vtes.enums.ActionState.AS_THE_ACTION_IS_ANNOUNCED,
                                                                                 net.vekn.vtes.enums.ActionState.MODIFY_ACTION,
                                                                                 net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS,
                                                                                 net.vekn.vtes.enums.ActionState.BLOCK_ATTEMPT,
                                                                                 net.vekn.vtes.enums.ActionState.BLOCKS_DECLINED),
-                                                                (game, subject) -> {
+                                                        (game, subject) -> {
                                                                         if (!(subject instanceof PlayerView player)
                                                                                         || player.predator() == null) {
                                                                                 return false;
@@ -297,12 +294,7 @@ final class StandardCardsActions {
                                                                                                         .equals(a.actingPlayerId()))
                                                                                         .orElse(false);
                                                                 }))
-                                                .usable((game, provider, subject) -> provider != null
-                                                                && subject != null
-                                                                && provider.isInPlay()
-                                                                && !provider.isContested()
-                                                                && !provider.optionalBoolean(Attributes.LOCKED, false)
-                                                                && subject.id().equals(provider.controllerId()))
+                                                .usable(providerUnlockedControlledBySubject())
                                                 .evaluate((game, av) -> av.provider().ifPresent(aranthebes -> {
                                                         aranthebes.set(Attributes.LOCKED, true);
                                                         game.view().currentAction().ifPresent(action -> {
@@ -347,11 +339,8 @@ final class StandardCardsActions {
                                                                                                         "shuffled Aranthebes into library");
                                                                                 })))
                                                 .assignable(allOf(isVampire(), hasMinCapacity(5)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
-                                                .usable((game, provider, subject) -> provider != null
-                                                                && provider.isInPlay()
-                                                                && !provider.isContested()
-                                                                && subject != null)));
+                                                .usable(isReadyAndUnlocked())
+                                                .usable(providerInPlay())));
 
                 add(cards, CardBuilder.create("100088")
                                 .name("Armor of Terra")
@@ -360,19 +349,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("tha"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("vis")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("vis"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("vis")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("vis"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100093")
                                 .name("Army of Rats")
@@ -383,19 +369,19 @@ final class StandardCardsActions {
                                                                 .baseStealth(1)
                                                                 .directed(false)
                                                                 .resolveAction(StandardGameActions::putPlayedActionCardInPlay))
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(isReadyAndUnlocked()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("100093:unlock_burn")
                                                 .name("Army of Rats: Prey Burns 1 Pool")
                                                 .use()
                                                 .mandatory()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer(),
-                                                                (game, subject) -> game != null && game.view()
+                                                        isPlayer(),
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer(),
+                                                        (game, subject) -> game != null && game.view()
                                                                                 .currentGameAction().isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -425,7 +411,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100099")
                                 .name("Art Scam")
@@ -433,8 +419,8 @@ final class StandardCardsActions {
                                 .clan("Toreador antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Toreador antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Toreador antitribu"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100100")
                                 .name("Art's Traumatic Essence")
@@ -442,16 +428,16 @@ final class StandardCardsActions {
                                 .disciplines("mel aus")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("aus"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("mel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("mel"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("mel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("mel"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100109")
                                 .name("Atonement")
@@ -460,8 +446,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), hasMaxCapacity(5)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100110")
                                 .name("Augur")
@@ -470,11 +455,8 @@ final class StandardCardsActions {
                                 .convictionCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isImbued(), hasDiscipline("viz")))
-                                                .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayConviction(1)))));
+                                                .assignable(imbuedWith("viz"))
+                                                .usable(allOf(isReadyAndUnlocked(), canPayConviction(1)))));
 
                 add(cards, CardBuilder.create("102310")
                                 .name("Augury of Doom")
@@ -490,9 +472,8 @@ final class StandardCardsActions {
                                                                 }))
                                                 .assignable(allOf(isVampire(), hasPath("Caine")))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                (game, subject) -> game != null && subject != null
+                                                        isReadyAndUnlocked(),
+                                                        (game, subject) -> game != null && subject != null
                                                                                 && StandardGameActions
                                                                                                 .countControlledInPlayCopies(
                                                                                                                 game,
@@ -504,11 +485,11 @@ final class StandardCardsActions {
                                                 .mandatory()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer(),
-                                                                (game, subject) -> game != null && game.view()
+                                                        isPlayer(),
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer(),
+                                                        (game, subject) -> game != null && game.view()
                                                                                 .currentGameAction().isEmpty()))
                                                 .usable((game, provider, subject) -> {
                                                         if (provider == null || !provider.isInPlay()
@@ -563,7 +544,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100129")
                                 .name("Bamba")
@@ -573,12 +554,10 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasSect(Sect.LAIBON),
-                                                                isNonSterile(),
-                                                                hasMinCapacity(4)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                        vampireOfSect(Sect.LAIBON),
+                                                        isNonSterile(),
+                                                        hasMinCapacity(4)))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100134")
                                 .name("Barrenness")
@@ -587,12 +566,12 @@ final class StandardCardsActions {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("mal")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("mal"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("mal")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("mal"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100142")
                                 .name("Bauble")
@@ -601,22 +580,20 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("vic"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("vic"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100150")
                                 .name("Belonging Grants Protection")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasTitle(Title.MAGAJI)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithTitle(Title.MAGAJI))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100155")
                                 .name("Bestow Vigor")
@@ -625,14 +602,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("for"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("for"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100159")
                                 .name("Big Game")
@@ -640,7 +615,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100162")
                                 .name("Biothaumaturgic Experiment")
@@ -670,12 +645,10 @@ final class StandardCardsActions {
                                                                                                                 s, 1))
                                                                                 .orElse(List.of()))
                                                                 .build())
-                                                .assignable(allOf(isVampire(), hasDiscipline("tha")))
+                                                .assignable(vampireWith("tha"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayPool(1),
-                                                                (game, subject) -> !StandardGameActions
+                                                        readyWithPool(1),
+                                                        (game, subject) -> !StandardGameActions
                                                                                 .eligibleAnimalRetainersInHand(game,
                                                                                                 subject, 1)
                                                                                 .isEmpty()))
@@ -702,9 +675,8 @@ final class StandardCardsActions {
                                                                                 .map(View::id)
                                                                                 .toList())
                                                                 .build())
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(vampireWithSuperior("tha"))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100167")
@@ -714,8 +686,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isSeraph()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("100168")
                                 .name("Black Hand Ritual")
@@ -723,7 +694,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isBlackHand()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100169")
                                 .name("Black Metamorphosis")
@@ -732,14 +703,12 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("obt"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("obt"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100173")
                                 .name("Blackmail")
@@ -747,12 +716,12 @@ final class StandardCardsActions {
                                 .disciplines("obf")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("obf"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("obf"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100179")
                                 .name("Blessed Audience")
@@ -761,16 +730,16 @@ final class StandardCardsActions {
                                 .bloodCost("X")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("aus"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("mel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("mel"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("mel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("mel"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100182")
                                 .name("Blessing of Chaos")
@@ -779,14 +748,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("dem"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("dem"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100185")
                                 .name("Blessing of the Name")
@@ -795,8 +762,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Salubri antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReady(), canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Salubri antitribu"))
+                                                .usable(allOf(isReady(), canPayBlood(1)))));
 
                 add(cards, CardBuilder.create("100191")
                                 .name("Blithe Acceptance")
@@ -805,14 +772,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("obf"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("obf"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100194")
                                 .name("Blood Bond")
@@ -821,8 +786,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100197")
                                 .name("Blood Clots")
@@ -831,14 +795,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("qui"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("qui"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100200")
                                 .name("Blood Feast")
@@ -846,12 +808,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL,
-                                                                                Title.PRISCUS, Title.REGENT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
+                                                .usable(readyWithBlood(1))));
         }
 
         private static void registerPart2(Map<String, Card> cards) {
@@ -860,9 +818,8 @@ final class StandardCardsActions {
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(),
-                                                                hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithTitle(Title.JUSTICAR, Title.PRINCE))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100213")
                                 .name("Blood Tempering")
@@ -871,14 +828,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("for", "qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWithAll("for", "qui"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("for", "qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithAllSuperior("for", "qui"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100204")
                                 .name("Blood of Sandman")
@@ -887,14 +842,12 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("tha"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("tha"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100206")
                                 .name("Blood of the Sabbat")
@@ -902,12 +855,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL,
-                                                                                Title.PRISCUS, Title.REGENT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100218")
                                 .name("Bloodbath")
@@ -915,20 +864,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL,
-                                                                                Title.PRISCUS, Title.REGENT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100220")
                                 .name("Blooding")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.SABBAT))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100222")
                                 .name("Bloodlust")
@@ -937,12 +882,12 @@ final class StandardCardsActions {
                                 .bloodCost("X")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("pre"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100225")
                                 .name("Bloodwork")
@@ -950,7 +895,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isBlackHand()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100234")
                                 .name("Bond")
@@ -958,16 +903,16 @@ final class StandardCardsActions {
                                 .disciplines("inn")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isImbued(), hasDiscipline("inn")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(imbuedWith("inn"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100240")
                                 .name("Border Skirmish")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.ANARCH))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102247")
                                 .name("Break the Bonds")
@@ -979,9 +924,8 @@ final class StandardCardsActions {
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("ani"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(0)
@@ -989,9 +933,8 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> StandardGameActions
                                                                                 .resolveBreakTheBondsAction(game,
                                                                                                 action, true, false)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("obf"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(0)
@@ -999,9 +942,8 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> StandardGameActions
                                                                                 .resolveBreakTheBondsAction(game,
                                                                                                 action, false, true)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("pre"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(1)
@@ -1009,11 +951,8 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> StandardGameActions
                                                                                 .resolveBreakTheBondsAction(game,
                                                                                                 action, true, false)))
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("ani", "obf"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWithAll("ani", "obf"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(1)
@@ -1021,11 +960,8 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> StandardGameActions
                                                                                 .resolveBreakTheBondsAction(game,
                                                                                                 action, false, true)))
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("ani", "pre"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWithAll("ani", "pre"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(0)
@@ -1033,11 +969,8 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> StandardGameActions
                                                                                 .resolveBreakTheBondsAction(game,
                                                                                                 action, true, true)))
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("obf", "pre"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWithAll("obf", "pre"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(1)
@@ -1046,10 +979,9 @@ final class StandardCardsActions {
                                                                                 .resolveBreakTheBondsAction(game,
                                                                                                 action, true, true)))
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("ani", "obf", "pre"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                        vampireWithAll("ani", "obf", "pre"),
+                                                        hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100253")
                                 .name("Brick Laying")
@@ -1057,12 +989,12 @@ final class StandardCardsActions {
                                 .disciplines("pot")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pot"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("pot"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100256")
                                 .name("Brother in Arms")
@@ -1073,12 +1005,10 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasClan("Salubri antitribu"),
-                                                                isNonSterile(),
-                                                                hasMinCapacity(3)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                        vampireOfClan("Salubri antitribu"),
+                                                        isNonSterile(),
+                                                        hasMinCapacity(3)))
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("100263")
                                 .name("Brutal Influence")
@@ -1087,14 +1017,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("pot"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("pot"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100265")
                                 .name("Bujo")
@@ -1102,8 +1030,8 @@ final class StandardCardsActions {
                                 .clan("Ravnos")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Ravnos"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100266")
                                 .name("Bum's Rush")
@@ -1133,7 +1061,7 @@ final class StandardCardsActions {
                                                                                                                                 valueStr.trim()))
                                                                                                                 .controllerId()))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100280")
                                 .name("Call the Great Beast")
@@ -1142,9 +1070,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Baali")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Baali"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100300")
                                 .name("Carrion Coffin")
@@ -1152,12 +1079,12 @@ final class StandardCardsActions {
                                 .disciplines("pro")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pro"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("pro"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100305")
                                 .name("Cat Burglary")
@@ -1165,12 +1092,12 @@ final class StandardCardsActions {
                                 .disciplines("cel")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("cel"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("cel"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100313")
                                 .name("Celestial Harmony")
@@ -1178,12 +1105,12 @@ final class StandardCardsActions {
                                 .disciplines("aus")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("aus"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("aus"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100316")
                                 .name("Chain of Command")
@@ -1192,12 +1119,12 @@ final class StandardCardsActions {
                                 .bloodCost("X")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("dom"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("dom"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100318")
                                 .name("Chair of Hades")
@@ -1205,12 +1132,12 @@ final class StandardCardsActions {
                                 .disciplines("nec")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100320")
                                 .name("Chameleon")
@@ -1218,8 +1145,8 @@ final class StandardCardsActions {
                                 .bloodCost("X")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasTitle(Title.BARON)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithTitle(Title.BARON))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100330")
                                 .name("Charge of the Buffalo")
@@ -1227,16 +1154,16 @@ final class StandardCardsActions {
                                 .disciplines("spi for")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("for"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("spi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("spi"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("spi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("spi"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100334")
                                 .name("Charming Lobby")
@@ -1244,12 +1171,12 @@ final class StandardCardsActions {
                                 .disciplines("pre")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("pre"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100336")
                                 .name("Cheat the Fates")
@@ -1258,19 +1185,16 @@ final class StandardCardsActions {
                                 .bloodCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3))))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(readyWithBlood(3)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("tem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3))))
+                                                .assignable(vampireWith("tem"))
+                                                .usable(readyWithBlood(3)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3)))));
+                                                .assignable(vampireWithSuperior("tem"))
+                                                .usable(readyWithBlood(3))));
 
                 add(cards, CardBuilder.create("102246")
                                 .name("Childe of the Revolution")
@@ -1283,9 +1207,8 @@ final class StandardCardsActions {
                                                                 .directed(false)
                                                                 .putsVampireInPlay()
                                                                 .resolveAction(StandardGameActions::resolveChildeOfTheRevolutionAction))
-                                                .assignable(allOf(isVampire(), hasTitle(Title.BARON), isNonSterile()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))
+                                                .assignable(allOf(vampireWithTitle(Title.BARON), isNonSterile()))
+                                                .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100340")
@@ -1294,16 +1217,16 @@ final class StandardCardsActions {
                                 .disciplines("vis tha")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("tha"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("vis")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("vis"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("vis")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("vis"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100341")
                                 .name("Chill of Oblivion")
@@ -1311,12 +1234,12 @@ final class StandardCardsActions {
                                 .disciplines("nec")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100345")
                                 .name("Choir")
@@ -1324,12 +1247,12 @@ final class StandardCardsActions {
                                 .disciplines("mel")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("mel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("mel"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("mel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("mel"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100346")
                                 .name("Chronicle of the Lost Tribe")
@@ -1337,7 +1260,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isBlackHand()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100353")
                                 .name("Clan Impersonation")
@@ -1346,8 +1269,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100355")
                                 .name("Clandestine Contract")
@@ -1356,10 +1278,8 @@ final class StandardCardsActions {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Banu Haqim"),
-                                                                hasMinCapacity(5)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .assignable(allOf(vampireOfClan("Banu Haqim"), hasMinCapacity(5)))
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("100357")
                                 .name("Cleansing Ritual")
@@ -1368,19 +1288,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("dom"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("obe"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("obe"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100359")
                                 .name("Clio's Kiss")
@@ -1389,19 +1306,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("dom"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("tem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("tem"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("tem"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100360")
                                 .name("Cloak of Blood")
@@ -1409,7 +1323,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), hasMinCapacity(6)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100365")
                                 .name("Clotho's Gift")
@@ -1418,19 +1332,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("obf"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("tem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("tem"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("tem"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100369")
                                 .name("Coagulated Entity")
@@ -1438,12 +1349,12 @@ final class StandardCardsActions {
                                 .disciplines("san")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("san")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("san"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("san")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("san"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100375")
                                 .name("Cold Amber's Hold")
@@ -1452,8 +1363,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100384")
                                 .name("Command the Legion")
@@ -1462,12 +1372,12 @@ final class StandardCardsActions {
                                 .bloodCost("X")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("dom"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("dom"))
+                                                .usable(isReadyAndUnlocked())));
         }
 
         private static void registerPart3(Map<String, Card> cards) {
@@ -1478,7 +1388,7 @@ final class StandardCardsActions {
                                                 .action()
                                                 .assignable(allOf(isVampire(),
                                                                 hasAnySect(Sect.INDEPENDENT, Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100388")
                                 .name("Compel the Spirit")
@@ -1487,14 +1397,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100390")
                                 .name("Computer Hacking")
@@ -1506,7 +1414,7 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100391")
                                 .name("Conceal")
@@ -1537,11 +1445,10 @@ final class StandardCardsActions {
                                                                                 .map(View::id)
                                                                                 .toList())
                                                                 .build())
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf")))
+                                                .assignable(vampireWith("obf"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                existsViewMatching(
+                                                        isReadyAndUnlocked(),
+                                                        existsViewMatching(
                                                                                 StandardGameActions::isInPlayEquipment))))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
@@ -1559,11 +1466,10 @@ final class StandardCardsActions {
                                                                                                                 target))))
                                                 .argument(StandardGameActions.anyInPlayLocationTargetArgument(
                                                                 Attributes.TARGET_CARD))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
+                                                .assignable(vampireWithSuperior("obf"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                existsViewMatching(isLocationPermanent())))));
+                                                        isReadyAndUnlocked(),
+                                                        existsViewMatching(isLocationPermanent())))));
 
                 add(cards, CardBuilder.create("100393")
                                 .name("Concert Tour")
@@ -1573,9 +1479,8 @@ final class StandardCardsActions {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Daughter of Cacophony")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Daughter of Cacophony"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100395")
                                 .name("Concordance")
@@ -1584,20 +1489,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dai"), isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(allOf(vampireWith("dai"), isInfernal()))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dai"),
-                                                                isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100396")
                                 .name("Condemn the Sins of the Father")
@@ -1606,14 +1507,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("qui"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("qui"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100397")
                                 .name("Condemnation: Betrayed")
@@ -1621,17 +1520,16 @@ final class StandardCardsActions {
                                 .disciplines("dai ser")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dai"), isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("dai"), isInfernal()))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dai"),
-                                                                isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100398")
                                 .name("Condemnation: Doomed")
@@ -1639,17 +1537,16 @@ final class StandardCardsActions {
                                 .disciplines("dai obf")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("obf"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dai"), isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("dai"), isInfernal()))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dai"),
-                                                                isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100399")
                                 .name("Condemnation: Languid")
@@ -1657,17 +1554,16 @@ final class StandardCardsActions {
                                 .disciplines("dai pre")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dai"), isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("dai"), isInfernal()))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dai"),
-                                                                isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100400")
                                 .name("Condemnation: Mute")
@@ -1675,28 +1571,24 @@ final class StandardCardsActions {
                                 .disciplines("dai chi")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("chi"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dai"), isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("dai"), isInfernal()))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dai"),
-                                                                isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100413")
                                 .name("Consecration Rites")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL,
-                                                                                Title.PRISCUS, Title.REGENT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100415")
                                 .name("Consignment to Duat")
@@ -1705,14 +1597,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("ser"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100416")
                                 .name("Constant Revolution")
@@ -1729,19 +1619,19 @@ final class StandardCardsActions {
                                                                                         game.checkContest(card);
                                                                                         game.reconcile();
                                                                                 })))
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireOfSect(Sect.ANARCH))
+                                                .usable(isReadyAndUnlocked()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("100416:unlock_counter")
                                                 .name("Constant Revolution: Add 1 Counter")
                                                 .use()
                                                 .mandatory()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer(),
-                                                                (game, subject) -> game != null && game.view()
+                                                        isPlayer(),
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer(),
+                                                        (game, subject) -> game != null && game.view()
                                                                                 .currentGameAction().isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -1765,11 +1655,11 @@ final class StandardCardsActions {
                                                 .mandatory()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer(),
-                                                                (game, subject) -> game != null && game.view()
+                                                        isPlayer(),
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer(),
+                                                        (game, subject) -> game != null && game.view()
                                                                                 .currentGameAction().isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -1855,13 +1745,12 @@ final class StandardCardsActions {
                                 .disciplines("dai")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dai"), isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("dai"), isInfernal()))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dai"),
-                                                                isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100430")
                                 .name("Corruption")
@@ -1869,8 +1758,8 @@ final class StandardCardsActions {
                                 .clan("Ministry")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Ministry")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Ministry"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100436")
                                 .name("Covenant of Blood")
@@ -1882,8 +1771,7 @@ final class StandardCardsActions {
                                                                 isVampire(),
                                                                 hasNotSect(Sect.CAMARILLA),
                                                                 hasMinCapacity(8)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100440")
                                 .name("Create Gargoyle")
@@ -1897,8 +1785,7 @@ final class StandardCardsActions {
                                                                 isVampire(),
                                                                 hasAnyClan("Tremere", "Tremere antitribu"),
                                                                 isNonSterile()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))));
+                                                .usable(readyWithPool(2))));
 
                 add(cards, CardBuilder.create("100441")
                                 .name("Creation Rites")
@@ -1908,12 +1795,9 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL,
-                                                                                Title.PRISCUS, Title.REGENT),
-                                                                isNonSterile()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                        vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT),
+                                                        isNonSterile()))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102213")
                                 .name("Creeping Sabotage")
@@ -1930,11 +1814,10 @@ final class StandardCardsActions {
                                                                                                 action.actingPlayerId(),
                                                                                                 "102213"))
                                                                 .resolveAction(StandardGameActions::putPlayedActionCardInPlay))
-                                                .assignable(allOf(isVampire(), hasClan("Nosferatu")))
+                                                .assignable(vampireOfClan("Nosferatu"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                (game, subject) -> game != null && subject != null
+                                                        isReadyAndUnlocked(),
+                                                        (game, subject) -> game != null && subject != null
                                                                                 && canPayBlood(StandardGameActions
                                                                                                 .countControlledInPlayCopies(
                                                                                                                 game,
@@ -1947,11 +1830,11 @@ final class StandardCardsActions {
                                                 .mandatory()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer(),
-                                                                (game, subject) -> game != null && game.view()
+                                                        isPlayer(),
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer(),
+                                                        (game, subject) -> game != null && game.view()
                                                                                 .currentGameAction().isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -1981,12 +1864,12 @@ final class StandardCardsActions {
                                 .disciplines("tha")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("tha"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("tha"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100479")
                                 .name("Cull the Herd")
@@ -1995,8 +1878,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100486")
                                 .name("Daemonic Possession")
@@ -2005,14 +1887,12 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("102314")
                                 .name("Dance of the Dead")
@@ -2037,7 +1917,7 @@ final class StandardCardsActions {
                                                                                                         player.reconcile();
                                                                                                 }))))
                                                 .assignable(allOf(isVampire(), hasPath("Death and the Soul")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102314:maneuver")
                                                 .name("Dance of the Dead: Burn 1 Counter for 1 Maneuver")
@@ -2053,9 +1933,7 @@ final class StandardCardsActions {
                                                                                 .build())
                                                                 .build())
                                                 .assignable(isMinion())
-                                                .usable(allOf(
-                                                                isReady(),
-                                                                (game, subject) -> game != null && subject != null
+                                                .usable((game, subject) -> game != null && subject != null
                                                                                 && subject.optionalCard()
                                                                                                 .map(c -> c.isAlly()
                                                                                                                 && StandardGameActions
@@ -2066,7 +1944,7 @@ final class StandardCardsActions {
                                                                                                 .filter(c -> c.step() == net.vekn.vtes.enums.CombatStep.DETERMINE_RANGE
                                                                                                                 && c.isCombatant(
                                                                                                                                 subject.id()))
-                                                                                                .isPresent()))
+                                                                                                .isPresent())
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.isInPlay()
@@ -2100,9 +1978,7 @@ final class StandardCardsActions {
                                                                                 .build())
                                                                 .build())
                                                 .assignable(isMinion())
-                                                .usable(allOf(
-                                                                isReady(),
-                                                                (game, subject) -> game != null && subject != null
+                                                .usable((game, subject) -> game != null && subject != null
                                                                                 && subject.optionalCard()
                                                                                                 .map(c -> c.isAlly()
                                                                                                                 && StandardGameActions
@@ -2113,7 +1989,7 @@ final class StandardCardsActions {
                                                                                                 .filter(c -> c.step() == net.vekn.vtes.enums.CombatStep.PRESS
                                                                                                                 && c.isCombatant(
                                                                                                                                 subject.id()))
-                                                                                                .isPresent()))
+                                                                                                .isPresent())
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.isInPlay()
@@ -2140,7 +2016,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), hasMinCapacity(8)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100509")
                                 .name("Death Pact")
@@ -2149,14 +2025,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100512")
                                 .name("Decompose")
@@ -2164,12 +2038,12 @@ final class StandardCardsActions {
                                 .disciplines("thn")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("thn")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("thn"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("thn")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("thn"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100514")
                                 .name("Deep Cover Agent")
@@ -2178,7 +2052,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isSeraph()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100515")
                                 .name("Deep Song")
@@ -2190,8 +2064,8 @@ final class StandardCardsActions {
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .directed(true)
@@ -2207,8 +2081,8 @@ final class StandardCardsActions {
                                                                                                                 .getView(UUID.fromString(
                                                                                                                                 valueStr.trim()))
                                                                                                                 .controllerId()))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("ani"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100517")
                                 .name("Defender of the Haven")
@@ -2219,8 +2093,7 @@ final class StandardCardsActions {
                                                 .action()
                                                 .assignable(allOf(isVampire(),
                                                                 hasAnyClan("Tremere", "Tremere antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100527")
                                 .name("Derange")
@@ -2231,7 +2104,7 @@ final class StandardCardsActions {
                                                 .assignable(allOf(
                                                                 isVampire(),
                                                                 hasAnyClan("Malkavian", "Malkavian antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100528")
                                 .name("Descent into Darkness")
@@ -2240,14 +2113,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("obt"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("obt"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100530")
                                 .name("Despiral")
@@ -2256,9 +2127,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Ishtarri")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Ishtarri"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100531")
                                 .name("Destructive Secrets")
@@ -2267,9 +2137,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Nosferatu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Nosferatu"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100552")
                                 .name("Disciple of Lazarus")
@@ -2277,8 +2146,8 @@ final class StandardCardsActions {
                                 .clan("Harbinger of Skulls")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Harbinger of Skulls")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Harbinger of Skulls"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100556")
                                 .name("Dismemberment of Osiris")
@@ -2287,14 +2156,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("ser"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100559")
                                 .name("Distant Friend")
@@ -2302,12 +2169,12 @@ final class StandardCardsActions {
                                 .disciplines("dom pre")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("dom", "pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWithAll("dom", "pre"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("dom", "pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithAllSuperior("dom", "pre"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100560")
                                 .name("Distraction")
@@ -2316,14 +2183,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("cel"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("cel"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100561")
                                 .name("Dive Bomb")
@@ -2332,7 +2197,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isMinion(), hasDiscipline("fli")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100562")
                                 .name("Dive into Madness")
@@ -2340,12 +2205,12 @@ final class StandardCardsActions {
                                 .disciplines("dem")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("dem"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("dem"))
+                                                .usable(isReadyAndUnlocked())));
         }
 
         private static void registerPart4(Map<String, Card> cards) {
@@ -2355,12 +2220,12 @@ final class StandardCardsActions {
                                 .disciplines("nec")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100573")
                                 .name("Dominate Kine")
@@ -2375,9 +2240,8 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> {
                                                                         resolveBleedAction(game, action);
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("dom"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .directed(true)
@@ -2397,12 +2261,10 @@ final class StandardCardsActions {
                                                                 }))
                                                 .argumentValidator(Attributes.TARGET_CARD,
                                                                 StandardGameActions.stealLocationTargetValidator())
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
+                                                .assignable(vampireWithSuperior("dom"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(2),
-                                                                (game, subject) -> game != null && subject != null
+                                                        readyWithBlood(2),
+                                                        (game, subject) -> game != null && subject != null
                                                                                 && existsViewMatching(allOf(
                                                                                                 isLocationPermanent(),
                                                                                                 (g, v) -> !subject
@@ -2416,12 +2278,12 @@ final class StandardCardsActions {
                                 .disciplines("pre")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("pre"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100589")
                                 .name("Drink the Blood of Ahriman")
@@ -2429,8 +2291,8 @@ final class StandardCardsActions {
                                 .clan("Lasombra")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Lasombra")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Lasombra"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100592")
                                 .name("Dual Form")
@@ -2439,22 +2301,20 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("pro"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("pro"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100603")
                                 .name("Earth-Feeder")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.LAIBON))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100611")
                                 .name("Ecstatic Agony")
@@ -2462,12 +2322,12 @@ final class StandardCardsActions {
                                 .disciplines("aus")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("aus"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("aus"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100614")
                                 .name("Edge Vitiation")
@@ -2475,12 +2335,12 @@ final class StandardCardsActions {
                                 .disciplines("ser")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("ser"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100615")
                                 .name("Edged Illusion")
@@ -2489,14 +2349,12 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("chi"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("chi"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100635")
                                 .name("Emergency Powers")
@@ -2505,7 +2363,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isSeraph()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100637")
                                 .name("Emergency Rations")
@@ -2513,8 +2371,8 @@ final class StandardCardsActions {
                                 .clan("Nagaraja")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Nagaraja")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Nagaraja"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100640")
                                 .name("Enchant Kindred")
@@ -2526,8 +2384,8 @@ final class StandardCardsActions {
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
@@ -2537,9 +2395,10 @@ final class StandardCardsActions {
                                                                                                 action, 2)))
                                                 .argumentValidator(Attributes.TARGET_CARD,
                                                                 youngerUncontrolledVampireTargetValidator())
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                hasYoungerUncontrolledVampire()))));
+                                                .assignable(vampireWithSuperior("pre"))
+                                                .usable(allOf(
+                                                        isReadyAndUnlocked(),
+                                                        hasYoungerUncontrolledVampire()))));
 
                 add(cards, CardBuilder.create("100642")
                                 .name("Enforcer")
@@ -2547,8 +2406,8 @@ final class StandardCardsActions {
                                 .clan("Osebo")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Osebo")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Osebo"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100643")
                                 .name("Engling Fury")
@@ -2556,16 +2415,16 @@ final class StandardCardsActions {
                                 .disciplines("spi for")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("for"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("spi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("spi"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("spi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("spi"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100647")
                                 .name("Enrage")
@@ -2573,12 +2432,12 @@ final class StandardCardsActions {
                                 .disciplines("pre")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("pre"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102320")
                                 .name("Enthrall")
@@ -2590,21 +2449,17 @@ final class StandardCardsActions {
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnyDiscipline("obf", "pre"),
-                                                                hasPath("Cathari")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWithAny("obf", "pre"), hasPath("Cathari")))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(1)
                                                                 .directed(true)
                                                                 .resolveAction(StandardGameActions::resolveEnthrallSuperior))
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnySuperiorDiscipline("obf", "pre"),
-                                                                hasPath("Cathari")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                        vampireWithAnySuperior("obf", "pre"),
+                                                        hasPath("Cathari")))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100650")
                                 .name("Enticement")
@@ -2612,12 +2467,12 @@ final class StandardCardsActions {
                                 .disciplines("ser")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("ser"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100652")
                                 .name("Entrancement")
@@ -2629,8 +2484,8 @@ final class StandardCardsActions {
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
@@ -2648,11 +2503,10 @@ final class StandardCardsActions {
                                                                                                                                 player)))))
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions.stealAllyTargetValidator())
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
+                                                .assignable(vampireWithSuperior("pre"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                StandardGameActions.hasOtherPlayerAlly()))));
+                                                        isReadyAndUnlocked(),
+                                                        StandardGameActions.hasOtherPlayerAlly()))));
 
                 add(cards, CardBuilder.create("100653")
                                 .name("Entrenching")
@@ -2660,7 +2514,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100655")
                                 .name("Epiphany")
@@ -2668,7 +2522,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), not(hasTrait("advanced"))))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100658")
                                 .name("Erosion")
@@ -2677,22 +2531,20 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("qui"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("qui"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100660")
                                 .name("Esbat")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.SABBAT))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100663")
                                 .name("Esprit de Corps")
@@ -2700,12 +2552,12 @@ final class StandardCardsActions {
                                 .disciplines("pot pre")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("pot", "pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWithAll("pot", "pre"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("pot", "pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithAllSuperior("pot", "pre"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100666")
                                 .name("Eternal Vigilance")
@@ -2713,12 +2565,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL,
-                                                                                Title.PRISCUS, Title.REGENT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100669")
                                 .name("Ex Nihilo")
@@ -2727,14 +2575,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100673")
                                 .name("Exile")
@@ -2743,14 +2589,12 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("pre"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100701")
                                 .name("Fantasy World")
@@ -2759,14 +2603,12 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("chi"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("chi"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100703")
                                 .name("Far Mastery")
@@ -2797,12 +2639,10 @@ final class StandardCardsActions {
                                                                                                                                                 player))))))
                                                 .argumentValidator(Attributes.TARGET_CARD,
                                                                 StandardGameActions.stealRetainerTargetValidator())
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
+                                                .assignable(vampireWith("dom"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                StandardGameActions.hasRetainerOnAnotherVampire())))
+                                                        readyWithBlood(1),
+                                                        StandardGameActions.hasRetainerOnAnotherVampire())))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
@@ -2820,12 +2660,10 @@ final class StandardCardsActions {
                                                                                                                                 player)))))
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions.stealAllyTargetValidator())
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
+                                                .assignable(vampireWithSuperior("dom"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                StandardGameActions.hasOtherPlayerAlly()))));
+                                                        readyWithBlood(1),
+                                                        StandardGameActions.hasOtherPlayerAlly()))));
 
                 add(cards, CardBuilder.create("100708")
                                 .name("Fatuus Mastery")
@@ -2833,12 +2671,12 @@ final class StandardCardsActions {
                                 .disciplines("chi")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("chi"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("chi"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102248")
                                 .name("Feast of the Soul's Secrets")
@@ -2852,10 +2690,8 @@ final class StandardCardsActions {
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom"),
-                                                                hasClan("Salubri")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(allOf(vampireWith("dom"), hasClan("Salubri")))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(2)
@@ -2914,20 +2750,16 @@ final class StandardCardsActions {
                                                                 })
                                                                 .selections(0, 1)
                                                                 .build())
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasSuperiorDiscipline("dom"),
-                                                                hasClan("Salubri")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(allOf(vampireWithSuperior("dom"), hasClan("Salubri")))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100712")
                                 .name("Fee Stake: Boston")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH), hasMinCapacity(5)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireOfSect(Sect.ANARCH), hasMinCapacity(5)))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100713")
                                 .name("Fee Stake: Corte")
@@ -2939,8 +2771,8 @@ final class StandardCardsActions {
                                                                 .baseStealth(1)
                                                                 .directed(false)
                                                                 .resolveAction(StandardGameActions::resolveAttachFeeStakeAction))
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH), hasMinCapacity(5)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireOfSect(Sect.ANARCH), hasMinCapacity(5)))
+                                                .usable(isReadyAndUnlocked()))
                                 .providedGameAction(
                                                 StandardGameActions.feeStakeBurnPoliticalAction("100713", "Corte")));
 
@@ -2954,8 +2786,8 @@ final class StandardCardsActions {
                                                                 .baseStealth(1)
                                                                 .directed(false)
                                                                 .resolveAction(StandardGameActions::resolveAttachFeeStakeAction))
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH), hasMinCapacity(5)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireOfSect(Sect.ANARCH), hasMinCapacity(5)))
+                                                .usable(isReadyAndUnlocked()))
                                 .providedGameAction(StandardGameActions.feeStakeBurnPoliticalAction("100714",
                                                 "Los Angeles")));
 
@@ -2964,8 +2796,8 @@ final class StandardCardsActions {
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH), hasMinCapacity(5)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireOfSect(Sect.ANARCH), hasMinCapacity(5)))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100716")
                                 .name("Fee Stake: Perth")
@@ -2977,8 +2809,8 @@ final class StandardCardsActions {
                                                                 .baseStealth(1)
                                                                 .directed(false)
                                                                 .resolveAction(StandardGameActions::resolveAttachFeeStakeAction))
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH), hasMinCapacity(5)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireOfSect(Sect.ANARCH), hasMinCapacity(5)))
+                                                .usable(isReadyAndUnlocked()))
                                 .providedGameAction(
                                                 StandardGameActions.feeStakeBurnPoliticalAction("100716", "Perth")));
 
@@ -2987,8 +2819,8 @@ final class StandardCardsActions {
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH), hasMinCapacity(5)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireOfSect(Sect.ANARCH), hasMinCapacity(5)))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100718")
                                 .name("Feline Saboteur")
@@ -2996,12 +2828,12 @@ final class StandardCardsActions {
                                 .disciplines("ani obf")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("ani", "obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWithAll("ani", "obf"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("ani", "obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithAllSuperior("ani", "obf"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100725")
                                 .name("Field Training")
@@ -3009,9 +2841,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfSect(Sect.ANARCH))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100726")
                                 .name("Fiendish Tongue")
@@ -3032,8 +2863,8 @@ final class StandardCardsActions {
                                                                                                                 true));
                                                                         }
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.SABBAT))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100727")
                                 .name("Fifth Tradition: Hospitality")
@@ -3053,13 +2884,10 @@ final class StandardCardsActions {
                                                                                                                 4))))
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions.otherVampireInPlayTargetValidator())
-                                                .assignable(allOf(isVampire(),
-                                                                hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
+                                                .assignable(vampireWithTitle(Title.JUSTICAR, Title.PRINCE))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                StandardGameActions.hasOtherVampireInPlay()))));
+                                                        readyWithBlood(1),
+                                                        StandardGameActions.hasOtherVampireInPlay()))));
         }
 
         private static void registerPart5(Map<String, Card> cards) {
@@ -3068,19 +2896,16 @@ final class StandardCardsActions {
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL,
-                                                                                Title.PRISCUS, Title.REGENT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100735")
                                 .name("Fire on the Mountain")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.LAIBON))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100746")
                                 .name("Fleecing the Gaje")
@@ -3088,8 +2913,8 @@ final class StandardCardsActions {
                                 .clan("Ravnos")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Ravnos"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100747")
                                 .name("Fleetness")
@@ -3110,9 +2935,8 @@ final class StandardCardsActions {
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("cel"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
@@ -3132,9 +2956,8 @@ final class StandardCardsActions {
                                                                                                                 .getView(UUID.fromString(
                                                                                                                                 valueStr.trim()))
                                                                                                                 .controllerId()))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("cel"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100752")
                                 .name("Flurry of Action")
@@ -3142,12 +2965,12 @@ final class StandardCardsActions {
                                 .disciplines("cel")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("cel"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("cel"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100759")
                                 .name("Force of Will")
@@ -3156,14 +2979,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReady(), isLocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("for"))
+                                                .usable(allOf(isReady(), isLocked(), canPayBlood(1))))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReady(), isLocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("for"))
+                                                .usable(allOf(isReady(), isLocked(), canPayBlood(1)))));
 
                 add(cards, CardBuilder.create("100768")
                                 .name("Forgery")
@@ -3181,7 +3002,7 @@ final class StandardCardsActions {
                                                                         }
                                                                 }))
                                                 .assignable(allOf(isVampire(), hasMinCapacity(5)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100770")
                                 .name("Form of Corruption")
@@ -3189,12 +3010,12 @@ final class StandardCardsActions {
                                 .disciplines("ser")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("ser"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100780")
                                 .name("Founders of the Ebony Kingdom")
@@ -3203,9 +3024,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Guruhi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Guruhi"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100782")
                                 .name("Fourth Tradition: The Accounting")
@@ -3220,13 +3040,8 @@ final class StandardCardsActions {
                                                                                                 action, 3)))
                                                 .argumentValidator(Attributes.TARGET_CARD,
                                                                 youngerUncontrolledVampireTargetValidator())
-                                                .assignable(allOf(isVampire(),
-                                                                hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
-                                                .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                hasYoungerUncontrolledVampire()))));
+                                                .assignable(vampireWithTitle(Title.JUSTICAR, Title.PRINCE))
+                                                .usable(allOf(readyWithBlood(1), hasYoungerUncontrolledVampire()))));
 
                 add(cards, CardBuilder.create("100795")
                                 .name("Frozen Object")
@@ -3234,24 +3049,24 @@ final class StandardCardsActions {
                                 .disciplines("tem ser")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("tem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("tem"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("tem"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100801")
                                 .name("Games of Instinct")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.SABBAT))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100812")
                                 .name("Gather")
@@ -3260,9 +3075,8 @@ final class StandardCardsActions {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Gangrel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .assignable(vampireOfClan("Gangrel"))
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("100813")
                                 .name("Gear Up")
@@ -3271,22 +3085,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(allOf(vampireWith("nec"), hasSect(Sect.ANARCH)))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(allOf(vampireWith("pre"), hasSect(Sect.ANARCH)))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("vic"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(allOf(vampireWith("vic"), hasSect(Sect.ANARCH)))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100816")
                                 .name("Ghost-Eater")
@@ -3294,8 +3102,8 @@ final class StandardCardsActions {
                                 .clan("Harbinger of Skulls")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Harbinger of Skulls")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Harbinger of Skulls"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100827")
                                 .name("Gift of Proteus")
@@ -3303,8 +3111,8 @@ final class StandardCardsActions {
                                 .clan("Gangrel")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Gangrel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Gangrel"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100840")
                                 .name("Go Anarch")
@@ -3312,7 +3120,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), hasNotSect(Sect.ANARCH), isNonTitled()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100841")
                                 .name("Goblinism")
@@ -3320,16 +3128,16 @@ final class StandardCardsActions {
                                 .disciplines("myt pot")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pot"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("myt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("myt"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("myt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("myt"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100845")
                                 .name("Govern the Unaligned")
@@ -3343,9 +3151,8 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> {
                                                                         resolveBleedAction(game, action);
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("dom"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
@@ -3355,10 +3162,8 @@ final class StandardCardsActions {
                                                                 }))
                                                 .argumentValidator(Attributes.TARGET_CARD,
                                                                 youngerUncontrolledVampireTargetValidator())
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                hasYoungerUncontrolledVampire()))));
+                                                .assignable(vampireWithSuperior("dom"))
+                                                .usable(allOf(readyWithBlood(1), hasYoungerUncontrolledVampire()))));
 
                 add(cards, CardBuilder.create("100846")
                                 .name("Gramle")
@@ -3367,8 +3172,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("100851")
                                 .name("Grasp the Ghostly")
@@ -3376,12 +3180,12 @@ final class StandardCardsActions {
                                 .disciplines("nec")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100852")
                                 .name("Graverobbing")
@@ -3432,11 +3236,10 @@ final class StandardCardsActions {
                                                                                 .map(View::id)
                                                                                 .toList())
                                                                 .build())
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
+                                                .assignable(vampireWith("dom"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                (game, subject) -> game != null && subject != null
+                                                        isReadyAndUnlocked(),
+                                                        (game, subject) -> game != null && subject != null
                                                                                 && game.views().anyMatch(v -> v
                                                                                                 .optionalEnum(Attributes.REGION,
                                                                                                                 Region.class,
@@ -3515,11 +3318,10 @@ final class StandardCardsActions {
                                                                                 .map(View::id)
                                                                                 .toList())
                                                                 .build())
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
+                                                .assignable(vampireWithSuperior("dom"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                (game, subject) -> game != null && subject != null
+                                                        isReadyAndUnlocked(),
+                                                        (game, subject) -> game != null && subject != null
                                                                                 && game.views().anyMatch(v -> v
                                                                                                 .optionalEnum(Attributes.REGION,
                                                                                                                 Region.class,
@@ -3539,19 +3341,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dai")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("dai"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("mal")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("mal"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("mal")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("mal"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100856")
                                 .name("Gremlins")
@@ -3559,16 +3358,16 @@ final class StandardCardsActions {
                                 .disciplines("myt dom")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("dom"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("myt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("myt"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("myt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("myt"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100864")
                                 .name("Guard Duty")
@@ -3576,7 +3375,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100885")
                                 .name("Haqim's Law: Leadership")
@@ -3584,8 +3383,8 @@ final class StandardCardsActions {
                                 .clan("Banu Haqim")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Banu Haqim"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100886")
                                 .name("Harass")
@@ -3593,7 +3392,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100888")
                                 .name("Harmony")
@@ -3601,8 +3400,8 @@ final class StandardCardsActions {
                                 .clan("Daughter of Cacophony")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Daughter of Cacophony")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Daughter of Cacophony"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100889")
                                 .name("Harvest Rites")
@@ -3610,9 +3409,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfSect(Sect.SABBAT))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100892")
                                 .name("Hatchling")
@@ -3622,9 +3420,8 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Gargoyle"), isNonSterile()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(allOf(vampireOfClan("Gargoyle"), isNonSterile()))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100893")
                                 .name("Haunt")
@@ -3633,22 +3430,20 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100896")
                                 .name("Haven Hunting")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.ANARCH))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100901")
                                 .name("Healing Touch")
@@ -3657,19 +3452,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("cel"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("obe"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("obe"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100902")
                                 .name("Heart of Darkness")
@@ -3678,14 +3470,12 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("ser"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100904")
                                 .name("Heart of the City")
@@ -3702,12 +3492,8 @@ final class StandardCardsActions {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 2, 0, 0,
                                                                                                 Attributes.EFFECT_LEVEL_INFERIOR)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(2),
-                                                                notHasAttachedCard("100904")))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(allOf(readyWithBlood(2), notHasAttachedCard("100904")))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
@@ -3717,12 +3503,8 @@ final class StandardCardsActions {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 2, 0, 0,
                                                                                                 Attributes.EFFECT_LEVEL_SUPERIOR)))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                                                .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(2),
-                                                                notHasAttachedCard("100904")))
+                                                .assignable(vampireWithSuperior("pre"))
+                                                .usable(allOf(readyWithBlood(2), notHasAttachedCard("100904")))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100913")
@@ -3737,10 +3519,10 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> StandardGameActions
                                                                                 .resolveAttachHeroicMight(game, action,
                                                                                                 false)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3),
-                                                                (g, s) -> !StandardGameActions.hasAttachedCard(s,
+                                                .assignable(vampireWith("pot"))
+                                                .usable(allOf(
+                                                        readyWithBlood(3),
+                                                        (g, s) -> !StandardGameActions.hasAttachedCard(s,
                                                                                 "100913"))))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
@@ -3749,10 +3531,10 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> StandardGameActions
                                                                                 .resolveAttachHeroicMight(game, action,
                                                                                                 true)))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3),
-                                                                (g, s) -> !StandardGameActions.hasAttachedCard(s,
+                                                .assignable(vampireWithSuperior("pot"))
+                                                .usable(allOf(
+                                                        readyWithBlood(3),
+                                                        (g, s) -> !StandardGameActions.hasAttachedCard(s,
                                                                                 "100913"))))
                                 .trigger(TriggerDefinitionBuilder.create("100913:torpor_burn")
                                                 .name("Heroic Might (Enter Torpor)")
@@ -3812,8 +3594,7 @@ final class StandardCardsActions {
                                                                                 })
                                                                                 .build()))
                                                 .assignable(isVampire())
-                                                .usable(allOf(isReady(),
-                                                                (g, s) -> g != null && s != null && g.view()
+                                                .usable((g, s) -> g != null && s != null && g.view()
                                                                                 .currentCombat()
                                                                                 .filter(c -> c.step() == CombatStep.CHOOSE_STRIKES
                                                                                                 && c.isCombatant(s.id())
@@ -3828,7 +3609,7 @@ final class StandardCardsActions {
                                                                                                                                                 .equalsIgnoreCase(
                                                                                                                                                                 card.get(Card.TYPE)))
                                                                                                                                 .orElse(false)))
-                                                                                .orElse(false)))
+                                                                                .orElse(false))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -3848,13 +3629,12 @@ final class StandardCardsActions {
                                                                                                 CombatRange.LONG),
                                                                                 false)))
                                                 .assignable(isVampire())
-                                                .usable(allOf(isReady(),
-                                                                (g, s) -> g != null && s != null && g.view()
+                                                .usable((g, s) -> g != null && s != null && g.view()
                                                                                 .currentCombat()
                                                                                 .filter(c -> c.step() == CombatStep.CHOOSE_STRIKES
                                                                                                 && c.isCombatant(
                                                                                                                 s.id()))
-                                                                                .isPresent()))
+                                                                                .isPresent())
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -3873,14 +3653,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("obf"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("obf"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100931")
                                 .name("Hive Mind")
@@ -3889,14 +3667,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("san")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("san"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("san")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("san"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100937")
                                 .name("Horseshoes")
@@ -3904,12 +3680,12 @@ final class StandardCardsActions {
                                 .disciplines("pot")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pot"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("pot"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100941")
                                 .name("Hourglass of the Mind")
@@ -3917,16 +3693,16 @@ final class StandardCardsActions {
                                 .disciplines("tem pot")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pot"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("tem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("tem"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("tem"))
+                                                .usable(isReadyAndUnlocked())));
         }
 
         private static void registerPart6(Map<String, Card> cards) {
@@ -3972,8 +3748,8 @@ final class StandardCardsActions {
                                                                                                                 .getView(UUID.fromString(
                                                                                                                                 valueStr.trim()))
                                                                                                                 .controllerId()))
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("cel", "tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWithAll("cel", "tha"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .name("Hunter's Mark [CEL][THA]")
                                                 .action(ActionDefinition.builder()
@@ -3995,8 +3771,8 @@ final class StandardCardsActions {
                                                                                                                 .getView(UUID.fromString(
                                                                                                                                 valueStr.trim()))
                                                                                                                 .controllerId()))
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("cel", "tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithAllSuperior("cel", "tha"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102356")
                                 .name("Hunting the Beast")
@@ -4019,9 +3795,8 @@ final class StandardCardsActions {
                                                                                                                 .getView(UUID.fromString(
                                                                                                                                 valueStr.trim()))
                                                                                                                 .controllerId()))
-                                                .assignable(allOf(isVampire(), hasDiscipline("aus"),
-                                                                hasClan("Salubri")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("aus"), hasClan("Salubri")))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
@@ -4043,11 +3818,8 @@ final class StandardCardsActions {
                                                                                                                 .getView(UUID.fromString(
                                                                                                                                 valueStr.trim()))
                                                                                                                 .controllerId()))
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasSuperiorDiscipline("aus"),
-                                                                hasClan("Salubri")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireWithSuperior("aus"), hasClan("Salubri")))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100952")
                                 .name("Illegalism")
@@ -4055,47 +3827,34 @@ final class StandardCardsActions {
                                 .disciplines("cel chi pre")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("cel"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("cel"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("chi"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("pre"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("cel", "chi"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWithAll("cel", "chi"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("cel", "pre"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWithAll("cel", "pre"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(vampireWithAll("chi", "pre"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("chi", "pre"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("cel", "chi", "pre"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                        vampireWithAll("cel", "chi", "pre"),
+                                                        hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100955")
                                 .name("Illusory Resources")
@@ -4103,12 +3862,12 @@ final class StandardCardsActions {
                                 .disciplines("chi")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("chi"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("chi"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100961")
                                 .name("Imperial Decree")
@@ -4116,19 +3875,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnyTitle(Title.INNER_CIRCLE, Title.JUSTICAR)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithTitle(Title.INNER_CIRCLE, Title.JUSTICAR))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100988")
                                 .name("Inquisition")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.SABBAT))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100990")
                                 .name("Inside Dirt")
@@ -4136,8 +3892,8 @@ final class StandardCardsActions {
                                 .clan("Nosferatu antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Nosferatu antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Nosferatu antitribu"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100999")
                                 .name("Intimidation")
@@ -4149,16 +3905,16 @@ final class StandardCardsActions {
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(2)
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("pre"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101016")
                                 .name("Jack of Both Sides")
@@ -4167,8 +3923,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101021")
                                 .name("Jar the Soul")
@@ -4176,12 +3931,12 @@ final class StandardCardsActions {
                                 .disciplines("nec")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101028")
                                 .name("Judgment: Camarilla Segregation")
@@ -4189,10 +3944,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(),
-                                                                hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithTitle(Title.JUSTICAR, Title.PRINCE))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101029")
                                 .name("Judgment: Death to the Brujah!")
@@ -4200,10 +3953,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(),
-                                                                hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithTitle(Title.JUSTICAR, Title.PRINCE))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101034")
                                 .name("Kaymakli Barrier")
@@ -4212,8 +3963,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("101041")
                                 .name("Keystone Kine")
@@ -4221,47 +3971,34 @@ final class StandardCardsActions {
                                 .disciplines("cel nec obf")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("cel"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("cel"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("nec"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("obf"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("cel", "nec"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWithAll("cel", "nec"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("cel", "obf"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWithAll("cel", "obf"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(vampireWithAll("nec", "obf"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("nec", "obf"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("cel", "nec", "obf"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                        vampireWithAll("cel", "nec", "obf"),
+                                                        hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101043")
                                 .name("Khabar: Glory")
@@ -4269,8 +4006,8 @@ final class StandardCardsActions {
                                 .clan("Banu Haqim")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Banu Haqim"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101045")
                                 .name("Khabar: Loyalty")
@@ -4278,8 +4015,8 @@ final class StandardCardsActions {
                                 .clan("Banu Haqim")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Banu Haqim"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101046")
                                 .name("Khazar's Diary (Endless Night)")
@@ -4287,8 +4024,8 @@ final class StandardCardsActions {
                                 .clan("Giovanni")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Giovanni"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101050")
                                 .name("Kindred Intelligence")
@@ -4296,8 +4033,8 @@ final class StandardCardsActions {
                                 .clan("Nosferatu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Nosferatu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Nosferatu"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101055")
                                 .name("Kindred Spirits")
@@ -4313,8 +4050,8 @@ final class StandardCardsActions {
                                                                         }
                                                                 }))
                                                 .argument(anyOpponentPlayerTargetArgument(Attributes.TARGET_PLAYER))
-                                                .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("dem"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(1)
@@ -4325,8 +4062,8 @@ final class StandardCardsActions {
                                                                         }
                                                                 }))
                                                 .argument(anyOpponentPlayerTargetArgument(Attributes.TARGET_PLAYER))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("dem"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101061")
                                 .name("Kiss of Lachesis")
@@ -4335,19 +4072,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("tem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("tem"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("tem"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101083")
                                 .name("Leech")
@@ -4359,7 +4093,7 @@ final class StandardCardsActions {
                                                                 isAlly(),
                                                                 anyOf(hasTrait("mortal"), hasTrait("ghoul"),
                                                                                 hasTrait("mage"))))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101085")
                                 .name("Legacy")
@@ -4368,7 +4102,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), hasTrait("advanced")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101089")
                                 .name("Legal Manipulations")
@@ -4382,9 +4116,8 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> {
                                                                         resolveBleedAction(game, action);
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(2)
@@ -4394,9 +4127,8 @@ final class StandardCardsActions {
                                                                                 gainActingPlayerPool(action, 1);
                                                                         }
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("pre"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101090")
                                 .name("Legend of the Leopard")
@@ -4405,9 +4137,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Osebo")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Osebo"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101092")
                                 .name("Legion")
@@ -4415,7 +4146,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), hasMinCapacity(8)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101101")
                                 .name("Liberty Club Intrigue")
@@ -4423,7 +4154,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), hasNotSect(Sect.ANARCH), isTitled()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101105")
                                 .name("Lifeless Tongues")
@@ -4431,12 +4162,12 @@ final class StandardCardsActions {
                                 .disciplines("nec")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102229")
                                 .name("Line Brawl")
@@ -4450,9 +4181,8 @@ final class StandardCardsActions {
                                                                                                 1)))
                                                 .argumentValidator(Attributes.TARGET_PLAYER,
                                                                 StandardGameActions.otherMethuselahTargetValidator())
-                                                .assignable(allOf(isVampire(), hasDiscipline("cel"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("cel"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .directed(true)
@@ -4467,18 +4197,16 @@ final class StandardCardsActions {
                                                                                                                 .getView(UUID.fromString(
                                                                                                                                 valueStr.trim()))
                                                                                                                 .controllerId()))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pot"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("pot"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(1)
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireWith("pre"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101113")
                                 .name("Little Mountain Cemetery")
@@ -4486,8 +4214,8 @@ final class StandardCardsActions {
                                 .clan("Samedi")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Samedi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Samedi"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101118")
                                 .name("Lock")
@@ -4495,8 +4223,8 @@ final class StandardCardsActions {
                                 .disciplines("def")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isImbued(), hasDiscipline("def")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(imbuedWith("def"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101119")
                                 .name("Loki's Gift")
@@ -4504,12 +4232,12 @@ final class StandardCardsActions {
                                 .disciplines("pro")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pro"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("pro"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101123")
                                 .name("Lord of Serenity")
@@ -4518,19 +4246,16 @@ final class StandardCardsActions {
                                 .bloodCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3))))
+                                                .assignable(vampireWith("for"))
+                                                .usable(readyWithBlood(3)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3))))
+                                                .assignable(vampireWith("obe"))
+                                                .usable(readyWithBlood(3)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3)))));
+                                                .assignable(vampireWithSuperior("obe"))
+                                                .usable(readyWithBlood(3))));
 
                 add(cards, CardBuilder.create("101124")
                                 .name("Loss")
@@ -4539,14 +4264,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("qui"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("qui"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101132")
                                 .name("Lunatic Eruption")
@@ -4555,14 +4278,12 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("dem"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("dem"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101134")
                                 .name("Lure of the Serpent")
@@ -4571,14 +4292,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("ser"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101138")
                                 .name("Madman's Quill")
@@ -4587,14 +4306,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("aus", "dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWithAll("aus", "dem"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithAllSuperior("aus", "dem"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101143")
                                 .name("Magic of the Smith")
@@ -4606,10 +4323,10 @@ final class StandardCardsActions {
                                                                 .baseStealth(1)
                                                                 .directed(false)
                                                                 .resolveAction(StandardCardsActions::resolveMagicOfTheSmith))
-                                                .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                (game, subject) -> hasEquippableLibraryEquipment(game,
+                                                .assignable(vampireWith("tha"))
+                                                .usable(allOf(
+                                                        readyWithBlood(1),
+                                                        (game, subject) -> hasEquippableLibraryEquipment(game,
                                                                                 subject)))
                                                 .argumentValidator(Attributes.TARGET_CARD,
                                                                 StandardCardsActions::validateMagicOfTheSmithTarget))
@@ -4618,10 +4335,10 @@ final class StandardCardsActions {
                                                                 .baseStealth(3)
                                                                 .directed(false)
                                                                 .resolveAction(StandardCardsActions::resolveMagicOfTheSmith))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                (game, subject) -> hasEquippableLibraryEquipment(game,
+                                                .assignable(vampireWithSuperior("tha"))
+                                                .usable(allOf(
+                                                        readyWithBlood(1),
+                                                        (game, subject) -> hasEquippableLibraryEquipment(game,
                                                                                 subject)))
                                                 .argumentValidator(Attributes.TARGET_CARD,
                                                                 StandardCardsActions::validateMagicOfTheSmithTarget)));
@@ -4632,47 +4349,34 @@ final class StandardCardsActions {
                                 .disciplines("cel obf pot")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("cel"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("cel"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("obf"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pot"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("pot"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("cel", "obf"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWithAll("cel", "obf"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("cel", "pot"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWithAll("cel", "pot"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(vampireWithAll("obf", "pot"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("obf", "pot"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("cel", "obf", "pot"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                        vampireWithAll("cel", "obf", "pot"),
+                                                        hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101161")
                                 .name("Mantle of the Bestial Majesty")
@@ -4681,14 +4385,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("pro"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("pro"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101166")
                                 .name("Mark of Damnation")
@@ -4697,14 +4399,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("ser"))
+                                                .usable(readyWithBlood(1))));
         }
 
         private static void registerPart7(Map<String, Card> cards) {
@@ -4714,8 +4414,8 @@ final class StandardCardsActions {
                                 .clan("Gangrel antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Gangrel antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Gangrel antitribu"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101173")
                                 .name("Martial Ritus")
@@ -4723,9 +4423,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfSect(Sect.SABBAT))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101176")
                                 .name("Masai Blood Milk")
@@ -4733,9 +4432,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfSect(Sect.LAIBON))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101180")
                                 .name("Masochism")
@@ -4743,12 +4441,12 @@ final class StandardCardsActions {
                                 .disciplines("for")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("for"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("for"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101185")
                                 .name("Mass Reality")
@@ -4757,14 +4455,12 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("chi"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("chi"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101193")
                                 .name("Media Influence")
@@ -4778,9 +4474,8 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> {
                                                                         resolveBleedAction(game, action);
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .directed(false)
@@ -4797,9 +4492,8 @@ final class StandardCardsActions {
                                                                                                                         .test(game, v))
                                                                                         .forEach(v -> gainBlood(v, 1));
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("pre"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101200")
                                 .name("Memory's Fading Glimpse")
@@ -4808,14 +4502,12 @@ final class StandardCardsActions {
                                 .bloodCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3))))
+                                                .assignable(vampireWith("obf"))
+                                                .usable(readyWithBlood(3)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3)))));
+                                                .assignable(vampireWithSuperior("obf"))
+                                                .usable(readyWithBlood(3))));
 
                 add(cards, CardBuilder.create("101205")
                                 .name("Mesmerize")
@@ -4823,12 +4515,12 @@ final class StandardCardsActions {
                                 .disciplines("dom")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("dom"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("dom"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101206")
                                 .name("Mesu Bedshet")
@@ -4837,9 +4529,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Ministry")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Ministry"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101211")
                                 .name("Mind Numb")
@@ -4883,12 +4574,10 @@ final class StandardCardsActions {
                                                                                 .map(View::id)
                                                                                 .toList())
                                                                 .build())
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
+                                                .assignable(vampireWith("pre"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                existsViewMatching(allOf(isReady(), isVampire(),
+                                                        readyWithBlood(1),
+                                                        existsViewMatching(allOf(isReady(), isVampire(),
                                                                                 isUnlocked())))))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
@@ -4928,12 +4617,10 @@ final class StandardCardsActions {
                                                                                 .map(View::id)
                                                                                 .toList())
                                                                 .build())
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
+                                                .assignable(vampireWithSuperior("pre"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                existsViewMatching(allOf(isReady(), isVampire(),
+                                                        readyWithBlood(1),
+                                                        existsViewMatching(allOf(isReady(), isVampire(),
                                                                                 isUnlocked()))))));
 
                 add(cards, CardBuilder.create("101212")
@@ -4943,14 +4630,12 @@ final class StandardCardsActions {
                                 .bloodCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3))))
+                                                .assignable(vampireWith("dem"))
+                                                .usable(readyWithBlood(3)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3)))));
+                                                .assignable(vampireWithSuperior("dem"))
+                                                .usable(readyWithBlood(3))));
 
                 add(cards, CardBuilder.create("101213")
                                 .name("Mind of a Killer")
@@ -4958,12 +4643,12 @@ final class StandardCardsActions {
                                 .disciplines("dem")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("dem"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("dem"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101220")
                                 .name("Minor Curse")
@@ -4972,20 +4657,20 @@ final class StandardCardsActions {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("mal")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("mal"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("mal")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("mal"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101241")
                                 .name("Monomancy")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.SABBAT))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101247")
                                 .name("Movement of the Slow Body")
@@ -4993,12 +4678,12 @@ final class StandardCardsActions {
                                 .disciplines("pro")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isInTorpor(), isLocked())))
+                                                .assignable(vampireWith("pro"))
+                                                .usable(allOf(isInTorpor(), isLocked())))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isInTorpor(), isLocked()))));
+                                                .assignable(vampireWithSuperior("pro"))
+                                                .usable(allOf(isInTorpor(), isLocked()))));
 
                 add(cards, CardBuilder.create("101248")
                                 .name("Mozambique Allure")
@@ -5007,7 +4692,7 @@ final class StandardCardsActions {
                                                 .action()
                                                 .assignable(allOf(isVampire(),
                                                                 anyOf(hasSect(Sect.LAIBON), isNonTitled())))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101255")
                                 .name("Muricia's Call")
@@ -5015,16 +4700,16 @@ final class StandardCardsActions {
                                 .disciplines("ani spi")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("ani", "spi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWithAll("ani", "spi"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("ani", "spi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithAllSuperior("ani", "spi"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101257")
                                 .name("Muse of Flame")
@@ -5032,8 +4717,8 @@ final class StandardCardsActions {
                                 .disciplines("ven")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isImbued(), hasDiscipline("ven")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(imbuedWith("ven"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101258")
                                 .name("Mustajib")
@@ -5041,7 +4726,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isBlackHand()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101280")
                                 .name("New Management")
@@ -5049,7 +4734,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101281")
                                 .name("New Moon Sigil")
@@ -5059,14 +4744,12 @@ final class StandardCardsActions {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("spi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("spi"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("spi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("spi"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101283")
                                 .name("Night Moves")
@@ -5074,12 +4757,12 @@ final class StandardCardsActions {
                                 .disciplines("obf")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("obf"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("obf"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101284")
                                 .name("Nightmare Curse")
@@ -5088,27 +4771,24 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("chi"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("aus", "chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWithAll("aus", "chi"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithAllSuperior("aus", "chi"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101291")
                                 .name("No Secrets From the Magaji")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasTitle(Title.MAGAJI)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithTitle(Title.MAGAJI))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101296")
                                 .name("Nose of the Hound")
@@ -5116,16 +4796,16 @@ final class StandardCardsActions {
                                 .disciplines("spi aus")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("aus"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("spi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("spi"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("spi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("spi"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101297")
                                 .name("Nosferatu Bestial")
@@ -5135,9 +4815,8 @@ final class StandardCardsActions {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Nosferatu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .assignable(vampireOfClan("Nosferatu"))
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("101301")
                                 .name("Nosferatu Performance Art")
@@ -5146,9 +4825,8 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Nosferatu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireOfClan("Nosferatu"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101315")
                                 .name("Of Noble Blood")
@@ -5156,9 +4834,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasTitle(Title.PRIMOGEN)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithTitle(Title.PRIMOGEN))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101316")
                                 .name("Off Kilter")
@@ -5166,16 +4843,16 @@ final class StandardCardsActions {
                                 .clan("Samedi")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Samedi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Samedi"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101324")
                                 .name("Open War")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasTitle(Title.BARON)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithTitle(Title.BARON))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101327")
                                 .name("Oppugnant Night")
@@ -5183,8 +4860,8 @@ final class StandardCardsActions {
                                 .clan("Blood Brother")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Blood Brother")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Blood Brother"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101348")
                                 .name("Panacea")
@@ -5192,16 +4869,16 @@ final class StandardCardsActions {
                                 .disciplines("obe aus")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("aus"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("obe"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("obe"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101349")
                                 .name("Pandora's Whisper")
@@ -5209,16 +4886,16 @@ final class StandardCardsActions {
                                 .disciplines("myt nec")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("myt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("myt"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("myt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("myt"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101356")
                                 .name("Passion")
@@ -5226,12 +4903,12 @@ final class StandardCardsActions {
                                 .disciplines("dem")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("dem"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("dem"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101357")
                                 .name("Patagia: Flaps Allowing Limited Flight")
@@ -5240,9 +4917,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Nosferatu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Nosferatu"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101375")
                                 .name("Patronage")
@@ -5251,9 +4927,8 @@ final class StandardCardsActions {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Toreador antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .assignable(vampireOfClan("Toreador antitribu"))
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("101376")
                                 .name("Patshiv")
@@ -5261,8 +4936,8 @@ final class StandardCardsActions {
                                 .clan("Ravnos")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Ravnos"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101392")
                                 .name("Persistent Echo")
@@ -5271,19 +4946,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("aus"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("mel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("mel"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("mel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("mel"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101396")
                                 .name("Petra Resonance")
@@ -5291,8 +4963,8 @@ final class StandardCardsActions {
                                 .clan("Malkavian")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Malkavian")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Malkavian"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102358")
                                 .name("Phantasmagoria")
@@ -5313,12 +4985,10 @@ final class StandardCardsActions {
                                                                                                 action, false)))
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions.attachToAnyMinionTargetValidator())
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre"), hasClan("Ravnos")))
+                                                .assignable(allOf(vampireWith("pre"), hasClan("Ravnos")))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                StandardGameActions.hasAnyReadyMinion())))
+                                                        readyWithBlood(1),
+                                                        StandardGameActions.hasAnyReadyMinion())))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
@@ -5331,15 +5001,10 @@ final class StandardCardsActions {
                                                                                                 action, true)))
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions.attachToAnyMinionTargetValidator())
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasSuperiorDiscipline("pre"),
-                                                                hasClan("Ravnos")))
+                                                .assignable(allOf(vampireWithSuperior("pre"), hasClan("Ravnos")))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                StandardGameActions.hasAnyReadyMinion())))
+                                                        readyWithBlood(1),
+                                                        StandardGameActions.hasAnyReadyMinion())))
                                 .providedGameAction(StandardGameActions.burnInPlayCardAction("102358")));
         }
 
@@ -5350,12 +5015,12 @@ final class StandardCardsActions {
                                 .disciplines("ser")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("ser"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102333")
                                 .name("Pillars Fall")
@@ -5377,7 +5042,7 @@ final class StandardCardsActions {
                                                                                                                                 valueStr.trim()))
                                                                                                                 .controllerId()))
                                                 .assignable(allOf(isVampire(), hasPath("Caine")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102291")
                                 .name("Pit of Contemplation")
@@ -5395,8 +5060,8 @@ final class StandardCardsActions {
                                                                                         game.checkContest(card);
                                                                                         game.reconcile();
                                                                                 })))
-                                                .assignable(allOf(isVampire(), hasClan("Hecata")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireOfClan("Hecata"))
+                                                .usable(isReadyAndUnlocked()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102291:add_counter")
                                                 .name("Pit of Contemplation: Add 1 Counter")
                                                 .action(ActionDefinition.builder("102291:add_counter")
@@ -5410,7 +5075,7 @@ final class StandardCardsActions {
                                                                                                                 Attributes.COUNTERS,
                                                                                                                 0)
                                                                                                                 + 1))))
-                                                .assignable(allOf(isVampire(), hasClan("Hecata")))
+                                                .assignable(vampireOfClan("Hecata"))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -5515,12 +5180,12 @@ final class StandardCardsActions {
                                 .disciplines("qui")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("qui"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("qui"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101418")
                                 .name("Political Struggle")
@@ -5528,8 +5193,8 @@ final class StandardCardsActions {
                                 .clan("Lasombra")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Lasombra")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Lasombra"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101423")
                                 .name("Possession")
@@ -5538,14 +5203,12 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101425")
                                 .name("Potio Martyrium")
@@ -5555,7 +5218,7 @@ final class StandardCardsActions {
                                                 .action()
                                                 .assignable(allOf(isVampire(),
                                                                 hasAnyClan("Tremere", "Tremere antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101446")
                                 .name("Praetorian Backer")
@@ -5564,8 +5227,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isSeraph()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("101474")
                                 .name("Precision")
@@ -5573,12 +5235,12 @@ final class StandardCardsActions {
                                 .disciplines("cel")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("cel"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("cel"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101476")
                                 .name("Precognizant Mobility")
@@ -5587,14 +5249,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("aus"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("aus"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101481")
                                 .name("Pressing Flesh")
@@ -5602,12 +5262,12 @@ final class StandardCardsActions {
                                 .disciplines("thn")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("thn")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("thn"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("thn")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("thn"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101483")
                                 .name("Preternatural Strength")
@@ -5624,10 +5284,10 @@ final class StandardCardsActions {
                                                                                 action) -> resolvePreternaturalStrength(
                                                                                                 game, action,
                                                                                                 Attributes.EFFECT_LEVEL_INFERIOR)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                (game, subject) -> !hasAttachedCardId(subject,
+                                                .assignable(vampireWith("pot"))
+                                                .usable(allOf(
+                                                        readyWithBlood(1),
+                                                        (game, subject) -> !hasAttachedCardId(subject,
                                                                                 "101483"))))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
@@ -5637,10 +5297,10 @@ final class StandardCardsActions {
                                                                                 action) -> resolvePreternaturalStrength(
                                                                                                 game, action,
                                                                                                 Attributes.EFFECT_LEVEL_SUPERIOR)))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                (game, subject) -> !hasAttachedCardId(subject,
+                                                .assignable(vampireWithSuperior("pot"))
+                                                .usable(allOf(
+                                                        readyWithBlood(1),
+                                                        (game, subject) -> !hasAttachedCardId(subject,
                                                                                 "101483")))));
 
                 add(cards, CardBuilder.create("101486")
@@ -5649,19 +5309,16 @@ final class StandardCardsActions {
                                 .disciplines("aus qui ser")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("aus"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("aus"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("qui"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("qui"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireWith("ser"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101488")
                                 .name("Priority Shift")
@@ -5669,7 +5326,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isTitled(), not(isRedList())))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101489")
                                 .name("Prison of the Mind")
@@ -5678,14 +5335,12 @@ final class StandardCardsActions {
                                 .bloodCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3))))
+                                                .assignable(vampireWith("dem"))
+                                                .usable(readyWithBlood(3)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3)))));
+                                                .assignable(vampireWithSuperior("dem"))
+                                                .usable(readyWithBlood(3))));
 
                 add(cards, CardBuilder.create("101495")
                                 .name("Propaganda")
@@ -5698,17 +5353,15 @@ final class StandardCardsActions {
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(1)
                                                                 .directed(true)
                                                                 .resolveAction(StandardGameActions::resolvePropagandaSuperiorAction))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("pre"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101509")
                                 .name("Psychic Projection")
@@ -5716,12 +5369,12 @@ final class StandardCardsActions {
                                 .disciplines("aus")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("aus"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("aus"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101510")
                                 .name("Psychic Veil")
@@ -5730,14 +5383,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("obf"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("obf"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102302")
                                 .name("Psychophagia")
@@ -5809,11 +5460,10 @@ final class StandardCardsActions {
                                                                                                 "GAIN_2_UNLOCK",
                                                                                                 "Gain 2 blood and unlock")))
                                                                 .build())
-                                                .assignable(allOf(isVampire(), hasClan("Hecata")))
+                                                .assignable(vampireOfClan("Hecata"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                (game, subject) -> game != null
+                                                        isReadyAndUnlocked(),
+                                                        (game, subject) -> game != null
                                                                                 && subject != null
                                                                                 && !subject.isUsedThisTurn("102302")
                                                                                 && game.views().anyMatch(v -> v
@@ -5832,7 +5482,7 @@ final class StandardCardsActions {
                                                 .action()
                                                 .assignable(allOf(isVampire(), hasNotSect(Sect.ANARCH),
                                                                 not(isRedList())))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101513")
                                 .name("Public Trust")
@@ -5846,9 +5496,8 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> {
                                                                         resolveBleedAction(game, action);
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(2)
@@ -5860,10 +5509,10 @@ final class StandardCardsActions {
                                                                 }))
                                                 .argumentValidator(Attributes.TARGET_CARD,
                                                                 uncontrolledVampireTargetValidator(isVampire()))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                hasUncontrolledVampireMatching(isVampire())))));
+                                                .assignable(vampireWithSuperior("pre"))
+                                                .usable(allOf(
+                                                        readyWithBlood(1),
+                                                        hasUncontrolledVampireMatching(isVampire())))));
 
                 add(cards, CardBuilder.create("101517")
                                 .name("Pulse of the Canaille")
@@ -5875,11 +5524,8 @@ final class StandardCardsActions {
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
                                                                 .directed(false))
-                                                .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                                                .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(3)))
+                                                .assignable(vampireWith("aus"))
+                                                .usable(readyWithBlood(3))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
@@ -5889,12 +5535,8 @@ final class StandardCardsActions {
                                                                                 .resolveEquipOrEmployAction(
                                                                                                 game, action, 3, 0, 0,
                                                                                                 Attributes.EFFECT_LEVEL_SUPERIOR)))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                                                .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(3),
-                                                                notHasAttachedCard("101517")))
+                                                .assignable(vampireWithSuperior("aus"))
+                                                .usable(allOf(readyWithBlood(3), notHasAttachedCard("101517")))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101215")
@@ -5908,9 +5550,8 @@ final class StandardCardsActions {
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("dom"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .directed(true)
@@ -5937,10 +5578,8 @@ final class StandardCardsActions {
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions
                                                                                 .youngerReadyVampireTargetValidator())
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2),
-                                                                hasYoungerReadyVampire())))
+                                                .assignable(vampireWithSuperior("dom"))
+                                                .usable(allOf(readyWithBlood(2), hasYoungerReadyVampire())))
                                 .providedGameAction(GameActionDefinitionBuilder.create("101215:take_control")
                                                 .name("Puppet Master: Burn to Unlock and Take Control")
                                                 .use()
@@ -5988,7 +5627,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101526")
                                 .name("Putrescent Servitude")
@@ -5997,14 +5636,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("thn")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("thn"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("thn")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("thn"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102335")
                                 .name("Putrescent Sustenance")
@@ -6023,13 +5660,11 @@ final class StandardCardsActions {
                                                                 StandardGameActions
                                                                                 .putrescentBeneficiaryTargetValidator())
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnyDiscipline("obl", "tha"),
-                                                                hasPath("Death and the Soul")))
+                                                        vampireWithAny("obl", "tha"),
+                                                        hasPath("Death and the Soul")))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                StandardGameActions.hasAllyInAnyAshHeap())))
+                                                        isReadyAndUnlocked(),
+                                                        StandardGameActions.hasAllyInAnyAshHeap())))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
@@ -6043,13 +5678,11 @@ final class StandardCardsActions {
                                                                 StandardGameActions
                                                                                 .putrescentBeneficiaryTargetValidator())
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnySuperiorDiscipline("obl", "tha"),
-                                                                hasPath("Death and the Soul")))
+                                                        vampireWithAnySuperior("obl", "tha"),
+                                                        hasPath("Death and the Soul")))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                StandardGameActions.hasAllyInAnyAshHeap()))));
+                                                        isReadyAndUnlocked(),
+                                                        StandardGameActions.hasAllyInAnyAshHeap()))));
 
                 add(cards, CardBuilder.create("101539")
                                 .name("Rampage")
@@ -6057,8 +5690,8 @@ final class StandardCardsActions {
                                 .disciplines("pot")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWith("pot"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101543")
                                 .name("Rapid Healing")
@@ -6066,12 +5699,12 @@ final class StandardCardsActions {
                                 .disciplines("for")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isInTorpor(), isUnlocked())))
+                                                .assignable(vampireWith("for"))
+                                                .usable(allOf(isInTorpor(), isUnlocked())))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isInTorpor(), isUnlocked()))));
+                                                .assignable(vampireWithSuperior("for"))
+                                                .usable(allOf(isInTorpor(), isUnlocked()))));
 
                 add(cards, CardBuilder.create("101546")
                                 .name("Rastacourere")
@@ -6080,8 +5713,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("101549")
                                 .name("Rave")
@@ -6089,7 +5721,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101554")
                                 .name("Raw Recruit")
@@ -6097,8 +5729,8 @@ final class StandardCardsActions {
                                 .clan("Gargoyle")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Gargoyle"), hasTrait("slave")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireOfClan("Gargoyle"), hasTrait("slave")))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101555")
                                 .name("Rayzeel's Song")
@@ -6106,16 +5738,16 @@ final class StandardCardsActions {
                                 .disciplines("val ani")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("val")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("val"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("val"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101560")
                                 .name("Reality")
@@ -6124,14 +5756,12 @@ final class StandardCardsActions {
                                 .bloodCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3))))
+                                                .assignable(vampireWith("chi"))
+                                                .usable(readyWithBlood(3)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3)))));
+                                                .assignable(vampireWithSuperior("chi"))
+                                                .usable(readyWithBlood(3))));
 
                 add(cards, CardBuilder.create("101568")
                                 .name("Recruiting Party")
@@ -6139,8 +5769,8 @@ final class StandardCardsActions {
                                 .clan("Ventrue antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Ventrue antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Ventrue antitribu"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101570")
                                 .name("Recruitment Exercise")
@@ -6148,7 +5778,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isBlackHand()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101571")
                                 .name("Recure of the Homeland")
@@ -6156,8 +5786,8 @@ final class StandardCardsActions {
                                 .clan("Tremere antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Tremere antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isInTorpor()))));
+                                                .assignable(vampireOfClan("Tremere antitribu"))
+                                                .usable(isInTorpor())));
 
                 add(cards, CardBuilder.create("101574")
                                 .name("Red List")
@@ -6165,7 +5795,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isTitled(), not(isRedList())))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101579")
                                 .name("Redistribution")
@@ -6173,12 +5803,12 @@ final class StandardCardsActions {
                                 .disciplines("san")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("san")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("san"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("san")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("san"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101582")
                                 .name("Reformation")
@@ -6186,19 +5816,16 @@ final class StandardCardsActions {
                                 .disciplines("chi dom ser")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("chi"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("dom"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireWith("ser"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101585")
                                 .name("Regeneration")
@@ -6206,12 +5833,12 @@ final class StandardCardsActions {
                                 .disciplines("for")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isInTorpor(), isUnlocked())))
+                                                .assignable(vampireWith("for"))
+                                                .usable(allOf(isInTorpor(), isUnlocked())))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isInTorpor(), isUnlocked()))));
+                                                .assignable(vampireWithSuperior("for"))
+                                                .usable(allOf(isInTorpor(), isUnlocked()))));
         }
 
         private static void registerPart9(Map<String, Card> cards) {
@@ -6224,8 +5851,7 @@ final class StandardCardsActions {
                                                 .action()
                                                 .assignable(allOf(isVampire(),
                                                                 hasAnyClan("Tremere", "Tremere antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101593")
                                 .name("Release of the Shackled Soul")
@@ -6234,14 +5860,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101603")
                                 .name("Renewed Vigor")
@@ -6250,19 +5874,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("for"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("obe"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("obe"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101604")
                                 .name("Repair the Undead Flesh")
@@ -6270,12 +5891,12 @@ final class StandardCardsActions {
                                 .disciplines("for")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("for"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("for"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101609")
                                 .name("Resilient Mind")
@@ -6283,12 +5904,12 @@ final class StandardCardsActions {
                                 .disciplines("for")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("for"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("for"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101613")
                                 .name("Restoration")
@@ -6302,8 +5923,8 @@ final class StandardCardsActions {
                                                                                 .ifPresent(m -> StandardGameActions
                                                                                                 .gainBloodCapped(m,
                                                                                                                 2))))
-                                                .assignable(allOf(isVampire(), hasDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("for"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
@@ -6312,8 +5933,8 @@ final class StandardCardsActions {
                                                                                 .ifPresent(m -> StandardGameActions
                                                                                                 .gainBloodCapped(m,
                                                                                                                 3))))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("for"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101615")
                                 .name("Restructure")
@@ -6322,14 +5943,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("dem"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("dem"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101616")
                                 .name("Resume the Coil")
@@ -6337,12 +5956,12 @@ final class StandardCardsActions {
                                 .disciplines("nec")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isInTorpor(), isUnlocked())))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(allOf(isInTorpor(), isUnlocked())))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101617")
                                 .name("Resurrection")
@@ -6351,19 +5970,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("val")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("val"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("obe"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("obe"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101618")
                                 .name("Retain the Quick Blood")
@@ -6371,12 +5987,12 @@ final class StandardCardsActions {
                                 .disciplines("cel qui")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("cel", "qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWithAll("cel", "qui"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("cel", "qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithAllSuperior("cel", "qui"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101621")
                                 .name("Reunion Kamut")
@@ -6384,7 +6000,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isBlackHand()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101624")
                                 .name("Revelation of Ecstasy")
@@ -6392,12 +6008,12 @@ final class StandardCardsActions {
                                 .disciplines("ser")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("ser"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101625")
                                 .name("Revelation of the Sire")
@@ -6406,8 +6022,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isNonSterile(), hasNotClan("Caitiff")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101627")
                                 .name("Revelations")
@@ -6443,10 +6058,10 @@ final class StandardCardsActions {
                                                                                                 game.reconcile();
                                                                                         });
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                (game, subject) -> {
+                                                .assignable(vampireWith("aus"))
+                                                .usable(allOf(
+                                                        readyWithBlood(1),
+                                                        (game, subject) -> {
                                                                         if (subject == null) {
                                                                                 return false;
                                                                         }
@@ -6505,9 +6120,8 @@ final class StandardCardsActions {
                                                                                 game.reconcile();
                                                                         }
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWithSuperior("aus"))
+                                                .usable(readyWithBlood(1)))
                                 .providedGameAction(GameActionDefinitionBuilder.create("101627:burn")
                                                 .name("Revelations: Burn Card")
                                                 .action(ActionDefinition.builder()
@@ -6544,11 +6158,10 @@ final class StandardCardsActions {
                                                                 .resolveAction(StandardGameActions::resolveRewildingAction))
                                                 .argumentValidator(Attributes.TARGET_CARD,
                                                                 StandardGameActions.stealLocationTargetValidator())
-                                                .assignable(allOf(isVampire(), hasClan("Gangrel")))
+                                                .assignable(vampireOfClan("Gangrel"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                (game, subject) -> game != null && subject != null
+                                                        isReadyAndUnlocked(),
+                                                        (game, subject) -> game != null && subject != null
                                                                                 && existsViewMatching(allOf(
                                                                                                 isLocationPermanent(),
                                                                                                 (g, v) -> !subject
@@ -6564,9 +6177,8 @@ final class StandardCardsActions {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Kiasyd")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireOfClan("Kiasyd"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101638")
                                 .name("Rise of the Fallen")
@@ -6574,7 +6186,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isMinion(), isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101641")
                                 .name("Ritual Challenge")
@@ -6583,9 +6195,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Gangrel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Gangrel"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101652")
                                 .name("Root of Vitality")
@@ -6593,12 +6204,12 @@ final class StandardCardsActions {
                                 .disciplines("vic")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("vic"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("vic"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101657")
                                 .name("Rubicon")
@@ -6606,15 +6217,15 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isTitled()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101661")
                                 .name("Rumble")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.SABBAT))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101664")
                                 .name("Rutor's Hand")
@@ -6629,12 +6240,10 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> StandardGameActions
                                                                                 .resolveRutorsHand(
                                                                                                 game, action, false)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("tha")))
+                                                .assignable(vampireWith("tha"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                (game, subject) -> !hasAttachedCardId(subject,
+                                                        readyWithBlood(1),
+                                                        (game, subject) -> !hasAttachedCardId(subject,
                                                                                 "101664")))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
@@ -6645,12 +6254,10 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> StandardGameActions
                                                                                 .resolveRutorsHand(
                                                                                                 game, action, true)))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
+                                                .assignable(vampireWithSuperior("tha"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                (game, subject) -> !hasAttachedCardId(subject,
+                                                        readyWithBlood(1),
+                                                        (game, subject) -> !hasAttachedCardId(subject,
                                                                                 "101664")))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("101664:unlock")
@@ -6683,14 +6290,12 @@ final class StandardCardsActions {
                                 .bloodCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3))))
+                                                .assignable(vampireWith("obf"))
+                                                .usable(readyWithBlood(3)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3)))));
+                                                .assignable(vampireWithSuperior("obf"))
+                                                .usable(readyWithBlood(3))));
 
                 add(cards, CardBuilder.create("101680")
                                 .name("Sanguine Instruction")
@@ -6698,7 +6303,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101688")
                                 .name("Scarlet Lore")
@@ -6707,19 +6312,16 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("myt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("myt"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("myt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("myt"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101690")
                                 .name("SchreckNET")
@@ -6727,8 +6329,8 @@ final class StandardCardsActions {
                                 .clan("Nosferatu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Nosferatu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Nosferatu"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101698")
                                 .name("Scouting Mission")
@@ -6740,8 +6342,8 @@ final class StandardCardsActions {
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("dom"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
@@ -6751,9 +6353,10 @@ final class StandardCardsActions {
                                                                                                 action, 2)))
                                                 .argumentValidator(Attributes.TARGET_CARD,
                                                                 youngerUncontrolledVampireTargetValidator())
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                hasYoungerUncontrolledVampire()))));
+                                                .assignable(vampireWithSuperior("dom"))
+                                                .usable(allOf(
+                                                        isReadyAndUnlocked(),
+                                                        hasYoungerUncontrolledVampire()))));
 
                 add(cards, CardBuilder.create("101700")
                                 .name("Scrounging")
@@ -6761,7 +6364,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101713")
                                 .name("Seeds of Corruption")
@@ -6771,14 +6374,12 @@ final class StandardCardsActions {
                                 .banned()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("tha"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("tha"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101716")
                                 .name("Sense Death")
@@ -6786,16 +6387,16 @@ final class StandardCardsActions {
                                 .disciplines("val ani")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("val")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("val"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("val"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101720")
                                 .name("Sense Vitality")
@@ -6803,16 +6404,16 @@ final class StandardCardsActions {
                                 .disciplines("val for")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("for")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("for"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("val")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("val"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("val"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101721")
                                 .name("Sensory Deprivation")
@@ -6821,14 +6422,12 @@ final class StandardCardsActions {
                                 .bloodCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3))))
+                                                .assignable(vampireWith("chi"))
+                                                .usable(readyWithBlood(3)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3)))));
+                                                .assignable(vampireWithSuperior("chi"))
+                                                .usable(readyWithBlood(3))));
 
                 add(cards, CardBuilder.create("101722")
                                 .name("Sensory Overload")
@@ -6837,14 +6436,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("chi"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("chi"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101731")
                                 .name("Set's Curse")
@@ -6853,14 +6450,12 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("ser"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101746")
                                 .name("Shadow Twin")
@@ -6868,12 +6463,12 @@ final class StandardCardsActions {
                                 .disciplines("obt")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("obt"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("obt"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101739")
                                 .name("Shadow of Taint")
@@ -6881,16 +6476,16 @@ final class StandardCardsActions {
                                 .disciplines("val dom")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("dom"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("val")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("val"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("val"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101740")
                                 .name("Shadow of the Beast")
@@ -6899,14 +6494,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("pro"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("pro"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101747")
                                 .name("Shadowed Eyes")
@@ -6915,14 +6508,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("aus", "obt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWithAll("aus", "obt"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "obt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithAllSuperior("aus", "obt"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101755")
                                 .name("Shared Nightmare")
@@ -6931,14 +6522,12 @@ final class StandardCardsActions {
                                 .bloodCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3))))
+                                                .assignable(vampireWith("chi"))
+                                                .usable(readyWithBlood(3)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(3)))));
+                                                .assignable(vampireWithSuperior("chi"))
+                                                .usable(readyWithBlood(3))));
 
                 add(cards, CardBuilder.create("101757")
                                 .name("Shatter the Gate")
@@ -6948,11 +6537,10 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasClan("Baali"),
-                                                                isInfernal(),
-                                                                hasMinCapacity(9)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                        vampireOfClan("Baali"),
+                                                        isInfernal(),
+                                                        hasMinCapacity(9)))
+                                                .usable(isReadyAndUnlocked())));
         }
 
         private static void registerPart10(Map<String, Card> cards) {
@@ -6963,22 +6551,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(allOf(vampireWith("chi"), hasSect(Sect.ANARCH)))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dem"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(allOf(vampireWith("dem"), hasSect(Sect.ANARCH)))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pro"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(allOf(vampireWith("pro"), hasSect(Sect.ANARCH)))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101761")
                                 .name("Shattering Crescendo")
@@ -6987,19 +6569,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("pro"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("mel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("mel"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("mel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("mel"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101762")
                                 .name("Sheepdog")
@@ -7007,7 +6586,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101763")
                                 .name("Shell Break")
@@ -7015,8 +6594,8 @@ final class StandardCardsActions {
                                 .clan("Giovanni")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Giovanni"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101765")
                                 .name("Shepherd's Innocence")
@@ -7025,14 +6604,12 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("ani"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101772")
                                 .name("Show of Force")
@@ -7042,14 +6619,14 @@ final class StandardCardsActions {
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(1)
                                                                 .directed(true))
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("pot", "pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWithAll("pot", "pre"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(2)
                                                                 .directed(true))
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("pot", "pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithAllSuperior("pot", "pre"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102295")
                                 .name("Shroud of Decay")
@@ -7060,17 +6637,16 @@ final class StandardCardsActions {
                                                                 .bleed(1)
                                                                 .directed(true)
                                                                 .resolveAction(StandardGameActions::resolveShroudOfDecayInferior))
-                                                .assignable(allOf(isVampire(), hasDiscipline("obl")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("obl"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .directed(true)
                                                                 .resolveAction(StandardGameActions::resolveShroudOfDecaySuperior))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
+                                                .assignable(vampireWithSuperior("obl"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                StandardGameActions.hasPreySevenAshHeapCards()))));
+                                                        isReadyAndUnlocked(),
+                                                        StandardGameActions.hasPreySevenAshHeapCards()))));
 
                 add(cards, CardBuilder.create("101777")
                                 .name("Sibyl's Tongue")
@@ -7079,8 +6655,8 @@ final class StandardCardsActions {
                                 .bloodCost("X")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Malkavian antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Malkavian antitribu"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101784")
                                 .name("Siphon")
@@ -7088,24 +6664,23 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101787")
                                 .name("Sires Command, Childer Inherit")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.LAIBON))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101788")
                                 .name("Sixth Tradition: Destruction")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(),
-                                                                hasAnyTitle(Title.JUSTICAR, Title.PRINCE)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithTitle(Title.JUSTICAR, Title.PRINCE))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101789")
                                 .name("Skaald")
@@ -7114,11 +6689,10 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasClan("Gangrel"),
-                                                                isNonTitled(),
-                                                                hasMinCapacity(5)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                        vampireOfClan("Gangrel"),
+                                                        isNonTitled(),
+                                                        hasMinCapacity(5)))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101796")
                                 .name("Skullduggery")
@@ -7126,19 +6700,16 @@ final class StandardCardsActions {
                                 .disciplines("obf pre pro")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("obf"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("pre"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pro"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireWith("pro"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101801")
                                 .name("Slaughtering the Herd")
@@ -7150,9 +6721,8 @@ final class StandardCardsActions {
                                                                 .bleed(2)
                                                                 .directed(true)
                                                                 .resolveAction(StandardGameActions::resolveBleedAction))
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))
+                                                .assignable(vampireWith("dom"))
+                                                .usable(readyWithBlood(2))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
@@ -7190,12 +6760,10 @@ final class StandardCardsActions {
                                                                                         .toList();
                                                                 })
                                                                 .build())
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dom")))
+                                                .assignable(vampireWithSuperior("dom"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(2),
-                                                                (game, subject) -> {
+                                                        readyWithBlood(2),
+                                                        (game, subject) -> {
                                                                         if (game == null || subject == null) {
                                                                                 return false;
                                                                         }
@@ -7218,8 +6786,11 @@ final class StandardCardsActions {
                                                 .name("Slaughtering the Herd: Burn 4 Blood to Burn")
                                                 .use()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReady(),
-                                                                canPayBlood(4)))
+                                                .usable(allOf(
+                                                        inPhase(Phase.MINION),
+                                                        isActivePlayer(),
+                                                        isReady(),
+                                                        canPayBlood(4)))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -7273,14 +6844,12 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("dem"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("dem"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101806")
                                 .name("Sleight of Hand")
@@ -7289,14 +6858,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("chi"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("chi"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101809")
                                 .name("Smash and Grab")
@@ -7304,19 +6871,16 @@ final class StandardCardsActions {
                                 .disciplines("ani dem pot")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("ani"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dem"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("dem"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pot"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireWith("pot"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101819")
                                 .name("Social Charm")
@@ -7328,8 +6892,8 @@ final class StandardCardsActions {
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(1)
@@ -7339,8 +6903,8 @@ final class StandardCardsActions {
                                                                                 gainActingPlayerPool(action, 1);
                                                                         }
                                                                 }))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("pre"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101826")
                                 .name("Song of Pan")
@@ -7349,9 +6913,8 @@ final class StandardCardsActions {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Kiasyd")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .assignable(vampireOfClan("Kiasyd"))
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("101828")
                                 .name("Songs of the Distant Vitae")
@@ -7359,12 +6922,12 @@ final class StandardCardsActions {
                                 .disciplines("qui")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("qui"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("qui"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101830")
                                 .name("Soul Decoration")
@@ -7372,12 +6935,12 @@ final class StandardCardsActions {
                                 .disciplines("obf vic")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("obf", "vic")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWithAll("obf", "vic"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("obf", "vic")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithAllSuperior("obf", "vic"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101831")
                                 .name("Soul Feasting")
@@ -7385,12 +6948,12 @@ final class StandardCardsActions {
                                 .disciplines("nec")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101834")
                                 .name("Soul Painting")
@@ -7399,14 +6962,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("aus", "pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWithAll("aus", "pre"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithAllSuperior("aus", "pre"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101835")
                                 .name("Soul Scan")
@@ -7415,14 +6976,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("aus"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("aus")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("aus"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101833")
                                 .name("Soul of the Earth")
@@ -7432,15 +6991,15 @@ final class StandardCardsActions {
                                                 .action()
                                                 .assignable(allOf(isVampire(),
                                                                 hasAnyClan("Tremere", "Tremere antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101838")
                                 .name("Sowing Dissension")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.ANARCH))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101844")
                                 .name("Speed of Thought")
@@ -7449,14 +7008,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("cel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("cel"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("cel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("cel"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101845")
                                 .name("Spell of Life")
@@ -7464,8 +7021,8 @@ final class StandardCardsActions {
                                 .clan("Ministry")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Ministry")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Ministry"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101848")
                                 .name("Spirit Marionette")
@@ -7473,16 +7030,16 @@ final class StandardCardsActions {
                                 .disciplines("obe dom")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("dom"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("obe"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("obe"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102297")
                                 .name("Split the Veil")
@@ -7501,15 +7058,17 @@ final class StandardCardsActions {
                                                                                         game.view().appendCurrentActionLogDetail(
                                                                                                         "entered play with 2 counters");
                                                                                 })))
-                                                .assignable(allOf(isVampire(), hasClan("Hecata")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .assignable(vampireOfClan("Hecata"))
+                                                .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102297:burn_counter")
                                                 .name("Split the Veil: Burn 1 Counter")
                                                 .use()
                                                 .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer()))
+                                                .usable(allOf(
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject instanceof PlayerView player
                                                                 && provider.isInPlay()
@@ -7558,27 +7117,24 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("dom"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("myt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("myt"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("myt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("myt"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101866")
                                 .name("Stealing Years")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.ANARCH))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101895")
                                 .name("Sudario Refraction")
@@ -7586,8 +7142,8 @@ final class StandardCardsActions {
                                 .clan("Giovanni")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Giovanni")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Giovanni"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101897")
                                 .name("Summon History")
@@ -7596,12 +7152,12 @@ final class StandardCardsActions {
                                 .bloodCost("X")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("tem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("tem"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("tem"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101898")
                                 .name("Summon Soul")
@@ -7609,12 +7165,12 @@ final class StandardCardsActions {
                                 .disciplines("nec")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101900")
                                 .name("Summon the Abyss")
@@ -7623,14 +7179,12 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(vampireWith("obt"))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireWithSuperior("obt"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101901")
                                 .name("Summon the Serpent")
@@ -7639,17 +7193,16 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Ministry")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireOfClan("Ministry"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101903")
                                 .name("Sunrise Service")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.SABBAT))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101911")
                                 .name("Suspension of Disbelief")
@@ -7657,12 +7210,12 @@ final class StandardCardsActions {
                                 .disciplines("chi")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("chi"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("chi"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101946")
                                 .name("Tattoo Signal")
@@ -7671,7 +7224,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isSeraph()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
         }
 
         private static void registerPart11(Map<String, Card> cards) {
@@ -7681,12 +7234,12 @@ final class StandardCardsActions {
                                 .disciplines("ani")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("ani"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101954")
                                 .name("Temptation")
@@ -7695,14 +7248,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("ser"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101964")
                                 .name("Thanks for the Donation")
@@ -7710,8 +7261,8 @@ final class StandardCardsActions {
                                 .disciplines("dom")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWith("dom"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100030")
                                 .name("The Ailing Spirit")
@@ -7719,16 +7270,16 @@ final class StandardCardsActions {
                                 .disciplines("obe dom")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("dom"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("obe"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("obe"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100147")
                                 .name("The Becoming")
@@ -7737,8 +7288,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isNonSterile()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100278")
                                 .name("The Call")
@@ -7746,12 +7296,12 @@ final class StandardCardsActions {
                                 .disciplines("aus dem")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("aus", "dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWithAll("aus", "dem"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithAllSuperior("aus", "dem"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100633")
                                 .name("The Embrace")
@@ -7761,8 +7311,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isNonSterile()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("100665")
                                 .name("The Eternal Mask")
@@ -7771,14 +7320,12 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("ser"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("100786")
                                 .name("The Framing")
@@ -7786,9 +7333,8 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireOfSect(Sect.ANARCH))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("102290")
                                 .name("The Gate of Acheron")
@@ -7806,19 +7352,19 @@ final class StandardCardsActions {
                                                                                         game.checkContest(card);
                                                                                         game.reconcile();
                                                                                 })))
-                                                .assignable(allOf(isVampire(), hasClan("Hecata")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireOfClan("Hecata"))
+                                                .usable(isReadyAndUnlocked()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102290:unlock_counter")
                                                 .name("The Gate of Acheron: Add 1 Counter")
                                                 .use()
                                                 .mandatory()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer(),
-                                                                (game, subject) -> game != null && game.view()
+                                                        isPlayer(),
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer(),
+                                                        (game, subject) -> game != null && game.view()
                                                                                 .currentGameAction().isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -7842,11 +7388,11 @@ final class StandardCardsActions {
                                                 .mandatory()
                                                 .assignable(isPlayer())
                                                 .usable(allOf(
-                                                                isPlayer(),
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isActivePlayer(),
-                                                                (game, subject) -> game != null && game.view()
+                                                        isPlayer(),
+                                                        inPhase(Phase.UNLOCK),
+                                                        inWindow(GameWindow.UNLOCK_PHASE),
+                                                        isActivePlayer(),
+                                                        (game, subject) -> game != null && game.view()
                                                                                 .currentGameAction().isEmpty()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
@@ -7946,7 +7492,7 @@ final class StandardCardsActions {
                                                                                                                 Attributes.COUNTERS,
                                                                                                                 0)
                                                                                                                 + 1))))
-                                                .assignable(allOf(isVampire(), hasClan("Hecata"), hasMinCapacity(4)))
+                                                .assignable(allOf(vampireOfClan("Hecata"), hasMinCapacity(4)))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
@@ -7977,12 +7523,12 @@ final class StandardCardsActions {
                                 .disciplines("dem")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("dem"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("dem"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101263")
                                 .name("The Name Forgotten")
@@ -7990,12 +7536,12 @@ final class StandardCardsActions {
                                 .disciplines("tha")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("tha"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("tha"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101371")
                                 .name("The Path of the Scorched Heart")
@@ -8003,8 +7549,8 @@ final class StandardCardsActions {
                                 .clan("True Brujah")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("True Brujah")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("True Brujah"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102232")
                                 .name("The Platinum Protocol")
@@ -8017,18 +7563,16 @@ final class StandardCardsActions {
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("obf"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(1)
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("pre"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(0)
@@ -8036,9 +7580,8 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> StandardGameActions
                                                                                 .resolvePlatinumProtocolAction(game,
                                                                                                 action, true)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("pro"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("pro"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(1)
@@ -8046,11 +7589,8 @@ final class StandardCardsActions {
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> resolveBleedAction(
                                                                                 game, action)))
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("obf", "pre"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWithAll("obf", "pre"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(0)
@@ -8059,11 +7599,8 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> StandardGameActions
                                                                                 .resolvePlatinumProtocolAction(game,
                                                                                                 action, true)))
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("obf", "pro"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWithAll("obf", "pro"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(1)
@@ -8071,11 +7608,8 @@ final class StandardCardsActions {
                                                                 .resolveAction((game, action) -> StandardGameActions
                                                                                 .resolvePlatinumProtocolAction(game,
                                                                                                 action, true)))
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("pre", "pro"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWithAll("pre", "pro"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(1)
@@ -8085,10 +7619,9 @@ final class StandardCardsActions {
                                                                                 .resolvePlatinumProtocolAction(game,
                                                                                                 action, true)))
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAllDisciplines("obf", "pre", "pro"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                        vampireWithAll("obf", "pre", "pro"),
+                                                        hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101422")
                                 .name("The Portrait")
@@ -8097,9 +7630,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Toreador")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Toreador"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101620")
                                 .name("The Return to Innocence")
@@ -8109,16 +7641,15 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(4)))));
+                                                .usable(readyWithBlood(4))));
 
                 add(cards, CardBuilder.create("101863")
                                 .name("The Status Perfectus")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.ANARCH))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101902")
                                 .name("The Summoning")
@@ -8126,12 +7657,12 @@ final class StandardCardsActions {
                                 .disciplines("pre")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("pre"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102024")
                                 .name("The Trick of the Danya")
@@ -8140,9 +7671,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWith("chi"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102181")
                                 .name("The Wildebeest")
@@ -8151,9 +7681,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Ahrimane")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Ahrimane"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102193")
                                 .name("The World's a Canvas")
@@ -8162,22 +7691,16 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dom"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(allOf(vampireWith("dom"), hasSect(Sect.ANARCH)))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2))))
+                                                .assignable(allOf(vampireWith("obf"), hasSect(Sect.ANARCH)))
+                                                .usable(readyWithBlood(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("vic"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(allOf(vampireWith("vic"), hasSect(Sect.ANARCH)))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("101971")
                                 .name("Thin-Blooded Seer")
@@ -8187,8 +7710,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(isVampire(), isNonSterile(), hasMaxCapacity(2)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101972")
                                 .name("Thing")
@@ -8204,9 +7726,10 @@ final class StandardCardsActions {
                                                 .argumentValidator(Attributes.TARGET_CARD,
                                                                 uncontrolledVampireTargetValidator(
                                                                                 allOf(isVampire(), hasClan("Gangrel"))))
-                                                .assignable(allOf(isVampire(), hasClan("Gangrel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                hasUncontrolledVampireMatching(allOf(isVampire(),
+                                                .assignable(vampireOfClan("Gangrel"))
+                                                .usable(allOf(
+                                                        isReadyAndUnlocked(),
+                                                        hasUncontrolledVampireMatching(allOf(isVampire(),
                                                                                 hasClan("Gangrel")))))));
 
                 add(cards, CardBuilder.create("101973")
@@ -8217,11 +7740,9 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnyTitle(Title.JUSTICAR, Title.PRINCE),
-                                                                isNonSterile()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                        vampireWithTitle(Title.JUSTICAR, Title.PRINCE),
+                                                        isNonSterile()))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("101977")
                                 .name("Threading the Path of Orpheus")
@@ -8229,8 +7750,8 @@ final class StandardCardsActions {
                                 .clan("Harbinger of Skulls")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Harbinger of Skulls")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Harbinger of Skulls"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101981")
                                 .name("Thrones Crumble")
@@ -8238,12 +7759,12 @@ final class StandardCardsActions {
                                 .disciplines("ser")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ser"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("ser"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101984")
                                 .name("Tier of Souls")
@@ -8258,11 +7779,10 @@ final class StandardCardsActions {
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions
                                                                                 .preyMinionWithBloodOrLifeTargetValidator())
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
+                                                .assignable(vampireWith("ani"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                StandardGameActions.hasPreyMinionWithBloodOrLife())))
+                                                        isReadyAndUnlocked(),
+                                                        StandardGameActions.hasPreyMinionWithBloodOrLife())))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .directed(true)
@@ -8272,12 +7792,11 @@ final class StandardCardsActions {
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 StandardGameActions
                                                                                 .preyMinionWithBloodOrLifeTargetValidator())
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
+                                                .assignable(vampireWithSuperior("ani"))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                StandardGameActions.hasPreyMinionWithBloodOrLife(),
-                                                                (game, subject) -> !StandardGameActions
+                                                        isReadyAndUnlocked(),
+                                                        StandardGameActions.hasPreyMinionWithBloodOrLife(),
+                                                        (game, subject) -> !StandardGameActions
                                                                                 .hasAttachedCard(subject, "101984"))))
                                 .providedGameAction(StandardGameActions.burnInPlayCardAction("101984")));
 
@@ -8287,12 +7806,12 @@ final class StandardCardsActions {
                                 .disciplines("dem")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("dem"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("dem"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102007")
                                 .name("Trainer")
@@ -8300,20 +7819,20 @@ final class StandardCardsActions {
                                 .disciplines("ani")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("ani"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102013")
                                 .name("Travelers Obey the Tenets")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasTitle(Title.MAGAJI)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithTitle(Title.MAGAJI))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102025")
                                 .name("Triole's Revenge")
@@ -8322,9 +7841,8 @@ final class StandardCardsActions {
                                 .bloodCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Brujah")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                .assignable(vampireOfClan("Brujah"))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("102045")
                                 .name("Truth of Blood")
@@ -8332,12 +7850,12 @@ final class StandardCardsActions {
                                 .disciplines("aus qui")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllDisciplines("aus", "qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWithAll("aus", "qui"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "qui")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithAllSuperior("aus", "qui"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102046")
                                 .name("Tumnimos")
@@ -8348,12 +7866,10 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasClan("Ravnos"),
-                                                                isNonSterile(),
-                                                                hasMinCapacity(5)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
+                                                        vampireOfClan("Ravnos"),
+                                                        isNonSterile(),
+                                                        hasMinCapacity(5)))
+                                                .usable(readyWithBlood(2))));
 
                 add(cards, CardBuilder.create("102306")
                                 .name("Umbrous Clutch")
@@ -8381,8 +7897,8 @@ final class StandardCardsActions {
                                                                                                                 .getView(UUID.fromString(
                                                                                                                                 valueStr.trim()))
                                                                                                                 .controllerId()))
-                                                .assignable(allOf(isVampire(), hasDiscipline("obl")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("obl"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
@@ -8401,8 +7917,8 @@ final class StandardCardsActions {
                                                                                                                 .getView(UUID.fromString(
                                                                                                                                 valueStr.trim()))
                                                                                                                 .controllerId()))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("obl"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102056")
                                 .name("Unburdening the Bestial Soul")
@@ -8410,16 +7926,16 @@ final class StandardCardsActions {
                                 .disciplines("obe ani")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("ani"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("obe"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obe")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("obe"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102063")
                                 .name("Under Siege")
@@ -8444,23 +7960,22 @@ final class StandardCardsActions {
                                                                                                                         card);
                                                                                                         player.reconcile();
                                                                                                 }))))
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT), isTitled()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))
+                                                .assignable(allOf(vampireOfSect(Sect.SABBAT), isTitled()))
+                                                .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .providedGameAction(GameActionDefinitionBuilder.create("102063:block")
                                                 .name("Under Siege: Burn 1 Counter to Unlock and Block with +1 Intercept")
                                                 .use()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
+                                                .assignable(vampireOfSect(Sect.SABBAT))
                                                 .usable(allOf(
-                                                                isReady(),
-                                                                hasActiveAction(),
-                                                                inActionState(
+                                                        isReady(),
+                                                        hasActiveAction(),
+                                                        inActionState(
                                                                                 net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS,
                                                                                 net.vekn.vtes.enums.ActionState.BLOCK_ATTEMPT),
-                                                                hasImpulse(),
-                                                                not(isActingPlayer()),
-                                                                (game, subject) -> {
+                                                        hasImpulse(),
+                                                        not(isActingPlayer()),
+                                                        (game, subject) -> {
                                                                         if (game == null || subject == null) {
                                                                                 return false;
                                                                         }
@@ -8542,19 +8057,16 @@ final class StandardCardsActions {
                                 .disciplines("chi pre qui")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("chi"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("chi"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(allOf(vampireWith("pre"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("qui"),
-                                                                hasSect(Sect.ANARCH)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(allOf(vampireWith("qui"), hasSect(Sect.ANARCH)))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102076")
                                 .name("Unleash Hell's Fury")
@@ -8564,15 +8076,12 @@ final class StandardCardsActions {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dai"), isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2))))
+                                                .assignable(allOf(vampireWith("dai"), isInfernal()))
+                                                .usable(readyWithPool(2)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dai"),
-                                                                isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(2)))));
+                                                .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
+                                                .usable(readyWithPool(2))));
 
                 add(cards, CardBuilder.create("102082")
                                 .name("Unwholesome Bond")
@@ -8580,12 +8089,12 @@ final class StandardCardsActions {
                                 .disciplines("san")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("san")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("san"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("san")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("san"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102093")
                                 .name("Vaticination")
@@ -8594,8 +8103,8 @@ final class StandardCardsActions {
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("True Brujah")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("True Brujah"))
+                                                .usable(isReadyAndUnlocked())));
         }
 
         private static void registerPart12(Map<String, Card> cards) {
@@ -8604,11 +8113,8 @@ final class StandardCardsActions {
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL,
-                                                                                Title.PRISCUS, Title.REGENT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102112")
                                 .name("Vermin Channel")
@@ -8617,9 +8123,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Nosferatu antitribu")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Nosferatu antitribu"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102118")
                                 .name("Victim of Habit")
@@ -8628,8 +8133,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isVampire())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102122")
                                 .name("Violation of Trust")
@@ -8637,7 +8141,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102125")
                                 .name("Visionquest")
@@ -8645,8 +8149,8 @@ final class StandardCardsActions {
                                 .clan("Ahrimane")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Ahrimane")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfClan("Ahrimane"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102135")
                                 .name("Vulture's Buffet")
@@ -8654,27 +8158,24 @@ final class StandardCardsActions {
                                 .disciplines("spi obf")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("obf"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("spi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("spi"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("spi")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("spi"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102145")
                                 .name("War Party")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(
-                                                                isVampire(),
-                                                                hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL,
-                                                                                Title.PRISCUS, Title.REGENT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102146")
                                 .name("Warding the Beast")
@@ -8682,16 +8183,16 @@ final class StandardCardsActions {
                                 .disciplines("val pre")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("pre"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("val")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("val"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("val"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102159")
                                 .name("Waters of Duat")
@@ -8702,12 +8203,10 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(allOf(
-                                                                isVampire(),
-                                                                hasClan("Ministry"),
-                                                                isNonSterile(),
-                                                                hasMinCapacity(5)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                        vampireOfClan("Ministry"),
+                                                        isNonSterile(),
+                                                        hasMinCapacity(5)))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102160")
                                 .name("Wave of Insanity")
@@ -8715,12 +8214,12 @@ final class StandardCardsActions {
                                 .disciplines("dem")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                                .assignable(vampireWith("dem"))
+                                                .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("dem")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithSuperior("dem"))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102165")
                                 .name("Web of Knives Recruit")
@@ -8730,9 +8229,8 @@ final class StandardCardsActions {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                .assignable(vampireOfClan("Banu Haqim"))
+                                                .usable(readyWithPool(1))));
 
                 add(cards, CardBuilder.create("102172")
                                 .name("Well-Marked")
@@ -8740,9 +8238,8 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfSect(Sect.LAIBON))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102175")
                                 .name("Whispers from the Dead")
@@ -8751,22 +8248,20 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                .assignable(vampireWith("nec"))
+                                                .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireWithSuperior("nec"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102182")
                                 .name("Will of the Council")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasTitle(Title.PRIMOGEN)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireWithTitle(Title.PRIMOGEN))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102187")
                                 .name("Wise Spider")
@@ -8775,17 +8270,16 @@ final class StandardCardsActions {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasClan("Akunanse")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                .assignable(vampireOfClan("Akunanse"))
+                                                .usable(readyWithBlood(1))));
 
                 add(cards, CardBuilder.create("102206")
                                 .name("Zillah's Tears")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .assignable(vampireOfSect(Sect.SABBAT))
+                                                .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("102209")
                                 .name("Zip Line")
@@ -8793,7 +8287,7 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(isMinion())
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(isReadyAndUnlocked())));
         }
 
         private static boolean hasEquippableLibraryEquipment(net.vekn.vtes.Game game,

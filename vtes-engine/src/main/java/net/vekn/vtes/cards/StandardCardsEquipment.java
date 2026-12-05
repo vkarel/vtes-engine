@@ -88,7 +88,7 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 2, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("100032")
                 .name("AK-47")
@@ -114,7 +114,7 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 5, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(5)))
+                        .usable(readyWithPool(5))
                         .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100003")
@@ -130,7 +130,7 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100024")
                 .name("Agate Talisman")
@@ -138,7 +138,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(isVampire(), hasMinCapacity(4)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100045")
                 .name("Ambulance")
@@ -147,7 +147,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100048")
                 .name("Amulet of Temporal Perception")
@@ -155,7 +155,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100053")
                 .name("Anarch Manifesto, An")
@@ -163,7 +163,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100086")
                 .name("Argent Baton")
@@ -171,7 +171,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100107")
                 .name("Assault Rifle")
@@ -197,7 +197,7 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 5, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(5)))
+                        .usable(readyWithPool(5))
                         .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100127")
@@ -207,12 +207,12 @@ final class StandardCardsEquipment {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasDiscipline("nec")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1))))
+                        .assignable(vampireWith("nec"))
+                        .usable(readyWithBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("nec")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .assignable(vampireWithSuperior("nec"))
+                        .usable(readyWithBlood(1))));
 
         add(cards, CardBuilder.create("100130")
                 .name("Bang Nakh \u2014 Tiger's Claws")
@@ -221,7 +221,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("100133")
                 .name("Banshee Ironwail")
@@ -230,7 +230,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("100137")
                 .name("Baseball Bat")
@@ -239,7 +239,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100139")
                 .name("Bastard Sword")
@@ -248,7 +248,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100152")
                 .name("Beretta 9mm")
@@ -257,7 +257,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100166")
                 .name("Black Gloves")
@@ -266,7 +266,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(3)))));
+                        .usable(readyWithPool(3))));
 
         add(cards, CardBuilder.create("100175")
                 .name("Blade of Bellona")
@@ -274,8 +274,8 @@ final class StandardCardsEquipment {
                 .clan("Salubri antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Salubri antitribu")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .assignable(vampireOfClan("Salubri antitribu"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100176")
                 .name("Blade of Enoch")
@@ -284,7 +284,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(isVampire(), hasMinCapacity(6)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100209")
                 .name("Blood Shield")
@@ -293,8 +293,8 @@ final class StandardCardsEquipment {
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Osebo")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .assignable(vampireOfClan("Osebo"))
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("100212")
                 .name("Blood Tears of Kephran")
@@ -302,7 +302,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100223")
                 .name("Bloodstone")
@@ -310,7 +310,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100226")
                 .name("Blow Torch")
@@ -319,15 +319,15 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("100229")
                 .name("Body Bag")
                 .type("Equipment")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .assignable(vampireOfSect(Sect.ANARCH))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100233")
                 .name("Bomb")
@@ -336,7 +336,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100243")
                 .name("Bowl of Convergence")
@@ -352,7 +352,7 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1))))
+                        .usable(readyWithPool(1)))
                 .providedGameAction(GameActionDefinitionBuilder.create("100243:aus_intercept")
                         .name("Bowl of Convergence [AUS]: Burn 1 Blood for +1 Intercept")
                         .use()
@@ -395,7 +395,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100267")
                 .name("Bundi")
@@ -404,7 +404,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("100287")
                 .name("Camera Phone")
@@ -412,7 +412,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100291")
                 .name("Canopic Jar")
@@ -420,12 +420,12 @@ final class StandardCardsEquipment {
                 .disciplines("ser")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasDiscipline("ser")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                        .assignable(vampireWith("ser"))
+                        .usable(isReadyAndUnlocked()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .assignable(vampireWithSuperior("ser"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100306")
                 .name("Catacombs")
@@ -434,7 +434,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(readyWithBlood(1))));
 
         add(cards, CardBuilder.create("100317")
                 .name("Chainsaw")
@@ -443,7 +443,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("100319")
                 .name("Chalice of Kinship")
@@ -451,10 +451,8 @@ final class StandardCardsEquipment {
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnyTitle(Title.CARDINAL, Title.PRISCUS, Title.REGENT)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .assignable(vampireWithTitle(Title.CARDINAL, Title.PRISCUS, Title.REGENT))
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100325")
                 .name("Changeling Skin Mask")
@@ -463,7 +461,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100361")
                 .name("Cloak of the Abalone")
@@ -471,7 +469,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100373")
                 .name("Codex of the Damned")
@@ -479,7 +477,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100374")
                 .name("Codex of the Edenic Groundskeepers")
@@ -493,7 +491,7 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1))))
+                        .usable(readyWithPool(1)))
                 .providedGameAction(GameActionDefinitionBuilder.create("100374:bleed")
                         .name("Codex of the Edenic Groundskeepers: Bleed (1 Blood)")
                         .action(ActionDefinition.builder("100374:bleed")
@@ -505,12 +503,8 @@ final class StandardCardsEquipment {
                                 })
                                 .build())
                         .assignable(isVampire())
-                        .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))
-                        .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isContested()
-                                && subject != null
-                                && subject.id().equals(provider.attachedToId().orElse(null)))));
+                        .usable(readyWithBlood(1))
+                        .usable(providerAttachedToSubject())));
 
         add(cards, CardBuilder.create("100379")
                 .name("Combat Shotgun")
@@ -519,7 +513,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(3)))));
+                        .usable(readyWithPool(3))));
 
         add(cards, CardBuilder.create("100394")
                 .name("Concoction of Vitality")
@@ -528,7 +522,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100422")
                 .name("Cooler")
@@ -537,7 +531,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100487")
                 .name("Dagger")
@@ -546,7 +540,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
     }
 
     private static void registerPart2(Map<String, Card> cards) {
@@ -557,7 +551,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(2)))));
+                        .usable(readyWithBlood(2))));
 
         add(cards, CardBuilder.create("100516")
                 .name("Deer Rifle")
@@ -566,7 +560,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("100520")
                 .name("Delivery Truck")
@@ -574,7 +568,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100529")
                 .name("Desert Eagle")
@@ -583,7 +577,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100591")
                 .name("Drum of Xipe Totec")
@@ -592,15 +586,15 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("100627")
                 .name("Elixir of Distillation")
                 .type("Equipment")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .assignable(vampireOfSect(Sect.ANARCH))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100641")
                 .name("Enchanted Marionette")
@@ -609,8 +603,8 @@ final class StandardCardsEquipment {
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Malkavian antitribu")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(3)))));
+                        .assignable(vampireOfClan("Malkavian antitribu"))
+                        .usable(readyWithPool(3))));
 
         add(cards, CardBuilder.create("102238")
                 .name("Enhanced Coagulant")
@@ -669,7 +663,7 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100657")
                 .name("Erebus Mask")
@@ -686,8 +680,8 @@ final class StandardCardsEquipment {
                                 .directed(false)
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
-                        .assignable(allOf(isVampire(), hasClan("Harbinger of Skulls")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .assignable(vampireOfClan("Harbinger of Skulls"))
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100678")
                 .name("Eye of Hazimel")
@@ -696,7 +690,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(3)))));
+                        .usable(readyWithPool(3))));
 
         add(cards, CardBuilder.create("100720")
                 .name("Femur of Toomler")
@@ -717,8 +711,8 @@ final class StandardCardsEquipment {
                                 .directed(false)
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 2, 0, null)))
-                        .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))
+                        .assignable(vampireOfClan("Tzimisce"))
+                        .usable(readyWithPool(2))
                         .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100739")
@@ -728,7 +722,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100742")
                 .name("Flamethrower")
@@ -750,7 +744,7 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 4, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(4)))
+                        .usable(readyWithPool(4))
                         .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100743")
@@ -766,7 +760,6 @@ final class StandardCardsEquipment {
                                 }))
                         .assignable(isMinion())
                         .usable(allOf(
-                                inPhase(Phase.MINION),
                                 isReadyAndUnlocked(),
                                 (game, subject) -> game != null
                                         && !game.view().optionalBoolean(Attributes.FLAMING_CANDLE_EQUIPPED, false)
@@ -812,7 +805,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100754")
                 .name("Foldable Machine Gun")
@@ -821,7 +814,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("100810")
                 .name("Garrote")
@@ -830,7 +823,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100811")
                 .name("Gas-Powered Chainsaw")
@@ -839,7 +832,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100847")
                 .name("Gran Madre di Dio, Italy")
@@ -847,7 +840,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100857")
                 .name("Grenade")
@@ -855,7 +848,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100865")
                 .name("Guarded Rubrics")
@@ -864,7 +857,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(isVampire(), isBlackHand()))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100882")
                 .name("Hand of Conrad")
@@ -873,7 +866,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100898")
                 .name("Hawg")
@@ -881,7 +874,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100903")
                 .name("Heart of Nizchetus")
@@ -895,7 +888,7 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1))))
+                        .usable(readyWithPool(1)))
                 .providedGameAction(GameActionDefinitionBuilder.create("100903:draw")
                         .name("Heart of Nizchetus: Draw up to 3 Cards")
                         .use()
@@ -979,7 +972,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(3)))));
+                        .usable(readyWithPool(3))));
 
         add(cards, CardBuilder.create("100930")
                 .name("Highway Haven: RV")
@@ -987,7 +980,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101007")
                 .name("IR Goggles")
@@ -995,7 +988,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100964")
                 .name("Improvised Flamethrower")
@@ -1004,7 +997,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("100972")
                 .name("Incriminating Videotape")
@@ -1013,7 +1006,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100989")
                 .name("Inscription")
@@ -1021,12 +1014,12 @@ final class StandardCardsEquipment {
                 .disciplines("tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                        .assignable(vampireWith("tha"))
+                        .usable(isReadyAndUnlocked()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .assignable(vampireWithSuperior("tha"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101002")
                 .name("Inveraray, Scotland")
@@ -1035,7 +1028,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(readyWithBlood(1))));
 
         add(cards, CardBuilder.create("101014")
                 .name("Ivory Bow")
@@ -1058,7 +1051,7 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101020")
                 .name("Jar of Skin Eaters")
@@ -1067,7 +1060,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(isVampire(), hasAnyClan("Tremere", "Tremere antitribu")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101025")
                 .name("Joumlon's Axe")
@@ -1075,7 +1068,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101026")
                 .name("Journal of Hrorsh")
@@ -1084,8 +1077,8 @@ final class StandardCardsEquipment {
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Salubri")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .assignable(vampireOfClan("Salubri"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101032")
                 .name("Kali's Fang")
@@ -1094,8 +1087,8 @@ final class StandardCardsEquipment {
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .assignable(vampireOfClan("Banu Haqim"))
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("101033")
                 .name("Karavalanisha Vrana")
@@ -1104,8 +1097,8 @@ final class StandardCardsEquipment {
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .assignable(vampireOfClan("Ravnos"))
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("101035")
                 .name("Kaymakli Fragment")
@@ -1113,7 +1106,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101037")
                 .name("Kduva's Mask")
@@ -1121,8 +1114,8 @@ final class StandardCardsEquipment {
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .assignable(vampireOfSect(Sect.LAIBON))
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("101039")
                 .name("Kerrie")
@@ -1130,8 +1123,8 @@ final class StandardCardsEquipment {
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .assignable(vampireOfSect(Sect.LAIBON))
+                        .usable(readyWithPool(1))));
     }
 
     private static void registerPart3(Map<String, Card> cards) {
@@ -1146,7 +1139,8 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1),
+                        .usable(allOf(
+                                readyWithPool(1),
                                 (game, subject) -> subject != null && subject.attachedViews().stream()
                                         .noneMatch(v -> v.isInPlay()
                                                 && !v.isContested()
@@ -1205,7 +1199,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(3)))));
+                        .usable(readyWithPool(3))));
 
         add(cards, CardBuilder.create("101073")
                 .name("Laptop Computer")
@@ -1219,11 +1213,7 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(
-                                inPhase(Phase.MINION),
-                                isReadyAndUnlocked(),
-                                canPayPool(1),
-                                notHasAttachedCard("101073")))));
+                        .usable(allOf(readyWithPool(1), notHasAttachedCard("101073")))));
 
         add(cards, CardBuilder.create("101080")
                 .name("Learjet")
@@ -1232,7 +1222,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101081")
                 .name("Leather Jacket")
@@ -1240,7 +1230,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101106")
                 .name("Light Intensifying Goggles")
@@ -1248,7 +1238,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101114")
                 .name("Living Manse")
@@ -1263,11 +1253,9 @@ final class StandardCardsEquipment {
                                 .directed(false)
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 1, 0, 0, null)))
-                        .assignable(allOf(isVampire(), hasClan("Tzimisce")))
+                        .assignable(vampireOfClan("Tzimisce"))
                         .usable(allOf(
-                                inPhase(Phase.MINION),
-                                isReadyAndUnlocked(),
-                                canPayBlood(1),
+                                readyWithBlood(1),
                                 (game, subject) -> subject != null
                                         && subject.attachedViews().stream().noneMatch(att -> att.isInPlay()
                                                 && !att.isContested()
@@ -1303,7 +1291,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(isImbued(), hasClan("Avenger")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101117")
                 .name("Local 1111")
@@ -1311,8 +1299,8 @@ final class StandardCardsEquipment {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(2)))));
+                        .assignable(vampireOfSect(Sect.SABBAT))
+                        .usable(readyWithBlood(2))));
 
         add(cards, CardBuilder.create("101135")
                 .name("Lyndhurst Estate, New York")
@@ -1321,7 +1309,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(3)))));
+                        .usable(readyWithBlood(3))));
 
         add(cards, CardBuilder.create("101168")
                 .name("Mark V")
@@ -1330,7 +1318,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("101174")
                 .name("Martinelli's Ring")
@@ -1338,7 +1326,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101190")
                 .name("Meat Cleaver")
@@ -1347,7 +1335,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101191")
                 .name("Meat Hook")
@@ -1355,7 +1343,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101232")
                 .name("Mokol\u00e9 Blood")
@@ -1364,8 +1352,8 @@ final class StandardCardsEquipment {
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Ministry")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .assignable(vampireOfClan("Ministry"))
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101240")
                 .name("Monocle of Clarity")
@@ -1373,7 +1361,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101252")
                 .name("Mummy's Tongue")
@@ -1382,8 +1370,8 @@ final class StandardCardsEquipment {
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Ministry")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .assignable(vampireOfClan("Ministry"))
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101287")
                 .name("Nightstick")
@@ -1392,15 +1380,15 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101289")
                 .name("Nkishi")
                 .type("Equipment")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasSect(Sect.LAIBON)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .assignable(vampireOfSect(Sect.LAIBON))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101328")
                 .name("Orb of Ulain")
@@ -1408,7 +1396,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101345")
                 .name("Palatial Estate")
@@ -1417,7 +1405,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(2)))));
+                        .usable(readyWithBlood(2))));
 
         add(cards, CardBuilder.create("101398")
                 .name("Phased Motion Detector")
@@ -1425,7 +1413,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101400")
                 .name("Pier 13, Port of Baltimore")
@@ -1434,7 +1422,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(2)))));
+                        .usable(readyWithBlood(2))));
 
         add(cards, CardBuilder.create("101408")
                 .name("Poker")
@@ -1442,7 +1430,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101409")
                 .name("Polaris Coach")
@@ -1451,7 +1439,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(readyWithBlood(1))));
 
         add(cards, CardBuilder.create("101427")
                 .name("Powder of Rigidity")
@@ -1459,7 +1447,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101656")
                 .name("RPG Launcher")
@@ -1468,7 +1456,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("101596")
                 .name("Reliquary: Akunanse Remains")
@@ -1477,8 +1465,8 @@ final class StandardCardsEquipment {
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Akunanse")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .assignable(vampireOfClan("Akunanse"))
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101597")
                 .name("Reliquary: Biague")
@@ -1486,7 +1474,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101598")
                 .name("Reliquary: Shango Remains")
@@ -1494,8 +1482,8 @@ final class StandardCardsEquipment {
                 .clan("Banu Haqim")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .assignable(vampireOfClan("Banu Haqim"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101599")
                 .name("Reliquary: Trinket")
@@ -1504,7 +1492,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("102359")
                 .name("Righteous Blade")
@@ -1527,8 +1515,8 @@ final class StandardCardsEquipment {
                                 .directed(false)
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 0, 0, null)))
-                        .assignable(allOf(isVampire(), hasClan("Salubri")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .assignable(vampireOfClan("Salubri"))
+                        .usable(isReadyAndUnlocked())
                         .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("102243")
@@ -1538,7 +1526,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101643")
                 .name("Ritual Scalpel")
@@ -1547,8 +1535,8 @@ final class StandardCardsEquipment {
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Nagaraja")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .assignable(vampireOfClan("Nagaraja"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101655")
                 .name("Rowan Ring")
@@ -1557,7 +1545,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101658")
                 .name("Ruins of Ceoris")
@@ -1565,8 +1553,8 @@ final class StandardCardsEquipment {
                 .clan("Tremere antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Tremere antitribu")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .assignable(vampireOfClan("Tremere antitribu"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101660")
                 .name("Ruins of Villers Abbey, Belgium")
@@ -1574,7 +1562,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101670")
                 .name("Sacr\u00e9-C\u0153ur Cathedral, France")
@@ -1583,7 +1571,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(2)))));
+                        .usable(readyWithBlood(2))));
 
         add(cards, CardBuilder.create("101676")
                 .name("San Lorenzo de El Escorial, Spain")
@@ -1592,7 +1580,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(readyWithBlood(1))));
 
         add(cards, CardBuilder.create("101677")
                 .name("San Nicol\u00e1s de los Servitas")
@@ -1601,8 +1589,8 @@ final class StandardCardsEquipment {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Lasombra")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(2)))));
+                        .assignable(vampireOfClan("Lasombra"))
+                        .usable(readyWithBlood(2))));
     }
 
     private static void registerPart4(Map<String, Card> cards) {
@@ -1613,7 +1601,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101685")
                 .name("Sawed-Off Shotgun")
@@ -1622,7 +1610,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("101703")
                 .name("Seal of Veddartha")
@@ -1631,7 +1619,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(isVampire(), hasMinCapacity(6)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101715")
                 .name("Sengir Dagger")
@@ -1640,7 +1628,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("101732")
                 .name("Shaal Fragment")
@@ -1649,8 +1637,8 @@ final class StandardCardsEquipment {
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Harbinger of Skulls")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .assignable(vampireOfClan("Harbinger of Skulls"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101733")
                 .name("Shackles of Enkidu")
@@ -1659,8 +1647,8 @@ final class StandardCardsEquipment {
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Gangrel")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .assignable(vampireOfClan("Gangrel"))
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("101767")
                 .name("Shilmulo Tarot")
@@ -1683,8 +1671,8 @@ final class StandardCardsEquipment {
                                         game.reconcile();
                                     }
                                 }))
-                        .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                        .assignable(vampireOfClan("Ravnos"))
+                        .usable(isReadyAndUnlocked()))
                 .providedGameAction(GameActionDefinitionBuilder.create("101767:store")
                         .name("Shilmulo Tarot: Store Top Library Card")
                         .use()
@@ -1745,7 +1733,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101814")
                 .name("Smoke Grenade")
@@ -1753,7 +1741,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101816")
                 .name("Sniper Rifle")
@@ -1776,7 +1764,7 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 2, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))
+                        .usable(readyWithPool(2))
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create("101816:set_long_range")
                         .name("Sniper Rifle: Set Range to Long")
@@ -1818,7 +1806,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101846")
                 .name("Spike-Thrower")
@@ -1827,7 +1815,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101856")
                 .name("Sport Bike")
@@ -1841,11 +1829,7 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(
-                                inPhase(Phase.MINION),
-                                isReadyAndUnlocked(),
-                                canPayPool(1),
-                                notHasAttachedCard("101856")))));
+                        .usable(allOf(readyWithPool(1), notHasAttachedCard("101856")))));
 
         add(cards, CardBuilder.create("101860")
                 .name("Starshell Grenade Launcher")
@@ -1854,7 +1838,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("101872")
                 .name("Stolen Police Cruiser")
@@ -1862,7 +1846,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101891")
                 .name("Submachine Gun")
@@ -1871,7 +1855,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(4)))));
+                        .usable(readyWithPool(4))));
 
         add(cards, CardBuilder.create("101919")
                 .name("Sword of Judgment")
@@ -1880,8 +1864,8 @@ final class StandardCardsEquipment {
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Brujah antitribu")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .assignable(vampireOfClan("Brujah antitribu"))
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("101920")
                 .name("Sword of Nuln")
@@ -1890,8 +1874,8 @@ final class StandardCardsEquipment {
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Tremere")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .assignable(vampireOfClan("Tremere"))
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101922")
                 .name("Sword of Troile")
@@ -1900,8 +1884,8 @@ final class StandardCardsEquipment {
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Brujah")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(3)))));
+                        .assignable(vampireOfClan("Brujah"))
+                        .usable(readyWithPool(3))));
 
         add(cards, CardBuilder.create("102261")
                 .name("Sword of the Archangel")
@@ -1941,12 +1925,12 @@ final class StandardCardsEquipment {
                                 .directed(false)
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 2, 0, null)))
-                        .assignable(allOf(isVampire(), hasClan("Salubri")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2))))
+                        .assignable(vampireOfClan("Salubri"))
+                        .usable(readyWithPool(2)))
                 .providedGameAction(GameActionDefinitionBuilder.create("102261:cancel_grapple_or_aim")
                         .name("Sword of the Archangel: Cancel Grapple or Aim Card")
                         .use()
-                        .assignable(allOf(isVampire(), hasClan("Salubri")))
+                        .assignable(vampireOfClan("Salubri"))
                         .usable((game, provider, subject) -> {
                             if (provider == null || !provider.isInPlay() || provider.isContested()
                                     || subject == null
@@ -1985,7 +1969,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(3)))));
+                        .usable(readyWithPool(3))));
 
         add(cards, CardBuilder.create("101932")
                 .name("Talith")
@@ -1993,8 +1977,8 @@ final class StandardCardsEquipment {
                 .clan("Ravnos")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .assignable(vampireOfClan("Ravnos"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101936")
                 .name("Tapestry of Blood")
@@ -2003,7 +1987,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isVampire())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .usable(readyWithBlood(1))));
 
         add(cards, CardBuilder.create("100063")
                 .name("The Ancestor's Talisman")
@@ -2011,8 +1995,8 @@ final class StandardCardsEquipment {
                 .clan("Banu Haqim")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .assignable(vampireOfClan("Banu Haqim"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100071")
                 .name("The Ankara Citadel, Turkey")
@@ -2021,8 +2005,8 @@ final class StandardCardsEquipment {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Tremere")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(2)))));
+                        .assignable(vampireOfClan("Tremere"))
+                        .usable(readyWithBlood(2))));
 
         add(cards, CardBuilder.create("100239")
                 .name("The Book of Going Forth by Night")
@@ -2031,7 +2015,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("100448")
                 .name("The Crimson Sentinel")
@@ -2040,7 +2024,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(readyWithPool(2))));
 
         add(cards, CardBuilder.create("100474")
                 .name("The Crusader Sword")
@@ -2049,7 +2033,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(isMinion(), anyOf(hasTrait("trueFaith"), isImbued())))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101681")
                 .name("The Sargon Fragment")
@@ -2058,7 +2042,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101781")
                 .name("The Signet of King Saul")
@@ -2067,7 +2051,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101962")
                 .name("The Textbook Damnation")
@@ -2076,7 +2060,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101985")
                 .name("Tinglestripe")
@@ -2084,12 +2068,12 @@ final class StandardCardsEquipment {
                 .disciplines("myt")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasDiscipline("myt")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                        .assignable(vampireWith("myt"))
+                        .usable(isReadyAndUnlocked()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasSuperiorDiscipline("myt")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .assignable(vampireWithSuperior("myt"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("102015")
                 .name("Treasured Samadji")
@@ -2104,12 +2088,12 @@ final class StandardCardsEquipment {
                                 .directed(false)
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
-                        .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1))))
+                        .assignable(vampireOfClan("Ravnos"))
+                        .usable(readyWithPool(1)))
                 .providedGameAction(GameActionDefinitionBuilder.create("102015:dodge")
                         .name("Treasured Samadji: Strike: Dodge")
                         .use()
-                        .assignable(allOf(isVampire(), hasClan("Ravnos")))
+                        .assignable(vampireOfClan("Ravnos"))
                         .usable((game, provider, subject) -> {
                             if (provider == null || !provider.isInPlay() || provider.isContested()
                                     || subject == null
@@ -2144,7 +2128,6 @@ final class StandardCardsEquipment {
                                         game, action, 0, 0, 0, null)))
                         .assignable(isMinion())
                         .usable(allOf(
-                                inPhase(Phase.MINION),
                                 isReadyAndUnlocked(),
                                 (game, subject) -> subject != null && subject.attachedViews().stream()
                                         .noneMatch(v -> v.optionalCard()
@@ -2157,7 +2140,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("102114")
                 .name("Vial of Elder Vitae")
@@ -2166,7 +2149,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("102115")
                 .name("Vial of Garou Blood")
@@ -2175,7 +2158,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("102162")
                 .name("Waxen Poetica")
@@ -2184,7 +2167,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("102170")
                 .name("Weirding Stone")
@@ -2193,8 +2176,8 @@ final class StandardCardsEquipment {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))));
+                        .assignable(vampireOfClan("Tzimisce"))
+                        .usable(readyWithBlood(1))));
 
         add(cards, CardBuilder.create("102179")
                 .name("White Phosphorus Grenade")
@@ -2203,7 +2186,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .usable(readyWithPool(1))));
     }
 
     private static void registerPart5(Map<String, Card> cards) {
@@ -2213,7 +2196,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("102192")
                 .name("Wooden Stake")
@@ -2221,7 +2204,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("102196")
                 .name("Writ of Acceptance")
@@ -2229,7 +2212,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("102203")
                 .name("Zaire River Ferry")
@@ -2238,8 +2221,8 @@ final class StandardCardsEquipment {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Lasombra")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(2)))));
+                        .assignable(vampireOfClan("Lasombra"))
+                        .usable(readyWithBlood(2))));
 
         add(cards, CardBuilder.create("102384")
                 .name("Lambreta")
@@ -2247,7 +2230,7 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("102391")
                 .name("Vial of Zapathasura's Vitae")
@@ -2256,8 +2239,8 @@ final class StandardCardsEquipment {
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(isVampire(), hasClan("Ravnos")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))));
+                        .assignable(vampireOfClan("Ravnos"))
+                        .usable(readyWithPool(1))));
     }
 
     private static void add(Map<String, Card> cards, CardBuilder builder) {
