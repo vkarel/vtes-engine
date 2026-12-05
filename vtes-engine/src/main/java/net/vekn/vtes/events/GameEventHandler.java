@@ -1263,6 +1263,7 @@ public class GameEventHandler {
         }
         StandardGameActions.applyPostActionArchetypes(game, action);
         StandardGameActions.applyPostActionForwardMomentum(game, action, outcome);
+        StandardGameActions.applyPostActionCappadocianCrypt(game, action, outcome);
         if (game.views().anyMatch(v -> actionId.equals(v.id()))) {
             action.set(Attributes.ACTION_STEP, ActionState.RESOLVED);
             game.removeEntity(actionId);

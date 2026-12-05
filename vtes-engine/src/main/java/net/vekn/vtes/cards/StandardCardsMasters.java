@@ -1169,15 +1169,12 @@ final class StandardCardsMasters {
                 add(cards, CardBuilder.create("102298")
                                 .name("Cappadocian Crypt")
                                 .type("Master")
+                                .unique()
                                 .location()
                                 .clan("Hecata")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Hecata")))))));
+                                .gameAction(StandardGameActions.locationPlay(
+                                                0,
+                                                controlsMinionMatching(allOf(isReady(), hasClan("Hecata"))))));
 
                 add(cards, CardBuilder.create("100297")
                                 .name("Carfax Abbey")
@@ -1861,14 +1858,103 @@ final class StandardCardsMasters {
                 add(cards, CardBuilder.create("102299")
                                 .name("Dead Pool")
                                 .type("Master")
+                                .unique()
                                 .clan("Lasombra")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
+                                .gameAction(StandardGameActions.locationPlay(
+                                                0,
+                                                controlsMinionMatching(allOf(isReady(), hasClan("Lasombra")))))
+                                .trigger(TriggerDefinitionBuilder.create("102299:vampire_leave_ready")
+                                                .name("Dead Pool: Add 1 Counter When Opposing Vampire Leaves Ready in Combat")
+                                                .onMinionLeaveReady()
+                                                .subjectScope(TriggerSubjectScope.SELF)
+                                                .matchSubject(false)
+                                                .optional(false)
+                                                .effect((game, trigger, context) -> {
+                                                        UUID leavingId = context.subjectId();
+                                                        if (leavingId == null || !game.hasView(leavingId)) {
+                                                                return;
+                                                        }
+                                                        View leaving = game.getView(leavingId);
+                                                        if (!isVampire().test(game, leaving)) {
+                                                                return;
+                                                        }
+                                                        trigger.source(game)
+                                                                        .filter(dp -> dp.isInPlay() && !dp.isContested())
+                                                                        .ifPresent(dp -> game.view().currentCombat()
+                                                                                        .filter(combat -> combat.isCombatant(leavingId))
+                                                                                        .map(combat -> combat.opposingMinionId(leavingId))
+                                                                                        .filter(game::hasView)
+                                                                                        .map(game::getView)
+                                                                                        .filter(opp -> dp.controllerId().equals(
+                                                                                                        opp.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                                                                        .filter(opp -> hasClan("Lasombra").test(game, opp))
+                                                                                        .ifPresent(ignored -> dp.set(
+                                                                                                        Attributes.COUNTERS,
+                                                                                                        dp.optionalInteger(Attributes.COUNTERS, 0) + 1)));
+                                                }))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102299:bleed")
+                                                .name("Dead Pool: Burn 1 Counter for +2 Bleed")
+                                                .use()
+                                                .assignable(allOf(isVampire(), hasClan("Lasombra")))
                                                 .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Lasombra")))))));
+                                                                isActingMinion(),
+                                                                isBleedAction(),
+                                                                inActionState(
+                                                                                net.vekn.vtes.enums.ActionState.DECLARED,
+                                                                                net.vekn.vtes.enums.ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                                                                net.vekn.vtes.enums.ActionState.MODIFY_ACTION,
+                                                                                net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS,
+                                                                                net.vekn.vtes.enums.ActionState.BLOCK_ATTEMPT,
+                                                                                net.vekn.vtes.enums.ActionState.BLOCKS_DECLINED)))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && provider.controllerId().equals(subject.controllerId())
+                                                                && provider.optionalInteger(Attributes.COUNTERS, 0) >= 1)
+                                                .evaluate((game, av) -> av.provider().ifPresent(dp -> {
+                                                        dp.set(Attributes.COUNTERS,
+                                                                        Math.max(0, dp.optionalInteger(Attributes.COUNTERS, 0) - 1));
+                                                        game.view().currentAction().ifPresent(action -> {
+                                                                action.set(Attributes.BLEED_AMOUNT,
+                                                                                action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 2);
+                                                                game.view().appendActionLogDetail(
+                                                                                av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                                                                "+2 bleed");
+                                                        });
+                                                })))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102299:votes")
+                                                .name("Dead Pool: Burn 1 Counter for +2 Votes")
+                                                .use()
+                                                .assignable(allOf(isVampire(), hasClan("Lasombra")))
+                                                .usable(allOf(
+                                                                isReady(),
+                                                                hasActiveReferendum(),
+                                                                inReferendumState(ReferendumState.POLLING)))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && provider.controllerId().equals(subject.controllerId())
+                                                                && provider.optionalInteger(Attributes.COUNTERS, 0) >= 1)
+                                                .argument(OptionChoiceArgument.builder(
+                                                                Attributes.VOTE_SIDE,
+                                                                ArgumentPromptSpec.OptionDomain.CUSTOM)
+                                                                .options(List.of(
+                                                                                new ArgumentPromptSpec.OptionItem(VoteSide.FOR.name(), "For"),
+                                                                                new ArgumentPromptSpec.OptionItem(VoteSide.AGAINST.name(), "Against")))
+                                                                .build())
+                                                .evaluate((game, av) -> av.provider().ifPresent(dp -> av.subject().ifPresent(vamp -> {
+                                                        dp.set(Attributes.COUNTERS,
+                                                                        Math.max(0, dp.optionalInteger(Attributes.COUNTERS, 0) - 1));
+                                                        VoteSide side = VoteSide.valueOf(
+                                                                        av.mandatoryString(Attributes.VOTE_SIDE).toUpperCase());
+                                                        game.view().currentReferendum().ifPresent(ref -> ref.castDirectVotes(
+                                                                        av.controller().id(),
+                                                                        vamp.id(),
+                                                                        side,
+                                                                        2));
+                                                })))));
 
                 add(cards, CardBuilder.create("100506")
                                 .name("Deal with the Devil")
@@ -2930,7 +3016,35 @@ final class StandardCardsMasters {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
                                                 .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                                .usable(allOf(
+                                                                inPhase(Phase.MASTER),
+                                                                (game, subject) -> game != null
+                                                                                && !game.view().optionalBoolean(Attributes.GIANTS_BLOOD_PLAYED, false)
+                                                                                && game.views().anyMatch(v -> isVampire().test(game, v)
+                                                                                                && anyOf(isReady(), inRegion(Region.TORPOR)).test(game, v))))
+                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                                                .regions(Region.READY, Region.TORPOR)
+                                                                .candidates(av -> av.game().views()
+                                                                                .filter(v -> isVampire().test(av.game(), v))
+                                                                                .filter(v -> anyOf(isReady(), inRegion(Region.TORPOR)).test(av.game(), v))
+                                                                                .map(View::id)
+                                                                                .toList())
+                                                                .build())
+                                                .evaluate((game, av) -> {
+                                                        game.view().set(Attributes.GIANTS_BLOOD_PLAYED, true);
+                                                        View target = game.getView(av.mandatoryId(Attributes.TARGET_MINION));
+                                                        int cap = target.integerValue(Attributes.CAPACITY, 0).value();
+                                                        int before = target.optionalInteger(Attributes.BLOOD, 0);
+                                                        int gained = Math.max(0, cap - before);
+                                                        if (gained > 0) {
+                                                                target.set(Attributes.BLOOD, cap);
+                                                                String name = target.optionalCard().map(Card::name).orElse("Vampire");
+                                                                game.view().appendActionLogDetail(
+                                                                                av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                                                                name + " gained " + gained + " blood (full capacity)");
+                                                        }
+                                                })));
 
                 add(cards, CardBuilder.create("100826")
                                 .name("Gift of Experience")
@@ -4238,10 +4352,46 @@ final class StandardCardsMasters {
                 add(cards, CardBuilder.create("101229")
                                 .name("Mob Connections")
                                 .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(inPhase(Phase.MASTER))));
+                                .unique()
+                                .gameAction(StandardGameActions.locationPlay(0, null))
+                                .providedGameAction(GameActionDefinitionBuilder.create("101229:press")
+                                                .name("Mob Connections: Lock for 1 Press to Continue")
+                                                .combat(net.vekn.vtes.effects.CombatEffectDefinition.builder("101229:press_eff")
+                                                                .duration(net.vekn.vtes.enums.CombatEffectDuration.ROUND)
+                                                                .initialUses(1)
+                                                                .usableSteps(CombatStep.PRESS)
+                                                                .pressGrant(net.vekn.vtes.effects.PressGrant.builder("press")
+                                                                                .direction(net.vekn.vtes.enums.PressDirection.CONTINUE)
+                                                                                .usage(net.vekn.vtes.enums.CombatGrantUsage.SINGLE_USE)
+                                                                                .build())
+                                                                .build())
+                                                .assignable(isMinion())
+                                                .usable(allOf(
+                                                                isReady(),
+                                                                (game, subject) -> game != null && subject != null
+                                                                                && game.view().currentCombat()
+                                                                                                .filter(c -> c.step() == CombatStep.PRESS)
+                                                                                                .filter(c -> c.isCombatant(subject.id()))
+                                                                                                .isPresent()))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                                                && provider.controllerId().equals(subject.controllerId()))
+                                                .evaluate((game, av) -> av.provider().ifPresent(mc -> mc.set(Attributes.LOCKED, true))))
+                                .providedGameAction(GameActionDefinitionBuilder.create("101229:burn")
+                                                .name("Burn Mob Connections")
+                                                .action(ActionDefinition.builder("101229:burn")
+                                                                .directed(true)
+                                                                .resolveAction((game, action) -> action.sourceCard()
+                                                                                .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))))
+                                                .assignable(isMinion())
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && subject != null)));
 
                 add(cards, CardBuilder.create("102242")
                                 .name("Mobile HQ, Operation Antigen")

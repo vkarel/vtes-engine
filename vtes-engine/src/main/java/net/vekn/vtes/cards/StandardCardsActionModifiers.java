@@ -2684,13 +2684,44 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("obl")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .asActionIsAnnounced()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Paths in Two Worlds"))
                         .assignable(allOf(isVampire(), hasDiscipline("obl")))
-                        .usable(isReady()))
+                        .usable(allOf(
+                                isReady(),
+                                (game, subject) -> game != null && game.view().currentAction()
+                                        .flatMap(net.vekn.vtes.views.ActionView::sourceCard)
+                                        .flatMap(View::optionalCard)
+                                        .map(c -> (c.isAlly() || "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
+                                                && StandardGameActions.isWraithOrZombieCard(c))
+                                        .orElse(false)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .asActionIsAnnounced()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Paths in Two Worlds")
+                                .resolutionEffect(new net.vekn.vtes.effects.ActionResolutionEffect(
+                                        net.vekn.vtes.enums.ActionResolutionTiming.ON_SUCCESS,
+                                        (game, action, effect) -> action.actingMinion()
+                                                .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                        && actor.optionalInteger(Attributes.BLOOD, 0) >= 1)
+                                                .ifPresent(actor -> StandardGameActions.openFollowUpPrompt(
+                                                        game,
+                                                        StandardGameActions.PATHS_IN_TWO_WORLDS_UNLOCK,
+                                                        action.actingPlayerId(),
+                                                        actor.id(),
+                                                        action.id())))))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obl")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                (game, subject) -> game != null && game.view().currentAction()
+                                        .flatMap(net.vekn.vtes.views.ActionView::sourceCard)
+                                        .flatMap(View::optionalCard)
+                                        .map(c -> (c.isAlly() || "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
+                                                && StandardGameActions.isWraithOrZombieCard(c))
+                                        .orElse(false)))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101378")
                 .name("Patterns in the Chaos")

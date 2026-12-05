@@ -305,7 +305,10 @@ public class ActionView extends View {
                 return controllerId;
             }
         }
-        return Optional.empty();
+        return action.optionalId(Attributes.SOURCE_CARD)
+                .flatMap(id -> findView(game, id))
+                .filter(View::isInPlay)
+                .flatMap(v -> v.optionalId(Attributes.CONTROLLER));
     }
 
     private static List<UUID> computeBlockingOrder(
@@ -1122,8 +1125,24 @@ public class ActionView extends View {
                         .map(ignored -> 3)
                         .orElse(0)
                 : 0;
+        int raisingThePortcullisBonus = actingMinion()
+                .filter(actor -> CardRequirements.isVampire().test(game(), actor))
+                .flatMap(ignored -> actingPlayer())
+                .filter(ap -> game().views().anyMatch(v -> v.isInPlay()
+                        && !v.isContested()
+                        && ap.id().equals(v.controllerId())
+                        && "102303".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))
+                .filter(ap -> {
+                    PlayerView prey = ap.prey();
+                    return prey != null && !prey.isOusted() && game().views().anyMatch(v ->
+                            v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
+                                    && prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && CardRequirements.isVampire().test(game(), v));
+                })
+                .map(ignored -> 1)
+                .orElse(0);
         return Math.max(0, baseBleed + deltaBleed + dynamicEffectBleed + tierOfSoulsBonus
-                + osvaldoBleedBonus + codexBleedBonus);
+                + osvaldoBleedBonus + codexBleedBonus + raisingThePortcullisBonus);
     }
 
     /**

@@ -2523,22 +2523,56 @@ final class StandardCardsAlliesAndRetainers {
                 add(cards, CardBuilder.create("102304")
                                 .name("Rotting Behemoth")
                                 .type("Ally")
+                                .subtype("Zombie")
                                 .life(6)
                                 .strength(3)
                                 .bleed(0)
+                                .cannotGainLife()
                                 .clan("Hecata")
                                 .disciplines("obl")
                                 .bloodCost(3)
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(StandardGameActions.recruitAllyActionDefinition(3, 0, false,
-                                                                null, null, null, Attributes.EFFECT_LEVEL_INFERIOR))
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> {
+                                                                        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+                                                                                return;
+                                                                        }
+                                                                        StandardGameActions.resolveRecruitAllyAction(
+                                                                                        game, action, 3, 0, false,
+                                                                                        null, null, null,
+                                                                                        Attributes.EFFECT_LEVEL_INFERIOR);
+                                                                        action.sourceCard().ifPresent(behemoth -> StandardGameActions
+                                                                                        .triggerRottingBehemothEnterPlay(
+                                                                                                        game,
+                                                                                                        behemoth,
+                                                                                                        action.actingPlayerId(),
+                                                                                                        action.id()));
+                                                                }))
                                                 .assignable(allOf(isVampire(), hasDiscipline("obl"), hasClan("Hecata")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
                                                                 canPayBlood(3)))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(StandardGameActions.recruitAllyActionDefinition(3, 0, false,
-                                                                null, null, null, Attributes.EFFECT_LEVEL_SUPERIOR))
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> {
+                                                                        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+                                                                                return;
+                                                                        }
+                                                                        StandardGameActions.resolveRecruitAllyAction(
+                                                                                        game, action, 3, 0, false,
+                                                                                        null, null, null,
+                                                                                        Attributes.EFFECT_LEVEL_SUPERIOR);
+                                                                        action.sourceCard().ifPresent(behemoth -> StandardGameActions
+                                                                                        .triggerRottingBehemothEnterPlay(
+                                                                                                        game,
+                                                                                                        behemoth,
+                                                                                                        action.actingPlayerId(),
+                                                                                                        action.id()));
+                                                                }))
                                                 .assignable(allOf(
                                                                 isVampire(),
                                                                 hasSuperiorDiscipline("obl"),
@@ -2546,7 +2580,49 @@ final class StandardCardsAlliesAndRetainers {
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
                                                                 canPayBlood(3)))
                                                 .usable(StandardGameActions.handProviderUsable()))
-                                .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 1, 0)));
+                                .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 1, 0))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102304:press")
+                                                .name("Rotting Behemoth: Burn 1 Life for 1 Press")
+                                                .combat(CombatEffectDefinition.builder("102304:press_eff")
+                                                                .duration(CombatEffectDuration.ROUND)
+                                                                .initialUses(1)
+                                                                .usableSteps(CombatStep.PRESS)
+                                                                .pressGrant(PressGrant.builder("press")
+                                                                                .direction(PressDirection.EITHER)
+                                                                                .usage(CombatGrantUsage.SINGLE_USE)
+                                                                                .build())
+                                                                .build())
+                                                .assignable(isMinion())
+                                                .usable((game, subject) -> {
+                                                        if (game == null || subject == null) {
+                                                                return false;
+                                                        }
+                                                        CombatView combat = game.view().currentCombat().orElse(null);
+                                                        return combat != null
+                                                                        && combat.round() == 1
+                                                                        && combat.step() == CombatStep.PRESS
+                                                                        && subject.optionalInteger(Attributes.LIFE, 0) >= 1
+                                                                        && !subject.isUsedInCombatRound("102304:press");
+                                                })
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.id().equals(subject.id())
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && Attributes.EFFECT_LEVEL_SUPERIOR.equalsIgnoreCase(
+                                                                                provider.effectLevel().orElse("")))
+                                                .evaluate((game, av) -> av.subject().ifPresent(behemoth -> {
+                                                        behemoth.markUsedInCombatRound("102304:press");
+                                                        int life = behemoth.optionalInteger(Attributes.LIFE, 0);
+                                                        if (life > 1) {
+                                                                behemoth.set(Attributes.LIFE, life - 1);
+                                                        } else {
+                                                                behemoth.set(Attributes.LIFE, 0);
+                                                                game.queue().pushFirst(Events.changeMinionRegion(
+                                                                                behemoth.id(), Region.ASH_HEAP,
+                                                                                RegionChangeCause.ZERO_LIFE));
+                                                        }
+                                                }))));
 
                 add(cards, CardBuilder.create("101665")
                                 .name("Saatet-ta")

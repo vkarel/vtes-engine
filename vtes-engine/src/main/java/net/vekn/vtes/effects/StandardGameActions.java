@@ -799,6 +799,31 @@ public final class StandardGameActions {
      * Discipline master card search from library, hand, or ash heap.
      */
     public static final String CHILDE_REVOLUTION_DISCIPLINE = "102246:discipline";
+    /**
+     * Internal follow-up action ID for {@code Rotting Behemoth} enter-play removal
+     * of an ally or vampire from controller's ash heap (otherwise burns self).
+     */
+    public static final String ROTTING_BEHEMOTH_REMOVE = "102304:remove";
+    /**
+     * Internal follow-up action ID for superior {@code Paths in Two Worlds [OBL]}
+     * optional burn-1-blood unlock after action resolution.
+     */
+    public static final String PATHS_IN_TWO_WORLDS_UNLOCK = "102300:unlock";
+    /**
+     * Internal follow-up action ID for {@code Split the Veil} moving a wraith or
+     * zombie ally from controller's ash heap to ready region when its last counter burns.
+     */
+    public static final String SPLIT_THE_VEIL_RESURRECT = "102297:resurrect";
+    /**
+     * Internal follow-up action ID for {@code Cappadocian Crypt} optional post-action
+     * lock to add 1 blood to a controlled Hecata vampire.
+     */
+    public static final String CAPPADOCIAN_CRYPT_BLOOD = "102298:add_blood";
+    /**
+     * Internal follow-up action ID for superior {@code Graverobbing [DOM]} optional
+     * burn-2-blood to move the stolen vampire from torpor to controller's ready region.
+     */
+    public static final String GRAVEROBBING_READY = "100852:ready";
     /** Card ID for {@code Anarch Salon}. */
     public static final String CARD_ANARCH_SALON = "100056";
     /** Card ID for {@code Cardinal Benediction}. */
@@ -2772,6 +2797,365 @@ public final class StandardGameActions {
     }
 
     /**
+     * Tests whether {@code card} is a wraith or zombie ally/retainer (by subtype or name).
+     *
+     * @param card candidate static card, may be {@code null}
+     * @return {@code true} if {@code card} is a wraith or zombie
+     */
+    public static boolean isWraithOrZombieCard(Card card) {
+        if (card == null) {
+            return false;
+        }
+        String subtype = card.get(Card.SUBTYPE);
+        return "Wraith".equalsIgnoreCase(subtype)
+                || "Zombie".equalsIgnoreCase(subtype)
+                || "Zombie".equalsIgnoreCase(card.name());
+    }
+
+    /**
+     * Triggers {@code Rotting Behemoth}'s enter-play effect: if the controller has at
+     * least one ally or vampire in their ash heap, opens {@link #ROTTING_BEHEMOTH_REMOVE}
+     * (0..1 selection); otherwise burns {@code behemoth} immediately.
+     *
+     * @param game           the current game instance
+     * @param behemoth       the newly entered Rotting Behemoth card view
+     * @param controllerId   controller Methuselah UUID
+     * @param parentActionId optional parent ongoing action UUID
+     */
+    public static void triggerRottingBehemothEnterPlay(
+            Game game,
+            View behemoth,
+            UUID controllerId,
+            UUID parentActionId) {
+        if (game == null || behemoth == null || controllerId == null) {
+            return;
+        }
+        PlayerView player = resolvePlayerView(game, controllerId);
+        if (player == null) {
+            return;
+        }
+        boolean hasAshHeapMinion = player.ashHeap().stream()
+                .anyMatch(v -> v.optionalCard()
+                        .map(c -> c.isAlly() || c.isVampire())
+                        .orElse(false));
+        if (!hasAshHeapMinion) {
+            behemoth.burn(Region.ASH_HEAP);
+            game.reconcile();
+            game.view().appendCurrentActionLogDetail("burned Rotting Behemoth (no ash heap minion)");
+            return;
+        }
+        openFollowUpPrompt(game, ROTTING_BEHEMOTH_REMOVE, controllerId, behemoth.id(), parentActionId);
+    }
+
+    /**
+     * Creates the internal follow-up {@link GameActionDefinition} for
+     * {@code Rotting Behemoth}: remove an ally or vampire from controller's ash heap
+     * from the game, or burn {@code Rotting Behemoth} if none chosen.
+     *
+     * @return the {@code Rotting Behemoth} enter-play removal definition
+     */
+    public static GameActionDefinition rottingBehemothRemove() {
+        return GameActionDefinitionBuilder.create(ROTTING_BEHEMOTH_REMOVE)
+                .name("Rotting Behemoth: Remove Ally or Vampire from Ash Heap (or Burn Self)")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.ASH_HEAP)
+                        .selections(0, 1)
+                        .candidates(av -> {
+                            if (!(av.controller() instanceof PlayerView player)) {
+                                return List.of();
+                            }
+                            return player.ashHeap().stream()
+                                    .filter(v -> v.optionalCard()
+                                            .map(c -> c.isAlly() || c.isVampire())
+                                            .orElse(false))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, av) -> {
+                    Optional<View> removedOpt = av.optionalId(Attributes.TARGET_CARD)
+                            .filter(game::hasView)
+                            .map(game::getView);
+                    if (removedOpt.isPresent()) {
+                        View target = removedOpt.get();
+                        target.moveTo(Region.REMOVED);
+                        String name = target.optionalCard().map(Card::name).orElse("minion");
+                        game.view().appendActionLogDetail(
+                                av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                "removed " + name + " from game");
+                    } else {
+                        av.subject().ifPresent(behemoth -> {
+                            behemoth.burn(Region.ASH_HEAP);
+                            game.view().appendActionLogDetail(
+                                    av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                    "burned Rotting Behemoth");
+                        });
+                    }
+                    game.reconcile();
+                    av.optionalId(Attributes.ACTION)
+                            .filter(game::hasView)
+                            .map(id -> game.getView(id, ActionView.class))
+                            .ifPresent(action -> {
+                                action.set(Attributes.FOLLOWUP_DONE, true);
+                                game.queue().pushFirst(Events.resolveAction(action.id()));
+                            });
+                })
+                .build();
+    }
+
+    /**
+     * Creates the internal follow-up {@link GameActionDefinition} for superior
+     * {@code Paths in Two Worlds [OBL]} allowing the acting vampire to optionally burn
+     * 1 blood to unlock after action resolution.
+     *
+     * @return the {@code Paths in Two Worlds [OBL]} optional unlock definition
+     */
+    public static GameActionDefinition pathsInTwoWorldsUnlock() {
+        return GameActionDefinitionBuilder.create(PATHS_IN_TWO_WORLDS_UNLOCK)
+                .name("Paths in Two Worlds: Burn 1 Blood to Unlock")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem("UNLOCK", "Burn 1 blood to unlock"),
+                                new ArgumentPromptSpec.OptionItem("KEEP_LOCKED", "Stay locked")))
+                        .build())
+                .evaluate((game, av) -> {
+                    if ("UNLOCK".equalsIgnoreCase(av.optionalString(Attributes.OPTION).orElse(""))) {
+                        av.subject()
+                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        && v.optionalInteger(Attributes.BLOOD, 0) >= 1)
+                                .ifPresent(vamp -> {
+                                    payBlood(vamp, 1);
+                                    vamp.set(Attributes.LOCKED, false);
+                                    game.view().appendActionLogDetail(
+                                            av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                            "burned 1 blood and unlocked");
+                                });
+                    }
+                })
+                .build();
+    }
+
+    /**
+     * Creates the internal follow-up {@link GameActionDefinition} for {@code Split the Veil}
+     * moving a wraith or zombie ally from controller's ash heap to ready region with its
+     * starting life (inferior mode).
+     *
+     * @return the {@code Split the Veil} resurrection definition
+     */
+    public static GameActionDefinition splitTheVeilResurrect() {
+        return GameActionDefinitionBuilder.create(SPLIT_THE_VEIL_RESURRECT)
+                .name("Split the Veil: Move Wraith or Zombie Ally from Ash Heap to Ready")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.ASH_HEAP)
+                        .candidates(av -> {
+                            if (!(av.controller() instanceof PlayerView player)) {
+                                return List.of();
+                            }
+                            return player.ashHeap().stream()
+                                    .filter(v -> v.optionalCard()
+                                            .map(c -> c.isAlly() && isWraithOrZombieCard(c))
+                                            .orElse(false))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, av) -> {
+                    PlayerView player = av.controller().as(PlayerView.class);
+                    View ally = game.getView(av.mandatoryId(Attributes.TARGET_CARD));
+                    Card staticCard = ally.optionalCard().orElse(null);
+                    int life = parseCardStat(staticCard, Card.LIFE, 1);
+                    int strength = parseCardStat(staticCard, Card.STRENGTH, 0);
+                    int bleed = parseCardStat(staticCard, Card.BLEED, 0);
+                    int stealth = parseCardStat(staticCard, Card.STEALTH, 0);
+                    int intercept = parseCardStat(staticCard, Card.INTERCEPT, 0);
+                    ally.set(Attributes.LIFE, life);
+                    ally.set(Attributes.STRENGTH, strength);
+                    ally.set(Attributes.BLEED_AMOUNT, bleed);
+                    if (stealth != 0) {
+                        ally.set(Attributes.STEALTH, stealth);
+                    }
+                    if (intercept != 0) {
+                        ally.set(Attributes.INTERCEPT, intercept);
+                    }
+                    if (staticCard != null && Disciplines.ALL.stream().anyMatch(d -> staticCard.get(d) != null)) {
+                        ally.setEffectLevel(Attributes.EFFECT_LEVEL_INFERIOR);
+                    }
+                    ally.set(Attributes.LOCKED, false);
+                    ally.moveTo(Region.READY);
+                    game.checkContest(ally);
+                    player.reconcile();
+                    String allyName = staticCard != null ? staticCard.name() : "ally";
+                    game.view().appendActionLogDetail(
+                            av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            "moved " + allyName + " to ready (" + life + " life)");
+                    if (staticCard != null && "102304".equals(staticCard.id())) {
+                        triggerRottingBehemothEnterPlay(game, ally, player.id(), null);
+                    }
+                })
+                .build();
+    }
+
+    /**
+     * Checks after a successful action resolves whether {@code Cappadocian Crypt}
+     * ({@code 102298}) can trigger (action required Hecata or Oblivion {@code [obl]}),
+     * opening the optional {@link #CAPPADOCIAN_CRYPT_BLOOD} follow-up prompt.
+     *
+     * @param game    the current game instance
+     * @param action  the resolved action view
+     * @param outcome the action outcome
+     */
+    public static void applyPostActionCappadocianCrypt(Game game, ActionView action, ActionOutcome outcome) {
+        if (game == null || action == null || outcome != ActionOutcome.SUCCESSFUL) {
+            return;
+        }
+        boolean requiresHecataOrObl = false;
+        Card sourceCard = action.optionalCardId()
+                .map(id -> game.cards().byId(id))
+                .orElse(null);
+        if (sourceCard != null) {
+            String clan = sourceCard.get(Card.CLAN);
+            if (clan != null && clan.toLowerCase(java.util.Locale.ROOT).contains("hecata")) {
+                requiresHecataOrObl = true;
+            }
+            if (sourceCard.get(Disciplines.OBLIVION) != null) {
+                requiresHecataOrObl = true;
+            }
+        }
+        if (!requiresHecataOrObl) {
+            String defId = action.definition().id();
+            try {
+                GameActionDefinition gaDef = game.gameActionDefinitions().byId(defId);
+                if (gaDef.requiredDisciplines().stream()
+                        .anyMatch(d -> "obl".equalsIgnoreCase(d) || Disciplines.OBLIVION.equalsIgnoreCase(d))) {
+                    requiresHecataOrObl = true;
+                }
+            } catch (java.util.NoSuchElementException ignored) {
+                // Non-matching action definition ID
+            }
+        }
+        if (!requiresHecataOrObl) {
+            return;
+        }
+        game.views()
+                .filter(v -> v.isInPlay()
+                        && !v.isContested()
+                        && !v.optionalBoolean(Attributes.LOCKED, false)
+                        && "102298".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .findFirst()
+                .ifPresent(crypt -> {
+                    UUID ctrlId = crypt.controllerId();
+                    boolean hasHecata = game.views().anyMatch(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && isVampire().test(game, v)
+                            && hasClan("Hecata").test(game, v)
+                            && CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR)).test(game, v));
+                    if (hasHecata) {
+                        openFollowUpPrompt(game, CAPPADOCIAN_CRYPT_BLOOD, ctrlId, crypt.id(), action.id());
+                    }
+                });
+    }
+
+    /**
+     * Creates the internal follow-up {@link GameActionDefinition} for
+     * {@code Cappadocian Crypt} ({@code 102298}) optionally locking the location to add
+     * 1 blood to a controlled Hecata vampire.
+     *
+     * @return the {@code Cappadocian Crypt} post-action blood gain definition
+     */
+    public static GameActionDefinition cappadocianCryptBlood() {
+        return GameActionDefinitionBuilder.create(CAPPADOCIAN_CRYPT_BLOOD)
+                .name("Cappadocian Crypt: Lock to Add 1 Blood to a Hecata")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY, Region.TORPOR)
+                        .selections(0, 1)
+                        .candidates(av -> {
+                            UUID ctrlId = av.controllerId();
+                            return av.game().views()
+                                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> isVampire().test(av.game(), v))
+                                    .filter(v -> hasClan("Hecata").test(av.game(), v))
+                                    .filter(v -> CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR)).test(av.game(), v))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
+                        .filter(game::hasView)
+                        .map(game::getView)
+                        .ifPresent(target -> av.subject().ifPresent(crypt -> {
+                            if (crypt.isInPlay() && !crypt.optionalBoolean(Attributes.LOCKED, false)) {
+                                crypt.set(Attributes.LOCKED, true);
+                                gainBloodCapped(target, 1);
+                                String name = target.optionalCard().map(Card::name).orElse("Hecata");
+                                game.view().appendActionLogDetail(
+                                        av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                        name + " gained 1 blood");
+                            }
+                        })))
+                .build();
+    }
+
+    /**
+     * Creates the internal follow-up {@link GameActionDefinition} for superior
+     * {@code Graverobbing [DOM]} optionally burning 2 blood (unreduced by card cost
+     * reducers) to move the stolen vampire from torpor to controller's ready region.
+     *
+     * @return the {@code Graverobbing [DOM]} move-to-ready follow-up definition
+     */
+    public static GameActionDefinition graverobbingReady() {
+        return GameActionDefinitionBuilder.create(GRAVEROBBING_READY)
+                .name("Graverobbing: Burn 2 Blood to Move Stolen Vampire to Ready")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem("MOVE_TO_READY", "Burn 2 blood to move to ready"),
+                                new ArgumentPromptSpec.OptionItem("KEEP_IN_TORPOR", "Keep in torpor")))
+                        .build())
+                .evaluate((game, av) -> {
+                    if ("MOVE_TO_READY".equalsIgnoreCase(av.optionalString(Attributes.OPTION).orElse(""))) {
+                        View actor = av.subject().orElse(null);
+                        View target = av.optionalId(Attributes.TARGET_MINION)
+                                .filter(game::hasView)
+                                .map(game::getView)
+                                .orElse(null);
+                        if (actor != null
+                                && target != null
+                                && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && actor.optionalInteger(Attributes.BLOOD, 0) >= 2
+                                && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR) {
+                            payBlood(actor, 2);
+                            target.set(Attributes.LOCKED, false);
+                            target.moveTo(Region.READY);
+                            game.reconcile();
+                            String name = target.optionalCard().map(Card::name).orElse("vampire");
+                            game.view().appendActionLogDetail(
+                                    av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                    "burned 2 blood to move " + name + " to ready");
+                        }
+                    }
+                    av.optionalId(Attributes.ACTION)
+                            .filter(game::hasView)
+                            .map(id -> game.getView(id, ActionView.class))
+                            .ifPresent(action -> {
+                                action.set(Attributes.FOLLOWUP_DONE, true);
+                                game.queue().pushFirst(Events.resolveAction(action.id()));
+                            });
+                })
+                .build();
+    }
+
+    /**
      * Internal game action prompting the acting Methuselah to optionally search
      * their
      * library for a Master: Discipline card to put on the diablerist when the
@@ -4672,6 +5056,11 @@ public final class StandardGameActions {
                 diablerieSearchDiscipline(),
                 warGhoulSacrifice(),
                 childeRevolutionDiscipline(),
+                rottingBehemothRemove(),
+                pathsInTwoWorldsUnlock(),
+                splitTheVeilResurrect(),
+                cappadocianCryptBlood(),
+                graverobbingReady(),
                 payTitleContest(),
                 yieldTitleContest(),
                 payPermanentContest(),
@@ -6479,7 +6868,16 @@ public final class StandardGameActions {
         MinionActionResolvers.resolvePhantasmagoriaAction(game, action, superior);
     }
 
-    static void openFollowUpPrompt(
+    /**
+     * Opens a follow-up prompt action for the given controller and subject.
+     *
+     * @param game           the current game instance
+     * @param gameActionId   the follow-up {@link GameActionDefinition} ID
+     * @param controllerId   the player UUID who responds to the prompt
+     * @param subjectId      the subject entity UUID
+     * @param parentActionId optional parent {@link ActionView} UUID, or {@code null}
+     */
+    public static void openFollowUpPrompt(
             Game game,
             String gameActionId,
             UUID controllerId,
@@ -6488,7 +6886,17 @@ public final class StandardGameActions {
         MinionActionResolvers.openFollowUpPrompt(game, gameActionId, controllerId, subjectId, parentActionId);
     }
 
-    static void openFollowUpPrompt(
+    /**
+     * Opens a follow-up prompt action with additional initial entity attributes.
+     *
+     * @param game            the current game instance
+     * @param gameActionId    the follow-up {@link GameActionDefinition} ID
+     * @param controllerId    the player UUID who responds to the prompt
+     * @param subjectId       the subject entity UUID
+     * @param parentActionId  optional parent {@link ActionView} UUID, or {@code null}
+     * @param extraAttributes extra attributes copied onto the spawned {@link GameActionView}
+     */
+    public static void openFollowUpPrompt(
             Game game,
             String gameActionId,
             UUID controllerId,

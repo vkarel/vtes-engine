@@ -1732,14 +1732,151 @@ final class StandardCardsCombat {
                 .name("Disarm")
                 .type("Combat")
                 .disciplines("pot")
+                .attributeEffect(new AttributeEffect() {
+                    @Override
+                    public String attribute() {
+                        return Attributes.STRENGTH;
+                    }
+
+                    @Override
+                    public String effectLevel() {
+                        return Attributes.EFFECT_LEVEL_INFERIOR;
+                    }
+
+                    @Override
+                    public net.vekn.vtes.views.Value<String> alter(net.vekn.vtes.views.Value<String> current) {
+                        int base = 1;
+                        if (current.value() != null && !current.value().isBlank()) {
+                            try {
+                                base = Integer.parseInt(current.value().trim());
+                            } catch (NumberFormatException ignored) {
+                                // Keep default base
+                            }
+                        }
+                        return current.alter(Integer.toString(base - 1), "-1 strength from Disarm");
+                    }
+                })
+                .attributeEffect(new AttributeEffect() {
+                    @Override
+                    public String attribute() {
+                        return Attributes.STRENGTH;
+                    }
+
+                    @Override
+                    public String effectLevel() {
+                        return Attributes.EFFECT_LEVEL_SUPERIOR;
+                    }
+
+                    @Override
+                    public net.vekn.vtes.views.Value<String> alter(net.vekn.vtes.views.Value<String> current) {
+                        int base = 1;
+                        if (current.value() != null && !current.value().isBlank()) {
+                            try {
+                                base = Integer.parseInt(current.value().trim());
+                            } catch (NumberFormatException ignored) {
+                                // Keep default base
+                            }
+                        }
+                        return current.alter(Integer.toString(base - 2), "-2 strength from Disarm");
+                    }
+                })
+                .providedGameAction(GameActionDefinitionBuilder.create("100549:burn")
+                        .name("Disarm: Burn 3 Blood to Burn Disarm")
+                        .use()
+                        .assignable(isVampire())
+                        .usable(allOf(isReady(), canPayBlood(3)))
+                        .usable((game, provider, subject) -> provider != null
+                                && subject != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject.id().equals(provider.optionalId(Attributes.ATTACHED_TO).orElse(null)))
+                        .evaluate((game, av) -> av.provider().ifPresent(card -> av.subject().ifPresent(vamp -> {
+                            StandardGameActions.payBlood(vamp, 3);
+                            StandardGameActions.burnPermanentToAshHeap(game, card);
+                            game.view().appendActionLogDetail(
+                                    av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                    "burned 3 blood to burn Disarm");
+                        }))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder()
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.END_OF_ROUND)
+                                .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
+                                    var oppId = combat.opposingMinionId(subject.id());
+                                    var opp = game.getView(oppId);
+                                    effect.sourceCardId().map(game::getView).ifPresent(card -> {
+                                        card.setEffectLevel(Attributes.EFFECT_LEVEL_INFERIOR);
+                                        card.moveTo(Region.IN_PLAY);
+                                        opp.attachView(card);
+                                        opp.reconcile();
+                                        card.optionalId(Attributes.CONTROLLER)
+                                                .map(cid -> game.view().player(cid))
+                                                .ifPresent(PlayerView::reconcile);
+                                    });
+                                    combat.recordPendingRegionChange(new PendingRegionChange(
+                                            oppId, Region.TORPOR, RegionChangeCause.CARD_EFFECT));
+                                })))
                         .assignable(allOf(isVampire(), hasDiscipline("pot")))
-                        .usable(isReady()))
+                        .usable(allOf(
+                                isReady(),
+                                inCombatRange(CombatRange.CLOSE),
+                                opposingCombatantIsVampire(),
+                                (game, subject) -> game != null && subject != null
+                                        && game.view().currentCombat()
+                                                .filter(combat -> combat.isCombatant(subject.id()))
+                                                .filter(combat -> !combat.isLeavingReadyRegion(subject.id()))
+                                                .map(combat -> {
+                                                    var oppId = combat.opposingMinionId(subject.id());
+                                                    var opp = game.getView(oppId);
+                                                    boolean moreDamage = combat.damageInflictedThisRound(oppId)
+                                                            > combat.damageInflictedThisRound(subject.id());
+                                                    boolean oppHasDisarm = opp.attachedViews().stream()
+                                                            .anyMatch(v -> v.isInPlay()
+                                                                    && "100549".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                                                    return moreDamage && !oppHasDisarm;
+                                                })
+                                                .orElse(false)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder()
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.END_OF_ROUND)
+                                .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
+                                    var oppId = combat.opposingMinionId(subject.id());
+                                    var opp = game.getView(oppId);
+                                    effect.sourceCardId().map(game::getView).ifPresent(card -> {
+                                        card.setEffectLevel(Attributes.EFFECT_LEVEL_SUPERIOR);
+                                        card.moveTo(Region.IN_PLAY);
+                                        opp.attachView(card);
+                                        opp.reconcile();
+                                        card.optionalId(Attributes.CONTROLLER)
+                                                .map(cid -> game.view().player(cid))
+                                                .ifPresent(PlayerView::reconcile);
+                                    });
+                                    combat.recordPendingRegionChange(new PendingRegionChange(
+                                            oppId, Region.TORPOR, RegionChangeCause.CARD_EFFECT));
+                                })))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pot")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                inCombatRange(CombatRange.CLOSE),
+                                opposingCombatantIsVampire(),
+                                (game, subject) -> game != null && subject != null
+                                        && game.view().currentCombat()
+                                                .filter(combat -> combat.isCombatant(subject.id()))
+                                                .filter(combat -> !combat.isLeavingReadyRegion(subject.id()))
+                                                .map(combat -> {
+                                                    var oppId = combat.opposingMinionId(subject.id());
+                                                    var opp = game.getView(oppId);
+                                                    boolean moreDamage = combat.damageInflictedThisRound(oppId)
+                                                            > combat.damageInflictedThisRound(subject.id());
+                                                    boolean oppHasDisarm = opp.attachedViews().stream()
+                                                            .anyMatch(v -> v.isInPlay()
+                                                                    && "100549".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                                                    return moreDamage && !oppHasDisarm;
+                                                })
+                                                .orElse(false)))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100553")
                 .name("Disease")

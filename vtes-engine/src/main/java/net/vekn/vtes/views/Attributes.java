@@ -281,6 +281,8 @@ public interface Attributes {
     String FLAMING_CANDLE_EQUIPPED = "flamingCandleEquipped";
     /** Attribute key on a library card that has entered play as a vampire (e.g. Childe of the Revolution, The Embrace). */
     String BECAME_VAMPIRE = "becameVampire";
+    /** Attribute key on {@code GameView} marking that a Giant's Blood has already been played this game. */
+    String GIANTS_BLOOD_PLAYED = "giantsBloodPlayed";
     /** Attribute key indicating whether frenzy cards cannot be used on the acting minion this combat. */
     String ACTING_FRENZY_BLOCKED = "actingFrenzyBlocked";
     /** Attribute key indicating whether frenzy cards cannot be used on the defending minion this combat. */
@@ -715,6 +717,8 @@ public interface Attributes {
     String HOSTAGE_COUNTERS = "hostageCounters";
     /** Choice argument key for {@code Rutor's Hand [THA]} ({@code BURN_3_BLOOD} or {@code TAKE_DAMAGE}). */
     String RUTORS_HAND_CHOICE = "rutorsHandChoice";
+    /** Generic option choice argument key for modal card effects and follow-up prompts. */
+    String OPTION = "option";
     /** Minion UUID of the chosen ready Banu Haqim stored on an in-play {@code Priority Contract}. */
     String PRIORITY_CONTRACT_HUNTER = "priorityContractHunter";
     /** Generic comma-separated usage keys on any {@link View} enforcing once-per-turn limits (cleared at unlock phase begin). */

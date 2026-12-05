@@ -1335,9 +1335,45 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .clan("Lasombra")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(ReferendumDefinition.builder()
+                                .resolvePassed((game, ref) -> {
+                                    View card = ref.sourceCard()
+                                            .or(() -> ref.optionalId(Attributes.ACTION)
+                                                    .filter(game::hasView)
+                                                    .map(id -> game.getView(id, net.vekn.vtes.views.ActionView.class))
+                                                    .flatMap(net.vekn.vtes.views.ActionView::sourceCard))
+                                            .orElse(null);
+                                    PlayerView caller = ref.callingPlayer().orElse(null);
+                                    if (card != null && caller != null) {
+                                        card.set(Attributes.CONTROLLER, caller.id());
+                                        card.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
+                                        caller.attachView(card);
+                                        caller.reconcile();
+                                    }
+                                }))
                         .assignable(allOf(isVampire(), hasClan("Lasombra")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                (game, subject) -> game != null && subject != null
+                                        && game.views().noneMatch(v -> v.isInPlay()
+                                                && subject.controllerId().equals(v.controllerId())
+                                                && "102303".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("102303:burn")
+                        .name("Call Referendum to Burn Raising the Portcullis")
+                        .political(ReferendumDefinition.builder("102303:burn")
+                                .resolvePassed((game, ref) -> ref.sourceCard()
+                                        .or(() -> ref.optionalId(Attributes.PROVIDER)
+                                                .filter(game::hasView)
+                                                .map(game::getView))
+                                        .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))))
+                        .assignable(isVampire())
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null)));
 
         add(cards, CardBuilder.create("101551")
                 .name("Ravnos Acceptance")
