@@ -28,17 +28,18 @@ free of boilerplate.
 2. **Plan & scope check** (`AGENTS.md` workflow):
    - Keep each change to **≤ 10 files**. Split larger decks into focused batches.
    - Present the affected cards and files for confirmation before editing.
-3. **Implement using existing engine primitives** (see Section 2 Cookbook):
+3. **Implement using existing engine primitives** (see Section 2 Cookbook & Section 3 GameLog Contract):
    - Edit the target `StandardCards*.java` files (`vtes-engine/src/main/java/net/vekn/vtes/cards/`).
    - Put reusable multi-card helpers in the matching domain helper class under `vtes-engine/src/main/java/net/vekn/vtes/effects/` (`ArchetypeMasterActions`, `MasterLocationActions`, `PoliticalReferendumActions`, `CombatContinuationActions`, `MinionActionResolvers`, `ActionModifierReactionHelpers`, or `StandardGameActions` facade — with Javadoc on all public methods/constants).
    - Keep all mutable state 100% serializable in `Entity` attributes (IDs/primitives only — never store `View`/`Card` references). Use `View`'s built-in scoped usage trackers (`isUsedThisTurn`, `isUsedInRound`, `isUsedInAction`, `isUsedInCombat`, `isUsedInCombatRound`) instead of adding single-card `Attributes.*_USED_*` constants.
+   - Ensure every player-visible game action, dependent/follow-up prompt, and triggered effect produces an accurate `ActionLogView` entry nested under its parent/master entry with all key targets, deltas, and outcomes (see Section 3).
 4. **Pick real vampires & write concise tests with `CardTestHarness`**:
    ```bash
    python3 scripts/card-brief.py find-vampires --clan Tzimisce --group 6 --disc ANI,PRO
    ```
    - Use `CardTestHarness` (`vtes-engine/src/test/java/net/vekn/vtes/cards/CardTestHarness.java`)
      instead of copying `Table` / `spawnMinion` / `passCancelWindow` boilerplate.
-   - Assert `card.isImplemented()` for every card in the batch, plus both positive and negative cases.
+   - Assert `card.isImplemented()` for every card in the batch, positive and negative cases, and (when adding custom log details or dependent follow-up prompts) verify `ActionLogView` nesting and logged details.
 5. **Verify**:
    - Run targeted tests first: `mvn -pl vtes-engine test -Dtest=MyBatchTest`
    - Run full module suite before finishing: `mvn -pl vtes-engine test`
@@ -181,6 +182,13 @@ Prefer `View`'s generic serialized usage trackers over single-card `Attributes.*
 - **Once per combat round** (auto-expires on next round of combat):
   `subject.isUsedInCombatRound("101538")` / `subject.markUsedInCombatRound("101538")`
 
+### Mandatory Unlock-Phase Actions (Active Player Chooses Order)
+Per VTES rulebook Section 6.1, all `"during your unlock phase"` effects (e.g., *Anarch Revolt*, *Army of Rats*, *Creeping Sabotage*, *Augury of Doom*, *Fame* torpor burn, *Smiling Jack*, *Spectral Servitor* burn/keep) are **mandatory unlock-phase `GameAction`s** resolved in the **order chosen by the active Methuselah** — NOT silent `onPhaseBegin`/`onPhaseEnd(Phase.UNLOCK)` triggers:
+- Model them as `.providedGameAction(...)` with `.use().mandatory()`, `.assignable(isPlayer())`, usable during `inPhase(Phase.UNLOCK)`, `inWindow(GameWindow.UNLOCK_PHASE)`, `isActivePlayer()`, `!provider.isUsedThisTurn()`, and `currentGameAction().isEmpty()`.
+- Mark `provider.markUsedThisTurn()` upon evaluation (`StandardTriggers` auto-clears `USED_THIS_TURN` at the start of each unlock phase).
+- Because `GameView.canEndCurrentPhase()` / `nextPhase()` blocks `END_PHASE` while `hasMandatoryGameActions()` is true — while `isMinionMandatoryOnly` only restricts `Phase.MINION` — the active Methuselah can interleave mandatory and optional unlock-phase actions (*Vessel*, *Blood Doll*, *Hunting Ground*, contesting, *Anarch Revolt*, *Army of Rats*, etc.) in any order they choose, cannot leave `Phase.UNLOCK` until all mandatory actions are resolved, and every resolution automatically produces a proper `ActionLogView` entry.
+- For cards with a choice (e.g., *Spectral Servitor [OBL]*: burn the ally OR burn 1 pool to keep), provide both options checking `!provider.isUsedThisTurn()` (with the default burn action `.mandatory()`), and mark `provider.markUsedThisTurn()` in both so resolving either satisfies the mandatory requirement.
+
 ### Declarative Lifecycle Triggers (`TriggerDefinitionBuilder`)
 Avoid adding hardcoded card hooks to `GameEventHandler`. Declare triggers directly on `CardBuilder`:
 - `.onMinionLeaveReady()` — fires whenever a ready minion leaves `Region.READY` (`TORPOR`, `ASH_HEAP`, `REMOVED`, `UNCONTROLLED`, or controller oust). Inspect `context.toRegion()` and `context.previousControllerId()`. Use `TriggerSubjectScope.ATTACHED_HOST` + `.matchSubject(true)` for attached contracts (e.g. *Priority Contract* `101487`), or `TriggerSubjectScope.SELF` + `.matchSubject(false)` for table-wide watchers (*Tension in the Ranks* `101958`, *Frontal Assault* `100794`).
@@ -205,7 +213,44 @@ Avoid adding hardcoded card hooks to `GameEventHandler`. Declare triggers direct
 
 ---
 
-## 3. Writing Fast Tests with `CardTestHarness`
+## 3. GameLog (`ActionLogView`) Contract
+
+Every player-visible game action must produce a serialized `EntityType.ACTION_LOG` entry (`ActionLogView`) with accurate parent-child hierarchy and complete gameplay context so players can reconstruct the match from the Game Action Log alone.
+
+### Hierarchy / Nesting Rules (`Attributes.PARENT`)
+- **Root entries (`PARENT == null`):**
+  - Top-level `MASTER` cards played from hand (`CURRENT_MASTER_LOG_ID` / stack parent).
+  - Top-level minion `ACTION` / `POLITICAL` declarations (`CURRENT_ACTION_LOG_ID`).
+  - Standalone `USE` abilities played outside an active Master/Action/Combat/Referendum (e.g., unlock-phase Hunting Grounds, mandatory unlock-phase actions such as *Anarch Revolt* / *Army of Rats* / *Spectral Servitor*, influence transfers, discard/edge actions).
+  - Standalone lifecycle triggers outside an active action (e.g., *Fame* torpor entry, *Tension in the Ranks*, *Cursed Abattoir*).
+- **Dependent / Child entries (must set `Attributes.PARENT` to the master/enclosing log entry ID):**
+  - **Cancel-window plays** (e.g., *Direct Intervention*, *Sudden Reversal*, *Wash*, *Delaying Tactics*, *Meditative Grove* cancel) → nested under the cancelled/target `GameActionView`'s `ACTION_LOG_ID`.
+  - **Follow-up decision prompts** (`openFollowUpPrompt(...)`, referendum terms, secret choice reveals, alternate cost payments) → nested under the originating Master/Action/Combat/Trigger's `ACTION_LOG_ID`. Never bypass `recordActionLog` when registering follow-up `GameAction` entities.
+  - **Action modifiers, reactions, block statuses, and in-action abilities** (e.g., *Conditioning*, *Spirit's Touch*, *Screamer*, block declared/ceased/succeeded/failed) → nested under `CURRENT_ACTION_LOG_ID`.
+  - **Referendum sub-events** (votes cast, Priscus ballots, Edge burned, referendum passed/failed tally) → nested under the calling political action's `CURRENT_ACTION_LOG_ID`.
+  - **Combat sub-events** (combat started, combat cards played, maneuvers/range changes, strikes chosen, damage dealt/prevented, presses, torpor/burn, combat ended) → nested under the blocking/rush action's `CURRENT_ACTION_LOG_ID` (or standalone combat root if no parent action).
+  - **Triggers firing during an active Master/Action/Combat** (e.g., *Fame*, *Tension in the Ranks*, *Carver's Meat Packing*, *Cursed Abattoir*, archetype blood/pool gain) → nested under the active enclosing log entry when present.
+- **Engine-internal actions excluded from log noise:**
+  - `DrawActionRole != NONE`, `PASS_CANCEL_PRIORITY`, `END_PHASE`, `PAY_COST` / `PAY_REMAINING_COST` (default payment wrapper — only bespoke alternate cost sources log under their parent).
+
+### Required Information in Every Log Entry
+Record all relevant gameplay parameters as soon as they are known (after argument gathering and upon resolution/effect attachment — never leave hidden/unrevealed hand cards exposed before cancel window):
+- **Actor & Mode:** Methuselah name, acting/subject minion name, card/action label, discipline level (`[aus]` / `[AUS]`, `inferior` / `superior`), and `CANCELLED` flag if cancelled.
+- **Targets:** Resolved human-readable names (never raw UUIDs) for `TARGET_MINION`, `TARGET_PLAYER`, `TARGET_CARD`, and `ALLOCATIONS` (e.g. `→ Anson`, `→ Bob`, `→ .44 Magnum`, `Alice: 2, Bob: 1`). Never leak hidden-region card identities (`UNCONTROLLED`, `CRYPT`, `LIBRARY`).
+- **Numeric Deltas & Running Totals:**
+  - **Bleed:** bleed modifier delta (`+2 bleed`) and resolved bleed total & pool loss (`bleed 3 → Bob (-3 pool)`).
+  - **Stealth & Intercept:** stealth/intercept delta (`+1 stealth`, `+1 intercept`, `-1 stealth`) and current comparison when relevant (`stealth 2 vs intercept 1`).
+  - **Votes & Referendum:** vote delta (`+2 votes`), votes cast (`3 FOR`, `2 AGAINST`, `Edge`), and final tally (`5 FOR vs 2 AGAINST — Passed`).
+  - **Resources:** blood, pool, life, transfers, counters gained/burned/moved (`-1 blood`, `+2 pool`, `2 blood → 2 pool`, `-1 life`), and chosen options/domains (`Option: ...`, `Clan: ...`, `Discipline: ...`).
+- **Resolution Outcome:** Final outcome (`Unblocked`, `Blocked by <Minion>`, `Failed`, `Attached to <Target>`, `Burned <Card>`, `Stolen <Card>`, `Sent to torpor`, `Unlocked <Minion>`, `Stunned <Minion>`).
+
+### Authoring Custom Log Details for New Cards
+- Standard targets (`TARGET_MINION`, `TARGET_PLAYER`, `TARGET_CARD`, `AMOUNT`, `ALLOCATIONS`), discipline tags, `ActionEffectDefinition` attribute deltas (`STEALTH`, `INTERCEPT`, `BLEED_AMOUNT`, `VOTES`, `HUNT_AMOUNT`), and standard action/referendum/combat outcomes are captured automatically by the engine.
+- For cards with custom non-standard resolution side effects (e.g., bespoke blood/pool transfers, card burns, or multi-step triggers), append a concise summary via `game.view().appendActionLogDetail(logId, ...)` / `game.view().appendCurrentActionLogDetail(...)` or emit a child entry via `game.view().recordChildActionLog(...)`.
+
+---
+
+## 4. Writing Fast Tests with `CardTestHarness`
 
 `CardTestHarness` (`vtes-engine/src/test/java/net/vekn/vtes/cards/CardTestHarness.java`) caches one immutable `Environment` per JVM and provides fluent helpers:
 
@@ -229,7 +274,7 @@ t.finishCombat();
 
 ---
 
-## 4. Known Gotchas
+## 5. Known Gotchas
 
 - **`GameActionType.MODIFIER` on in-play Masters:** `GameActionDefinitionBuilder.modifier(...)` automatically appends `notPlayedModifierInAction(cardId)`. If a non-unique in-play Master allows *multiple copies* to each trigger once per action (e.g. *Haqim's Law: Retribution* `102226`), use `.use()` with `hasActiveAction()`, `hasImpulse()`, `isActingMinion()`, and track per-copy usage with `provider.isUsedInAction()` / `provider.markUsedInAction()`.
 - **`StandardGameActions.BLEED` has no `TARGET_PLAYER` argument:** It targets prey automatically; call `t.declareBleed(player, minion)`.
