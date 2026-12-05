@@ -613,9 +613,21 @@ final class StandardCardsActionModifiers {
                 .name("Closed Session")
                 .type("Action Modifier")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> game.view().currentReferendum()
+                                        .ifPresent(ref -> ref.restrictVoterSects(Sect.CAMARILLA))))
                         .assignable(vampireWithTitle(Title.INNER_CIRCLE, Title.JUSTICAR, Title.PRINCE))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.POLLING),
+                                (game, subject) -> game != null && game.view().currentReferendum()
+                                        .map(ref -> ref.castVotesFor() == 0
+                                                && ref.castVotesAgainst() == 0
+                                                && ref.ballotsFor() == 0
+                                                && ref.ballotsAgainst() == 0
+                                                && !ref.optionalBoolean(Attributes.AUTO_PASSED, false))
+                                        .orElse(false)))));
 
         add(cards, CardBuilder.create("100380")
                 .name("Command")

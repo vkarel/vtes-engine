@@ -135,6 +135,7 @@ public final class StandardTriggers {
                                     .filter(v -> v.optionalString(Attributes.ATTEMPTED_ACTION_THIS_TURN).isPresent())
                                     .toList()
                                     .forEach(v -> v.set(Attributes.ATTEMPTED_ACTION_THIS_TURN, (String) null));
+                            game.view().set(Attributes.NON_MANDATORY_ACTION_PERFORMED_THIS_TURN, (String) null);
                             game.views()
                                     .filter(v -> v.optionalString(Attributes.SUCCEEDED_ACTION_THIS_TURN).isPresent())
                                     .toList()

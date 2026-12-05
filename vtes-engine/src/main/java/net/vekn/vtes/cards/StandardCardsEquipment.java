@@ -1085,10 +1085,23 @@ final class StandardCardsEquipment {
                 .type("Equipment")
                 .clan("Banu Haqim")
                 .poolCost(2)
+                .unique()
+                .weapon(WeaponDefinition.builder(
+                                StrikeDefinition.meleeBonus(
+                                        "101032:strike",
+                                        1,
+                                        DamageType.AGGRAVATED,
+                                        false))
+                        .weaponType(WeaponDefinition.WeaponType.MELEE))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 2, 0, null)))
                         .assignable(vampireOfClan("Banu Haqim"))
-                        .usable(readyWithPool(2))));
+                        .usable(readyWithPool(2))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101033")
                 .name("Karavalanisha Vrana")

@@ -1517,7 +1517,21 @@ public class CombatView extends View {
      *                                        combat
      */
     public void addLimitedAdditionalStrike(UUID minionId) {
-        addAdditionalStrikes(minionId, 1);
+        addLimitedAdditionalStrikes(minionId, 1);
+    }
+
+    /**
+     * Grants {@code count} limited additional strikes to {@code minionId} and marks
+     * that no further additional strikes may be gained by {@code minionId} in the
+     * current round (e.g., {@code Lightning Reflexes [CEL]}).
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @param count    positive number of additional strikes to grant
+     * @throws EngineInvalidArgumentException if {@code minionId} is null or not in
+     *                                        combat, or {@code count <= 0}
+     */
+    public void addLimitedAdditionalStrikes(UUID minionId, int count) {
+        addAdditionalStrikes(minionId, count);
         String limitedKey = isActingMinion(minionId)
                 ? Attributes.ACTING_LIMITED_ADDITIONAL_STRIKE_USED
                 : Attributes.DEFENDING_LIMITED_ADDITIONAL_STRIKE_USED;
@@ -2914,12 +2928,19 @@ public class CombatView extends View {
     private void advanceAfterConsecutivePasses() {
         switch (step()) {
             case BEFORE_RANGE -> {
-                set(Attributes.CONSECUTIVE_PASSES, 0);
-                setImpulsePlayer(actingPlayerId());
-                if (optionalBoolean(Attributes.RANGE_SET_THIS_ROUND, false)) {
-                    setStep(CombatStep.BEFORE_STRIKES);
+                enqueueWeatherControlDamage();
+                CombatStep nextStep = optionalBoolean(Attributes.RANGE_SET_THIS_ROUND, false)
+                        ? CombatStep.BEFORE_STRIKES
+                        : CombatStep.DETERMINE_RANGE;
+                if (hasUnpreventedDamage()) {
+                    set(Attributes.RETURN_COMBAT_STEP, nextStep);
+                    set(Attributes.CONSECUTIVE_PASSES, 0);
+                    setImpulsePlayer(actingPlayerId());
+                    setStep(CombatStep.DAMAGE_RESOLUTION);
                 } else {
-                    setStep(CombatStep.DETERMINE_RANGE);
+                    set(Attributes.CONSECUTIVE_PASSES, 0);
+                    setImpulsePlayer(actingPlayerId());
+                    setStep(nextStep);
                 }
             }
             case DETERMINE_RANGE -> {
@@ -2942,6 +2963,46 @@ public class CombatView extends View {
             default -> throw TraceContext.of(this, "advanceAfterConsecutivePasses")
                     .invalidArgument("Step " + step() + " does not advance via consecutive passes")
                     .build();
+        }
+    }
+
+    private void enqueueWeatherControlDamage() {
+        for (CombatEffectView effect : attachedEffects()) {
+            String defId = effect.definition().id();
+            boolean inf = "102164:inf".equals(defId);
+            boolean sup = "102164:sup".equals(defId);
+            if (!inf && !sup) {
+                continue;
+            }
+            int amount = sup ? Math.max(1, round()) : 1;
+            for (UUID combatantId : List.of(actingMinionId(), defendingMinionId())) {
+                if (combatantId == null) {
+                    continue;
+                }
+                addPendingDamagePacket(DamagePacket.builder()
+                        .packetId(nextDamageSequence())
+                        .targetMinionId(combatantId)
+                        .sourceKind(DamageSourceKind.CARD)
+                        .sourceEntityId(effect.id())
+                        .sourceCardId("102164")
+                        .damageType(DamageType.NORMAL)
+                        .initialAmount(amount)
+                        .unpreventable(true)
+                        .build());
+                findViewById(combatantId).ifPresent(combatant -> combatant.attachedViews().stream()
+                        .filter(att -> att.isInPlay() && !att.isContested()
+                                && "Retainer".equals(att.get(Card.TYPE)))
+                        .forEach(retainer -> addPendingDamagePacket(DamagePacket.builder()
+                                .packetId(nextDamageSequence())
+                                .targetMinionId(retainer.id())
+                                .sourceKind(DamageSourceKind.CARD)
+                                .sourceEntityId(effect.id())
+                                .sourceCardId("102164")
+                                .damageType(DamageType.NORMAL)
+                                .initialAmount(amount)
+                                .unpreventable(true)
+                                .build())));
+            }
         }
     }
 

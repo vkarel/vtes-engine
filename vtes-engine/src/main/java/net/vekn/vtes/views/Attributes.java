@@ -507,6 +507,8 @@ public interface Attributes {
     String PAID_BLOOD_COST = "paidBloodCost";
     /** Attribute key on a minion marking that it has attempted at least one action during the current turn. */
     String ATTEMPTED_ACTION_THIS_TURN = "attemptedActionThisTurn";
+    /** Attribute key on {@code GameView} marking that at least one non-mandatory minion action was performed this turn. */
+    String NON_MANDATORY_ACTION_PERFORMED_THIS_TURN = "nonMandatoryActionPerformedThisTurn";
     /** Attribute key on a minion marking that it has succeeded at an action during the current turn. */
     String SUCCEEDED_ACTION_THIS_TURN = "succeededActionThisTurn";
     /** Attribute key on {@code Curmudgeon} storing the UUID of the prey's chosen minion for the turn. */

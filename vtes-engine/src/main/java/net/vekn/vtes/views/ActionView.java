@@ -192,6 +192,9 @@ public class ActionView extends View {
 
         ActionView actionView = builder.build();
         actingMinion.set(Attributes.ATTEMPTED_ACTION_THIS_TURN, true);
+        if (!readyAction.definition().isMandatory(game, sourceCard, actingMinion)) {
+            game.view().set(Attributes.NON_MANDATORY_ACTION_PERFORMED_THIS_TURN, true);
+        }
         if (sourceCard != null) {
             net.vekn.vtes.effects.StandardGameActions.recordActionDisciplines(actionView, sourceCard);
         }
@@ -1201,9 +1204,15 @@ public class ActionView extends View {
                         && "101277".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))
                 .map(ignored -> 1)
                 .orElse(0);
+        int khabarGloryBonus = actingMinion()
+                .filter(actor -> actor.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                        && !att.isContested()
+                        && "101043".equals(att.optionalString(Attributes.CARD_ID).orElse(null))))
+                .map(ignored -> 1)
+                .orElse(0);
         return Math.max(0, baseBleed + deltaBleed + dynamicEffectBleed + tierOfSoulsBonus
                 + osvaldoBleedBonus + codexBleedBonus + raisingThePortcullisBonus + aranthebesPenalty
-                + stolenPoliceCruiserBonus + newCarthageBonus);
+                + stolenPoliceCruiserBonus + newCarthageBonus + khabarGloryBonus);
     }
 
     /**

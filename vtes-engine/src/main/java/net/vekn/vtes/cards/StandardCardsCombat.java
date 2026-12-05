@@ -3492,13 +3492,39 @@ final class StandardCardsCombat {
                 .disciplines("cel")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(limitedAdditionalStrikeEffect())
                         .assignable(vampireWith("cel"))
-                        .usable(canPayBlood(1)))
+                        .usable(allOf(canPayBlood(1), canGainLimitedAdditionalStrike())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder()
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(
+                                        CombatStep.BEFORE_RANGE,
+                                        CombatStep.BEFORE_STRIKES,
+                                        CombatStep.GAIN_ADDITIONAL_STRIKE)
+                                .limitedAdditionalStrike(true))
                         .assignable(vampireWithSuperior("cel"))
-                        .usable(canPayBlood(1))));
+                        .usable(allOf(
+                                canPayBlood(1),
+                                canGainLimitedAdditionalStrike(),
+                                (game, subject) -> lightningReflexesMaxBurn(game, subject, null) >= 1))
+                        .argument(NumberRangeArgument.builder(Attributes.BLOOD_TO_BURN)
+                                .min(av -> 1)
+                                .max(av -> Math.max(1, lightningReflexesMaxBurn(
+                                        av.game(),
+                                        av.subject().orElse(null),
+                                        av.provider().orElse(null))))
+                                .unit("blood")
+                                .build())
+                        .evaluate((game, av) -> av.subject().ifPresent(subject -> game.view().currentCombat()
+                                .ifPresent(combat -> {
+                                    int requested = av.optionalInteger(Attributes.BLOOD_TO_BURN, 0);
+                                    int burned = Math.min(requested, subject.optionalInteger(Attributes.BLOOD, 0));
+                                    if (burned > 0) {
+                                        StandardGameActions.payBlood(subject, burned);
+                                        combat.addLimitedAdditionalStrikes(subject.id(), burned);
+                                    }
+                                })))));
 
         add(cards, CardBuilder.create("101111")
                 .name("Liquefy the Mortal Coil")
@@ -6667,11 +6693,25 @@ final class StandardCardsCombat {
                 .type("Combat")
                 .disciplines("tha")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("tha")))
+                        .combat(CombatEffectDefinition.builder("102164:inf")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.BEFORE_RANGE))
+                        .assignable(vampireWith("tha"))
+                        .usable(allOf(
+                                notPlayedCombatCardInCombat("102164"),
+                                (game, subject) -> game != null && game.view().currentCombat()
+                                        .map(c -> c.round() == 1 && c.step() == CombatStep.BEFORE_RANGE)
+                                        .orElse(false))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("tha"))));
+                        .combat(CombatEffectDefinition.builder("102164:sup")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.BEFORE_RANGE))
+                        .assignable(vampireWithSuperior("tha"))
+                        .usable(allOf(
+                                notPlayedCombatCardInCombat("102164"),
+                                (game, subject) -> game != null && game.view().currentCombat()
+                                        .map(c -> c.round() == 1 && c.step() == CombatStep.BEFORE_RANGE)
+                                        .orElse(false)))));
 
         add(cards, CardBuilder.create("102169")
                 .name("Weighted Walking Stick")
@@ -7253,6 +7293,24 @@ final class StandardCardsCombat {
         subject.attachView(packAlpha);
         subject.reconcile();
         game.view().player(subject.controllerId()).reconcile();
+    }
+
+    private static int lightningReflexesMaxBurn(Game game, View subject, View provider) {
+        if (game == null || subject == null) {
+            return 0;
+        }
+        Card card = game.cards().byId("101107");
+        PlayerView controller = game.view().players().stream()
+                .filter(p -> subject.controllerId().equals(p.id()))
+                .findFirst()
+                .orElse(null);
+        int effectiveBloodCost = net.vekn.vtes.effects.CardCostCalculator.effectiveCost(
+                new net.vekn.vtes.effects.CostModifier.CostContext(
+                        game, card, provider, GameActionType.COMBAT,
+                        subject, controller, Attributes.EFFECT_LEVEL_SUPERIOR,
+                        1, 0, 0, 0))
+                .bloodCost();
+        return Math.max(0, subject.optionalInteger(Attributes.BLOOD, 0) - effectiveBloodCost);
     }
 
     private static CombatEffectDefinition.Builder limitedAdditionalStrikeEffect() {

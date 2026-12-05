@@ -1841,6 +1841,12 @@ public class GameView extends View {
                     StandardGameActions.burnPermanentToAshHeap(game(), warOfAges);
                     predator.set(Attributes.POOL, predator.pool() + 3);
                 });
+        game().views()
+                .filter(v -> v.isInPlay()
+                        && !v.isContested()
+                        && "101043".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && predatorId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .forEach(ignored -> predator.set(Attributes.POOL, predator.pool() + 4));
 
         // If only one non-ousted player remains, resolve the game
         if (predatorId.equals(preyId)) {
