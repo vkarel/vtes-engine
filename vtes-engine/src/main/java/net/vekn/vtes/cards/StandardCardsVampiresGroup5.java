@@ -135,6 +135,7 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.SABBAT)
                 .disciplines("obf qui AUS FOR PRE TEM")
+                .scarce()
                 .blackHand());
 
         add(cards, CardBuilder.create("200043")
@@ -401,7 +402,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(6)
                 .group(5)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("aus CEL NEC"));
+                .disciplines("aus CEL NEC")
+                .scarce());
 
         add(cards, CardBuilder.create("200146")
                 .name("Ash Harrison (G5)")
@@ -1666,7 +1668,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(5)
                 .group(5)
                 .sect(Sect.LAIBON)
-                .disciplines("abo aus obe FOR"));
+                .disciplines("abo aus obe FOR")
+                .scarce());
 
         add(cards, CardBuilder.create("201072")
                 .name("Ogwon (G5)")
@@ -2480,6 +2483,7 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.SABBAT)
                 .disciplines("for ser OBF PRE PRO")
+                .scarce()
                 .blackHand()
                 .sterile());
     }

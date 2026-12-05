@@ -920,6 +920,107 @@ public final class CardRequirements {
     }
 
     /**
+     * Requires the subject to have the Sterile trait.
+     *
+     * @return Sterile requirement predicate
+     */
+    public static BiPredicate<Game, View> isSterile() {
+        return hasTrait(Card.STERILE);
+    }
+
+    /**
+     * Requires the subject to have the Scarce trait.
+     *
+     * @return Scarce requirement predicate
+     */
+    public static BiPredicate<Game, View> isScarce() {
+        return hasTrait(Card.SCARCE);
+    }
+
+    /**
+     * Requires the subject to have the Blood Cursed trait.
+     *
+     * @return Blood Cursed requirement predicate
+     */
+    public static BiPredicate<Game, View> isBloodCursed() {
+        return hasTrait(Card.BLOOD_CURSED);
+    }
+
+    /**
+     * Requires the subject NOT to have the Blood Cursed trait (eligible to commit diablerie).
+     *
+     * @return non-Blood-Cursed requirement predicate
+     */
+    public static BiPredicate<Game, View> isNotBloodCursed() {
+        return (game, subject) -> subject != null && !subject.booleanValue(Card.BLOOD_CURSED, false).value();
+    }
+
+    /**
+     * Returns the slave master clan for {@code subject} if it is a Slave minion.
+     *
+     * @param subject the minion view, may be null
+     * @return optional master clan name
+     */
+    public static Optional<String> slaveClanOf(View subject) {
+        if (subject == null) {
+            return Optional.empty();
+        }
+        return subject.optionalString(Card.SLAVE_CLAN)
+                .filter(s -> !s.isBlank())
+                .or(() -> subject.optionalCard().flatMap(Card::slaveClan));
+    }
+
+    /**
+     * Requires the subject to be a Slave minion.
+     *
+     * @return Slave requirement predicate
+     */
+    public static BiPredicate<Game, View> isSlave() {
+        return (game, subject) -> slaveClanOf(subject).isPresent();
+    }
+
+    /**
+     * Enforces the VTES {@code Slave} directed-action rule: returns {@code true} for
+     * non-slave minions, and for slave minions requires that their controller currently
+     * controls at least one ready member of their master clan.
+     *
+     * @return slave directed-action eligibility predicate
+     */
+    public static BiPredicate<Game, View> slaveMayTakeDirectedAction() {
+        return (game, subject) -> {
+            Optional<String> masterClanOpt = slaveClanOf(subject);
+            if (masterClanOpt.isEmpty()) {
+                return true;
+            }
+            if (game == null || subject == null) {
+                return false;
+            }
+            UUID controllerId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+            if (controllerId == null) {
+                return false;
+            }
+            String masterClan = masterClanOpt.get();
+            return game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !v.isContested()
+                    && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                    && isMinion().test(game, v)
+                    && hasClan(masterClan).test(game, v));
+        };
+    }
+
+    /**
+     * Requires the subject minion to have at least one attached {@code Vehicle} equipment card.
+     *
+     * @return attached-vehicle requirement predicate
+     */
+    public static BiPredicate<Game, View> hasAttachedVehicle() {
+        return (game, subject) -> subject != null
+                && subject.attachedViews().stream()
+                        .anyMatch(v -> v.isInPlay()
+                                && v.optionalCard().map(Card::isVehicle).orElse(false));
+    }
+
+    /**
      * Requires the current game phase to match {@code phase}.
      *
      * @param phase required turn phase, must not be null

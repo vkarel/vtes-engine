@@ -59,6 +59,28 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     String RED_LIST = "redList";
     /** Sterile trait attribute key. */
     String STERILE = "sterile";
+    /** Scarce clan trait attribute key. */
+    String SCARCE = "scarce";
+    /** Blood Cursed trait attribute key (vampire cannot commit diablerie). */
+    String BLOOD_CURSED = "bloodCursed";
+    /** Slave clan trait attribute key (name of the master clan, e.g. {@code Tremere}). */
+    String SLAVE_CLAN = "slaveClan";
+    /** Vehicle equipment subtype attribute key (a minion may have only one vehicle). */
+    String VEHICLE = "vehicle";
+    /** Trophy master keyword attribute key (paired with Red List). */
+    String TROPHY = "trophy";
+    /** Boon keyword attribute key. */
+    String BOON = "boon";
+    /** Investment master keyword attribute key. */
+    String INVESTMENT = "investment";
+    /** Gehenna event keyword attribute key. */
+    String GEHENNA = "gehenna";
+    /** Watchtower master keyword attribute key. */
+    String WATCHTOWER = "watchtower";
+    /** Discipline master skill card keyword attribute key. */
+    String DISCIPLINE_MASTER = "disciplineMaster";
+    /** Advanced crypt vampire flag attribute key. */
+    String ADVANCED = "advanced";
     /** Vampire capacity attribute key. */
     String CAPACITY = "capacity";
     /** Ally/retainer life attribute key. */
@@ -227,6 +249,142 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     default boolean isFrenzy() {
         return Boolean.parseBoolean(get(FRENZY));
+    }
+
+    /**
+     * Checks whether this card has the {@code Infernal} trait.
+     *
+     * @return {@code true} if infernal, {@code false} otherwise
+     */
+    default boolean isInfernal() {
+        return Boolean.parseBoolean(get(INFERNAL));
+    }
+
+    /**
+     * Checks whether this card has the {@code Scarce} trait.
+     *
+     * @return {@code true} if scarce, {@code false} otherwise
+     */
+    default boolean isScarce() {
+        return Boolean.parseBoolean(get(SCARCE));
+    }
+
+    /**
+     * Checks whether this card has the {@code Sterile} trait.
+     *
+     * @return {@code true} if sterile, {@code false} otherwise
+     */
+    default boolean isSterile() {
+        return Boolean.parseBoolean(get(STERILE));
+    }
+
+    /**
+     * Checks whether this card has the {@code Burn Option} icon.
+     *
+     * @return {@code true} if burn option, {@code false} otherwise
+     */
+    default boolean isBurnOption() {
+        return Boolean.parseBoolean(get(BURN_OPTION));
+    }
+
+    /**
+     * Checks whether this card has the {@code Red List} trait.
+     *
+     * @return {@code true} if Red List, {@code false} otherwise
+     */
+    default boolean isRedList() {
+        return Boolean.parseBoolean(get(RED_LIST));
+    }
+
+    /**
+     * Checks whether this card has the {@code Blood Cursed} trait.
+     *
+     * @return {@code true} if Blood Cursed, {@code false} otherwise
+     */
+    default boolean isBloodCursed() {
+        return Boolean.parseBoolean(get(BLOOD_CURSED));
+    }
+
+    /**
+     * Returns the master clan name if this minion is a {@code Slave}, or empty otherwise.
+     *
+     * @return optional master clan name
+     */
+    default Optional<String> slaveClan() {
+        String clan = get(SLAVE_CLAN);
+        return clan == null || clan.isBlank() ? Optional.empty() : Optional.of(clan);
+    }
+
+    /**
+     * Checks whether this equipment card is a {@code Vehicle}.
+     *
+     * @return {@code true} if vehicle, {@code false} otherwise
+     */
+    default boolean isVehicle() {
+        return Boolean.parseBoolean(get(VEHICLE));
+    }
+
+    /**
+     * Checks whether this card has the {@code Trophy} keyword.
+     *
+     * @return {@code true} if trophy, {@code false} otherwise
+     */
+    default boolean isTrophy() {
+        return Boolean.parseBoolean(get(TROPHY));
+    }
+
+    /**
+     * Checks whether this card has the {@code Boon} keyword.
+     *
+     * @return {@code true} if boon, {@code false} otherwise
+     */
+    default boolean isBoon() {
+        return Boolean.parseBoolean(get(BOON));
+    }
+
+    /**
+     * Checks whether this card has the {@code Investment} keyword.
+     *
+     * @return {@code true} if investment, {@code false} otherwise
+     */
+    default boolean isInvestment() {
+        return Boolean.parseBoolean(get(INVESTMENT));
+    }
+
+    /**
+     * Checks whether this card has the {@code Gehenna} keyword.
+     *
+     * @return {@code true} if Gehenna, {@code false} otherwise
+     */
+    default boolean isGehenna() {
+        return Boolean.parseBoolean(get(GEHENNA));
+    }
+
+    /**
+     * Checks whether this card has the {@code Watchtower} keyword.
+     *
+     * @return {@code true} if watchtower, {@code false} otherwise
+     */
+    default boolean isWatchtower() {
+        return Boolean.parseBoolean(get(WATCHTOWER));
+    }
+
+    /**
+     * Checks whether this card is a {@code Master: Discipline} skill card.
+     *
+     * @return {@code true} if discipline master, {@code false} otherwise
+     */
+    default boolean isDisciplineMaster() {
+        return Boolean.parseBoolean(get(DISCIPLINE_MASTER));
+    }
+
+    /**
+     * Checks whether this crypt card is an {@code Advanced} vampire.
+     *
+     * @return {@code true} if advanced, {@code false} otherwise
+     */
+    default boolean isAdvanced() {
+        return Boolean.parseBoolean(get(ADVANCED));
     }
 
     @Override

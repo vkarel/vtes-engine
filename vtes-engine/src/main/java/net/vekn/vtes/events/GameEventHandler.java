@@ -514,18 +514,22 @@ public class GameEventHandler {
                     });
                 }
                 if (actionType == GameActionType.MASTER
-                        && game.view().phase() == Phase.MASTER
-                        && controllerView instanceof PlayerView player
-                        && controllerId.equals(game.view().activePlayerId())
-                        && !player.optionalBoolean(Attributes.TRIFLE_USED_THIS_TURN, false)) {
+                        && controllerView instanceof PlayerView player) {
                     boolean isTrifle = actionView.subject()
                             .flatMap(View::optionalCard)
                             .or(() -> actionView.provider().flatMap(View::optionalCard))
                             .map(Card::isTrifle)
                             .orElse(false);
                     if (isTrifle) {
-                        player.set(Attributes.TRIFLE_USED_THIS_TURN, true);
-                        player.set(Attributes.MASTER_ACTIONS, player.masterActions() + 1);
+                        if (game.view().phase() == Phase.MASTER
+                                && controllerId.equals(game.view().activePlayerId())
+                                && !player.optionalBoolean(Attributes.TRIFLE_USED_THIS_TURN, false)) {
+                            player.set(Attributes.TRIFLE_USED_THIS_TURN, true);
+                            player.set(Attributes.MASTER_ACTIONS, player.masterActions() + 1);
+                        } else if (!controllerId.equals(game.view().activePlayerId())) {
+                            int bonusNext = player.optionalInteger(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, 0);
+                            player.set(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, bonusNext + 1);
+                        }
                     }
                 }
             }
@@ -1208,7 +1212,10 @@ public class GameEventHandler {
             }
             StandardGameActions.applyBlockedActionArchetypes(game, action, blocker);
             StandardGameActions.applyPhantasmagoriaOnBlocked(game, action);
-            boolean actorStillReady = action.actingMinion()
+            UUID combatActorId = action.optionalId(Attributes.SLAVE_INTERCEPTOR).orElse(actingMinionId);
+            boolean actorStillReady = game.views()
+                    .filter(v -> combatActorId.equals(v.id()))
+                    .findFirst()
                     .map(m -> m.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                     .orElse(false);
             if (action.definition().skipsCombatOnBlock()
@@ -1222,10 +1229,10 @@ public class GameEventHandler {
                 action.set(Attributes.POST_BLOCK_DONE, true);
             } else {
                 context.info("Action blocked; combat begins between "
-                        + actingMinionId
+                        + combatActorId
                         + " and "
                         + blockingMinionId);
-                CombatView.createFromAction(game, action, blockingMinionId, true);
+                CombatView.createFromAction(game, action, combatActorId, blockingMinionId, true);
                 context.leave();
                 return;
             }
@@ -1864,7 +1871,13 @@ public class GameEventHandler {
                         .filter(def -> def.isAssignable(game, actor) && def.isUsable(game, actor)))
                 .findFirst()
                 .isPresent();
-        if (hasPlayableModifier) {
+        boolean hasEligibleSlaveInterceptor = game.gameActionDefinitions()
+                .findById(StandardGameActions.SLAVE_INTERCEPT_COMBAT)
+                .map(def -> game.views()
+                        .filter(v -> actingPlayer.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .anyMatch(v -> def.isAssignable(game, v) && def.isUsable(game, v)))
+                .orElse(false);
+        if (hasPlayableModifier || hasEligibleSlaveInterceptor) {
             action.set("actionBlockedWindowDone", true);
             return true;
         }

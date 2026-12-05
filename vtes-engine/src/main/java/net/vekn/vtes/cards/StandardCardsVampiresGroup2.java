@@ -518,7 +518,8 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(6)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("aus FOR OBE"));
+                .disciplines("aus FOR OBE")
+                .scarce());
 
         add(cards, CardBuilder.create("200210")
                 .name("Blythe Candeleria (G2)")
@@ -1962,7 +1963,8 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(7)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("pro AUS DOM NEC"));
+                .disciplines("pro AUS DOM NEC")
+                .scarce());
 
         add(cards, CardBuilder.create("200752")
                 .name("Kanya Akhtar (G2)")
@@ -2157,7 +2159,8 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(7)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("dom nec pre POT TEM"));
+                .disciplines("dom nec pre POT TEM")
+                .scarce());
 
         add(cards, CardBuilder.create("200796")
                 .name("Kurt Strauss (G2)")
@@ -2257,7 +2260,8 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(5)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("aus dom NEC"));
+                .disciplines("aus dom NEC")
+                .scarce());
 
         add(cards, CardBuilder.create("200826")
                 .name("Leandro (G2)")
@@ -2507,6 +2511,7 @@ final class StandardCardsVampiresGroup2 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("nec AUS FOR OBE")
+                .scarce()
                 .intercept(1));
 
         add(cards, CardBuilder.create("200965")
@@ -2582,7 +2587,8 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(5)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("for obe AUS"));
+                .disciplines("for obe AUS")
+                .scarce());
 
         add(cards, CardBuilder.create("201000")
                 .name("Mitchell, The Headhunter (G2)")
@@ -2746,7 +2752,8 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(9)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("ani aus pro POT PRE TEM"));
+                .disciplines("ani aus pro POT PRE TEM")
+                .scarce());
 
         add(cards, CardBuilder.create("201071")
                 .name("Obsidian (G2)")
@@ -2813,6 +2820,7 @@ final class StandardCardsVampiresGroup2 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("pot pre OBF PRO")
+                .scarce()
                 .sterile()
                 .strength(2));
 
@@ -2985,7 +2993,8 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(6)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("dom nec obf AUS"));
+                .disciplines("dom nec obf AUS")
+                .scarce());
 
         add(cards, CardBuilder.create("201157")
                 .name("Ramiro (G2)")
@@ -3530,7 +3539,8 @@ final class StandardCardsVampiresGroup2 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_2)
-                .disciplines("obf ser POT PRE TEM"));
+                .disciplines("obf ser POT PRE TEM")
+                .scarce());
     }
 
     private static void registerPart6(Map<String, Card> cards) {

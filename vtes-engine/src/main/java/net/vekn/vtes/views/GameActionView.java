@@ -143,6 +143,10 @@ public class GameActionView extends View {
                     if (actionType() == GameActionType.MASTER && controller() instanceof PlayerView player) {
                         player.set(Attributes.MASTER_ACTIONS, player.masterActions() - 1);
                         set(Attributes.MASTER_ACTION_SPENT, true);
+                        if (!player.id().equals(game().view().activePlayerId())) {
+                            player.set(Attributes.OUT_OF_TURN_MASTER_USED, true);
+                            set(Attributes.OUT_OF_TURN_MASTER_FLAGGED, true);
+                        }
                     }
                     if (this.definition.delayedReplacementUntil() != null
                             && controller() instanceof PlayerView player) {
@@ -450,6 +454,10 @@ public class GameActionView extends View {
         if (optionalBoolean(Attributes.MASTER_ACTION_SPENT, false)
                 && controller() instanceof PlayerView player) {
             player.set(Attributes.MASTER_ACTIONS, player.masterActions() + 1);
+        }
+        if (optionalBoolean(Attributes.OUT_OF_TURN_MASTER_FLAGGED, false)
+                && controller() instanceof PlayerView player) {
+            player.set(Attributes.OUT_OF_TURN_MASTER_USED, (String) null);
         }
         if (optionalBoolean(Attributes.DELAYED_REPLACEMENT_ADDED, false)
                 && definition().delayedReplacementUntil() != null

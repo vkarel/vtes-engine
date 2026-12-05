@@ -196,6 +196,7 @@ class StandardCardsMastersAndPermanentsTest {
 
         // 3. Sudden Reversal (Carol) cancels Direct Intervention (Bob) -> Bob pays 0 pool, Legal Manipulations resolves
         t.bob().set(Attributes.MASTER_ACTIONS, 1);
+        t.bob().set(Attributes.OUT_OF_TURN_MASTER_USED, (String) null);
         t.chooseAction(t.alice(), "101089_2", madison, legalSup2)
                 .chooseAction(t.bob(), "100545", t.bob(), di2);
         assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);

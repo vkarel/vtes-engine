@@ -124,6 +124,9 @@ public final class StandardTriggers {
                                             v.set(Attributes.SKIP_NEXT_UNLOCK, (String) null);
                                             return;
                                         }
+                                        if (v.booleanValue(Card.INFERNAL, false).value()) {
+                                            return;
+                                        }
                                         int stuns = v.optionalInteger(Attributes.STUN_COUNTERS, 0);
                                         if (stuns > 0) {
                                             int remaining = stuns - 1;
@@ -297,6 +300,9 @@ public final class StandardTriggers {
                     if (view.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) != 0) {
                         view.set(Attributes.HUNTING_GROUND_USED, (String) null);
                     }
+                    if (view.optionalBoolean(Attributes.BURN_OPTION_USED_UNLOCK, false)) {
+                        view.set(Attributes.BURN_OPTION_USED_UNLOCK, (String) null);
+                    }
                 }))
                 .build();
     }
@@ -318,6 +324,7 @@ public final class StandardTriggers {
                         .ifPresent(player -> {
                             player.set(Attributes.MASTER_ACTIONS, Constants.MASTER_PHASE_ACTIONS);
                             player.set(Attributes.TRIFLE_USED_THIS_TURN, (String) null);
+                            player.set(Attributes.OUT_OF_TURN_MASTER_USED, (String) null);
                         }))
                 .build();
     }
@@ -454,6 +461,10 @@ public final class StandardTriggers {
                             .filter(v -> v.optionalBoolean(Attributes.FIENDISH_TONGUE_UNLOCK_READY, false))
                             .toList()
                             .forEach(v -> v.set(Attributes.FIENDISH_TONGUE_UNLOCK_READY, (String) null));
+                    game.views()
+                            .filter(v -> v.optionalId(Attributes.RED_LIST_MARKED_BY).isPresent())
+                            .toList()
+                            .forEach(v -> v.set(Attributes.RED_LIST_MARKED_BY, (java.util.UUID) null));
                     game.views()
                             .filter(v -> v.optionalBoolean(Attributes.UNLOCK_AT_END_OF_TURN, false))
                             .toList()

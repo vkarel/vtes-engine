@@ -166,7 +166,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(8)
                 .group(4)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("obf pre FOR POT TEM"));
+                .disciplines("obf pre FOR POT TEM")
+                .scarce());
 
         add(cards, CardBuilder.create("200046")
                 .name("Alessandro Garcia (G4)")
@@ -1144,7 +1145,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(6)
                 .group(4)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("for pre AUS OBE"));
+                .disciplines("for pre AUS OBE")
+                .scarce());
 
         add(cards, CardBuilder.create("200445")
                 .name("Evan Rogers (G4)")
@@ -1657,7 +1659,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(7)
                 .group(4)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("for POT PRE TEM"));
+                .disciplines("for POT PRE TEM")
+                .scarce());
 
         add(cards, CardBuilder.create("200619")
                 .name("Icarus, The Manchurian (G4)")
@@ -2384,6 +2387,7 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("for nec POT")
+                .scarce()
                 .sterile()
                 .strength(2));
 
@@ -2833,7 +2837,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(3)
                 .group(4)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("for obe"));
+                .disciplines("for obe")
+                .scarce());
 
         add(cards, CardBuilder.create("201018")
                 .name("Mugur Sabau (G4)")
@@ -3008,7 +3013,8 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_2)
-                .disciplines("obt POT PRE SER TEM"));
+                .disciplines("obt POT PRE SER TEM")
+                .scarce());
 
         add(cards, CardBuilder.create("201046")
                 .name("Neighbor John (G4)")
@@ -3282,7 +3288,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(4)
                 .group(4)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("aus dom nec"));
+                .disciplines("aus dom nec")
+                .scarce());
 
         add(cards, CardBuilder.create("201133")
                 .name("Preston Varrick (G4)")
@@ -3593,6 +3600,7 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("dai AUS FOR OBE THA VAL")
+                .scarce()
                 .bleed(2)
                 .strength(2));
 
@@ -3640,6 +3648,7 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.SABBAT)
                 .disciplines("dom AUS NEC")
+                .scarce()
                 .blackHand());
 
         add(cards, CardBuilder.create("201265")
@@ -4171,7 +4180,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(8)
                 .group(4)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("abo AUS DOM NEC"));
+                .disciplines("abo AUS DOM NEC")
+                .scarce());
 
         add(cards, CardBuilder.create("201491")
                 .name("Ysador the Foul (G4)")

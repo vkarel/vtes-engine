@@ -807,4 +807,14 @@ public interface Attributes {
     String USED_IN_COMBAT_ROUND = "usedInCombatRound";
     /** Boolean flag on {@code ActionView} indicating that if the acting player would gain the Edge this action, it is burned instead (e.g. {@code Leverage}). */
     String BURN_EDGE_ON_GAIN_THIS_ACTION = "burnEdgeOnGainThisAction";
+    /** Boolean flag on {@code PlayerView} tracking whether this Methuselah has already used a Burn Option discard during the current unlock phase. */
+    String BURN_OPTION_USED_UNLOCK = "burnOptionUsedUnlock";
+    /** Boolean flag on {@code PlayerView} tracking whether this Methuselah has already played an out-of-turn Master card before their next master phase. */
+    String OUT_OF_TURN_MASTER_USED = "outOfTurnMasterUsed";
+    /** Boolean flag on {@code GameActionView} recording that this action set {@link #OUT_OF_TURN_MASTER_USED} so cancelling argument gathering can roll it back. */
+    String OUT_OF_TURN_MASTER_FLAGGED = "outOfTurnMasterFlagged";
+    /** Optional Methuselah UUID on a ready Red List minion marking who spent a master phase action to mark it this turn. */
+    String RED_LIST_MARKED_BY = "redListMarkedBy";
+    /** Optional UUID of a ready unlocked Slave minion locked during {@code ACTION_BLOCKED} to intercept combat on behalf of its master clan. */
+    String SLAVE_INTERCEPTOR = "slaveInterceptor";
 }

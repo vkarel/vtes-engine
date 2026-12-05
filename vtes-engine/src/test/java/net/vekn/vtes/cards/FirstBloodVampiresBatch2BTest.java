@@ -334,6 +334,7 @@ class FirstBloodVampiresBatch2BTest {
                                 .noneMatch(a -> "201438:recycle_golconda".equals(a.id()));
 
                 // Next, play Golconda: Inner Peace (100842) and cancel it with Sudden Reversal
+                t.bob().set(Attributes.OUT_OF_TURN_MASTER_USED, (String) null);
                 sendWithoutAutoPassCancel(t, t.alice(), ChooseGameAction.builder()
                                 .gameId(t.game().id()).playerId(t.alice().id())
                                 .subjectId(t.alice().id()).providerId(golconda.id())

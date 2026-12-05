@@ -1744,6 +1744,139 @@ public final class CardBuilder {
     }
 
     /**
+     * Sets whether the vampire has the Scarce trait.
+     *
+     * @param scarce whether card has the Scarce trait
+     * @return this builder
+     */
+    public CardBuilder withScarce(boolean scarce) {
+        attributes.put(Card.SCARCE, Boolean.toString(scarce));
+        return this;
+    }
+
+    /**
+     * Sets whether the vampire has the Scarce trait.
+     *
+     * @param scarce whether card has the Scarce trait
+     * @return this builder
+     */
+    public CardBuilder scarce(boolean scarce) {
+        return withScarce(scarce);
+    }
+
+    /**
+     * Marks the vampire as having the Scarce trait.
+     *
+     * @return this builder
+     */
+    public CardBuilder scarce() {
+        return withScarce(true);
+    }
+
+    /**
+     * Marks the vampire as having the Blood Cursed trait (cannot commit diablerie).
+     *
+     * @return this builder
+     */
+    public CardBuilder bloodCursed() {
+        attributes.put(Card.BLOOD_CURSED, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
+     * Marks this minion as a slave to the specified master clan (e.g. {@code "Tremere"}).
+     *
+     * @param masterClan the master clan name, must not be null or blank
+     * @return this builder
+     */
+    public CardBuilder slave(String masterClan) {
+        if (masterClan != null && !masterClan.isBlank()) {
+            attributes.put(Card.SLAVE_CLAN, masterClan.trim());
+        }
+        return this;
+    }
+
+    /**
+     * Marks this equipment card as a {@code Vehicle} (max one per minion).
+     *
+     * @return this builder
+     */
+    public CardBuilder vehicle() {
+        attributes.put(Card.VEHICLE, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
+     * Marks this Master card with the {@code Trophy} keyword.
+     *
+     * @return this builder
+     */
+    public CardBuilder trophy() {
+        attributes.put(Card.TROPHY, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
+     * Marks this card with the {@code Boon} keyword.
+     *
+     * @return this builder
+     */
+    public CardBuilder boon() {
+        attributes.put(Card.BOON, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
+     * Marks this Master card with the {@code Investment} keyword.
+     *
+     * @return this builder
+     */
+    public CardBuilder investment() {
+        attributes.put(Card.INVESTMENT, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
+     * Marks this Event card with the {@code Gehenna} keyword.
+     *
+     * @return this builder
+     */
+    public CardBuilder gehenna() {
+        attributes.put(Card.GEHENNA, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
+     * Marks this Master card with the {@code Watchtower} keyword.
+     *
+     * @return this builder
+     */
+    public CardBuilder watchtower() {
+        attributes.put(Card.WATCHTOWER, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
+     * Marks this Master card as a {@code Discipline} skill card.
+     *
+     * @return this builder
+     */
+    public CardBuilder disciplineMaster() {
+        attributes.put(Card.DISCIPLINE_MASTER, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
+     * Marks this crypt card as an {@code Advanced} vampire.
+     *
+     * @return this builder
+     */
+    public CardBuilder advanced() {
+        attributes.put(Card.ADVANCED, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
      * Sets the Path of Enlightenment required or followed by the card.
      *
      * @param path the path name, must not be null
@@ -1921,6 +2054,9 @@ public final class CardBuilder {
                 }
                 actionBuilder.id(candidateId);
             }
+            if (!pending.provided() && Boolean.parseBoolean(attributes.get(Card.VEHICLE))) {
+                actionBuilder.usable(CardRequirements.not(CardRequirements.hasAttachedVehicle()));
+            }
             GameActionDefinition def = actionBuilder.build();
             usedDefinitionIds.add(def.id());
             resolvedDefinitions.add(def);
@@ -1984,6 +2120,20 @@ public final class CardBuilder {
             addUnique(resolvedGameActions, StandardGameActions.CAST_BALLOT);
             addUnique(resolvedGameActions, StandardGameActions.PAY_TITLE_CONTEST);
             addUnique(resolvedGameActions, StandardGameActions.YIELD_TITLE_CONTEST);
+        }
+        if (Boolean.parseBoolean(attributes.get(Card.INFERNAL))) {
+            addUnique(resolvedGameActions, StandardGameActions.INFERNAL_UNLOCK);
+        }
+        if (Boolean.parseBoolean(attributes.get(Card.BURN_OPTION))) {
+            addUnique(resolvedGameActions, StandardGameActions.BURN_OPTION_DISCARD);
+        }
+        if (Boolean.parseBoolean(attributes.get(Card.RED_LIST))) {
+            addUnique(resolvedProvidedActions, StandardGameActions.RED_LIST_MARK);
+            addUnique(resolvedProvidedActions, StandardGameActions.RED_LIST_ENTER_COMBAT);
+        }
+        String slaveClan = attributes.get(Card.SLAVE_CLAN);
+        if (slaveClan != null && !slaveClan.isBlank()) {
+            addUnique(resolvedGameActions, StandardGameActions.SLAVE_INTERCEPT_COMBAT);
         }
         boolean implemented = implementedOverride != null
                 ? implementedOverride

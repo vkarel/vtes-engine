@@ -276,6 +276,41 @@ public final class StandardGameActions {
     public static final String EDGE_UNLOCK_POOL = "standard_edge_unlock_pool";
 
     /**
+     * Standard game action identifier for burning 1 pool during the active player's
+     * unlock phase to unlock a locked Infernal minion.
+     */
+    public static final String INFERNAL_UNLOCK = "standard_infernal_unlock";
+
+    /**
+     * Standard game action identifier for discarding and replacing a Burn Option
+     * card from hand during any Methuselah's unlock phase when controlling no
+     * eligible minion (once per unlock phase per Methuselah).
+     */
+    public static final String BURN_OPTION_DISCARD = "standard_burn_option_discard";
+
+    /**
+     * Standard game action identifier provided by a ready Red List minion allowing
+     * the active Methuselah to spend 1 master phase action to mark it for the turn.
+     */
+    public static final String RED_LIST_MARK = "standard_red_list_mark";
+
+    /**
+     * Standard game action identifier provided by a marked Red List minion allowing
+     * a ready unlocked vampire controlled by the marking Methuselah to enter combat
+     * with it as a {@code +1} stealth directed action costing 1 blood (once per
+     * vampire per turn).
+     */
+    public static final String RED_LIST_ENTER_COMBAT = "standard_red_list_enter_combat";
+
+    /**
+     * Standard game action identifier allowing a ready unlocked {@code Slave} minion
+     * to lock during {@link ActionState#ACTION_BLOCKED} when a member of its master
+     * clan is blocked, unlocking the acting vampire and entering combat with the
+     * blocker instead.
+     */
+    public static final String SLAVE_INTERCEPT_COMBAT = "standard_slave_intercept_combat";
+
+    /**
      * Standard game action identifier for ending the active player's current turn
      * phase
      * once no mandatory game actions remain unresolved.
@@ -1274,6 +1309,40 @@ public final class StandardGameActions {
     }
 
     /**
+     * Computes the extra pool cost imposed by the {@code Scarce} keyword when moving
+     * {@code subject} from {@link Region#UNCONTROLLED} to {@link Region#READY}:
+     * {@code 3} pool for each other in-play vampire of the same clan controlled by
+     * the same Methuselah, or {@code 0} when {@code subject} is not scarce.
+     *
+     * @param game    the current game instance, may be null
+     * @param subject the uncontrolled vampire being influenced out, may be null
+     * @return additional pool cost due to the Scarce rule
+     */
+    public static int scarceInfluenceOutPoolCost(Game game, View subject) {
+        if (game == null || subject == null || !CardRequirements.isScarce().test(game, subject)) {
+            return 0;
+        }
+        String clan = subject.optionalString(Attributes.CLAN)
+                .or(() -> subject.optionalCard().map(c -> c.get(Card.CLAN)))
+                .orElse(null);
+        if (clan == null || clan.isBlank()) {
+            return 0;
+        }
+        UUID controllerId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (controllerId == null) {
+            return 0;
+        }
+        long otherSameClanInPlay = game.views()
+                .filter(v -> v.isInPlay()
+                        && !v.id().equals(subject.id())
+                        && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && isVampire().test(game, v)
+                        && hasClan(clan).test(game, v))
+                .count();
+        return (int) (otherSameClanInPlay * 3L);
+    }
+
+    /**
      * Creates the definition for the standard influence out game action, moving an
      * uncontrolled vampire
      * whose blood counters meet or exceed its capacity into the ready region.
@@ -1291,24 +1360,358 @@ public final class StandardGameActions {
                         inRegion(Region.UNCONTROLLED),
                         (game, subject) -> {
                             int capacity = subject.optionalInteger(Attributes.CAPACITY, 0);
-                            return capacity > 0 && canPayBlood(capacity).test(game, subject);
+                            if (capacity <= 0 || !canPayBlood(capacity).test(game, subject)) {
+                                return false;
+                            }
+                            int scarceCost = scarceInfluenceOutPoolCost(game, subject);
+                            return scarceCost <= 0 || canPayPool(scarceCost).test(game, subject);
                         }))
                 .evaluate((game, actionView) -> {
                     View card = requireUncontrolledSubject(actionView, "influenceOut");
                     PlayerView player = actionView.controller().as(PlayerView.class);
                     int blood = card.optionalInteger(Attributes.BLOOD, 0);
                     int capacity = card.optionalInteger(Attributes.CAPACITY, 0);
+                    int scarceCost = scarceInfluenceOutPoolCost(game, card);
                     TraceContext.of(card, "influenceOut")
                             .argument("blood", blood)
                             .argument("capacity", capacity)
+                            .argument("scarceCost", scarceCost)
                             .require(() -> capacity > 0 && blood >= capacity,
-                                    "Insufficient blood for influenceOut: blood=${blood}, capacity=${capacity}");
+                                    "Insufficient blood for influenceOut: blood=${blood}, capacity=${capacity}")
+                            .require(() -> scarceCost <= 0 || player.pool() >= scarceCost,
+                                    "Insufficient pool for Scarce vampire: cost=${scarceCost}");
+                    if (scarceCost > 0) {
+                        payPool(game, player, scarceCost);
+                    }
                     card.moveTo(Region.READY);
                     player.reconcile();
                     String vampName = card.optionalCard().map(Card::name).orElse("Vampire");
+                    String detail = scarceCost > 0
+                            ? vampName + " entered ready region (paid " + scarceCost + " pool for Scarce)"
+                            : vampName + " entered ready region";
                     game.view().appendActionLogDetail(
                             actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
-                            vampName + " entered ready region");
+                            detail);
+                })
+                .build();
+    }
+
+    /**
+     * Creates the definition for the standard unlock-phase action allowing the active
+     * Methuselah to burn 1 pool to unlock a locked Infernal minion.
+     *
+     * @return the {@link GameActionDefinition} for unlocking an Infernal minion
+     */
+    public static GameActionDefinition infernalUnlock() {
+        return GameActionDefinitionBuilder.create(INFERNAL_UNLOCK)
+                .name("Infernal: Burn 1 Pool to Unlock")
+                .use()
+                .assignable(isMinion())
+                .usable(allOf(
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        inRegion(Region.READY),
+                        CardRequirements.isLocked(),
+                        CardRequirements.isInfernal(),
+                        canPayPool(1),
+                        (game, subject) -> subject != null && !subject.isUsedThisTurn(INFERNAL_UNLOCK)))
+                .evaluate((game, actionView) -> {
+                    View minion = actionView.subject()
+                            .orElseThrow(() -> TraceContext.of(actionView, "infernalUnlock")
+                                    .noSuchElement("Subject minion is missing").build());
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    payPool(game, player, 1);
+                    minion.set(Attributes.LOCKED, false);
+                    minion.markUsedThisTurn(INFERNAL_UNLOCK);
+                    String name = minion.optionalCard().map(Card::name).orElse("Minion");
+                    game.view().appendActionLogDetail(
+                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            "Burned 1 pool to unlock Infernal " + name);
+                })
+                .build();
+    }
+
+    /**
+     * Returns {@code true} when the controller of {@code cardView} controls no in-play
+     * minion meeting the requirements of {@code cardView}, making the card eligible for
+     * a {@code Burn Option} discard.
+     *
+     * @param game     the current game instance, may be null
+     * @param cardView the Burn Option card view in hand, may be null
+     * @return {@code true} if no controlled in-play minion satisfies the card's requirements
+     */
+    public static boolean hasNoEligibleMinionForBurnOption(Game game, View cardView) {
+        if (game == null || cardView == null) {
+            return false;
+        }
+        Card card = cardView.optionalCard().orElse(null);
+        if (card == null || !card.isBurnOption()) {
+            return false;
+        }
+        UUID controllerId = cardView.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (controllerId == null) {
+            return false;
+        }
+        List<View> minions = game.views()
+                .filter(v -> v.isInPlay()
+                        && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && isMinion().test(game, v))
+                .toList();
+        boolean sawMinionAction = false;
+        for (String actionId : card.gameActionIds()) {
+            if (BURN_OPTION_DISCARD.equals(actionId)) {
+                continue;
+            }
+            GameActionDefinition def = game.gameActionDefinitions().byId(actionId);
+            if (def == null || def.type() == GameActionType.MASTER) {
+                continue;
+            }
+            sawMinionAction = true;
+            for (View minion : minions) {
+                if (def.isAssignable(game, minion)) {
+                    return false;
+                }
+            }
+        }
+        if (sawMinionAction) {
+            return true;
+        }
+        String clanReq = card.get(Card.CLAN);
+        String sectReq = card.get(Card.SECT);
+        String titleReq = card.get(Card.TITLE);
+        for (View minion : minions) {
+            boolean matches = true;
+            if (clanReq != null && !clanReq.isBlank() && !hasClan(clanReq).test(game, minion)) {
+                matches = false;
+            }
+            if (matches && sectReq != null && !sectReq.isBlank()) {
+                Sect sect = java.util.Arrays.stream(Sect.values())
+                        .filter(s -> s.name().equalsIgnoreCase(sectReq) || s.toString().equalsIgnoreCase(sectReq))
+                        .findFirst()
+                        .orElse(null);
+                if (sect != null && !hasSect(sect).test(game, minion)) {
+                    matches = false;
+                }
+            }
+            if (matches && titleReq != null && !titleReq.isBlank()) {
+                Title title = java.util.Arrays.stream(Title.values())
+                        .filter(t -> t.name().equalsIgnoreCase(titleReq) || t.toString().equalsIgnoreCase(titleReq))
+                        .findFirst()
+                        .orElse(null);
+                if (title != null && !CardRequirements.hasTitle(title).test(game, minion)) {
+                    matches = false;
+                }
+            }
+            if (matches) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Creates the definition for the standard Burn Option discard action, allowing any
+     * Methuselah to discard and replace a Burn Option card from hand during any
+     * Methuselah's unlock phase (once per unlock phase) when they control no minion
+     * meeting the card's requirements.
+     *
+     * @return the {@link GameActionDefinition} for Burn Option discard
+     */
+    public static GameActionDefinition burnOptionDiscard() {
+        return GameActionDefinitionBuilder.create(BURN_OPTION_DISCARD)
+                .name("Burn Option: Discard and Replace")
+                .use()
+                .assignable((game, subject) -> subject != null
+                        && subject.optionalCard().map(Card::isBurnOption).orElse(false))
+                .usable(allOf(
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        inRegion(Region.HAND),
+                        (game, subject) -> {
+                            if (game == null || subject == null || game.view().currentGameAction().isPresent()) {
+                                return false;
+                            }
+                            UUID ctrlId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+                            if (ctrlId == null) {
+                                return false;
+                            }
+                            PlayerView player = game.view().player(ctrlId);
+                            return !player.optionalBoolean(Attributes.BURN_OPTION_USED_UNLOCK, false)
+                                    && hasNoEligibleMinionForBurnOption(game, subject);
+                        }))
+                .evaluate((game, actionView) -> {
+                    View card = actionView.subject()
+                            .orElseThrow(() -> TraceContext.of(actionView, "burnOptionDiscard")
+                                    .noSuchElement("Subject card is missing").build());
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    int nextAshHeapIndex = player.ashHeap().size();
+                    card.set(Attributes.INDEX, nextAshHeapIndex);
+                    card.moveTo(Region.ASH_HEAP);
+                    player.reconcile();
+                    List<CardView> remainingHand = player.hand();
+                    for (int i = 0; i < remainingHand.size(); i++) {
+                        remainingHand.get(i).set(Attributes.INDEX, i);
+                    }
+                    player.set(Attributes.BURN_OPTION_USED_UNLOCK, true);
+                    GameEventHandler.enqueueDrawToHandSize(game, player.id());
+                    String name = card.optionalCard().map(Card::name).orElse("Card");
+                    game.view().appendActionLogDetail(
+                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            "Burn Option discarded " + name);
+                })
+                .build();
+    }
+
+    /**
+     * Creates the definition for the Red List mark action provided by a ready Red
+     * List minion during the active Methuselah's master phase (spends 1 master
+     * phase action to mark the Red List minion for the current turn).
+     *
+     * @return the {@link GameActionDefinition} for marking a Red List minion
+     */
+    public static GameActionDefinition redListMark() {
+        return GameActionDefinitionBuilder.create(RED_LIST_MARK)
+                .name("Red List: Mark for Combat")
+                .use()
+                .assignable(isPlayer())
+                .usable((game, provider, subject) -> game != null
+                        && provider != null
+                        && subject instanceof PlayerView player
+                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !provider.isContested()
+                        && CardRequirements.isRedList().test(game, provider)
+                        && game.view().phase() == Phase.MASTER
+                        && game.view().currentWindow() == GameWindow.MASTER_PHASE
+                        && game.view().currentGameAction().isEmpty()
+                        && player.id().equals(game.view().activePlayerId())
+                        && player.masterActions() >= 1
+                        && !Optional.of(player.id()).equals(provider.optionalId(Attributes.RED_LIST_MARKED_BY)))
+                .evaluate((game, actionView) -> {
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    View target = actionView.provider()
+                            .orElseThrow(() -> TraceContext.of(actionView, "redListMark")
+                                    .noSuchElement("Red List provider is missing").build());
+                    player.set(Attributes.MASTER_ACTIONS, Math.max(0, player.masterActions() - 1));
+                    target.set(Attributes.RED_LIST_MARKED_BY, player.id());
+                    String name = target.optionalCard().map(Card::name).orElse("Minion");
+                    game.view().appendActionLogDetail(
+                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            "Marked Red List " + name + " for combat this turn");
+                })
+                .build();
+    }
+
+    /**
+     * Creates the ongoing {@link ActionDefinition} for entering combat with a marked
+     * Red List minion ({@code +1} stealth directed action costing 1 blood on resolution).
+     *
+     * @return the Red List enter-combat {@link ActionDefinition}
+     */
+    public static ActionDefinition redListEnterCombatActionDefinition() {
+        return ActionDefinition.builder(RED_LIST_ENTER_COMBAT)
+                .baseStealth(1)
+                .directed(true)
+                .resolveAction((game, action) -> {
+                    View actor = action.actingMinion().orElse(null);
+                    View target = action.sourceCardId()
+                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                            .orElse(null);
+                    if (actor == null || target == null) {
+                        return;
+                    }
+                    if (actor.optionalInteger(Attributes.BLOOD, 0) < 1) {
+                        return;
+                    }
+                    payBlood(actor, 1);
+                    actor.markUsedThisTurn(RED_LIST_ENTER_COMBAT);
+                    CombatView.createFromAction(game, action, target.id(), false);
+                })
+                .build();
+    }
+
+    /**
+     * Creates the definition for the Red List enter-combat action provided by a
+     * marked Red List minion: a {@code +1} stealth directed action costing 1 blood
+     * (usable once per vampire per turn) to enter combat with that Red List minion.
+     *
+     * @return the {@link GameActionDefinition} for entering combat with a marked Red List minion
+     */
+    public static GameActionDefinition redListEnterCombat() {
+        return GameActionDefinitionBuilder.create(RED_LIST_ENTER_COMBAT)
+                .name("Red List: Enter Combat")
+                .action(redListEnterCombatActionDefinition())
+                .assignable(isVampire())
+                .usable(allOf(
+                        isReadyAndUnlocked(),
+                        canPayBlood(1),
+                        (game, subject) -> subject != null && !subject.isUsedThisTurn(RED_LIST_ENTER_COMBAT)))
+                .usable((game, provider, subject) -> game != null
+                        && provider != null
+                        && subject != null
+                        && !provider.id().equals(subject.id())
+                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !provider.isContested()
+                        && CardRequirements.isRedList().test(game, provider)
+                        && Optional.of(subject.controllerId())
+                                .equals(provider.optionalId(Attributes.RED_LIST_MARKED_BY)))
+                .build();
+    }
+
+    /**
+     * Creates the definition for the {@code Slave} combat interception ability:
+     * when a ready member of the slave's master clan controlled by the same
+     * Methuselah is blocked, the controller may lock the ready unlocked slave
+     * during {@link ActionState#ACTION_BLOCKED} to unlock the acting vampire and
+     * have the slave enter combat with the blocker instead.
+     *
+     * @return the {@link GameActionDefinition} for Slave combat interception
+     */
+    public static GameActionDefinition slaveInterceptCombat() {
+        return GameActionDefinitionBuilder.create(SLAVE_INTERCEPT_COMBAT)
+                .name("Slave: Intercept Combat")
+                .use()
+                .assignable(CardRequirements.isSlave())
+                .usable(allOf(
+                        isReadyAndUnlocked(),
+                        (game, subject) -> {
+                            if (game == null || subject == null || game.view().currentGameAction().isPresent()) {
+                                return false;
+                            }
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (action == null
+                                    || action.state() != ActionState.ACTION_BLOCKED
+                                    || action.blockingMinionId().isEmpty()
+                                    || action.optionalId(Attributes.SLAVE_INTERCEPTOR).isPresent()) {
+                                return false;
+                            }
+                            UUID controllerId = subject.controllerId();
+                            if (!controllerId.equals(action.actingPlayerId())
+                                    || subject.id().equals(action.actingMinionId())
+                                    || !Optional.of(controllerId).equals(action.impulsePlayerId())) {
+                                return false;
+                            }
+                            Optional<String> masterClan = CardRequirements.slaveClanOf(subject);
+                            return masterClan.isPresent()
+                                    && action.actingMinion()
+                                            .map(actor -> hasClan(masterClan.get()).test(game, actor))
+                                            .orElse(false);
+                        }))
+                .evaluate((game, actionView) -> {
+                    View slave = actionView.subject()
+                            .orElseThrow(() -> TraceContext.of(actionView, "slaveInterceptCombat")
+                                    .noSuchElement("Slave subject is missing").build());
+                    ActionView action = game.view().currentAction()
+                            .orElseThrow(() -> TraceContext.of(actionView, "slaveInterceptCombat")
+                                    .noSuchElement("No active action").build());
+                    slave.set(Attributes.LOCKED, true);
+                    action.actingMinion().ifPresent(actor -> actor.set(Attributes.LOCKED, false));
+                    action.set(Attributes.SLAVE_INTERCEPTOR, slave.id());
+                    String slaveName = slave.optionalCard().map(Card::name).orElse("Slave");
+                    game.view().appendActionLogDetail(
+                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            slaveName + " locked to intercept combat for its master");
                 })
                 .build();
     }
@@ -1658,7 +2061,9 @@ public final class StandardGameActions {
      *         the blocker's controller
      */
     public static boolean handleBlockedSelfRescue(Game game, ActionView action, View blocker) {
-        if (game == null || action == null || blocker == null || !isVampire().test(game, blocker)) {
+        if (game == null || action == null || blocker == null
+                || !isVampire().test(game, blocker)
+                || CardRequirements.isBloodCursed().test(game, blocker)) {
             return false;
         }
         Optional<View> actorOpt = action.actingMinion();
@@ -1780,7 +2185,9 @@ public final class StandardGameActions {
         if (game == null || combat == null || diablerist == null || victim == null) {
             return;
         }
-        if (!combat.isGoingToTorpor(victim.id()) || hasHostageCounters(victim)) {
+        if (!combat.isGoingToTorpor(victim.id())
+                || hasHostageCounters(victim)
+                || CardRequirements.isBloodCursed().test(game, diablerist)) {
             return;
         }
         combat.recordPendingRegionChange(new net.vekn.vtes.effects.PendingRegionChange(
@@ -3905,7 +4312,7 @@ public final class StandardGameActions {
                 .name("Diablerie")
                 .action(diablerieActionDefinition())
                 .argument(diablerieTargetArgument(Attributes.TARGET_MINION))
-                .assignable(isVampire())
+                .assignable(allOf(isVampire(), CardRequirements.isNotBloodCursed()))
                 .usable(allOf(READY_MINION_ACTION, hasEligibleDiablerieTargetInTorpor()))
                 .build();
     }
@@ -5768,6 +6175,11 @@ public final class StandardGameActions {
                 payPermanentContest(),
                 yieldPermanentContest(),
                 edgeUnlockPool(),
+                infernalUnlock(),
+                burnOptionDiscard(),
+                redListMark(),
+                redListEnterCombat(),
+                slaveInterceptCombat(),
                 endPhase(),
                 passCancelPriority(),
                 castVotes(),
@@ -6384,7 +6796,8 @@ public final class StandardGameActions {
                 goAnarchActionDefinition(),
                 rescueActionDefinition(),
                 rescueSelfActionDefinition(),
-                diablerieActionDefinition()));
+                diablerieActionDefinition(),
+                redListEnterCombatActionDefinition()));
         definitions.addAll(cards.actionDefinitions());
         return new ActionDefinitionsRepository(definitions);
     }

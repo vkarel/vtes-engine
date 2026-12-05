@@ -1041,7 +1041,7 @@ public class GameActionDefinitionBuilder {
         final ProviderPredicate actionProviderUsability = this.providerUsability;
         final BiPredicate<Game, View> baselineUsability = buildBaselineUsability(
                 actionType, this.outOfTurn, this.nonCombatant, this.cancelWindow, actionId, actionCardId.orElse(null),
-                effectiveLimitedBleed, resolvedEffectDef, resolvedCombatEffectDef);
+                effectiveLimitedBleed, resolvedActionDef, resolvedEffectDef, resolvedCombatEffectDef);
         final BiPredicate<Game, View> actionUsability;
         if (baselineUsability != null && this.usability != null) {
             actionUsability = baselineUsability.and(this.usability);
@@ -1296,6 +1296,7 @@ public class GameActionDefinitionBuilder {
             String actionId,
             String cardId,
             boolean limitedBleed,
+            ActionDefinition actionDef,
             ActionEffectDefinition effectDef,
             CombatEffectDefinition combatEffectDef) {
         if (cancelWindow && (actionType == GameActionType.COMBAT
@@ -1326,7 +1327,9 @@ public class GameActionDefinitionBuilder {
                                                     || game.view().currentAction()
                                                             .flatMap(ActionView::impulsePlayerId)
                                                             .map(subject.id()::equals).orElse(false))),
-                            CardRequirements.hasMasterAction())
+                            CardRequirements.hasMasterAction(),
+                            (game, subject) -> !(subject instanceof net.vekn.vtes.views.PlayerView p)
+                                    || !p.optionalBoolean(Attributes.OUT_OF_TURN_MASTER_USED, false))
                     : CardRequirements.allOf(
                             CardRequirements.inPhase(Phase.MASTER),
                             CardRequirements.isActivePlayer(),
@@ -1336,7 +1339,7 @@ public class GameActionDefinitionBuilder {
                                     && game.view().currentGameAction().isEmpty());
             case ACTION -> {
                 String actionKey = cardId != null && !cardId.isBlank() ? cardId : actionId;
-                yield CardRequirements.allOf(
+                BiPredicate<Game, View> base = CardRequirements.allOf(
                         CardRequirements.inPhase(Phase.MINION),
                         CardRequirements.inWindow(GameWindow.MINION_PHASE_ACTION),
                         CardRequirements.isActivePlayer(),
@@ -1344,6 +1347,21 @@ public class GameActionDefinitionBuilder {
                         CardRequirements.not(CardRequirements.hasActiveCombat()),
                         (game, subject) -> game != null && game.view().currentGameAction().isEmpty(),
                         (game, subject) -> !isActionProhibitedThisTurn(subject, actionKey));
+                if (actionDef != null && actionDef.putsVampireInPlay()) {
+                    base = base.and(CardRequirements.isNonSterile());
+                }
+                if (actionDef != null) {
+                    base = base.and((game, subject) -> {
+                        boolean directed = false;
+                        try {
+                            directed = actionDef.isDirected(game, null);
+                        } catch (RuntimeException ignored) {
+                            directed = false;
+                        }
+                        return !directed || CardRequirements.slaveMayTakeDirectedAction().test(game, subject);
+                    });
+                }
+                yield base;
             }
             case MODIFIER -> {
                 boolean nonActing = effectDef != null && effectDef.isUsableByNonActingMinion();

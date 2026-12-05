@@ -1,0 +1,180 @@
+package net.vekn.vtes.cards;
+
+import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
+
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Integration tests for core VTES keyword rules:
+ * {@code Infernal}, {@code Scarce}, {@code Sterile}, {@code Out-of-turn} master-action deduction
+ * (including out-of-turn {@code Trifle}), and {@code Burn Option}.
+ */
+class CoreKeywordRulesTest {
+
+    private static final String GIOTTO_INFERNAL = "200520"; // Baali, cap 7, Infernal
+    private static final String BARRY_STERILE = "200170"; // Blood Brother, cap 5, Sterile
+    private static final String AMBROSIO = "200070"; // Lasombra, cap 10
+    private static final String ANASTASIA = "200077"; // Gangrel, cap 3
+    private static final String COUNCIL_OF_SERAPHIM_BURN_OPT = "100433"; // Burn Option, requires Seraph
+    private static final String DUSK_WORK_BURN_OPT = "100595"; // Burn Option, requires OBT
+    private static final String THE_EMBRACE = "100633"; // Action, requires non-sterile vampire
+    private static final String CHILDE_OF_REVOLUTION = "102246"; // Action, putsVampireInPlay
+
+    @Test
+    void infernalMinionDoesNotAutoUnlockAndCanBurnOnePoolToUnlockDuringUnlockPhase() {
+        CardTestHarness t = CardTestHarness.threePlayer();
+        CardView infernal = t.spawnVampire(t.alice(), GIOTTO_INFERNAL, 7);
+        CardView normal = t.spawnVampire(t.alice(), AMBROSIO, 10);
+        infernal.set(Attributes.LOCKED, true);
+        normal.set(Attributes.LOCKED, true);
+        int poolBefore = t.alice().pool();
+
+        // Advance to Alice's Unlock phase: normal vampire unlocks automatically, Infernal stays locked
+        t.enterUnlockPhase(t.alice());
+        assertThat(normal.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        assertThat(infernal.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+
+        // Alice burns 1 pool via standard_infernal_unlock to unlock the Infernal vampire
+        t.playAction(t.alice(), StandardGameActions.INFERNAL_UNLOCK, infernal, infernal);
+        assertThat(infernal.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        assertThat(t.alice().pool()).isEqualTo(poolBefore - 1);
+    }
+
+    @Test
+    void scarceVampireCostsThreePoolPerOtherSameClanVampireInPlayOnInfluenceOut() {
+        CardTestHarness t = CardTestHarness.threePlayer();
+        // Verify real catalog Scarce vampires (e.g. Salubri: Blanche Hill 200206, Matthew 200961)
+        assertThat(t.env().cards().byId("200206").isScarce()).isTrue();
+        assertThat(t.env().cards().byId("200961").isScarce()).isTrue();
+        assertThat(t.env().cards().byId(AMBROSIO).isScarce()).isFalse();
+
+        t.spawnVampire(t.alice(), "200206", 6); // Blanche Hill (Salubri, Scarce) already in play
+        CardView secondUncontrolled = t.spawnUncontrolled(t.alice(), "200961", 7); // Matthew (Salubri, Scarce)
+        int poolBefore = t.alice().pool();
+
+        t.enterPhase(t.alice(), Phase.INFLUENCE);
+        // 1 other Salubri in play -> Scarce cost is 3 pool
+        assertThat(StandardGameActions.scarceInfluenceOutPoolCost(t.game(), secondUncontrolled)).isEqualTo(3);
+
+        // If Alice only has 2 pool, she cannot influence out the second Scarce vampire
+        t.alice().set(Attributes.POOL, 2);
+        GameActionDefinition influenceOutDef = t.game().gameActionDefinitions()
+                .byId(StandardGameActions.INFLUENCE_OUT);
+        assertThat(influenceOutDef.isUsable(t.game(), secondUncontrolled, secondUncontrolled)).isFalse();
+
+        // Restore pool -> influence out succeeds and burns 3 pool
+        t.alice().set(Attributes.POOL, poolBefore);
+        t.playAction(t.alice(), StandardGameActions.INFLUENCE_OUT, secondUncontrolled, secondUncontrolled);
+        assertThat(secondUncontrolled.region()).isEqualTo(Region.READY);
+        assertThat(t.alice().pool()).isEqualTo(poolBefore - 3);
+    }
+
+    @Test
+    void sterileVampireCannotPlayVampireCreatingActions() {
+        CardTestHarness t = CardTestHarness.threePlayer();
+        CardView sterile = t.spawnVampire(t.alice(), BARRY_STERILE, 5);
+        CardView normal = t.spawnVampire(t.alice(), ANASTASIA, 3);
+        CardView embrace = t.spawnHandCard(t.alice(), THE_EMBRACE);
+        CardView childe = t.spawnHandCard(t.alice(), CHILDE_OF_REVOLUTION);
+        sterile.set(Attributes.TITLE, Title.BARON);
+
+        t.enterMinionPhase(t.alice());
+        assertThat(CardRequirements.isSterile().test(t.game(), sterile)).isTrue();
+        assertThat(t.usableActions(embrace, sterile)).isEmpty();
+        assertThat(t.usableActions(childe, sterile)).isEmpty();
+        assertThat(t.usableActions(embrace, normal)).isNotEmpty();
+    }
+
+    @Test
+    void outOfTurnMasterEnforcesOnePerCycleAndOutOfTurnTrifleGrantsNextTurnMasterAction() {
+        CardTestHarness t = CardTestHarness.threePlayer();
+        // Alice plays two regular Masters in her Master phase; Bob has Sudden Reversal + Wash
+        CardView aliceMaster1 = t.spawnHandCard(t.alice(), StandardGameActions.CARD_THE_COVEN);
+        CardView aliceMaster2 = t.spawnHandCard(t.alice(), StandardGameActions.CARD_THE_COVEN);
+        CardView bobWash = t.spawnHandCard(t.bob(), StandardGameActions.CARD_WASH);
+        CardView bobSudden = t.spawnHandCard(t.bob(), "101896"); // Sudden Reversal
+
+        // Give Bob 2 master actions ahead of time to prove the 1-per-cycle out-of-turn cap still blocks a 2nd play
+        t.bob().set(Attributes.MASTER_ACTIONS, 2);
+        t.enterMasterPhase(t.alice(), 2);
+
+        // Alice plays first Master -> cancel window opens -> Bob plays Wash (out-of-turn Trifle)
+        t.chooseAction(t.alice(), StandardGameActions.CARD_THE_COVEN, aliceMaster1);
+        if (!t.bob().id().equals(t.game().view().priorityPlayerId().orElse(null))) {
+            t.chooseAction(t.alice(), StandardGameActions.PASS_CANCEL_PRIORITY, t.alice());
+        }
+        t.chooseAction(t.bob(), StandardGameActions.CARD_WASH, bobWash);
+        t.passCancelWindow();
+
+        // Bob spent 1 master action (2 -> 1), flagged OUT_OF_TURN_MASTER_USED, and earned +1 next-turn Trifle bonus
+        assertThat(t.bob().masterActions()).isEqualTo(1);
+        assertThat(t.bob().optionalBoolean(Attributes.OUT_OF_TURN_MASTER_USED, false)).isTrue();
+        assertThat(t.bob().optionalInteger(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, 0)).isEqualTo(1);
+
+        // Alice plays second Master -> Bob STILL cannot play Sudden Reversal out-of-turn before his next Master phase
+        t.chooseAction(t.alice(), StandardGameActions.CARD_THE_COVEN, aliceMaster2);
+        if (!t.bob().id().equals(t.game().view().priorityPlayerId().orElse(null))) {
+            t.chooseAction(t.alice(), StandardGameActions.PASS_CANCEL_PRIORITY, t.alice());
+        }
+        assertThat(t.usableActions(bobSudden, t.bob())).isEmpty();
+        t.passCancelWindow();
+
+        // When Bob enters his own Unlock phase, his Trifle bonus (+1) is applied to MASTER_ACTIONS (1 -> 2)
+        t.enterUnlockPhase(t.bob());
+        assertThat(t.bob().masterActions()).isEqualTo(2);
+        assertThat(t.bob().optionalInteger(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, 0)).isEqualTo(0);
+
+        // After Bob's Master phase ends, OUT_OF_TURN_MASTER_USED resets
+        t.enterMasterPhase(t.bob(), 1);
+        t.chooseAction(t.bob(), StandardGameActions.END_PHASE, t.bob());
+        assertThat(t.bob().optionalBoolean(Attributes.OUT_OF_TURN_MASTER_USED, false)).isFalse();
+    }
+
+    @Test
+    void burnOptionAllowsAnyMethuselahOneDiscardAndReplacePerUnlockPhaseWhenNoMinionMeetsRequirements() {
+        CardTestHarness t = CardTestHarness.threePlayer();
+        // Bob has Anastasia (no OBT, no Seraph) + two Burn Option cards in hand + library cards to draw replacement
+        t.spawnVampire(t.bob(), ANASTASIA, 3);
+        CardView burnOpt1 = t.spawnHandCard(t.bob(), DUSK_WORK_BURN_OPT); // requires OBT
+        CardView burnOpt2 = t.spawnHandCard(t.bob(), COUNCIL_OF_SERAPHIM_BURN_OPT); // requires Seraph
+        for (int i = 0; i < 5; i++) {
+            t.spawnHandCard(t.bob(), "100177"); // keep Bob at hand size 7 so discarding 1 draws exactly 1 replacement
+        }
+        CardView libCard = t.spawnLibraryCard(t.bob(), "100036");
+
+        // During ALICE's Unlock phase (any Methuselah's unlock phase!), Bob can Burn Option discard Dusk Work
+        t.enterUnlockPhase(t.alice());
+        assertThat(t.usableActions(burnOpt1, burnOpt1).stream().map(GameActionDefinition::id))
+                .contains(StandardGameActions.BURN_OPTION_DISCARD);
+        int handBefore = t.bob().hand().size();
+        t.playAction(t.bob(), StandardGameActions.BURN_OPTION_DISCARD, burnOpt1, burnOpt1);
+        assertThat(burnOpt1.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(libCard.region()).isEqualTo(Region.HAND);
+        assertThat(t.bob().hand().size()).isEqualTo(handBefore);
+
+        // Limit: Bob cannot Burn Option discard a second card in the same unlock phase
+        assertThat(t.usableActions(burnOpt2, burnOpt2).stream().map(GameActionDefinition::id))
+                .doesNotContain(StandardGameActions.BURN_OPTION_DISCARD);
+
+        // Once Alice's unlock phase ends and Bob's unlock phase starts, Bob can Burn Option discard again,
+        // EXCEPT if Bob now controls a Laibon vampire, Dusk Work (requires Laibon) is no longer eligible
+        t.chooseAction(t.alice(), StandardGameActions.END_PHASE, t.alice());
+        t.enterUnlockPhase(t.bob());
+        assertThat(t.usableActions(burnOpt2, burnOpt2).stream().map(GameActionDefinition::id))
+                .contains(StandardGameActions.BURN_OPTION_DISCARD);
+        CardView dusk2 = t.spawnHandCard(t.bob(), DUSK_WORK_BURN_OPT);
+        CardView laibon = t.spawnVampire(t.bob(), AMBROSIO, 6);
+        laibon.set(Attributes.SECT, Sect.LAIBON);
+        assertThat(t.usableActions(dusk2, dusk2).stream().map(GameActionDefinition::id))
+                .doesNotContain(StandardGameActions.BURN_OPTION_DISCARD);
+    }
+}

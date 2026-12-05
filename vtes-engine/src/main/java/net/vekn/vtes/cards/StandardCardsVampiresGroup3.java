@@ -143,6 +143,7 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ani aus OBF SER")
+                .scarce()
                 .sterile());
 
         add(cards, CardBuilder.create("200058")
