@@ -968,21 +968,69 @@ final class StandardCardsAlliesAndRetainers {
                 add(cards, CardBuilder.create("102317")
                                 .name("Dread Mastiff")
                                 .type("Retainer")
+                                .subtype("Animal")
+                                .life(2)
                                 .disciplines("ani")
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .actionKind(ActionKind.EMPLOY)
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> StandardGameActions
+                                                                                .resolveEquipOrEmployAction(
+                                                                                                game, action, 1, 0, 2,
+                                                                                                Attributes.EFFECT_LEVEL_INFERIOR)))
                                                 .assignable(allOf(isVampire(), hasDiscipline("ani"), hasPath("Caine")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1))))
+                                                                canPayBlood(1)))
+                                                .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .actionKind(ActionKind.EMPLOY)
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> StandardGameActions
+                                                                                .resolveEquipOrEmployAction(
+                                                                                                game, action, 1, 0, 2,
+                                                                                                Attributes.EFFECT_LEVEL_SUPERIOR)))
                                                 .assignable(allOf(
                                                                 isVampire(),
                                                                 hasSuperiorDiscipline("ani"),
                                                                 hasPath("Caine")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
+                                                                canPayBlood(1)))
+                                                .usable(StandardGameActions.handProviderUsable()))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102317:press")
+                                                .name("Dread Mastiff: 1 Optional Press")
+                                                .combat(CombatEffectDefinition.builder("102317:press_eff")
+                                                                .duration(CombatEffectDuration.ROUND)
+                                                                .initialUses(1)
+                                                                .usableSteps(CombatStep.PRESS)
+                                                                .pressGrant(PressGrant.builder("press")
+                                                                                .direction(PressDirection.EITHER)
+                                                                                .usage(CombatGrantUsage.SINGLE_USE)
+                                                                                .build())
+                                                                .onAttach((game, combat, effect) -> effect
+                                                                                .optionalId(Attributes.SOURCE_CARD)
+                                                                                .filter(game::hasView)
+                                                                                .map(game::getView)
+                                                                                .ifPresent(retainer -> retainer
+                                                                                                .markUsedInCombat("102317:press"))))
+                                                .assignable(isMinion())
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && provider.optionalInteger(Attributes.LIFE, 0) > 0
+                                                                && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                                                                                provider.optionalString(
+                                                                                                Attributes.EFFECT_LEVEL)
+                                                                                                .orElse(null))
+                                                                && subject.id().equals(provider
+                                                                                .optionalId(Attributes.ATTACHED_TO)
+                                                                                .orElse(null))
+                                                                && !provider.isUsedInCombat("102317:press"))));
 
                 add(cards, CardBuilder.create("100593")
                                 .name("Duma Rafiki")
@@ -4201,12 +4249,48 @@ final class StandardCardsAlliesAndRetainers {
                 add(cards, CardBuilder.create("102344")
                                 .name("Twisted Bloodhound")
                                 .type("Retainer")
+                                .subtype("Ghoul")
+                                .life(3)
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .actionKind(ActionKind.EMPLOY)
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> StandardGameActions
+                                                                                .resolveEquipOrEmployAction(
+                                                                                                game, action, 0, 1, 3,
+                                                                                                null)))
                                                 .assignable(allOf(isVampire(), hasPath("Caine")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                                canPayPool(1)))
+                                                .usable(StandardGameActions.handProviderUsable()))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102344:enter_combat")
+                                                .name("Twisted Bloodhound: Enter Combat")
+                                                .action(ActionDefinition.builder()
+                                                                .directed(true)
+                                                                .enterCombat()
+                                                                .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                                                .argumentValidator(Attributes.TARGET_MINION,
+                                                                (actionView, valueStr) -> StandardGameActions
+                                                                                .minionTargetValidator(isReady())
+                                                                                .test(actionView, valueStr)
+                                                                                && !actionView.controllerId().equals(
+                                                                                                actionView.game()
+                                                                                                                .getView(UUID.fromString(
+                                                                                                                                valueStr.trim()))
+                                                                                                                .controllerId()))
+                                                .assignable(isMinion())
+                                                .usable(allOf(inPhase(Phase.MINION), isActivePlayer(),
+                                                                isReadyAndUnlocked()))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && provider.optionalInteger(Attributes.LIFE, 0) > 0
+                                                                && subject.id().equals(provider
+                                                                                .optionalId(Attributes.ATTACHED_TO)
+                                                                                .orElse(null)))));
 
                 add(cards, CardBuilder.create("102053")
                                 .name("Tye Cooper")

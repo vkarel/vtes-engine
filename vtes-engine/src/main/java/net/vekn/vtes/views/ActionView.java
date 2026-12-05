@@ -924,11 +924,20 @@ public class ActionView extends View {
         int minionStealth = actingMinion()
                 .map(minion -> minion.integerValue(Attributes.STEALTH, 0).value())
                 .orElse(0);
+        int depravityStealth = actionKind() == ActionKind.DIABLERIE
+                ? actingMinion()
+                        .filter(actor -> actor.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                                && !att.isContested()
+                                && "100526".equals(att.optionalString(Attributes.CARD_ID).orElse(null))))
+                        .map(ignored -> 1)
+                        .orElse(0)
+                : 0;
         int putVampStealth = definition().putsVampireInPlay()
                 ? actingMinion()
                         .map(minion -> minion.optionalInteger(Attributes.STEALTH_ON_PUT_VAMPIRE_IN_PLAY, 0))
                         .orElse(0)
                 : 0;
+        putVampStealth += depravityStealth;
         int loupStealth = actingMinion()
                 .filter(actor -> CardRequirements.hasClan("Toreador").test(game(), actor))
                 .filter(ignored -> game().views().anyMatch(v -> v.isInPlay()
@@ -1050,7 +1059,19 @@ public class ActionView extends View {
                 }
             }
         }
-        int guardianAngelBonus = 0;
+        int abbotBonus = 0;
+        if (!blockerView.isContested()
+                && isDirected()
+                && Optional.of(blockerView.controllerId()).equals(effectiveTargetPlayerId())) {
+            boolean hasAbbot = blockerView.attachedViews().stream()
+                    .anyMatch(att -> att.isInPlay()
+                            && !att.isContested()
+                            && "100006".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+            if (hasAbbot) {
+                abbotBonus = 1;
+            }
+        }
+        int guardianAngelBonus = abbotBonus;
         if (!blockerView.isContested()
                 && actionKind() == ActionKind.BLEED
                 && Optional.of(blockerView.controllerId()).equals(targetPlayerId())) {
@@ -2356,6 +2377,22 @@ public class ActionView extends View {
         enterResolving(ActionOutcome.FAILED);
     }
 
+    /**
+     * Resumes a political action suspended for a {@code Yawp Court} ({@code 102199}) combat:
+     * conducts the referendum if the acting vampire is still ready, otherwise ends the action
+     * without conducting a referendum.
+     *
+     * @param actingStillReady {@code true} if the acting vampire is still ready and uncontested
+     */
+    public void resumeAfterYawpCourt(boolean actingStillReady) {
+        set(Attributes.YAWP_COURT_IN_COMBAT, (String) null);
+        if (actingStillReady) {
+            enterResolving(ActionOutcome.SUCCESSFUL);
+        } else {
+            finishReferendum(ActionOutcome.FAILED);
+        }
+    }
+
     void enterResolving(ActionOutcome outcome) {
         Objects.requireNonNull(outcome, "ActionOutcome is null");
         if (outcome == ActionOutcome.BLOCKED) {
@@ -2364,6 +2401,10 @@ public class ActionView extends View {
         if (outcome == ActionOutcome.SUCCESSFUL
                 && actionKind() == ActionKind.POLITICAL
                 && state() != ActionState.REFERENDUM) {
+            if (!optionalBoolean(Attributes.YAWP_COURT_CHECKED, false)
+                    && net.vekn.vtes.effects.StandardGameActions.openYawpCourtIfApplicable(game(), this)) {
+                return;
+            }
             startReferendum();
             return;
         }

@@ -1665,10 +1665,64 @@ final class StandardCardsPoliticalActions {
         add(cards, CardBuilder.create("102348")
                 .name("War of Ages")
                 .type("Political Action")
+                .unique()
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(ReferendumDefinition.builder()
+                                .resolvePassed((game, ref) -> {
+                                    View card = ref.sourceCard()
+                                            .or(() -> ref.optionalId(Attributes.ACTION)
+                                                    .filter(game::hasView)
+                                                    .map(id -> game.getView(id, net.vekn.vtes.views.ActionView.class))
+                                                    .flatMap(net.vekn.vtes.views.ActionView::sourceCard))
+                                            .orElse(null);
+                                    PlayerView caller = ref.callingPlayer().orElse(null);
+                                    if (card != null && caller != null) {
+                                        card.set(Attributes.CONTROLLER, caller.id());
+                                        card.set(Attributes.LOCKED, false);
+                                        card.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
+                                        caller.attachView(card);
+                                        game.checkContest(card);
+                                        caller.reconcile();
+                                    }
+                                }))
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT), isTitled()))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("102348:prey_burn_pool")
+                        .name("War of Ages: Prey Burns 1 Pool")
+                        .use()
+                        .mandatory((game, subject) -> true)
+                        .assignable(isPlayer())
+                        .usable(allOf(inPhase(Phase.UNLOCK), isActivePlayer()))
+                        .usable((game, provider, subject) -> provider != null
+                                && subject instanceof PlayerView prey
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn("102348:unlock")
+                                && prey.id().equals(game.view().player(provider.controllerId()).preyId()))
+                        .evaluate((game, av) -> av.provider().ifPresent(war -> {
+                            war.markUsedThisTurn("102348:unlock");
+                            if (av.subject().orElse(null) instanceof PlayerView prey && !prey.isOusted()) {
+                                StandardGameActions.payPool(game, prey, 1);
+                                game.queue().push(net.vekn.vtes.events.Events.checkGameState());
+                            }
+                        })))
+                .providedGameAction(GameActionDefinitionBuilder.create("102348:burn")
+                        .name("War of Ages: Call Referendum to Burn")
+                        .political(ReferendumDefinition.builder("102348:burn")
+                                .onStart((game, ref) -> ref.callingPlayer()
+                                        .ifPresent(p -> StandardGameActions.payPool(game, p, 1)))
+                                .resolvePassed((game, ref) -> ref.sourceCard()
+                                        .or(() -> ref.optionalId(Attributes.PROVIDER)
+                                                .filter(game::hasView)
+                                                .map(game::getView))
+                                        .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))))
+                        .assignable(isVampire())
+                        .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked(), canPayPool(1)))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null)));
 
         add(cards, CardBuilder.create("102148")
                 .name("Warrant")

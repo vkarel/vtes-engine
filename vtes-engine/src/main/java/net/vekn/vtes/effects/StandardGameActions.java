@@ -834,6 +834,16 @@ public final class StandardGameActions {
      * to cancel {@code Target Vitals} ({@code 101942}) as it is played.
      */
     public static final String TARGET_VITALS_CANCEL = "101942:cancel";
+    /**
+     * Internal follow-up action ID for {@code Yawp Court} ({@code 102199}) optionally
+     * locking Yawp Court and a ready unlocked Sabbat vampire to enter combat before a referendum.
+     */
+    public static final String YAWP_COURT_INTERCEPT = "102199:combat";
+    /**
+     * Internal follow-up action ID for {@code Privileged Position} ({@code 102334})
+     * optionally locking after a referendum called by your vampire passes to burn 1 pool from prey.
+     */
+    public static final String PRIVILEGED_POSITION_BURN = "102334:burn_pool";
     /** Card ID for {@code Anarch Salon}. */
     public static final String CARD_ANARCH_SALON = "100056";
     /** Card ID for {@code Cardinal Benediction}. */
@@ -1743,7 +1753,9 @@ public final class StandardGameActions {
             boolean isEquipment = attached.optionalCard()
                     .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
                     .orElse(false);
-            if (isEquipment) {
+            boolean isRegentForSabbat = "101587".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
+                    && hasSect(Sect.SABBAT).test(game, diablerist);
+            if (isEquipment || isRegentForSabbat) {
                 victim.detachView(attached);
                 if (diableristCtrlId != null) {
                     attached.set(Attributes.CONTROLLER, diableristCtrlId);
@@ -3112,6 +3124,184 @@ public final class StandardGameActions {
                                         name + " gained 1 blood");
                             }
                         })))
+                .build();
+    }
+
+    /**
+     * Checks whether an unlocked in-play {@code Yawp Court} ({@code 102199}) can trigger
+     * before a successful political action's referendum, opening {@link #YAWP_COURT_INTERCEPT}.
+     *
+     * @param game   the current game instance
+     * @param action the successful political action view
+     * @return {@code true} if a Yawp Court prompt was opened
+     */
+    public static boolean openYawpCourtIfApplicable(Game game, ActionView action) {
+        if (game == null || action == null) {
+            return false;
+        }
+        UUID actingMinionId = action.actingMinionId();
+        View yawp = game.views()
+                .filter(v -> v.isInPlay()
+                        && !v.isContested()
+                        && !v.optionalBoolean(Attributes.LOCKED, false)
+                        && "102199".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> {
+                    UUID ctrlId = v.controllerId();
+                    return game.views().anyMatch(m -> ctrlId.equals(m.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && !m.id().equals(actingMinionId)
+                            && isVampire().test(game, m)
+                            && hasSect(Sect.SABBAT).test(game, m)
+                            && isReadyAndUnlocked().test(game, m));
+                })
+                .findFirst()
+                .orElse(null);
+        if (yawp == null) {
+            return false;
+        }
+        action.set(Attributes.YAWP_COURT_CHECKED, true);
+        openFollowUpPrompt(game, YAWP_COURT_INTERCEPT, yawp.controllerId(), yawp.id(), action.id());
+        return true;
+    }
+
+    /**
+     * Creates the internal follow-up {@link GameActionDefinition} for {@code Yawp Court}
+     * ({@code 102199}) optionally locking Yawp Court and a ready unlocked Sabbat vampire
+     * to enter combat with a political action's acting vampire before the referendum.
+     *
+     * @return the {@code Yawp Court} pre-referendum combat prompt definition
+     */
+    public static GameActionDefinition yawpCourtIntercept() {
+        return GameActionDefinitionBuilder.create(YAWP_COURT_INTERCEPT)
+                .name("Yawp Court: Lock Sabbat Vampire to Enter Combat Before Referendum")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .selections(0, 1)
+                        .candidates(av -> {
+                            UUID ctrlId = av.controllerId();
+                            UUID actingMinionId = av.optionalId(Attributes.ACTION)
+                                    .filter(av.game()::hasView)
+                                    .map(id -> av.game().getView(id, ActionView.class).actingMinionId())
+                                    .orElse(null);
+                            return av.game().views()
+                                    .filter(m -> ctrlId.equals(m.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(m -> !m.id().equals(actingMinionId))
+                                    .filter(m -> isVampire().test(av.game(), m))
+                                    .filter(m -> hasSect(Sect.SABBAT).test(av.game(), m))
+                                    .filter(m -> isReadyAndUnlocked().test(av.game(), m))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, av) -> {
+                    ActionView action = av.optionalId(Attributes.ACTION)
+                            .filter(game::hasView)
+                            .map(id -> game.getView(id, ActionView.class))
+                            .orElse(null);
+                    if (action == null) {
+                        return;
+                    }
+                    View sabbat = av.optionalId(Attributes.TARGET_MINION)
+                            .filter(game::hasView)
+                            .map(game::getView)
+                            .orElse(null);
+                    View yawp = av.subject().orElse(null);
+                    if (sabbat != null && yawp != null
+                            && yawp.isInPlay() && !yawp.optionalBoolean(Attributes.LOCKED, false)
+                            && isReadyAndUnlocked().test(game, sabbat)) {
+                        yawp.set(Attributes.LOCKED, true);
+                        sabbat.set(Attributes.LOCKED, true);
+                        action.set(Attributes.YAWP_COURT_IN_COMBAT, true);
+                        CombatView combat = CombatView.createFromAction(game, action, sabbat.id(), false);
+                        combat.set(Attributes.YAWP_COURT_DEFENDER, sabbat.id());
+                        game.view().appendActionLogDetail(
+                                av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                "locked Yawp Court and " + sabbat.optionalCard().map(Card::name).orElse("Sabbat")
+                                        + " to enter combat");
+                    } else {
+                        action.resumeAfterYawpCourt(true);
+                    }
+                })
+                .build();
+    }
+
+    /**
+     * Checks whether an unlocked in-play {@code Privileged Position} ({@code 102334})
+     * controlled by {@code callingPlayerId} can trigger after a referendum called by a
+     * vampire they control passes, opening {@link #PRIVILEGED_POSITION_BURN}.
+     *
+     * @param game            the current game instance
+     * @param callingPlayerId the calling Methuselah UUID
+     * @param callingMinionId the calling minion UUID, may be null
+     */
+    public static void openPrivilegedPositionIfApplicable(Game game, UUID callingPlayerId, UUID callingMinionId) {
+        if (game == null || callingPlayerId == null || callingMinionId == null || !game.hasView(callingMinionId)) {
+            return;
+        }
+        View caller = game.getView(callingMinionId);
+        if (!isVampire().test(game, caller)
+                || !callingPlayerId.equals(caller.optionalId(Attributes.CONTROLLER).orElse(null))) {
+            return;
+        }
+        PlayerView player = resolvePlayerView(game, callingPlayerId);
+        if (player == null || player.isOusted()) {
+            return;
+        }
+        PlayerView prey = player.prey();
+        if (prey == null || prey.isOusted()) {
+            return;
+        }
+        View privPos = game.views()
+                .filter(v -> v.isInPlay()
+                        && !v.isContested()
+                        && !v.optionalBoolean(Attributes.LOCKED, false)
+                        && "102334".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && callingPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .findFirst()
+                .orElse(null);
+        if (privPos != null) {
+            openFollowUpPrompt(game, PRIVILEGED_POSITION_BURN, callingPlayerId, privPos.id(), null);
+        }
+    }
+
+    /**
+     * Creates the internal follow-up {@link GameActionDefinition} for {@code Privileged Position}
+     * ({@code 102334}) optionally locking after a passed referendum called by your vampire to
+     * burn 1 pool from your prey.
+     *
+     * @return the {@code Privileged Position} post-referendum burn prompt definition
+     */
+    public static GameActionDefinition privilegedPositionBurn() {
+        return GameActionDefinitionBuilder.create(PRIVILEGED_POSITION_BURN)
+                .name("Privileged Position: Lock to Burn 1 Pool From Prey")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem("BURN", "Lock Privileged Position (prey burns 1 pool)"),
+                                new ArgumentPromptSpec.OptionItem("PASS", "Do not lock")))
+                        .build())
+                .evaluate((game, av) -> {
+                    if (!"BURN".equals(av.optionalString(Attributes.OPTION).orElse("PASS"))) {
+                        return;
+                    }
+                    View privPos = av.subject().orElse(null);
+                    PlayerView player = resolvePlayerView(game, av.controllerId());
+                    if (privPos != null && player != null && !player.isOusted()
+                            && privPos.isInPlay() && !privPos.isContested()
+                            && !privPos.optionalBoolean(Attributes.LOCKED, false)) {
+                        PlayerView prey = player.prey();
+                        if (prey != null && !prey.isOusted()) {
+                            privPos.set(Attributes.LOCKED, true);
+                            payPool(game, prey, 1);
+                            game.view().appendActionLogDetail(
+                                    av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                    "locked Privileged Position; prey burned 1 pool");
+                        }
+                    }
+                })
                 .build();
     }
 
@@ -4497,9 +4687,20 @@ public final class StandardGameActions {
             if (provider == null) {
                 return false;
             }
-            if (subject != null && Boolean.parseBoolean(subject.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS))) {
+            if (subject != null) {
                 String cardType = provider.optionalCard().map(c -> c.get(Card.TYPE)).orElse(null);
-                if ("Equipment".equals(cardType) || "Retainer".equals(cardType)) {
+                if (Boolean.parseBoolean(subject.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS))
+                        && ("Equipment".equals(cardType) || "Retainer".equals(cardType))) {
+                    return false;
+                }
+                if ("Equipment".equals(cardType)
+                        && "102326".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    return false;
+                }
+                if (("Ally".equals(cardType) || "Retainer".equals(cardType))
+                        && subject.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                                && !att.isContested()
+                                && "100526".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
                     return false;
                 }
             }
@@ -5204,6 +5405,8 @@ public final class StandardGameActions {
                 graverobbingReady(),
                 giftsFromHereafterUnlock(),
                 targetVitalsCancel(),
+                yawpCourtIntercept(),
+                privilegedPositionBurn(),
                 payTitleContest(),
                 yieldTitleContest(),
                 payPermanentContest(),

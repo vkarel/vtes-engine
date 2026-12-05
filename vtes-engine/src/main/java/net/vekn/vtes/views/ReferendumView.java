@@ -194,6 +194,27 @@ public class ReferendumView extends View {
         referendum.set(Attributes.IMPULSE_PLAYER, callingPlayerId);
         referendum.set(Attributes.CONSECUTIVE_PASSES, 0);
         refDef.onStart(game, referendum);
+        PlayerView callerPlayer = findPlayerView(game, callingPlayerId).orElse(null);
+        boolean diaAutoPass = callerPlayer != null
+                && callerPlayer.optionalInteger(Attributes.DIA_DE_LOS_MUERTOS_ROUND, -1)
+                        == game.view().optionalInteger(Attributes.ROUND, 0)
+                && callingMinionId != null
+                && game.hasView(callingMinionId)
+                && CardRequirements.isVampire().test(game, game.getView(callingMinionId))
+                && CardRequirements.hasSect(Sect.SABBAT).test(game, game.getView(callingMinionId))
+                && callingPlayerId.equals(game.getView(callingMinionId).optionalId(Attributes.CONTROLLER).orElse(null));
+        if (diaAutoPass) {
+            callerPlayer.set(Attributes.DIA_DE_LOS_MUERTOS_ROUND, (String) null);
+            referendum.set(Attributes.AUTO_PASSED, true);
+            referendum.set(Attributes.REFERENDUM_OUTCOME, ReferendumOutcome.PASSED);
+            referendum.set(Attributes.PASSED_BY, 0);
+            referendum.set(Attributes.REFERENDUM_STATE, ReferendumState.RESOLVING);
+            referendum.set(Attributes.IMPULSE_PLAYER, (UUID) null);
+            referendum.set(Attributes.CONSECUTIVE_PASSES, 0);
+            referendum.syncGameWindow();
+            game.queue().push(Events.resolveReferendum(referendum.id()));
+            return context.leave(referendum);
+        }
         referendum.syncGameWindow();
         return context.leave(referendum);
     }

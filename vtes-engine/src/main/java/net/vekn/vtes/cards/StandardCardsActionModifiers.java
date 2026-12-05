@@ -3027,11 +3027,22 @@ final class StandardCardsActionModifiers {
                 .name("Private Audience")
                 .type("Action Modifier")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> game.view().currentReferendum()
+                                        .ifPresent(ref -> ref.restrictVoterSects(Sect.SABBAT))))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT)))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                hasActiveReferendum(),
+                                inReferendumState(ReferendumState.POLLING),
+                                (game, subject) -> game.view().currentReferendum()
+                                        .map(ref -> !ref.optionalBoolean(Attributes.AUTO_PASSED, false)
+                                                && ref.castVotes().isEmpty()
+                                                && ref.ballotsFor() == 0
+                                                && ref.ballotsAgainst() == 0)
+                                        .orElse(false)))));
 
         add(cards, CardBuilder.create("101494")
                 .name("Promise of 1528")

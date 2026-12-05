@@ -2717,7 +2717,8 @@ public class CombatView extends View {
             if (!attached.isInPlay() || attached.isContested()) {
                 continue;
             }
-            if ("100476".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
+            String attachedCardId = attached.optionalString(Attributes.CARD_ID).orElse(null);
+            if ("100476".equals(attachedCardId)
                     && attached.optionalInteger(Attributes.LIFE, 0) > 0) {
                 addPendingDamagePacket(DamagePacket.builder()
                         .packetId(nextDamageSequence())
@@ -2725,6 +2726,18 @@ public class CombatView extends View {
                         .sourceKind(DamageSourceKind.RETAINER)
                         .sourceEntityId(attached.id())
                         .sourceCardId("100476")
+                        .damageType(DamageType.NORMAL)
+                        .initialAmount(1)
+                        .build());
+            } else if ("102317".equals(attachedCardId)
+                    && range() == CombatRange.CLOSE
+                    && attached.optionalInteger(Attributes.LIFE, 0) > 0) {
+                addPendingDamagePacket(DamagePacket.builder()
+                        .packetId(nextDamageSequence())
+                        .targetMinionId(opposingMinionId)
+                        .sourceKind(DamageSourceKind.RETAINER)
+                        .sourceEntityId(attached.id())
+                        .sourceCardId("102317")
                         .damageType(DamageType.NORMAL)
                         .initialAmount(1)
                         .build());
@@ -3342,6 +3355,14 @@ public class CombatView extends View {
                         bearer.set(Attributes.LOCKED, false);
                         sword.markUsedInRound("unlock");
                     });
+        });
+        optionalId(Attributes.YAWP_COURT_DEFENDER).ifPresent(defenderId -> {
+            if (isCombatantReadyAndStaying(actingMinionId()) && game().hasView(defenderId)) {
+                View defender = game().getView(defenderId);
+                if (defender.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                    applyVampireDamageAndMending(defender, 2, 0);
+                }
+            }
         });
         set(Attributes.CONSECUTIVE_PASSES, 0);
         clearImpulsePlayer();

@@ -731,6 +731,20 @@ public interface Attributes {
     String ACTING_CANNOT_PRESS_ROUND = "actingCannotPressRound";
     /** Boolean flag on {@code CombatView} forbidding the defending minion from pressing this round (e.g. {@code Target Vitals}). */
     String DEFENDING_CANNOT_PRESS_ROUND = "defendingCannotPressRound";
+    /** Boolean flag on {@code ActionView} indicating {@code Yawp Court} ({@code 102199}) has been offered prior to referendum. */
+    String YAWP_COURT_CHECKED = "yawpCourtChecked";
+    /** Boolean flag on {@code ActionView} indicating combat was initiated by {@code Yawp Court} before a referendum. */
+    String YAWP_COURT_IN_COMBAT = "yawpCourtInCombat";
+    /** Minion UUID of the Sabbat vampire locked by {@code Yawp Court} ({@code 102199}) to enter combat with a political action caller. */
+    String YAWP_COURT_DEFENDER = "yawpCourtDefender";
+    /** Boolean flag on {@code GameView} enforcing that only one {@code Día de los Muertos} ({@code 100541}) can be played per game. */
+    String DIA_DE_LOS_MUERTOS_PLAYED = "diaDeLosMuertosPlayed";
+    /** Round number on {@code PlayerView} tracking an active {@code Día de los Muertos} ({@code 100541}) auto-pass for the first Sabbat referendum this turn. */
+    String DIA_DE_LOS_MUERTOS_ROUND = "diaDeLosMuertosRound";
+    /** Boolean flag on {@code ReferendumView} marking a referendum that passes automatically with polling skipped (e.g. {@code Día de los Muertos}). */
+    String AUTO_PASSED = "autoPassed";
+    /** Optional opposing minion UUID queued to take 1 unpreventable damage after combat ends from superior {@code Catatonic Fear} ({@code 100307}). */
+    String CATATONIC_FEAR_TARGET = "catatonicFearTarget";
     /** Minion UUID of the chosen ready Banu Haqim stored on an in-play {@code Priority Contract}. */
     String PRIORITY_CONTRACT_HUNTER = "priorityContractHunter";
     /** Generic comma-separated usage keys on any {@link View} enforcing once-per-turn limits (cleared at unlock phase begin). */

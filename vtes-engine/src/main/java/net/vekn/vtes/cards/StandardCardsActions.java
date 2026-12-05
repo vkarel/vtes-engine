@@ -96,9 +96,32 @@ final class StandardCardsActions {
                                 .name("Abbot")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> action.sourceCard()
+                                                                                .ifPresent(card -> action.actingMinion()
+                                                                                                .ifPresent(actor -> {
+                                                                                                        card.set(Attributes.CONTROLLER,
+                                                                                                                        actor.controllerId());
+                                                                                                        card.set(Attributes.LOCKED,
+                                                                                                                        false);
+                                                                                                        card.moveTo(Region.IN_PLAY);
+                                                                                                        actor.attachView(card);
+                                                                                                        actor.set(Attributes.LOCKED,
+                                                                                                                        false);
+                                                                                                        actor.reconcile();
+                                                                                                }))))
                                                 .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                                                .usable(allOf(
+                                                                inPhase(Phase.MINION),
+                                                                isReadyAndUnlocked(),
+                                                                (game, subject) -> subject.attachedViews().stream()
+                                                                                .noneMatch(v -> v.isInPlay()
+                                                                                                && "100006".equals(v
+                                                                                                                .optionalString(Attributes.CARD_ID)
+                                                                                                                .orElse(null)))))
+                                                .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100008")
                                 .name("Ablative Skin")
@@ -6399,6 +6422,142 @@ final class StandardCardsActions {
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
+                                                                && subject != null
+                                                                && inPhase(Phase.MINION).test(game, subject)
+                                                                && isReadyAndUnlocked().test(game, subject))));
+
+                add(cards, CardBuilder.create("101632")
+                                .name("Rewilding")
+                                .type("Action")
+                                .clan("Gangrel")
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action(ActionDefinition.builder()
+                                                                .directed(true)
+                                                                .resolveAction(StandardGameActions::resolveRewildingAction))
+                                                .argumentValidator(Attributes.TARGET_CARD,
+                                                                StandardGameActions.stealLocationTargetValidator())
+                                                .assignable(allOf(isVampire(), hasClan("Gangrel")))
+                                                .usable(allOf(
+                                                                inPhase(Phase.MINION),
+                                                                isReadyAndUnlocked(),
+                                                                (game, subject) -> game != null && subject != null
+                                                                                && existsViewMatching(allOf(
+                                                                                                isLocationPermanent(),
+                                                                                                (g, v) -> !subject
+                                                                                                                .controllerId()
+                                                                                                                .equals(v.controllerId())))
+                                                                                                .test(game, subject)))));
+
+                add(cards, CardBuilder.create("101634")
+                                .name("Riddle Phantastique")
+                                .type("Action")
+                                .clan("Kiasyd")
+                                .bloodCost(2)
+                                .burnOption()
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasClan("Kiasyd")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(2)))));
+
+                add(cards, CardBuilder.create("101638")
+                                .name("Rise of the Fallen")
+                                .type("Action")
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isMinion(), isInfernal()))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+
+                add(cards, CardBuilder.create("101641")
+                                .name("Ritual Challenge")
+                                .type("Action")
+                                .clan("Gangrel")
+                                .bloodCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasClan("Gangrel")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(1)))));
+
+                add(cards, CardBuilder.create("101652")
+                                .name("Root of Vitality")
+                                .type("Action")
+                                .disciplines("vic")
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("vic")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+
+                add(cards, CardBuilder.create("101657")
+                                .name("Rubicon")
+                                .type("Action")
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), isTitled()))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+
+                add(cards, CardBuilder.create("101661")
+                                .name("Rumble")
+                                .type("Action")
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+
+                add(cards, CardBuilder.create("101664")
+                                .name("Rutor's Hand")
+                                .type("Action")
+                                .disciplines("tha")
+                                .bloodCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .name("Rutor's Hand [tha]")
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> StandardGameActions
+                                                                                .resolveRutorsHand(
+                                                                                                game, action, false)))
+                                                .assignable(allOf(isVampire(), hasDiscipline("tha")))
+                                                .usable(allOf(
+                                                                inPhase(Phase.MINION),
+                                                                isReadyAndUnlocked(),
+                                                                canPayBlood(1),
+                                                                (game, subject) -> !hasAttachedCardId(subject,
+                                                                                "101664")))
+                                                .usable(StandardGameActions.handProviderUsable()))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .name("Rutor's Hand [THA]")
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> StandardGameActions
+                                                                                .resolveRutorsHand(
+                                                                                                game, action, true)))
+                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
+                                                .usable(allOf(
+                                                                inPhase(Phase.MINION),
+                                                                isReadyAndUnlocked(),
+                                                                canPayBlood(1),
+                                                                (game, subject) -> !hasAttachedCardId(subject,
+                                                                                "101664")))
+                                                .usable(StandardGameActions.handProviderUsable()))
+                                .providedGameAction(GameActionDefinitionBuilder.create("101664:unlock")
+                                                .name("Rutor's Hand: Lock to Unlock Vampire")
+                                                .use()
+                                                .assignable(isVampire())
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                                                && subject != null
+                                                                && subject.id().equals(
+                                                                                provider.attachedToId().orElse(null))
+                                                                && isReady().test(game, subject)
+                                                                && isLocked().test(game, subject)
                                                                 && inPhase(Phase.MINION).test(game, subject)
                                                                 && game.view().currentWindow() == net.vekn.vtes.enums.GameWindow.MINION_PHASE_ACTION
                                                                 && subject.controllerId()

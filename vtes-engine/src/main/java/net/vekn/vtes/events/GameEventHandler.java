@@ -1336,19 +1336,24 @@ public class GameEventHandler {
             return;
         }
 
+        boolean autoPassed = referendum.optionalBoolean(Attributes.AUTO_PASSED, false);
         int votesFor = referendum.effectiveVotesFor();
         int votesAgainst = referendum.effectiveVotesAgainst();
-        ReferendumOutcome outcome = votesFor > votesAgainst
+        ReferendumOutcome outcome = autoPassed || votesFor > votesAgainst
                 ? ReferendumOutcome.PASSED
                 : ReferendumOutcome.FAILED;
-        int passedBy = outcome == ReferendumOutcome.PASSED ? (votesFor - votesAgainst) : 0;
+        int passedBy = autoPassed
+                ? 0
+                : (outcome == ReferendumOutcome.PASSED ? (votesFor - votesAgainst) : 0);
 
         referendum.set(Attributes.REFERENDUM_OUTCOME, outcome);
         referendum.set(Attributes.PASSED_BY, passedBy);
         game.view().appendActionLogDetail(
                 referendum.resolveLogTargetId(),
-                (outcome == ReferendumOutcome.PASSED ? "Referendum passed" : "Referendum failed")
-                        + " (" + votesFor + " for, " + votesAgainst + " against)");
+                autoPassed
+                        ? "Referendum passed automatically"
+                        : ((outcome == ReferendumOutcome.PASSED ? "Referendum passed" : "Referendum failed")
+                                + " (" + votesFor + " for, " + votesAgainst + " against)"));
 
         if (outcome == ReferendumOutcome.PASSED) {
             referendum.definition().resolvePassed(game, referendum);
@@ -1375,13 +1380,18 @@ public class GameEventHandler {
         }
         StandardGameActions.applyReferendumArchetypes(game, referendum, outcome);
 
+        UUID callingPlayerId = referendum.callingPlayerId();
+        UUID callingMinionId = referendum.callingMinionId().orElse(null);
         boolean callerActive = referendum.callingPlayer()
                 .map(p -> !p.isOusted())
                 .orElse(false);
-        if (callerActive) {
+        if (callerActive && !autoPassed) {
             referendum.enterPostReferendum();
         } else {
             referendum.completeAndCleanup();
+        }
+        if (outcome == ReferendumOutcome.PASSED) {
+            StandardGameActions.openPrivilegedPositionIfApplicable(game, callingPlayerId, callingMinionId);
         }
         enqueueCheckGameState(game);
         context.leave();
@@ -1647,6 +1657,12 @@ public class GameEventHandler {
                 .map(m -> m.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                         && !m.isContested())
                 .orElse(false);
+
+        if (action.optionalBoolean(Attributes.YAWP_COURT_IN_COMBAT, false)) {
+            action.resumeAfterYawpCourt(actingReadyAndUncontested);
+            context.leave();
+            return;
+        }
 
         if (continueAction && actingReadyAndUncontested) {
             boolean canFinishContinuation = true;

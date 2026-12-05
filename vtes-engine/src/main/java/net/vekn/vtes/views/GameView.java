@@ -1831,6 +1831,16 @@ public class GameView extends View {
         // Award victory points and +6 pool to predator
         predator.set(Attributes.POOL, predator.pool() + 6);
         predator.set(Attributes.VICTORY_POINTS, predator.victoryPoints() + victoryPoints);
+        game().views()
+                .filter(v -> v.isInPlay()
+                        && !v.isContested()
+                        && "102348".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && predatorId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .toList()
+                .forEach(warOfAges -> {
+                    StandardGameActions.burnPermanentToAshHeap(game(), warOfAges);
+                    predator.set(Attributes.POOL, predator.pool() + 3);
+                });
 
         // If only one non-ousted player remains, resolve the game
         if (predatorId.equals(preyId)) {

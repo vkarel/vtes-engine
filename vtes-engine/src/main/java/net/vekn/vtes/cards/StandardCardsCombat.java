@@ -1350,13 +1350,66 @@ final class StandardCardsCombat {
                 .disciplines("pre")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("100307:inf")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.builder("100307:inf", StrikeKind.COMBAT_ENDS)
+                                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                                        .build()))
                         .assignable(allOf(isVampire(), hasDiscipline("pre")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(isReady(), canPayBlood(1)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("100307:sup")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .onAttach((game, combat, effect) -> effect.set(Attributes.COMBAT_ROUND, combat.round()))
+                                .strikeDefinition(StrikeDefinition.builder("100307:sup", StrikeKind.COMBAT_ENDS)
+                                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                                        .resolver((game, combat, striker, source, declared, opposing) -> {
+                                            if (opposing.kind() != StrikeKind.DODGE
+                                                    && combat.range() == CombatRange.CLOSE) {
+                                                combat.set(Attributes.CATATONIC_FEAR_TARGET,
+                                                        combat.opposingMinionId(striker.id()));
+                                            }
+                                        })
+                                        .build())
+                                .onCombatEnd((game, combat, effect) -> {
+                                    if (game.view().optionalId(Attributes.QUEUED_COMBAT_PARENT_ACTION).isPresent()) {
+                                        return;
+                                    }
+                                    if (effect.optionalInteger(Attributes.COMBAT_ROUND, -1) != combat.round()) {
+                                        return;
+                                    }
+                                    combat.optionalId(Attributes.CATATONIC_FEAR_TARGET)
+                                            .filter(game::hasView)
+                                            .map(game::getView)
+                                            .ifPresent(opp -> {
+                                                if (opp.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+                                                    return;
+                                                }
+                                                if (isVampire().test(game, opp)) {
+                                                    int blood = opp.optionalInteger(Attributes.BLOOD, 0);
+                                                    if (blood > 0) {
+                                                        StandardGameActions.payBlood(opp, 1);
+                                                    } else {
+                                                        opp.moveTo(Region.TORPOR);
+                                                        opp.set(Attributes.LOCKED, true);
+                                                    }
+                                                } else if (isAlly().test(game, opp)) {
+                                                    int nextLife = opp.optionalInteger(Attributes.LIFE, 0) - 1;
+                                                    opp.set(Attributes.LIFE, Math.max(0, nextLife));
+                                                    if (nextLife <= 0) {
+                                                        StandardGameActions.burnPermanentToAshHeap(game, opp);
+                                                    }
+                                                }
+                                            });
+                                }))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pre")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(allOf(isReady(), canPayBlood(1)))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100309")
                 .name("Cauldron of Blood")
@@ -3160,19 +3213,85 @@ final class StandardCardsCombat {
                 .type("Combat")
                 .disciplines("cel tha")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102329:inf")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.END_OF_COMBAT)
+                                .initialUses(1)
+                                .onAttach((game, combat, effect) -> effect.subjectId()
+                                        .filter(game::hasView)
+                                        .map(game::getView)
+                                        .ifPresent(subject -> {
+                                            subject.markUsedInCombat("102329");
+                                            effect.optionalId(Attributes.SOURCE_CARD)
+                                                    .filter(game::hasView)
+                                                    .map(game::getView)
+                                                    .ifPresent(card -> {
+                                                        UUID oppId = combat.opposingMinionId(subject.id());
+                                                        if (oppId != null && game.hasView(oppId)) {
+                                                            View opp = game.getView(oppId);
+                                                            card.set(Attributes.CONTROLLER, subject.controllerId());
+                                                            card.moveTo(Region.IN_PLAY);
+                                                            opp.attachView(card);
+                                                            opp.reconcile();
+                                                        }
+                                                    });
+                                        })))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyDiscipline("cel", "tha"),
                                 hasPath("Caine")))
-                        .usable(isReady()))
+                        .usable(allOf(
+                                isReady(),
+                                StandardGameActions::canStartNewRoundAtEndOfCombat,
+                                (game, subject) -> !subject.isUsedInCombat("102329"))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102329:sup")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.END_OF_COMBAT)
+                                .initialUses(1)
+                                .onAttach((game, combat, effect) -> effect.subjectId()
+                                        .filter(game::hasView)
+                                        .map(game::getView)
+                                        .ifPresent(subject -> {
+                                            subject.markUsedInCombat("102329");
+                                            StandardGameActions.payBlood(subject, 1);
+                                            combat.startNewRoundFromEndOfCombat();
+                                        })))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySuperiorDiscipline("cel", "tha"),
                                 hasPath("Caine")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(1),
+                                StandardGameActions::canQueueCombatAtEndOfCombat,
+                                (game, subject) -> !subject.isUsedInCombat("102329"))))
+                .providedGameAction(GameActionDefinitionBuilder.create("102329:enter_combat")
+                        .name("Hunting the Quarry: Burn to Enter Combat")
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                        .assignable(isVampire())
+                        .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked()))
+                        .usable((game, provider, subject) -> provider != null
+                                && subject != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject.controllerId().equals(provider.controllerId())
+                                && provider.optionalId(Attributes.ATTACHED_TO)
+                                        .filter(game::hasView)
+                                        .map(game::getView)
+                                        .map(target -> isReady().test(game, target)
+                                                && !subject.controllerId().equals(target.controllerId()))
+                                        .orElse(false))
+                        .evaluate((game, av) -> av.provider().ifPresent(card -> card
+                                .optionalId(Attributes.ATTACHED_TO)
+                                .ifPresent(targetId -> {
+                                    av.set(Attributes.TARGET_MINION, targetId);
+                                    StandardGameActions.burnPermanentToAshHeap(game, card);
+                                })))));
 
         add(cards, CardBuilder.create("100949")
                 .name("Ignore the Searing Flames")
@@ -5698,19 +5817,29 @@ final class StandardCardsCombat {
                 .type("Combat")
                 .disciplines("pot tha")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102340:inf")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.handStrikeBonus(
+                                        "102340:inf", 2, DamageType.NORMAL, false, false, false)))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyDiscipline("pot", "tha"),
                                 hasPath("Caine")))
-                        .usable(isReady()))
+                        .usable(allOf(isReady(), inCombatRange(CombatRange.CLOSE))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102340:sup")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.handStrikeBonus(
+                                        "102340:sup", 2, DamageType.NORMAL, false, false, true)))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySuperiorDiscipline("pot", "tha"),
                                 hasPath("Caine")))
-                        .usable(isReady())));
+                        .usable(allOf(isReady(), inCombatRange(CombatRange.CLOSE)))));
 
         add(cards, CardBuilder.create("101847")
                 .name("Spirit Claws")
