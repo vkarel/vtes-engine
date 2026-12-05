@@ -3,13 +3,18 @@ import { describe, expect, it } from 'vitest';
 import type { ClientEntity, ClientPlayer, KrcgCard } from '../types/protocol';
 import { formatActionChoiceLabel } from './ActionPanel';
 import {
+  buildNumberRangeValues,
   collectActionWindowMinionActions,
   collectEntityInspectorActions,
   computeActionableHighlights,
   findPairedActions,
   formatPairedActionOptionLabel,
   getUncontrolledEntityActions,
+  isDoubleTap,
+  isEligibleBlocker,
+  isUncontrolledTransferPrompt,
   shouldReopenUncontrolledMenu,
+  splitUncontrolledEntityActions,
   type PendingUncontrolledMenu,
 } from './cardInteractionUtils';
 
@@ -446,5 +451,98 @@ describe('cardInteractionUtils', () => {
         cardsById,
       ),
     ).toBe("Spirit's Touch");
+  });
+
+  it('highlights eligible blockers when nothing is selected', () => {
+    const result = computeActionableHighlights(null, entitiesById, viewer, ['vampIdle', 'missing']);
+    expect(result.actionableIds.has('vampIdle')).toBe(true);
+    expect(result.actionableIds.has('missing')).toBe(false);
+  });
+
+  it('splits uncontrolled actions into transferTo, transferFrom, influenceOut, and otherActions', () => {
+    const unc: ClientEntity = {
+      id: 'unc1',
+      type: 'CARD',
+      cardId: '200040',
+      region: 'UNCONTROLLED',
+      controllerId: 'p1',
+      usableGameActions: [
+        { actionId: 'standard_influence_to', subjectId: 'unc1', providerId: null },
+        { actionId: 'standard_influence_from', subjectId: 'unc1', providerId: null },
+        { actionId: 'standard_influence_out', subjectId: 'unc1', providerId: null },
+        { actionId: '101999:special', subjectId: 'unc1', providerId: 'unc1' },
+      ],
+    };
+
+    const grouped = splitUncontrolledEntityActions(unc);
+    expect(grouped.transferTo?.actionId).toBe('standard_influence_to');
+    expect(grouped.transferFrom?.actionId).toBe('standard_influence_from');
+    expect(grouped.influenceOut?.actionId).toBe('standard_influence_out');
+    expect(grouped.otherActions.map((c) => c.actionId)).toEqual(['101999:special']);
+    expect(splitUncontrolledEntityActions(entitiesById.vamp1)).toEqual({
+      transferTo: null,
+      transferFrom: null,
+      influenceOut: null,
+      otherActions: [],
+    });
+  });
+
+  it('detects uncontrolled transfer prompts and expands numeric ranges safely', () => {
+    expect(
+      isUncontrolledTransferPrompt({
+        gameActionId: 'ga1',
+        gameActionDefinitionId: 'standard_influence_to',
+        argumentName: 'amount',
+        remainingArgumentNames: [],
+        spec: { kind: 'NUMBER_RANGE', min: 1, max: 4, step: 1, unit: 'transfers' },
+      }),
+    ).toBe(true);
+    expect(
+      isUncontrolledTransferPrompt({
+        gameActionId: 'ga2',
+        gameActionDefinitionId: 'standard_influence_from',
+        argumentName: 'amount',
+        remainingArgumentNames: [],
+        spec: { kind: 'NUMBER_RANGE', min: 1, max: 2, step: 1, unit: 'blood' },
+      }),
+    ).toBe(true);
+    expect(
+      isUncontrolledTransferPrompt({
+        gameActionId: 'ga3',
+        gameActionDefinitionId: '100845',
+        argumentName: 'amount',
+        remainingArgumentNames: [],
+        spec: { kind: 'NUMBER_RANGE', min: 1, max: 3, step: 1 },
+      }),
+    ).toBe(false);
+    expect(
+      buildNumberRangeValues({ kind: 'NUMBER_RANGE', min: 1, max: 4, step: 1 }),
+    ).toEqual([1, 2, 3, 4]);
+    expect(
+      buildNumberRangeValues({ kind: 'NUMBER_RANGE', min: 2, max: 6, step: 2 }),
+    ).toEqual([2, 4, 6]);
+    expect(
+      buildNumberRangeValues({ kind: 'NUMBER_RANGE', min: 1, max: 100, step: 1 }, 5),
+    ).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('detects eligible blockers and double-tap timing', () => {
+    const prompt = {
+      actionId: 'act1',
+      state: 'SELECT_BLOCKERS',
+      canPassImpulse: false,
+      canDeclineBlocks: true,
+      canCeaseBlock: false,
+      canDeclareBlocked: false,
+      eligibleBlockerIds: ['vamp1'],
+    };
+    expect(isEligibleBlocker(prompt, 'vamp1')).toBe(true);
+    expect(isEligibleBlocker(prompt, 'vamp2')).toBe(false);
+    expect(isEligibleBlocker(null, 'vamp1')).toBe(false);
+
+    expect(isDoubleTap({ targetId: 'vamp1', timestamp: 1000 }, 'vamp1', 1200, 280)).toBe(true);
+    expect(isDoubleTap({ targetId: 'vamp1', timestamp: 1000 }, 'vamp1', 1350, 280)).toBe(false);
+    expect(isDoubleTap({ targetId: 'vamp1', timestamp: 1000 }, 'vamp2', 1100, 280)).toBe(false);
+    expect(isDoubleTap(null, 'vamp1', 1100, 280)).toBe(false);
   });
 });

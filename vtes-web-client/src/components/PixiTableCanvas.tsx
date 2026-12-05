@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { useTranslation } from 'react-i18next';
 
@@ -27,12 +27,21 @@ import {
 import { AshHeapModal } from './AshHeapModal';
 import { getTopAshHeapCard } from './ashHeapUtils';
 import {
+  BLOCKER_MENU_DELAY_MS,
+  buildNumberRangeValues,
   computeActionableHighlights,
   findPairedActions,
   formatPairedActionOptionLabel,
   getUncontrolledEntityActions,
+  INFLUENCE_FROM_ACTION_ID,
+  INFLUENCE_TO_ACTION_ID,
+  isDoubleTap,
+  isEligibleBlocker,
+  isUncontrolledTransferPrompt,
   shouldReopenUncontrolledMenu,
+  splitUncontrolledEntityActions,
   type PendingUncontrolledMenu,
+  type TapRecord,
 } from './cardInteractionUtils';
 import { getCachedCardTexture, loadCardTexture } from './cardTextureCache';
 import { ContextOverlay } from './ContextOverlay';
@@ -290,7 +299,27 @@ type TableContextMenu =
       y: number;
       title: string;
       entityId: string;
+      activeTransferActionId: string | null;
+      fallbackChoices: ClientChooseAction[];
+    }
+  | {
+      kind: 'BLOCKER';
+      x: number;
+      y: number;
+      title: string;
+      entityId: string;
     };
+
+interface PendingAfterCancel {
+  choice: ClientChooseAction;
+  reopenTransferMenu?: {
+    entityId: string;
+    x: number;
+    y: number;
+    title: string;
+    fallbackChoices: ClientChooseAction[];
+  };
+}
 
 export function PixiTableCanvas() {
   const { t, i18n } = useTranslation();
@@ -309,7 +338,12 @@ export function PixiTableCanvas() {
   const [actionMenu, setActionMenu] = useState<TableContextMenu | null>(null);
   const [pendingUncontrolledMenu, setPendingUncontrolledMenu] =
     useState<PendingUncontrolledMenu | null>(null);
+  const [pendingAfterCancel, setPendingAfterCancel] = useState<PendingAfterCancel | null>(null);
   const hoveredRegionRef = useRef<{ id: string; region: string } | null>(null);
+  const hadTransferPromptRef = useRef(false);
+  const cancelPendingTransferRef = useRef(false);
+  const lastTapRef = useRef<TapRecord | null>(null);
+  const blockerMenuTimerRef = useRef<ReturnType<typeof globalThis.setTimeout> | null>(null);
 
   const game = useAppSelector((state) => state.game.game);
   const lastSequence = useAppSelector((state) => state.game.lastSequence);
@@ -319,10 +353,50 @@ export function PixiTableCanvas() {
   const viewerPlayerId = useAppSelector((state) => state.game.viewerPlayerId);
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
   const argumentPrompt = useAppSelector((state) => state.game.prompts?.argumentPrompt);
+  const actionPrompt = useAppSelector((state) => state.game.prompts?.actionPrompt);
   const connectionStatus = useAppSelector((state) => state.game.connectionStatus);
   const cardsById = useAppSelector((state) => state.cards.cardsById);
   const lockedAngleDeg = useAppSelector((state) => state.settings.lockedAngleDeg);
   const cardScale = useAppSelector((state) => state.settings.cardScale);
+
+  const clearBlockerMenuTimer = useCallback(() => {
+    if (blockerMenuTimerRef.current !== null) {
+      globalThis.clearTimeout(blockerMenuTimerRef.current);
+      blockerMenuTimerRef.current = null;
+    }
+  }, []);
+
+  const dismissActionMenu = useCallback(
+    (cancelActiveTransfer = true) => {
+      clearBlockerMenuTimer();
+      if (
+        cancelActiveTransfer &&
+        actionMenu?.kind === 'UNCONTROLLED' &&
+        actionMenu.activeTransferActionId &&
+        game &&
+        viewerPlayerId
+      ) {
+        if (argumentPrompt && isUncontrolledTransferPrompt(argumentPrompt)) {
+          dispatch(
+            sendGameMessage({
+              type: 'CANCEL_GAME_ACTION',
+              gameId: game.id,
+              playerId: viewerPlayerId,
+              gameActionId: argumentPrompt.gameActionId,
+            }),
+          );
+          cancelPendingTransferRef.current = false;
+        } else {
+          cancelPendingTransferRef.current = true;
+        }
+      }
+      hadTransferPromptRef.current = false;
+      setActionMenu(null);
+      setPendingUncontrolledMenu(null);
+      setPendingAfterCancel(null);
+    },
+    [actionMenu, argumentPrompt, clearBlockerMenuTimer, dispatch, game, viewerPlayerId],
+  );
 
   const candidateIds = useMemo(
     () => extractPromptCandidateIds(argumentPrompt),
@@ -336,24 +410,121 @@ export function PixiTableCanvas() {
 
   const viewerPlayer = viewerPlayerId ? (playersById[viewerPlayerId] ?? null) : null;
   const highlights = useMemo(
-    () => computeActionableHighlights(selectedEntityId, entitiesById, viewerPlayer),
-    [selectedEntityId, entitiesById, viewerPlayer],
+    () =>
+      computeActionableHighlights(
+        selectedEntityId,
+        entitiesById,
+        viewerPlayer,
+        actionPrompt?.eligibleBlockerIds,
+      ),
+    [selectedEntityId, entitiesById, viewerPlayer, actionPrompt?.eligibleBlockerIds],
   );
 
   useEffect(() => {
-    if (argumentPrompt) {
-      setActionMenu(null);
+    return () => {
+      clearBlockerMenuTimer();
+    };
+  }, [clearBlockerMenuTimer]);
+
+  // If the user dismissed or switched away before the transfer prompt arrived, cancel it immediately
+  useEffect(() => {
+    if (
+      cancelPendingTransferRef.current &&
+      argumentPrompt &&
+      isUncontrolledTransferPrompt(argumentPrompt) &&
+      game &&
+      viewerPlayerId
+    ) {
+      cancelPendingTransferRef.current = false;
+      dispatch(
+        sendGameMessage({
+          type: 'CANCEL_GAME_ACTION',
+          gameId: game.id,
+          playerId: viewerPlayerId,
+          gameActionId: argumentPrompt.gameActionId,
+        }),
+      );
+    }
+  }, [argumentPrompt, dispatch, game, viewerPlayerId]);
+
+  // Once a cancelled transfer clears argumentPrompt, dispatch any queued follow-up action (e.g. Influence Out)
+  useEffect(() => {
+    if (!pendingAfterCancel || argumentPrompt || cancelPendingTransferRef.current) {
       return;
     }
-    setActionMenu((prev) =>
-      prev?.kind === 'UNCONTROLLED' && prev.entityId === selectedEntityId ? prev : null,
+    if (!game || !viewerPlayerId) {
+      setPendingAfterCancel(null);
+      return;
+    }
+    const next = pendingAfterCancel;
+    setPendingAfterCancel(null);
+    if (next.reopenTransferMenu) {
+      hadTransferPromptRef.current = false;
+      setActionMenu({
+        kind: 'UNCONTROLLED',
+        x: next.reopenTransferMenu.x,
+        y: next.reopenTransferMenu.y,
+        title: next.reopenTransferMenu.title,
+        entityId: next.reopenTransferMenu.entityId,
+        activeTransferActionId: next.choice.actionId,
+        fallbackChoices: next.reopenTransferMenu.fallbackChoices,
+      });
+    } else {
+      dispatch(selectEntity(null));
+    }
+    dispatch(
+      sendGameMessage({
+        type: 'CHOOSE_GAME_ACTION',
+        gameId: game.id,
+        playerId: viewerPlayerId,
+        actionId: next.choice.actionId,
+        ...(next.choice.subjectId ? { subjectId: next.choice.subjectId } : {}),
+        ...(next.choice.providerId ? { providerId: next.choice.providerId } : {}),
+      }),
     );
-  }, [selectedEntityId, argumentPrompt]);
+  }, [pendingAfterCancel, argumentPrompt, dispatch, game, viewerPlayerId]);
 
   useEffect(() => {
+    if (argumentPrompt) {
+      setActionMenu((prev) => {
+        if (
+          prev?.kind === 'UNCONTROLLED' &&
+          prev.activeTransferActionId !== null &&
+          argumentPrompt.gameActionDefinitionId === prev.activeTransferActionId
+        ) {
+          hadTransferPromptRef.current = true;
+          return prev;
+        }
+        return null;
+      });
+      return;
+    }
+    setActionMenu((prev) => {
+      if (prev?.kind === 'UNCONTROLLED') {
+        if (prev.activeTransferActionId !== null && hadTransferPromptRef.current) {
+          hadTransferPromptRef.current = false;
+          return null;
+        }
+        return prev.entityId === selectedEntityId ? prev : null;
+      }
+      if (prev?.kind === 'BLOCKER') {
+        return prev.entityId === selectedEntityId && isEligibleBlocker(actionPrompt, prev.entityId)
+          ? prev
+          : null;
+      }
+      return null;
+    });
+  }, [selectedEntityId, argumentPrompt, actionPrompt]);
+
+  useEffect(() => {
+    clearBlockerMenuTimer();
+    hadTransferPromptRef.current = false;
+    cancelPendingTransferRef.current = false;
+    lastTapRef.current = null;
     setActionMenu(null);
     setPendingUncontrolledMenu(null);
-  }, [game?.id]);
+    setPendingAfterCancel(null);
+  }, [game?.id, clearBlockerMenuTimer]);
 
   useEffect(() => {
     setPendingUncontrolledMenu((prev) =>
@@ -375,15 +546,22 @@ export function PixiTableCanvas() {
       return;
     }
     if (decision === 'REOPEN') {
-      setActionMenu({
-        kind: 'UNCONTROLLED',
-        x: pendingUncontrolledMenu.x,
-        y: pendingUncontrolledMenu.y,
-        title: pendingUncontrolledMenu.title,
-        entityId: pendingUncontrolledMenu.entityId,
-      });
-      setPendingUncontrolledMenu(null);
-      return;
+      const entity = entitiesById[pendingUncontrolledMenu.entityId];
+      const grouped = splitUncontrolledEntityActions(entity);
+      if (grouped.influenceOut) {
+        hadTransferPromptRef.current = false;
+        setActionMenu({
+          kind: 'UNCONTROLLED',
+          x: pendingUncontrolledMenu.x,
+          y: pendingUncontrolledMenu.y,
+          title: pendingUncontrolledMenu.title,
+          entityId: pendingUncontrolledMenu.entityId,
+          activeTransferActionId: null,
+          fallbackChoices: [],
+        });
+        setPendingUncontrolledMenu(null);
+        return;
+      }
     }
     setPendingUncontrolledMenu(null);
     dispatch(selectEntity(null));
@@ -395,15 +573,14 @@ export function PixiTableCanvas() {
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setActionMenu(null);
-        setPendingUncontrolledMenu(null);
+        dismissActionMenu(true);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [actionMenu]);
+  }, [actionMenu, dismissActionMenu]);
 
   const hoveredEntity = hoveredEntityId ? (entitiesById[hoveredEntityId] ?? null) : null;
   const hoveredCard =
@@ -542,15 +719,31 @@ export function PixiTableCanvas() {
       tile.cursor = 'pointer';
       tile.on('pointertap', (event) => {
         event.stopPropagation();
-        setActionMenu(null);
-        setPendingUncontrolledMenu(null);
+        dismissActionMenu(true);
 
+        const now = Date.now();
         if (candidateIds.has(entity.id)) {
-          if (
-            selectedEntityId === entity.id &&
-            argumentPrompt &&
-            canConfirmSingleEntityTarget(argumentPrompt, entity.id)
-          ) {
+          const canConfirm = Boolean(
+            game &&
+              viewerPlayerId &&
+              argumentPrompt &&
+              canConfirmSingleEntityTarget(argumentPrompt, entity.id),
+          );
+          if (canConfirm && isDoubleTap(lastTapRef.current, entity.id, now)) {
+            lastTapRef.current = null;
+            dispatch(
+              sendGameMessage(
+                buildProvideArgumentCommand(game!.id, viewerPlayerId!, argumentPrompt!, {
+                  kind: 'ENTITIES',
+                  entityIds: [entity.id],
+                }),
+              ),
+            );
+            dispatch(selectEntity(null));
+            return;
+          }
+          lastTapRef.current = { targetId: entity.id, timestamp: now };
+          if (selectedEntityId === entity.id && canConfirm && argumentPrompt) {
             const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 230));
             const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 160));
             setActionMenu({
@@ -564,14 +757,11 @@ export function PixiTableCanvas() {
             return;
           }
         } else {
-          if (selectedEntityId === entity.id) {
-            dispatch(selectEntity(null));
-            return;
-          }
           const selectedEntity = selectedEntityId ? (entitiesById[selectedEntityId] ?? null) : null;
-          if (selectedEntity && game && viewerPlayerId) {
+          if (selectedEntity && selectedEntity.id !== entity.id && game && viewerPlayerId) {
             const paired = findPairedActions(selectedEntity, entity);
             if (paired.length === 1) {
+              lastTapRef.current = null;
               const choice = paired[0];
               dispatch(
                 sendGameMessage({
@@ -587,6 +777,7 @@ export function PixiTableCanvas() {
               return;
             }
             if (paired.length > 1) {
+              lastTapRef.current = null;
               const cardEntity = selectedEntity.region === 'HAND' ? selectedEntity : entity;
               const menuCard = cardEntity.cardId ? cardsById[cardEntity.cardId] : undefined;
               const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 230));
@@ -602,21 +793,97 @@ export function PixiTableCanvas() {
               return;
             }
           }
-          if (game && viewerPlayerId && getUncontrolledEntityActions(entity).length > 0) {
+
+          if (game && viewerPlayerId && !argumentPrompt && isEligibleBlocker(actionPrompt, entity.id)) {
+            if (isDoubleTap(lastTapRef.current, entity.id, now)) {
+              lastTapRef.current = null;
+              clearBlockerMenuTimer();
+              dispatch(
+                sendGameMessage({
+                  type: 'DECLARE_BLOCK',
+                  gameId: game.id,
+                  playerId: viewerPlayerId,
+                  minionId: entity.id,
+                }),
+              );
+              dispatch(selectEntity(null));
+              return;
+            }
+            lastTapRef.current = { targetId: entity.id, timestamp: now };
             const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 230));
-            const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 160));
+            const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 200));
+            const menuTitle = krcgCard?.name ?? entity.cardId ?? entity.type;
             dispatch(selectEntity(entity.id));
+            clearBlockerMenuTimer();
+            blockerMenuTimerRef.current = globalThis.setTimeout(() => {
+              blockerMenuTimerRef.current = null;
+              setActionMenu({
+                kind: 'BLOCKER',
+                x: menuX,
+                y: menuY,
+                title: menuTitle,
+                entityId: entity.id,
+              });
+            }, BLOCKER_MENU_DELAY_MS);
+            return;
+          }
+
+          if (selectedEntityId === entity.id) {
+            lastTapRef.current = null;
+            dispatch(selectEntity(null));
+            return;
+          }
+
+          if (game && viewerPlayerId && !argumentPrompt && getUncontrolledEntityActions(entity).length > 0) {
+            lastTapRef.current = null;
+            const grouped = splitUncontrolledEntityActions(entity);
+            const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 250));
+            const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 220));
+            const menuTitle = krcgCard?.name ?? entity.cardId ?? entity.type;
+            dispatch(selectEntity(entity.id));
+            if (grouped.transferTo) {
+              const fallbackChoices = [
+                ...(grouped.influenceOut ? [grouped.influenceOut] : []),
+                ...(grouped.transferFrom ? [grouped.transferFrom] : []),
+                ...grouped.otherActions,
+              ];
+              hadTransferPromptRef.current = false;
+              cancelPendingTransferRef.current = false;
+              setActionMenu({
+                kind: 'UNCONTROLLED',
+                x: menuX,
+                y: menuY,
+                title: menuTitle,
+                entityId: entity.id,
+                activeTransferActionId: INFLUENCE_TO_ACTION_ID,
+                fallbackChoices,
+              });
+              dispatch(
+                sendGameMessage({
+                  type: 'CHOOSE_GAME_ACTION',
+                  gameId: game.id,
+                  playerId: viewerPlayerId,
+                  actionId: grouped.transferTo.actionId,
+                  ...(grouped.transferTo.subjectId ? { subjectId: grouped.transferTo.subjectId } : {}),
+                  ...(grouped.transferTo.providerId ? { providerId: grouped.transferTo.providerId } : {}),
+                }),
+              );
+              return;
+            }
             setActionMenu({
               kind: 'UNCONTROLLED',
               x: menuX,
               y: menuY,
-              title: krcgCard?.name ?? entity.cardId ?? entity.type,
+              title: menuTitle,
               entityId: entity.id,
+              activeTransferActionId: null,
+              fallbackChoices: [],
             });
             return;
           }
         }
 
+        lastTapRef.current = { targetId: entity.id, timestamp: now };
         dispatch(selectEntity(entity.id));
       });
       tile.on('pointerover', () => {
@@ -937,7 +1204,43 @@ export function PixiTableCanvas() {
       if (isCandidatePlayer) {
         seatBox.eventMode = 'static';
         seatBox.cursor = 'pointer';
-        seatBox.on('pointertap', () => {
+        seatBox.on('pointertap', (event) => {
+          event.stopPropagation();
+          dismissActionMenu(true);
+          const now = Date.now();
+          const canConfirm = Boolean(
+            game &&
+              viewerPlayerId &&
+              argumentPrompt &&
+              canConfirmSingleEntityTarget(argumentPrompt, seat.player.id),
+          );
+          if (canConfirm && isDoubleTap(lastTapRef.current, seat.player.id, now)) {
+            lastTapRef.current = null;
+            dispatch(
+              sendGameMessage(
+                buildProvideArgumentCommand(game!.id, viewerPlayerId!, argumentPrompt!, {
+                  kind: 'ENTITIES',
+                  entityIds: [seat.player.id],
+                }),
+              ),
+            );
+            dispatch(selectEntity(null));
+            return;
+          }
+          lastTapRef.current = { targetId: seat.player.id, timestamp: now };
+          if (selectedEntityId === seat.player.id && canConfirm && argumentPrompt) {
+            const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 230));
+            const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 160));
+            setActionMenu({
+              kind: 'TARGET',
+              x: menuX,
+              y: menuY,
+              title: readPlayerName(seat.player),
+              entityId: seat.player.id,
+              prompt: argumentPrompt,
+            });
+            return;
+          }
           dispatch(selectEntity(seat.player.id));
         });
       }
@@ -1411,7 +1714,8 @@ export function PixiTableCanvas() {
     stageHitBg.rect(0, 0, width, canvasHeight).fill({ color: 0x000000, alpha: 0.001 });
     stageHitBg.eventMode = 'static';
     stageHitBg.on('pointertap', () => {
-      setActionMenu(null);
+      lastTapRef.current = null;
+      dismissActionMenu(true);
       if (selectedEntityId) {
         dispatch(selectEntity(null));
       }
@@ -1529,12 +1833,15 @@ export function PixiTableCanvas() {
       cancelled = true;
     };
   }, [
+    actionPrompt,
     appReady,
     argumentPrompt,
     candidateIds,
     cardScale,
     cardsById,
+    clearBlockerMenuTimer,
     connectionStatus,
+    dismissActionMenu,
     dispatch,
     entitiesById,
     game,
@@ -1580,12 +1887,13 @@ export function PixiTableCanvas() {
         game &&
         viewerPlayerId &&
         (actionMenu.kind !== 'UNCONTROLLED' ||
-          getUncontrolledEntityActions(entitiesById[actionMenu.entityId]).length > 0) && (
+          actionMenu.activeTransferActionId !== null ||
+          getUncontrolledEntityActions(entitiesById[actionMenu.entityId]).length > 0) &&
+        (actionMenu.kind !== 'BLOCKER' || isEligibleBlocker(actionPrompt, actionMenu.entityId)) && (
         <div
           className="card-action-menu-backdrop"
           onClick={() => {
-            setActionMenu(null);
-            setPendingUncontrolledMenu(null);
+            dismissActionMenu(true);
           }}
         >
           <div
@@ -1629,42 +1937,251 @@ export function PixiTableCanvas() {
                   </button>
                 ))
               ) : actionMenu.kind === 'UNCONTROLLED' ? (
-                getUncontrolledEntityActions(entitiesById[actionMenu.entityId]).map((choice, idx) => (
+                actionMenu.activeTransferActionId !== null ? (
+                  <>
+                    {argumentPrompt &&
+                    argumentPrompt.gameActionDefinitionId === actionMenu.activeTransferActionId &&
+                    argumentPrompt.spec?.kind === 'NUMBER_RANGE' ? (
+                      <div className="card-action-menu-transfer-section">
+                        <div className="card-action-menu-section-label">
+                          {actionMenu.activeTransferActionId === INFLUENCE_FROM_ACTION_ID
+                            ? t('table.contextMenu.transferFromRange', {
+                                min: argumentPrompt.spec.min,
+                                max: argumentPrompt.spec.max,
+                              })
+                            : t('table.contextMenu.transferToRange', {
+                                min: argumentPrompt.spec.min,
+                                max: argumentPrompt.spec.max,
+                              })}
+                        </div>
+                        <div className="card-action-menu-amount-grid">
+                          {buildNumberRangeValues(argumentPrompt.spec).map((amount) => (
+                            <button
+                              key={amount}
+                              type="button"
+                              role="menuitem"
+                              className="card-action-menu-amount-btn"
+                              onClick={() => {
+                                hadTransferPromptRef.current = false;
+                                setPendingUncontrolledMenu({
+                                  entityId: actionMenu.entityId,
+                                  x: actionMenu.x,
+                                  y: actionMenu.y,
+                                  title: actionMenu.title,
+                                  dispatchedSequence: lastSequence,
+                                });
+                                setActionMenu(null);
+                                dispatch(
+                                  sendGameMessage(
+                                    buildProvideArgumentCommand(
+                                      game.id,
+                                      viewerPlayerId,
+                                      argumentPrompt,
+                                      { kind: 'NUMBER', value: amount },
+                                    ),
+                                  ),
+                                );
+                              }}
+                            >
+                              {actionMenu.activeTransferActionId === INFLUENCE_FROM_ACTION_ID
+                                ? `-${amount}`
+                                : `+${amount}`}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="card-action-menu-loading">
+                        {t('table.contextMenu.loadingOptions')}
+                      </div>
+                    )}
+
+                    {actionMenu.fallbackChoices.length > 0 && (
+                      <>
+                        <div className="card-action-menu-divider" />
+                        {actionMenu.fallbackChoices.map((choice, idx) => (
+                          <button
+                            key={`${choice.actionId}-${choice.subjectId ?? ''}-${choice.providerId ?? ''}-${idx}`}
+                            type="button"
+                            role="menuitem"
+                            className="card-action-menu-item"
+                            onClick={() => {
+                              const isTransferSwitch =
+                                choice.actionId === INFLUENCE_TO_ACTION_ID ||
+                                choice.actionId === INFLUENCE_FROM_ACTION_ID;
+                              const nextFallbacks = [
+                                ...actionMenu.fallbackChoices.filter((c) => c !== choice),
+                                {
+                                  actionId: actionMenu.activeTransferActionId!,
+                                  subjectId: actionMenu.entityId,
+                                  providerId: null,
+                                },
+                              ];
+                              if (argumentPrompt && isUncontrolledTransferPrompt(argumentPrompt)) {
+                                dispatch(
+                                  sendGameMessage({
+                                    type: 'CANCEL_GAME_ACTION',
+                                    gameId: game.id,
+                                    playerId: viewerPlayerId,
+                                    gameActionId: argumentPrompt.gameActionId,
+                                  }),
+                                );
+                              } else {
+                                cancelPendingTransferRef.current = true;
+                              }
+                              hadTransferPromptRef.current = false;
+                              setActionMenu(null);
+                              setPendingAfterCancel({
+                                choice,
+                                ...(isTransferSwitch
+                                  ? {
+                                      reopenTransferMenu: {
+                                        entityId: actionMenu.entityId,
+                                        x: actionMenu.x,
+                                        y: actionMenu.y,
+                                        title: actionMenu.title,
+                                        fallbackChoices: nextFallbacks,
+                                      },
+                                    }
+                                  : {}),
+                              });
+                            }}
+                          >
+                            {formatActionChoiceLabel(
+                              choice,
+                              game.attributes?.phase,
+                              entitiesById,
+                              cardsById,
+                              t,
+                            )}
+                          </button>
+                        ))}
+                      </>
+                    )}
+                  </>
+                ) : (
+                  getUncontrolledEntityActions(entitiesById[actionMenu.entityId]).map((choice, idx) => (
+                    <button
+                      key={`${choice.actionId}-${choice.subjectId ?? ''}-${choice.providerId ?? ''}-${idx}`}
+                      type="button"
+                      role="menuitem"
+                      className="card-action-menu-item"
+                      onClick={() => {
+                        const isTransfer =
+                          choice.actionId === INFLUENCE_TO_ACTION_ID ||
+                          choice.actionId === INFLUENCE_FROM_ACTION_ID;
+                        if (isTransfer) {
+                          const allChoices = getUncontrolledEntityActions(
+                            entitiesById[actionMenu.entityId],
+                          );
+                          hadTransferPromptRef.current = false;
+                          cancelPendingTransferRef.current = false;
+                          setActionMenu({
+                            ...actionMenu,
+                            activeTransferActionId: choice.actionId,
+                            fallbackChoices: allChoices.filter((c) => c.actionId !== choice.actionId),
+                          });
+                        } else {
+                          setActionMenu(null);
+                          dispatch(selectEntity(null));
+                        }
+                        dispatch(
+                          sendGameMessage({
+                            type: 'CHOOSE_GAME_ACTION',
+                            gameId: game.id,
+                            playerId: viewerPlayerId,
+                            actionId: choice.actionId,
+                            ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
+                            ...(choice.providerId ? { providerId: choice.providerId } : {}),
+                          }),
+                        );
+                      }}
+                    >
+                      {formatActionChoiceLabel(
+                        choice,
+                        game.attributes?.phase,
+                        entitiesById,
+                        cardsById,
+                        t,
+                      )}
+                    </button>
+                  ))
+                )
+              ) : actionMenu.kind === 'BLOCKER' ? (
+                <>
                   <button
-                    key={`${choice.actionId}-${choice.subjectId ?? ''}-${choice.providerId ?? ''}-${idx}`}
                     type="button"
                     role="menuitem"
-                    className="card-action-menu-item"
+                    className="card-action-menu-item is-primary"
                     onClick={() => {
-                      setPendingUncontrolledMenu({
-                        entityId: actionMenu.entityId,
-                        x: actionMenu.x,
-                        y: actionMenu.y,
-                        title: actionMenu.title,
-                        dispatchedSequence: lastSequence,
-                      });
-                      setActionMenu(null);
                       dispatch(
                         sendGameMessage({
-                          type: 'CHOOSE_GAME_ACTION',
+                          type: 'DECLARE_BLOCK',
                           gameId: game.id,
                           playerId: viewerPlayerId,
-                          actionId: choice.actionId,
-                          ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
-                          ...(choice.providerId ? { providerId: choice.providerId } : {}),
+                          minionId: actionMenu.entityId,
                         }),
                       );
+                      setActionMenu(null);
+                      dispatch(selectEntity(null));
                     }}
                   >
-                    {formatActionChoiceLabel(
-                      choice,
-                      game.attributes?.phase,
-                      entitiesById,
-                      cardsById,
-                      t,
-                    )}
+                    {t('table.contextMenu.declareBlock')}
                   </button>
-                ))
+                  {(entitiesById[actionMenu.entityId]?.usableGameActions ?? []).map((choice, idx) => (
+                    <button
+                      key={`blocker-act-${choice.actionId}-${choice.subjectId ?? ''}-${choice.providerId ?? ''}-${idx}`}
+                      type="button"
+                      role="menuitem"
+                      className="card-action-menu-item"
+                      onClick={() => {
+                        dispatch(
+                          sendGameMessage({
+                            type: 'CHOOSE_GAME_ACTION',
+                            gameId: game.id,
+                            playerId: viewerPlayerId,
+                            actionId: choice.actionId,
+                            ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
+                            ...(choice.providerId ? { providerId: choice.providerId } : {}),
+                          }),
+                        );
+                        setActionMenu(null);
+                        dispatch(selectEntity(null));
+                      }}
+                    >
+                      {formatActionChoiceLabel(
+                        choice,
+                        game.attributes?.phase,
+                        entitiesById,
+                        cardsById,
+                        t,
+                      )}
+                    </button>
+                  ))}
+                  {actionPrompt?.canDeclineBlocks && (
+                    <>
+                      <div className="card-action-menu-divider" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="card-action-menu-item"
+                        onClick={() => {
+                          dispatch(
+                            sendGameMessage({
+                              type: 'DECLINE_BLOCKS',
+                              gameId: game.id,
+                              playerId: viewerPlayerId,
+                            }),
+                          );
+                          setActionMenu(null);
+                          dispatch(selectEntity(null));
+                        }}
+                      >
+                        {t('actionPanel.actionWindow.declineBlocks')}
+                      </button>
+                    </>
+                  )}
+                </>
               ) : (
                 <>
                   <button

@@ -367,7 +367,11 @@
     "contextMenu": {
       "chooseAction": "Zvolit akci",
       "target": "Zacílit",
-      "forget": "Zapomenout"
+      "forget": "Zapomenout",
+      "declareBlock": "Blokovat",
+      "transferToRange": "Převést +Krev ({{min}}–{{max}})",
+      "transferFromRange": "Převést -Krev ({{min}}–{{max}})",
+      "loadingOptions": "Načítání možností..."
     },
     "hover": {
       "blood": "Krev {{blood}}",

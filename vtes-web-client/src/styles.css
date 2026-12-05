@@ -1499,6 +1499,70 @@ button:disabled {
   color: #bae6fd;
 }
 
+.card-action-menu-item.is-primary {
+  border-color: #d4a84f;
+  background: #332419;
+  color: #ffd982;
+}
+
+.card-action-menu-item.is-primary:hover {
+  border-color: #ffd982;
+  background: #46311f;
+  color: #fff1cc;
+}
+
+.card-action-menu-transfer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 2px 4px;
+}
+
+.card-action-menu-section-label {
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #b5a8c9;
+}
+
+.card-action-menu-amount-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.card-action-menu-amount-btn {
+  min-width: 38px;
+  flex: 1 0 38px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  border: 1px solid #8a4350;
+  background: #321823;
+  color: #ffd5dc;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.card-action-menu-amount-btn:hover {
+  border-color: #f43f5e;
+  background: #4b1d28;
+  color: #ffffff;
+}
+
+.card-action-menu-loading {
+  padding: 6px 8px;
+  font-size: 11px;
+  color: #9c8db2;
+}
+
+.card-action-menu-divider {
+  height: 1px;
+  background: #352a45;
+  margin: 2px 0;
+}
+
 .has-explanation {
   text-decoration: underline dotted #d4a84f;
   text-underline-offset: 2px;

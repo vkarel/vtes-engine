@@ -2,11 +2,20 @@ import type { TFunction } from 'i18next';
 
 import i18n, { translateActionDescription } from '../i18n';
 import type {
+  ClientActionPrompt,
+  ClientArgumentPrompt,
   ClientChooseAction,
   ClientEntity,
   ClientPlayer,
   KrcgCard,
+  NumberRangeSpec,
 } from '../types/protocol';
+
+export const INFLUENCE_TO_ACTION_ID = 'standard_influence_to';
+export const INFLUENCE_FROM_ACTION_ID = 'standard_influence_from';
+export const INFLUENCE_OUT_ACTION_ID = 'standard_influence_out';
+export const DOUBLE_CLICK_MS = 280;
+export const BLOCKER_MENU_DELAY_MS = 200;
 
 export interface ActionableHighlights {
   actionableIds: Set<string>;
@@ -24,6 +33,7 @@ export function computeActionableHighlights(
   selectedEntityId: string | null,
   entitiesById: Record<string, ClientEntity>,
   viewer: ClientPlayer | null,
+  eligibleBlockerIds?: readonly string[] | null,
 ): ActionableHighlights {
   const actionableIds = new Set<string>();
   const pairedIds = new Set<string>();
@@ -46,6 +56,11 @@ export function computeActionableHighlights(
       }
       if (choice.subjectId && entitiesById[choice.subjectId]) {
         actionableIds.add(choice.subjectId);
+      }
+    }
+    for (const blockerId of eligibleBlockerIds ?? []) {
+      if (entitiesById[blockerId]) {
+        actionableIds.add(blockerId);
       }
     }
     return { actionableIds, pairedIds };
@@ -249,6 +264,105 @@ export function getUncontrolledEntityActions(
   }
   const actions = entity.usableGameActions ?? [];
   return actions.length > 0 ? actions : [];
+}
+
+export interface UncontrolledActionGroups {
+  transferTo: ClientChooseAction | null;
+  transferFrom: ClientChooseAction | null;
+  influenceOut: ClientChooseAction | null;
+  otherActions: ClientChooseAction[];
+}
+
+/**
+ * Splits an uncontrolled entity's usable actions into transfer-to, transfer-from, influence-out,
+ * and any additional actions so the local context menu can auto-start {@code standard_influence_to}
+ * while preserving {@code Influence Out} and other actions in the same menu.
+ */
+export function splitUncontrolledEntityActions(
+  entity: ClientEntity | null | undefined,
+): UncontrolledActionGroups {
+  const actions = getUncontrolledEntityActions(entity);
+  let transferTo: ClientChooseAction | null = null;
+  let transferFrom: ClientChooseAction | null = null;
+  let influenceOut: ClientChooseAction | null = null;
+  const otherActions: ClientChooseAction[] = [];
+
+  for (const choice of actions) {
+    if (choice.actionId === INFLUENCE_TO_ACTION_ID && !transferTo) {
+      transferTo = choice;
+    } else if (choice.actionId === INFLUENCE_FROM_ACTION_ID && !transferFrom) {
+      transferFrom = choice;
+    } else if (choice.actionId === INFLUENCE_OUT_ACTION_ID && !influenceOut) {
+      influenceOut = choice;
+    } else {
+      otherActions.push(choice);
+    }
+  }
+
+  return { transferTo, transferFrom, influenceOut, otherActions };
+}
+
+/**
+ * Returns whether an active {@link ClientArgumentPrompt} belongs to an uncontrolled influence
+ * transfer ({@code standard_influence_to} or {@code standard_influence_from}) with a numeric range.
+ */
+export function isUncontrolledTransferPrompt(
+  prompt: ClientArgumentPrompt | null | undefined,
+): boolean {
+  if (!prompt?.spec || prompt.spec.kind !== 'NUMBER_RANGE') {
+    return false;
+  }
+  return (
+    prompt.gameActionDefinitionId === INFLUENCE_TO_ACTION_ID ||
+    prompt.gameActionDefinitionId === INFLUENCE_FROM_ACTION_ID
+  );
+}
+
+/**
+ * Expands a {@link NumberRangeSpec} into selectable discrete integer values up to {@code maxCount}.
+ */
+export function buildNumberRangeValues(spec: NumberRangeSpec, maxCount = 24): number[] {
+  const step = spec.step > 0 ? spec.step : 1;
+  const values: number[] = [];
+  for (let n = spec.min; n <= spec.max && values.length < maxCount; n += step) {
+    values.push(n);
+  }
+  return values;
+}
+
+/**
+ * Returns whether {@code entityId} is currently eligible to declare a block under {@code actionPrompt}.
+ */
+export function isEligibleBlocker(
+  actionPrompt: ClientActionPrompt | null | undefined,
+  entityId: string | null | undefined,
+): boolean {
+  if (!actionPrompt || !entityId) {
+    return false;
+  }
+  return actionPrompt.eligibleBlockerIds.includes(entityId);
+}
+
+export interface TapRecord {
+  targetId: string;
+  timestamp: number;
+}
+
+/**
+ * Checks whether a tap on {@code targetId} at {@code now} completes a double-tap relative to
+ * {@code lastTap} within {@code thresholdMs}.
+ */
+export function isDoubleTap(
+  lastTap: TapRecord | null,
+  targetId: string,
+  now: number,
+  thresholdMs = DOUBLE_CLICK_MS,
+): boolean {
+  return (
+    lastTap !== null &&
+    lastTap.targetId === targetId &&
+    now - lastTap.timestamp <= thresholdMs
+  );
 }
 
 /**

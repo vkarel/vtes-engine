@@ -367,7 +367,11 @@
     "contextMenu": {
       "chooseAction": "Choose Action",
       "target": "Target",
-      "forget": "Forget"
+      "forget": "Forget",
+      "declareBlock": "Declare Block",
+      "transferToRange": "Transfer +Blood ({{min}}–{{max}})",
+      "transferFromRange": "Transfer -Blood ({{min}}–{{max}})",
+      "loadingOptions": "Loading options..."
     },
     "hover": {
       "blood": "Blood {{blood}}",
