@@ -1950,6 +1950,7 @@ public final class CardBuilder {
         }
         if (isVampire) {
             addUnique(resolvedGameActions, StandardGameActions.HUNT);
+            addUnique(resolvedGameActions, StandardGameActions.GO_ANARCH);
             addUnique(resolvedGameActions, StandardGameActions.RESCUE);
             addUnique(resolvedGameActions, StandardGameActions.RESCUE_SELF);
             addUnique(resolvedGameActions, StandardGameActions.DIABLERIE);

@@ -6753,6 +6753,236 @@ final class StandardCardsMasters {
                                                                                                 game, actionView,
                                                                                                 player))))
                                 .providedGameAction(GameActionDefinitionBuilder.create("101070:use")
+                                                .name("The Labyrinth: +1 Stealth")
+                                                .modifier(ActionEffectDefinition.modifier()
+                                                                .delta(Attributes.STEALTH, 1,
+                                                                                "+1 stealth from The Labyrinth"))
+                                                .assignable(vampireOfClan("Nosferatu"))
+                                                .usable(allOf(isActingMinion(), canGainStealth()))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                                                && subject != null
+                                                                && provider.controllerId()
+                                                                                .equals(subject.controllerId()))
+                                                .evaluate(av -> av.provider().ifPresent(
+                                                                provider -> provider.set(Attributes.LOCKED, true)))));
+
+                add(cards, CardBuilder.create("101110")
+                                .name("The Line")
+                                .type("Master")
+                                .unique()
+                                .location()
+                                .alternateCostSource(StandardGameActions.theLineAlternateCostSource())
+                                .gameAction(StandardGameActions.locationPlay(0, null))
+                                .providedGameAction(StandardGameActions.theLinePayBlood())
+                                .providedGameAction(StandardGameActions.stealLocationAction(
+                                                StandardGameActions.THE_LINE_STEAL,
+                                                "Steal The Line",
+                                                isVampire(),
+                                                null)));
+
+                add(cards, CardBuilder.create("101127")
+                                .name("The Louvre, Paris")
+                                .type("Master")
+                                .location()
+                                .clan("Toreador")
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()
+                                                .usable(controlsReadyClan("Toreador"))));
+
+                add(cards, CardBuilder.create("101157")
+                                .name("The Malkavian Seven Miseries")
+                                .type("Master")
+                                .clan("Malkavian")
+                                .poolCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Malkavian")))));
+
+                add(cards, CardBuilder.create("101172")
+                                .name("The Marrakesh Codex")
+                                .type("Master")
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()));
+
+                add(cards, CardBuilder.create("101187")
+                                .name("The Mausoleum, Venice")
+                                .type("Master")
+                                .unique()
+                                .location()
+                                .clan("Giovanni")
+                                .poolCost(1)
+                                .gameAction(StandardGameActions.locationPlay(
+                                                1, controlsMinionMatching(allOf(isReady(), hasClan("Giovanni")))))
+                                .providedGameAction(StandardGameActions.mausoleumVeniceVotes()));
+
+                add(cards, CardBuilder.create("102240")
+                                .name("The Mithraeum, London")
+                                .type("Master")
+                                .location()
+                                .poolCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()
+                                                .usable(canPayPool(1))));
+
+                add(cards, CardBuilder.create("101355")
+                                .name("The Parthenon")
+                                .type("Master")
+                                .unique()
+                                .location()
+                                .poolCost(2)
+                                .gameAction(StandardGameActions.locationPlay(2, null))
+                                .providedGameAction(StandardGameActions.parthenonExtraMaster()));
+
+                add(cards, CardBuilder.create("101358")
+                                .name("The Path of Blood")
+                                .type("Master")
+                                .clan("Banu Haqim")
+                                .poolCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Banu Haqim")))));
+
+                add(cards, CardBuilder.create("101359")
+                                .name("The Path of Bone")
+                                .type("Master")
+                                .clan("Giovanni")
+                                .poolCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Giovanni")))));
+
+                add(cards, CardBuilder.create("101362")
+                                .name("The Path of Harmony")
+                                .type("Master")
+                                .clan("Ahrimane")
+                                .poolCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Ahrimane")))));
+
+                add(cards, CardBuilder.create("101363")
+                                .name("The Path of Lilith")
+                                .type("Master")
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()));
+
+                add(cards, CardBuilder.create("101364")
+                                .name("The Path of Metamorphosis")
+                                .type("Master")
+                                .clan("Tzimisce")
+                                .poolCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Tzimisce")))));
+
+                add(cards, CardBuilder.create("101365")
+                                .name("The Path of Night")
+                                .type("Master")
+                                .clan("Lasombra")
+                                .poolCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Lasombra")))));
+
+                add(cards, CardBuilder.create("101366")
+                                .name("The Path of Paradox")
+                                .type("Master")
+                                .clan("Ravnos")
+                                .poolCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Ravnos")))));
+
+                add(cards, CardBuilder.create("101367")
+                                .name("The Path of Retribution")
+                                .type("Master")
+                                .clan("Salubri antitribu")
+                                .poolCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()
+                                                .usable(allOf(
+                                                        canPayPool(1),
+                                                        controlsReadyClan("Salubri antitribu")))));
+
+                add(cards, CardBuilder.create("101368")
+                                .name("The Path of Service")
+                                .type("Master")
+                                .clan("Gargoyle")
+                                .poolCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Gargoyle")))));
+
+                add(cards, CardBuilder.create("101369")
+                                .name("The Path of Tears")
+                                .type("Master")
+                                .clan("Salubri")
+                                .poolCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .masterOutOfTurn()
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Salubri")))));
+
+                add(cards, CardBuilder.create("101373")
+                                .name("The Path of Typhon")
+                                .type("Master")
+                                .clan("Ministry")
+                                .poolCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Ministry")))));
+        }
+
+        private static void registerPart12(Map<String, Card> cards) {
+                add(cards, CardBuilder.create("101370")
+                                .name("The Path of the Feral Heart")
+                                .type("Master")
+                                .clan("Gangrel antitribu")
+                                .poolCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()
+                                                .usable(allOf(
+                                                        canPayPool(1),
+                                                        controlsReadyClan("Gangrel antitribu")))));
+
+                add(cards, CardBuilder.create("101536")
+                                .name("The Rack")
+                                .type("Master")
+                                .unique()
+                                .location()
+                                .gameAction(StandardGameActions.rackPlay())
+                                .providedGameAction(StandardGameActions.rackGainBlood())
+                                .providedGameAction(StandardGameActions.rackSteal()));
+
+                add(cards, CardBuilder.create("101562")
+                                .name("The Realm of the Black Sun")
+                                .type("Master")
+                                .clan("Ministry")
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()
+                                                .usable(controlsReadyClan("Ministry"))));
+
+                add(cards, CardBuilder.create("101653")
+                                .name("The Rose Foundation")
+                                .type("Master")
+                                .location()
+                                .poolCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .master()
+                                                .usable(canPayPool(1))));
+
+                add(cards, CardBuilder.create("101662")
+                                .name("The Rumor Mill, Tabloid Newspaper")
+                                .type("Master")
+                                .unique()
+                                .location()
+                                .poolCost(1)
+                                .gameAction(StandardGameActions.locationPlay(1, null))
+                                .providedGameAction(StandardGameActions.rumorMillChoose())
+                                .providedGameAction(StandardGameActions.rumorMillIntercept()));
+
                 add(cards, CardBuilder.create("101708")
                                 .name("The Secret Library of Alexandria")
                                 .type("Master")

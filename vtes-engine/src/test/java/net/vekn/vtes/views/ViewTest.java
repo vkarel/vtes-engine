@@ -574,6 +574,7 @@ class ViewTest {
                                                 StandardGameActions.INFLUENCE_OUT,
                                                 StandardGameActions.BLEED,
                                                 StandardGameActions.HUNT,
+                                                StandardGameActions.GO_ANARCH,
                                                 StandardGameActions.RESCUE,
                                                 StandardGameActions.RESCUE_SELF,
                                                 StandardGameActions.DIABLERIE,
@@ -618,12 +619,13 @@ class ViewTest {
                                 .extracting(GameActionDefinition::id)
                                 .containsExactlyInAnyOrder(
                                                 StandardGameActions.BLEED,
-                                                StandardGameActions.HUNT);
+                                                StandardGameActions.HUNT,
+                                                StandardGameActions.GO_ANARCH);
 
                 // Locking prevents usability while assigned actions remain
                 vampView.set(Attributes.LOCKED, true);
                 assertThat(vampView.usableGameActions()).isEmpty();
-                assertThat(vampView.gameActions()).hasSize(12);
+                assertThat(vampView.gameActions()).hasSize(13);
         }
 
         @Test

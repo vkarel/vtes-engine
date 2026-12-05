@@ -181,6 +181,12 @@ public final class StandardGameActions {
     public static final String HUNT = "standard_hunt";
 
     /**
+     * Standard game action identifier for an untitled non-Anarch vampire to go
+     * Anarch (+1 stealth, undirected, base cost 2 blood).
+     */
+    public static final String GO_ANARCH = "standard_go_anarch";
+
+    /**
      * Standard game action identifier for rescuing a vampire from torpor.
      */
     public static final String RESCUE = "standard_rescue";
@@ -1872,6 +1878,36 @@ public final class StandardGameActions {
     }
 
     /**
+     * Creates the ongoing {@link ActionDefinition} for the standard Go Anarch action
+     * (+1 stealth, undirected, base cost 2 blood; changes the acting vampire's sect
+     * to {@link Sect#ANARCH}).
+     *
+     * @return the {@link ActionDefinition} for Go Anarch
+     */
+    public static ActionDefinition goAnarchActionDefinition() {
+        return ActionDefinition.builder(GO_ANARCH)
+                .baseStealth(1)
+                .directed(false)
+                .variableBloodCost((game, action) -> 2)
+                .resolveAction(StandardGameActions::resolveGoAnarchAction)
+                .build();
+    }
+
+    private static void resolveGoAnarchAction(Game game, ActionView action) {
+        if (game == null || action == null) {
+            return;
+        }
+        action.actingMinion()
+                .filter(View::isInPlay)
+                .ifPresent(actor -> {
+                    actor.set(Attributes.SECT, Sect.ANARCH.name());
+                    String actorName = actor.optionalCard().map(Card::name).orElse("Vampire");
+                    game.view().appendCurrentActionLogDetail(actorName + " became an Anarch");
+                    game.reconcile();
+                });
+    }
+
+    /**
      * Creates the ongoing {@link ActionDefinition} for the standard rescue action
      * from torpor.
      *
@@ -2388,6 +2424,25 @@ public final class StandardGameActions {
                 .usable(READY_MINION_ACTION.and((game, subject) -> subject != null
                         && !"true".equalsIgnoreCase(subject.value(Attributes.CANNOT_HUNT).value())))
                 .mandatory((game, subject) -> subject != null && subject.optionalInteger(Attributes.BLOOD, 0) <= 0)
+                .build();
+    }
+
+    /**
+     * Creates the definition for the standard Go Anarch action performed by an
+     * untitled non-Anarch vampire (+1 stealth, undirected, base cost 2 blood;
+     * changes the acting vampire's sect to {@link Sect#ANARCH}).
+     *
+     * @return the {@link GameActionDefinition} for Go Anarch
+     */
+    public static GameActionDefinition goAnarch() {
+        return GameActionDefinitionBuilder.create(GO_ANARCH)
+                .name("Go Anarch")
+                .action(goAnarchActionDefinition())
+                .assignable(isVampire())
+                .usable(READY_MINION_ACTION.and(allOf(
+                        CardRequirements.isNonTitled(),
+                        CardRequirements.hasNotSect(Sect.ANARCH),
+                        canPayBlood(2))))
                 .build();
     }
 
@@ -5628,6 +5683,7 @@ public final class StandardGameActions {
                 influenceChoosePath(),
                 bleed(),
                 hunt(),
+                goAnarch(),
                 rescue(),
                 rescueSelf(),
                 rescuePaySplit(),
@@ -6263,6 +6319,7 @@ public final class StandardGameActions {
         List<ActionDefinition> definitions = new ArrayList<>(List.of(
                 bleedActionDefinition(),
                 huntActionDefinition(),
+                goAnarchActionDefinition(),
                 rescueActionDefinition(),
                 rescueSelfActionDefinition(),
                 diablerieActionDefinition()));

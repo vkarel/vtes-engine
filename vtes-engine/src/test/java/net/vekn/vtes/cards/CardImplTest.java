@@ -176,6 +176,7 @@ class CardImplTest {
                 StandardGameActions.INFLUENCE_OUT,
                 StandardGameActions.BLEED,
                 StandardGameActions.HUNT,
+                StandardGameActions.GO_ANARCH,
                 StandardGameActions.RESCUE,
                 StandardGameActions.RESCUE_SELF,
                 StandardGameActions.DIABLERIE,

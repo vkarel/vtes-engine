@@ -380,7 +380,8 @@ public class GameActionView extends View {
             String defId = definition().id();
             boolean nonCancellableCardlessAction = actionType() == GameActionType.ACTION
                     && (StandardGameActions.BLEED.equals(defId)
-                            || StandardGameActions.HUNT.equals(defId))
+                            || StandardGameActions.HUNT.equals(defId)
+                            || StandardGameActions.GO_ANARCH.equals(defId))
                     && (providerId().isEmpty() || providerId().equals(subjectId()));
             if (actionType() == GameActionType.USE
                     || actionType() == GameActionType.REFERENDUM
