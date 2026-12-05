@@ -196,6 +196,11 @@ class V5CorePreconsBatch2Test {
         t.game().view().setPhase(Phase.UNLOCK);
         t.game().view().setWindow(GameWindow.UNLOCK_PHASE);
         chooseAction(t, t.aliceExt(), t.alice(), "100058:lock_vampires", troublemaker.id());
+        var tmSpec = (net.vekn.vtes.client.ArgumentPromptSpec.EntityChoiceSpec)
+                t.game().view().currentGameAction().orElseThrow().argumentPromptSpec().orElseThrow();
+        assertThat(tmSpec.minSelections()).isZero();
+        assertThat(tmSpec.maxSelections()).isEqualTo(2);
+        assertThat(tmSpec.candidateIds()).containsExactlyInAnyOrder(bobV1.id(), bobV2.id());
         provideArg(t, t.aliceExt(), t.alice(), Attributes.TARGET_MINION, bobV1.id() + "," + bobV2.id());
         assertThat(bobV1.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(bobV2.optionalBoolean(Attributes.LOCKED, false)).isTrue();

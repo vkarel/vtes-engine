@@ -369,30 +369,18 @@ final class StandardCardsMasters {
                                                                                 game.view().player(subject.id()).prey())
                                                                                 .filter(prey -> !prey.isOusted())
                                                                                 .isPresent())
-                                                .argumentValidator(Attributes.TARGET_MINION, (av, valueStr) -> {
-                                                        if (av == null || valueStr == null || valueStr.isBlank()) {
-                                                                return false;
-                                                        }
-                                                        PlayerView prey = av.game().view().player(av.controllerId())
-                                                                        .prey();
-                                                        if (prey == null || prey.isOusted()) {
-                                                                return false;
-                                                        }
-                                                        String[] parts = valueStr.split(",");
-                                                        if (parts.length < 1 || parts.length > 2) {
-                                                                return false;
-                                                        }
-                                                        java.util.Set<UUID> seen = new java.util.HashSet<>();
-                                                        for (String part : parts) {
-                                                                try {
-                                                                        UUID targetId = UUID.fromString(part.trim());
-                                                                        if (!seen.add(targetId)) {
-                                                                                return false;
+                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                                                .regions(Region.READY)
+                                                                .selections(0, 2)
+                                                                .maxSelections(av -> {
+                                                                        PlayerView prey = av.game().view()
+                                                                                        .player(av.controllerId())
+                                                                                        .prey();
+                                                                        if (prey == null || prey.isOusted()) {
+                                                                                return 0;
                                                                         }
-                                                                        boolean valid = av.game().views()
-                                                                                        .filter(v -> targetId
-                                                                                                        .equals(v.id()))
-                                                                                        .findFirst()
+                                                                        int count = (int) av.game().views()
                                                                                         .filter(v -> v.optionalEnum(
                                                                                                         Attributes.REGION,
                                                                                                         Region.class,
@@ -402,19 +390,30 @@ final class StandardCardsMasters {
                                                                                                         .orElse(null)))
                                                                                         .filter(v -> isVampire().test(
                                                                                                         av.game(), v))
-                                                                                        .filter(v -> !v.optionalBoolean(
-                                                                                                        Attributes.LOCKED,
-                                                                                                        false))
-                                                                                        .isPresent();
-                                                                        if (!valid) {
-                                                                                return false;
+                                                                                        .count();
+                                                                        return Math.min(2, count);
+                                                                })
+                                                                .candidates(av -> {
+                                                                        PlayerView prey = av.game().view()
+                                                                                        .player(av.controllerId())
+                                                                                        .prey();
+                                                                        if (prey == null || prey.isOusted()) {
+                                                                                return List.of();
                                                                         }
-                                                                } catch (IllegalArgumentException e) {
-                                                                        return false;
-                                                                }
-                                                        }
-                                                        return true;
-                                                })
+                                                                        return av.game().views()
+                                                                                        .filter(v -> v.optionalEnum(
+                                                                                                        Attributes.REGION,
+                                                                                                        Region.class,
+                                                                                                        null) == Region.READY)
+                                                                                        .filter(v -> prey.id().equals(v
+                                                                                                        .optionalId(Attributes.CONTROLLER)
+                                                                                                        .orElse(null)))
+                                                                                        .filter(v -> isVampire().test(
+                                                                                                        av.game(), v))
+                                                                                        .map(View::id)
+                                                                                        .toList();
+                                                                })
+                                                                .build())
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> {
                                                                         PlayerView ctrl = game.view()

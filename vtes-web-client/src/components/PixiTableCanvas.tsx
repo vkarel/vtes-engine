@@ -719,7 +719,10 @@ export function PixiTableCanvas() {
       tile.y = y;
       tile.eventMode = 'static';
       tile.cursor = 'pointer';
-      tile.on('pointertap', (event) => {
+      tile.on('pointerdown', (event) => {
+        if (event.button !== 0) {
+          return;
+        }
         event.stopPropagation();
         dismissActionMenu(true);
 
@@ -871,7 +874,7 @@ export function PixiTableCanvas() {
           }
 
           if (selectedEntityId === entity.id) {
-            lastTapRef.current = null;
+            lastTapRef.current = { targetId: entity.id, timestamp: now };
             dispatch(selectEntity(null));
             return;
           }
@@ -1246,7 +1249,10 @@ export function PixiTableCanvas() {
       if (isCandidatePlayer) {
         seatBox.eventMode = 'static';
         seatBox.cursor = 'pointer';
-        seatBox.on('pointertap', (event) => {
+        seatBox.on('pointerdown', (event) => {
+          if (event.button !== 0) {
+            return;
+          }
           event.stopPropagation();
           dismissActionMenu(true);
           const now = Date.now();
@@ -1619,7 +1625,10 @@ export function PixiTableCanvas() {
         if (isAshHeapPile) {
           pileTile.eventMode = 'static';
           pileTile.cursor = 'pointer';
-          pileTile.on('pointertap', (event) => {
+          pileTile.on('pointerdown', (event) => {
+            if (event.button !== 0) {
+              return;
+            }
             event.stopPropagation();
             setAshHeapModalPlayerId(seat.player.id);
           });
@@ -1755,7 +1764,10 @@ export function PixiTableCanvas() {
     const stageHitBg = new Graphics();
     stageHitBg.rect(0, 0, width, canvasHeight).fill({ color: 0x000000, alpha: 0.001 });
     stageHitBg.eventMode = 'static';
-    stageHitBg.on('pointertap', () => {
+    stageHitBg.on('pointerdown', (event) => {
+      if (event.button !== 0) {
+        return;
+      }
       lastTapRef.current = null;
       dismissActionMenu(true);
       if (selectedEntityId) {
@@ -1935,7 +1947,7 @@ export function PixiTableCanvas() {
         (actionMenu.kind !== 'BLOCKER' || isEligibleBlocker(actionPrompt, actionMenu.entityId)) && (
         <div
           className="card-action-menu-backdrop"
-          onClick={() => {
+          onPointerDown={() => {
             dismissActionMenu(true);
           }}
         >
@@ -1944,6 +1956,7 @@ export function PixiTableCanvas() {
             role="menu"
             aria-label={actionMenu.title}
             style={{ left: actionMenu.x, top: actionMenu.y }}
+            onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => event.stopPropagation()}
           >
             <div className="card-action-menu-title">{actionMenu.title}</div>

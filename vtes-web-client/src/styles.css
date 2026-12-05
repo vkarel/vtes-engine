@@ -1869,6 +1869,50 @@ button:disabled {
   cursor: pointer;
 }
 
+.combat-pass-btn:hover {
+  background: #3d2f1a;
+  border-color: #ffd982;
+}
+
+.combat-pass-btn.is-accent {
+  border-color: #d9485f;
+  background: #471822;
+  color: #ffd5dc;
+}
+
+.combat-pass-btn.is-accent:hover {
+  background: #5c1e2c;
+  border-color: #f43f5e;
+}
+
+.overlay-action-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.overlay-usable-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #2e243e;
+}
+
+.combat-action-btn.is-usable.is-block {
+  background: #2f2214;
+  border-color: #d4a84f;
+  color: #ffd982;
+  box-shadow: 0 0 0 1px rgba(212, 168, 79, 0.25);
+}
+
+.combat-action-btn.is-usable.is-block:hover {
+  background: #42301b;
+  border-color: #fde68a;
+}
+
 .combat-log-column {
   background: #140f1b;
   border: 1px solid #352a45;

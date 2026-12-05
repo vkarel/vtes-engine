@@ -277,6 +277,7 @@
       "card": "Karta: {{card}}",
       "modifiersTitle": "Modifikátory akce",
       "noModifiers": "Žádné modifikátory",
+      "availableModifiersTitle": "Dostupné modifikátory a akce",
       "temporaryEffectsTitle": "Dočasné efekty a aktivní modifikátory",
       "limitedBleed": "Omezený bleed",
       "blockingSide": "Blokující",
@@ -286,6 +287,7 @@
       "noBlocker": "Zatím bez blokera",
       "reactionsTitle": "Reakce",
       "noReactions": "Žádné reakce",
+      "availableReactionsTitle": "Dostupné bloky a reakce",
       "factorsTitle": "Další faktory",
       "declinedBlocks": "Odmítli blok: {{players}}",
       "attemptedBlockers": "Pokusy o blok: {{blockers}}"

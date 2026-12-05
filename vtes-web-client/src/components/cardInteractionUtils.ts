@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 
 import i18n, { translateActionDescription } from '../i18n';
 import type {
+  ClientAction,
   ClientActionPrompt,
   ClientArgumentPrompt,
   ClientChooseAction,
@@ -14,8 +15,8 @@ import type {
 export const INFLUENCE_TO_ACTION_ID = 'standard_influence_to';
 export const INFLUENCE_FROM_ACTION_ID = 'standard_influence_from';
 export const INFLUENCE_OUT_ACTION_ID = 'standard_influence_out';
-export const DOUBLE_CLICK_MS = 280;
-export const BLOCKER_MENU_DELAY_MS = 200;
+export const DOUBLE_CLICK_MS = 450;
+export const BLOCKER_MENU_DELAY_MS = 260;
 
 export interface ActionableHighlights {
   actionableIds: Set<string>;
@@ -201,6 +202,73 @@ export function collectActionWindowMinionActions(
     }
   }
   return results;
+}
+
+export interface ActionOverlayAvailableActions {
+  actingActions: ClientChooseAction[];
+  blockingActions: ClientChooseAction[];
+}
+
+const PHASE_CONTROL_ACTION_IDS = new Set(['standard_end_phase', 'standard_pass_phase']);
+
+/**
+ * Partitions usable action-window {@link ClientChooseAction} items into acting-side actions
+ * (action modifiers & acting-minion abilities) and blocking/defending-side actions (reactions,
+ * wake/intercept/bounce cards, and non-acting player abilities) for the Action View overlay.
+ */
+export function partitionActionOverlayActions(
+  action: ClientAction | null | undefined,
+  actionPrompt: ClientActionPrompt | null | undefined,
+  viewer: ClientPlayer | null | undefined,
+  entitiesById: Record<string, ClientEntity>,
+): ActionOverlayAvailableActions {
+  if (!action || !actionPrompt || !viewer) {
+    return { actingActions: [], blockingActions: [] };
+  }
+
+  const allMinionActions = collectActionWindowMinionActions(
+    entitiesById,
+    viewer.id,
+    action.blockingMinionId ?? action.actingMinionId ?? null,
+  );
+
+  const actingActions: ClientChooseAction[] = [];
+  const blockingActions: ClientChooseAction[] = [];
+  const seenActing = new Set<string>();
+  const seenBlocking = new Set<string>();
+
+  const pushUnique = (
+    target: ClientChooseAction[],
+    seen: Set<string>,
+    choice: ClientChooseAction,
+  ) => {
+    const key = `${choice.actionId}|${choice.subjectId ?? ''}|${choice.providerId ?? ''}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      target.push(choice);
+    }
+  };
+
+  for (const choice of allMinionActions) {
+    if (choice.subjectId === action.actingMinionId) {
+      pushUnique(actingActions, seenActing, choice);
+    } else {
+      pushUnique(blockingActions, seenBlocking, choice);
+    }
+  }
+
+  for (const choice of viewer.possibleGameActions ?? []) {
+    if (PHASE_CONTROL_ACTION_IDS.has(choice.actionId)) {
+      continue;
+    }
+    if (viewer.id === action.actingPlayerId) {
+      pushUnique(actingActions, seenActing, choice);
+    } else {
+      pushUnique(blockingActions, seenBlocking, choice);
+    }
+  }
+
+  return { actingActions, blockingActions };
 }
 
 /**

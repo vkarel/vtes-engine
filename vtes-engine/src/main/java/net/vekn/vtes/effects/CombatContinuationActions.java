@@ -676,15 +676,22 @@ public final class CombatContinuationActions {
                             || !isControlledBy(provider, player.id())) {
                         return false;
                     }
-                    int maxUses = controlsMinionMatching(
-                            allOf(isReady(), isVampire(), CardRequirements.hasTitle(Title.BARON))).test(game, player)
-                            ? 2 : 1;
-                    return provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) < maxUses
+                    return provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) == 0
                             && !eligibleHuntingGroundTargets(game, player, hasSect(Sect.ANARCH)).isEmpty();
                 })
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
+                        .selections(1, 2)
+                        .maxSelections(actionView -> {
+                            PlayerView player = actionView.controller().as(PlayerView.class);
+                            boolean hasBaron = controlsMinionMatching(
+                                    allOf(isReady(), isVampire(), CardRequirements.hasTitle(Title.BARON)))
+                                    .test(actionView.game(), player);
+                            int eligibleCount = eligibleHuntingGroundTargets(
+                                    actionView.game(), player, hasSect(Sect.ANARCH)).size();
+                            return Math.max(1, Math.min(eligibleCount, hasBaron ? 2 : 1));
+                        })
                         .candidates(actionView -> eligibleHuntingGroundTargets(
                                 actionView.game(),
                                 actionView.controller().as(PlayerView.class),
@@ -697,23 +704,36 @@ public final class CombatContinuationActions {
                     }
                     View provider = providerOpt.get();
                     PlayerView player = actionView.controller().as(PlayerView.class);
-                    int maxUses = controlsMinionMatching(
-                            allOf(isReady(), isVampire(), CardRequirements.hasTitle(Title.BARON))).test(game, player)
-                            ? 2 : 1;
-                    int used = provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0);
                     if (!provider.isInPlay()
                             || provider.isContested()
                             || !isControlledBy(provider, player.id())
-                            || used >= maxUses) {
+                            || provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) != 0) {
                         return;
                     }
-                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
-                    if (target.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) != 0) {
-                        return;
+                    boolean hasBaron = controlsMinionMatching(
+                            allOf(isReady(), isVampire(), CardRequirements.hasTitle(Title.BARON)))
+                            .test(game, player);
+                    int maxTargets = hasBaron ? 2 : 1;
+                    String raw = actionView.optionalString(Attributes.TARGET_MINION).orElse("");
+                    Set<UUID> fed = new java.util.LinkedHashSet<>();
+                    for (String part : raw.split(",")) {
+                        if (part.isBlank() || fed.size() >= maxTargets) {
+                            continue;
+                        }
+                        UUID targetId = UUID.fromString(part.trim());
+                        if (!fed.add(targetId)) {
+                            continue;
+                        }
+                        View target = game.getView(targetId);
+                        if (target.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) != 0) {
+                            continue;
+                        }
+                        target.set(Attributes.HUNTING_GROUND_BLOOD_GAINED, 1);
+                        gainBloodCapped(target, 1);
                     }
-                    provider.set(Attributes.HUNTING_GROUND_USED, used + 1);
-                    target.set(Attributes.HUNTING_GROUND_BLOOD_GAINED, 1);
-                    gainBloodCapped(target, 1);
+                    if (!fed.isEmpty()) {
+                        provider.set(Attributes.HUNTING_GROUND_USED, 1);
+                    }
                 });
     }
 

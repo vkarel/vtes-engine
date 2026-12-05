@@ -14,6 +14,7 @@ import {
   isDoubleTap,
   isEligibleBlocker,
   isUncontrolledTransferPrompt,
+  partitionActionOverlayActions,
   shouldReopenUncontrolledMenu,
   splitUncontrolledEntityActions,
   type PendingUncontrolledMenu,
@@ -621,5 +622,108 @@ describe('cardInteractionUtils', () => {
     // Minions are excluded from direct double-click activation
     expect(getDirectActivateActions(actingNos, localEntities, localViewer)).toEqual([]);
     expect(getDirectActivateActions(localEntities.vamp1, localEntities, localViewer)).toEqual([]);
+  });
+
+  it('partitions usable action-window modifiers, reactions, and player abilities for the action overlay', () => {
+    const activeAction = {
+      id: 'act1',
+      actionDefinitionId: 'standard_bleed',
+      actionKind: 'BLEED',
+      state: 'BLOCK_ATTEMPT',
+      actingMinionId: 'actor1',
+      actingPlayerId: 'p1',
+      blockingMinionId: 'blocker1',
+      currentBlockingPlayerId: 'p2',
+      directed: true,
+      blockAttempt: 1,
+      blockingOrder: ['p2'],
+      declinedBlockPlayerIds: [],
+      attemptedBlockerIds: [],
+      consecutivePasses: 0,
+      stealth: 1,
+      intercept: 0,
+      bleedAmount: 1,
+      huntAmount: 0,
+      effects: [],
+    };
+    const prompt = {
+      actionId: 'act1',
+      state: 'BLOCK_ATTEMPT',
+      canPassImpulse: true,
+      canDeclineBlocks: false,
+      canCeaseBlock: true,
+      canDeclareBlocked: false,
+      eligibleBlockerIds: [],
+    };
+    const tableEntities: Record<string, ClientEntity> = {
+      actor1: {
+        id: 'actor1',
+        type: 'CARD',
+        cardId: '200040',
+        region: 'READY',
+        controllerId: 'p1',
+        usableGameActions: [
+          { actionId: '101119', subjectId: 'actor1', providerId: 'handLost', label: 'Lost in Crowds [obf]' },
+        ],
+      },
+      blocker1: {
+        id: 'blocker1',
+        type: 'CARD',
+        cardId: '200330',
+        region: 'READY',
+        controllerId: 'p2',
+        usableGameActions: [
+          { actionId: '101850', subjectId: 'blocker1', providerId: 'handSpirits', label: "Spirit's Touch [aus]" },
+        ],
+      },
+      otherDefender: {
+        id: 'otherDefender',
+        type: 'CARD',
+        cardId: '200016',
+        region: 'READY',
+        controllerId: 'p2',
+        usableGameActions: [
+          { actionId: '102124', subjectId: 'otherDefender', providerId: 'handWake', label: "Wake with Evening's Freshness" },
+        ],
+      },
+    };
+    const actingViewer: ClientPlayer = {
+      id: 'p1',
+      attributes: { name: 'Alice' },
+      cryptCount: 4,
+      libraryCount: 30,
+      handCount: 7,
+      possibleGameActions: [
+        { actionId: 'standard_end_phase', subjectId: 'p1', providerId: null },
+        { actionId: '102201:fail_action', subjectId: 'p1', providerId: 'shrine1', label: 'Yoruba Shrine' },
+      ],
+    };
+    const blockingViewer: ClientPlayer = {
+      id: 'p2',
+      attributes: { name: 'Bob' },
+      cryptCount: 4,
+      libraryCount: 30,
+      handCount: 7,
+      possibleGameActions: [
+        { actionId: '102201:fail_action', subjectId: 'p2', providerId: 'shrine2', label: 'Yoruba Shrine' },
+      ],
+    };
+
+    const actingPartition = partitionActionOverlayActions(activeAction, prompt, actingViewer, tableEntities);
+    expect(actingPartition.actingActions.map((c) => c.actionId)).toEqual(['101119', '102201:fail_action']);
+    expect(actingPartition.blockingActions).toEqual([]);
+
+    const blockingPartition = partitionActionOverlayActions(activeAction, prompt, blockingViewer, tableEntities);
+    expect(blockingPartition.actingActions).toEqual([]);
+    expect(blockingPartition.blockingActions.map((c) => c.actionId)).toEqual([
+      '101850',
+      '102124',
+      '102201:fail_action',
+    ]);
+
+    expect(partitionActionOverlayActions(activeAction, null, blockingViewer, tableEntities)).toEqual({
+      actingActions: [],
+      blockingActions: [],
+    });
   });
 });

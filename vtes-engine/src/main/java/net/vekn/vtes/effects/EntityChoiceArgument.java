@@ -28,6 +28,7 @@ public final class EntityChoiceArgument implements GameActionArgument {
     private final Function<GameActionView, List<UUID>> candidatesSupplier;
     private final int minSelections;
     private final int maxSelections;
+    private final Function<GameActionView, Integer> maxSelectionsSupplier;
     private final Function<GameActionView, UUID> promptedPlayerSupplier;
     private final BiPredicate<GameActionView, List<UUID>> extraValidator;
 
@@ -45,6 +46,7 @@ public final class EntityChoiceArgument implements GameActionArgument {
         }
         this.minSelections = builder.minSelections;
         this.maxSelections = builder.maxSelections;
+        this.maxSelectionsSupplier = builder.maxSelectionsSupplier;
         this.promptedPlayerSupplier = builder.promptedPlayerSupplier;
         this.extraValidator = builder.extraValidator;
     }
@@ -142,8 +144,15 @@ public final class EntityChoiceArgument implements GameActionArgument {
                             .orElse(true))
                     .toList();
         }
+        int effectiveMax = maxSelections;
+        if (maxSelectionsSupplier != null) {
+            Integer dynamicMax = maxSelectionsSupplier.apply(actionView);
+            if (dynamicMax != null) {
+                effectiveMax = Math.max(minSelections, dynamicMax);
+            }
+        }
         return new ArgumentPromptSpec.EntityChoiceSpec(
-                entityTypes, regions, deduplicated, minSelections, maxSelections);
+                entityTypes, regions, deduplicated, minSelections, effectiveMax);
     }
 
     /**
@@ -156,6 +165,7 @@ public final class EntityChoiceArgument implements GameActionArgument {
         private Function<GameActionView, List<UUID>> candidatesSupplier;
         private int minSelections = 1;
         private int maxSelections = 1;
+        private Function<GameActionView, Integer> maxSelectionsSupplier;
         private Function<GameActionView, UUID> promptedPlayerSupplier;
         private BiPredicate<GameActionView, List<UUID>> extraValidator;
 
@@ -223,6 +233,18 @@ public final class EntityChoiceArgument implements GameActionArgument {
             }
             this.minSelections = min;
             this.maxSelections = max;
+            return this;
+        }
+
+        /**
+         * Configures a dynamic supplier computing the maximum distinct entity selections from the
+         * live {@link GameActionView} (clamped to at least {@code minSelections}).
+         *
+         * @param supplier dynamic maximum selection supplier, must not be null
+         * @return this builder
+         */
+        public Builder maxSelections(Function<GameActionView, Integer> supplier) {
+            this.maxSelectionsSupplier = Objects.requireNonNull(supplier, "supplier is null");
             return this;
         }
 

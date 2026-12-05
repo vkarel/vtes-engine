@@ -307,7 +307,17 @@ function EntityChoiceInput({
         {t('argumentPrompt.selectTarget', { count: countLabel, types: typeLabels })}
       </div>
       {spec.candidateIds.length === 0 ? (
-        <div className="muted">{t('argumentPrompt.noEligibleTargets')}</div>
+        <div className="prompt-stack">
+          <div className="muted">{t('argumentPrompt.noEligibleTargets')}</div>
+          {spec.minSelections === 0 && (
+            <button
+              type="button"
+              onClick={() => onSubmit({ kind: 'ENTITIES', entityIds: [] })}
+            >
+              {t('argumentPrompt.confirmCount', { count: 0 })}
+            </button>
+          )}
+        </div>
       ) : singleSelect ? (
         <div className="prompt-stack">
           {candidateSelected && (

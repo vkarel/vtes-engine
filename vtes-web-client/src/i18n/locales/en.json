@@ -277,6 +277,7 @@
       "card": "Card: {{card}}",
       "modifiersTitle": "Action Modifiers",
       "noModifiers": "No modifiers played",
+      "availableModifiersTitle": "Available Modifiers & Actions",
       "temporaryEffectsTitle": "Temporary Effects & Active Modifiers",
       "limitedBleed": "Limited Bleed",
       "blockingSide": "Blocking",
@@ -286,6 +287,7 @@
       "noBlocker": "No blocker declared yet",
       "reactionsTitle": "Reactions",
       "noReactions": "No reactions played",
+      "availableReactionsTitle": "Available Blocking & Reactions",
       "factorsTitle": "Other Factors",
       "declinedBlocks": "Declined: {{players}}",
       "attemptedBlockers": "Attempted blockers: {{blockers}}"

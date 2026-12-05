@@ -5,8 +5,10 @@ import { translateRegion } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { resolveEntityCardImageUrl } from '../store/cardsSlice';
 import { selectEntity } from '../store/gameSlice';
+import { sendGameMessage } from '../store/wsMiddleware';
 import type {
   ClientActionEffect,
+  ClientChooseAction,
   ClientCombatEffect,
   ClientEntity,
   ClientGameAction,
@@ -14,6 +16,8 @@ import type {
   ClientReferendum,
   KrcgCard,
 } from '../types/protocol';
+import { formatActionChoiceLabel } from './ActionPanel';
+import { partitionActionOverlayActions } from './cardInteractionUtils';
 import { CombatOverlay } from './CombatOverlay';
 import {
   buildReferendumTally,
@@ -140,6 +144,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const game = useAppSelector((state) => state.game.game);
+  const viewerPlayerId = useAppSelector((state) => state.game.viewerPlayerId);
   const playersById = useAppSelector((state) => state.game.playersById);
   const entitiesById = useAppSelector((state) => state.game.entitiesById);
   const gameAction = useAppSelector((state) => state.game.gameAction);
@@ -147,9 +152,31 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
   const action = useAppSelector((state) => state.game.action);
   const referendum = useAppSelector((state) => state.game.referendum);
   const combat = useAppSelector((state) => state.game.combat);
+  const actionPrompt = useAppSelector((state) => state.game.prompts?.actionPrompt);
   const combatPrompt = useAppSelector((state) => state.game.prompts?.combatPrompt);
   const cardsById = useAppSelector((state) => state.cards.cardsById);
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
+
+  const gameId = game?.id ?? null;
+  const phase = game?.attributes?.phase;
+  const viewer = viewerPlayerId ? (playersById[viewerPlayerId] ?? null) : null;
+
+  const dispatchChooseAction = (choice: ClientChooseAction) => {
+    if (!gameId || !viewerPlayerId) {
+      return;
+    }
+    dispatch(selectEntity(null));
+    dispatch(
+      sendGameMessage({
+        type: 'CHOOSE_GAME_ACTION',
+        gameId,
+        playerId: viewerPlayerId,
+        actionId: choice.actionId,
+        ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
+        ...(choice.providerId ? { providerId: choice.providerId } : {}),
+      }),
+    );
+  };
 
   const [collapsed, setCollapsed] = useState(false);
 
@@ -435,6 +462,45 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
           .map((pid) => resolvePlayerName(pid, playersById) ?? pid.slice(0, 8));
         const attemptedBlockerNames = action.attemptedBlockerIds
           .map((mid) => resolveEntityCard(mid, entitiesById, cardsById).label ?? mid.slice(0, 8));
+        const { actingActions, blockingActions } = partitionActionOverlayActions(
+          action,
+          actionPrompt,
+          viewer,
+          entitiesById,
+        );
+        const eligibleBlockerIds = actionPrompt?.eligibleBlockerIds ?? [];
+
+        const renderUsableActionButton = (
+          choice: ClientChooseAction,
+          idx: number,
+          prefixKey: string,
+          hideSubjectId?: string | null,
+        ) => {
+          const baseLabel = formatActionChoiceLabel(choice, phase, entitiesById, cardsById, t);
+          const subjectLabel =
+            choice.subjectId &&
+            choice.subjectId !== hideSubjectId &&
+            choice.subjectId !== viewerPlayerId
+              ? resolveEntityCard(choice.subjectId, entitiesById, cardsById).label
+              : null;
+          const hoverId = choice.providerId ?? choice.subjectId ?? null;
+          return (
+            <button
+              key={`${prefixKey}-${choice.actionId}-${choice.subjectId ?? ''}-${choice.providerId ?? ''}-${idx}`}
+              type="button"
+              className="combat-action-btn is-usable"
+              onClick={() => dispatchChooseAction(choice)}
+              onMouseEnter={() => {
+                if (hoverId && entitiesById[hoverId]) {
+                  onHoverEntity(hoverId);
+                }
+              }}
+              onMouseLeave={() => onHoverEntity(null)}
+            >
+              <span>{subjectLabel ? `${subjectLabel}: ${baseLabel}` : baseLabel}</span>
+            </button>
+          );
+        };
 
         const renderEffectBadge = (eff: ClientActionEffect) => {
           const info = resolveEffectLabel(eff, entitiesById, cardsById);
@@ -510,6 +576,78 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                     {t('contextOverlay.impulse', { name: impulsePlayerName })}
                   </span>
                 )}
+                {actionPrompt && gameId && viewerPlayerId && (
+                  <div className="overlay-action-controls">
+                    {actionPrompt.canPassImpulse && (
+                      <button
+                        type="button"
+                        className="combat-pass-btn"
+                        onClick={() =>
+                          dispatch(
+                            sendGameMessage({
+                              type: 'PASS_ACTION_IMPULSE',
+                              gameId,
+                              playerId: viewerPlayerId,
+                            }),
+                          )
+                        }
+                      >
+                        {t('actionPanel.actionWindow.passImpulse')}
+                      </button>
+                    )}
+                    {actionPrompt.canDeclineBlocks && (
+                      <button
+                        type="button"
+                        className="combat-pass-btn"
+                        onClick={() =>
+                          dispatch(
+                            sendGameMessage({
+                              type: 'DECLINE_BLOCKS',
+                              gameId,
+                              playerId: viewerPlayerId,
+                            }),
+                          )
+                        }
+                      >
+                        {t('actionPanel.actionWindow.declineBlocks')}
+                      </button>
+                    )}
+                    {actionPrompt.canCeaseBlock && (
+                      <button
+                        type="button"
+                        className="combat-pass-btn"
+                        onClick={() =>
+                          dispatch(
+                            sendGameMessage({
+                              type: 'CEASE_BLOCK',
+                              gameId,
+                              playerId: viewerPlayerId,
+                            }),
+                          )
+                        }
+                      >
+                        {t('actionPanel.actionWindow.ceaseBlock')}
+                      </button>
+                    )}
+                    {actionPrompt.canDeclareBlocked && (
+                      <button
+                        type="button"
+                        className="combat-pass-btn is-accent"
+                        onClick={() =>
+                          dispatch(
+                            sendGameMessage({
+                              type: 'DECLARE_BLOCKED',
+                              gameId,
+                              playerId: viewerPlayerId,
+                            }),
+                          )
+                        }
+                      >
+                        {t('actionPanel.actionWindow.declareBlocked')}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
               {!showStackSection && (
                 <button
@@ -570,6 +708,18 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                       <span className="muted">{t('contextOverlay.action.noModifiers')}</span>
                     )}
                   </div>
+                  {actingActions.length > 0 && (
+                    <div className="overlay-usable-actions">
+                      <div className="overlay-side-subtitle">
+                        {t('contextOverlay.action.availableModifiersTitle')}
+                      </div>
+                      <div className="combat-action-list">
+                        {actingActions.map((choice, idx) =>
+                          renderUsableActionButton(choice, idx, 'act', action.actingMinionId),
+                        )}
+                      </div>
+                    </div>
+                  )}
                   {(temporaryEffects.length > 0 || actingMinionExplanations.length > 0) && (
                     <div className="overlay-action-factors">
                       <div className="overlay-side-subtitle">
@@ -633,6 +783,47 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                       <span className="muted">{t('contextOverlay.action.noReactions')}</span>
                     )}
                   </div>
+                  {(eligibleBlockerIds.length > 0 || blockingActions.length > 0) &&
+                    gameId &&
+                    viewerPlayerId && (
+                      <div className="overlay-usable-actions">
+                        <div className="overlay-side-subtitle">
+                          {t('contextOverlay.action.availableReactionsTitle')}
+                        </div>
+                        <div className="combat-action-list">
+                          {eligibleBlockerIds.map((minionId) => {
+                            const blockerInfo = resolveEntityCard(minionId, entitiesById, cardsById);
+                            const blockerLabel = blockerInfo.label ?? minionId.slice(0, 8);
+                            return (
+                              <button
+                                key={`overlay-block-${minionId}`}
+                                type="button"
+                                className="combat-action-btn is-usable is-block"
+                                onClick={() =>
+                                  dispatch(
+                                    sendGameMessage({
+                                      type: 'DECLARE_BLOCK',
+                                      gameId,
+                                      playerId: viewerPlayerId,
+                                      minionId,
+                                    }),
+                                  )
+                                }
+                                onMouseEnter={() => onHoverEntity(minionId)}
+                                onMouseLeave={() => onHoverEntity(null)}
+                              >
+                                <span>
+                                  {t('actionPanel.actionWindow.block', { blocker: blockerLabel })}
+                                </span>
+                              </button>
+                            );
+                          })}
+                          {blockingActions.map((choice, idx) =>
+                            renderUsableActionButton(choice, idx, 'blk', action.blockingMinionId),
+                          )}
+                        </div>
+                      </div>
+                    )}
                   {(declinedNames.length > 0 ||
                     attemptedBlockerNames.length > 0 ||
                     blockingMinionExplanations.length > 0) && (
