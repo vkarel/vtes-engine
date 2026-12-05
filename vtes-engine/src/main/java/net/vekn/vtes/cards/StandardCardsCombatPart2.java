@@ -20,6 +20,8 @@ import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.effects.WeaponDefinition;
+import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRange;
@@ -38,6 +40,7 @@ import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.events.GameEventHandler;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CombatEffectView;
 import net.vekn.vtes.views.CombatView;
@@ -130,9 +133,56 @@ final class StandardCardsCombatPart2 {
         StandardCardsCombat.add(cards, CardBuilder.create("101235")
                 .name("Molotov Cocktail")
                 .type("Combat")
+                .weapon(WeaponDefinition.builder(
+                                StrikeDefinition.builder("101235:weapon_strike", StrikeKind.WEAPON_STRIKE)
+                                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                                        .fixedDamage(2)
+                                        .damageType(DamageType.AGGRAVATED)
+                                        .resolver((game, combat, striker, weaponView, declared, opposing) -> {
+                                            if (opposing.kind() != StrikeKind.DODGE) {
+                                                combat.addPendingDamagePacket(DamagePacket.builder()
+                                                        .packetId(combat.nextDamageSequence())
+                                                        .targetMinionId(combat.opposingMinionId(striker.id()))
+                                                        .sourceKind(DamageSourceKind.MINION)
+                                                        .sourceEntityId(striker.id())
+                                                        .sourceCardId("101235")
+                                                        .damageType(DamageType.AGGRAVATED)
+                                                        .initialAmount(2)
+                                                        .build());
+                                            }
+                                            if (weaponView != null && weaponView.isInPlay()) {
+                                                StandardGameActions.burnPermanentToAshHeap(game, weaponView);
+                                            }
+                                        })
+                                        .build())
+                        .weaponType(WeaponDefinition.WeaponType.RANGED))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(isMinion())));
+                        .combat(CombatEffectDefinition.builder("101235:equip")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.builder("101235:equip", StrikeKind.SPECIAL)
+                                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                                        .resolver((game, combat, striker, source, declared, opposing) -> {
+                                            if (source == null) {
+                                                return;
+                                            }
+                                            source.optionalId(Attributes.SOURCE_CARD)
+                                                    .filter(game::hasView)
+                                                    .map(game::getView)
+                                                    .ifPresent(card -> {
+                                                        card.moveTo(Region.IN_PLAY);
+                                                        card.set(Attributes.MOLOTOV_EQUIPPED_ROUND, combat.round());
+                                                        striker.attachView(card);
+                                                        striker.reconcile();
+                                                        card.optionalId(Attributes.OWNER)
+                                                                .map(game.view()::player)
+                                                                .ifPresent(PlayerView::reconcile);
+                                                    });
+                                        })
+                                        .build()))
+                        .assignable(isMinion())
+                        .usable(StandardGameActions.handProviderUsable())));
 
         StandardCardsCombat.add(cards, CardBuilder.create("102253")
                 .name("Monstrous Form")
@@ -387,11 +437,19 @@ final class StandardCardsCombatPart2 {
                 .type("Combat")
                 .disciplines("cel")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101288:inf")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.PRESS)
+                                .initialUses(1)
+                                .pressGrant(PressGrant.builder("press")
+                                        .direction(PressDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build()))
                         .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("cel"))));
+                        .combat(StandardCardsCombat.limitedAdditionalStrikeEffect())
+                        .assignable(vampireWithSuperior("cel"))
+                        .usable(canGainLimitedAdditionalStrike())));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101292")
                 .name("No Trace")
@@ -466,11 +524,29 @@ final class StandardCardsCombatPart2 {
                 .disciplines("obt")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101334:inf")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.builder("101334:inf", StrikeKind.COMBAT_ENDS)
+                                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                                        .build()))
                         .assignable(vampireWith("obt"))
                         .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101334:sup")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.builder("101334:sup", StrikeKind.COMBAT_ENDS)
+                                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                                        .resolver((game, combat, striker, source, declared, opposing) -> {
+                                            if (opposing.kind() != StrikeKind.DODGE) {
+                                                combat.set(Attributes.OUBLIETTE_PENDING_TARGET,
+                                                        combat.opposingMinionId(striker.id()));
+                                            }
+                                        })
+                                        .build()))
                         .assignable(vampireWithSuperior("obt"))
                         .usable(canPayBlood(1))));
 
@@ -938,10 +1014,17 @@ final class StandardCardsCombatPart2 {
                 .type("Combat")
                 .disciplines("aus")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101558:inf")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.PRESS)
+                                .initialUses(1)
+                                .pressGrant(PressGrant.builder("press")
+                                        .direction(PressDirection.END)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build()))
                         .assignable(vampireWith("aus")))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(StandardCardsCombat.dodgeStrikeEffect("101558:sup"))
                         .assignable(vampireWithSuperior("aus"))));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101561")
@@ -1445,11 +1528,35 @@ final class StandardCardsCombatPart2 {
                 .disciplines("obt")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101735:inf")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.builder("101735:inf", StrikeKind.COMBAT_ENDS)
+                                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                                        .build()))
                         .assignable(vampireWith("obt"))
                         .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101735:sup")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.builder("101735:sup", StrikeKind.COMBAT_ENDS)
+                                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                                        .resolver((game, combat, striker, source, declared, opposing) -> {
+                                            ActionView parentAction = combat.parentAction().orElse(null);
+                                            boolean canContinue = parentAction != null
+                                                    && striker != null
+                                                    && striker.id().equals(parentAction.actingMinionId())
+                                                    && parentAction.outcome().orElse(null) == ActionOutcome.BLOCKED
+                                                    && parentAction.actionKind() != ActionKind.BLEED
+                                                    && parentAction.actionKind() != ActionKind.POLITICAL;
+                                            if (canContinue) {
+                                                combat.setContinueActionAfterCombat(true);
+                                            }
+                                        })
+                                        .build()))
                         .assignable(vampireWithSuperior("obt"))
                         .usable(canPayBlood(1))));
 
@@ -1609,11 +1716,28 @@ final class StandardCardsCombatPart2 {
                 .type("Combat")
                 .disciplines("cel")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(StandardCardsCombat.dodgeStrikeEffect("101779:inf"))
                         .assignable(vampireWith("cel")))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("cel"))));
+                        .combat(CombatEffectDefinition.builder("101779:sup")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.DAMAGE_RESOLUTION)
+                                .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                        .amount(1)
+                                        .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                        .allowedSources(
+                                                DamageSourceKind.MINION,
+                                                DamageSourceKind.RETAINER,
+                                                DamageSourceKind.CARD)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build())
+                                .onAttach((game, combat, effect) -> effect.subject()
+                                        .ifPresent(s -> s.markUsedInCombatRound("101779:sup"))))
+                        .assignable(vampireWithSuperior("cel"))
+                        .usable(allOf(
+                                hasPendingDamage(),
+                                (game, subject) -> subject != null
+                                        && !subject.isUsedInCombatRound("101779:sup")))));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101782")
                 .name("Silence of Death")
@@ -1864,11 +1988,39 @@ final class StandardCardsCombatPart2 {
                 .type("Combat")
                 .disciplines("ani")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("ani")))
+                        .combat(CombatEffectDefinition.builder("101827:inf")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.BEFORE_RANGE)
+                                .delta(Attributes.STRENGTH, -1, "-1 strength from Song of Serenity")
+                                .onAttach((game, combat, effect) -> effect.subjectId().ifPresent(casterId -> {
+                                    effect.set(Attributes.ACTING_MINION, casterId);
+                                    effect.set(Attributes.SUBJECT, combat.opposingMinionId(casterId));
+                                })))
+                        .assignable(vampireWith("ani"))
+                        .usable((game, subject) -> game != null && subject != null
+                                && game.view().currentCombat()
+                                        .map(c -> c.attachedEffects().stream().noneMatch(e ->
+                                                "101827".equals(e.optionalCardId().orElse(null))
+                                                        && Optional.of(subject.id()).equals(
+                                                                e.optionalId(Attributes.ACTING_MINION))))
+                                        .orElse(false)))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("ani"))));
+                        .combat(CombatEffectDefinition.builder("101827:sup")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.BEFORE_RANGE)
+                                .delta(Attributes.STRENGTH, -1, "-1 strength from Song of Serenity")
+                                .onAttach((game, combat, effect) -> effect.subjectId().ifPresent(casterId -> {
+                                    effect.set(Attributes.ACTING_MINION, casterId);
+                                    effect.set(Attributes.SUBJECT, combat.opposingMinionId(casterId));
+                                })))
+                        .assignable(vampireWithSuperior("ani"))
+                        .usable((game, subject) -> game != null && subject != null
+                                && game.view().currentCombat()
+                                        .map(c -> c.attachedEffects().stream().noneMatch(e ->
+                                                "101827".equals(e.optionalCardId().orElse(null))
+                                                        && Optional.of(subject.id()).equals(
+                                                                e.optionalId(Attributes.ACTING_MINION))))
+                                        .orElse(false))));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101829")
                 .name("Soul Burn")
@@ -1973,10 +2125,16 @@ final class StandardCardsCombatPart2 {
                 .type("Combat")
                 .disciplines("pre")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(StandardCardsCombat.dodgeStrikeEffect("101859:inf"))
                         .assignable(vampireWith("pre")))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101859:sup")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.builder("101859:sup", StrikeKind.COMBAT_ENDS)
+                                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                                        .build()))
                         .assignable(vampireWithSuperior("pre"))));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101861")
@@ -2291,13 +2449,33 @@ final class StandardCardsCombatPart2 {
                 .disciplines("qui")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101944:inf")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.fixedDamage(
+                                        "101944:inf",
+                                        StrikeKind.SPECIAL,
+                                        1,
+                                        DamageType.AGGRAVATED,
+                                        Set.of(CombatRange.LONG),
+                                        false)))
                         .assignable(vampireWith("qui"))
-                        .usable(canPayBlood(1)))
+                        .usable(allOf(canPayBlood(1), inCombatRange(CombatRange.LONG))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101944:sup")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.fixedDamage(
+                                        "101944:sup",
+                                        StrikeKind.SPECIAL,
+                                        2,
+                                        DamageType.AGGRAVATED,
+                                        Set.of(CombatRange.LONG),
+                                        false)))
                         .assignable(vampireWithSuperior("qui"))
-                        .usable(canPayBlood(1))));
+                        .usable(allOf(canPayBlood(1), inCombatRange(CombatRange.LONG)))));
     }
 
     private static void registerPart9(Map<String, Card> cards) {
@@ -2511,10 +2689,38 @@ final class StandardCardsCombatPart2 {
                 .type("Combat")
                 .disciplines("pot")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101982:inf")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE,
+                                        CombatStep.CHOOSE_STRIKES)
+                                .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                        .direction(CombatRangeDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build())
+                                .strikeDefinition(StrikeDefinition.fixedDamage(
+                                        "101982:inf",
+                                        StrikeKind.SPECIAL,
+                                        1,
+                                        DamageType.NORMAL,
+                                        Set.of(CombatRange.CLOSE, CombatRange.LONG),
+                                        false)))
                         .assignable(vampireWith("pot")))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101982:sup")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE,
+                                        CombatStep.CHOOSE_STRIKES)
+                                .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                        .direction(CombatRangeDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build())
+                                .strikeDefinition(StrikeDefinition.fixedDamage(
+                                        "101982:sup",
+                                        StrikeKind.SPECIAL,
+                                        2,
+                                        DamageType.NORMAL,
+                                        Set.of(CombatRange.CLOSE, CombatRange.LONG),
+                                        false)))
                         .assignable(vampireWithSuperior("pot"))));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101983")

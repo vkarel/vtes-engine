@@ -2072,7 +2072,13 @@ public final class StandardGameActions {
                         + " lost " + amount + " pool (bleed)");
         action.actingPlayer()
                 .filter(actor -> !actor.isOusted())
-                .ifPresent(actor -> game.view().setEdgeHolder(actor.id()));
+                .ifPresent(actor -> {
+                    if (action.optionalBoolean(Attributes.BURN_EDGE_ON_GAIN_THIS_ACTION, false)) {
+                        game.view().clearEdge();
+                    } else {
+                        game.view().setEdgeHolder(actor.id());
+                    }
+                });
         return amount;
     }
 

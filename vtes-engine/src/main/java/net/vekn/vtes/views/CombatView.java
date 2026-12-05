@@ -2503,6 +2503,10 @@ public class CombatView extends View {
                 if (attached.isInPlay() && !attached.isContested()
                         && !attached.optionalBoolean(Attributes.COAGULANT_PENALTY, false)) {
                     attached.optionalCard().flatMap(Card::weaponDefinition).ifPresent(weapon -> {
+                        if ("101235".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
+                                && attached.optionalInteger(Attributes.MOLOTOV_EQUIPPED_ROUND, 0) == round()) {
+                            return;
+                        }
                         boolean allowedForRestrictedPass = strikePass() > 0 && optionalId(isActingMinion(minionId)
                                 ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
                                 : Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON)
@@ -2663,6 +2667,11 @@ public class CombatView extends View {
                 WeaponDefinition weaponDef = weaponView.optionalCard()
                         .flatMap(Card::weaponDefinition)
                         .orElseThrow(() -> context.invalidArgument("Attached card has no WeaponDefinition").build());
+                if ("101235".equals(weaponView.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    context.require(
+                            () -> weaponView.optionalInteger(Attributes.MOLOTOV_EQUIPPED_ROUND, 0) != round(),
+                            "Molotov Cocktail cannot be used the round it is put in play");
+                }
                 boolean allowedForRestrictedPass = strikePass() > 0 && optionalId(isActingMinion(minionId)
                         ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
                         : Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON)
@@ -3748,6 +3757,40 @@ public class CombatView extends View {
                         targetId, Region.TORPOR, RegionChangeCause.CARD_EFFECT));
             }
         });
+        optionalId(Attributes.OUBLIETTE_PENDING_TARGET).ifPresent(targetId -> {
+            set(Attributes.OUBLIETTE_PENDING_TARGET, (UUID) null);
+            if (game().hasView(targetId)) {
+                View target = game().getView(targetId);
+                if (target.isInPlay()) {
+                    if (net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), target)) {
+                        int blood = target.optionalInteger(Attributes.BLOOD, 0);
+                        if (blood > 0) {
+                            target.set(Attributes.BLOOD, blood - 1);
+                        }
+                    } else if (net.vekn.vtes.cards.CardRequirements.isAlly().test(game(), target)) {
+                        int life = target.optionalInteger(Attributes.LIFE, 0);
+                        if (life > 0) {
+                            int remaining = life - 1;
+                            target.set(Attributes.LIFE, remaining);
+                            if (remaining <= 0) {
+                                net.vekn.vtes.effects.StandardGameActions.burnPermanentToAshHeap(game(), target);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        for (UUID combatantId : List.of(actingMinionId(), defendingMinionId())) {
+            if (game().hasView(combatantId)) {
+                View combatant = game().getView(combatantId);
+                for (View attached : List.copyOf(combatant.attachedViews())) {
+                    if (attached.isInPlay()
+                            && "101235".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))) {
+                        net.vekn.vtes.effects.StandardGameActions.burnPermanentToAshHeap(game(), attached);
+                    }
+                }
+            }
+        }
         for (PendingRegionChange change : pendingRegionChanges().values()) {
             game().queue().push(Events.changeMinionRegion(
                     change.minionId(), change.targetRegion(), change.cause()));
@@ -3823,6 +3866,7 @@ public class CombatView extends View {
         setContinueActionAfterCombat(false);
         set(Attributes.FORM_OF_MIST_CONTINUE_PENDING, false);
         set(Attributes.ROTSCHRECK_PENDING_TARGET, (UUID) null);
+        set(Attributes.OUBLIETTE_PENDING_TARGET, (UUID) null);
     }
 
     /**

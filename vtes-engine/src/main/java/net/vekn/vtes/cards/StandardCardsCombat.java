@@ -768,6 +768,98 @@ final class StandardCardsCombat {
         });
     }
 
+    static EntityChoiceArgument opposingEquipmentArgument() {
+        return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                .entityTypes(EntityType.CARD)
+                .regions(Region.IN_PLAY)
+                .candidates(av -> av.subject()
+                        .map(subject -> opposingCombatantEquipment(av.game(), subject))
+                        .orElse(List.of()))
+                .build();
+    }
+
+    static CombatEffectDefinition.Builder destroyEquipmentStrikeEffect(String id, boolean withOneDamage) {
+        return CombatEffectDefinition.builder(id)
+                .duration(CombatEffectDuration.STRIKE)
+                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                .initialUses(1)
+                .strikeDefinition(StrikeDefinition.builder(id, StrikeKind.SPECIAL)
+                        .allowedRanges(CombatRange.CLOSE)
+                        .resolver((game, combat, striker, source, declared, opposing) -> {
+                            if (opposing.kind() == StrikeKind.DODGE || source == null) {
+                                return;
+                            }
+                            UUID equipId = source.optionalId(Attributes.TARGET_CARD).orElse(null);
+                            UUID opponentId = combat.opposingMinionId(striker.id());
+                            if (equipId != null && game.hasView(equipId)) {
+                                View equip = game.getView(equipId);
+                                if (equip.isInPlay()
+                                        && !equip.isContested()
+                                        && opponentId.equals(equip.optionalId(Attributes.ATTACHED_TO).orElse(null))) {
+                                    StandardGameActions.burnPermanentToAshHeap(game, equip);
+                                }
+                            }
+                            if (withOneDamage) {
+                                combat.addPendingDamagePacket(DamagePacket.builder()
+                                        .packetId(combat.nextDamageSequence())
+                                        .targetMinionId(opponentId)
+                                        .sourceKind(DamageSourceKind.MINION)
+                                        .sourceEntityId(striker.id())
+                                        .sourceCardId("100784")
+                                        .damageType(DamageType.NORMAL)
+                                        .initialAmount(1)
+                                        .build());
+                            }
+                        })
+                        .build());
+    }
+
+    static CombatEffectDefinition.Builder breathOfTheDragonEffect(String id, int amount) {
+        return CombatEffectDefinition.builder(id)
+                .duration(CombatEffectDuration.STRIKE)
+                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                .initialUses(1)
+                .strikeDefinition(StrikeDefinition.builder(id, StrikeKind.SPECIAL)
+                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                        .fixedDamage(amount)
+                        .damageType(DamageType.AGGRAVATED)
+                        .resolver((game, combat, striker, source, declared, opposing) -> {
+                            if (opposing.kind() != StrikeKind.DODGE) {
+                                combat.addPendingDamagePacket(DamagePacket.builder()
+                                        .packetId(combat.nextDamageSequence())
+                                        .targetMinionId(combat.opposingMinionId(striker.id()))
+                                        .sourceKind(DamageSourceKind.MINION)
+                                        .sourceEntityId(striker.id())
+                                        .sourceCardId("100250")
+                                        .damageType(DamageType.AGGRAVATED)
+                                        .initialAmount(amount)
+                                        .build());
+                            }
+                            if (combat.range() == CombatRange.CLOSE) {
+                                combat.addPendingDamagePacket(DamagePacket.builder()
+                                        .packetId(combat.nextDamageSequence())
+                                        .targetMinionId(striker.id())
+                                        .sourceKind(DamageSourceKind.CARD)
+                                        .sourceEntityId(source != null ? source.id() : striker.id())
+                                        .sourceCardId("100250")
+                                        .damageType(DamageType.AGGRAVATED)
+                                        .initialAmount(amount)
+                                        .build());
+                            }
+                        })
+                        .build());
+    }
+
+    static CombatEffectDefinition.Builder dodgeStrikeEffect(String id) {
+        return CombatEffectDefinition.builder(id)
+                .duration(CombatEffectDuration.STRIKE)
+                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                .initialUses(1)
+                .strikeDefinition(StrikeDefinition.builder(id, StrikeKind.DODGE)
+                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                        .build());
+    }
+
     static void add(Map<String, Card> cards, CardBuilder builder) {
         Card card = builder.build();
         cards.put(card.id(), card);

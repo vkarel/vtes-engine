@@ -337,6 +337,12 @@ public interface Attributes {
     String CONTRACTS_FORBIDDEN = "contractsForbidden";
     /** Evaluated integer attribute granting bonus influence-phase transfers when this permanent is ready at the start of its controller's influence phase (e.g. {@code Ingrid Rossler}). */
     String INFLUENCE_BONUS_TRANSFERS = "influenceBonusTransfers";
+    /** Attribute key on {@code CombatView} storing the opposing minion UUID scheduled to burn 1 blood/life after combat ends ({@code Oubliette [OBT]}). */
+    String OUBLIETTE_PENDING_TARGET = "oubliettePendingTarget";
+    /** Attribute key on a {@code CombatEffectView} marking that {@code Inner Essence}'s once-per-combat {@code -1} blood combat card discount is still available. */
+    String INNER_ESSENCE_DISCOUNT_READY = "innerEssenceDiscountReady";
+    /** Attribute key on an equipped {@code Molotov Cocktail} recording the combat round in which it was put in play. */
+    String MOLOTOV_EQUIPPED_ROUND = "molotovEquippedRound";
     /** Attribute key for total unprevented damage inflicted on the acting minion in the current round. */
     String ACTING_DAMAGE_INFLICTED_ROUND = "actingDamageInflictedRound";
     /** Attribute key for total unprevented damage inflicted on the defending minion in the current round. */
@@ -799,4 +805,6 @@ public interface Attributes {
     String USED_IN_COMBAT = "usedInCombat";
     /** Generic {@code "<combatId>:<round>|<keys>"} usage marker on any {@link View} enforcing once-per-combat-round limits. */
     String USED_IN_COMBAT_ROUND = "usedInCombatRound";
+    /** Boolean flag on {@code ActionView} indicating that if the acting player would gain the Edge this action, it is burned instead (e.g. {@code Leverage}). */
+    String BURN_EDGE_ON_GAIN_THIS_ACTION = "burnEdgeOnGainThisAction";
 }

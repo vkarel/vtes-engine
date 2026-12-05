@@ -1749,6 +1749,9 @@ public class ActionView extends View {
         if ("BLOOD_NO_OBL".equals(kind)) {
             return !CardRequirements.hasDiscipline("obl").test(game(), minion);
         }
+        if ("BLOOD_NO_OBT".equals(kind)) {
+            return !CardRequirements.hasDiscipline("obt").test(game(), minion);
+        }
         return "BLOOD_OR_LIFE".equals(kind) || "BLOOD".equals(kind);
     }
 
@@ -1767,7 +1770,7 @@ public class ActionView extends View {
         String[] parts = costSpec.split(":", 2);
         String kind = parts[0].trim();
         int amount = parts.length == 2 ? Integer.parseInt(parts[1].trim()) : 1;
-        if ("BLOOD_NO_OBL".equals(kind) || "BLOOD".equals(kind)) {
+        if ("BLOOD_NO_OBL".equals(kind) || "BLOOD_NO_OBT".equals(kind) || "BLOOD".equals(kind)) {
             return CardRequirements.isVampire().test(game(), minion)
                     && minion.optionalInteger(Attributes.BLOOD, 0) >= amount;
         }
@@ -1855,7 +1858,7 @@ public class ActionView extends View {
         String[] parts = costSpec.split(":", 2);
         String kind = parts[0].trim();
         int amount = parts.length == 2 ? Integer.parseInt(parts[1].trim()) : 1;
-        if (("BLOOD_NO_OBL".equals(kind) || "BLOOD".equals(kind))
+        if (("BLOOD_NO_OBL".equals(kind) || "BLOOD_NO_OBT".equals(kind) || "BLOOD".equals(kind))
                 && CardRequirements.isVampire().test(game(), minion)) {
             StandardGameActions.payBlood(minion, amount);
         } else if ("BLOOD_OR_LIFE".equals(kind)) {

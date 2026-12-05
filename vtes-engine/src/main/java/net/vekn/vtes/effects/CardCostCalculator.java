@@ -158,6 +158,17 @@ public final class CardCostCalculator {
                         }
                     }
                 }
+                if (blood > 0
+                        && context.actionType() == GameActionType.COMBAT
+                        && context.payingMinion() != null
+                        && (context.sourceCardView() == null || !isInPlayRegion(context.sourceCardView()))) {
+                    boolean hasInnerEssence = currentCombat.get().attachedEffects().stream()
+                            .anyMatch(e -> Optional.of(context.payingMinion().id()).equals(e.subjectId())
+                                    && e.optionalBoolean(Attributes.INNER_ESSENCE_DISCOUNT_READY, false));
+                    if (hasInnerEssence) {
+                        blood -= 1;
+                    }
+                }
             }
         }
         return new EffectiveCost(Math.max(0, blood), Math.max(0, pool));
@@ -426,6 +437,16 @@ public final class CardCostCalculator {
             ActionView targetAction) {
         View targetView = targetGameAction != null ? targetGameAction : targetAction;
         EffectiveCost effective = effectiveCost(context);
+        if (context.actionType() == GameActionType.COMBAT
+                && context.payingMinion() != null
+                && (context.sourceCardView() == null || !isInPlayRegion(context.sourceCardView()))
+                && (context.baseBloodCost() + context.variableBloodCost()) > 0) {
+            game.view().currentCombat().ifPresent(combat -> combat.attachedEffects().stream()
+                    .filter(e -> Optional.of(context.payingMinion().id()).equals(e.subjectId())
+                            && e.optionalBoolean(Attributes.INNER_ESSENCE_DISCOUNT_READY, false))
+                    .findFirst()
+                    .ifPresent(e -> e.set(Attributes.INNER_ESSENCE_DISCOUNT_READY, false)));
+        }
         if (targetAction != null && effective.bloodCost() > 0) {
             targetAction.set(Attributes.PAID_BLOOD_COST, effective.bloodCost());
         }
