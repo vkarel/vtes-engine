@@ -315,13 +315,16 @@ public final class StrikeDefinition {
                     }
                     UUID target = combat.opposingMinionId(striker.id());
                     String cardId = source != null ? source.optionalString(Attributes.CARD_ID).orElse(null) : null;
+                    DamageType effectiveType = (kind == StrikeKind.HAND_STRIKE && damageType == DamageType.NORMAL)
+                            ? combat.handStrikeDamageType(striker.id())
+                            : damageType;
                     combat.addPendingDamagePacket(DamagePacket.builder()
                             .packetId(combat.nextDamageSequence())
                             .targetMinionId(target)
                             .sourceKind(DamageSourceKind.MINION)
                             .sourceEntityId(striker.id())
                             .sourceCardId(cardId)
-                            .damageType(damageType)
+                            .damageType(effectiveType)
                             .initialAmount(amount)
                             .fortitudeUnpreventable(fortitudeUnpreventable)
                             .build());
@@ -422,13 +425,16 @@ public final class StrikeDefinition {
                     }
                     UUID target = combat.opposingMinionId(striker.id());
                     String cardId = source != null ? source.optionalString(Attributes.CARD_ID).orElse(null) : null;
+                    DamageType effectiveType = (kind == StrikeKind.HAND_STRIKE && damageType == DamageType.NORMAL)
+                            ? combat.handStrikeDamageType(striker.id())
+                            : damageType;
                     combat.addPendingDamagePacket(DamagePacket.builder()
                             .packetId(combat.nextDamageSequence())
                             .targetMinionId(target)
                             .sourceKind(DamageSourceKind.MINION)
                             .sourceEntityId(striker.id())
                             .sourceCardId(cardId)
-                            .damageType(damageType)
+                            .damageType(effectiveType)
                             .initialAmount(amount)
                             .fortitudeUnpreventable(fortitudeUnpreventable)
                             .build());

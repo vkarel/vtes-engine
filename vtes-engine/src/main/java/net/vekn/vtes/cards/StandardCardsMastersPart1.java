@@ -8,6 +8,7 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.NumberRangeArgument;
@@ -16,6 +17,8 @@ import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.CombatEffectDuration;
+import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
@@ -30,6 +33,7 @@ import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.triggers.TriggerType;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatEffectView;
 import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.ReferendumView;
@@ -747,6 +751,7 @@ final class StandardCardsMastersPart1 {
                 add(cards, CardBuilder.create("100141")
                                 .name("Battle Frenzy")
                                 .type("Master")
+                                .frenzy()
                                 .clan("Osebo")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
@@ -1208,6 +1213,7 @@ final class StandardCardsMastersPart1 {
                 add(cards, CardBuilder.create("100261")
                                 .name("Brujah Frenzy")
                                 .type("Master")
+                                .frenzy()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()));
 
@@ -2829,8 +2835,72 @@ final class StandardCardsMastersPart1 {
                 add(cards, CardBuilder.create("100791")
                                 .name("Frenzy")
                                 .type("Master")
+                                .frenzy()
+                                .combatEffect(CombatEffectDefinition.builder("100791:effect")
+                                                .duration(CombatEffectDuration.ROUND)
+                                                .initialUses(-1)
+                                                .equipmentForbidden(true)
+                                                .pressToEndForbidden(true)
+                                                .onAttach((game, combat, effect) -> combat.setPressContinues(true)))
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()));
+                                                .masterOutOfTurn()
+                                                .usable((game, subject) -> game != null && game.view().currentCombat()
+                                                                .filter(c -> c.step() == CombatStep.BEFORE_RANGE)
+                                                                .map(c -> java.util.stream.Stream
+                                                                                .of(c.actingMinionId(),
+                                                                                                c.defendingMinionId())
+                                                                                .anyMatch(id -> !c.isFrenzyBlocked(id)
+                                                                                                && game.hasView(id)
+                                                                                                && isVampire().test(
+                                                                                                                game,
+                                                                                                                game.getView(id))))
+                                                                .orElse(false))
+                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                                                .regions(Region.READY)
+                                                                .candidates(av -> av.game().view().currentCombat()
+                                                                                .map(c -> java.util.stream.Stream
+                                                                                                .of(c.actingMinionId(),
+                                                                                                                c.defendingMinionId())
+                                                                                                .filter(id -> !c.isFrenzyBlocked(
+                                                                                                                id)
+                                                                                                                && av.game()
+                                                                                                                                .hasView(id)
+                                                                                                                && isVampire().test(
+                                                                                                                                av.game(),
+                                                                                                                                av.game().getView(
+                                                                                                                                                id)))
+                                                                                                .toList())
+                                                                                .orElse(List.of()))
+                                                                .build())
+                                                .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
+                                                                .ifPresent(targetId -> game.view().currentCombat()
+                                                                                .ifPresent(combat -> {
+                                                                                        CombatEffectDefinition def = game
+                                                                                                        .combatEffectDefinitions()
+                                                                                                        .byId("100791:effect");
+                                                                                        CombatEffectView attached = CombatEffectView
+                                                                                                        .builder(game)
+                                                                                                        .combatId(combat.id())
+                                                                                                        .definitionId(def.id())
+                                                                                                        .duration(def.duration())
+                                                                                                        .usesRemaining(def
+                                                                                                                        .initialUses())
+                                                                                                        .index(combat.nextEffectSequence())
+                                                                                                        .subjectId(targetId)
+                                                                                                        .sourceCardId(av.providerId()
+                                                                                                                        .orElse(null))
+                                                                                                        .cardId("100791")
+                                                                                                        .build();
+                                                                                        combat.reconcile();
+                                                                                        def.onAttach(game, combat,
+                                                                                                        attached);
+                                                                                        StandardGameActions
+                                                                                                        .discardPlayedMasterCard(
+                                                                                                                        game,
+                                                                                                                        av);
+                                                                                        game.reconcile();
+                                                                                })))));
 
                 add(cards, CardBuilder.create("100793")
                                 .name("From a Sinking Ship")

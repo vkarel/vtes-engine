@@ -13,12 +13,14 @@ import net.vekn.vtes.enums.DamageType;
  * Specification describing a damage-prevention capability from a combat card, armor/equipment,
  * or combat effect, including which {@link DamageType}s and {@link DamageSourceKind}s it may prevent.
  *
- * @param grantId        identifier distinguishing this prevention capability, must not be blank
- * @param amount         strictly positive maximum damage points preventable per activation
- * @param allowedTypes   non-empty set of preventable damage types, must not be null
- * @param allowedSources non-empty set of preventable damage source kinds, must not be null
- * @param duration       lifetime of the underlying prevention effect, must not be null
- * @param usage          activation budget per round or combat, must not be null
+ * @param grantId           identifier distinguishing this prevention capability, must not be blank
+ * @param amount            strictly positive maximum damage points preventable per activation
+ * @param allowedTypes      non-empty set of preventable damage types, must not be null
+ * @param allowedSources    non-empty set of preventable damage source kinds, must not be null
+ * @param duration          lifetime of the underlying prevention effect, must not be null
+ * @param usage             activation budget per round or combat, must not be null
+ * @param bloodCost         non-negative blood burned by the preventing minion when activating this grant
+ * @param initialStrikeOnly {@code true} if this prevention grant applies only during the initial strike pass
  */
 public record DamagePreventionSpec(
         String grantId,
@@ -26,7 +28,30 @@ public record DamagePreventionSpec(
         Set<DamageType> allowedTypes,
         Set<DamageSourceKind> allowedSources,
         CombatEffectDuration duration,
-        CombatGrantUsage usage) {
+        CombatGrantUsage usage,
+        int bloodCost,
+        boolean initialStrikeOnly) {
+
+    /**
+     * Backward-compatible 6-argument constructor defaulting {@code bloodCost} to {@code 0}
+     * and {@code initialStrikeOnly} to {@code false}.
+     *
+     * @param grantId        identifier distinguishing this prevention capability, must not be blank
+     * @param amount         strictly positive maximum damage points preventable per activation
+     * @param allowedTypes   non-empty set of preventable damage types, must not be null
+     * @param allowedSources non-empty set of preventable damage source kinds, must not be null
+     * @param duration       lifetime of the underlying prevention effect, must not be null
+     * @param usage          activation budget per round or combat, must not be null
+     */
+    public DamagePreventionSpec(
+            String grantId,
+            int amount,
+            Set<DamageType> allowedTypes,
+            Set<DamageSourceKind> allowedSources,
+            CombatEffectDuration duration,
+            CombatGrantUsage usage) {
+        this(grantId, amount, allowedTypes, allowedSources, duration, usage, 0, false);
+    }
 
     /**
      * Compact constructor validating grant fields and copying sets defensively.
@@ -38,6 +63,9 @@ public record DamagePreventionSpec(
         grantId = grantId.trim();
         if (amount <= 0) {
             throw new IllegalArgumentException("amount must be > 0, got: " + amount);
+        }
+        if (bloodCost < 0) {
+            throw new IllegalArgumentException("bloodCost must be >= 0, got: " + bloodCost);
         }
         Objects.requireNonNull(allowedTypes, "allowedTypes is null");
         Objects.requireNonNull(allowedSources, "allowedSources is null");
@@ -87,6 +115,8 @@ public record DamagePreventionSpec(
         private Set<DamageSourceKind> allowedSources = EnumSet.allOf(DamageSourceKind.class);
         private CombatEffectDuration duration = CombatEffectDuration.ROUND;
         private CombatGrantUsage usage = CombatGrantUsage.SINGLE_USE;
+        private int bloodCost;
+        private boolean initialStrikeOnly;
 
         private Builder(String grantId) {
             if (grantId == null || grantId.isBlank()) {
@@ -189,12 +219,37 @@ public record DamagePreventionSpec(
         }
 
         /**
+         * Sets the blood burned directly by the preventing minion when activating this grant
+         * (not reduced by card play cost modifiers).
+         *
+         * @param bloodCost non-negative blood cost
+         * @return this builder
+         */
+        public Builder bloodCost(int bloodCost) {
+            this.bloodCost = bloodCost;
+            return this;
+        }
+
+        /**
+         * Restricts this prevention grant to damage from the initial strike pass of a round
+         * ({@code strikePass == 0}), excluding additional strikes.
+         *
+         * @param initialStrikeOnly {@code true} to restrict to initial strikes only
+         * @return this builder
+         */
+        public Builder initialStrikeOnly(boolean initialStrikeOnly) {
+            this.initialStrikeOnly = initialStrikeOnly;
+            return this;
+        }
+
+        /**
          * Builds the immutable {@link DamagePreventionSpec}.
          *
          * @return constructed {@link DamagePreventionSpec}
          */
         public DamagePreventionSpec build() {
-            return new DamagePreventionSpec(grantId, amount, allowedTypes, allowedSources, duration, usage);
+            return new DamagePreventionSpec(
+                    grantId, amount, allowedTypes, allowedSources, duration, usage, bloodCost, initialStrikeOnly);
         }
     }
 }

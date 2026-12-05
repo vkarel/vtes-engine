@@ -207,6 +207,26 @@ public interface CombatEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if the effect forbids its subject minion from using presses to end
+     * combat (e.g. {@code Frenzy} or {@code Drawing Out the Beast}).
+     *
+     * @return {@code true} when pressing to end combat is forbidden
+     */
+    default boolean pressToEndForbidden() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if the effect forbids its subject minion from using maneuvers to
+     * maneuver to long range (e.g. {@code Drawing Out the Beast}).
+     *
+     * @return {@code true} when maneuvering to long range is forbidden
+     */
+    default boolean maneuverToLongForbidden() {
+        return false;
+    }
+
+    /**
      * Returns cost modifiers applied while this combat effect is active.
      *
      * @return unmodifiable list of cost modifiers
@@ -260,6 +280,18 @@ public interface CombatEffectDefinition {
     }
 
     /**
+     * Executes press-step triggers when combat enters {@link CombatStep#PRESS} while this effect
+     * is attached to {@code combat} (e.g. environmental press-step damage from
+     * {@code Drawing Out the Beast [ANI]}). Does not fire if combat ends before the press step.
+     *
+     * @param game       the current game instance
+     * @param combat     the host combat view
+     * @param effectView the attached combat effect view
+     */
+    default void onPressStep(Game game, CombatView combat, CombatEffectView effectView) {
+    }
+
+    /**
      * Creates a new empty fluent {@link Builder}.
      *
      * @return a new builder
@@ -301,11 +333,14 @@ public interface CombatEffectDefinition {
         private int mendingBloodCostPerPoint = 1;
         private boolean mendingForbidden;
         private boolean equipmentForbidden;
+        private boolean pressToEndForbidden;
+        private boolean maneuverToLongForbidden;
         private final List<CostModifier> costModifiers = new ArrayList<>();
         private CombatEffectConsumer onAttachConsumer;
         private CombatEffectConsumer onRoundEndConsumer;
         private CombatEffectConsumer onCombatEndConsumer;
         private CombatEffectConsumer onStrikeResolveConsumer;
+        private CombatEffectConsumer onPressStepConsumer;
 
         private Builder() {
         }
@@ -558,6 +593,28 @@ public interface CombatEffectDefinition {
         }
 
         /**
+         * Configures whether using presses to end combat is forbidden for the subject.
+         *
+         * @param pressToEndForbidden {@code true} to forbid pressing to end combat
+         * @return this builder
+         */
+        public Builder pressToEndForbidden(boolean pressToEndForbidden) {
+            this.pressToEndForbidden = pressToEndForbidden;
+            return this;
+        }
+
+        /**
+         * Configures whether using maneuvers to maneuver to long range is forbidden for the subject.
+         *
+         * @param maneuverToLongForbidden {@code true} to forbid maneuvering to long range
+         * @return this builder
+         */
+        public Builder maneuverToLongForbidden(boolean maneuverToLongForbidden) {
+            this.maneuverToLongForbidden = maneuverToLongForbidden;
+            return this;
+        }
+
+        /**
          * Appends a cost modifier applied while this combat effect is active.
          *
          * @param modifier cost modifier, must not be null
@@ -614,6 +671,18 @@ public interface CombatEffectDefinition {
         }
 
         /**
+         * Registers a callback invoked when combat enters {@link CombatStep#PRESS} (e.g.
+         * environmental press-step damage from {@code Drawing Out the Beast [ANI]}).
+         *
+         * @param consumer press-step callback, may be null
+         * @return this builder
+         */
+        public Builder onPressStep(CombatEffectConsumer consumer) {
+            this.onPressStepConsumer = consumer;
+            return this;
+        }
+
+        /**
          * Builds the immutable {@link CombatEffectDefinition}.
          *
          * @return constructed {@link CombatEffectDefinition}
@@ -641,11 +710,14 @@ public interface CombatEffectDefinition {
             int builtMendCost = mendingBloodCostPerPoint;
             boolean builtMendForbidden = mendingForbidden;
             boolean builtEquipmentForbidden = equipmentForbidden;
+            boolean builtPressToEndForbidden = pressToEndForbidden;
+            boolean builtManeuverToLongForbidden = maneuverToLongForbidden;
             List<CostModifier> builtCostModifiers = List.copyOf(costModifiers);
             CombatEffectConsumer builtOnAttach = onAttachConsumer;
             CombatEffectConsumer builtOnRoundEnd = onRoundEndConsumer;
             CombatEffectConsumer builtOnCombatEnd = onCombatEndConsumer;
             CombatEffectConsumer builtOnStrikeResolve = onStrikeResolveConsumer;
+            CombatEffectConsumer builtOnPressStep = onPressStepConsumer;
 
             return new CombatEffectDefinition() {
                 @Override
@@ -739,6 +811,16 @@ public interface CombatEffectDefinition {
                 }
 
                 @Override
+                public boolean pressToEndForbidden() {
+                    return builtPressToEndForbidden;
+                }
+
+                @Override
+                public boolean maneuverToLongForbidden() {
+                    return builtManeuverToLongForbidden;
+                }
+
+                @Override
                 public List<CostModifier> costModifiers() {
                     return builtCostModifiers;
                 }
@@ -768,6 +850,13 @@ public interface CombatEffectDefinition {
                 public void onStrikeResolve(Game game, CombatView combat, CombatEffectView effectView) {
                     if (builtOnStrikeResolve != null) {
                         builtOnStrikeResolve.accept(game, combat, effectView);
+                    }
+                }
+
+                @Override
+                public void onPressStep(Game game, CombatView combat, CombatEffectView effectView) {
+                    if (builtOnPressStep != null) {
+                        builtOnPressStep.accept(game, combat, effectView);
                     }
                 }
             };

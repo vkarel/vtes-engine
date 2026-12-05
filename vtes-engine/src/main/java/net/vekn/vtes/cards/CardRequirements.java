@@ -2257,7 +2257,9 @@ public final class CardRequirements {
         }
         return (game, subject) -> game != null && subject != null && game.view().currentCombat()
                 .map(combat -> combat.pendingDamagePackets().stream()
-                        .filter(packet -> packet.remaining() > 0 && subject.id().equals(packet.targetMinionId()))
+                        .filter(packet -> packet.remaining() > 0
+                                && !packet.unpreventable()
+                                && subject.id().equals(packet.targetMinionId()))
                         .anyMatch(packet -> types.length == 0
                                 || Arrays.asList(types).contains(packet.damageType())))
                 .orElse(false);
@@ -2274,6 +2276,7 @@ public final class CardRequirements {
         return (game, subject) -> game != null && subject != null && game.view().currentCombat()
                 .map(combat -> combat.pendingDamagePackets().stream()
                         .anyMatch(packet -> packet.remaining() > 0
+                                && !packet.unpreventable()
                                 && subject.id().equals(packet.targetMinionId())
                                 && packet.sourceKind() == DamageSourceKind.MINION))
                 .orElse(false);
@@ -2420,16 +2423,57 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} not to be blocked from frenzy cards in the current
+     * Returns a predicate testing whether {@code subject} is permanently or dynamically immune to
+     * frenzy cards (via innate vampire text, attached equipment, attached paths/permanents, or
+     * ongoing effects setting {@link Attributes#FRENZY_IMMUNE}).
+     *
+     * @return frenzy-immunity requirement predicate
+     */
+    public static BiPredicate<Game, View> isFrenzyImmune() {
+        return (game, subject) -> subject != null
+                && Boolean.parseBoolean(subject.value(Attributes.FRENZY_IMMUNE, Boolean.FALSE.toString()).value());
+    }
+
+    /**
+     * Requires {@code subject} not to be immune to frenzy cards (checking both evaluated
+     * {@link Attributes#FRENZY_IMMUNE} across innate/equipment/attached effects and combat-scoped
+     * frenzy blocks when in combat).
+     *
+     * @return can-be-affected-by-frenzy requirement predicate
+     */
+    public static BiPredicate<Game, View> canBeAffectedByFrenzy() {
+        return (game, subject) -> {
+            if (game == null || subject == null || isFrenzyImmune().test(game, subject)) {
+                return false;
+            }
+            return game.view().currentCombat()
+                    .map(combat -> !combat.isCombatant(subject.id()) || !combat.isFrenzyBlocked(subject.id()))
+                    .orElse(true);
+        };
+    }
+
+    /**
+     * Requires {@code subject} not to be blocked from or immune to frenzy cards in the current
      * combat.
      *
      * @return frenzy-not-blocked requirement predicate
      */
     public static BiPredicate<Game, View> notFrenzyBlockedInCombat() {
+        return canBeAffectedByFrenzy();
+    }
+
+    /**
+     * Requires the opposing combatant in the current combat not to be immune to or blocked from
+     * frenzy cards.
+     *
+     * @return opposing-combatant-frenzy-eligible requirement predicate
+     */
+    public static BiPredicate<Game, View> opposingCombatantCanBeAffectedByFrenzy() {
         return (game, subject) -> game != null && subject != null
                 && game.view().currentCombat()
-                        .map(combat -> !combat.isCombatant(subject.id()) || !combat.isFrenzyBlocked(subject.id()))
-                        .orElse(true);
+                        .filter(combat -> combat.isCombatant(subject.id()))
+                        .map(combat -> !combat.isFrenzyBlocked(combat.opposingMinionId(subject.id())))
+                        .orElse(false);
     }
 
     /**

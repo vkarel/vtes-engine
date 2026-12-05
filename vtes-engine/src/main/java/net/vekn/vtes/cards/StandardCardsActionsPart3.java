@@ -1770,6 +1770,7 @@ final class StandardCardsActionsPart3 {
                                 .name("The Path of the Scorched Heart")
                                 .type("Action")
                                 .clan("True Brujah")
+                                .frenzyImmune()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(vampireOfClan("True Brujah"))

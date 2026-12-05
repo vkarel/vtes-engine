@@ -145,7 +145,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(7)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus obf DEM PRE THA"));
+                .disciplines("aus obf DEM PRE THA")
+                .frenzyImmune());
 
         add(cards, CardBuilder.create("200047")
                 .name("Alex Camille (G5)")

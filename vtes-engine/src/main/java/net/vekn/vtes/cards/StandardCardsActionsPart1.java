@@ -859,6 +859,7 @@ final class StandardCardsActionsPart1 {
                 add(cards, CardBuilder.create("100222")
                                 .name("Bloodlust")
                                 .type("Action")
+                                .frenzy()
                                 .disciplines("pre")
                                 .bloodCost("X")
                                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2046,6 +2047,7 @@ final class StandardCardsActionsPart1 {
                 add(cards, CardBuilder.create("100515")
                                 .name("Deep Song")
                                 .type("Action")
+                                .frenzy()
                                 .disciplines("ani")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
@@ -2063,7 +2065,8 @@ final class StandardCardsActionsPart1 {
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 (actionView, valueStr) -> StandardGameActions
                                                                                 .minionTargetValidator(allOf(
-                                                                                                isVampire(), isReady()))
+                                                                                                isVampire(), isReady(),
+                                                                                                canBeAffectedByFrenzy()))
                                                                                 .test(actionView, valueStr)
                                                                                 && !actionView.controllerId().equals(
                                                                                                 actionView.game()
@@ -2418,6 +2421,7 @@ final class StandardCardsActionsPart1 {
                 add(cards, CardBuilder.create("100647")
                                 .name("Enrage")
                                 .type("Action")
+                                .frenzy()
                                 .disciplines("pre")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()

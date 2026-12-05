@@ -289,6 +289,8 @@ public interface Attributes {
     String ACTING_FRENZY_BLOCKED = "actingFrenzyBlocked";
     /** Attribute key indicating whether frenzy cards cannot be used on the defending minion this combat. */
     String DEFENDING_FRENZY_BLOCKED = "defendingFrenzyBlocked";
+    /** Evaluated boolean attribute indicating a minion is immune to frenzy cards (vampire innate, equipment, path, etc.). */
+    String FRENZY_IMMUNE = "frenzyImmune";
     /** Attribute key for additive hand-strike damage bonus granted by combat effects (e.g. Rage of Apedemak). */
     String HAND_STRIKE_DAMAGE_BONUS = "handStrikeDamageBonus";
     /** Attribute key indicating that a vampire cannot perform the hunt action (e.g. Pulled Fangs). */
@@ -711,6 +713,8 @@ public interface Attributes {
     String ENCHANTING_GAZE_FAIL_USES = "enchantingGazeFailUses";
     /** Boolean flag on {@code CombatView} deferring superior {@code Form of Mist} 1 blood burn and +1 stealth until combat resumes the action. */
     String FORM_OF_MIST_CONTINUE_PENDING = "formOfMistContinuePending";
+    /** Optional vampire UUID on {@code CombatView} scheduled to lock and enter torpor when combat finishes (from {@code Rötschreck}); cleared if combat restarts. */
+    String ROTSCHRECK_PENDING_TARGET = "rotschreckPendingTarget";
     /** Optional parent {@code ActionView} UUID on {@code GameView} for a combat queued during an action's combat. */
     String QUEUED_COMBAT_PARENT_ACTION = "queuedCombatParentAction";
     /** Boolean flag on {@code ActionView} marking superior {@code Pocket Out of Time} active for all combats of this action. */

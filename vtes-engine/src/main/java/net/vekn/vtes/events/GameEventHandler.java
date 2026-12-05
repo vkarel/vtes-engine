@@ -1168,7 +1168,8 @@ public class GameEventHandler {
                         return;
                     }
                 }
-            } else {
+            } else if (!action.optionalBoolean("canceledBeforeResolution", false)
+                    || action.optionalBoolean(Attributes.POST_BLOCK_DONE, false)) {
                 action.actingMinion().ifPresent(actor -> {
                     String actionKey = action.optionalString(Attributes.CARD_ID)
                             .orElseGet(() -> action.definition().id());
@@ -1185,6 +1186,10 @@ public class GameEventHandler {
         if (outcome == ActionOutcome.BLOCKED
                 && blockingMinionId != null
                 && !action.optionalBoolean(Attributes.POST_BLOCK_DONE, false)) {
+            if (openActionBlockedModifierWindowIfApplicable(game, action)) {
+                context.leave();
+                return;
+            }
             View blocker = game.views()
                     .filter(v -> blockingMinionId.equals(v.id()))
                     .findFirst()
@@ -1229,6 +1234,7 @@ public class GameEventHandler {
                 }
             }
         }
+        applyForceOfWillResolutionDamage(game, action);
         if (outcome == ActionOutcome.SUCCESSFUL
                 && action.optionalBoolean(Attributes.WARSAW_STATION_UNLOCK, false)) {
             action.actingMinion()
@@ -1705,6 +1711,7 @@ public class GameEventHandler {
                 }
             }
         }
+        applyForceOfWillResolutionDamage(game, action);
         if (outcome == ActionOutcome.SUCCESSFUL
                 && action.optionalBoolean(Attributes.WARSAW_STATION_UNLOCK, false)) {
             action.actingMinion()
@@ -1784,6 +1791,72 @@ public class GameEventHandler {
         TraceContext context = TraceContext.of(game, operation);
         return game.view().currentReferendum()
                 .orElseThrow(() -> context.noSuchElement("No active referendum in game").build());
+    }
+
+    private static boolean openActionBlockedModifierWindowIfApplicable(Game game, ActionView action) {
+        if (action.optionalBoolean("actionBlockedWindowDone", false)) {
+            return false;
+        }
+        View actor = action.actingMinion().orElse(null);
+        PlayerView actingPlayer = action.actingPlayer().orElse(null);
+        if (actor == null
+                || actor.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || actor.isContested()
+                || actingPlayer == null
+                || actingPlayer.isOusted()) {
+            return false;
+        }
+        ActionState previousState = action.state();
+        UUID previousImpulse = action.impulsePlayerId().orElse(null);
+        int previousPasses = action.consecutivePasses();
+        GameWindow previousWindow = game.view().currentWindow();
+
+        action.set(Attributes.ACTION_STEP, ActionState.ACTION_BLOCKED);
+        action.set(Attributes.IMPULSE_PLAYER, actingPlayer.id());
+        action.set(Attributes.CONSECUTIVE_PASSES, Math.max(0, action.impulseOrder().size() - 1));
+        game.view().setWindow(GameWindow.ACTION_DECLARATION);
+
+        boolean hasPlayableModifier = actingPlayer.hand().stream()
+                .map(CardView::card)
+                .flatMap(card -> card.gameActionIds().stream()
+                        .map(id -> game.gameActionDefinitions().findById(id).orElse(null))
+                        .filter(Objects::nonNull)
+                        .filter(def -> def.type() == GameActionType.MODIFIER)
+                        .filter(def -> game.actionEffectDefinitions().findById(def.id())
+                                .map(ActionEffectDefinition::isUsableOnlyWhenBlocked)
+                                .orElse(false))
+                        .filter(def -> def.isAssignable(game, actor) && def.isUsable(game, actor)))
+                .findFirst()
+                .isPresent();
+        if (hasPlayableModifier) {
+            action.set("actionBlockedWindowDone", true);
+            return true;
+        }
+
+        action.set(Attributes.ACTION_STEP, previousState);
+        action.set(Attributes.IMPULSE_PLAYER, previousImpulse);
+        action.set(Attributes.CONSECUTIVE_PASSES, previousPasses);
+        game.view().setWindow(previousWindow);
+        return false;
+    }
+
+    private static void applyForceOfWillResolutionDamage(Game game, ActionView action) {
+        if (action == null || !"100759".equals(action.optionalString(Attributes.CARD_ID).orElse(null))) {
+            return;
+        }
+        if (action.optionalBoolean("canceledBeforeResolution", false)) {
+            return;
+        }
+        int damage = action.effectLevel()
+                .filter(level -> "SUPERIOR".equalsIgnoreCase(level))
+                .isPresent() ? 1 : 2;
+        action.actingMinion()
+                .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .ifPresent(actor -> {
+                    StandardGameActions.applyNonCombatAggravatedDamage(game, actor, damage);
+                    game.view().appendCurrentActionLogDetail(
+                            "Force of Will deals " + damage + " unpreventable aggravated damage");
+                });
     }
 
     private static boolean openPostBlockWindowIfApplicable(Game game, GameView gameView, ActionView action) {

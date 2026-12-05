@@ -1360,7 +1360,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(9)
                 .group(4)
                 .sect(Sect.CAMARILLA)
-                .disciplines("ani AUS DOM FOR PRE"));
+                .disciplines("ani AUS DOM FOR PRE")
+                .frenzyImmune());
 
         add(cards, CardBuilder.create("200535")
                 .name("Gravitnir (G4)")
@@ -2232,7 +2233,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(5)
                 .group(4)
                 .sect(Sect.CAMARILLA)
-                .disciplines("obt pre CEL"));
+                .disciplines("obt pre CEL")
+                .frenzyImmune());
 
         add(cards, CardBuilder.create("200807")
                 .name("Laika (G4)")

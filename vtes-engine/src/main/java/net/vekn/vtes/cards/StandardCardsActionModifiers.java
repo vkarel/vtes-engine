@@ -927,6 +927,7 @@ final class StandardCardsActionModifiers {
         add(cards, CardBuilder.create("100540")
                 .name("Devil-Channel: Throat")
                 .type("Action Modifier")
+                .frenzy()
                 .disciplines("abo")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1877,9 +1878,17 @@ final class StandardCardsActionModifiers {
                 .disciplines("pro")
                 .bloodCost(4)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onlyWhenBlocked()
+                                .forbidsBlock((game, action, effect, blocker) -> true)
+                                .onAttach((game, action, effect) -> {
+                                    action.blockingMinion().ifPresent(blocker -> blocker.set(Attributes.LOCKED, false));
+                                    action.continueAfterBlock();
+                                    game.view().appendCurrentActionLogDetail(
+                                            "Horrific Countenance unlocks blocker; action is now unblockable");
+                                }))
                         .assignable(vampireWith("pro"))
-                        .usable(allOf(isReady(), canPayBlood(4)))));
+                        .usable(allOf(isReady(), canPayBlood(4), hasBlockingMinion()))));
 
         add(cards, CardBuilder.create("100947")
                 .name("I am Legion")
@@ -4077,13 +4086,53 @@ final class StandardCardsActionModifiers {
                 .disciplines("for")
                 .bloodCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> {
+                                    action.blockingMinion().ifPresent(blocker -> StandardGameActions.payBlood(blocker, 2));
+                                    action.set("canceledBeforeResolution", true);
+                                    action.set(Attributes.BLOCKING_MINION, (UUID) null);
+                                    game.view().appendCurrentActionLogDetail(
+                                            "The Kiss of Ra cancels block (-2 blood) and ends action without combat");
+                                    action.fail();
+                                }))
                         .assignable(vampireWith("for"))
-                        .usable(allOf(isReady(), canPayBlood(3))))
+                        .usable(allOf(
+                                anyOf(isReady(), isInTorpor()),
+                                canPayBlood(3),
+                                inActionState(ActionState.BLOCK_ATTEMPT),
+                                hasBlockingMinion(),
+                                (game, subject) -> game != null && game.view().currentAction()
+                                        .flatMap(net.vekn.vtes.views.ActionView::blockingMinion)
+                                        .filter(b -> isVampire().test(game, b)
+                                                && !vampireWith("for").test(game, b))
+                                        .isPresent())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .onAttach((game, action, effect) -> {
+                                    action.blockingMinion().ifPresent(blocker -> {
+                                        StandardGameActions.payBlood(blocker, 2);
+                                        game.queue().push(net.vekn.vtes.events.Events.changeMinionRegion(
+                                                blocker.id(),
+                                                Region.TORPOR,
+                                                net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
+                                    });
+                                    action.set("canceledBeforeResolution", true);
+                                    action.set(Attributes.BLOCKING_MINION, (UUID) null);
+                                    game.view().appendCurrentActionLogDetail(
+                                            "The Kiss of Ra [FOR] cancels block (-2 blood, torpor) and ends action");
+                                    action.fail();
+                                }))
                         .assignable(vampireWithSuperior("for"))
-                        .usable(allOf(isReady(), canPayBlood(3)))));
+                        .usable(allOf(
+                                anyOf(isReady(), isInTorpor()),
+                                canPayBlood(3),
+                                inActionState(ActionState.BLOCK_ATTEMPT),
+                                hasBlockingMinion(),
+                                (game, subject) -> game != null && game.view().currentAction()
+                                        .flatMap(net.vekn.vtes.views.ActionView::blockingMinion)
+                                        .filter(b -> isVampire().test(game, b)
+                                                && !vampireWith("for").test(game, b))
+                                        .isPresent()))));
 
         add(cards, CardBuilder.create("101226")
                 .name("The Missing Voice")
@@ -4257,14 +4306,30 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("pro")
                 .bloodCost(2)
+                .combatEffect(CombatEffectDefinition.builder("102058:inf")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .initialUses(-1)
+                        .delta(Attributes.HAND_STRIKE_DAMAGE_BONUS, 1, "+1 hand strike damage from Uncontrollable Rage")
+                        .aggravatedHandDamage(true))
+                .combatEffect(CombatEffectDefinition.builder("102058:sup")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .initialUses(-1)
+                        .delta(Attributes.HAND_STRIKE_DAMAGE_BONUS, 2, "+2 hand strike damage from Uncontrollable Rage")
+                        .aggravatedHandDamage(true))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .asActionIsAnnounced()
+                                .combatCarryover(CombatCarryoverSpec.anyCombat(
+                                        CombatCarryoverSpec.Target.EFFECT_SUBJECT, "102058:inf")))
                         .assignable(vampireWith("pro"))
-                        .usable(allOf(isReady(), canPayBlood(2))))
+                        .usable(allOf(isReady(), canPayBlood(2), inActionState(ActionState.AS_THE_ACTION_IS_ANNOUNCED))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .asActionIsAnnounced()
+                                .combatCarryover(CombatCarryoverSpec.anyCombat(
+                                        CombatCarryoverSpec.Target.EFFECT_SUBJECT, "102058:sup")))
                         .assignable(vampireWithSuperior("pro"))
-                        .usable(allOf(isReady(), canPayBlood(2)))));
+                        .usable(allOf(isReady(), canPayBlood(2), inActionState(ActionState.AS_THE_ACTION_IS_ANNOUNCED)))));
 
         add(cards, CardBuilder.create("102059")
                 .name("Uncontrolled Impulse")

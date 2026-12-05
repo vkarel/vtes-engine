@@ -1246,6 +1246,10 @@ public class GameActionDefinitionBuilder {
                                     .sourceCardId(actionView.providerId().orElse(null))
                                     .cardId(actionCardId.orElse(null))
                                     .build();
+                            UUID targetCardId = actionView.optionalId(Attributes.TARGET_CARD).orElse(null);
+                            if (targetCardId != null) {
+                                effectView.set(Attributes.TARGET_CARD, targetCardId);
+                            }
                             combat.reconcile();
                             resolvedCombatEffectDef.onAttach(game, combat, effectView);
                         }
@@ -1313,7 +1317,15 @@ public class GameActionDefinitionBuilder {
             case MASTER -> outOfTurn
                     ? CardRequirements.allOf(
                             CardRequirements.not(CardRequirements.isActivePlayer()),
-                            CardRequirements.hasPriority(),
+                            (game, subject) -> CardRequirements.hasPriority().test(game, subject)
+                                    || (game != null && subject != null
+                                            && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                                            && (game.view().currentCombat()
+                                                            .flatMap(net.vekn.vtes.views.CombatView::impulsePlayerId)
+                                                            .map(subject.id()::equals).orElse(false)
+                                                    || game.view().currentAction()
+                                                            .flatMap(ActionView::impulsePlayerId)
+                                                            .map(subject.id()::equals).orElse(false))),
                             CardRequirements.hasMasterAction())
                     : CardRequirements.allOf(
                             CardRequirements.inPhase(Phase.MASTER),

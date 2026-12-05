@@ -1294,13 +1294,39 @@ public final class CardBuilder {
     }
 
     /**
-     * Marks this card as having the {@code Frenzy} combat keyword.
+     * Marks this card as having the {@code Frenzy} keyword.
      *
      * @return this builder
      */
     public CardBuilder frenzy() {
         this.attributes.put(Card.FRENZY, Boolean.TRUE.toString());
         return this;
+    }
+
+    /**
+     * Grants immunity to {@code Frenzy} cards to this vampire or to the minion this card
+     * (equipment, path, retainer, or attached master) is attached to via
+     * {@link Attributes#FRENZY_IMMUNE}.
+     *
+     * @return this builder
+     */
+    public CardBuilder frenzyImmune() {
+        String cardName = attributes.get(Card.NAME);
+        String sourceLabel = cardName != null && !cardName.isBlank() ? cardName : attributes.get(Card.ID);
+        String desc = "Immune to frenzy cards" + (sourceLabel != null ? " (" + sourceLabel + ")" : "");
+        return withAttributeEffect(new AttributeEffect() {
+            @Override
+            public String attribute() {
+                return net.vekn.vtes.views.Attributes.FRENZY_IMMUNE;
+            }
+
+            @Override
+            public net.vekn.vtes.views.Value<String> alter(net.vekn.vtes.views.Value<String> current) {
+                return current != null
+                        ? current.alter(Boolean.TRUE.toString(), desc)
+                        : net.vekn.vtes.views.Value.of(Boolean.TRUE.toString(), desc);
+            }
+        });
     }
 
     /**

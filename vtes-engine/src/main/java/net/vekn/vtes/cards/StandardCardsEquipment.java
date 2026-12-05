@@ -280,6 +280,8 @@ final class StandardCardsEquipment {
         add(cards, CardBuilder.create("100176")
                 .name("Blade of Enoch")
                 .type("Equipment")
+                .unique()
+                .frenzyImmune()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
@@ -1743,10 +1745,17 @@ final class StandardCardsEquipment {
         add(cards, CardBuilder.create("101785")
                 .name("Sire's Index Finger")
                 .type("Equipment")
+                .unique()
+                .frenzyImmune()
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 0, 0, null)))
                         .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101814")
                 .name("Smoke Grenade")

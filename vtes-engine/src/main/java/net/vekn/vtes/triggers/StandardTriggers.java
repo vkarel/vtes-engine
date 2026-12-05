@@ -103,6 +103,21 @@ public final class StandardTriggers {
                                             }
                                             return;
                                         }
+                                        View rotschreck = v.attachedViews().stream()
+                                                .filter(att -> att.isInPlay()
+                                                        && "101654".equals(att.optionalString(Attributes.CARD_ID)
+                                                                .orElse(null)))
+                                                .findFirst()
+                                                .orElse(null);
+                                        if (rotschreck != null) {
+                                            v.detachView(rotschreck);
+                                            rotschreck.moveTo(net.vekn.vtes.enums.Region.ASH_HEAP);
+                                            v.reconcile();
+                                            rotschreck.optionalId(Attributes.OWNER)
+                                                    .map(game.view()::player)
+                                                    .ifPresent(PlayerView::reconcile);
+                                            return;
+                                        }
                                         int stuns = v.optionalInteger(Attributes.STUN_COUNTERS, 0);
                                         if (stuns > 0) {
                                             int remaining = stuns - 1;
@@ -111,6 +126,26 @@ public final class StandardTriggers {
                                             v.set(Attributes.LOCKED, false);
                                         }
                                     });
+                            // Also burn Rötschreck attached to unlocked or torpor vampires during their next unlock phase
+                            game.views()
+                                    .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> v.optionalEnum(Attributes.REGION, net.vekn.vtes.enums.Region.class,
+                                            null) == net.vekn.vtes.enums.Region.TORPOR
+                                            || (v.isInPlay() && !v.optionalBoolean(Attributes.LOCKED, false)))
+                                    .toList()
+                                    .forEach(v -> v.attachedViews().stream()
+                                            .filter(att -> att.isInPlay()
+                                                    && "101654".equals(att.optionalString(Attributes.CARD_ID)
+                                                            .orElse(null)))
+                                            .toList()
+                                            .forEach(rotschreck -> {
+                                                v.detachView(rotschreck);
+                                                rotschreck.moveTo(net.vekn.vtes.enums.Region.ASH_HEAP);
+                                                v.reconcile();
+                                                rotschreck.optionalId(Attributes.OWNER)
+                                                        .map(game.view()::player)
+                                                        .ifPresent(PlayerView::reconcile);
+                                            }));
                             game.views()
                                     .filter(card -> card.isInPlay()
                                             && player.id().equals(card.optionalId(Attributes.CONTROLLER).orElse(null))

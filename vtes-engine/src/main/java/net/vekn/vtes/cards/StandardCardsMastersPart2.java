@@ -2764,8 +2764,39 @@ final class StandardCardsMastersPart2 {
                 add(cards, CardBuilder.create("101654")
                                 .name("R\u00f6tschreck")
                                 .type("Master")
+                                .frenzy()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()));
+                                                .masterOutOfTurn()
+                                                .usable((game, subject) -> game != null && game.view().currentCombat()
+                                                                .map(c -> c.isRotschreckTargetEligible(
+                                                                                c.actingMinionId())
+                                                                                || c.isRotschreckTargetEligible(
+                                                                                                c.defendingMinionId()))
+                                                                .orElse(false))
+                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                                                .regions(Region.READY)
+                                                                .candidates(av -> av.game().view().currentCombat()
+                                                                                .map(c -> java.util.stream.Stream
+                                                                                                .of(c.actingMinionId(),
+                                                                                                                c.defendingMinionId())
+                                                                                                .filter(c::isRotschreckTargetEligible)
+                                                                                                .toList())
+                                                                                .orElse(List.of()))
+                                                                .build())
+                                                .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
+                                                                .ifPresent(targetId -> {
+                                                                        View target = game.getView(targetId);
+                                                                        StandardGameActions.putPlayedMasterInPlay(game,
+                                                                                        av, target);
+                                                                        game.view().currentCombat()
+                                                                                        .ifPresent(combat -> {
+                                                                                                combat.set(Attributes.ROTSCHRECK_PENDING_TARGET,
+                                                                                                                targetId);
+                                                                                                combat.enterEndOfCombat();
+                                                                                        });
+                                                                        game.reconcile();
+                                                                }))));
 
                 add(cards, CardBuilder.create("102257")
                                 .name("Saulot's Avenging Fist")
@@ -2810,7 +2841,59 @@ final class StandardCardsMastersPart2 {
                                 .type("Master")
                                 .poolCost("X")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                                                .master()
+                                                .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                                                                .min(0)
+                                                                .max(av -> av.game().view().player(av.controllerId())
+                                                                                .pool())
+                                                                .unit("pool")
+                                                                .build())
+                                                .variablePoolCost((game, av) -> av.optionalInteger(Attributes.AMOUNT, 0))
+                                                .evaluate((game, av) -> {
+                                                        PlayerView player = game.view().player(av.controllerId());
+                                                        int x = av.optionalInteger(Attributes.AMOUNT, 0);
+                                                        if (x <= 0) {
+                                                                StandardGameActions.discardPlayedMasterCard(game, av);
+                                                                game.view().appendActionLogDetail(
+                                                                                av.optionalId(Attributes.ACTION_LOG_ID)
+                                                                                                .orElse(null),
+                                                                                "Secret Horde (X=0) burns immediately");
+                                                        } else {
+                                                                StandardGameActions.putPlayedMasterInPlay(game, av,
+                                                                                player);
+                                                                av.provider().ifPresent(
+                                                                                card -> card.set(Attributes.BLOOD,
+                                                                                                2 * x));
+                                                                game.view().appendActionLogDetail(
+                                                                                av.optionalId(Attributes.ACTION_LOG_ID)
+                                                                                                .orElse(null),
+                                                                                "Secret Horde enters with " + (2 * x)
+                                                                                                + " blood");
+                                                        }
+                                                        game.reconcile();
+                                                }))
+                                .providedGameAction(GameActionDefinitionBuilder.create("101707:withdraw")
+                                                .name("Secret Horde: Move 1 Blood to Pool")
+                                                .master()
+                                                .assignable(isPlayer())
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && provider.optionalInteger(Attributes.BLOOD, 0) > 0
+                                                                && subject != null
+                                                                && subject.id().equals(provider.controllerId()))
+                                                .evaluate((game, av) -> av.provider().ifPresent(card -> {
+                                                        int remaining = card.optionalInteger(Attributes.BLOOD, 0) - 1;
+                                                        PlayerView player = game.view().player(av.controllerId());
+                                                        player.set(Attributes.POOL, player.pool() + 1);
+                                                        if (remaining <= 0) {
+                                                                card.set(Attributes.BLOOD, 0);
+                                                                StandardGameActions.burnPermanentToAshHeap(game, card);
+                                                        } else {
+                                                                card.set(Attributes.BLOOD, remaining);
+                                                        }
+                                                        game.reconcile();
+                                                }))));
 
                 add(cards, CardBuilder.create("101710")
                                 .name("Secret Passage")
