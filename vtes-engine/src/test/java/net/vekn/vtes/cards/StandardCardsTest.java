@@ -1,5 +1,6 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,319 +28,248 @@ import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
 
+import org.assertj.core.api.InstanceOfAssertFactories;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class StandardCardsTest {
 
-    @Test
-    void shouldRegisterAllStandardCards() {
-        Cards cards = StandardCards.create();
+    private static Cards standardCards;
+    private static GameActionDefinitions cardActionDefs;
 
-        // Total 4212 cards registered
-        assertThat(cards).extracting("cards", org.assertj.core.api.InstanceOfAssertFactories.MAP).hasSize(4212);
-        Card aabbt = cards.byId("200001");
-        assertThat(aabbt).isNotNull();
-        assertThat(aabbt.name()).isEqualTo("Aabbt Kindred (G2)");
-        assertThat(aabbt.get(Card.TYPE)).isEqualTo("Vampire");
-        assertThat(aabbt.get(Card.CLAN)).isEqualTo("Ministry");
-        assertThat(aabbt.get(Card.CAPACITY)).isEqualTo("4");
-        assertThat(aabbt.get(Card.GROUP)).isEqualTo("2");
-        assertThat(aabbt.get(Card.SECT)).isEqualTo("INDEPENDENT");
-
-        Card aaradhya = cards.byId("201733");
-        assertThat(aaradhya).isNotNull();
-        assertThat(aaradhya.name()).isEqualTo("Aaradhya, The Callous Tyrant (G6)");
-        assertThat(aaradhya.get(Card.CLAN)).isEqualTo("Ventrue");
-        assertThat(aaradhya.get(Card.TITLE)).isEqualTo("CARDINAL");
-        assertThat(aaradhya.get(Card.SECT)).isEqualTo("SABBAT");
-        assertThat(aaradhya.get(Card.CAPACITY)).isEqualTo("10");
-
-        Card magnum = cards.byId("100001");
-        assertThat(magnum).isNotNull();
-        assertThat(magnum.name()).isEqualTo(".44 Magnum");
-        assertThat(magnum.get(Card.TYPE)).isEqualTo("Equipment");
-        assertThat(magnum.get(Card.POOL_COST)).isEqualTo("2");
-
-        Card govern = cards.byId("100845");
-        assertThat(govern).isNotNull();
-        assertThat(govern.name()).isEqualTo("Govern the Unaligned");
-        assertThat(govern.get(Card.TYPE)).isEqualTo("Action");
-        assertThat(govern.get(Card.BLOOD_COST)).isEqualTo("1");
-        assertThat(govern.get(Card.POOL_COST)).isNull();
-
-        // Free Card (no cost)
-        Card abombwe = cards.byId("100009");
-        assertThat(abombwe.name()).isEqualTo("Abombwe");
-        assertThat(abombwe.get(Card.BLOOD_COST)).isNull();
-        assertThat(abombwe.get(Card.POOL_COST)).isNull();
-
-        // Blood Cost (numeric)
-        Card acrobatics = cards.byId("100020");
-        assertThat(acrobatics.name()).isEqualTo("Acrobatics");
-        assertThat(acrobatics.get(Card.BLOOD_COST)).isEqualTo("1");
-
-        // Pool Cost (numeric)
-        Card archon = cards.byId("100085");
-        assertThat(archon.name()).isEqualTo("Archon Investigation");
-        assertThat(archon.get(Card.POOL_COST)).isEqualTo("3");
-
-        // Variable Blood Cost (X)
-        Card awe = cards.byId("100119");
-        assertThat(awe.name()).isEqualTo("Awe");
-        assertThat(awe.get(Card.BLOOD_COST)).isEqualTo("X");
-
-        // Variable Pool Cost (X)
-        Card bounty = cards.byId("100242");
-        assertThat(bounty.name()).isEqualTo("Bounty");
-        assertThat(bounty.get(Card.POOL_COST)).isEqualTo("X");
-
-        // Conviction Cost (X)
-        Card livingWood = cards.byId("101115");
-        assertThat(livingWood.name()).isEqualTo("Living Wood Staff");
-        assertThat(livingWood.get(Card.CONVICTION_COST)).isEqualTo("X");
-
-        // Burn Option
-        Card blackBeast = cards.byId("100164");
-        assertThat(blackBeast.name()).isEqualTo("The Black Beast");
-        assertThat(blackBeast.get(Card.BURN_OPTION)).isEqualTo("true");
-        assertThat(((CardImpl) blackBeast).burnOption()).isTrue();
-
-        assertThat(magnum.get(Card.BURN_OPTION)).isNull();
-        assertThat(((CardImpl) magnum).burnOption()).isFalse();
-
-        // New 2026-10-31 cards & path/banned attributes
-        Card ariete = cards.byId("201789");
-        assertThat(ariete).isNotNull();
-        assertThat(ariete.name()).isEqualTo("Ar\u00edete (G6)");
-        assertThat(ariete.get(Card.PATH)).isEqualTo("Caine");
-
-        Card cacador = cards.byId("201791");
-        assertThat(cacador).isNotNull();
-        assertThat(cacador.get(Card.CITY)).isEqualTo("Belo Horizonte");
-        assertThat(cacador.get(Card.PATH)).isEqualTo("Caine");
-
-        Card portoDeSantos = cards.byId("102366");
-        assertThat(portoDeSantos).isNotNull();
-        assertThat(portoDeSantos.name()).isEqualTo("Porto de Santos");
-
-        Card vial = cards.byId("102391");
-        assertThat(vial).isNotNull();
-        assertThat(vial.get(Card.CLAN)).isEqualTo("Ravnos");
-        assertThat(vial.get(Card.POOL_COST)).isEqualTo("1");
-
-        Card bannedMaster = cards.byId("101108");
-        assertThat(bannedMaster.isBanned()).isTrue();
+    @BeforeAll
+    static void initStandardCards() {
+        standardCards = StandardCards.create();
+        cardActionDefs = StandardGameActions.create(standardCards);
     }
 
     @Test
-    void shouldEvaluateAssignableAndUsableOnRegisteredCards() {
-        Cards cards = StandardCards.create();
+    void shouldRegisterTotalStandardCardCount() {
+        assertThat(standardCards)
+                .extracting("cards", InstanceOfAssertFactories.MAP)
+                .hasSize(4212);
+        assertThat(StandardGameActions.create().byId("100001").name()).isEqualTo(".44 Magnum");
+    }
 
-        Card caineVampCard = cards.byId("201789"); // Aríete (G6): Tzimisce, Sabbat, Bishop, Caine, ANI CEL PRO THA
-        Card princeCard = cards.byId("200106"); // Anneke (G1): Toreador, Camarilla, Justicar, dom AUS CEL PRE
-        Card imbuedCard = cards.byId("200102"); // Anna "Dictatrix11" Suljic: Martyr, mar red viz
-        Card ministryCard = cards.byId("200001"); // Aabbt Kindred (G2): Ministry, Independent, pre ser
-        Card allyTemplate = CardBuilder.create("a_test").name("Test Ally").type("Ally").build();
+    @ParameterizedTest(name = "card {0} ({1}) attributes")
+    @CsvSource(
+            useHeadersInDisplayName = false,
+            nullValues = "NULL",
+            value = {
+                    // id, name, type, clan, capacity, group, sect, title, city, path, bloodCost, poolCost, convictionCost, burnOption, banned
+                    "200001, 'Aabbt Kindred (G2)', Vampire, Ministry, 4, 2, INDEPENDENT, NULL, NULL, NULL, NULL, NULL, NULL, false, false",
+                    "201733, 'Aaradhya, The Callous Tyrant (G6)', Vampire, Ventrue, 10, 6, SABBAT, CARDINAL, NULL, 'Power and the Inner Voice', NULL, NULL, NULL, false, false",
+                    "100001, '.44 Magnum', Equipment, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, NULL, false, false",
+                    "100845, 'Govern the Unaligned', Action, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL, NULL, false, false",
+                    "100009, 'Abombwe', Master, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, false",
+                    "100020, 'Acrobatics', Combat, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL, NULL, false, false",
+                    "100085, 'Archon Investigation', Master, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 3, NULL, false, false",
+                    "100119, 'Awe', 'Action Modifier', NULL, NULL, NULL, NULL, NULL, NULL, NULL, X, NULL, NULL, false, false",
+                    "100242, 'Bounty', Master, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, X, NULL, false, false",
+                    "101115, 'Living Wood Staff', Equipment, Avenger, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, X, false, false",
+                    "100164, 'The Black Beast', Combat, 'Salubri antitribu', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, true, false",
+                    "201789, 'Ar\u00edete (G6)', Vampire, Tzimisce, 8, 6, SABBAT, BISHOP, NULL, Caine, NULL, NULL, NULL, false, false",
+                    "201791, 'Ca\u00e7ador de Raposas (G7)', Vampire, 'Banu Haqim', 7, 7, SABBAT, ARCHBISHOP, 'Belo Horizonte', Caine, NULL, NULL, NULL, false, false",
+                    "102366, 'Porto de Santos', Master, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, false",
+                    "102391, 'Vial of Zapathasura''s Vitae', Equipment, Ravnos, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL, false, false",
+                    "101108, 'Lilith''s Blessing', Master, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL, false, true"
+            })
+    void shouldRegisterStandardCardAttributes(
+            String id,
+            String expectedName,
+            String expectedType,
+            String expectedClan,
+            String expectedCapacity,
+            String expectedGroup,
+            String expectedSect,
+            String expectedTitle,
+            String expectedCity,
+            String expectedPath,
+            String expectedBloodCost,
+            String expectedPoolCost,
+            String expectedConvictionCost,
+            boolean expectedBurnOption,
+            boolean expectedBanned) {
+        Card card = standardCards.byId(id);
+        assertThat(card).isNotNull();
+        assertThat(card.name()).isEqualTo(expectedName);
+        assertThat(card.get(Card.TYPE)).isEqualTo(expectedType);
+        assertThat(card.get(Card.CLAN)).isEqualTo(expectedClan);
+        assertThat(card.get(Card.CAPACITY)).isEqualTo(expectedCapacity);
+        assertThat(card.get(Card.GROUP)).isEqualTo(expectedGroup);
+        assertThat(card.get(Card.SECT)).isEqualTo(expectedSect);
+        assertThat(card.get(Card.TITLE)).isEqualTo(expectedTitle);
+        assertThat(card.get(Card.CITY)).isEqualTo(expectedCity);
+        assertThat(card.get(Card.PATH)).isEqualTo(expectedPath);
+        assertThat(card.get(Card.BLOOD_COST)).isEqualTo(expectedBloodCost);
+        assertThat(card.get(Card.POOL_COST)).isEqualTo(expectedPoolCost);
+        assertThat(card.get(Card.CONVICTION_COST)).isEqualTo(expectedConvictionCost);
+        assertThat(card.get(Card.BURN_OPTION)).isEqualTo(expectedBurnOption ? "true" : null);
+        assertThat(((CardImpl) card).burnOption()).isEqualTo(expectedBurnOption);
+        assertThat(card.isBanned()).isEqualTo(expectedBanned);
+    }
 
-        Cards repo = new CardsRepository(Map.of(
-                caineVampCard.id(), caineVampCard,
-                princeCard.id(), princeCard,
-                imbuedCard.id(), imbuedCard,
-                ministryCard.id(), ministryCard,
-                allyTemplate.id(), allyTemplate));
-        GameActionDefinitions cardActionDefs = StandardGameActions.create(cards);
-        Environment env = Environment.builder()
-                .cards(repo)
-                .views(Views.instance())
-                .gameActionDefinitions(cardActionDefs)
-                .build();
+    @ParameterizedTest(name = "card {0} should define {1} game action(s)")
+    @CsvSource({
+            "100020, 2", // Acrobatics: [cel], [CEL]
+            "102385, 2", // Meia Lua: [cel][pot], [CEL][POT]
+            "102381, 2", // Hálito Negro: [obl] or [tha], [OBL] or [THA]
+            "100575, 3", // Donate: modifier/reaction/combat
+            "100395, 3", // Concordance: [ser], [dai]+infernal, [DAI]+infernal
+            "100878, 5", // Hall of Hades' Court
+            "100022, 3", // Adhocracy: ani / chi / pot
+            "102247, 7"  // Break the Bonds: 3 singles + 3 pairs + 1 triple
+    })
+    void shouldDefineExpectedGameActionCount(String cardId, int expectedActionCount) {
+        assertThat(standardCards.byId(cardId).definedGameActions()).hasSize(expectedActionCount);
+    }
 
-        UUID gameId = UUID.randomUUID();
-        Entity gameEntity = EntityUtils.createTestGame(gameId);
-        Entity p1 = EntityUtils.player("Alice", gameId);
-        Entity p2 = EntityUtils.player("Bob", gameId);
+    @ParameterizedTest(name = "discipline master {0} -> effects={1}, firstAttr={2}, hasCapacity={3}")
+    @CsvSource(
+            nullValues = "NULL",
+            value = {
+                    "100009, 2, NULL, true",  // Abombwe
+                    "100070, 2, NULL, true",  // Animalism
+                    "100114, 2, NULL, true",  // Auspex
+                    "100312, 2, NULL, true",  // Celerity
+                    "100342, 2, NULL, true",  // Chimerstry
+                    "100521, 2, NULL, true",  // Dementation
+                    "100572, 2, NULL, true",  // Dominate
+                    "100774, 2, NULL, true",  // Fortitude
+                    "101267, 2, NULL, true",  // Necromancy
+                    "101310, 2, NULL, true",  // Obfuscate
+                    "102277, 2, NULL, true",  // Oblivion
+                    "101312, 2, NULL, true",  // Obtenebration
+                    "101424, 2, NULL, true",  // Potence
+                    "101480, 2, NULL, true",  // Presence
+                    "101498, 2, NULL, true",  // Protean
+                    "101534, 2, NULL, true",  // Quietus
+                    "101728, 2, NULL, true",  // Serpentis
+                    "101965, 2, NULL, true",  // Thaumaturgy
+                    "102116, 2, NULL, true",  // Vicissitude
+                    "101149, 1, Maleficia, false",  // Maleficia (discipline effect only)
+                    "101884, 1, Striga, false"      // Striga (discipline effect only)
+            })
+    void shouldConfigureDisciplineMasterCards(
+            String cardId, int expectedEffectCount, String expectedFirstAttr, boolean hasCapacityEffect) {
+        GameActionDefinition discDef = cardActionDefs.byId(cardId);
+        assertThat(discDef.type()).isEqualTo(GameActionType.MASTER);
+        assertThat(discDef.arguments()).hasSize(1);
+        assertThat(discDef.arguments().getFirst().name()).isEqualTo(Attributes.TARGET_MINION);
 
-        UUID vCaineId = UUID.randomUUID();
-        Entity vCaine = Entity.builder()
-                .id(vCaineId)
-                .type(EntityType.MINION)
-                .attribute(Attributes.OWNER, p1.id().toString())
-                .attribute(Attributes.CONTROLLER, p1.id().toString())
-                .attribute(Attributes.CARD_ID, "201789")
-                .attribute(Attributes.REGION, Region.READY.name())
-                .attribute(Attributes.BLOOD, "5")
-                .attribute(Attributes.LOCKED, "false")
-                .attribute("infernal", "true")
-                .build();
+        Card discCard = standardCards.byId(cardId);
+        assertThat(discCard.attributeEffects()).hasSize(expectedEffectCount);
+        if (expectedFirstAttr != null) {
+            assertThat(discCard.attributeEffects().getFirst().attribute()).isEqualTo(expectedFirstAttr);
+        }
+        if (hasCapacityEffect) {
+            assertThat(discCard.attributeEffects().get(1).attribute()).isEqualTo(Attributes.CAPACITY);
+        }
+    }
 
-        UUID vPrinceId = UUID.randomUUID();
-        Entity vPrince = Entity.builder()
-                .id(vPrinceId)
-                .type(EntityType.MINION)
-                .attribute(Attributes.OWNER, p1.id().toString())
-                .attribute(Attributes.CONTROLLER, p1.id().toString())
-                .attribute(Attributes.CARD_ID, "200106")
-                .attribute(Attributes.REGION, Region.READY.name())
-                .attribute(Attributes.BLOOD, "4")
-                .attribute(Attributes.LOCKED, "true")
-                .build();
+    @ParameterizedTest(name = "action {0} ({1}) assignable to {2} -> {3}")
+    @CsvSource({
+            "100009, MASTER, alice, true",
+            "100018, MASTER, alice, true",
+            "102018, MASTER, alice, true",
+            "102309, ACTION, caineMinion, true",
+            "102309, ACTION, princeMinion, false",
+            "100001, ACTION, caineMinion, true",
+            "100001, ACTION, allyMinion, true",
+            "102367, ACTION, caineMinion, true",
+            "102385, COMBAT, caineMinion, false",
+            "100020, COMBAT, caineMinion, true",
+            "100020_2, COMBAT, caineMinion, true",
+            "102137, REACTION, princeMinion, true",
+            "101886, USE, imbuedMinion, true",
+            "101886, USE, caineMinion, false",
+            "100322, REACTION, imbuedMinion, false",
+            "100395, ACTION, ministryMinion, true",
+            "100395, ACTION, caineMinion, false",
+            "100395_2, ACTION, caineMinion, false",
+            "100878, MODIFIER, princeMinion, true",
+            "102383, ACTION, caineMinion, false",
+            "101115, ACTION, caineMinion, false",
+            "101115, ACTION, imbuedMinion, false"
+    })
+    void shouldEvaluateCardActionAssignability(
+            String actionId, GameActionType expectedType, String subjectKey, boolean expectedAssignable) {
+        Fixture fx = Fixture.create();
+        GameActionDefinition def = cardActionDefs.byId(actionId);
+        assertThat(def.type()).isEqualTo(expectedType);
+        assertThat(def.isAssignable(fx.game, fx.subject(subjectKey))).isEqualTo(expectedAssignable);
+    }
 
-        UUID vMinId = UUID.randomUUID();
-        Entity vMin = Entity.builder()
-                .id(vMinId)
-                .type(EntityType.MINION)
-                .attribute(Attributes.OWNER, p2.id().toString())
-                .attribute(Attributes.CONTROLLER, p2.id().toString())
-                .attribute(Attributes.CARD_ID, "200001")
-                .attribute(Attributes.REGION, Region.READY.name())
-                .attribute(Attributes.BLOOD, "2")
-                .attribute(Attributes.LOCKED, "false")
-                .build();
-
-        UUID imbId = UUID.randomUUID();
-        Entity imb = Entity.builder()
-                .id(imbId)
-                .type(EntityType.CARD)
-                .attribute(Attributes.OWNER, p2.id().toString())
-                .attribute(Attributes.CONTROLLER, p2.id().toString())
-                .attribute(Attributes.CARD_ID, "200102")
-                .attribute(Attributes.REGION, Region.READY.name())
-                .attribute("conviction", "2")
-                .attribute(Attributes.LOCKED, "false")
-                .build();
-
-        UUID allyId = UUID.randomUUID();
-        Entity ally = Entity.builder()
-                .id(allyId)
-                .type(EntityType.CARD)
-                .attribute(Attributes.OWNER, p1.id().toString())
-                .attribute(Attributes.CONTROLLER, p1.id().toString())
-                .attribute(Attributes.CARD_ID, "a_test")
-                .attribute(Card.TYPE, "Ally")
-                .attribute(Attributes.REGION, Region.READY.name())
-                .attribute(Attributes.LOCKED, "false")
-                .build();
-
-        Game game = new Game.Builder()
-                .environment(env)
-                .id(gameId)
-                .entity(gameEntity)
-                .entity(p1)
-                .entity(p2)
-                .entity(vCaine)
-                .entity(vPrince)
-                .entity(vMin)
-                .entity(imb)
-                .entity(ally)
-                .build();
-        game.queue().push(Events.gameInit());
-        game.handleEvent();
-
-        GameView gameView = game.getView(gameId, GameView.class);
-        PlayerView alice = game.getView(p1.id(), PlayerView.class);
-        PlayerView bob = game.getView(p2.id(), PlayerView.class);
-        alice.set(Attributes.POOL, 10);
-        bob.set(Attributes.POOL, 1);
-
-        MinionView caineMinion = game.getView(vCaineId, MinionView.class);
-        MinionView princeMinion = game.getView(vPrinceId, MinionView.class);
-        MinionView ministryMinion = game.getView(vMinId, MinionView.class);
-        View imbuedMinion = game.getView(imbId);
-        View allyMinion = game.getView(allyId);
+    @Test
+    void shouldEvaluateUsabilityAcrossGameWindows() {
+        Fixture fx = Fixture.create();
+        Game game = fx.game;
+        GameView gameView = fx.gameView;
+        PlayerView alice = fx.alice;
+        PlayerView bob = fx.bob;
 
         // Masters: phase + active player + master actions + pool + controlled minion requirement
         GameActionDefinition abombwe = cardActionDefs.byId("100009");
         GameActionDefinition achingBeauty = cardActionDefs.byId("100018");
         GameActionDefinition absolution = cardActionDefs.byId("100012");
-        assertThat(abombwe.type()).isEqualTo(GameActionType.MASTER);
-        assertThat(abombwe.isAssignable(game, alice)).isTrue();
-        assertThat(achingBeauty.isAssignable(game, alice)).isTrue();
         gameView.setActivePlayer(alice.id());
         gameView.setPhase(Phase.MASTER);
         assertThat(abombwe.isUsable(game, alice)).isTrue();
-        assertThat(abombwe.isUsable(game, bob)).isFalse(); // Bob is not active player
+        assertThat(abombwe.isUsable(game, bob)).isFalse();
         alice.set(Attributes.MASTER_ACTIONS, 0);
-        assertThat(abombwe.isUsable(game, alice)).isFalse(); // Alice has 0 master actions
+        assertThat(abombwe.isUsable(game, alice)).isFalse();
         alice.set(Attributes.MASTER_ACTIONS, 1);
-        assertThat(achingBeauty.isUsable(game, alice)).isTrue(); // Alice controls Toreador (vPrince) and has pool 10 >= 2
-        assertThat(achingBeauty.isUsable(game, bob)).isFalse(); // Bob lacks Toreador and pool >= 2
-        assertThat(absolution.isUsable(game, alice)).isFalse(); // Out-of-turn master unusable for active player
+        assertThat(achingBeauty.isUsable(game, alice)).isTrue();
+        assertThat(achingBeauty.isUsable(game, bob)).isFalse();
+        assertThat(absolution.isUsable(game, alice)).isFalse();
 
         // Out-of-turn master: usable for non-active player holding priority and master action
         gameView.setActivePlayer(bob.id());
-        assertThat(absolution.isUsable(game, alice)).isFalse(); // Alice lacks priority
+        assertThat(absolution.isUsable(game, alice)).isFalse();
         gameView.setPriorityPlayer(alice.id());
-        assertThat(absolution.isUsable(game, alice)).isTrue(); // out-of-turn Justicar ready controlled by Alice
+        assertThat(absolution.isUsable(game, alice)).isTrue();
         alice.set(Attributes.MASTER_ACTIONS, 0);
-        assertThat(absolution.isUsable(game, alice)).isFalse(); // Alice has 0 master actions
+        assertThat(absolution.isUsable(game, alice)).isFalse();
         alice.set(Attributes.MASTER_ACTIONS, 1);
         gameView.setPriorityPlayer(null);
         gameView.setActivePlayer(alice.id());
 
-        // Minion phase: Actions, Political Actions, Equipment, Allies
+        // Minion phase: Actions, Equipment, Allies
         gameView.setPhase(Phase.MINION);
         assertThat(abombwe.isUsable(game, alice)).isFalse();
+        assertThat(cardActionDefs.byId("102309").isUsable(game, fx.caineMinion)).isTrue();
+        assertThat(cardActionDefs.byId("100001").isUsable(game, fx.allyMinion)).isTrue();
+        assertThat(cardActionDefs.byId("102367").isUsable(game, fx.caineMinion)).isTrue();
 
-        GameActionDefinition abuseOfPower = cardActionDefs.byId("102309"); // Path of Caine Action
-        assertThat(abuseOfPower.type()).isEqualTo(GameActionType.ACTION);
-        assertThat(abuseOfPower.isAssignable(game, caineMinion)).isTrue();
-        assertThat(abuseOfPower.isAssignable(game, princeMinion)).isFalse();
-        assertThat(abuseOfPower.isUsable(game, caineMinion)).isTrue();
-
-        GameActionDefinition magnum = cardActionDefs.byId("100001"); // Generic equipment
-        assertThat(magnum.type()).isEqualTo(GameActionType.ACTION);
-        assertThat(magnum.isAssignable(game, caineMinion)).isTrue();
-        assertThat(magnum.isAssignable(game, allyMinion)).isTrue();
-        assertThat(magnum.isUsable(game, allyMinion)).isTrue();
-
-        GameActionDefinition aaronFletcher = cardActionDefs.byId("102367"); // Generic ally
-        assertThat(aaronFletcher.isAssignable(game, caineMinion)).isTrue();
-        assertThat(aaronFletcher.isUsable(game, caineMinion)).isTrue();
-
-        // Combat & Reaction
-        GameActionDefinition meiaLua = cardActionDefs.byId("102385"); // Combo [cel, pot]
-        assertThat(meiaLua.type()).isEqualTo(GameActionType.COMBAT);
-        assertThat(meiaLua.isAssignable(game, caineMinion)).isFalse(); // lacks pot
-        // Multi-action verification across card categories
-        // Inferior + Superior Combat (Acrobatics: [cel], [CEL])
-        Card acrobaticsCard = cards.byId("100020");
-        assertThat(acrobaticsCard.definedGameActions()).hasSize(2);
+        // Combat window
         GameActionDefinition acrobatics = cardActionDefs.byId("100020");
-        GameActionDefinition acrobaticsSup = cardActionDefs.byId("100020_2");
-        assertThat(acrobatics.isAssignable(game, caineMinion)).isTrue();
-        assertThat(acrobaticsSup.isAssignable(game, caineMinion)).isTrue(); // Aríete has CEL
-        assertThat(acrobatics.isUsable(game, caineMinion)).isFalse(); // no active combat yet
-
+        assertThat(acrobatics.isUsable(game, fx.caineMinion)).isFalse();
         CombatView tempCombat = CombatView.builder(game)
-                .actingMinionId(caineMinion.id())
-                .defendingMinionId(ministryMinion.id())
+                .actingMinionId(fx.caineMinion.id())
+                .defendingMinionId(fx.ministryMinion.id())
                 .build();
         gameView.setCurrentCombat(tempCombat.id());
         gameView.setWindow(GameWindow.COMBAT_BEFORE_RANGE);
-        assertThat(acrobatics.isUsable(game, caineMinion)).isTrue();
-        assertThat(acrobatics.isUsable(game, princeMinion)).isFalse(); // not in active combat
+        assertThat(acrobatics.isUsable(game, fx.caineMinion)).isTrue();
+        assertThat(acrobatics.isUsable(game, fx.princeMinion)).isFalse();
         gameView.clearCurrentCombat();
         game.removeEntity(tempCombat.id());
         gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
 
-        // Combo & Choice Inferior/Superior Combat
-        assertThat(cards.byId("102385").definedGameActions()).hasSize(2); // Meia Lua: [cel][pot], [CEL][POT]
-        assertThat(cards.byId("102381").definedGameActions()).hasSize(2); // Hálito Negro: [obl] or [tha], [OBL] or [THA]
-
-        GameActionDefinition wake = cardActionDefs.byId("102137"); // Only usable by locked vampire
-        assertThat(wake.type()).isEqualTo(GameActionType.REACTION);
-        assertThat(wake.isAssignable(game, princeMinion)).isTrue();
-        assertThat(wake.isUsable(game, princeMinion)).isFalse(); // no active action yet
-
+        // Reaction window
+        GameActionDefinition wake = cardActionDefs.byId("102137");
+        assertThat(wake.isUsable(game, fx.princeMinion)).isFalse();
         ActionView reactAction = ActionView.builder(game)
                 .actionDefinitionId(StandardGameActions.BLEED)
-                .actingMinionId(ministryMinion.id())
+                .actingMinionId(fx.ministryMinion.id())
                 .actingPlayerId(bob.id())
                 .actionKind(ActionKind.BLEED)
                 .directed(true)
-                .blockingOrder(java.util.List.of(alice.id()))
+                .blockingOrder(List.of(alice.id()))
                 .argument(Attributes.TARGET_PLAYER, alice.id())
                 .build();
         gameView.set(Attributes.CURRENT_ACTION, reactAction.id());
@@ -347,42 +277,22 @@ class StandardCardsTest {
         reactAction.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
         reactAction.set(Attributes.IMPULSE_PLAYER, alice.id());
         gameView.setWindow(GameWindow.REACTION_WINDOW);
-        assertThat(wake.isUsable(game, princeMinion)).isTrue(); // princeMinion is locked
-        assertThat(wake.isUsable(game, caineMinion)).isFalse(); // caineMinion is unlocked
+        assertThat(wake.isUsable(game, fx.princeMinion)).isTrue();
+        assertThat(wake.isUsable(game, fx.caineMinion)).isFalse();
         gameView.clearCurrentAction();
         game.removeEntity(reactAction.id());
         gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
 
-        // Imbued Power & Conviction (including multi-mode Power Donate & Vigilance)
-        GameActionDefinition strikeConviction = cardActionDefs.byId("101886");
-        GameActionDefinition champion = cardActionDefs.byId("100322"); // [REACTION] [2 CONVICTION]
-        assertThat(strikeConviction.type()).isEqualTo(GameActionType.USE);
-        assertThat(champion.type()).isEqualTo(GameActionType.REACTION);
-        assertThat(strikeConviction.isAssignable(game, imbuedMinion)).isTrue();
-        assertThat(strikeConviction.isAssignable(game, caineMinion)).isFalse();
-        assertThat(champion.isAssignable(game, imbuedMinion)).isFalse(); // Anna has mar/red/viz, not def
-        assertThat(cards.byId("100575").definedGameActions()).hasSize(3); // Donate: modifier/reaction/combat
-
-        // Choice-discipline with per-mode conditional branches
-        assertThat(cards.byId("100395").definedGameActions()).hasSize(3); // Concordance: [ser], [dai]+infernal, [DAI]+infernal
-        GameActionDefinition concordance = cardActionDefs.byId("100395");
-        assertThat(concordance.isAssignable(game, ministryMinion)).isTrue(); // non-infernal with ser
-        assertThat(concordance.isAssignable(game, caineMinion)).isFalse(); // lacks ser and dai
-        assertThat(cardActionDefs.byId("100395_2").isAssignable(game, caineMinion)).isFalse();
-
-        assertThat(cards.byId("100878").definedGameActions()).hasSize(5); // Hall of Hades' Court
-        GameActionDefinition hallOfHades = cardActionDefs.byId("100878"); // [dom] cap 5+
-        assertThat(hallOfHades.type()).isEqualTo(GameActionType.MODIFIER);
-        assertThat(hallOfHades.isAssignable(game, princeMinion)).isTrue(); // dom + cap 10
-        assertThat(hallOfHades.isUsable(game, princeMinion)).isFalse(); // no active action yet
-
+        // Action modifier window
+        GameActionDefinition hallOfHades = cardActionDefs.byId("100878");
+        assertThat(hallOfHades.isUsable(game, fx.princeMinion)).isFalse();
         ActionView modAction = ActionView.builder(game)
                 .actionDefinitionId(StandardGameActions.BLEED)
-                .actingMinionId(princeMinion.id())
+                .actingMinionId(fx.princeMinion.id())
                 .actingPlayerId(alice.id())
                 .actionKind(ActionKind.BLEED)
                 .directed(true)
-                .blockingOrder(java.util.List.of(bob.id()))
+                .blockingOrder(List.of(bob.id()))
                 .argument(Attributes.TARGET_PLAYER, bob.id())
                 .build();
         gameView.set(Attributes.CURRENT_ACTION, modAction.id());
@@ -390,55 +300,157 @@ class StandardCardsTest {
         modAction.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
         modAction.set(Attributes.IMPULSE_PLAYER, alice.id());
         gameView.setWindow(GameWindow.ACTION_DECLARATION);
-        assertThat(hallOfHades.isUsable(game, princeMinion)).isTrue(); // blood >= 1, usable even while locked
-        assertThat(cardActionDefs.byId("100878_4").isUsable(game, princeMinion)).isFalse(); // [TEM] requires unlocked
+        assertThat(hallOfHades.isUsable(game, fx.princeMinion)).isTrue();
+        assertThat(cardActionDefs.byId("100878_4").isUsable(game, fx.princeMinion)).isFalse();
         gameView.clearCurrentAction();
         game.removeEntity(modAction.id());
         gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
 
-        // Anarch 3-discipline card & 3-discipline combination card
-        assertThat(cards.byId("100022").definedGameActions()).hasSize(3); // Adhocracy: ani / chi / pot
-        assertThat(cards.byId("102247").definedGameActions()).hasSize(7); // Break the Bonds: 3 singles + 3 pairs + 1 triple
-
-        // Political Action, Imbued Creed Equipment, and Multi-Clan / Path Masters
-        GameActionDefinition infoExchange = cardActionDefs.byId("102383"); // Nosferatu Political Action
-        assertThat(infoExchange.isAssignable(game, caineMinion)).isFalse();
-
-        GameActionDefinition livingWood = cardActionDefs.byId("101115"); // Avenger Imbued Equipment
-        assertThat(livingWood.isAssignable(game, caineMinion)).isFalse();
-        assertThat(livingWood.isAssignable(game, imbuedMinion)).isFalse(); // Martyr != Avenger
-
-        GameActionDefinition treaty = cardActionDefs.byId("102018"); // Requires both Ministry and Tremere
-        assertThat(treaty.isAssignable(game, alice)).isTrue();
+        // Multi-clan master requires both clans controlled
         gameView.setPhase(Phase.MASTER);
-        assertThat(treaty.isUsable(game, alice)).isFalse();
+        assertThat(cardActionDefs.byId("102018").isUsable(game, alice)).isFalse();
+    }
 
-        // StandardGameActions.create() exposes card action definitions automatically
-        assertThat(StandardGameActions.create().byId("100001").name()).isEqualTo(".44 Magnum");
+    private record Fixture(
+            Game game,
+            GameView gameView,
+            PlayerView alice,
+            PlayerView bob,
+            MinionView caineMinion,
+            MinionView princeMinion,
+            MinionView ministryMinion,
+            View imbuedMinion,
+            View allyMinion) {
 
-        // All 19 Discipline Master cards expose targetMinion and define discipline + capacity effects
-        for (String discMasterId : java.util.List.of(
-                "100009", "100070", "100114", "100312", "100342", "100521", "100572",
-                "100774", "101267", "101310", "102277", "101312", "101424", "101480",
-                "101498", "101534", "101728", "101965", "102116")) {
-            GameActionDefinition discDef = cardActionDefs.byId(discMasterId);
-            assertThat(discDef.type()).isEqualTo(GameActionType.MASTER);
-            assertThat(discDef.arguments()).hasSize(1);
-            assertThat(discDef.arguments().getFirst().name()).isEqualTo(Attributes.TARGET_MINION);
-            Card discCard = cards.byId(discMasterId);
-            assertThat(discCard.attributeEffects()).hasSize(2);
-            assertThat(discCard.attributeEffects().get(1).attribute()).isEqualTo(Attributes.CAPACITY);
+        View subject(String key) {
+            return switch (key) {
+                case "alice" -> alice;
+                case "bob" -> bob;
+                case "caineMinion" -> caineMinion;
+                case "princeMinion" -> princeMinion;
+                case "ministryMinion" -> ministryMinion;
+                case "imbuedMinion" -> imbuedMinion;
+                case "allyMinion" -> allyMinion;
+                default -> throw new IllegalArgumentException("Unknown subject key: " + key);
+            };
         }
 
-        // Maleficia (101149) and Striga (101884) define discipline effect only (no capacity effect)
-        Card maleficiaCard = cards.byId("101149");
-        assertThat(maleficiaCard.attributeEffects()).hasSize(1);
-        assertThat(maleficiaCard.attributeEffects().getFirst().attribute()).isEqualTo(Disciplines.MALEFICIA);
-        assertThat(cardActionDefs.byId("101149").arguments()).hasSize(1);
+        static Fixture create() {
+            Card caineVampCard = standardCards.byId("201789");
+            Card princeCard = standardCards.byId("200106");
+            Card imbuedCard = standardCards.byId("200102");
+            Card ministryCard = standardCards.byId("200001");
+            Card allyTemplate = CardBuilder.create("a_test").name("Test Ally").type("Ally").build();
 
-        Card strigaCard = cards.byId("101884");
-        assertThat(strigaCard.attributeEffects()).hasSize(1);
-        assertThat(strigaCard.attributeEffects().getFirst().attribute()).isEqualTo(Disciplines.STRIGA);
-        assertThat(cardActionDefs.byId("101884").arguments()).hasSize(1);
+            Cards repo = new CardsRepository(Map.of(
+                    caineVampCard.id(), caineVampCard,
+                    princeCard.id(), princeCard,
+                    imbuedCard.id(), imbuedCard,
+                    ministryCard.id(), ministryCard,
+                    allyTemplate.id(), allyTemplate));
+            Environment env = Environment.builder()
+                    .cards(repo)
+                    .views(Views.instance())
+                    .gameActionDefinitions(cardActionDefs)
+                    .build();
+
+            UUID gameId = UUID.randomUUID();
+            Entity gameEntity = EntityUtils.createTestGame(gameId);
+            Entity p1 = EntityUtils.player("Alice", gameId);
+            Entity p2 = EntityUtils.player("Bob", gameId);
+
+            UUID vCaineId = UUID.randomUUID();
+            Entity vCaine = Entity.builder()
+                    .id(vCaineId)
+                    .type(EntityType.MINION)
+                    .attribute(Attributes.OWNER, p1.id().toString())
+                    .attribute(Attributes.CONTROLLER, p1.id().toString())
+                    .attribute(Attributes.CARD_ID, "201789")
+                    .attribute(Attributes.REGION, Region.READY.name())
+                    .attribute(Attributes.BLOOD, "5")
+                    .attribute(Attributes.LOCKED, "false")
+                    .attribute("infernal", "true")
+                    .build();
+
+            UUID vPrinceId = UUID.randomUUID();
+            Entity vPrince = Entity.builder()
+                    .id(vPrinceId)
+                    .type(EntityType.MINION)
+                    .attribute(Attributes.OWNER, p1.id().toString())
+                    .attribute(Attributes.CONTROLLER, p1.id().toString())
+                    .attribute(Attributes.CARD_ID, "200106")
+                    .attribute(Attributes.REGION, Region.READY.name())
+                    .attribute(Attributes.BLOOD, "4")
+                    .attribute(Attributes.LOCKED, "true")
+                    .build();
+
+            UUID vMinId = UUID.randomUUID();
+            Entity vMin = Entity.builder()
+                    .id(vMinId)
+                    .type(EntityType.MINION)
+                    .attribute(Attributes.OWNER, p2.id().toString())
+                    .attribute(Attributes.CONTROLLER, p2.id().toString())
+                    .attribute(Attributes.CARD_ID, "200001")
+                    .attribute(Attributes.REGION, Region.READY.name())
+                    .attribute(Attributes.BLOOD, "2")
+                    .attribute(Attributes.LOCKED, "false")
+                    .build();
+
+            UUID imbId = UUID.randomUUID();
+            Entity imb = Entity.builder()
+                    .id(imbId)
+                    .type(EntityType.CARD)
+                    .attribute(Attributes.OWNER, p2.id().toString())
+                    .attribute(Attributes.CONTROLLER, p2.id().toString())
+                    .attribute(Attributes.CARD_ID, "200102")
+                    .attribute(Attributes.REGION, Region.READY.name())
+                    .attribute("conviction", "2")
+                    .attribute(Attributes.LOCKED, "false")
+                    .build();
+
+            UUID allyId = UUID.randomUUID();
+            Entity ally = Entity.builder()
+                    .id(allyId)
+                    .type(EntityType.CARD)
+                    .attribute(Attributes.OWNER, p1.id().toString())
+                    .attribute(Attributes.CONTROLLER, p1.id().toString())
+                    .attribute(Attributes.CARD_ID, "a_test")
+                    .attribute(Card.TYPE, "Ally")
+                    .attribute(Attributes.REGION, Region.READY.name())
+                    .attribute(Attributes.LOCKED, "false")
+                    .build();
+
+            Game game = new Game.Builder()
+                    .environment(env)
+                    .id(gameId)
+                    .entity(gameEntity)
+                    .entity(p1)
+                    .entity(p2)
+                    .entity(vCaine)
+                    .entity(vPrince)
+                    .entity(vMin)
+                    .entity(imb)
+                    .entity(ally)
+                    .build();
+            game.queue().push(Events.gameInit());
+            game.handleEvent();
+
+            GameView gameView = game.getView(gameId, GameView.class);
+            PlayerView alice = game.getView(p1.id(), PlayerView.class);
+            PlayerView bob = game.getView(p2.id(), PlayerView.class);
+            alice.set(Attributes.POOL, 10);
+            bob.set(Attributes.POOL, 1);
+
+            return new Fixture(
+                    game,
+                    gameView,
+                    alice,
+                    bob,
+                    game.getView(vCaineId, MinionView.class),
+                    game.getView(vPrinceId, MinionView.class),
+                    game.getView(vMinId, MinionView.class),
+                    game.getView(imbId),
+                    game.getView(allyId));
+        }
     }
 }
