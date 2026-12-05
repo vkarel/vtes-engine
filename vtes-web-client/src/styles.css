@@ -501,6 +501,44 @@ button:disabled {
   color: #ff9aa8;
 }
 
+.badge-combat {
+  background: #592020;
+  color: #ffadad;
+}
+
+.badge-referendum {
+  background: #47391c;
+  color: #f7dc88;
+}
+
+.badge-use {
+  background: #283645;
+  color: #a8c7e8;
+}
+
+.action-log-toggle {
+  background: transparent;
+  border: none;
+  color: #a799bd;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.action-log-toggle:hover {
+  color: #f0c878;
+}
+
+.action-log-collapsed-count {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #2c233b;
+  color: #b7a8cc;
+}
+
 .action-log-phase {
   font-size: 10px;
   color: #9e90b3;
@@ -513,6 +551,48 @@ button:disabled {
 
 .action-log-label {
   color: #f0c878;
+}
+
+.action-log-details {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.action-log-chip {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #261e34;
+  color: #c8bbd9;
+  border: 1px solid #3a2e4f;
+}
+
+.action-log-chip.chip-discipline {
+  background: #2d2342;
+  color: #d9b8ff;
+  border-color: #4d3a70;
+  font-weight: 600;
+}
+
+.action-log-chip.chip-delta {
+  background: #1e3329;
+  color: #9de8b2;
+  border-color: #2f5442;
+  font-weight: 600;
+}
+
+.action-log-chip.chip-target {
+  background: #1f2f3f;
+  color: #9fd3f7;
+  border-color: #324c66;
+}
+
+.action-log-chip.chip-outcome {
+  background: #3d2c1e;
+  color: #f5cd87;
+  border-color: #61452d;
+  font-weight: 600;
 }
 
 .action-log-detail,

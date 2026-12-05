@@ -372,15 +372,22 @@ class V5CorePreconsBatch2Test {
         t.game().view().setPhase(Phase.UNLOCK);
         t.game().view().setWindow(GameWindow.UNLOCK_PHASE);
         t.game().handleAllEvents();
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        chooseAction(t, t.aliceExt(), t.alice(), "101811:unlock_counter", sj.id());
         assertThat(sj.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(1);
         assertThat(t.alice().pool()).isEqualTo(19);
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
 
         t.game().view().setPhase(Phase.MASTER);
         t.game().handleAllEvents();
         t.game().view().set(Attributes.ACTIVE_PLAYER, t.bob().id());
         t.game().view().setPhase(Phase.UNLOCK);
+        t.game().view().setWindow(GameWindow.UNLOCK_PHASE);
         t.game().handleAllEvents();
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        chooseAction(t, t.bobExt(), t.bob(), "101811:pay_pool", sj.id());
         assertThat(t.bob().pool()).isEqualTo(19);
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
 
         t.game().view().setPhase(Phase.MASTER);
         t.game().view().setWindow(GameWindow.MASTER_PHASE);

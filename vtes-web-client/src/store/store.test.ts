@@ -534,6 +534,43 @@ describe('gameSlice & wsMiddleware', () => {
     expect(tree[0]?.children).toHaveLength(1);
     expect(tree[0]?.children[0]?.entry.id).toBe('log-2');
     expect(tree[0]?.children[0]?.entry.playerName).toBe('Bob');
+
+    // DIRTY update with removedEntityIds prunes cancelled-during-arguments actionLog entries
+    // and updates enriched detail on surviving entries
+    store.dispatch(
+      applyGameState({
+        type: 'GAME_STATE',
+        gameId,
+        playerId: aliceId,
+        sequence: 2,
+        state: {
+          mode: 'DIRTY',
+          removedEntityIds: ['log-2'],
+          actionLog: [
+            {
+              id: 'log-1',
+              parentId: null,
+              sequence: 1,
+              round: 1,
+              phase: 'MASTER',
+              actionType: 'MASTER',
+              gameActionId: '100845',
+              label: 'Golconda: Inner Peace',
+              cardId: '100845',
+              playerId: aliceId,
+              playerName: 'Alice',
+              detail: 'target: Andreas',
+              cancelled: true,
+            },
+          ],
+        },
+      }),
+    );
+
+    const afterPrune = store.getState().game.actionLog;
+    expect(afterPrune).toHaveLength(1);
+    expect(afterPrune[0]?.id).toBe('log-1');
+    expect(afterPrune[0]?.detail).toBe('target: Andreas');
   });
 
   it('manages user settings with defaults, clamping, reset, and localStorage persistence', () => {

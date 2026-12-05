@@ -547,6 +547,7 @@ public class GameEventHandler {
                         .forEach(v -> v.set(Attributes.RECYCLABLE_ASH_HEAP_CARD, cancelledCard.id()));
             }
         }
+        game.view().enrichActionLogFromArguments(actionView);
         actionView.optionalId(Attributes.ACTION_LOG_ID)
                 .flatMap(logId -> game.views()
                         .filter(v -> logId.equals(v.id()))
@@ -618,6 +619,9 @@ public class GameEventHandler {
                                     .build());
                         }
                     });
+        }
+        if (game.view().currentGameAction().isEmpty()) {
+            game.view().clearCurrentMasterLog();
         }
         if (wasReady && actionType != GameActionType.ACTION
                 && actionType != GameActionType.REFERENDUM
@@ -976,7 +980,7 @@ public class GameEventHandler {
                 event.minionId(),
                 "block_declared",
                 "Block declared",
-                null);
+                "intercept " + action.intercept() + " vs stealth " + action.stealth());
         context.leave();
     }
 
@@ -1052,7 +1056,7 @@ public class GameEventHandler {
                     blockerId,
                     "block_succeeded",
                     "Block succeeded",
-                    action.intercept() + " vs " + action.stealth());
+                    "intercept " + action.intercept() + " vs stealth " + action.stealth());
         }
         context.leave();
     }
@@ -1324,7 +1328,7 @@ public class GameEventHandler {
         }
 
         if (referendum.outcome().orElse(null) == ReferendumOutcome.CANCELLED) {
-            game.view().appendCurrentActionLogDetail("Referendum cancelled");
+            game.view().appendActionLogDetail(referendum.resolveLogTargetId(), "Referendum cancelled");
             referendum.finishCancelledAndCleanup();
             enqueueCheckGameState(game);
             context.leave();
@@ -1340,7 +1344,8 @@ public class GameEventHandler {
 
         referendum.set(Attributes.REFERENDUM_OUTCOME, outcome);
         referendum.set(Attributes.PASSED_BY, passedBy);
-        game.view().appendCurrentActionLogDetail(
+        game.view().appendActionLogDetail(
+                referendum.resolveLogTargetId(),
                 (outcome == ReferendumOutcome.PASSED ? "Referendum passed" : "Referendum failed")
                         + " (" + votesFor + " for, " + votesAgainst + " against)");
 

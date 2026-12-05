@@ -311,10 +311,9 @@ class V5HecataLasombraBatch2Test {
         passAllActionImpulse(t);
         assertThat(gate.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(2);
 
-        // Prey (Bob) unlock phase: 2 counters pending (mandatory) -> Bob chooses 1 ash heap card to remove + 1 pool to burn
+        // Prey (Bob) unlock phase: 2 counters mandatory -> Bob chooses 1 ash heap card to remove + 1 pool to burn
         t.game().view().nextTurn(); // Bob UNLOCK
         t.game().handleAllEvents();
-        assertThat(t.bob().optionalInteger(Attributes.GATE_OF_ACHERON_PENDING, 0)).isEqualTo(2);
         assertThat(t.game().view().hasMandatoryGameActions()).isTrue();
         assertThatThrownBy(() -> t.game().view().nextPhase())
                 .isInstanceOf(EngineInvalidArgumentException.class);
@@ -336,7 +335,6 @@ class V5HecataLasombraBatch2Test {
                 .build());
         t.game().handleAllEvents();
         passCancelWindow(t);
-        assertThat(t.bob().optionalInteger(Attributes.GATE_OF_ACHERON_PENDING, 0)).isEqualTo(0);
         assertThat(t.game().view().hasMandatoryGameActions()).isFalse();
         long removedCount = t.game().views()
                 .filter(v -> t.bob().id().equals(v.ownerId()) && v.region() == Region.REMOVED)
@@ -344,12 +342,22 @@ class V5HecataLasombraBatch2Test {
         assertThat(removedCount).isEqualTo(1);
         assertThat(t.bob().pool()).isEqualTo(bobPoolBefore - 1);
 
-        // Advance to Alice's unlock phase: Gate adds 1 counter automatically (2 -> 3)
+        // Advance to Alice's unlock phase: mandatory unlock action adds 1 counter (2 -> 3)
         t.game().view().nextTurn(); // Carol
         t.game().handleAllEvents();
         t.game().view().nextTurn(); // Alice UNLOCK
         t.game().handleAllEvents();
+        assertThat(t.game().view().hasMandatoryGameActions()).isTrue();
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId("102290:unlock_counter")
+                .subjectId(t.alice().id())
+                .providerId(gate.id())
+                .build());
+        t.game().handleAllEvents();
         assertThat(gate.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(3);
+        assertThat(t.game().view().hasMandatoryGameActions()).isFalse();
 
         // Directed burn action burns The Gate of Acheron
         t.game().view().set(Attributes.ACTIVE_PLAYER, t.carol().id());
@@ -496,10 +504,9 @@ class V5HecataLasombraBatch2Test {
         assertThat(revolution.isInPlay()).isTrue();
         assertThat(revolution.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(1);
 
-        // Bob's unlock phase: 1 counter pending (mandatory); Bob burns 1 random hand card (no replacement, 0 pool)
+        // Bob's unlock phase: 1 counter mandatory; Bob burns 1 random hand card (no replacement, 0 pool)
         t.game().view().nextTurn(); // Bob UNLOCK
         t.game().handleAllEvents();
-        assertThat(t.bob().optionalInteger(Attributes.CONSTANT_REVOLUTION_PENDING, 0)).isEqualTo(1);
         assertThat(t.game().view().hasMandatoryGameActions()).isTrue();
         assertThatThrownBy(() -> t.game().view().nextPhase())
                 .isInstanceOf(EngineInvalidArgumentException.class);
@@ -522,28 +529,53 @@ class V5HecataLasombraBatch2Test {
         t.game().handleAllEvents();
         passCancelWindow(t);
 
-        assertThat(t.bob().optionalInteger(Attributes.CONSTANT_REVOLUTION_PENDING, 0)).isEqualTo(0);
         assertThat(t.game().view().hasMandatoryGameActions()).isFalse();
         assertThat(t.bob().hand()).hasSize(1);
         assertThat(t.bob().ashHeap()).hasSize(1);
         assertThat(t.bob().pool()).isEqualTo(bobPoolBefore);
 
-        // Carol's unlock phase: 0 hand cards -> auto-burns 1 pool immediately
+        // Carol's unlock phase: 0 hand cards -> mandatory unlock action lets Carol choose order, burning 1 pool
         int carolPoolBefore = t.carol().pool();
         t.game().view().nextTurn(); // Carol UNLOCK
         t.game().handleAllEvents();
-        assertThat(t.carol().optionalInteger(Attributes.CONSTANT_REVOLUTION_PENDING, 0)).isEqualTo(0);
+        assertThat(t.game().view().hasMandatoryGameActions()).isTrue();
+        t.game().input().receive(t.carolExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.carol().id())
+                .actionId("100416:resolve_unlock")
+                .subjectId(t.carol().id())
+                .providerId(revolution.id())
+                .build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.carolExt(), ProvideGameActionArgument.builder()
+                .gameId(t.game().id())
+                .playerId(t.carol().id())
+                .argumentName(Attributes.AMOUNT)
+                .value("0")
+                .build());
+        t.game().handleAllEvents();
         assertThat(t.carol().pool()).isEqualTo(carolPoolBefore - 1);
+        assertThat(t.game().view().hasMandatoryGameActions()).isFalse();
 
-        // Alice's unlock phase: adds 1 counter (1 -> 2)
+        // Alice's unlock phase: mandatory unlock action adds 1 counter (1 -> 2)
         t.game().view().nextTurn(); // Alice UNLOCK
         t.game().handleAllEvents();
+        assertThat(t.game().view().hasMandatoryGameActions()).isTrue();
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId("100416:unlock_counter")
+                .subjectId(t.alice().id())
+                .providerId(revolution.id())
+                .build());
+        t.game().handleAllEvents();
         assertThat(revolution.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(2);
+        assertThat(t.game().view().hasMandatoryGameActions()).isFalse();
 
-        // Bob's next unlock phase: 2 counters pending, 1 card left in hand -> burn 1 hand card + 1 pool
+        // Bob's next unlock phase: 2 counters mandatory, 1 card left in hand -> burn 1 hand card + 1 pool
         t.game().view().nextTurn(); // Bob UNLOCK
         t.game().handleAllEvents();
-        assertThat(t.bob().optionalInteger(Attributes.CONSTANT_REVOLUTION_PENDING, 0)).isEqualTo(2);
+        assertThat(t.game().view().hasMandatoryGameActions()).isTrue();
 
         t.game().input().receive(t.bobExt(), ChooseGameAction.builder()
                 .gameId(t.game().id())

@@ -374,6 +374,7 @@ public class GameActionView extends View {
         }
         if (currentArgumentIndex() >= definition().arguments().size()) {
             clearArgumentPrompt();
+            game().view().enrichActionLogFromArguments(this);
             optionalId(Attributes.ACTION_LOG_ID).ifPresent(game()::markDirty);
             optionalId(Attributes.PLAYED_FROM_HAND_CARD).ifPresent(game()::markDirty);
             String defId = definition().id();
@@ -454,6 +455,7 @@ public class GameActionView extends View {
                     .orElse(false)) {
                 game().view().set(Attributes.CURRENT_ACTION_LOG_ID, (UUID) null);
             }
+            game().view().clearCurrentMasterLogIfMatches(logId);
             game().views()
                     .filter(v -> logId.equals(v.id()))
                     .findFirst()

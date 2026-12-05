@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -38,6 +39,7 @@ import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
@@ -3423,6 +3425,86 @@ public class CombatView extends View {
         String row = round() + "|" + step().name() + "|" + sanitizedKind + "|" + actorStr + "|" + sanitizedMsg;
         String existing = optionalString(Attributes.COMBAT_LOG).orElse("");
         set(Attributes.COMBAT_LOG, existing.isBlank() ? row : existing + "\n" + row);
+        recordCombatActionLogChild(sanitizedKind, actorMinionId, sanitizedMsg);
+    }
+
+    private void recordCombatActionLogChild(String kind, UUID actorMinionId, String message) {
+        if (game().views().noneMatch(GameView.class::isInstance)) {
+            return;
+        }
+        UUID parentLogId = resolveCombatParentLogId();
+        if (parentLogId == null) {
+            return;
+        }
+        UUID playerId = actorMinionId != null
+                ? game().views()
+                        .filter(v -> actorMinionId.equals(v.id()))
+                        .findFirst()
+                        .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
+                        .filter(ctrlId -> game().views().anyMatch(v -> ctrlId.equals(v.id()) && v instanceof PlayerView))
+                        .orElse(actingPlayerId())
+                : actingPlayerId();
+        if (playerId == null) {
+            return;
+        }
+        String label = switch (kind.toUpperCase(Locale.ROOT)) {
+            case "STRIKE" -> "Strike";
+            case "DAMAGE" -> "Combat damage";
+            case "RANGE_CHANGE" -> "Range";
+            case "PREVENTION" -> "Damage prevented";
+            case "PRESS" -> "Press";
+            case "ROUND" -> "Combat round";
+            case "COMBAT_END" -> "Combat ended";
+            default -> "Combat: " + kind.toLowerCase(Locale.ROOT).replace('_', ' ');
+        };
+        game().view().recordChildActionLog(
+                parentLogId,
+                playerId,
+                actorMinionId,
+                GameActionType.COMBAT,
+                "combat_" + kind.toLowerCase(Locale.ROOT),
+                label,
+                null,
+                message);
+    }
+
+    /**
+     * Resolves (or lazily creates for standalone combats outside an action/master)
+     * the parent {@link ActionLogView} UUID under which combat events and combat cards nest.
+     *
+     * @return parent {@link ActionLogView} UUID, or {@code null} if no player context exists
+     */
+    public UUID resolveCombatParentLogId() {
+        Optional<UUID> existing = optionalId(Attributes.ACTION_LOG_ID);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        GameView gv = game().view();
+        Optional<UUID> activeParent = gv.optionalId(Attributes.CURRENT_ACTION_LOG_ID)
+                .or(() -> gv.optionalId(Attributes.CURRENT_MASTER_LOG_ID));
+        if (activeParent.isPresent()) {
+            set(Attributes.ACTION_LOG_ID, activeParent.get());
+            return activeParent.get();
+        }
+        UUID actorPlayer = actingPlayerId();
+        if (actorPlayer == null) {
+            return null;
+        }
+        String actingName = actingMinion().optionalCard().map(Card::name).orElse("Acting minion");
+        String defendingName = defendingMinion().optionalCard().map(Card::name).orElse("Defending minion");
+        UUID rootId = gv.recordChildActionLog(
+                null,
+                actorPlayer,
+                actingMinionId(),
+                GameActionType.COMBAT,
+                "combat",
+                "Combat",
+                null,
+                actingName + " vs " + defendingName);
+        if (rootId != null) {
+            set(Attributes.ACTION_LOG_ID, rootId);
+        }
+        return rootId;
     }
 
     /**

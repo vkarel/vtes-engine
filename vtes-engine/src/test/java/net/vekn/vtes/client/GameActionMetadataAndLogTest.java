@@ -314,7 +314,9 @@ class GameActionMetadataAndLogTest {
                 .toList();
         assertThat(logs).anySatisfy(l -> {
             assertThat(l.gameActionId()).isEqualTo("100845_2");
-            assertThat(l.detail()).contains("[DOM]");
+            assertThat(l.detail()).isPresent();
+            assertThat(l.detail().orElseThrow()).contains("[DOM]");
+            assertThat(l.detail().orElseThrow()).contains("target: uncontrolled vampire");
         });
         assertThat(logs).noneMatch(l -> "payCost".equals(l.gameActionId())
                 || StandardGameActions.PAY_REMAINING_COST.equals(l.gameActionId()));

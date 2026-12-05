@@ -31,6 +31,16 @@ public interface GameActionArgument {
     }
 
     /**
+     * Returns the underlying concrete {@link GameActionArgument} when this instance is a
+     * delegating wrapper (such as {@link #withDescription(String)}), or {@code this} otherwise.
+     *
+     * @return the unwrapped argument
+     */
+    default GameActionArgument unwrap() {
+        return this;
+    }
+
+    /**
      * Returns a copy of this argument with an explicit human-readable description.
      *
      * @param description custom argument description, must not be null
@@ -48,6 +58,11 @@ public interface GameActionArgument {
             @Override
             public String description() {
                 return description;
+            }
+
+            @Override
+            public GameActionArgument unwrap() {
+                return self.unwrap();
             }
 
             @Override

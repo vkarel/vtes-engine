@@ -572,11 +572,19 @@ class ActionLogTreeTest {
         assertThat(alice.pool()).isEqualTo(18);
         assertThat(bob.pool()).isEqualTo(18);
         ClientGameUpdate update = env.clientStateSerializer().project(game, alice.id(), ClientSerializationMode.ALL);
-        assertThat(update.actionLog()).hasSize(2);
+        assertThat(update.actionLog()).hasSize(4);
         ClientActionLogEntry entry = update.actionLog().getFirst();
         assertThat(entry.label()).isEqualTo("Kine Resources Contested");
         assertThat(entry.detail()).isEqualTo("Referendum passed (3 for, 0 against) · Alice lost 2 pool, Bob lost 2 pool");
+        assertThat(update.actionLog().get(1).parentId()).isEqualTo(entry.id());
         assertThat(update.actionLog().get(1).label()).isEqualTo("Blocks declined");
+        ClientActionLogEntry termsEntry = update.actionLog().get(2);
+        assertThat(termsEntry.parentId()).isEqualTo(entry.id());
+        assertThat(termsEntry.detail()).contains("Alice: 2").contains("Bob: 2");
+        ClientActionLogEntry voteEntry = update.actionLog().get(3);
+        assertThat(voteEntry.parentId()).isEqualTo(entry.id());
+        assertThat(voteEntry.label()).isEqualTo("Cast votes");
+        assertThat(voteEntry.detail()).contains("2 votes FOR (3 for, 0 against)");
     }
 
     @Test

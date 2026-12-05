@@ -98,6 +98,49 @@ public final class OptionChoiceArgument implements GameActionArgument {
         return name;
     }
 
+    /**
+     * Formats one or more comma-separated raw option values into human-readable display labels
+     * resolved against the current option definitions, falling back to the raw tokens if no
+     * matching label is found.
+     *
+     * @param actionView the game action view providing context for dynamic options
+     * @param rawValue   the stored raw argument value
+     * @return comma-separated human-readable option labels, or {@code ""} if {@code rawValue} is blank
+     */
+    public String formatValue(GameActionView actionView, String rawValue) {
+        if (rawValue == null || rawValue.isBlank()) {
+            return "";
+        }
+        Map<String, String> labelsByValue = new LinkedHashMap<>();
+        try {
+            List<ArgumentPromptSpec.OptionItem> items = optionsSupplier.apply(actionView);
+            if (items != null) {
+                for (ArgumentPromptSpec.OptionItem item : items) {
+                    if (item != null && item.value() != null && item.label() != null) {
+                        labelsByValue.put(item.value(), item.label());
+                        labelsByValue.put(item.value().toLowerCase(Locale.ROOT), item.label());
+                    }
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Fall back to raw tokens if dynamic supplier cannot be evaluated post-resolution
+        }
+        String[] parts = rawValue.split(",");
+        List<String> formatted = new ArrayList<>(parts.length);
+        for (String part : parts) {
+            String token = part.trim();
+            if (token.isEmpty()) {
+                continue;
+            }
+            String label = labelsByValue.get(token);
+            if (label == null) {
+                label = labelsByValue.get(token.toLowerCase(Locale.ROOT));
+            }
+            formatted.add(label != null ? label : token);
+        }
+        return String.join(", ", formatted);
+    }
+
     @Override
     public void evaluate(GameActionView actionView) {
         Objects.requireNonNull(actionView, "actionView is null");

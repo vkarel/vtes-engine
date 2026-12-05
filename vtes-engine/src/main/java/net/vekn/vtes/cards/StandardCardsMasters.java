@@ -43,6 +43,14 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsMasters {
 
+    private static int smilingJackPaidThisTurn(View provider) {
+        int paid = 0;
+        while (provider.isUsedThisTurn("paid_" + (paid + 1))) {
+            paid++;
+        }
+        return paid;
+    }
+
     private StandardCardsMasters() {
     }
 
@@ -242,32 +250,30 @@ final class StandardCardsMasters {
                             card.moveTo(Region.IN_PLAY);
                             game.reconcile();
                         })))
-                .trigger(TriggerDefinitionBuilder.create("100055:unlock_burn")
-                        .name("Anarch Revolt (Unlock Phase Pool Burn)")
-                        .onPhaseEnd(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(false)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(card -> card.isInPlay() && !card.isContested())
-                                .ifPresent(card -> {
-                                    UUID activeId = game.view().activePlayerId();
-                                    if (activeId == null) {
-                                        return;
-                                    }
-                                    PlayerView activePlayer = game.view().player(activeId);
-                                    if (activePlayer.isOusted()) {
-                                        return;
-                                    }
-                                    boolean controlsReadyAnarch = controlsMinionMatching(
-                                            allOf(isReady(), hasSect(Sect.ANARCH)))
-                                            .test(game, activePlayer);
-                                    if (!controlsReadyAnarch) {
-                                        StandardGameActions.payPool(game, activePlayer, 1);
-                                        game.reconcile();
-                                    }
-                                }))
-                        .build())
+                .providedGameAction(GameActionDefinitionBuilder.create("100055:unlock_burn")
+                        .name("Anarch Revolt: Burn 1 Pool")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn()
+                                && subject instanceof PlayerView activePlayer
+                                && !activePlayer.isOusted()
+                                && !controlsMinionMatching(allOf(isReady(), hasSect(Sect.ANARCH)))
+                                        .test(game, activePlayer))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(card -> {
+                            card.markUsedThisTurn();
+                            StandardGameActions.payPool(game, actionView.controller().as(PlayerView.class), 1);
+                            game.reconcile();
+                        })))
                 .providedGameAction(GameActionDefinitionBuilder.create("100055:burn")
                         .name("Anarch Revolt: Burn")
                         .political(ReferendumDefinition.builder("100055:burn")
@@ -2127,21 +2133,31 @@ final class StandardCardsMasters {
                                         .map(PlayerView.class::cast)
                                         .findFirst())
                                 .ifPresent(ctrl -> StandardGameActions.payPool(game, ctrl, 3))))
-                .trigger(TriggerDefinitionBuilder.create("100698:unlock_burn")
-                        .name("Fame (Unlock in Torpor)")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.ATTACHED_HOST_CONTROLLER)
-                        .matchSubject(true)
-                        .optional(false)
-                        .condition((game, trigger) -> trigger.source(game)
-                                .flatMap(src -> src.optionalId(Attributes.ATTACHED_TO))
-                                .flatMap(hostId -> game.views().filter(v -> hostId.equals(v.id())).findFirst())
-                                .map(host -> host.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
-                                .orElse(false))
-                        .effect((game, trigger, context) -> trigger.subject(game)
-                                .filter(PlayerView.class::isInstance)
-                                .map(PlayerView.class::cast)
-                                .ifPresent(ctrl -> StandardGameActions.payPool(game, ctrl, 1)))));
+                .providedGameAction(GameActionDefinitionBuilder.create("100698:unlock_burn")
+                        .name("Fame: Burn 1 Pool (In Torpor)")
+                        .use()
+                        .mandatory()
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                isVampire(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn()
+                                && subject != null
+                                && provider.optionalId(Attributes.ATTACHED_TO)
+                                        .map(subject.id()::equals)
+                                        .orElse(false)
+                                && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(fame -> {
+                            fame.markUsedThisTurn();
+                            StandardGameActions.payPool(game, actionView.controller().as(PlayerView.class), 1);
+                            game.reconcile();
+                        }))));
 
         add(cards, CardBuilder.create("102289")
                 .name("Family Gathering")
@@ -5222,106 +5238,81 @@ final class StandardCardsMasters {
                             game.checkContest(card);
                             game.reconcile();
                         })))
-                .trigger(TriggerDefinitionBuilder.create("101811:unlock_tick")
-                        .name("Smiling Jack, The Anarch (Unlock)")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(false)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(card -> card.isInPlay() && !card.isContested())
-                                .ifPresent(card -> {
-                                    UUID activeId = game.view().activePlayerId();
-                                    if (activeId == null) {
-                                        return;
-                                    }
-                                    PlayerView activePlayer = game.view().player(activeId);
-                                    if (activePlayer.isOusted()) {
-                                        return;
-                                    }
-                                    UUID ctrlId = card.controllerId();
-                                    if (activeId.equals(ctrlId)) {
-                                        if (activePlayer.pool() >= 1) {
-                                            StandardGameActions.payPool(game, activePlayer, 1);
-                                            card.set(Attributes.COUNTERS,
-                                                    card.optionalInteger(Attributes.COUNTERS, 0) + 1);
-                                        }
-                                    } else {
-                                        int counters = card.optionalInteger(Attributes.COUNTERS, 0);
-                                        if (counters <= 0) {
-                                            return;
-                                        }
-                                        boolean hasBloodVampire = game.views().anyMatch(v ->
-                                                activeId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                                        && v.optionalEnum(Attributes.REGION, Region.class, null)
-                                                                == Region.READY
-                                                        && isVampire().test(game, v)
-                                                        && v.optionalInteger(Attributes.BLOOD, 0) > 0);
-                                        if (!hasBloodVampire) {
-                                            StandardGameActions.payPool(game, activePlayer, counters);
-                                        } else {
-                                            activePlayer.set(Attributes.SMILING_JACK_PENDING,
-                                                    activePlayer.optionalInteger(Attributes.SMILING_JACK_PENDING, 0)
-                                                            + counters);
-                                        }
-                                    }
-                                    game.reconcile();
-                                }))
-                        .build())
-                .trigger(TriggerDefinitionBuilder.create("101811:master_cleanup")
-                        .name("Smiling Jack, The Anarch (Auto-pay remaining pending)")
-                        .onPhaseBegin(Phase.MASTER)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(false)
-                        .optional(false)
-                        .effect((game, trigger, context) -> {
-                            UUID activeId = game.view().activePlayerId();
-                            if (activeId == null) {
-                                return;
-                            }
-                            PlayerView activePlayer = game.view().player(activeId);
-                            int pending = activePlayer.optionalInteger(Attributes.SMILING_JACK_PENDING, 0);
-                            if (pending > 0) {
-                                activePlayer.set(Attributes.SMILING_JACK_PENDING, (String) null);
-                                StandardGameActions.payPool(game, activePlayer, pending);
-                                game.reconcile();
-                            }
-                        })
-                        .build())
-                .providedGameAction(GameActionDefinitionBuilder.create("101811:pay_pool")
-                        .name("Smiling Jack: Burn 1 Pool")
+                .providedGameAction(GameActionDefinitionBuilder.create("101811:unlock_counter")
+                        .name("Smiling Jack, The Anarch: Move 1 Pool to Counter")
                         .use()
+                        .mandatory()
                         .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
                                 && !provider.isContested()
-                                && subject != null
-                                && game.view().phase() == Phase.UNLOCK
-                                && isActivePlayer().test(game, subject)
-                                && game.view().player(subject.id())
-                                        .optionalInteger(Attributes.SMILING_JACK_PENDING, 0) > 0)
-                        .evaluate((game, actionView) -> {
-                            PlayerView activePlayer = game.view().player(actionView.controllerId());
-                            int pending = activePlayer.optionalInteger(Attributes.SMILING_JACK_PENDING, 0);
-                            if (pending > 0) {
+                                && !provider.isUsedThisTurn()
+                                && subject instanceof PlayerView activePlayer
+                                && !activePlayer.isOusted()
+                                && activePlayer.id().equals(provider.controllerId())
+                                && activePlayer.pool() >= 1)
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(card -> {
+                            card.markUsedThisTurn();
+                            PlayerView activePlayer = actionView.controller().as(PlayerView.class);
+                            if (activePlayer.pool() >= 1) {
                                 StandardGameActions.payPool(game, activePlayer, 1);
-                                activePlayer.set(Attributes.SMILING_JACK_PENDING,
-                                        pending - 1 > 0 ? String.valueOf(pending - 1) : null);
+                                card.set(Attributes.COUNTERS,
+                                        card.optionalInteger(Attributes.COUNTERS, 0) + 1);
+                            }
+                            game.reconcile();
+                        })))
+                .providedGameAction(GameActionDefinitionBuilder.create("101811:pay_pool")
+                        .name("Smiling Jack: Burn 1 Pool")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject instanceof PlayerView activePlayer
+                                && !activePlayer.isOusted()
+                                && !activePlayer.id().equals(provider.controllerId())
+                                && provider.optionalInteger(Attributes.COUNTERS, 0)
+                                        > smilingJackPaidThisTurn(provider))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(card -> {
+                            int counters = card.optionalInteger(Attributes.COUNTERS, 0);
+                            int paid = smilingJackPaidThisTurn(card);
+                            if (paid < counters) {
+                                card.markUsedThisTurn("paid_" + (paid + 1));
+                                StandardGameActions.payPool(game, actionView.controller().as(PlayerView.class), 1);
                                 game.reconcile();
                             }
-                        }))
+                        })))
                 .providedGameAction(GameActionDefinitionBuilder.create("101811:pay_blood")
                         .name("Smiling Jack: Burn 1 Blood from Vampire")
                         .use()
                         .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
                                 && !provider.isContested()
-                                && subject != null
-                                && game.view().phase() == Phase.UNLOCK
-                                && isActivePlayer().test(game, subject)
-                                && game.view().player(subject.id())
-                                        .optionalInteger(Attributes.SMILING_JACK_PENDING, 0) > 0
+                                && subject instanceof PlayerView activePlayer
+                                && !activePlayer.isOusted()
+                                && !activePlayer.id().equals(provider.controllerId())
+                                && provider.optionalInteger(Attributes.COUNTERS, 0)
+                                        > smilingJackPaidThisTurn(provider)
                                 && game.views().anyMatch(v ->
                                         subject.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                                 && v.optionalEnum(Attributes.REGION, Region.class, null)
@@ -5348,21 +5339,20 @@ final class StandardCardsMasters {
                                 return false;
                             }
                         })
-                        .evaluate((game, actionView) -> {
-                            PlayerView activePlayer = game.view().player(actionView.controllerId());
-                            int pending = activePlayer.optionalInteger(Attributes.SMILING_JACK_PENDING, 0);
-                            if (pending <= 0) {
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(card -> {
+                            int counters = card.optionalInteger(Attributes.COUNTERS, 0);
+                            int paid = smilingJackPaidThisTurn(card);
+                            if (paid >= counters) {
                                 return;
                             }
                             actionView.optionalId(Attributes.TARGET_MINION)
                                     .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
                                     .ifPresent(v -> {
                                         StandardGameActions.payBlood(v, 1);
-                                        activePlayer.set(Attributes.SMILING_JACK_PENDING,
-                                                pending - 1 > 0 ? String.valueOf(pending - 1) : null);
+                                        card.markUsedThisTurn("paid_" + (paid + 1));
                                         game.reconcile();
                                     });
-                        }))
+                        })))
                 .providedGameAction(GameActionDefinitionBuilder.create("101811:burn")
                         .name("Smiling Jack, The Anarch: Burn")
                         .action(ActionDefinition.builder("101811:burn")

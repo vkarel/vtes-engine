@@ -236,13 +236,21 @@ const gameSlice = createSlice({
           state.prompts = update.prompts;
         }
       }
-      if (update.actionLog && update.actionLog.length > 0) {
+      const removedIds =
+        update.removedEntityIds && update.removedEntityIds.length > 0
+          ? new Set(update.removedEntityIds)
+          : null;
+      if (removedIds || (update.actionLog && update.actionLog.length > 0)) {
         const byId = new Map<string, ClientActionLogEntry>();
         for (const existing of state.actionLog) {
-          byId.set(existing.id, existing);
+          if (!removedIds || !removedIds.has(existing.id)) {
+            byId.set(existing.id, existing);
+          }
         }
-        for (const incoming of update.actionLog) {
-          byId.set(incoming.id, incoming);
+        if (update.actionLog) {
+          for (const incoming of update.actionLog) {
+            byId.set(incoming.id, incoming);
+          }
         }
         state.actionLog = Array.from(byId.values()).sort((a, b) => a.sequence - b.sequence);
       }

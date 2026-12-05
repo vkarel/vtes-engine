@@ -23,6 +23,7 @@ import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
@@ -249,16 +250,34 @@ final class StandardCardsActions {
                                 .resolveAction(StandardGameActions::putPlayedActionCardInPlay))
                         .assignable(allOf(isVampire(), hasDiscipline("ani")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
-                .trigger(TriggerDefinitionBuilder.create("100093:unlock_burn")
-                        .name("Army of Rats")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(true)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.subject(game)
-                                .map(v -> v.as(PlayerView.class))
-                                .map(PlayerView::prey)
-                                .ifPresent(prey -> StandardGameActions.payPool(game, prey, 1))))
+                .providedGameAction(GameActionDefinitionBuilder.create("100093:unlock_burn")
+                        .name("Army of Rats: Prey Burns 1 Pool")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn()
+                                && subject instanceof PlayerView ctrl
+                                && !ctrl.isOusted()
+                                && ctrl.id().equals(provider.controllerId())
+                                && ctrl.prey() != null
+                                && !ctrl.prey().isOusted())
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(card -> {
+                            card.markUsedThisTurn();
+                            PlayerView prey = actionView.controller().as(PlayerView.class).prey();
+                            if (prey != null && !prey.isOusted()) {
+                                StandardGameActions.payPool(game, prey, 1);
+                            }
+                            game.reconcile();
+                        })))
                 .providedGameAction(StandardGameActions.burnInPlayCardAction("100093")));
 
         add(cards, CardBuilder.create("100094")
@@ -335,34 +354,47 @@ final class StandardCardsActions {
                                 (game, subject) -> game != null && subject != null
                                         && StandardGameActions.countControlledInPlayCopies(
                                                 game, subject.controllerId(), "102310") == 0)))
-                .trigger(TriggerDefinitionBuilder.create("102310:prey_unlock_burn")
-                        .name("Augury of Doom")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(false)
-                        .optional(false)
-                        .effect((game, trigger, context) -> {
-                            trigger.subject(game)
-                                    .map(v -> v.as(PlayerView.class))
-                                    .ifPresent(ctrl -> {
-                                        PlayerView prey = ctrl.prey();
-                                        if (prey != null && !prey.isOusted()
-                                                && prey.id().equals(context.subjectId())) {
-                                            int torporCount = (int) game.views()
-                                                    .filter(v -> prey.id().equals(
-                                                            v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                                            && v.optionalEnum(Attributes.REGION,
-                                                                    net.vekn.vtes.enums.Region.class, null)
-                                                                    == net.vekn.vtes.enums.Region.TORPOR
-                                                            && isVampire().test(game, v))
-                                                    .count();
-                                            if (torporCount > 0) {
-                                                StandardGameActions.payPool(game, prey, torporCount);
-                                            }
-                                        }
-                                    });
+                .providedGameAction(GameActionDefinitionBuilder.create("102310:prey_unlock_burn")
+                        .name("Augury of Doom: Burn Pool per Torpor Vampire")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || provider.isUsedThisTurn() || !(subject instanceof PlayerView activePlayer)
+                                    || activePlayer.isOusted()) {
+                                return false;
+                            }
+                            PlayerView ctrl = game.view().player(provider.controllerId());
+                            PlayerView prey = ctrl != null ? ctrl.prey() : null;
+                            if (prey == null || prey.isOusted() || !prey.id().equals(activePlayer.id())) {
+                                return false;
+                            }
+                            return game.views().anyMatch(v -> prey.id().equals(
+                                    v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
+                                    && isVampire().test(game, v));
+                        })
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(card -> {
+                            card.markUsedThisTurn();
+                            PlayerView prey = actionView.controller().as(PlayerView.class);
+                            int torporCount = (int) game.views()
+                                    .filter(v -> prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
+                                            && isVampire().test(game, v))
+                                    .count();
+                            if (torporCount > 0) {
+                                StandardGameActions.payPool(game, prey, torporCount);
+                            }
                             StandardGameActions.checkAuguryOfDoom(game);
-                        })));
+                            game.reconcile();
+                        }))));
 
         add(cards, CardBuilder.create("100128")
                 .name("Baltimore Purge")
@@ -1420,111 +1452,82 @@ final class StandardCardsActions {
                                 })))
                         .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
-                .trigger(TriggerDefinitionBuilder.create("100416:unlock_tick")
-                        .name("Constant Revolution (Unlock)")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(false)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(card -> card.isInPlay() && !card.isContested())
-                                .ifPresent(card -> {
-                                    UUID activeId = game.view().activePlayerId();
-                                    if (activeId == null) {
-                                        return;
-                                    }
-                                    PlayerView activePlayer = game.view().player(activeId);
-                                    if (activePlayer.isOusted()) {
-                                        return;
-                                    }
-                                    UUID ctrlId = card.controllerId();
-                                    if (activeId.equals(ctrlId)) {
-                                        card.set(Attributes.COUNTERS,
-                                                card.optionalInteger(Attributes.COUNTERS, 0) + 1);
-                                    } else {
-                                        int counters = card.optionalInteger(Attributes.COUNTERS, 0);
-                                        if (counters <= 0) {
-                                            return;
-                                        }
-                                        if (activePlayer.hand().isEmpty()) {
-                                            StandardGameActions.payPool(game, activePlayer, counters);
-                                        } else {
-                                            activePlayer.set(Attributes.CONSTANT_REVOLUTION_PENDING,
-                                                    activePlayer.optionalInteger(
-                                                            Attributes.CONSTANT_REVOLUTION_PENDING, 0) + counters);
-                                        }
-                                    }
-                                    game.reconcile();
-                                }))
-                        .build())
-                .trigger(TriggerDefinitionBuilder.create("100416:master_cleanup")
-                        .name("Constant Revolution (Auto-pay remaining pending)")
-                        .onPhaseBegin(Phase.MASTER)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(false)
-                        .optional(false)
-                        .effect((game, trigger, context) -> {
-                            UUID activeId = game.view().activePlayerId();
-                            if (activeId == null) {
-                                return;
-                            }
-                            PlayerView activePlayer = game.view().player(activeId);
-                            int pending = activePlayer.optionalInteger(
-                                    Attributes.CONSTANT_REVOLUTION_PENDING, 0);
-                            if (pending > 0) {
-                                activePlayer.set(Attributes.CONSTANT_REVOLUTION_PENDING, (String) null);
-                                StandardGameActions.payPool(game, activePlayer, pending);
-                                game.reconcile();
-                            }
-                        })
-                        .build())
+                .providedGameAction(GameActionDefinitionBuilder.create("100416:unlock_counter")
+                        .name("Constant Revolution: Add 1 Counter")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn()
+                                && subject instanceof PlayerView activePlayer
+                                && !activePlayer.isOusted()
+                                && activePlayer.id().equals(provider.controllerId()))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(card -> {
+                            card.markUsedThisTurn();
+                            card.set(Attributes.COUNTERS, card.optionalInteger(Attributes.COUNTERS, 0) + 1);
+                            game.reconcile();
+                        })))
                 .providedGameAction(GameActionDefinitionBuilder.create("100416:resolve_unlock")
                         .name("Constant Revolution: Burn Random Hand Cards / Burn Pool")
                         .use()
                         .mandatory()
                         .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
                                 && !provider.isContested()
-                                && subject != null
-                                && game.view().phase() == Phase.UNLOCK
-                                && isActivePlayer().test(game, subject)
-                                && game.view().player(subject.id())
-                                        .optionalInteger(Attributes.CONSTANT_REVOLUTION_PENDING, 0) > 0)
+                                && !provider.isUsedThisTurn()
+                                && subject instanceof PlayerView activePlayer
+                                && !activePlayer.isOusted()
+                                && !activePlayer.id().equals(provider.controllerId())
+                                && provider.optionalInteger(Attributes.COUNTERS, 0) > 0)
                         .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
                                 .min(0)
                                 .max(av -> {
                                     PlayerView activePlayer = av.game().view().player(av.controllerId());
-                                    int pending = activePlayer.optionalInteger(
-                                            Attributes.CONSTANT_REVOLUTION_PENDING, 0);
-                                    return Math.min(pending, activePlayer.hand().size());
+                                    int counters = av.provider()
+                                            .map(c -> c.optionalInteger(Attributes.COUNTERS, 0))
+                                            .orElse(0);
+                                    return Math.min(counters, activePlayer.hand().size());
                                 })
                                 .unit("random hand cards to burn")
                                 .build())
-                        .evaluate((game, actionView) -> {
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(card -> {
                             PlayerView activePlayer = game.view().player(actionView.controllerId());
-                            int pending = activePlayer.optionalInteger(
-                                    Attributes.CONSTANT_REVOLUTION_PENDING, 0);
-                            if (pending <= 0) {
+                            int counters = card.optionalInteger(Attributes.COUNTERS, 0);
+                            if (counters <= 0 || card.isUsedThisTurn()) {
                                 return;
                             }
+                            card.markUsedThisTurn();
                             int chosenCards = actionView.optionalInteger(Attributes.AMOUNT, 0);
-                            activePlayer.set(Attributes.CONSTANT_REVOLUTION_PENDING, (String) null);
                             var hand = new ArrayList<>(activePlayer.hand());
                             int actualCards = Math.min(Math.max(0, chosenCards),
-                                    Math.min(pending, hand.size()));
+                                    Math.min(counters, hand.size()));
                             for (int i = 0; i < actualCards; i++) {
                                 int idx = ThreadLocalRandom.current().nextInt(hand.size());
                                 View chosen = hand.remove(idx);
                                 chosen.moveTo(Region.ASH_HEAP);
                             }
-                            int poolToBurn = pending - actualCards;
+                            int poolToBurn = counters - actualCards;
                             if (poolToBurn > 0) {
                                 StandardGameActions.payPool(game, activePlayer, poolToBurn);
                             }
                             activePlayer.reconcile();
                             game.reconcile();
-                        }))
+                        })))
                 .providedGameAction(GameActionDefinitionBuilder.create("100416:burn")
                         .name("Constant Revolution: Burn")
                         .action(ActionDefinition.builder("100416:burn")
@@ -1626,16 +1629,34 @@ final class StandardCardsActions {
                                         && canPayBlood(StandardGameActions.countControlledInPlayCopies(
                                                 game, subject.controllerId(), "102213"))
                                                 .test(game, subject))))
-                .trigger(TriggerDefinitionBuilder.create("102213:unlock_burn")
-                        .name("Creeping Sabotage")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(true)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.subject(game)
-                                .map(v -> v.as(PlayerView.class))
-                                .map(PlayerView::prey)
-                                .ifPresent(prey -> StandardGameActions.payPool(game, prey, 1))))
+                .providedGameAction(GameActionDefinitionBuilder.create("102213:unlock_burn")
+                        .name("Creeping Sabotage: Prey Burns 1 Pool")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn()
+                                && subject instanceof PlayerView ctrl
+                                && !ctrl.isOusted()
+                                && ctrl.id().equals(provider.controllerId())
+                                && ctrl.prey() != null
+                                && !ctrl.prey().isOusted())
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(card -> {
+                            card.markUsedThisTurn();
+                            PlayerView prey = actionView.controller().as(PlayerView.class).prey();
+                            if (prey != null && !prey.isOusted()) {
+                                StandardGameActions.payPool(game, prey, 1);
+                            }
+                            game.reconcile();
+                        })))
                 .providedGameAction(StandardGameActions.burnInPlayCardAction("102213")));
 
         add(cards, CardBuilder.create("100477")
@@ -6410,86 +6431,55 @@ final class StandardCardsActions {
                                 })))
                         .assignable(allOf(isVampire(), hasClan("Hecata")))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
-                .trigger(TriggerDefinitionBuilder.create("102290:unlock_tick")
-                        .name("The Gate of Acheron (Unlock)")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(false)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(card -> card.isInPlay() && !card.isContested())
-                                .ifPresent(card -> {
-                                    UUID activeId = game.view().activePlayerId();
-                                    if (activeId == null) {
-                                        return;
-                                    }
-                                    PlayerView activePlayer = game.view().player(activeId);
-                                    if (activePlayer.isOusted()) {
-                                        return;
-                                    }
-                                    UUID ctrlId = card.controllerId();
-                                    if (activeId.equals(ctrlId)) {
-                                        card.set(Attributes.COUNTERS,
-                                                card.optionalInteger(Attributes.COUNTERS, 0) + 1);
-                                    } else if (activeId.equals(game.view().player(ctrlId).preyId())) {
-                                        int counters = card.optionalInteger(Attributes.COUNTERS, 0);
-                                        if (counters <= 0) {
-                                            return;
-                                        }
-                                        boolean hasLibraryInAshHeap = game.views().anyMatch(v ->
-                                                activeId.equals(v.optionalId(Attributes.OWNER).orElse(null))
-                                                        && v.optionalEnum(Attributes.REGION, Region.class, null)
-                                                                == Region.ASH_HEAP
-                                                        && v.optionalCard().map(c -> !c.isCrypt()).orElse(false));
-                                        if (!hasLibraryInAshHeap) {
-                                            StandardGameActions.payPool(game, activePlayer, counters);
-                                        } else {
-                                            activePlayer.set(Attributes.GATE_OF_ACHERON_PENDING,
-                                                    activePlayer.optionalInteger(
-                                                            Attributes.GATE_OF_ACHERON_PENDING, 0) + counters);
-                                        }
-                                    }
-                                    game.reconcile();
-                                }))
-                        .build())
-                .trigger(TriggerDefinitionBuilder.create("102290:master_cleanup")
-                        .name("The Gate of Acheron (Auto-pay remaining pending)")
-                        .onPhaseBegin(Phase.MASTER)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(false)
-                        .optional(false)
-                        .effect((game, trigger, context) -> {
-                            UUID activeId = game.view().activePlayerId();
-                            if (activeId == null) {
-                                return;
-                            }
-                            PlayerView activePlayer = game.view().player(activeId);
-                            int pending = activePlayer.optionalInteger(Attributes.GATE_OF_ACHERON_PENDING, 0);
-                            if (pending > 0) {
-                                activePlayer.set(Attributes.GATE_OF_ACHERON_PENDING, (String) null);
-                                StandardGameActions.payPool(game, activePlayer, pending);
-                                game.reconcile();
-                            }
-                        })
-                        .build())
+                .providedGameAction(GameActionDefinitionBuilder.create("102290:unlock_counter")
+                        .name("The Gate of Acheron: Add 1 Counter")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn()
+                                && subject instanceof PlayerView activePlayer
+                                && !activePlayer.isOusted()
+                                && activePlayer.id().equals(provider.controllerId()))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(card -> {
+                            card.markUsedThisTurn();
+                            card.set(Attributes.COUNTERS, card.optionalInteger(Attributes.COUNTERS, 0) + 1);
+                            game.reconcile();
+                        })))
                 .providedGameAction(GameActionDefinitionBuilder.create("102290:resolve_unlock")
                         .name("The Gate of Acheron: Remove Ash Heap Cards / Burn Pool")
                         .use()
                         .mandatory()
                         .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
                                 && !provider.isContested()
-                                && subject != null
-                                && game.view().phase() == Phase.UNLOCK
-                                && isActivePlayer().test(game, subject)
-                                && game.view().player(subject.id())
-                                        .optionalInteger(Attributes.GATE_OF_ACHERON_PENDING, 0) > 0)
+                                && !provider.isUsedThisTurn()
+                                && subject instanceof PlayerView activePlayer
+                                && !activePlayer.isOusted()
+                                && activePlayer.id().equals(game.view().player(provider.controllerId()).preyId())
+                                && provider.optionalInteger(Attributes.COUNTERS, 0) > 0)
                         .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
                                 .min(0)
                                 .max(av -> {
                                     PlayerView activePlayer = av.game().view().player(av.controllerId());
-                                    int pending = activePlayer.optionalInteger(Attributes.GATE_OF_ACHERON_PENDING, 0);
+                                    int counters = av.provider()
+                                            .map(c -> c.optionalInteger(Attributes.COUNTERS, 0))
+                                            .orElse(0);
                                     int libAshCount = (int) av.game().views()
                                             .filter(v -> activePlayer.id()
                                                     .equals(v.optionalId(Attributes.OWNER).orElse(null))
@@ -6497,18 +6487,18 @@ final class StandardCardsActions {
                                                             == Region.ASH_HEAP
                                                     && v.optionalCard().map(c -> !c.isCrypt()).orElse(false))
                                             .count();
-                                    return Math.min(pending, libAshCount);
+                                    return Math.min(counters, libAshCount);
                                 })
                                 .unit("ash heap library cards to remove")
                                 .build())
-                        .evaluate((game, actionView) -> {
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(card -> {
                             PlayerView activePlayer = game.view().player(actionView.controllerId());
-                            int pending = activePlayer.optionalInteger(Attributes.GATE_OF_ACHERON_PENDING, 0);
-                            if (pending <= 0) {
+                            int counters = card.optionalInteger(Attributes.COUNTERS, 0);
+                            if (counters <= 0 || card.isUsedThisTurn()) {
                                 return;
                             }
+                            card.markUsedThisTurn();
                             int chosenRemove = actionView.optionalInteger(Attributes.AMOUNT, 0);
-                            activePlayer.set(Attributes.GATE_OF_ACHERON_PENDING, (String) null);
                             List<View> libraryAshHeap = new ArrayList<>(game.views()
                                     .filter(v -> activePlayer.id().equals(v.optionalId(Attributes.OWNER).orElse(null))
                                             && v.optionalEnum(Attributes.REGION, Region.class, null)
@@ -6516,19 +6506,19 @@ final class StandardCardsActions {
                                             && v.optionalCard().map(c -> !c.isCrypt()).orElse(false))
                                     .toList());
                             int actualRemove = Math.min(Math.max(0, chosenRemove),
-                                    Math.min(pending, libraryAshHeap.size()));
+                                    Math.min(counters, libraryAshHeap.size()));
                             for (int i = 0; i < actualRemove; i++) {
                                 int idx = ThreadLocalRandom.current().nextInt(libraryAshHeap.size());
                                 View chosen = libraryAshHeap.remove(idx);
                                 chosen.moveTo(Region.REMOVED);
                             }
-                            int poolToBurn = pending - actualRemove;
+                            int poolToBurn = counters - actualRemove;
                             if (poolToBurn > 0) {
                                 StandardGameActions.payPool(game, activePlayer, poolToBurn);
                             }
                             activePlayer.reconcile();
                             game.reconcile();
-                        }))
+                        })))
                 .providedGameAction(GameActionDefinitionBuilder.create("102290:add_counter")
                         .name("The Gate of Acheron: Add 1 Counter")
                         .action(ActionDefinition.builder("102290:add_counter")

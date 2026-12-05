@@ -1230,6 +1230,10 @@ public final class StandardGameActions {
                                     "Insufficient blood for influenceOut: blood=${blood}, capacity=${capacity}");
                     card.moveTo(Region.READY);
                     player.reconcile();
+                    String vampName = card.optionalCard().map(Card::name).orElse("Vampire");
+                    game.view().appendActionLogDetail(
+                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            vampName + " entered ready region");
                 })
                 .build();
     }
@@ -1359,6 +1363,10 @@ public final class StandardGameActions {
             int amount = action.huntAmount();
             if (amount > 0) {
                 actor.set(Attributes.BLOOD, actor.optionalInteger(Attributes.BLOOD, 0) + amount);
+                if (game != null) {
+                    String actorName = actor.optionalCard().map(Card::name).orElse("Minion");
+                    game.view().appendCurrentActionLogDetail(actorName + " gained " + amount + " blood (hunt)");
+                }
             }
             for (View attached : List.copyOf(actor.attachedViews())) {
                 if ("102238".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
@@ -1454,6 +1462,10 @@ public final class StandardGameActions {
                 && !hasClan("Tremere").test(game, target)) {
             gainBloodCapped(target, 1);
         }
+        if (game != null && target != null) {
+            String targetName = target.optionalCard().map(Card::name).orElse("Vampire");
+            game.view().appendCurrentActionLogDetail(targetName + " rescued to ready");
+        }
     }
 
     private static void resolveRescueAction(Game game, ActionView action) {
@@ -1521,10 +1533,13 @@ public final class StandardGameActions {
                 .attribute(Attributes.AMOUNT, Integer.toString(cost));
         game.view().optionalId(Attributes.GAME_ACTION)
                 .ifPresent(parentId -> builder.attribute(Attributes.PARENT, parentId));
+        game.view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)
+                .ifPresent(parentLogId -> builder.attribute(Attributes.PARENT_LOG_ID, parentLogId));
         game.registerEntity(builder.build());
         game.view().set(Attributes.GAME_ACTION, promptId);
         GameActionView promptView = game.getView(promptId, GameActionView.class);
         promptView.initGameAction();
+        game.view().recordActionLog(promptView);
     }
 
     private static void resolveRescueSelfAction(Game game, ActionView action) {
@@ -1588,10 +1603,13 @@ public final class StandardGameActions {
                 .attribute(Attributes.TARGET_MINION, victim.id());
         game.view().optionalId(Attributes.GAME_ACTION)
                 .ifPresent(parentId -> builder.attribute(Attributes.PARENT, parentId));
+        game.view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)
+                .ifPresent(parentLogId -> builder.attribute(Attributes.PARENT_LOG_ID, parentLogId));
         game.registerEntity(builder.build());
         game.view().set(Attributes.GAME_ACTION, promptId);
         GameActionView promptView = game.getView(promptId, GameActionView.class);
         promptView.initGameAction();
+        game.view().recordActionLog(promptView);
         return true;
     }
 
@@ -1684,6 +1702,10 @@ public final class StandardGameActions {
             }
         }
         victim.burn(Region.ASH_HEAP);
+        String diableristName = diablerist.optionalCard().map(Card::name).orElse("Vampire");
+        String victimName = victim.optionalCard().map(Card::name).orElse("Vampire");
+        String bloodSuffix = victimBlood > 0 ? " (+" + victimBlood + " blood)" : "";
+        game.view().appendCurrentActionLogDetail(diableristName + " diablerized " + victimName + bloodSuffix);
         diablerist.reconcile();
         if (diableristCtrlId != null) {
             PlayerView ctrlPlayer = resolvePlayerView(game, diableristCtrlId);
@@ -1732,10 +1754,13 @@ public final class StandardGameActions {
                         .attribute(Attributes.TARGET_MINION, target.id());
                 game.view().optionalId(Attributes.GAME_ACTION)
                         .ifPresent(parentId -> builder.attribute(Attributes.PARENT, parentId));
+                game.view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)
+                        .ifPresent(parentLogId -> builder.attribute(Attributes.PARENT_LOG_ID, parentLogId));
                 game.registerEntity(builder.build());
                 game.view().set(Attributes.GAME_ACTION, promptId);
                 GameActionView promptView = game.getView(promptId, GameActionView.class);
                 promptView.initGameAction();
+                game.view().recordActionLog(promptView);
                 return;
             }
         }
@@ -3561,6 +3586,14 @@ public final class StandardGameActions {
         card.moveTo(Region.IN_PLAY);
         actingMinion.attachView(card);
         game.checkContest(card);
+        String actorName = actingMinion.optionalCard().map(Card::name).orElse("Minion");
+        String cardName = card.optionalCard().map(Card::name).orElse("card");
+        boolean isRetainer = card.optionalCard()
+                .map(c -> "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
+                .orElse(false);
+        String verb = isRetainer ? "employed " : "equipped ";
+        String lifeSuffix = life > 0 ? " (" + life + " life)" : "";
+        game.view().appendCurrentActionLogDetail(actorName + " " + verb + cardName + lifeSuffix);
         action.actingPlayer().ifPresent(PlayerView::reconcile);
         card.optionalId(Attributes.CONTROLLER)
                 .flatMap(id -> Optional.ofNullable(resolvePlayerView(game, id)))
@@ -3798,6 +3831,8 @@ public final class StandardGameActions {
         }
         action.actingMinion().ifPresent(actor -> actor.markUsedThisTurn("recruit_ally"));
         game.checkContest(card);
+        String allyName = card.optionalCard().map(Card::name).orElse("Ally");
+        game.view().appendCurrentActionLogDetail("recruited " + allyName + " (" + life + " life)");
         action.actingPlayer().ifPresent(PlayerView::reconcile);
         card.optionalId(Attributes.CONTROLLER)
                 .flatMap(id -> Optional.ofNullable(resolvePlayerView(game, id)))

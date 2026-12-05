@@ -35,8 +35,6 @@ import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.events.Events;
-import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
-import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -2820,29 +2818,39 @@ final class StandardCardsAlliesAndRetainers {
                                                                 && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
                                                                                 provider.optionalString(Attributes.EFFECT_LEVEL)
                                                                                                 .orElse(null))
-                                                                && !provider.isUsedThisTurn("keep")
+                                                                && !provider.isUsedThisTurn()
                                                                 && subject != null
                                                                 && subject.id().equals(provider.controllerId()))
                                                 .evaluate((game, av) -> av.provider().ifPresent(servitor -> {
                                                         StandardGameActions.payPool(game,
                                                                         av.controller().as(PlayerView.class), 1);
-                                                        servitor.markUsedThisTurn("keep");
+                                                        servitor.markUsedThisTurn();
                                                         game.reconcile();
                                                 })))
-                                .trigger(TriggerDefinitionBuilder.create("102296:unlock_burn")
-                                                .name("Spectral Servitor (Unlock Phase Burn)")
-                                                .onPhaseEnd(Phase.UNLOCK)
-                                                .subjectScope(TriggerSubjectScope.CONTROLLER)
-                                                .matchSubject(true)
-                                                .optional(false)
-                                                .effect((game, trigger, context) -> trigger.source(game)
-                                                                .filter(servitor -> servitor.isInPlay()
-                                                                                && !servitor.isContested()
-                                                                                && !servitor.isUsedThisTurn("keep"))
-                                                                .ifPresent(servitor -> StandardGameActions
-                                                                                .burnPermanentToAshHeap(game,
-                                                                                                servitor)))
-                                                .build()));
+                                .providedGameAction(GameActionDefinitionBuilder.create("102296:unlock_burn")
+                                                .name("Spectral Servitor: Burn")
+                                                .use()
+                                                .mandatory()
+                                                .assignable(isPlayer())
+                                                .usable(allOf(
+                                                                isPlayer(),
+                                                                inPhase(Phase.UNLOCK),
+                                                                inWindow(GameWindow.UNLOCK_PHASE),
+                                                                isActivePlayer(),
+                                                                (game, subject) -> game != null
+                                                                                && game.view().currentGameAction()
+                                                                                                .isEmpty()))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && !provider.isUsedThisTurn()
+                                                                && subject != null
+                                                                && subject.id().equals(provider.controllerId()))
+                                                .evaluate((game, av) -> av.provider().ifPresent(servitor -> {
+                                                        servitor.markUsedThisTurn();
+                                                        StandardGameActions.burnPermanentToAshHeap(game, servitor);
+                                                        game.reconcile();
+                                                }))));
 
                 add(cards, CardBuilder.create("101853")
                                 .name("Spiritual Protector")

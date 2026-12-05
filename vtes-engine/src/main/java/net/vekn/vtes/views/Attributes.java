@@ -337,8 +337,14 @@ public interface Attributes {
     String ACTION_LOG_SEQUENCE = "actionLogSequence";
     /** Attribute key for the {@code ACTION_LOG} entity UUID of the currently ongoing minion action. */
     String CURRENT_ACTION_LOG_ID = "currentActionLogId";
+    /** Attribute key for the {@code ACTION_LOG} entity UUID of the currently executing root master card. */
+    String CURRENT_MASTER_LOG_ID = "currentMasterLogId";
     /** Attribute key linking a {@code GAME_ACTION} entity to its corresponding {@code ACTION_LOG} entry UUID. */
     String ACTION_LOG_ID = "actionLogId";
+    /** Attribute key on a follow-up {@code GAME_ACTION} entity specifying the explicit parent {@code ACTION_LOG} UUID. */
+    String PARENT_LOG_ID = "parentLogId";
+    /** Attribute key on a {@code GAME_ACTION} entity marking that gathered arguments were already formatted into its log entry. */
+    String LOG_ARGS_ENRICHED = "logArgsEnriched";
     /** Attribute key for the {@link net.vekn.vtes.enums.GameActionType} of an {@code ACTION_LOG} entry. */
     String ACTION_TYPE = "actionType";
     /** Attribute key for the acting or subject minion display name on an {@code ACTION_LOG} entry. */
@@ -607,8 +613,6 @@ public interface Attributes {
     String CAPUCHIN_SKIP_SELF_REPLACE = "capuchinSkipSelfReplace";
     /** Boolean flag on {@code ActionView} marking an undirected Nosferatu action to unlock the actor on success via {@code Warsaw Station}. */
     String WARSAW_STATION_UNLOCK = "warsawStationUnlock";
-    /** Integer attribute on {@code PlayerView} tracking remaining {@code Smiling Jack, The Anarch} unlock-phase counters to pay. */
-    String SMILING_JACK_PENDING = "smilingJackPending";
     /** Combat UUID on {@code Guardian Angel} tracking the combat in which its once-per-combat damage prevention was used. */
     String GUARDIAN_ANGEL_PREVENT_COMBAT_ID = "guardianAngelPreventCombatId";
     /** Second target card UUID argument used by two-card-target actions such as {@code Lenelle, Mambo of Birmingham}. */
@@ -661,10 +665,6 @@ public interface Attributes {
     String TIMED_RESTRICTIONS = "timedRestrictions";
     /** Boolean flag on {@code CombatEffectView} marking that its strike resolved ({@code Pass Through Shadow}). */
     String STRIKE_RESOLVED = "strikeResolved";
-    /** Integer attribute on {@code PlayerView} tracking remaining {@code The Gate of Acheron} unlock-phase counters to pay. */
-    String GATE_OF_ACHERON_PENDING = "gateOfAcheronPending";
-    /** Integer attribute on {@code PlayerView} tracking remaining {@code Constant Revolution} unlock-phase counters to pay. */
-    String CONSTANT_REVOLUTION_PENDING = "constantRevolutionPending";
     /** Comma-delimited {@code minionId:amount} bonus votes on {@code ReferendumView}. */
     String MINION_BONUS_VOTES = "minionBonusVotes";
     /** Boolean flag on {@code ActionEffectView} marking that a one-shot next-reaction cost modifier was consumed. */

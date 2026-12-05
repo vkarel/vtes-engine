@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.GameActionArgument;
@@ -21,6 +22,7 @@ import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.ReferendumState;
@@ -1354,6 +1356,8 @@ public class ReferendumView extends View {
         }
 
         writeCastVotes(entries);
+        VoteEntry latest = entries.getLast();
+        recordVoteActionLog(playerId, latest.kind(), sourceId, side, latest.amount());
         set(Attributes.CONSECUTIVE_PASSES, 0);
         set(Attributes.IMPULSE_PLAYER, playerId);
         syncGameWindow();
@@ -1388,6 +1392,7 @@ public class ReferendumView extends View {
         List<VoteEntry> entries = new ArrayList<>(parseCastVotes());
         entries.add(new VoteEntry(VoteKind.PLAYER, sourceId, playerId, side, amount));
         writeCastVotes(entries);
+        recordVoteActionLog(playerId, VoteKind.PLAYER, sourceId, side, amount);
         set(Attributes.CONSECUTIVE_PASSES, 0);
         set(Attributes.IMPULSE_PLAYER, playerId);
         syncGameWindow();
@@ -1440,10 +1445,121 @@ public class ReferendumView extends View {
         List<BallotEntry> entries = new ArrayList<>(parseCastBallots());
         entries.add(new BallotEntry(minionId, playerId, side));
         writeCastBallots(entries);
+        recordBallotActionLog(playerId, minionId, side);
         set(Attributes.CONSECUTIVE_PASSES, 0);
         set(Attributes.IMPULSE_PLAYER, playerId);
         syncGameWindow();
         context.leave();
+    }
+
+    /**
+     * Resolves (or lazily creates for standalone referendums such as a Blood Hunt)
+     * the parent {@link ActionLogView} UUID under which referendum votes, ballots,
+     * terms, and outcomes are recorded.
+     *
+     * @return parent {@link ActionLogView} UUID, or {@code null} if no game view is present
+     */
+    public UUID resolveLogTargetId() {
+        if (game().views().noneMatch(GameView.class::isInstance)) {
+            return null;
+        }
+        Optional<UUID> existing = optionalId(Attributes.ACTION_LOG_ID);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        GameView gv = game().view();
+        Optional<UUID> activeParent = gv.optionalId(Attributes.CURRENT_ACTION_LOG_ID)
+                .or(() -> gv.optionalId(Attributes.CURRENT_MASTER_LOG_ID));
+        if (activeParent.isPresent()) {
+            set(Attributes.ACTION_LOG_ID, activeParent.get());
+            return activeParent.get();
+        }
+        UUID caller = optionalId(Attributes.CALLING_PLAYER)
+                .or(() -> optionalId(Attributes.CONTROLLER))
+                .orElse(null);
+        if (caller == null) {
+            return null;
+        }
+        String label = isBloodHunt()
+                ? "Blood Hunt"
+                : optionalCardId()
+                        .map(id -> game().cards().byId(id))
+                        .map(Card::name)
+                        .orElse(definition().id());
+        String targetDetail = targetMinion()
+                .flatMap(View::optionalCard)
+                .map(Card::name)
+                .map(name -> "target: " + name)
+                .orElse(null);
+        UUID rootId = gv.recordChildActionLog(
+                null,
+                caller,
+                callingMinionId().orElse(null),
+                GameActionType.REFERENDUM,
+                definition().id(),
+                label,
+                optionalCardId().orElse(null),
+                targetDetail);
+        if (rootId != null) {
+            set(Attributes.ACTION_LOG_ID, rootId);
+        }
+        return rootId;
+    }
+
+    private void recordVoteActionLog(UUID playerId, VoteKind kind, UUID sourceId, VoteSide side, int amount) {
+        UUID parentLogId = resolveLogTargetId();
+        if (parentLogId == null) {
+            return;
+        }
+        String tally = "(" + effectiveVotesFor() + " for, " + effectiveVotesAgainst() + " against)";
+        String voteWord = amount == 1 ? " vote " : " votes ";
+        if (kind == VoteKind.EDGE) {
+            game().view().recordChildActionLog(
+                    parentLogId,
+                    playerId,
+                    null,
+                    GameActionType.REFERENDUM,
+                    "referendum_burn_edge",
+                    "Burned The Edge",
+                    null,
+                    amount + voteWord + side.name() + " " + tally);
+            return;
+        }
+        UUID minionId = kind == VoteKind.MINION ? sourceId : null;
+        String sourcePrefix = "";
+        if (kind == VoteKind.PLAYER && sourceId != null && !sourceId.equals(playerId)) {
+            sourcePrefix = game().views()
+                    .filter(v -> sourceId.equals(v.id()))
+                    .findFirst()
+                    .flatMap(View::optionalCard)
+                    .map(c -> c.name() + ": ")
+                    .orElse("");
+        }
+        game().view().recordChildActionLog(
+                parentLogId,
+                playerId,
+                minionId,
+                GameActionType.REFERENDUM,
+                "referendum_vote",
+                "Cast votes",
+                null,
+                sourcePrefix + amount + voteWord + side.name() + " " + tally);
+    }
+
+    private void recordBallotActionLog(UUID playerId, UUID minionId, VoteSide side) {
+        UUID parentLogId = resolveLogTargetId();
+        if (parentLogId == null) {
+            return;
+        }
+        game().view().recordChildActionLog(
+                parentLogId,
+                playerId,
+                minionId,
+                GameActionType.REFERENDUM,
+                "referendum_ballot",
+                "Cast Priscus ballot",
+                null,
+                "1 ballot " + side.name());
     }
 
     /**

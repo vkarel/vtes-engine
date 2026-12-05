@@ -18,6 +18,7 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.BlockRestrictionPredicate;
 import net.vekn.vtes.effects.GameActionArgument;
 import net.vekn.vtes.effects.ReferendumDefinition;
@@ -1911,7 +1912,7 @@ public class ActionView extends View {
                     blockerId,
                     "block_succeeded",
                     "Block succeeded",
-                    intercept() + " vs " + stealth());
+                    "intercept " + intercept() + " vs stealth " + stealth());
             enterResolving(ActionOutcome.BLOCKED);
             context.leave();
             return;
@@ -1926,7 +1927,7 @@ public class ActionView extends View {
                     blockerId,
                     "block_succeeded",
                     "Block succeeded",
-                    intercept() + " vs " + stealth());
+                    "intercept " + intercept() + " vs stealth " + stealth());
             enterResolving(ActionOutcome.BLOCKED);
         } else {
             UUID blockerId = blockingMinionId().orElse(null);
@@ -1936,7 +1937,7 @@ public class ActionView extends View {
                     blockerId,
                     "block_failed",
                     "Block failed",
-                    intercept() + " vs " + stealth());
+                    "intercept " + intercept() + " vs stealth " + stealth());
             returnFromFailedOrCeasedBlock(blockerId);
         }
         context.leave();
@@ -1997,6 +1998,111 @@ public class ActionView extends View {
             game().view().currentReferendum().ifPresent(ref -> ref.onEffectAttached(effectView));
         }
         context.leave();
+    }
+
+    /**
+     * Appends automatic gameplay delta summaries (stealth, intercept, bleed, hunt, votes,
+     * block declarations, redirections, and action cancellations) to {@code actionView}'s
+     * {@link ActionLogView} entry after attaching {@code effectView}.
+     *
+     * @param actionView         the committed modifier or reaction game action view
+     * @param effectView         the newly attached action effect view
+     * @param stealthBefore      effective action stealth prior to attachment
+     * @param interceptBefore    effective action intercept prior to attachment
+     * @param bleedBefore        effective bleed amount prior to attachment
+     * @param huntBefore         effective hunt amount prior to attachment
+     * @param votesBefore        action-level bonus votes prior to attachment
+     * @param hadBlockerBefore   whether a blocking minion was already declared prior to attachment
+     * @param targetPlayerBefore target player UUID prior to attachment, or {@code null}
+     * @param subjectVotesBefore subject minion bonus votes prior to attachment
+     */
+    public void recordEffectLogDeltas(
+            GameActionView actionView,
+            ActionEffectView effectView,
+            int stealthBefore,
+            int interceptBefore,
+            int bleedBefore,
+            int huntBefore,
+            int votesBefore,
+            boolean hadBlockerBefore,
+            UUID targetPlayerBefore,
+            int subjectVotesBefore) {
+        if (actionView == null || effectView == null) {
+            return;
+        }
+        UUID logId = actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null);
+        if (logId == null) {
+            return;
+        }
+        List<String> deltas = new ArrayList<>();
+
+        int stealthDelta = stealth() - stealthBefore;
+        if (stealthDelta != 0) {
+            deltas.add(formatSigned(stealthDelta) + " stealth");
+        }
+
+        int interceptDelta;
+        boolean startedBlock = !hadBlockerBefore && blockingMinionId().isPresent();
+        if (hadBlockerBefore) {
+            interceptDelta = intercept() - interceptBefore;
+        } else {
+            interceptDelta = computeEffectAttributeDelta(effectView, Attributes.INTERCEPT);
+        }
+        if (interceptDelta != 0) {
+            deltas.add(formatSigned(interceptDelta) + " intercept");
+        }
+        if (startedBlock) {
+            deltas.add("declares block (intercept " + intercept() + " vs stealth " + stealth() + ")");
+        }
+
+        int bleedDelta = bleedAmount() - bleedBefore;
+        if (bleedDelta != 0) {
+            deltas.add(formatSigned(bleedDelta) + " bleed");
+        }
+
+        int huntDelta = huntAmount() - huntBefore;
+        if (huntDelta != 0) {
+            deltas.add(formatSigned(huntDelta) + " hunt");
+        }
+
+        int subjectVotesAfter = actionView.subject()
+                .map(s -> s.integerValue(Attributes.VOTES, 0).value())
+                .orElse(subjectVotesBefore);
+        int votesDelta = (integerValue(Attributes.VOTES, 0).value() - votesBefore)
+                + (subjectVotesAfter - subjectVotesBefore);
+        if (votesDelta != 0) {
+            deltas.add(formatSigned(votesDelta) + " votes");
+        }
+
+        UUID targetPlayerAfter = targetPlayerId().orElse(null);
+        if (targetPlayerAfter != null && !targetPlayerAfter.equals(targetPlayerBefore)) {
+            String targetName = findView(game(), targetPlayerAfter)
+                    .flatMap(v -> v.optionalString(Attributes.PLAYER_NAME))
+                    .orElse("Player");
+            deltas.add("redirected to " + targetName);
+        }
+
+        if (outcome().filter(o -> o == ActionOutcome.FAILED).isPresent()) {
+            deltas.add("action ended");
+        }
+
+        if (!deltas.isEmpty()) {
+            game().view().appendActionLogDetail(logId, String.join(" · ", deltas));
+        }
+    }
+
+    private int computeEffectAttributeDelta(ActionEffectView effectView, String attribute) {
+        Value<String> val = Value.of("0");
+        for (AttributeEffect ae : effectView.definition().attributeEffects()) {
+            if (attribute.equals(ae.attribute()) && ae.test(effectView, this)) {
+                val = ae.alter(this, val);
+            }
+        }
+        return Conversions.optionalInteger(val.value()).orElse(0);
+    }
+
+    private static String formatSigned(int value) {
+        return value > 0 ? "+" + value : Integer.toString(value);
     }
 
     /**

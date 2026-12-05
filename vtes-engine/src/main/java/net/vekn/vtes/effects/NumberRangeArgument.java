@@ -55,6 +55,15 @@ public final class NumberRangeArgument implements GameActionArgument {
         return name;
     }
 
+    /**
+     * Returns the optional display unit for this numeric range (for example {@code "blood"} or {@code "pool"}).
+     *
+     * @return optional display unit, or {@code null} when unspecified
+     */
+    public String unit() {
+        return unit;
+    }
+
     @Override
     public void evaluate(GameActionView actionView) {
         Objects.requireNonNull(actionView, "actionView is null");

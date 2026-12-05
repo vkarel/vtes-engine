@@ -17,7 +17,12 @@ import net.vekn.vtes.Constants;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.effects.AllocationArgument;
+import net.vekn.vtes.effects.EntityChoiceArgument;
+import net.vekn.vtes.effects.GameActionArgument;
 import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.NumberRangeArgument;
+import net.vekn.vtes.effects.OptionChoiceArgument;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.TimedMinionRestrictions;
 import net.vekn.vtes.enums.DrawActionRole;
@@ -239,8 +244,11 @@ public class GameView extends View {
                 .requireNonNull(phase, "Phase is null");
         Phase previous = phase();
         Optional<UUID> activeId = optionalId(Attributes.ACTIVE_PLAYER);
-        if (previous != phase && activeId.isPresent()) {
-            fireTriggers(TriggerContext.phaseEnd(previous, activeId.get()));
+        if (previous != phase) {
+            clearCurrentMasterLog();
+            if (activeId.isPresent()) {
+                fireTriggers(TriggerContext.phaseEnd(previous, activeId.get()));
+            }
         }
         set(Attributes.PHASE, phase);
         set(Attributes.GAME_WINDOW, baseWindowForPhase(phase));
@@ -539,7 +547,17 @@ public class GameView extends View {
         return actionView;
     }
 
-    private void recordActionLog(GameActionView actionView) {
+    /**
+     * Records a serialized {@link ActionLogView} entry for the given {@link GameActionView},
+     * linking it under its explicit parent log, stacked parent game action, active master card,
+     * or active minion action as appropriate. Safe to call multiple times (no-op if already logged).
+     *
+     * @param actionView the initialized game action view to log
+     */
+    public void recordActionLog(GameActionView actionView) {
+        if (actionView == null || actionView.optionalId(Attributes.ACTION_LOG_ID).isPresent()) {
+            return;
+        }
         GameActionDefinition def = actionView.definition();
         String defId = def.id();
         if (def.drawRole() != DrawActionRole.NONE
@@ -551,21 +569,30 @@ public class GameView extends View {
             return;
         }
 
-        UUID parentLogId = actionView.optionalId(Attributes.PARENT)
-                .flatMap(parentId -> game().views()
-                        .filter(v -> parentId.equals(v.id()))
-                        .findFirst())
-                .flatMap(parent -> parent.optionalId(Attributes.ACTION_LOG_ID))
+        UUID parentLogId = actionView.optionalId(Attributes.PARENT_LOG_ID)
+                .or(() -> actionView.optionalId(Attributes.PARENT)
+                        .flatMap(parentId -> game().views()
+                                .filter(v -> parentId.equals(v.id()))
+                                .findFirst())
+                        .flatMap(parent -> parent.optionalId(Attributes.ACTION_LOG_ID)))
                 .orElse(null);
 
         if (parentLogId == null
                 && def.type() != GameActionType.ACTION
                 && def.type() != GameActionType.MASTER) {
-            parentLogId = optionalId(Attributes.CURRENT_ACTION_LOG_ID).orElse(null);
+            parentLogId = optionalId(Attributes.CURRENT_MASTER_LOG_ID)
+                    .or(() -> optionalId(Attributes.CURRENT_ACTION_LOG_ID))
+                    .or(() -> currentCombat().flatMap(c -> c.optionalId(Attributes.ACTION_LOG_ID)))
+                    .or(() -> currentReferendum().flatMap(r -> r.optionalId(Attributes.ACTION_LOG_ID)))
+                    .orElse(null);
         }
 
         UUID playerId = actionView.controllerId();
-        String playerName = player(playerId).optionalString(Attributes.PLAYER_NAME).orElse("Player");
+        String playerName = game().views()
+                .filter(v -> playerId.equals(v.id()) && v instanceof PlayerView)
+                .findFirst()
+                .flatMap(v -> v.optionalString(Attributes.PLAYER_NAME))
+                .orElse("Player");
 
         View subjectView = actionView.subject().orElse(null);
         View providerView = actionView.provider().orElse(null);
@@ -638,7 +665,65 @@ public class GameView extends View {
         actionView.set(Attributes.ACTION_LOG_ID, logId);
         if (def.type() == GameActionType.ACTION) {
             set(Attributes.CURRENT_ACTION_LOG_ID, logId);
+            if (parentLogId == null) {
+                clearCurrentMasterLog();
+            }
+        } else if (parentLogId == null && def.type() == GameActionType.MASTER) {
+            set(Attributes.CURRENT_MASTER_LOG_ID, logId);
         }
+    }
+
+    /**
+     * Clears the active root master log reference on this game view, if set.
+     */
+    public void clearCurrentMasterLog() {
+        optionalId(Attributes.CURRENT_MASTER_LOG_ID).ifPresent(ignored -> {
+            getEntity().set(Attributes.CURRENT_MASTER_LOG_ID, null);
+            markDirty();
+        });
+    }
+
+    /**
+     * Clears the active root master log reference if it matches {@code logId}.
+     *
+     * @param logId the log entry UUID to compare against
+     */
+    public void clearCurrentMasterLogIfMatches(UUID logId) {
+        if (logId != null && optionalId(Attributes.CURRENT_MASTER_LOG_ID).map(logId::equals).orElse(false)) {
+            clearCurrentMasterLog();
+        }
+    }
+
+    /**
+     * Appends {@code detail} to the specified {@link ActionLogView}'s {@link Attributes#LOG_DETAIL}
+     * unless {@code detail} is blank or already present as a segment.
+     *
+     * @param logId  the target {@link ActionLogView} entity UUID
+     * @param detail detail text to append
+     */
+    public void appendActionLogDetail(UUID logId, String detail) {
+        if (logId == null || detail == null || detail.isBlank()) {
+            return;
+        }
+        String trimmed = detail.trim();
+        game().views()
+                .filter(v -> logId.equals(v.id()) && v instanceof ActionLogView)
+                .map(ActionLogView.class::cast)
+                .findFirst()
+                .ifPresent(logView -> {
+                    String existing = logView.detail().orElse(null);
+                    if (existing == null || existing.isBlank()) {
+                        logView.set(Attributes.LOG_DETAIL, trimmed);
+                        return;
+                    }
+                    if (existing.equals(trimmed)
+                            || existing.startsWith(trimmed + " · ")
+                            || existing.endsWith(" · " + trimmed)
+                            || existing.contains(" · " + trimmed + " · ")) {
+                        return;
+                    }
+                    logView.set(Attributes.LOG_DETAIL, existing + " · " + trimmed);
+                });
     }
 
     /**
@@ -651,17 +736,291 @@ public class GameView extends View {
             return;
         }
         optionalId(Attributes.CURRENT_ACTION_LOG_ID)
-                .flatMap(logId -> game().views()
-                        .filter(v -> logId.equals(v.id()) && v instanceof ActionLogView)
-                        .map(ActionLogView.class::cast)
-                        .findFirst())
-                .ifPresent(logView -> {
-                    String existing = logView.detail().orElse(null);
-                    logView.set(Attributes.LOG_DETAIL,
-                            existing != null && !existing.isBlank()
-                                    ? existing + " · " + detail
-                                    : detail);
-                });
+                .ifPresent(logId -> appendActionLogDetail(logId, detail));
+    }
+
+    /**
+     * Formats gathered {@link GameActionArgument} values on {@code actionView} into concise
+     * human-readable detail segments (resolving entity names while redacting hidden regions)
+     * and appends them to the action's {@link ActionLogView}. Idempotent per game action.
+     *
+     * @param actionView the game action view whose gathered arguments should be summarized
+     */
+    public void enrichActionLogFromArguments(GameActionView actionView) {
+        if (actionView == null || actionView.optionalBoolean(Attributes.LOG_ARGS_ENRICHED, false)) {
+            return;
+        }
+        UUID logId = actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null);
+        if (logId == null) {
+            return;
+        }
+        GameActionDefinition def = actionView.definition();
+        if (StandardGameActions.GAME_OF_MALKAV_CHOOSE.equals(def.id())) {
+            actionView.set(Attributes.LOG_ARGS_ENRICHED, true);
+            return;
+        }
+        List<GameActionArgument> arguments = def.arguments();
+        if (arguments.isEmpty()) {
+            actionView.set(Attributes.LOG_ARGS_ENRICHED, true);
+            return;
+        }
+        List<String> segments = new ArrayList<>();
+        for (GameActionArgument arg : arguments) {
+            String raw = actionView.optionalString(arg.name()).orElse(null);
+            if (raw == null || raw.isBlank()) {
+                continue;
+            }
+            String formatted = formatArgumentForLog(actionView, arg, raw.trim());
+            if (formatted != null && !formatted.isBlank()) {
+                segments.add(formatted);
+            }
+        }
+        if (!segments.isEmpty()) {
+            appendActionLogDetail(logId, String.join(" · ", segments));
+        }
+        actionView.set(Attributes.LOG_ARGS_ENRICHED, true);
+    }
+
+    private String formatArgumentForLog(GameActionView actionView, GameActionArgument arg, String raw) {
+        GameActionArgument unwrapped = arg.unwrap();
+        if (unwrapped instanceof EntityChoiceArgument) {
+            return formatEntityChoiceForLog(unwrapped.name(), raw);
+        }
+        if (unwrapped instanceof NumberRangeArgument numArg) {
+            String unit = numArg.unit();
+            if (unit != null && !unit.isBlank()) {
+                return raw + " " + unit.trim();
+            }
+            if (Attributes.BLOOD_TO_BURN.equals(unwrapped.name())) {
+                return raw + " blood";
+            }
+            return raw;
+        }
+        if (unwrapped instanceof OptionChoiceArgument optArg) {
+            String formatted = optArg.formatValue(actionView, raw);
+            if (formatted.isBlank()) {
+                return null;
+            }
+            if (Attributes.CLAN.equals(unwrapped.name())) {
+                return "clan: " + formatted;
+            }
+            if (Attributes.SECT.equals(unwrapped.name())) {
+                return "sect: " + formatted;
+            }
+            if (Attributes.VOTE_SIDE.equals(unwrapped.name())) {
+                return "vote: " + formatted;
+            }
+            return formatted;
+        }
+        if (unwrapped instanceof AllocationArgument) {
+            return formatAllocationForLog(raw);
+        }
+        if (isTargetArgumentName(unwrapped.name()) || looksLikeUuidList(raw)) {
+            return formatEntityChoiceForLog(unwrapped.name(), raw);
+        }
+        if (Attributes.ALLOCATIONS.equals(unwrapped.name())) {
+            String formatted = formatAllocationForLog(raw);
+            if (formatted != null) {
+                return formatted;
+            }
+        }
+        return humanizeArgumentName(unwrapped.name()) + ": " + raw;
+    }
+
+    private String formatEntityChoiceForLog(String argName, String raw) {
+        String[] tokens = raw.split(",");
+        List<String> names = new ArrayList<>(tokens.length);
+        for (String token : tokens) {
+            String resolved = formatEntityReferenceForLog(token.trim());
+            if (resolved != null && !resolved.isBlank()) {
+                names.add(resolved);
+            }
+        }
+        if (names.isEmpty()) {
+            return null;
+        }
+        String joined = String.join(", ", names);
+        return isTargetArgumentName(argName)
+                ? "target: " + joined
+                : humanizeArgumentName(argName) + ": " + joined;
+    }
+
+    private String formatAllocationForLog(String raw) {
+        Map<UUID, Integer> allocations;
+        try {
+            allocations = StandardGameActions.parseAllocations(raw);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        List<String> entries = new ArrayList<>();
+        for (Map.Entry<UUID, Integer> entry : allocations.entrySet()) {
+            if (entry.getValue() == null || entry.getValue() <= 0) {
+                continue;
+            }
+            String entityName = formatEntityReferenceForLog(entry.getKey().toString());
+            if (entityName != null && !entityName.isBlank()) {
+                entries.add(entityName + ": " + entry.getValue());
+            }
+        }
+        return entries.isEmpty() ? null : String.join(", ", entries);
+    }
+
+    private static boolean looksLikeUuidList(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return false;
+        }
+        for (String token : raw.split(",")) {
+            String trimmed = token.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            try {
+                UUID.fromString(trimmed);
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private String formatEntityReferenceForLog(String uuidToken) {
+        if (uuidToken == null || uuidToken.isBlank()) {
+            return null;
+        }
+        UUID entityId;
+        try {
+            entityId = UUID.fromString(uuidToken);
+        } catch (IllegalArgumentException e) {
+            return uuidToken;
+        }
+        Optional<View> viewOpt = game().views()
+                .filter(v -> entityId.equals(v.id()))
+                .findFirst();
+        if (viewOpt.isEmpty()) {
+            return null;
+        }
+        View view = viewOpt.get();
+        if (view instanceof PlayerView playerView) {
+            return playerView.optionalString(Attributes.PLAYER_NAME).orElse("Player");
+        }
+        Region region = view.optionalEnum(Attributes.REGION, Region.class, null);
+        if (region == Region.UNCONTROLLED) {
+            return "uncontrolled vampire";
+        }
+        if (region == Region.CRYPT) {
+            return "crypt card";
+        }
+        if (region == Region.LIBRARY) {
+            return "library card";
+        }
+        if (region == Region.HAND) {
+            return "hand card";
+        }
+        return view.optionalCard().map(Card::name).orElse(null);
+    }
+
+    private static boolean isTargetArgumentName(String argName) {
+        return Attributes.TARGET.equals(argName)
+                || Attributes.TARGET_MINION.equals(argName)
+                || Attributes.TARGET_MINION_2.equals(argName)
+                || Attributes.TARGET_MINIONS.equals(argName)
+                || Attributes.TARGET_PLAYER.equals(argName)
+                || Attributes.TARGET_PLAYERS.equals(argName)
+                || Attributes.TARGET_CARD.equals(argName)
+                || Attributes.TARGET_CARD_2.equals(argName)
+                || Attributes.EQUIPMENT_CARD.equals(argName)
+                || Attributes.DISCIPLINE_CARD.equals(argName);
+    }
+
+    private static String humanizeArgumentName(String argName) {
+        if (argName == null || argName.isBlank()) {
+            return "choice";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < argName.length(); i++) {
+            char c = argName.charAt(i);
+            if (Character.isUpperCase(c) && i > 0) {
+                sb.append(' ').append(Character.toLowerCase(c));
+            } else {
+                sb.append(Character.toLowerCase(c));
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Records a child {@link ActionLogView} entry under {@code parentLogId} (or as a root entry
+     * when {@code parentLogId} is {@code null}).
+     *
+     * @param parentLogId  optional parent {@link ActionLogView} UUID
+     * @param playerId     Methuselah UUID associated with the event, must not be null
+     * @param minionId     optional minion UUID associated with the event
+     * @param actionType   {@link GameActionType} classification of the entry, must not be null
+     * @param gameActionId static or synthetic event identifier, must not be null
+     * @param label        human-readable display label, must not be null
+     * @param cardId       optional static card ID
+     * @param detail       optional secondary detail text
+     * @return the newly registered {@link ActionLogView} UUID, or {@code null} if required inputs are missing
+     */
+    public UUID recordChildActionLog(
+            UUID parentLogId,
+            UUID playerId,
+            UUID minionId,
+            GameActionType actionType,
+            String gameActionId,
+            String label,
+            String cardId,
+            String detail) {
+        if (playerId == null || actionType == null || gameActionId == null || label == null) {
+            return null;
+        }
+        String playerName = game().views()
+                .filter(v -> playerId.equals(v.id()) && v instanceof PlayerView)
+                .findFirst()
+                .flatMap(v -> v.optionalString(Attributes.PLAYER_NAME))
+                .orElse("Player");
+        String minionName = minionId != null
+                ? game().views()
+                        .filter(v -> minionId.equals(v.id()))
+                        .findFirst()
+                        .filter(v -> !isHiddenCardRegion(v))
+                        .flatMap(View::optionalCard)
+                        .map(Card::name)
+                        .orElse(null)
+                : null;
+        int seq = optionalInteger(Attributes.ACTION_LOG_SEQUENCE, 0) + 1;
+        set(Attributes.ACTION_LOG_SEQUENCE, seq);
+
+        UUID logId = UUID.randomUUID();
+        Entity.Builder logBuilder = Entity.builder()
+                .id(logId)
+                .type(EntityType.ACTION_LOG)
+                .attribute(Attributes.OWNER, id())
+                .attribute(Attributes.CONTROLLER, playerId)
+                .attribute(Attributes.INDEX, seq)
+                .attribute(Attributes.ROUND, optionalInteger(Attributes.ROUND, 1))
+                .attribute(Attributes.PHASE, phase())
+                .attribute(Attributes.ACTION_TYPE, actionType)
+                .attribute(Attributes.GAME_ACTION_ID, gameActionId)
+                .attribute(Attributes.LOG_LABEL, label)
+                .attribute(Attributes.PLAYER_NAME, playerName);
+        if (parentLogId != null) {
+            logBuilder.attribute(Attributes.PARENT, parentLogId);
+        }
+        if (cardId != null && !cardId.isBlank()) {
+            logBuilder.attribute(Attributes.CARD_ID, cardId);
+        }
+        if (minionId != null) {
+            logBuilder.attribute(Attributes.ACTING_MINION, minionId);
+        }
+        if (minionName != null) {
+            logBuilder.attribute(Attributes.MINION_NAME, minionName);
+        }
+        if (detail != null && !detail.isBlank()) {
+            logBuilder.attribute(Attributes.LOG_DETAIL, detail);
+        }
+        game().registerEntity(logBuilder.build());
+        return logId;
     }
 
     /**
@@ -680,48 +1039,11 @@ public class GameView extends View {
             String gameActionId,
             String label,
             String detail) {
-        if (playerId == null || gameActionId == null || label == null) {
-            return;
-        }
         UUID parentLogId = optionalId(Attributes.CURRENT_ACTION_LOG_ID).orElse(null);
         if (parentLogId == null) {
             return;
         }
-        String playerName = player(playerId).optionalString(Attributes.PLAYER_NAME).orElse("Player");
-        String minionName = minionId != null
-                ? game().views()
-                        .filter(v -> minionId.equals(v.id()))
-                        .findFirst()
-                        .flatMap(View::optionalCard)
-                        .map(Card::name)
-                        .orElse(null)
-                : null;
-        int seq = optionalInteger(Attributes.ACTION_LOG_SEQUENCE, 0) + 1;
-        set(Attributes.ACTION_LOG_SEQUENCE, seq);
-
-        Entity.Builder logBuilder = Entity.builder()
-                .id(UUID.randomUUID())
-                .type(EntityType.ACTION_LOG)
-                .attribute(Attributes.OWNER, id())
-                .attribute(Attributes.CONTROLLER, playerId)
-                .attribute(Attributes.PARENT, parentLogId)
-                .attribute(Attributes.INDEX, seq)
-                .attribute(Attributes.ROUND, optionalInteger(Attributes.ROUND, 1))
-                .attribute(Attributes.PHASE, phase())
-                .attribute(Attributes.ACTION_TYPE, GameActionType.EVENT)
-                .attribute(Attributes.GAME_ACTION_ID, gameActionId)
-                .attribute(Attributes.LOG_LABEL, label)
-                .attribute(Attributes.PLAYER_NAME, playerName);
-        if (minionId != null) {
-            logBuilder.attribute(Attributes.ACTING_MINION, minionId);
-        }
-        if (minionName != null) {
-            logBuilder.attribute(Attributes.MINION_NAME, minionName);
-        }
-        if (detail != null && !detail.isBlank()) {
-            logBuilder.attribute(Attributes.LOG_DETAIL, detail);
-        }
-        game().registerEntity(logBuilder.build());
+        recordChildActionLog(parentLogId, playerId, minionId, GameActionType.EVENT, gameActionId, label, null, detail);
     }
 
     private static boolean isHiddenCardRegion(View view) {
@@ -1047,6 +1369,10 @@ public class GameView extends View {
         }
         optionalId(Attributes.GAME_ACTION)
                 .ifPresent(parentGameActionId -> builder.attribute(Attributes.PARENT, parentGameActionId.toString()));
+        optionalId(Attributes.CURRENT_ACTION_LOG_ID)
+                .or(() -> optionalId(Attributes.CURRENT_MASTER_LOG_ID))
+                .or(() -> currentReferendum().flatMap(r -> r.optionalId(Attributes.ACTION_LOG_ID)))
+                .ifPresent(parentLogId -> builder.attribute(Attributes.PARENT_LOG_ID, parentLogId.toString()));
 
         Entity entity = builder.build();
         game().registerEntity(entity);
@@ -1055,6 +1381,7 @@ public class GameView extends View {
 
         GameActionView termsActionView = game().getView(actionEntityId, GameActionView.class);
         termsActionView.initGameAction();
+        recordActionLog(termsActionView);
         return context.leave(termsActionView);
     }
 

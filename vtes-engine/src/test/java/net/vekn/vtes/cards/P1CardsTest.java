@@ -215,9 +215,12 @@ class P1CardsTest {
         t.resolveCurrentActionUnblocked();
         assertThat(rats.isInPlay()).isTrue();
 
-        // Mandatory trigger on controller's unlock phase burns 1 pool from prey (Bob)
-        t.pushAndHandle(Events.trigger(TriggerContext.phaseBegin(Phase.UNLOCK, t.alice().id())));
+        // Mandatory unlock-phase action on controller's unlock phase burns 1 pool from prey (Bob)
+        t.enterUnlockPhase(t.alice());
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.alice(), "100093:unlock_burn", t.alice(), rats);
         assertThat(t.bob().pool()).isEqualTo(19);
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
 
         // Burn in-play Army of Rats via (D) action by Bob's minion
         CardView bobMinion = addVampire(t, t.bob(), 5, 5, Map.of(), "Ventrue", Region.READY);
@@ -359,8 +362,11 @@ class P1CardsTest {
         t.pushAndHandle(Events.changeMinionRegion(tremere.id(), Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE));
         assertThat(t.alice().pool()).isEqualTo(16);
 
-        t.pushAndHandle(Events.trigger(TriggerContext.phaseBegin(Phase.UNLOCK, t.alice().id())));
+        t.enterUnlockPhase(t.alice());
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.alice(), "100698:unlock_burn", tremere, fame);
         assertThat(t.alice().pool()).isEqualTo(15);
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
     }
 
     @Test

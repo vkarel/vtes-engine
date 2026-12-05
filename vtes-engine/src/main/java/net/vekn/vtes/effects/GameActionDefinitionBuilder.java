@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.ToIntBiFunction;
@@ -1170,12 +1171,33 @@ public class GameActionDefinitionBuilder {
                     Optional<ActionView> ongoingOpt = game.view().currentAction();
                     if (ongoingOpt.isPresent()) {
                         ActionView ongoing = ongoingOpt.get();
+                        int stealthBefore = ongoing.stealth();
+                        int interceptBefore = ongoing.intercept();
+                        int bleedBefore = ongoing.bleedAmount();
+                        int huntBefore = ongoing.huntAmount();
+                        int votesBefore = ongoing.integerValue(Attributes.VOTES, 0).value();
+                        boolean hadBlockerBefore = ongoing.blockingMinionId().isPresent();
+                        UUID targetPlayerBefore = ongoing.targetPlayerId().orElse(null);
+                        int subjectVotesBefore = actionView.subject()
+                                .map(s -> s.integerValue(Attributes.VOTES, 0).value())
+                                .orElse(0);
                         if (actionEvaluator != null) {
                             actionEvaluator.accept(game, actionView);
                         }
                         ActionEffectView effectView = ActionEffectView.createFrom(
                                 game, ongoing, actionView, resolvedEffectDef);
                         ongoing.onEffectAttached(effectView);
+                        ongoing.recordEffectLogDeltas(
+                                actionView,
+                                effectView,
+                                stealthBefore,
+                                interceptBefore,
+                                bleedBefore,
+                                huntBefore,
+                                votesBefore,
+                                hadBlockerBefore,
+                                targetPlayerBefore,
+                                subjectVotesBefore);
                         actionView.provider().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
                         actionView.subject().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
                         return;

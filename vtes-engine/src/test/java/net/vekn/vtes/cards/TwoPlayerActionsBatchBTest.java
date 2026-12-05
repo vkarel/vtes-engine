@@ -399,11 +399,24 @@ class TwoPlayerActionsBatchBTest {
         passAllActionImpulse(f.game(), f.alice(), f.bob());
         assertThat(f.aliceVamp().optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
 
-        // Trigger UNLOCK phase begin for Alice -> both copies burn 1 pool each from Bob (30 -> 28)
+        // UNLOCK phase for Alice -> 2 mandatory Creeping Sabotage actions burn 1 pool each from Bob (30 -> 28)
         f.game().view().setActivePlayer(f.alice().id());
         f.game().queue().push(Events.switchPhase(Phase.UNLOCK));
         drain(f.game());
+        assertThat(f.game().view().canEndCurrentPhase()).isFalse();
+        f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .actionId("102213:unlock_burn")
+                .subjectId(f.alice().id()).providerId(cs1.id()).build());
+        drain(f.game());
+        assertThat(f.game().view().canEndCurrentPhase()).isFalse();
+        f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .actionId("102213:unlock_burn")
+                .subjectId(f.alice().id()).providerId(cs2.id()).build());
+        drain(f.game());
         assertThat(f.bob().optionalInteger(Attributes.POOL, 0)).isEqualTo(28);
+        assertThat(f.game().view().canEndCurrentPhase()).isTrue();
     }
 
     @Test
@@ -448,11 +461,18 @@ class TwoPlayerActionsBatchBTest {
         passAllActionImpulse(f.game(), f.alice(), f.bob());
         assertThat(augury.region()).isEqualTo(Region.IN_PLAY);
 
-        // Bob's unlock phase -> Bob burns 1 pool for bobTorpor
+        // Bob's unlock phase -> mandatory Augury of Doom action burns 1 pool for bobTorpor
         f.game().view().setActivePlayer(f.bob().id());
         f.game().queue().push(Events.switchPhase(Phase.UNLOCK));
         drain(f.game());
+        assertThat(f.game().view().canEndCurrentPhase()).isFalse();
+        f.game().input().receive(f.bobExtId(), ChooseGameAction.builder()
+                .gameId(f.game().id()).playerId(f.bob().id())
+                .actionId("102310:prey_unlock_burn")
+                .subjectId(f.bob().id()).providerId(augury.id()).build());
+        drain(f.game());
         assertThat(f.bob().optionalInteger(Attributes.POOL, 0)).isEqualTo(29);
+        assertThat(f.game().view().canEndCurrentPhase()).isTrue();
         assertThat(augury.region()).isEqualTo(Region.IN_PLAY);
 
         // Once Bob has no vampires in torpor, checkGameState burns Augury of Doom
