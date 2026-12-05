@@ -1003,6 +1003,86 @@ public class CombatView extends View {
     }
 
     /**
+     * Removes any queued pending end-of-combat region transition for {@code minionId}.
+     *
+     * @param minionId minion UUID, may be null
+     */
+    public void removePendingRegionChange(UUID minionId) {
+        if (minionId == null) {
+            return;
+        }
+        Map<UUID, PendingRegionChange> map = new LinkedHashMap<>(pendingRegionChanges());
+        if (map.remove(minionId) != null) {
+            set(Attributes.PENDING_REGION_CHANGES, PendingRegionChange.encodeMap(map));
+        }
+    }
+
+    /**
+     * Defers {@code minionId}'s pending torpor transition until the end of this
+     * combat ({@code Undead Persistence [for]}), clearing its active torpor
+     * transition while keeping it wounded for aggravated damage burn checks.
+     *
+     * @param minionId combatant vampire UUID, must not be null
+     */
+    public void applyUndeadPersistence(UUID minionId) {
+        Objects.requireNonNull(minionId, "minionId is null");
+        removePendingRegionChange(minionId);
+        String key = isActingMinion(minionId)
+                ? Attributes.ACTING_UNDEAD_PERSISTENCE
+                : Attributes.DEFENDING_UNDEAD_PERSISTENCE;
+        set(key, true);
+    }
+
+    /**
+     * Returns {@code true} if {@code minionId} has {@code Undead Persistence [for]}
+     * deferring its torpor transition until the end of this combat.
+     *
+     * @param minionId minion UUID, may be null
+     * @return {@code true} when Undead Persistence is active on {@code minionId}
+     */
+    public boolean hasUndeadPersistence(UUID minionId) {
+        if (minionId == null || !isCombatant(minionId)) {
+            return false;
+        }
+        String key = isActingMinion(minionId)
+                ? Attributes.ACTING_UNDEAD_PERSISTENCE
+                : Attributes.DEFENDING_UNDEAD_PERSISTENCE;
+        return optionalBoolean(key, false);
+    }
+
+    /**
+     * Returns {@code true} if either combatant has {@code Undead Persistence [for]}
+     * active during this combat.
+     *
+     * @return {@code true} when either combatant has deferred torpor
+     */
+    public boolean hasAnyUndeadPersistence() {
+        return optionalBoolean(Attributes.ACTING_UNDEAD_PERSISTENCE, false)
+                || optionalBoolean(Attributes.DEFENDING_UNDEAD_PERSISTENCE, false);
+    }
+
+    /**
+     * Records that a card was played during this combat, resetting the
+     * no-card-played stalemate counter and resetting any in-play {@code Trap}
+     * counters back to {@code 3}.
+     *
+     * @param playedCardId entity UUID of the card played, may be null
+     */
+    public void recordCardPlayedInCombat(UUID playedCardId) {
+        set(Attributes.CARD_PLAYED_THIS_ROUND, true);
+        set(Attributes.ROUNDS_WITHOUT_CARD_PLAYED, 0);
+        for (CombatEffectView effect : attachedEffects()) {
+            if ("102012:trap".equals(effect.definition().id())) {
+                effect.sourceCardId()
+                        .filter(id -> !id.equals(playedCardId))
+                        .flatMap(this::findViewById)
+                        .filter(View::isInPlay)
+                        .ifPresent(trapCard -> trapCard.set(Attributes.COUNTERS, 3));
+            }
+        }
+    }
+
+    /**
      * Returns the queued {@link PendingRegionChange} for {@code minionId}, if any.
      *
      * @param minionId minion UUID, may be null
@@ -1200,6 +1280,20 @@ public class CombatView extends View {
     }
 
     /**
+     * Returns total unprevented damage inflicted on {@code minionId} during the
+     * previous round of this combat ({@code 0} on round 1).
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @return unprevented damage points inflicted in the previous round
+     */
+    public int damageInflictedPrevRound(UUID minionId) {
+        String key = isActingMinion(Objects.requireNonNull(minionId, "minionId is null"))
+                ? Attributes.ACTING_DAMAGE_INFLICTED_PREV_ROUND
+                : Attributes.DEFENDING_DAMAGE_INFLICTED_PREV_ROUND;
+        return optionalInteger(key, 0);
+    }
+
+    /**
      * Evaluates the effective combat strength of {@code minionId}, combining its
      * minion strength
      * (base card/entity strength plus equipment/card attribute effects) with
@@ -1238,6 +1332,11 @@ public class CombatView extends View {
                 boolean sup = Attributes.EFFECT_LEVEL_SUPERIOR.equals(
                         attached.optionalString(Attributes.EFFECT_LEVEL).orElse(null));
                 delta += sup ? 2 : 1;
+            }
+            if (attached.isInPlay()
+                    && !attached.isContested()
+                    && "100611".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))) {
+                delta += damageInflictedPrevRound(minionId);
             }
         }
         UUID minionCtrlId = minion.optionalId(Attributes.CONTROLLER).orElse(null);
@@ -1312,6 +1411,8 @@ public class CombatView extends View {
         set(Attributes.DEFENDING_DODGED, false);
         set(Attributes.ACTING_BLOOD_LOST_TO_DAMAGE_ROUND, 0);
         set(Attributes.DEFENDING_BLOOD_LOST_TO_DAMAGE_ROUND, 0);
+        set(Attributes.ACTING_DAMAGE_INFLICTED_PREV_ROUND, optionalInteger(Attributes.ACTING_DAMAGE_INFLICTED_ROUND, 0));
+        set(Attributes.DEFENDING_DAMAGE_INFLICTED_PREV_ROUND, optionalInteger(Attributes.DEFENDING_DAMAGE_INFLICTED_ROUND, 0));
         set(Attributes.ACTING_DAMAGE_INFLICTED_ROUND, 0);
         set(Attributes.DEFENDING_DAMAGE_INFLICTED_ROUND, 0);
         set(Attributes.ACTING_WEAPON_DAMAGE_SUPPRESSED_ROUND, false);
@@ -1905,6 +2006,10 @@ public class CombatView extends View {
                 "Maneuver grant does not permit target range " + targetRange);
         context.require(() -> grant.isUsable(game(), this, minion, sourceView),
                 "Maneuver grant is not currently usable");
+        if (grant.bloodCost() > 0) {
+            context.require(() -> minion.optionalInteger(Attributes.BLOOD, 0) >= grant.bloodCost(),
+                    "Minion lacks blood required to activate maneuver grant");
+        }
 
         boolean providesStrike = sourceView.optionalCard().flatMap(Card::weaponDefinition).isPresent()
                 || (sourceView instanceof CombatEffectView ce && ce.definition().strikeDefinition().isPresent());
@@ -2227,6 +2332,7 @@ public class CombatView extends View {
             String token = usageToken(minionId, sourceView.id(), grant.grantId());
             if (grant.appliesTo(currentRange)
                     && isGrantUsageAvailable(grant.usage(), token)
+                    && (grant.bloodCost() <= 0 || minion.optionalInteger(Attributes.BLOOD, 0) >= grant.bloodCost())
                     && grant.isUsable(game(), this, minion, sourceView)) {
                 CombatRange targetRange = grant.direction().targetRange(currentRange);
                 if ((targetRange != CombatRange.CLOSE || !isManeuverToCloseForbidden(minionId))
@@ -2406,10 +2512,12 @@ public class CombatView extends View {
                             return;
                         }
                         StrikeDefinition strikeDef = weapon.strike();
+                        boolean effectiveWeaponFirstStrike = strikeDef.firstStrike()
+                                || hasInnateGunFirstStrike(striker, attached, weapon);
                         StrikeCandidate candidate = StrikeCandidate.builder(StrikeKind.WEAPON_STRIKE)
                                 .weaponCardId(attached.id())
                                 .strikeDefinitionId(strikeDef.id())
-                                .firstStrike(strikeDef.firstStrike())
+                                .firstStrike(effectiveWeaponFirstStrike)
                                 .allowedRanges(strikeDef.allowedRanges())
                                 .build();
                         if (candidate.usableAt(currentRange)
@@ -2568,7 +2676,9 @@ public class CombatView extends View {
                 context.require(() -> strikeDef.usableAt(currentRange),
                         "Weapon strike is not usable at " + currentRange + " range");
                 usedWeapon = weaponDef;
-                effectiveFirstStrike = strikeDef.firstStrike() || firstStrike;
+                effectiveFirstStrike = strikeDef.firstStrike()
+                        || hasInnateGunFirstStrike(striker, weaponView, weaponDef)
+                        || firstStrike;
                 normalizedDefId = normalizedDefId != null ? normalizedDefId : strikeDef.id();
                 candidate = StrikeCandidate.builder(StrikeKind.WEAPON_STRIKE)
                         .weaponCardId(weaponCardId)
@@ -2799,7 +2909,7 @@ public class CombatView extends View {
     private void resumeNormalStrikesAfterFirstStrike() {
         setStep(CombatStep.RESOLVE_STRIKES);
         if (!isCombatantReadyAndStaying(actingMinionId()) || !isCombatantReadyAndStaying(defendingMinionId())) {
-            cleanupStrikePassState();
+            set(Attributes.TORPOR_INTERRUPTED_STEP, CombatStep.RESOLVE_STRIKES);
             setPressContinues(false);
             enterEndOfRound();
             return;
@@ -3270,6 +3380,7 @@ public class CombatView extends View {
             resumeNormalStrikesAfterFirstStrike();
         } else if (!isCombatantReadyAndStaying(actingMinionId())
                 || !isCombatantReadyAndStaying(defendingMinionId())) {
+            set(Attributes.TORPOR_INTERRUPTED_STEP, returnStep);
             setPressContinues(false);
             enterEndOfRound();
         } else {
@@ -3437,13 +3548,15 @@ public class CombatView extends View {
         // Step A: Mend normal damage first (mandatory when permitted)
         if (effectiveNormal > 0) {
             if (mendingForbidden) {
-                recordPendingRegionChangeIfNotBurned(vampireId, Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE);
+                if (!hasUndeadPersistence(vampireId)) {
+                    recordPendingRegionChangeIfNotBurned(vampireId, Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE);
+                }
             } else {
                 int mendable = Math.min(blood / costPerPoint, effectiveNormal);
                 int spent = mendable * costPerPoint;
                 blood -= spent;
                 bloodBurned += spent;
-                if (effectiveNormal > mendable) {
+                if (effectiveNormal > mendable && !hasUndeadPersistence(vampireId)) {
                     recordPendingRegionChangeIfNotBurned(
                             vampireId, Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE);
                 }
@@ -3457,7 +3570,8 @@ public class CombatView extends View {
             if (existing != null && existing.targetRegion() == Region.ASH_HEAP) {
                 break;
             }
-            if (existing == null) {
+            boolean alreadyWounded = existing != null || hasUndeadPersistence(vampireId);
+            if (!alreadyWounded) {
                 recordPendingRegionChange(
                         new PendingRegionChange(vampireId, Region.TORPOR, RegionChangeCause.AGGRAVATED_DAMAGE));
             } else if (blood > 0) {
@@ -3536,6 +3650,7 @@ public class CombatView extends View {
                 applyPendingDamageAndMending();
                 if (!isCombatantReadyAndStaying(actingMinionId())
                         || !isCombatantReadyAndStaying(defendingMinionId())) {
+                    set(Attributes.TORPOR_INTERRUPTED_STEP, CombatStep.PRESS);
                     setPressContinues(false);
                     enterEndOfRound();
                 }
@@ -3544,10 +3659,35 @@ public class CombatView extends View {
     }
 
     private void completeEndOfRound() {
+        CombatStep interrupted = optionalEnum(Attributes.TORPOR_INTERRUPTED_STEP, CombatStep.class, null);
+        if (interrupted != null) {
+            getEntity().set(Attributes.TORPOR_INTERRUPTED_STEP, null);
+            if (areBothCombatantsReadyAndStaying() && !combatEndedByStrike()) {
+                if (interrupted == CombatStep.RESOLVE_STRIKES) {
+                    resumeNormalStrikesAfterFirstStrike();
+                } else if (interrupted == CombatStep.PRESS) {
+                    enterPressStep();
+                } else {
+                    set(Attributes.CONSECUTIVE_PASSES, 0);
+                    setImpulsePlayer(actingPlayerId());
+                    setStep(interrupted);
+                }
+                return;
+            }
+            if (interrupted == CombatStep.RESOLVE_STRIKES) {
+                cleanupStrikePassState();
+            }
+        }
+        boolean cardPlayed = optionalBoolean(Attributes.CARD_PLAYED_THIS_ROUND, false);
+        int dryRounds = cardPlayed ? 0 : optionalInteger(Attributes.ROUNDS_WITHOUT_CARD_PLAYED, 0) + 1;
+        set(Attributes.ROUNDS_WITHOUT_CARD_PLAYED, dryRounds);
+        set(Attributes.CARD_PLAYED_THIS_ROUND, false);
+        boolean stalemate = hasAnyUndeadPersistence() && dryRounds >= 3;
         removeEffectsByDuration(CombatEffectDuration.ROUND);
         reconcile();
         boolean canContinue = pressContinues()
                 && !combatEndedByStrike()
+                && !stalemate
                 && isCombatantReadyAndStaying(actingMinionId())
                 && isCombatantReadyAndStaying(defendingMinionId());
         if (canContinue) {
@@ -3612,6 +3752,15 @@ public class CombatView extends View {
             game().queue().push(Events.changeMinionRegion(
                     change.minionId(), change.targetRegion(), change.cause()));
         }
+        for (UUID combatantId : List.of(actingMinionId(), defendingMinionId())) {
+            if (hasUndeadPersistence(combatantId)
+                    && pendingRegionChange(combatantId).isEmpty()
+                    && game().hasView(combatantId)
+                    && game().getView(combatantId).optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                game().queue().push(Events.changeMinionRegion(
+                        combatantId, Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE));
+            }
+        }
         for (PlayerView player : game().view().players()) {
             if (!player.isOusted()
                     && player.releaseDelayedCombatReplacements() > 0
@@ -3631,6 +3780,21 @@ public class CombatView extends View {
                 .anyMatch(v -> v.isInPlay()
                         && !v.isContested()
                         && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+    }
+
+    private boolean hasInnateGunFirstStrike(View striker, View weaponView, WeaponDefinition weaponDef) {
+        if (striker == null || weaponView == null || weaponDef == null || striker.isContested()) {
+            return false;
+        }
+        if (striker.integerValue(Attributes.GUN_FIRST_STRIKE, 0).value() <= 0) {
+            return false;
+        }
+        if (weaponDef.weaponType() != WeaponDefinition.WeaponType.RANGED) {
+            return false;
+        }
+        String weaponCardId = weaponView.optionalString(Attributes.CARD_ID).orElse("");
+        return !"100742".equals(weaponCardId) // Flamethrower
+                && !"101014".equals(weaponCardId); // Ivory Bow
     }
 
     private boolean isCombatantReadyAndStaying(UUID minionId) {

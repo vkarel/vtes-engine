@@ -187,8 +187,19 @@ final class StandardCardsCombatPart1 {
                 .name("Amaranth")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(isVampire())));
+                        .combat(CombatEffectDefinition.builder("100043:amaranth")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.END_OF_ROUND)
+                                .onAttach((game, combat, effect) -> effect.subject().ifPresent(diablerist -> {
+                                    View victim = game.getView(combat.opposingMinionId(diablerist.id()));
+                                    StandardGameActions.performCombatDiablerie(game, combat, diablerist, victim);
+                                })))
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                isVampire(),
+                                notLeavingReadyRegion(),
+                                opposingMinionGoingToTorpor(),
+                                StandardCardsCombat::isOpposingCombatantVampire))));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100047")
                 .name("Amria")
@@ -1115,8 +1126,19 @@ final class StandardCardsCombatPart1 {
                 .name("Boxed In")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(isMinion())));
+                        .combat(CombatEffectDefinition.builder("100244:press")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.PRESS)
+                                .initialUses(1)
+                                .pressGrant(PressGrant.builder("press")
+                                        .direction(PressDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build())
+                                .onAttach((game, combat, effect) -> effect.subject()
+                                        .ifPresent(s -> game.view().player(s.controllerId())
+                                                .addDelayedCombatReplacement())))
+                        .assignable(isMinion())
+                        .usable(StandardGameActions.handProviderUsable())));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100250")
                 .name("Breath of the Dragon")
@@ -1876,7 +1898,14 @@ final class StandardCardsCombatPart1 {
                 .name("Dead-End Alley")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("100504:press")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.PRESS)
+                                .initialUses(1)
+                                .pressGrant(PressGrant.builder("press")
+                                        .direction(PressDirection.CONTINUE)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build()))
                         .assignable(isMinion())));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100510")
@@ -2549,13 +2578,23 @@ final class StandardCardsCombatPart1 {
                 .disciplines("cel")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(StandardCardsCombat.stealWeaponStrikeEffect("100704:inf", false))
+                        .argument(StandardCardsCombat.opposingWeaponArgument())
                         .assignable(vampireWith("cel"))
-                        .usable(canPayBlood(1)))
+                        .usable(allOf(
+                                canPayBlood(1),
+                                inCombatRange(CombatRange.CLOSE),
+                                (game, subject) -> !StandardCardsCombat
+                                        .opposingCombatantWeapons(game, subject).isEmpty())))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(StandardCardsCombat.stealWeaponStrikeEffect("100704:sup", true))
+                        .argument(StandardCardsCombat.opposingWeaponArgument())
                         .assignable(vampireWithSuperior("cel"))
-                        .usable(canPayBlood(1))));
+                        .usable(allOf(
+                                canPayBlood(1),
+                                inCombatRange(CombatRange.CLOSE),
+                                (game, subject) -> !StandardCardsCombat
+                                        .opposingCombatantWeapons(game, subject).isEmpty()))));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100711")
                 .name("Fear of the Void Below")
@@ -3298,14 +3337,45 @@ final class StandardCardsCombatPart1 {
                 .type("Combat")
                 .disciplines("aus pot pro")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(allOf(vampireWith("aus"), hasSect(Sect.ANARCH))))
+                        .combat(CombatEffectDefinition.builder("100965:aus")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.BEFORE_RANGE)
+                                .onPressStep(StandardCardsCombat::resolveImprovisedTacticsAusPressStep))
+                        .assignable(allOf(vampireWith("aus"), hasSect(Sect.ANARCH)))
+                        .usable(allOf(
+                                isReady(),
+                                inCombatRound(1),
+                                StandardCardsCombat::notPlayedImprovisedTacticsThisCombat)))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(allOf(vampireWith("pot"), hasSect(Sect.ANARCH))))
+                        .combat(CombatEffectDefinition.builder("100965:pot")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.BEFORE_RANGE)
+                                .strikeDefinition(StrikeDefinition.fixedDamage(
+                                        "100965:pot",
+                                        StrikeKind.SPECIAL,
+                                        2,
+                                        DamageType.NORMAL,
+                                        Set.of(CombatRange.LONG),
+                                        false)))
+                        .assignable(allOf(vampireWith("pot"), hasSect(Sect.ANARCH)))
+                        .usable(allOf(
+                                isReady(),
+                                inCombatRound(1),
+                                StandardCardsCombat::notPlayedImprovisedTacticsThisCombat)))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(allOf(vampireWith("pro"), hasSect(Sect.ANARCH)))));
+                        .combat(CombatEffectDefinition.builder("100965:pro")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.BEFORE_RANGE)
+                                .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                        .direction(CombatRangeDirection.EITHER)
+                                        .usage(CombatGrantUsage.ONCE_PER_ROUND)
+                                        .bloodCost(1)
+                                        .build()))
+                        .assignable(allOf(vampireWith("pro"), hasSect(Sect.ANARCH)))
+                        .usable(allOf(
+                                isReady(),
+                                inCombatRound(1),
+                                StandardCardsCombat::notPlayedImprovisedTacticsThisCombat))));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100971")
                 .name("Increased Strength")

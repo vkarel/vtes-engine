@@ -505,6 +505,14 @@ public class GameEventHandler {
             }
             if (!actionView.optionalBoolean(Attributes.COST_FIZZLED, false)) {
                 actionView.definition().evaluate(game, actionView);
+                if (requiresCardPlayCost) {
+                    game.view().currentCombat().ifPresent(combat -> {
+                        UUID playedCardId = actionView.provider()
+                                .map(View::id)
+                                .orElse(null);
+                        combat.recordCardPlayedInCombat(playedCardId);
+                    });
+                }
                 if (actionType == GameActionType.MASTER
                         && game.view().phase() == Phase.MASTER
                         && controllerView instanceof PlayerView player
@@ -1605,6 +1613,8 @@ public class GameEventHandler {
         CombatView combat = optionalCombat.get();
         boolean continueAction = combat.continueActionAfterCombat();
         boolean formOfMistContinuePending = combat.optionalBoolean(Attributes.FORM_OF_MIST_CONTINUE_PENDING, false);
+        UUID amaranthBloodHuntDiableristId = combat.optionalId(Attributes.AMARANTH_BLOOD_HUNT_DIABLERIST)
+                .orElse(null);
         UUID actingMinionId = combat.actingMinionId();
         UUID defendingMinionId = combat.defendingMinionId();
         UUID parentActionId = event.actionId() != null
@@ -1659,6 +1669,7 @@ public class GameEventHandler {
                 gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
             }
             StandardGameActions.launchQueuedCombatIfPresent(game);
+            startDeferredAmaranthBloodHuntIfNeeded(game, amaranthBloodHuntDiableristId);
             enqueueCheckGameState(game);
             context.leave();
             return;
@@ -1773,8 +1784,24 @@ public class GameEventHandler {
         }
         StandardGameActions.launchQueuedCombatIfPresent(game);
         releaseDelayedActionReplacements(game);
+        startDeferredAmaranthBloodHuntIfNeeded(game, amaranthBloodHuntDiableristId);
         enqueueCheckGameState(game);
         context.leave();
+    }
+
+    private static void startDeferredAmaranthBloodHuntIfNeeded(Game game, UUID diableristId) {
+        if (game == null || diableristId == null || !game.hasView(diableristId)) {
+            return;
+        }
+        GameView gameView = game.view();
+        if (gameView.currentCombat().isPresent() || gameView.currentReferendum().isPresent()) {
+            return;
+        }
+        View diablerist = game.getView(diableristId);
+        UUID controllerId = diablerist.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (controllerId != null && diablerist.isInPlay() && !diablerist.isContested()) {
+            StandardGameActions.startBloodHuntReferendum(game, diablerist, controllerId);
+        }
     }
 
     private static void releaseDelayedActionReplacements(Game game) {

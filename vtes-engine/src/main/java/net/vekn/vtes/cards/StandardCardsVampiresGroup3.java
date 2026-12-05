@@ -1,8 +1,33 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.DamagePreventionSpec;
+import net.vekn.vtes.effects.EntityChoiceArgument;
+import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.CombatEffectDuration;
+import net.vekn.vtes.enums.CombatGrantUsage;
+import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.DamageSourceKind;
+import net.vekn.vtes.enums.DamageType;
+import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.views.ActionView;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Registry helper for standard Vampire crypt cards of Group 3.
@@ -291,7 +316,43 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(7)
                 .group(3)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("cel ANI FOR PRO"));
+                .disciplines("cel ANI FOR PRO")
+                .gameAction(GameActionDefinitionBuilder.create("200183:draw_three")
+                        .name("Beckett: Draw 3 Cards and Discard Down to Hand Size")
+                        .action(ActionDefinition.builder("200183:draw_three")
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> action.actingPlayer().ifPresent(player -> {
+                                    int toDraw = Math.min(3, player.library().size());
+                                    if (toDraw > 0) {
+                                        List<CardView> drawn = List.copyOf(player.library().subList(0, toDraw));
+                                        int nextHandIdx = player.hand().size();
+                                        for (CardView card : drawn) {
+                                            card.moveTo(Region.HAND);
+                                            card.set(Attributes.INDEX, nextHandIdx++);
+                                        }
+                                        List<CardView> remaining = player.library().stream()
+                                                .filter(c -> !drawn.contains(c))
+                                                .toList();
+                                        for (int i = 0; i < remaining.size(); i++) {
+                                            remaining.get(i).set(Attributes.INDEX, i);
+                                        }
+                                        player.reconcile();
+                                    }
+                                    if (player.hand().size() > player.handSize()) {
+                                        player.set(Attributes.FRAGMENT_DISCARD_PENDING, true);
+                                        if (game.view().currentGameAction().isEmpty()) {
+                                            game.view().newGameAction(net.vekn.vtes.messages.ChooseGameAction.builder()
+                                                    .gameId(game.id())
+                                                    .playerId(player.id())
+                                                    .actionId(StandardGameActions.FRAGMENT_DISCARD)
+                                                    .subjectId(player.id())
+                                                    .build());
+                                        }
+                                    }
+                                })))
+                        .assignable(isVampire())
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("200204")
                 .name("Blackhorse Tanner (G3)")
@@ -500,7 +561,19 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(3)
                 .group(3)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus pot"));
+                .disciplines("aus pot")
+                .attributeEffect(StandardCardsVampiresGroup6.intDeltaEffect(
+                        Attributes.INTERCEPT,
+                        1,
+                        "David Morgan, The Scourge",
+                        host -> host.isInPlay()
+                                && !host.isContested()
+                                && host.game() != null
+                                && host.game().view().currentAction()
+                                        .flatMap(ActionView::actingMinion)
+                                        .filter(actor -> isVampire().test(host.game(), actor)
+                                                && actor.integerValue(Attributes.CAPACITY, 0).value() <= 2)
+                                        .isPresent())));
 
         add(cards, CardBuilder.create("200329")
                 .name("Dela Eden (G3)")
@@ -592,7 +665,8 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(1)
                 .group(3)
                 .sect(Sect.CAMARILLA)
-                .disciplines("dem pot"));
+                .disciplines("dem pot")
+                .attributeEffect(Attributes.SKIP_UNLOCK_AFTER_HUNT, 1));
 
         add(cards, CardBuilder.create("200401")
                 .name("Edith Blount (G3)")
@@ -857,7 +931,37 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(3)
                 .group(3)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus cel pot"));
+                .disciplines("aus cel pot")
+                .providedGameAction(GameActionDefinitionBuilder.create("200502:take_control")
+                        .name("Gengis: Unlock and Take Control Until End of Turn")
+                        .action(ActionDefinition.builder("200502:take_control")
+                                .directed(true)
+                                .resolveAction((game, action) -> action.sourceCard()
+                                        .filter(g -> g.isInPlay() && !g.isContested())
+                                        .ifPresent(gengis -> {
+                                            UUID prevCtrlId = gengis.optionalId(Attributes.CONTROLLER).orElse(null);
+                                            UUID newCtrlId = action.actingPlayerId();
+                                            gengis.set(Attributes.LOCKED, false);
+                                            if (prevCtrlId != null && !prevCtrlId.equals(newCtrlId)) {
+                                                if (gengis.optionalId(Attributes.TEMPORARY_CONTROL_RETURN_TO).isEmpty()) {
+                                                    gengis.set(Attributes.TEMPORARY_CONTROL_RETURN_TO, prevCtrlId);
+                                                }
+                                                gengis.set(Attributes.CONTROLLER, newCtrlId);
+                                                game.checkContest(gengis);
+                                                game.view().player(prevCtrlId).reconcile();
+                                                game.view().player(newCtrlId).reconcile();
+                                            }
+                                            gengis.reconcile();
+                                        })))
+                        .assignable(vampireOfClan("Brujah"))
+                        .usable((game, provider, subject) -> game != null
+                                && provider != null
+                                && subject != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && isReady().test(game, provider)
+                                && isReadyAndUnlocked().test(game, subject)
+                                && !subject.controllerId().equals(provider.controllerId()))));
 
         add(cards, CardBuilder.create("200504")
                 .name("Genina, The Red Poet (G3)")
@@ -876,7 +980,38 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(6)
                 .group(3)
                 .sect(Sect.CAMARILLA)
-                .disciplines("ani for OBF POT"));
+                .disciplines("ani for OBF POT")
+                .providedGameAction(GameActionDefinitionBuilder.create("200510:look_prey_hand")
+                        .name("Gerard Rafin: Look at Random Card from Prey's Hand")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> game != null
+                                && provider != null
+                                && isReady().test(game, provider)
+                                && !provider.isContested()
+                                && subject instanceof PlayerView player
+                                && provider.controllerId().equals(player.id())
+                                && game.view().phase() == Phase.UNLOCK
+                                && player.id().equals(game.view().activePlayerId())
+                                && !provider.isUsedThisTurn("200510:look")
+                                && player.prey() != null
+                                && !player.prey().hand().isEmpty())
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                            if (!(actionView.controller() instanceof PlayerView player) || player.prey() == null) {
+                                return;
+                            }
+                            List<CardView> preyHand = player.prey().hand();
+                            if (preyHand.isEmpty()) {
+                                return;
+                            }
+                            CardView chosen = preyHand.get(
+                                    ThreadLocalRandom.current().nextInt(preyHand.size()));
+                            provider.markUsedThisTurn("200510:look");
+                            provider.set(Attributes.LAST_REVEALED_CARD, chosen.id());
+                            String cardName = chosen.optionalCard().map(Card::name).orElse("card");
+                            game.view().appendCurrentActionLogDetail(
+                                    "Gerard Rafin looks at " + cardName + " in prey's hand");
+                        }))));
 
         add(cards, CardBuilder.create("200526")
                 .name("Glycon (G3)")
@@ -1008,7 +1143,41 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(8)
                 .group(3)
                 .sect(Sect.CAMARILLA)
-                .disciplines("dom pot pro CEL FOR PRE"));
+                .disciplines("dom pot pro CEL FOR PRE")
+                .gameAction(GameActionDefinitionBuilder.create("200608:enter_combat")
+                        .name("Hrothulf: Burn the Edge to Enter Combat")
+                        .action(ActionDefinition.builder("200608:enter_combat")
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction((game, action) -> {
+                                    PlayerView actorPlayer = action.actingPlayer().orElse(null);
+                                    if (actorPlayer == null || !controlsEdge().test(game, actorPlayer)) {
+                                        game.view().appendCurrentActionLogDetail(
+                                                "Hrothulf's action fizzles (controller no longer has the Edge)");
+                                        return;
+                                    }
+                                    game.view().set(Attributes.EDGE_HOLDER, (UUID) null);
+                                    StandardGameActions.resolveEnterCombatAction(game, action);
+                                }))
+                        .assignable(isVampire())
+                        .usable((game, subject) -> game != null
+                                && subject != null
+                                && !subject.isContested()
+                                && isReadyAndUnlocked().test(game, subject)
+                                && controlsEdge().test(game, game.view().player(subject.controllerId()))
+                                && game.views().anyMatch(v -> v.isInPlay()
+                                        && !v.isContested()
+                                        && isMinion().test(game, v)
+                                        && isReady().test(game, v)
+                                        && !subject.controllerId().equals(v.controllerId())))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                (actionView, valueStr) -> StandardGameActions
+                                        .minionTargetValidator(isReady())
+                                        .test(actionView, valueStr)
+                                        && !actionView.controllerId().equals(
+                                                actionView.game()
+                                                        .getView(UUID.fromString(valueStr.trim()))
+                                                        .controllerId()))));
 
         add(cards, CardBuilder.create("200624")
                 .name("Ignazio Giovanni (G3)")
@@ -1419,7 +1588,50 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(5)
                 .group(3)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("for pro ANI"));
+                .disciplines("for pro ANI")
+                .providedGameAction(GameActionDefinitionBuilder.create("200853:discipline_search")
+                        .name("Lord Ashton: Search Library for Animalism, Fortitude, or Protean Discipline Master")
+                        .action(ActionDefinition.builder("200853:discipline_search")
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion().orElse(null);
+                                    PlayerView actorPlayer = action.actingPlayer().orElse(null);
+                                    View chosen = action.targetCard().orElse(null);
+                                    if (actor == null || actorPlayer == null || chosen == null) {
+                                        return;
+                                    }
+                                    if (chosen.optionalEnum(Attributes.REGION, Region.class, null) != Region.LIBRARY
+                                            || !actorPlayer.id().equals(chosen.ownerId())) {
+                                        return;
+                                    }
+                                    chosen.moveTo(Region.IN_PLAY);
+                                    actor.attachView(chosen);
+                                    actor.reconcile();
+                                    actorPlayer.reconcile();
+                                    actorPlayer.shuffle(actorPlayer.library());
+                                    game.reconcile();
+                                }))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(EntityType.CARD)
+                                .regions(Region.LIBRARY)
+                                .candidates(av -> av.game().view().player(av.controllerId()).library().stream()
+                                        .filter(c -> Set.of("100070", "100774", "101498")
+                                                .contains(c.optionalString(Attributes.CARD_ID).orElse("")))
+                                        .map(View::id)
+                                        .toList())
+                                .build())
+                        .assignable(vampireOfClan("Gangrel"))
+                        .usable((game, provider, subject) -> game != null
+                                && provider != null
+                                && subject != null
+                                && !provider.id().equals(subject.id())
+                                && isReady().test(game, provider)
+                                && !provider.isContested()
+                                && isReadyAndUnlocked().test(game, subject)
+                                && game.view().player(subject.controllerId()).library().stream()
+                                        .anyMatch(c -> Set.of("100070", "100774", "101498")
+                                                .contains(c.optionalString(Attributes.CARD_ID).orElse(""))))));
 
         add(cards, CardBuilder.create("200868")
                 .name("Lucas Halton (G3)")
@@ -1955,7 +2167,8 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("aus cel obf DEM"));
+                .disciplines("aus cel obf DEM")
+                .attributeEffect(Attributes.GUN_FIRST_STRIKE, 1));
 
         add(cards, CardBuilder.create("201218")
                 .name("Sabrina (G3)")
@@ -2441,7 +2654,38 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_2)
-                .disciplines("aus cel pot ANI FOR PRO"));
+                .disciplines("aus cel pot ANI FOR PRO")
+                .combatEffect(CombatEffectDefinition.builder("201477:prevent")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                .amount(1)
+                                .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                .allowedSources(
+                                        DamageSourceKind.MINION,
+                                        DamageSourceKind.RETAINER,
+                                        DamageSourceKind.CARD)
+                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                .build()))
+                .gameAction(GameActionDefinitionBuilder.create("201477:strength")
+                        .name("Xaviar: Burn 2 Blood for +2 Strength")
+                        .combat(CombatEffectDefinition.builder("201477:strength")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.BEFORE_RANGE)
+                                .delta(Attributes.STRENGTH, 2, "+2 strength from Xaviar")
+                                .onAttach((game, combat, effect) -> effect.subject()
+                                        .ifPresent(s -> StandardGameActions.payBlood(s, 2))))
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(2),
+                                (game, subject) -> game != null
+                                        && subject != null
+                                        && !subject.isContested()
+                                        && game.view().currentCombat()
+                                                .map(c -> c.attachedEffects().stream().noneMatch(e ->
+                                                        "201477:strength".equals(e.definitionId())
+                                                                && Optional.of(subject.id()).equals(e.subjectId())))
+                                                .orElse(false)))));
 
         add(cards, CardBuilder.create("201483")
                 .name("Yasmin the Black (G3)")

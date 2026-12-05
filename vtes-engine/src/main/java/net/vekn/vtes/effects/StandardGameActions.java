@@ -1443,6 +1443,10 @@ public final class StandardGameActions {
                     game.view().appendCurrentActionLogDetail(actorName + " gained " + amount + " blood (hunt)");
                 }
             }
+            if (!actor.isContested()
+                    && actor.integerValue(Attributes.SKIP_UNLOCK_AFTER_HUNT, 0).value() > 0) {
+                actor.set(Attributes.SKIP_NEXT_UNLOCK, true);
+            }
             for (View attached : List.copyOf(actor.attachedViews())) {
                 if ("102238".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
                         && attached.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
@@ -1521,7 +1525,13 @@ public final class StandardGameActions {
                         && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
-    private static void moveRescuedVampireToReady(Game game, View target) {
+    /**
+     * Moves a rescued vampire from torpor to {@link Region#READY} and reconciles its controller.
+     *
+     * @param game   the current game instance
+     * @param target the rescued vampire view
+     */
+    public static void moveRescuedVampireToReady(Game game, View target) {
         target.moveTo(Region.READY);
         target.optionalId(Attributes.CONTROLLER).ifPresent(ctrlId -> game.views()
                 .filter(v -> ctrlId.equals(v.id()))
@@ -1755,6 +1765,40 @@ public final class StandardGameActions {
         player.reconcile();
     }
 
+    /**
+     * Resolves an in-combat diablerie replacement effect (such as {@code Amaranth}),
+     * canceling the victim's pending torpor transition, transferring its blood and
+     * equipment to {@code diablerist}, burning {@code victim} to the Ash Heap, and
+     * scheduling a Blood Hunt referendum on {@code diablerist} after combat ends.
+     *
+     * @param game       the current game instance, may be {@code null}
+     * @param combat     the active combat view, may be {@code null}
+     * @param diablerist the vampire committing diablerie, may be {@code null}
+     * @param victim     the opposing vampire going to torpor, may be {@code null}
+     */
+    public static void performCombatDiablerie(Game game, CombatView combat, View diablerist, View victim) {
+        if (game == null || combat == null || diablerist == null || victim == null) {
+            return;
+        }
+        if (!combat.isGoingToTorpor(victim.id()) || hasHostageCounters(victim)) {
+            return;
+        }
+        combat.recordPendingRegionChange(new net.vekn.vtes.effects.PendingRegionChange(
+                victim.id(), Region.ASH_HEAP, net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
+        executeDiablerieCore(game, diablerist, victim, false);
+        UUID diableristCtrlId = diablerist.optionalId(Attributes.CONTROLLER).orElse(null);
+        boolean hasArchon = diablerist.attachedViews().stream()
+                .anyMatch(att -> att.isInPlay()
+                        && !att.isContested()
+                        && "100084".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (!hasArchon
+                && !diablerist.booleanValue(Attributes.CANNOT_CALL_BLOOD_HUNT, false).value()
+                && diablerist.isInPlay()
+                && diableristCtrlId != null) {
+            combat.set(Attributes.AMARANTH_BLOOD_HUNT_DIABLERIST, diablerist.id());
+        }
+    }
+
     private static void completeDiablerie(Game game, View diablerist, View victim) {
         if (game == null || diablerist == null || victim == null) {
             return;
@@ -1763,6 +1807,10 @@ public final class StandardGameActions {
                 || hasHostageCounters(victim)) {
             return;
         }
+        executeDiablerieCore(game, diablerist, victim, true);
+    }
+
+    private static void executeDiablerieCore(Game game, View diablerist, View victim, boolean startBloodHuntNow) {
         int victimBlood = victim.optionalInteger(Attributes.BLOOD, 0);
         if (victimBlood > 0) {
             diablerist.set(Attributes.BLOOD, diablerist.optionalInteger(Attributes.BLOOD, 0) + victimBlood);
@@ -1796,15 +1844,17 @@ public final class StandardGameActions {
                 ctrlPlayer.reconcile();
             }
         }
-        boolean hasArchon = diablerist.attachedViews().stream()
-                .anyMatch(att -> att.isInPlay()
-                        && !att.isContested()
-                        && "100084".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
-        if (!hasArchon
-                && !diablerist.booleanValue(Attributes.CANNOT_CALL_BLOOD_HUNT, false).value()
-                && diablerist.isInPlay()
-                && diableristCtrlId != null) {
-            startBloodHuntReferendum(game, diablerist, diableristCtrlId);
+        if (startBloodHuntNow) {
+            boolean hasArchon = diablerist.attachedViews().stream()
+                    .anyMatch(att -> att.isInPlay()
+                            && !att.isContested()
+                            && "100084".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+            if (!hasArchon
+                    && !diablerist.booleanValue(Attributes.CANNOT_CALL_BLOOD_HUNT, false).value()
+                    && diablerist.isInPlay()
+                    && diableristCtrlId != null) {
+                startBloodHuntReferendum(game, diablerist, diableristCtrlId);
+            }
         }
     }
 

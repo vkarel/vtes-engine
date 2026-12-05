@@ -26,6 +26,8 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 import static net.vekn.vtes.cards.CardRequirements.*;
@@ -892,7 +894,32 @@ final class StandardCardsActionsPart1 {
                                 .name("Border Skirmish")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(true)
+                                                                .resolveAction((game, action) -> {
+                                                                        UUID actingPlayerId = action.actingPlayerId();
+                                                                        for (PlayerView other : game.view().players()) {
+                                                                                if (other.isOusted()
+                                                                                                || other.id().equals(actingPlayerId)) {
+                                                                                        continue;
+                                                                                }
+                                                                                List<CardView> hand = other.hand();
+                                                                                if (!hand.isEmpty()) {
+                                                                                        CardView chosen = hand.get(
+                                                                                                        ThreadLocalRandom.current()
+                                                                                                                        .nextInt(hand.size()));
+                                                                                        StandardGameActions.discardCardFromHandWithoutDraw(
+                                                                                                        game,
+                                                                                                        other.id(),
+                                                                                                        chosen.id());
+                                                                                }
+                                                                        }
+                                                                        action.actingMinion().ifPresent(
+                                                                                        actor -> actor.set(
+                                                                                                        Attributes.UNLOCK_AT_END_OF_TURN,
+                                                                                                        true));
+                                                                }))
                                                 .assignable(vampireOfSect(Sect.ANARCH))
                                                 .usable(isReadyAndUnlocked())));
 
@@ -2312,12 +2339,41 @@ final class StandardCardsActionsPart1 {
                                 .name("Ecstatic Agony")
                                 .type("Action")
                                 .disciplines("aus")
+                                .combatEffect(CombatEffectDefinition.builder("100611:press")
+                                                .duration(CombatEffectDuration.COMBAT)
+                                                .pressGrant(PressGrant.builder("100611:press")
+                                                                .direction(PressDirection.CONTINUE)
+                                                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                                                .usableWhen((game, combat, minion, source) -> combat instanceof CombatView cv
+                                                                                && minion != null
+                                                                                && source != null
+                                                                                && Attributes.EFFECT_LEVEL_SUPERIOR
+                                                                                                .equals(source.optionalString(
+                                                                                                                Attributes.EFFECT_LEVEL)
+                                                                                                                .orElse(null))
+                                                                                && cv.damageInflictedThisRound(
+                                                                                                minion.id()) > 0)
+                                                                .build()))
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> StandardCardsActions
+                                                                                .resolvePreternaturalStrength(
+                                                                                                game,
+                                                                                                action,
+                                                                                                Attributes.EFFECT_LEVEL_INFERIOR)))
                                                 .assignable(vampireWith("aus"))
                                                 .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> StandardCardsActions
+                                                                                .resolvePreternaturalStrength(
+                                                                                                game,
+                                                                                                action,
+                                                                                                Attributes.EFFECT_LEVEL_SUPERIOR)))
                                                 .assignable(vampireWithSuperior("aus"))
                                                 .usable(isReadyAndUnlocked())));
 

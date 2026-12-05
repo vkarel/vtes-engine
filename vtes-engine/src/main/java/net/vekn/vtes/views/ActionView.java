@@ -328,6 +328,19 @@ public class ActionView extends View {
                 findPlayerView(game, targetPlayerId)
                         .filter(p -> !p.isOusted())
                         .ifPresent(p -> order.add(p.id()));
+            } else if (targetPlayerId == null) {
+                PlayerView cursor = findPlayerView(game, actingPlayerId).orElse(null);
+                while (cursor != null) {
+                    UUID nextId = cursor.optionalId(Attributes.PREY).orElse(null);
+                    if (nextId == null || nextId.equals(actingPlayerId) || order.contains(nextId)) {
+                        break;
+                    }
+                    PlayerView next = findPlayerView(game, nextId).orElse(null);
+                    if (next != null && !next.isOusted()) {
+                        order.add(next.id());
+                    }
+                    cursor = next;
+                }
             }
             return order;
         }
@@ -1277,6 +1290,10 @@ public class ActionView extends View {
             return false;
         }
         if (TimedMinionRestrictions.hasRestriction(candidateMinion, MinionRestriction.CANNOT_BLOCK)) {
+            return true;
+        }
+        if ("200502:take_control".equals(optionalString(Attributes.ACTION_DEFINITION_ID).orElse(null))
+                && Optional.of(candidateMinion.id()).equals(optionalId(Attributes.SOURCE_CARD))) {
             return true;
         }
         if (Boolean.parseBoolean(candidateMinion.get(Attributes.CANNOT_BLOCK_TITLED_WHILE_UNTITLED))) {

@@ -2375,6 +2375,10 @@ final class StandardCardsMastersPart2 {
                                                                                                         Region.class,
                                                                                                         null) == Region.READY
                                                                                         && isMinion().test(game, v)
+                                                                                        && v.integerValue(
+                                                                                                        Attributes.CONTRACTS_FORBIDDEN,
+                                                                                                        0)
+                                                                                                        .value() <= 0
                                                                                         && prey.id().equals(v
                                                                                                         .controllerId()));
                                                                 }))
@@ -2414,6 +2418,10 @@ final class StandardCardsMastersPart2 {
                                                                                                         && isMinion().test(
                                                                                                                         av.game(),
                                                                                                                         v)
+                                                                                                        && v.integerValue(
+                                                                                                                        Attributes.CONTRACTS_FORBIDDEN,
+                                                                                                                        0)
+                                                                                                                        .value() <= 0
                                                                                                         && prey.id().equals(
                                                                                                                         v.controllerId()))
                                                                                         .map(View::id)

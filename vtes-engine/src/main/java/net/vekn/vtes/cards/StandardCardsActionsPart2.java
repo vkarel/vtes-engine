@@ -577,10 +577,69 @@ final class StandardCardsActionsPart2 {
                 add(cards, CardBuilder.create("100886")
                                 .name("Harass")
                                 .type("Action")
+                                .combatEffect(CombatEffectDefinition.builder("100886:press")
+                                                .duration(CombatEffectDuration.COMBAT)
+                                                .pressGrant(PressGrant.builder("100886:press")
+                                                                .direction(PressDirection.CONTINUE)
+                                                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                                                .build()))
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .directed(true)
+                                                                .enterCombat()
+                                                                .combatCarryover(CombatCarryoverSpec.onEnterCombat(
+                                                                                CombatCarryoverSpec.Target.ACTING_MINION,
+                                                                                "100886:press"))
+                                                                .resolveAction((game, action) -> {
+                                                                        View target = action.targetMinion().orElse(null);
+                                                                        boolean eligible = target != null
+                                                                                        && isReady().test(game, target)
+                                                                                        && (isLocked().test(game, target)
+                                                                                                        || (isVampire().test(game, target)
+                                                                                                                        && target.integerValue(
+                                                                                                                                        Attributes.BLOOD,
+                                                                                                                                        0)
+                                                                                                                                        .value() <= 3));
+                                                                        if (!eligible) {
+                                                                                game.view().appendCurrentActionLogDetail(
+                                                                                                "Harass fizzles (target is no longer locked or a vampire with 3 or fewer blood)");
+                                                                                return;
+                                                                        }
+                                                                        StandardGameActions.resolveEnterCombatAction(
+                                                                                        game, action);
+                                                                }))
                                                 .assignable(isMinion())
-                                                .usable(isReadyAndUnlocked())));
+                                                .usable(allOf(
+                                                                isReadyAndUnlocked(),
+                                                                (game, subject) -> subject != null
+                                                                                && game.views().anyMatch(v -> v.isInPlay()
+                                                                                                && !v.isContested()
+                                                                                                && isMinion().test(game, v)
+                                                                                                && isReady().test(game, v)
+                                                                                                && !subject.controllerId()
+                                                                                                                .equals(v.controllerId())
+                                                                                                && (isLocked().test(game, v)
+                                                                                                                || (isVampire().test(game, v)
+                                                                                                                                && v.integerValue(
+                                                                                                                                                Attributes.BLOOD,
+                                                                                                                                                0)
+                                                                                                                                                .value() <= 3)))))
+                                                .argumentValidator(Attributes.TARGET_MINION,
+                                                                (actionView, valueStr) -> StandardGameActions
+                                                                                .minionTargetValidator(allOf(
+                                                                                                isReady(),
+                                                                                                (g, v) -> isLocked().test(g, v)
+                                                                                                                || (isVampire().test(g, v)
+                                                                                                                                && v.integerValue(
+                                                                                                                                                Attributes.BLOOD,
+                                                                                                                                                0)
+                                                                                                                                                .value() <= 3)))
+                                                                                .test(actionView, valueStr)
+                                                                                && !actionView.controllerId().equals(
+                                                                                                actionView.game()
+                                                                                                                .getView(UUID.fromString(
+                                                                                                                                valueStr.trim()))
+                                                                                                                .controllerId()))));
 
                 add(cards, CardBuilder.create("100888")
                                 .name("Harmony")
@@ -3099,11 +3158,45 @@ final class StandardCardsActionsPart2 {
                                 .type("Action")
                                 .disciplines("for")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .rescue()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .requiredActorRegion(Region.TORPOR)
+                                                                .skipsCombatOnBlock(true)
+                                                                .resolveAction((game, action) -> action.actingMinion()
+                                                                                .filter(actor -> actor.optionalEnum(
+                                                                                                Attributes.REGION,
+                                                                                                Region.class,
+                                                                                                null) == Region.TORPOR)
+                                                                                .ifPresent(actor -> StandardGameActions
+                                                                                                .moveRescuedVampireToReady(
+                                                                                                                game,
+                                                                                                                actor))))
                                                 .assignable(vampireWith("for"))
                                                 .usable(allOf(isInTorpor(), isUnlocked())))
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .rescue()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .requiredActorRegion(Region.TORPOR)
+                                                                .skipsCombatOnBlock(true)
+                                                                .resolveAction((game, action) -> action.actingMinion()
+                                                                                .filter(actor -> actor.optionalEnum(
+                                                                                                Attributes.REGION,
+                                                                                                Region.class,
+                                                                                                null) == Region.TORPOR)
+                                                                                .ifPresent(actor -> {
+                                                                                        StandardGameActions
+                                                                                                        .moveRescuedVampireToReady(
+                                                                                                                        game,
+                                                                                                                        actor);
+                                                                                        StandardGameActions
+                                                                                                        .gainBloodCapped(
+                                                                                                                        actor,
+                                                                                                                        1);
+                                                                                })))
                                                 .assignable(vampireWithSuperior("for"))
                                                 .usable(allOf(isInTorpor(), isUnlocked()))));
 

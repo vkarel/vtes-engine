@@ -1,8 +1,27 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.CombatCarryoverSpec;
+import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.EntityChoiceArgument;
+import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.CombatEffectDuration;
+import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.views.ActionView;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Registry helper for standard Vampire crypt cards of Group 2.
@@ -661,7 +680,19 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(3)
                 .group(2)
                 .sect(Sect.CAMARILLA)
-                .disciplines("PRO"));
+                .disciplines("PRO")
+                .attributeEffect(StandardCardsVampiresGroup6.intDeltaEffect(
+                        Attributes.INTERCEPT,
+                        1,
+                        "Chandler Hungerford",
+                        host -> host.isInPlay()
+                                && !host.isContested()
+                                && host.game() != null
+                                && host.game().view().currentAction()
+                                        .flatMap(ActionView::actingMinion)
+                                        .filter(actor -> !host.id().equals(actor.id())
+                                                && hasClan("Gangrel").test(host.game(), actor))
+                                        .isPresent())));
 
         add(cards, CardBuilder.create("200268")
                 .name("Chas Giovanni Tello (G2)")
@@ -1063,7 +1094,38 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(8)
                 .group(2)
                 .sect(Sect.CAMARILLA)
-                .disciplines("dom for pot ANI PRO"));
+                .disciplines("dom for pot ANI PRO")
+                .combatEffect(CombatEffectDefinition.builder("200457:strength")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .usableSteps(CombatStep.BEFORE_RANGE)
+                        .delta(Attributes.STRENGTH, 1, "+1 strength from Faruq"))
+                .gameAction(GameActionDefinitionBuilder.create("200457:enter_combat")
+                        .name("Faruq: Enter Combat with a Banu Haqim")
+                        .action(ActionDefinition.builder("200457:enter_combat")
+                                .directed(true)
+                                .enterCombat()
+                                .combatCarryover(CombatCarryoverSpec.onEnterCombat(
+                                        CombatCarryoverSpec.Target.ACTING_MINION,
+                                        "200457:strength"))
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                        .assignable(isVampire())
+                        .usable((game, subject) -> game != null
+                                && subject != null
+                                && !subject.isContested()
+                                && isReadyAndUnlocked().test(game, subject)
+                                && game.views().anyMatch(v -> v.isInPlay()
+                                        && !v.isContested()
+                                        && isReady().test(game, v)
+                                        && hasClan("Banu Haqim").test(game, v)
+                                        && !subject.controllerId().equals(v.controllerId())))
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                (actionView, valueStr) -> StandardGameActions
+                                        .minionTargetValidator(allOf(isReady(), hasClan("Banu Haqim")))
+                                        .test(actionView, valueStr)
+                                        && !actionView.controllerId().equals(
+                                                actionView.game()
+                                                        .getView(UUID.fromString(valueStr.trim()))
+                                                        .controllerId()))));
 
         add(cards, CardBuilder.create("200459")
                 .name("Fatima al-Faqadi (G2)")
@@ -1555,7 +1617,8 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(7)
                 .group(2)
                 .sect(Sect.CAMARILLA)
-                .disciplines("tha DOM FOR PRO"));
+                .disciplines("tha DOM FOR PRO")
+                .attributeEffect(Attributes.CONTRACTS_FORBIDDEN, 1));
 
         add(cards, CardBuilder.create("200628")
                 .name("Ilse (G2)")
@@ -1587,7 +1650,8 @@ final class StandardCardsVampiresGroup2 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Geneva")
-                .disciplines("dom ANI FOR PRO"));
+                .disciplines("dom ANI FOR PRO")
+                .attributeEffect(Attributes.INFLUENCE_BONUS_TRANSFERS, 2));
 
         add(cards, CardBuilder.create("200635")
                 .name("Ingrid Russo (G2)")
@@ -1937,7 +2001,24 @@ final class StandardCardsVampiresGroup2 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Glasgow")
-                .disciplines("pot pro ANI FOR"));
+                .disciplines("pot pro ANI FOR")
+                .attributeEffect(StandardCardsVampiresGroup6.intDeltaEffect(
+                        Attributes.BLEED_AMOUNT,
+                        1,
+                        "Katarina",
+                        host -> host.isInPlay()
+                                && !host.isContested()
+                                && host.game() != null
+                                && host.game().view().currentAction()
+                                        .filter(a -> a.actionKind() == ActionKind.BLEED
+                                                && host.id().equals(a.actingMinionId()))
+                                        .flatMap(ActionView::effectiveTargetPlayerId)
+                                        .filter(targetPlayerId -> host.game().views().anyMatch(v -> v.isInPlay()
+                                                && !v.isContested()
+                                                && isReady().test(host.game(), v)
+                                                && targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                && hasClan("Ravnos").test(host.game(), v)))
+                                        .isPresent())));
 
         add(cards, CardBuilder.create("200770")
                 .name("Kemintiri (G2 ADV)")
@@ -2931,7 +3012,58 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(4)
                 .group(2)
                 .sect(Sect.CAMARILLA)
-                .disciplines("for pro"));
+                .disciplines("for pro")
+                .providedGameAction(GameActionDefinitionBuilder.create("201158:move_blood")
+                        .name("Ramona: Move 1 Blood from a Controlled Ready Gangrel")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> game != null
+                                && provider != null
+                                && isReady().test(game, provider)
+                                && !provider.isContested()
+                                && subject instanceof PlayerView player
+                                && provider.controllerId().equals(player.id())
+                                && game.view().phase() == Phase.UNLOCK
+                                && player.id().equals(game.view().activePlayerId())
+                                && !provider.isUsedThisTurn("201158:move_blood")
+                                && game.views().anyMatch(v -> v.isInPlay()
+                                        && !v.isContested()
+                                        && !v.id().equals(provider.id())
+                                        && isReady().test(game, v)
+                                        && hasClan("Gangrel").test(game, v)
+                                        && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && v.optionalInteger(Attributes.BLOOD, 0) > 0))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> av.provider()
+                                        .map(provider -> av.game().views()
+                                                .filter(v -> v.isInPlay()
+                                                        && !v.isContested()
+                                                        && !v.id().equals(provider.id())
+                                                        && isReady().test(av.game(), v)
+                                                        && hasClan("Gangrel").test(av.game(), v)
+                                                        && av.controllerId().equals(
+                                                                v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                        && v.optionalInteger(Attributes.BLOOD, 0) > 0)
+                                                .map(View::id)
+                                                .toList())
+                                        .orElse(List.of()))
+                                .build())
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(ramona -> {
+                            UUID donorId = actionView.optionalId(Attributes.TARGET_MINION).orElse(null);
+                            if (donorId == null || !game.hasView(donorId)) {
+                                return;
+                            }
+                            View donor = game.getView(donorId);
+                            int donorBlood = donor.optionalInteger(Attributes.BLOOD, 0);
+                            if (donorBlood <= 0) {
+                                return;
+                            }
+                            donor.set(Attributes.BLOOD, donorBlood - 1);
+                            StandardGameActions.gainBloodCapped(ramona, 1);
+                            ramona.markUsedThisTurn("201158:move_blood");
+                        }))));
 
         add(cards, CardBuilder.create("201162")
                 .name("Ranjan Rishi, Camarilla Scholar (G2)")

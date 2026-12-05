@@ -313,10 +313,38 @@ public interface Attributes {
     String ACTING_BLOOD_LOST_TO_DAMAGE_ROUND = "actingBloodLostToDamageRound";
     /** Attribute key for blood lost specifically to damage by the defending vampire in the current round. */
     String DEFENDING_BLOOD_LOST_TO_DAMAGE_ROUND = "defendingBloodLostToDamageRound";
+    /** Attribute key on {@code CombatView} indicating the acting vampire's torpor is deferred until combat ends ({@code Undead Persistence [for]}). */
+    String ACTING_UNDEAD_PERSISTENCE = "actingUndeadPersistence";
+    /** Attribute key on {@code CombatView} indicating the defending vampire's torpor is deferred until combat ends ({@code Undead Persistence [for]}). */
+    String DEFENDING_UNDEAD_PERSISTENCE = "defendingUndeadPersistence";
+    /** Attribute key on {@code CombatView} storing the {@code CombatStep} interrupted when a combatant became due for torpor. */
+    String TORPOR_INTERRUPTED_STEP = "torporInterruptedStep";
+    /** Attribute key on {@code CombatView} marking whether at least one card was played during the current combat round. */
+    String CARD_PLAYED_THIS_ROUND = "cardPlayedThisRound";
+    /** Attribute key on {@code CombatView} counting consecutive completed combat rounds with no cards played. */
+    String ROUNDS_WITHOUT_CARD_PLAYED = "roundsWithoutCardPlayed";
+    /** Attribute key on {@code CombatView} storing a diablerist UUID awaiting a post-combat Blood Hunt referendum from {@code Amaranth}. */
+    String AMARANTH_BLOOD_HUNT_DIABLERIST = "amaranthBloodHuntDiablerist";
+    /** Evaluated integer attribute ({@code > 0}) indicating a minion does not unlock as normal during its next unlock phase after a successful hunt (e.g. {@code Eddie Gaines}). */
+    String SKIP_UNLOCK_AFTER_HUNT = "skipUnlockAfterHunt";
+    /** Attribute key on a minion indicating it skips normal unlocking during its controller's next unlock phase. */
+    String SKIP_NEXT_UNLOCK = "skipNextUnlock";
+    /** Attribute key recording the entity UUID of the most recently revealed hand card (e.g. {@code Gerard Rafin}). */
+    String LAST_REVEALED_CARD = "lastRevealedCard";
+    /** Evaluated integer attribute ({@code > 0}) granting First Strike when striking with a gun (e.g. {@code Ruth McGinley}). */
+    String GUN_FIRST_STRIKE = "gunFirstStrike";
+    /** Evaluated integer attribute ({@code > 0}) indicating Contracts cannot be placed on this vampire (e.g. {@code Iliana}). */
+    String CONTRACTS_FORBIDDEN = "contractsForbidden";
+    /** Evaluated integer attribute granting bonus influence-phase transfers when this permanent is ready at the start of its controller's influence phase (e.g. {@code Ingrid Rossler}). */
+    String INFLUENCE_BONUS_TRANSFERS = "influenceBonusTransfers";
     /** Attribute key for total unprevented damage inflicted on the acting minion in the current round. */
     String ACTING_DAMAGE_INFLICTED_ROUND = "actingDamageInflictedRound";
     /** Attribute key for total unprevented damage inflicted on the defending minion in the current round. */
     String DEFENDING_DAMAGE_INFLICTED_ROUND = "defendingDamageInflictedRound";
+    /** Attribute key for total unprevented damage inflicted on the acting minion in the previous round. */
+    String ACTING_DAMAGE_INFLICTED_PREV_ROUND = "actingDamageInflictedPrevRound";
+    /** Attribute key for total unprevented damage inflicted on the defending minion in the previous round. */
+    String DEFENDING_DAMAGE_INFLICTED_PREV_ROUND = "defendingDamageInflictedPrevRound";
     /** Attribute key indicating whether the suspended parent action resumes unblocked when combat ends. */
     String CONTINUE_ACTION_AFTER_COMBAT = "continueActionAfterCombat";
     /** Attribute key storing serialized pending minion region transitions to apply at end of combat. */
@@ -715,6 +743,8 @@ public interface Attributes {
     String ENCHANTING_GAZE_FAIL_USES = "enchantingGazeFailUses";
     /** Boolean flag on {@code CombatView} deferring superior {@code Form of Mist} 1 blood burn and +1 stealth until combat resumes the action. */
     String FORM_OF_MIST_CONTINUE_PENDING = "formOfMistContinuePending";
+    /** Boolean flag on a ready minion marking it to unlock at the end of the current turn (e.g. {@code Border Skirmish}). */
+    String UNLOCK_AT_END_OF_TURN = "unlockAtEndOfTurn";
     /** Optional vampire UUID on {@code CombatView} scheduled to lock and enter torpor when combat finishes (from {@code Rötschreck}); cleared if combat restarts. */
     String ROTSCHRECK_PENDING_TARGET = "rotschreckPendingTarget";
     /** Optional parent {@code ActionView} UUID on {@code GameView} for a combat queued during an action's combat. */

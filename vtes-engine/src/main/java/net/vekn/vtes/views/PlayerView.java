@@ -860,7 +860,8 @@ public class PlayerView extends View {
                 StandardTriggers.MASTER_PHASE_END_REFILL,
                 StandardTriggers.INFLUENCE_PHASE_BEGIN_TRANSFERS,
                 StandardTriggers.INFLUENCE_PHASE_BEGIN_READY_ALLIES,
-                StandardTriggers.DISCARD_PHASE_BEGIN_ACTIONS)) {
+                StandardTriggers.DISCARD_PHASE_BEGIN_ACTIONS,
+                StandardTriggers.DISCARD_PHASE_END_CLEAR_TEMP_FLAGS)) {
             triggerDefs.findById(defId)
                     .ifPresent(def -> gameView.registerTrigger(Trigger.create(id(), id(), id(), def)));
         }

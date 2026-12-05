@@ -34,6 +34,8 @@ public final class StandardTriggers {
     public static final String INFLUENCE_PHASE_BEGIN_READY_ALLIES = "standard_influence_phase_begin_ready_allies";
     /** Built-in discard-phase begin trigger that grants the active Methuselah their discard phase action. */
     public static final String DISCARD_PHASE_BEGIN_ACTIONS = "standard_discard_phase_begin_actions";
+    /** Built-in discard-phase end trigger that clears temporary turn-end flags and unlocks marked minions. */
+    public static final String DISCARD_PHASE_END_CLEAR_TEMP_FLAGS = "discard_phase_end_clear_temp_flags";
 
     private StandardTriggers() {
     }
@@ -118,6 +120,10 @@ public final class StandardTriggers {
                                                     .ifPresent(PlayerView::reconcile);
                                             return;
                                         }
+                                        if (v.optionalBoolean(Attributes.SKIP_NEXT_UNLOCK, false)) {
+                                            v.set(Attributes.SKIP_NEXT_UNLOCK, (String) null);
+                                            return;
+                                        }
                                         int stuns = v.optionalInteger(Attributes.STUN_COUNTERS, 0);
                                         if (stuns > 0) {
                                             int remaining = stuns - 1;
@@ -126,6 +132,10 @@ public final class StandardTriggers {
                                             v.set(Attributes.LOCKED, false);
                                         }
                                     });
+                            // Clear SKIP_NEXT_UNLOCK on any controlled permanent that was already unlocked before unlock phase
+                            player.controlledPermanents().stream()
+                                    .filter(v -> v.optionalBoolean(Attributes.SKIP_NEXT_UNLOCK, false))
+                                    .forEach(v -> v.set(Attributes.SKIP_NEXT_UNLOCK, (String) null));
                             // Also burn Rötschreck attached to unlocked or torpor vampires during their next unlock phase
                             game.views()
                                     .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
@@ -345,13 +355,23 @@ public final class StandardTriggers {
                         .map(v -> v.as(PlayerView.class))
                         .ifPresent(player -> {
                             int infoHighwayBonus = informationHighwayBonus(game, player);
+                            int readyPermanentTransferBonus = game.views()
+                                    .filter(v -> v.isInPlay()
+                                            && !v.isContested()
+                                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .mapToInt(v -> v.integerValue(Attributes.INFLUENCE_BONUS_TRANSFERS, 0).value())
+                                    .sum();
                             int bonusTransfers = player.optionalInteger(Attributes.BONUS_TRANSFERS_THIS_TURN, 0);
                             if (bonusTransfers != 0) {
                                 player.set(Attributes.BONUS_TRANSFERS_THIS_TURN, (String) null);
                             }
                             player.set(
                                     Attributes.TRANSFERS,
-                                    game.view().consumeNextInfluenceTransfers() + infoHighwayBonus + bonusTransfers);
+                                    game.view().consumeNextInfluenceTransfers()
+                                            + infoHighwayBonus
+                                            + readyPermanentTransferBonus
+                                            + bonusTransfers);
                             net.vekn.vtes.effects.StandardGameActions
                                     .applyInfluencePhaseArchetypes(game, player);
                         }))
@@ -421,7 +441,7 @@ public final class StandardTriggers {
      * @return discard-phase cleanup trigger definition
      */
     public static TriggerDefinition discardPhaseEndClearTempFlags() {
-        return TriggerDefinitionBuilder.create("discard_phase_end_clear_temp_flags")
+        return TriggerDefinitionBuilder.create(DISCARD_PHASE_END_CLEAR_TEMP_FLAGS)
                 .name("Clear Discard Phase Unlock Flags")
                 .onPhaseEnd(Phase.DISCARD)
                 .subjectScope(TriggerSubjectScope.CONTROLLER)
@@ -434,6 +454,15 @@ public final class StandardTriggers {
                             .filter(v -> v.optionalBoolean(Attributes.FIENDISH_TONGUE_UNLOCK_READY, false))
                             .toList()
                             .forEach(v -> v.set(Attributes.FIENDISH_TONGUE_UNLOCK_READY, (String) null));
+                    game.views()
+                            .filter(v -> v.optionalBoolean(Attributes.UNLOCK_AT_END_OF_TURN, false))
+                            .toList()
+                            .forEach(v -> {
+                                v.set(Attributes.UNLOCK_AT_END_OF_TURN, (String) null);
+                                if (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                                    v.set(Attributes.LOCKED, false);
+                                }
+                            });
                 })
                 .build();
     }

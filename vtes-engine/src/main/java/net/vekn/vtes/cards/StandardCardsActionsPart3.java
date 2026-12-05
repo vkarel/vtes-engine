@@ -1085,17 +1085,124 @@ final class StandardCardsActionsPart3 {
                                 .type("Action")
                                 .disciplines("ani dem pot")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed((game, action) -> StandardGameActions
+                                                                                .isTargetControlledByOtherPlayer(
+                                                                                                game,
+                                                                                                action,
+                                                                                                Attributes.TARGET_CARD))
+                                                                .resolveAction((game, action) -> action.targetCard()
+                                                                                .filter(t -> t.isInPlay()
+                                                                                                && !t.isContested()
+                                                                                                && (isAlly().test(game, t)
+                                                                                                                || t.optionalCard()
+                                                                                                                                .map(c -> "Retainer".equalsIgnoreCase(
+                                                                                                                                                c.get(Card.TYPE)))
+                                                                                                                                .orElse(false)))
+                                                                                .ifPresent(target -> {
+                                                                                        int remaining = Math.max(
+                                                                                                        0,
+                                                                                                        target.optionalInteger(
+                                                                                                                        Attributes.LIFE,
+                                                                                                                        0) - 2);
+                                                                                        target.set(Attributes.LIFE,
+                                                                                                        remaining);
+                                                                                        if (remaining <= 0) {
+                                                                                                StandardGameActions
+                                                                                                                .burnPermanentToAshHeap(
+                                                                                                                                game,
+                                                                                                                                target);
+                                                                                        }
+                                                                                })))
+                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                                                .regions(Region.READY, Region.IN_PLAY)
+                                                                .candidates(av -> av.game().views()
+                                                                                .filter(v -> v.isInPlay()
+                                                                                                && !v.isContested()
+                                                                                                && ((isAlly().test(av.game(), v)
+                                                                                                                && isReady().test(av.game(), v))
+                                                                                                                || v.optionalCard()
+                                                                                                                                .map(c -> "Retainer".equalsIgnoreCase(
+                                                                                                                                                c.get(Card.TYPE)))
+                                                                                                                                .orElse(false)))
+                                                                                .map(View::id)
+                                                                                .toList())
+                                                                .build())
                                                 .assignable(allOf(vampireWith("ani"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked()))
+                                                .usable(allOf(
+                                                                isReadyAndUnlocked(),
+                                                                (game, subject) -> game != null && game.views()
+                                                                                .anyMatch(v -> v.isInPlay()
+                                                                                                && !v.isContested()
+                                                                                                && ((isAlly().test(game, v)
+                                                                                                                && isReady().test(game, v))
+                                                                                                                || v.optionalCard()
+                                                                                                                                .map(c -> "Retainer".equalsIgnoreCase(
+                                                                                                                                                c.get(Card.TYPE)))
+                                                                                                                                .orElse(false))))))
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .bleed(1)
+                                                                .directed(true)
+                                                                .resolveAction((game, action) -> resolveBleedAction(
+                                                                                game, action)))
                                                 .assignable(allOf(vampireWith("dem"), hasSect(Sect.ANARCH)))
                                                 .usable(isReadyAndUnlocked()))
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(true)
+                                                                .resolveAction((game, action) -> action.targetCard()
+                                                                                .filter(t -> isLocationPermanent()
+                                                                                                .test(game, t))
+                                                                                .ifPresent(target -> StandardGameActions
+                                                                                                .burnPermanentToAshHeap(
+                                                                                                                game,
+                                                                                                                target))))
+                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                                                .entityTypes(EntityType.CARD)
+                                                                .regions(Region.IN_PLAY)
+                                                                .candidates(av -> {
+                                                                        PlayerView actorPlayer = av.game().view()
+                                                                                        .player(av.controllerId());
+                                                                        UUID predId = actorPlayer.predatorId();
+                                                                        UUID preyId = actorPlayer.preyId();
+                                                                        return av.game().views()
+                                                                                        .filter(v -> isLocationPermanent()
+                                                                                                        .test(av.game(), v)
+                                                                                                        && !actorPlayer.id()
+                                                                                                                        .equals(v.controllerId())
+                                                                                                        && (v.controllerId()
+                                                                                                                        .equals(predId)
+                                                                                                                        || v.controllerId()
+                                                                                                                                        .equals(preyId)))
+                                                                                        .map(View::id)
+                                                                                        .toList();
+                                                                })
+                                                                .build())
                                                 .assignable(allOf(vampireWith("pot"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked())));
+                                                .usable(allOf(
+                                                                isReadyAndUnlocked(),
+                                                                (game, subject) -> {
+                                                                        if (game == null || subject == null) {
+                                                                                return false;
+                                                                        }
+                                                                        PlayerView actorPlayer = game.view()
+                                                                                        .player(subject.controllerId());
+                                                                        UUID predId = actorPlayer.predatorId();
+                                                                        UUID preyId = actorPlayer.preyId();
+                                                                        return game.views().anyMatch(
+                                                                                        v -> isLocationPermanent()
+                                                                                                        .test(game, v)
+                                                                                                        && !actorPlayer.id()
+                                                                                                                        .equals(v.controllerId())
+                                                                                                        && (v.controllerId()
+                                                                                                                        .equals(predId)
+                                                                                                                        || v.controllerId()
+                                                                                                                                        .equals(preyId)));
+                                                                }))));
 
                 add(cards, CardBuilder.create("101819")
                                 .name("Social Charm")

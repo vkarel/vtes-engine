@@ -26,6 +26,7 @@ import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatEffectView;
 import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.PlayerView;
@@ -644,6 +645,127 @@ final class StandardCardsCombat {
                     .ifPresent(s -> game.view().player(s.controllerId()).addDelayedCombatReplacement()));
         }
         return builder;
+    }
+
+    static List<UUID> opposingCombatantWeapons(Game game, View subject) {
+        if (game == null || subject == null) {
+            return List.of();
+        }
+        return game.view().currentCombat()
+                .filter(combat -> combat.isCombatant(subject.id()))
+                .map(combat -> game.getView(combat.opposingMinionId(subject.id())).attachedViews().stream()
+                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .filter(v -> v.optionalCard()
+                                .flatMap(Card::weaponDefinition)
+                                .isPresent())
+                        .map(View::id)
+                        .toList())
+                .orElse(List.of());
+    }
+
+    static EntityChoiceArgument opposingWeaponArgument() {
+        return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                .entityTypes(EntityType.CARD)
+                .regions(Region.IN_PLAY)
+                .candidates(av -> av.subject()
+                        .map(subject -> opposingCombatantWeapons(av.game(), subject))
+                        .orElse(List.of()))
+                .build();
+    }
+
+    static CombatEffectDefinition.Builder stealWeaponStrikeEffect(String id, boolean firstStrike) {
+        return CombatEffectDefinition.builder(id)
+                .duration(CombatEffectDuration.STRIKE)
+                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                .initialUses(1)
+                .strikeDefinition(StrikeDefinition.builder(id, StrikeKind.SPECIAL)
+                        .allowedRanges(CombatRange.CLOSE)
+                        .firstStrike(firstStrike)
+                        .resolver((game, combat, striker, source, declared, opposing) -> {
+                            if (opposing.kind() == StrikeKind.DODGE || source == null) {
+                                return;
+                            }
+                            UUID weaponId = source.optionalId(Attributes.TARGET_CARD).orElse(null);
+                            if (weaponId == null || !game.hasView(weaponId)) {
+                                return;
+                            }
+                            UUID opponentId = combat.opposingMinionId(striker.id());
+                            View opponent = game.getView(opponentId);
+                            View weapon = game.getView(weaponId);
+                            if (!weapon.isInPlay()
+                                    || weapon.isContested()
+                                    || !opponentId.equals(weapon.optionalId(Attributes.ATTACHED_TO).orElse(null))
+                                    || weapon.optionalCard().flatMap(Card::weaponDefinition).isEmpty()) {
+                                return;
+                            }
+                            UUID prevCtrlId = weapon.optionalId(Attributes.CONTROLLER).orElse(null);
+                            UUID newCtrlId = striker.optionalId(Attributes.CONTROLLER).orElse(null);
+                            opponent.detachView(weapon);
+                            if (newCtrlId != null) {
+                                weapon.set(Attributes.CONTROLLER, newCtrlId);
+                            }
+                            striker.attachView(weapon);
+                            game.checkContest(weapon);
+                            opponent.reconcile();
+                            striker.reconcile();
+                            if (prevCtrlId != null) {
+                                game.view().player(prevCtrlId).reconcile();
+                            }
+                            if (newCtrlId != null && !newCtrlId.equals(prevCtrlId)) {
+                                game.view().player(newCtrlId).reconcile();
+                            }
+                        })
+                        .build());
+    }
+
+    static boolean notPlayedImprovisedTacticsThisCombat(Game game, View subject) {
+        if (game == null || subject == null) {
+            return false;
+        }
+        return game.view().currentCombat()
+                .map(combat -> combat.attachedEffects().stream().noneMatch(e ->
+                        "100965".equals(e.optionalCardId().orElse(null))
+                                && Optional.of(subject.id()).equals(e.subjectId())))
+                .orElse(false);
+    }
+
+    static void resolveImprovisedTacticsAusPressStep(
+            Game game, CombatView combat, CombatEffectView effect) {
+        effect.subject().ifPresent(subject -> {
+            UUID controllerId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+            if (controllerId == null) {
+                return;
+            }
+            PlayerView player = game.view().player(controllerId);
+            if (player.isOusted()) {
+                return;
+            }
+            List<CardView> library = player.library();
+            if (!library.isEmpty()) {
+                CardView drawn = library.getFirst();
+                int nextHandIdx = player.hand().size();
+                drawn.moveTo(Region.HAND);
+                drawn.set(Attributes.INDEX, nextHandIdx);
+                List<CardView> remaining = library.stream()
+                        .filter(c -> !c.id().equals(drawn.id()))
+                        .toList();
+                for (int i = 0; i < remaining.size(); i++) {
+                    remaining.get(i).set(Attributes.INDEX, i);
+                }
+                player.reconcile();
+            }
+            if (player.hand().size() > player.handSize()) {
+                player.set(Attributes.FRAGMENT_DISCARD_PENDING, true);
+                if (game.view().currentGameAction().isEmpty()) {
+                    game.view().newGameAction(net.vekn.vtes.messages.ChooseGameAction.builder()
+                            .gameId(game.id())
+                            .playerId(player.id())
+                            .actionId(StandardGameActions.FRAGMENT_DISCARD)
+                            .subjectId(player.id())
+                            .build());
+                }
+            }
+        });
     }
 
     static void add(Map<String, Card> cards, CardBuilder builder) {

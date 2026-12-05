@@ -2823,8 +2823,41 @@ final class StandardCardsCombatPart2 {
                 .name("Trap")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(isMinion())));
+                        .combat(CombatEffectDefinition.builder("102012:trap")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.BEFORE_RANGE)
+                                .onAttach((game, combat, effect) -> effect.sourceCardId()
+                                        .filter(game::hasView)
+                                        .map(game::getView)
+                                        .ifPresent(card -> {
+                                            card.moveTo(Region.IN_PLAY);
+                                            card.set(Attributes.COUNTERS, 3);
+                                            UUID ctrlId = card.optionalId(Attributes.CONTROLLER).orElse(null);
+                                            if (ctrlId != null) {
+                                                game.view().player(ctrlId).attachView(card);
+                                            }
+                                            game.reconcile();
+                                        }))
+                                .onPressStep((game, combat, effect) -> effect.sourceCardId()
+                                        .filter(game::hasView)
+                                        .map(game::getView)
+                                        .filter(View::isInPlay)
+                                        .ifPresent(card -> {
+                                            int counters = card.optionalInteger(Attributes.COUNTERS, 0);
+                                            if (counters > 0) {
+                                                card.set(Attributes.COUNTERS, counters - 1);
+                                                if (!combat.pressContinues()) {
+                                                    combat.setPressContinues(true);
+                                                }
+                                            }
+                                        }))
+                                .onCombatEnd((game, combat, effect) -> effect.sourceCardId()
+                                        .filter(game::hasView)
+                                        .map(game::getView)
+                                        .filter(View::isInPlay)
+                                        .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))))
+                        .assignable(isMinion())
+                        .usable(inCombatRound(1))));
 
         StandardCardsCombat.add(cards, CardBuilder.create("102051")
                 .name("Twisting the Knife")
@@ -2863,11 +2896,35 @@ final class StandardCardsCombatPart2 {
                 .type("Combat")
                 .disciplines("for")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("for")))
+                        .combat(CombatEffectDefinition.builder("102060:inf")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.END_OF_ROUND)
+                                .pressGrant(PressGrant.builder("press")
+                                        .direction(PressDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build())
+                                .onAttach((game, combat, effect) -> effect.subjectId()
+                                        .ifPresent(combat::applyUndeadPersistence)))
+                        .assignable(vampireWith("for"))
+                        .usable((game, subject) -> game != null && subject != null
+                                && game.view().currentCombat()
+                                        .map(c -> c.isGoingToTorpor(subject.id()))
+                                        .orElse(false)))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("for"))));
+                        .combat(CombatEffectDefinition.builder("102060:sup")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.DAMAGE_RESOLUTION)
+                                .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                        .amount(2)
+                                        .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                        .allowedSources(
+                                                DamageSourceKind.MINION,
+                                                DamageSourceKind.RETAINER,
+                                                DamageSourceKind.CARD)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build()))
+                        .assignable(vampireWithSuperior("for"))
+                        .usable(hasPendingDamage())));
 
         StandardCardsCombat.add(cards, CardBuilder.create("102061")
                 .name("Undead Strength")

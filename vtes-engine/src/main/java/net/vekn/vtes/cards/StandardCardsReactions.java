@@ -1597,9 +1597,21 @@ final class StandardCardsReactions {
                 .type("Reaction")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 2, "+2 intercept from Pack Tactics")
+                                .onAttach((game, action, effect) -> effect.effectPlayerId()
+                                        .ifPresent(pid -> game.view().player(pid).addDelayedActionReplacement())))
                         .assignable(isVampire())
-                        .usable(readyToReactWithBlood(1))));
+                        .usable(allOf(
+                                readyToReactWithBlood(1),
+                                canGainIntercept(),
+                                isBleedAction(),
+                                isDirectedAtController(),
+                                (game, subject) -> game != null && game.view().currentAction()
+                                        .map(a -> a.attachedEffects().stream().noneMatch(e ->
+                                                java.util.Optional.of(subject.id()).equals(e.subjectId())
+                                                        && "100618".equals(e.optionalCardId().orElse(null))))
+                                        .orElse(false)))));
 
         add(cards, CardBuilder.create("102231")
                 .name("Party Out Of Bounds")
