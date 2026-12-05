@@ -1141,8 +1141,19 @@ public class ActionView extends View {
                 })
                 .map(ignored -> 1)
                 .orElse(0);
+        int aranthebesPenalty = actingMinion()
+                .filter(actor -> CardRequirements.isVampire().test(game(), actor)
+                        && actor.integerValue(Attributes.CAPACITY, 0).value() <= 4)
+                .flatMap(ignored -> effectiveTargetPlayerId())
+                .filter(targetId -> game().views().anyMatch(v -> v.isInPlay()
+                        && !v.isContested()
+                        && !v.optionalBoolean(Attributes.LOCKED, false)
+                        && targetId.equals(v.controllerId())
+                        && "100079".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))
+                .map(ignored -> -1)
+                .orElse(0);
         return Math.max(0, baseBleed + deltaBleed + dynamicEffectBleed + tierOfSoulsBonus
-                + osvaldoBleedBonus + codexBleedBonus + raisingThePortcullisBonus);
+                + osvaldoBleedBonus + codexBleedBonus + raisingThePortcullisBonus + aranthebesPenalty);
     }
 
     /**

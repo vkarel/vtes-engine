@@ -244,9 +244,132 @@ final class StandardCardsCombat {
                 .type("Combat")
                 .clan("Salubri")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102349:equip")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.BEFORE_RANGE))
+                        .argument(net.vekn.vtes.effects.EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(net.vekn.vtes.enums.EntityType.CARD)
+                                .regions(Region.HAND)
+                                .candidates(av -> {
+                                    View subject = av.subject().orElse(null);
+                                    if (subject == null || !(av.controller() instanceof PlayerView player)) {
+                                        return List.of();
+                                    }
+                                    return player.hand().stream()
+                                            .filter(c -> !c.id().equals(av.providerId().orElse(null)))
+                                            .filter(c -> c.optionalCard()
+                                                    .filter(card -> "Equipment".equals(card.get(Card.TYPE)))
+                                                    .filter(card -> card.weaponDefinition()
+                                                            .map(w -> w.weaponType() == WeaponDefinition.WeaponType.MELEE)
+                                                            .orElse(false))
+                                                    .filter(card -> card.gameActions(av.game())
+                                                            .anyMatch(ga -> ga.isAssignable(av.game(), subject)))
+                                                    .filter(card -> {
+                                                        int poolCost = 0;
+                                                        int bloodCost = 0;
+                                                        String pc = card.get(Card.POOL_COST);
+                                                        if (pc != null && !pc.isBlank()) {
+                                                            try {
+                                                                poolCost = Integer.parseInt(pc.trim());
+                                                            } catch (NumberFormatException ignored) {
+                                                                // non-numeric
+                                                            }
+                                                        }
+                                                        String bc = card.get(Card.BLOOD_COST);
+                                                        if (bc != null && !bc.isBlank()) {
+                                                            try {
+                                                                bloodCost = Integer.parseInt(bc.trim());
+                                                            } catch (NumberFormatException ignored) {
+                                                                // non-numeric
+                                                            }
+                                                        }
+                                                        return player.pool() >= poolCost
+                                                                && subject.optionalInteger(Attributes.BLOOD, 0) >= bloodCost;
+                                                    })
+                                                    .isPresent())
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())
                         .assignable(allOf(isVampire(), hasClan("Salubri")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                (game, subject) -> game != null && subject != null
+                                        && !subject.isUsedInCombatRound("102349")
+                                        && game.view().currentCombat()
+                                                .filter(c -> c.step() == CombatStep.BEFORE_RANGE
+                                                        && c.isCombatant(subject.id()))
+                                                .isPresent()))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .evaluate((game, av) -> {
+                            View subject = av.subject().orElse(null);
+                            if (subject == null) {
+                                return;
+                            }
+                            subject.markUsedInCombatRound("102349");
+                            av.optionalId(Attributes.TARGET_CARD)
+                                    .filter(game::hasView)
+                                    .map(game::getView)
+                                    .ifPresent(weapon -> {
+                                        Card staticCard = weapon.optionalCard().orElse(null);
+                                        int poolCost = 0;
+                                        int bloodCost = 0;
+                                        if (staticCard != null) {
+                                            String pc = staticCard.get(Card.POOL_COST);
+                                            if (pc != null && !pc.isBlank()) {
+                                                try {
+                                                    poolCost = Integer.parseInt(pc.trim());
+                                                } catch (NumberFormatException ignored) {
+                                                    // non-numeric
+                                                }
+                                            }
+                                            String bc = staticCard.get(Card.BLOOD_COST);
+                                            if (bc != null && !bc.isBlank()) {
+                                                try {
+                                                    bloodCost = Integer.parseInt(bc.trim());
+                                                } catch (NumberFormatException ignored) {
+                                                    // non-numeric
+                                                }
+                                            }
+                                        }
+                                        if (bloodCost > 0) {
+                                            StandardGameActions.payBlood(subject, bloodCost);
+                                        }
+                                        if (poolCost > 0 && av.controller() instanceof PlayerView player) {
+                                            StandardGameActions.payPool(game, player, poolCost);
+                                        }
+                                        weapon.moveTo(Region.IN_PLAY);
+                                        subject.attachView(weapon);
+                                        game.checkContest(weapon);
+                                        subject.reconcile();
+                                        if (av.controller() instanceof PlayerView player) {
+                                            player.reconcile();
+                                        }
+                                        String weaponName = staticCard != null ? staticCard.name() : "weapon";
+                                        game.view().appendActionLogDetail(
+                                                av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                                "equipped " + weaponName);
+                                    });
+                        }))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .combat(CombatEffectDefinition.builder("102349:maneuver")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.BEFORE_RANGE)
+                                .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                        .direction(CombatRangeDirection.CLOSE)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build()))
+                        .assignable(allOf(isVampire(), hasClan("Salubri")))
+                        .usable(allOf(
+                                isReady(),
+                                (game, subject) -> game != null && subject != null
+                                        && !subject.isUsedInCombatRound("102349")
+                                        && game.view().currentCombat()
+                                                .filter(c -> c.step() == CombatStep.BEFORE_RANGE
+                                                        && c.isCombatant(subject.id()))
+                                                .isPresent()))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .evaluate((game, av) -> av.subject().ifPresent(s -> s.markUsedInCombatRound("102349")))));
 
         add(cards, CardBuilder.create("102350")
                 .name("Anticipation")
@@ -254,16 +377,142 @@ final class StandardCardsCombat {
                 .clan("Salubri")
                 .disciplines("aus")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102350:inf")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.builder("102350:inf", StrikeKind.SPECIAL)
+                                        .allowedRanges(CombatRange.CLOSE)
+                                        .bonusDamage(2)
+                                        .damageType(DamageType.NORMAL)
+                                        .resolver((game, combat, striker, source, declared, opposing) -> {
+                                            UUID weaponId = combat.optionalId(Attributes.ANTICIPATION_WEAPON).orElse(null);
+                                            combat.set(Attributes.ANTICIPATION_WEAPON, (String) null);
+                                            if (weaponId != null && game.hasView(weaponId)) {
+                                                View weaponView = game.getView(weaponId);
+                                                WeaponDefinition weaponDef = weaponView.optionalCard()
+                                                        .flatMap(Card::weaponDefinition)
+                                                        .orElse(null);
+                                                if (weaponDef != null) {
+                                                    StrikeDefinition ws = weaponDef.strike();
+                                                    if (weaponDef.oncePerRound()) {
+                                                        combat.markWeaponUsedThisRound(weaponId);
+                                                    }
+                                                    if (opposing.kind() == StrikeKind.DODGE && !ws.undodgeable()) {
+                                                        return;
+                                                    }
+                                                    int baseDmg = ws.fixedDamage().isPresent()
+                                                            ? ws.fixedDamage().getAsInt()
+                                                            : combat.effectiveStrength(striker.id()) + ws.bonusDamage().orElse(0);
+                                                    int total = Math.max(0, baseDmg + 2);
+                                                    if (total <= 0) {
+                                                        return;
+                                                    }
+                                                    combat.addPendingDamagePacket(DamagePacket.builder()
+                                                            .packetId(combat.nextDamageSequence())
+                                                            .targetMinionId(combat.opposingMinionId(striker.id()))
+                                                            .sourceKind(DamageSourceKind.MINION)
+                                                            .sourceEntityId(striker.id())
+                                                            .sourceCardId(weaponView.optionalString(Attributes.CARD_ID).orElse("102350"))
+                                                            .damageType(ws.damageType().orElse(DamageType.NORMAL))
+                                                            .initialAmount(total)
+                                                            .fortitudeUnpreventable(ws.fortitudeUnpreventable())
+                                                            .build());
+                                                    return;
+                                                }
+                                            }
+                                            if (opposing.kind() == StrikeKind.DODGE) {
+                                                return;
+                                            }
+                                            int total = Math.max(0, combat.effectiveStrength(striker.id())
+                                                    + combat.handStrikeDamageBonus(striker.id()) + 2);
+                                            if (total <= 0) {
+                                                return;
+                                            }
+                                            combat.addPendingDamagePacket(DamagePacket.builder()
+                                                    .packetId(combat.nextDamageSequence())
+                                                    .targetMinionId(combat.opposingMinionId(striker.id()))
+                                                    .sourceKind(DamageSourceKind.MINION)
+                                                    .sourceEntityId(striker.id())
+                                                    .sourceCardId("102350")
+                                                    .damageType(combat.handStrikeDamageType(striker.id()))
+                                                    .initialAmount(total)
+                                                    .build());
+                                        })
+                                        .build()))
+                        .argument(net.vekn.vtes.effects.EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(net.vekn.vtes.enums.EntityType.CARD)
+                                .regions(Region.IN_PLAY)
+                                .selections(0, 1)
+                                .candidates(av -> {
+                                    View subject = av.subject().orElse(null);
+                                    CombatView combat = av.game().view().currentCombat().orElse(null);
+                                    if (subject == null || combat == null || combat.isEquipmentForbidden(subject.id())) {
+                                        return List.of();
+                                    }
+                                    return subject.attachedViews().stream()
+                                            .filter(v -> v.isInPlay() && !v.isContested())
+                                            .filter(v -> v.optionalCard()
+                                                    .flatMap(Card::weaponDefinition)
+                                                    .filter(w -> w.weaponType() == WeaponDefinition.WeaponType.MELEE)
+                                                    .filter(w -> !w.oncePerRound() || !combat.hasUsedWeaponThisRound(v.id()))
+                                                    .isPresent())
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())
                         .assignable(allOf(isVampire(), hasDiscipline("aus"), hasClan("Salubri")))
-                        .usable(isReady()))
+                        .usable(allOf(
+                                isReady(),
+                                inCombatRange(CombatRange.CLOSE),
+                                (game, subject) -> game != null && subject != null
+                                        && game.view().currentCombat()
+                                                .filter(c -> c.step() == CombatStep.CHOOSE_STRIKES
+                                                        && c.isCombatant(subject.id())
+                                                        && c.declaredStrike(subject.id()).isEmpty())
+                                                .isPresent()))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .evaluate((game, av) -> game.view().currentCombat().ifPresent(combat -> {
+                            UUID weaponId = av.optionalId(Attributes.TARGET_CARD).orElse(null);
+                            combat.set(Attributes.ANTICIPATION_WEAPON,
+                                    weaponId != null ? weaponId.toString() : null);
+                        })))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
+                        .cancelWindow()
                         .assignable(allOf(
                                 isVampire(),
                                 hasSuperiorDiscipline("aus"),
                                 hasClan("Salubri")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(1),
+                                (game, subject) -> {
+                                    if (game == null || subject == null
+                                            || game.view().currentWindow() != GameWindow.CANCEL_WINDOW) {
+                                        return false;
+                                    }
+                                    CombatView combat = game.view().currentCombat().orElse(null);
+                                    if (combat == null || !combat.isCombatant(subject.id())) {
+                                        return false;
+                                    }
+                                    var currentGa = game.view().currentGameAction().orElse(null);
+                                    if (currentGa == null) {
+                                        return false;
+                                    }
+                                    UUID oppId = combat.opposingMinionId(subject.id());
+                                    if (!oppId.equals(currentGa.subjectId().orElse(null))) {
+                                        return false;
+                                    }
+                                    return currentGa.definition().combatEffectDefinition()
+                                            .flatMap(CombatEffectDefinition::strikeDefinition)
+                                            .isPresent();
+                                }))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .evaluate((game, av) -> {
+                            av.subject().ifPresent(s -> StandardGameActions.payBlood(s, 1));
+                            av.cancelParent();
+                        })));
 
         add(cards, CardBuilder.create("100076")
                 .name("Apparition")
@@ -5817,16 +6066,55 @@ final class StandardCardsCombat {
         add(cards, CardBuilder.create("101960")
                 .name("Terror Frenzy")
                 .type("Combat")
+                .frenzy()
                 .disciplines("ani")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101960:inf")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.BEFORE_RANGE)
+                                .equipmentForbidden(true)
+                                .onAttach((game, combat, effect) -> effect.subjectId()
+                                        .ifPresent(casterId -> effect.set(
+                                                Attributes.SUBJECT, combat.opposingMinionId(casterId)))))
                         .assignable(allOf(isVampire(), hasDiscipline("ani")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(1),
+                                (game, subject) -> game != null
+                                        && game.view().currentCombat()
+                                                .filter(c -> c.round() == 1)
+                                                .isPresent()))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101960:sup")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.BEFORE_RANGE)
+                                .costModifier(ctx -> {
+                                    if (ctx == null
+                                            || ctx.actionType() != net.vekn.vtes.enums.GameActionType.COMBAT
+                                            || ctx.payingMinion() == null
+                                            || !isVampire().test(ctx.game(), ctx.payingMinion())) {
+                                        return CostDelta.ZERO;
+                                    }
+                                    UUID payerId = ctx.payingMinion().id();
+                                    boolean targeted = ctx.game().view().currentCombat()
+                                            .map(c -> c.attachedEffects().stream()
+                                                    .anyMatch(e -> "101960:sup".equals(e.definition().id())
+                                                            && payerId.equals(e.subjectId().orElse(null))))
+                                            .orElse(false);
+                                    return targeted ? CostDelta.blood(1) : CostDelta.ZERO;
+                                })
+                                .onAttach((game, combat, effect) -> effect.subjectId()
+                                        .ifPresent(casterId -> effect.set(
+                                                Attributes.SUBJECT, combat.opposingMinionId(casterId)))))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("ani")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(1),
+                                (game, subject) -> subject != null && !subject.isUsedInCombat("101960:sup")))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .evaluate((game, av) -> av.subject().ifPresent(s -> s.markUsedInCombat("101960:sup")))));
 
         add(cards, CardBuilder.create("100164")
                 .name("The Black Beast")

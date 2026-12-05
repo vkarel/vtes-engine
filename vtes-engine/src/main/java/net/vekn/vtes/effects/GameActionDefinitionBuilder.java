@@ -70,6 +70,7 @@ public class GameActionDefinitionBuilder {
     private ToIntBiFunction<Game, GameActionView> variableBloodCostFn;
     private ToIntBiFunction<Game, GameActionView> variablePoolCostFn;
     private boolean nonCombatant;
+    private boolean cancelWindow;
     private Phase delayedReplacementUntil;
 
     /**
@@ -437,6 +438,18 @@ public class GameActionDefinitionBuilder {
      */
     public GameActionDefinitionBuilder nonCombatant() {
         this.nonCombatant = true;
+        return this;
+    }
+
+    /**
+     * Marks a {@link GameActionType#COMBAT}, {@link GameActionType#MODIFIER}, or
+     * {@link GameActionType#REACTION} definition as playable specifically during
+     * {@link GameWindow#CANCEL_WINDOW} when the controller holds cancel priority.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder cancelWindow() {
+        this.cancelWindow = true;
         return this;
     }
 
@@ -1025,7 +1038,7 @@ public class GameActionDefinitionBuilder {
         final BiPredicate<Game, View> actionMandatory = this.mandatoryPredicate;
         final ProviderPredicate actionProviderUsability = this.providerUsability;
         final BiPredicate<Game, View> baselineUsability = buildBaselineUsability(
-                actionType, this.outOfTurn, this.nonCombatant, actionId, actionCardId.orElse(null),
+                actionType, this.outOfTurn, this.nonCombatant, this.cancelWindow, actionId, actionCardId.orElse(null),
                 effectiveLimitedBleed, resolvedEffectDef, resolvedCombatEffectDef);
         final BiPredicate<Game, View> actionUsability;
         if (baselineUsability != null && this.usability != null) {
@@ -1056,6 +1069,11 @@ public class GameActionDefinitionBuilder {
             @Override
             public Optional<String> cardId() {
                 return actionCardId;
+            }
+
+            @Override
+            public Optional<CombatEffectDefinition> combatEffectDefinition() {
+                return Optional.ofNullable(resolvedCombatEffectDef);
             }
 
             @Override
@@ -1265,11 +1283,27 @@ public class GameActionDefinitionBuilder {
             GameActionType actionType,
             boolean outOfTurn,
             boolean nonCombatant,
+            boolean cancelWindow,
             String actionId,
             String cardId,
             boolean limitedBleed,
             ActionEffectDefinition effectDef,
             CombatEffectDefinition combatEffectDef) {
+        if (cancelWindow && (actionType == GameActionType.COMBAT
+                || actionType == GameActionType.MODIFIER
+                || actionType == GameActionType.REACTION)) {
+            BiPredicate<Game, View> cancelBase = CardRequirements.allOf(
+                    CardRequirements.inWindow(GameWindow.CANCEL_WINDOW),
+                    CardRequirements.hasPriority(),
+                    CardRequirements.isReady());
+            if (actionType == GameActionType.COMBAT) {
+                cancelBase = cancelBase.and(CardRequirements.hasActiveCombat())
+                        .and(nonCombatant
+                                ? CardRequirements.not(CardRequirements.isCombatant())
+                                : CardRequirements.isCombatant());
+            }
+            return cancelBase;
+        }
         return switch (actionType) {
             case MASTER -> outOfTurn
                     ? CardRequirements.allOf(

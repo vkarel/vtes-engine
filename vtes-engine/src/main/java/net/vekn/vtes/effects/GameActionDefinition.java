@@ -237,6 +237,16 @@ public interface GameActionDefinition {
     }
 
     /**
+     * Returns the optional {@link CombatEffectDefinition} attached when this combat
+     * game action executes, if any.
+     *
+     * @return optional combat effect definition
+     */
+    default Optional<CombatEffectDefinition> combatEffectDefinition() {
+        return Optional.empty();
+    }
+
+    /**
      * Returns any variable (X) blood cost chosen or computed for this game action invocation.
      *
      * @param game       the current game instance

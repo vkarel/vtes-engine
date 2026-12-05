@@ -225,12 +225,96 @@ final class StandardCardsActions {
                 add(cards, CardBuilder.create("100079")
                                 .name("Aranthebes, The Immortal")
                                 .type("Action")
+                                .unique()
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> action.sourceCard()
+                                                                                .ifPresent(card -> action.actingPlayer()
+                                                                                                .ifPresent(player -> {
+                                                                                                        card.set(Attributes.CONTROLLER,
+                                                                                                                        player.id());
+                                                                                                        card.set(Attributes.LOCKED,
+                                                                                                                        false);
+                                                                                                        card.moveTo(Region.IN_PLAY);
+                                                                                                        player.attachView(card);
+                                                                                                        game.checkContest(card);
+                                                                                                        player.reconcile();
+                                                                                                }))))
                                                 .assignable(isMinion())
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                                canPayPool(1)))
+                                                .usable(StandardGameActions.handProviderUsable()))
+                                .providedGameAction(GameActionDefinitionBuilder.create("100079:stealth")
+                                                .name("Aranthebes, The Immortal: Lock for -1 Stealth to Predator")
+                                                .use()
+                                                .assignable(isPlayer())
+                                                .usable(allOf(
+                                                                isPlayer(),
+                                                                hasActiveAction(),
+                                                                inActionState(
+                                                                                net.vekn.vtes.enums.ActionState.DECLARED,
+                                                                                net.vekn.vtes.enums.ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                                                                net.vekn.vtes.enums.ActionState.MODIFY_ACTION,
+                                                                                net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS,
+                                                                                net.vekn.vtes.enums.ActionState.BLOCK_ATTEMPT,
+                                                                                net.vekn.vtes.enums.ActionState.BLOCKS_DECLINED),
+                                                                (game, subject) -> {
+                                                                        if (!(subject instanceof PlayerView player)
+                                                                                        || player.predator() == null) {
+                                                                                return false;
+                                                                        }
+                                                                        return game.view().currentAction()
+                                                                                        .map(a -> player.predator().id()
+                                                                                                        .equals(a.actingPlayerId()))
+                                                                                        .orElse(false);
+                                                                }))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                                                && subject.id().equals(provider.controllerId()))
+                                                .evaluate((game, av) -> av.provider().ifPresent(aranthebes -> {
+                                                        aranthebes.set(Attributes.LOCKED, true);
+                                                        game.view().currentAction().ifPresent(action -> {
+                                                                action.set(Attributes.STEALTH,
+                                                                                action.optionalInteger(Attributes.STEALTH, 0) - 1);
+                                                                game.view().appendActionLogDetail(
+                                                                                av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                                                                "-1 stealth from Aranthebes");
+                                                        });
+                                                })))
+                                .providedGameAction(GameActionDefinitionBuilder.create("100079:shuffle")
+                                                .name("Shuffle Aranthebes, The Immortal into Owner's Library")
+                                                .action(ActionDefinition.builder("100079:shuffle")
+                                                                .directed(true)
+                                                                .resolveAction((game, action) -> action.sourceCard()
+                                                                                .ifPresent(card -> {
+                                                                                        card.optionalId(Attributes.ATTACHED_TO)
+                                                                                                        .filter(game::hasView)
+                                                                                                        .map(game::getView)
+                                                                                                        .ifPresent(host -> host.detachView(card));
+                                                                                        card.set(Attributes.ATTACHED_TO, (String) null);
+                                                                                        card.set(Attributes.LOCKED, false);
+                                                                                        card.set(Attributes.CONTESTED, false);
+                                                                                        PlayerView owner = game.view().player(card.ownerId());
+                                                                                        card.set(Attributes.CONTROLLER, owner.id());
+                                                                                        card.set(Attributes.INDEX, owner.library().size());
+                                                                                        card.moveTo(Region.LIBRARY);
+                                                                                        game.reconcile();
+                                                                                        owner.shuffle(owner.library());
+                                                                                        game.view().appendCurrentActionLogDetail(
+                                                                                                        "shuffled Aranthebes into library");
+                                                                                })))
+                                                .assignable(allOf(isVampire(), hasMinCapacity(5)))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && subject != null)));
 
                 add(cards, CardBuilder.create("100088")
                                 .name("Armor of Terra")
@@ -6474,6 +6558,219 @@ final class StandardCardsActions {
                                                 .assignable(allOf(isVampire(), hasDiscipline("ani")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
                                 .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("val")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+
+                add(cards, CardBuilder.create("101720")
+                                .name("Sense Vitality")
+                                .type("Action")
+                                .disciplines("val for")
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("for")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("val")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+
+                add(cards, CardBuilder.create("101721")
+                                .name("Sensory Deprivation")
+                                .type("Action")
+                                .disciplines("chi")
+                                .bloodCost(3)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(3))))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(3)))));
+
+                add(cards, CardBuilder.create("101722")
+                                .name("Sensory Overload")
+                                .type("Action")
+                                .disciplines("chi")
+                                .bloodCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(1))))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(1)))));
+
+                add(cards, CardBuilder.create("101731")
+                                .name("Set's Curse")
+                                .type("Action")
+                                .disciplines("ser")
+                                .bloodCost(2)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("ser")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(2))))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("ser")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(2)))));
+
+                add(cards, CardBuilder.create("101746")
+                                .name("Shadow Twin")
+                                .type("Action")
+                                .disciplines("obt")
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("obt")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("obt")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+
+                add(cards, CardBuilder.create("101739")
+                                .name("Shadow of Taint")
+                                .type("Action")
+                                .disciplines("val dom")
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("dom")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("val")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("val")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+
+                add(cards, CardBuilder.create("101740")
+                                .name("Shadow of the Beast")
+                                .type("Action")
+                                .disciplines("pro")
+                                .bloodCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("pro")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(1))))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(1)))));
+
+                add(cards, CardBuilder.create("101747")
+                                .name("Shadowed Eyes")
+                                .type("Action")
+                                .disciplines("aus obt")
+                                .bloodCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasAllDisciplines("aus", "obt")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(1))))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("aus", "obt")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(1)))));
+
+                add(cards, CardBuilder.create("101755")
+                                .name("Shared Nightmare")
+                                .type("Action")
+                                .disciplines("chi")
+                                .bloodCost(3)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("chi")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(3))))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("chi")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(3)))));
+
+                add(cards, CardBuilder.create("101757")
+                                .name("Shatter the Gate")
+                                .type("Action")
+                                .clan("Baali")
+                                .burnOption()
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(
+                                                                isVampire(),
+                                                                hasClan("Baali"),
+                                                                isInfernal(),
+                                                                hasMinCapacity(9)))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+        }
+
+        private static void registerPart10(Map<String, Card> cards) {
+                add(cards, CardBuilder.create("101759")
+                                .name("Shattering")
+                                .type("Action")
+                                .disciplines("chi dem pro")
+                                .bloodCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("chi"),
+                                                                hasSect(Sect.ANARCH)))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(1))))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("dem"),
+                                                                hasSect(Sect.ANARCH)))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(1))))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("pro"),
+                                                                hasSect(Sect.ANARCH)))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(1)))));
+
+                add(cards, CardBuilder.create("101761")
+                                .name("Shattering Crescendo")
+                                .type("Action")
+                                .disciplines("mel pro")
+                                .bloodCost(1)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("pro")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(1))))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasDiscipline("mel")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(1))))
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action()
+                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("mel")))
+                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
+                                                                canPayBlood(1)))));
+
+                add(cards, CardBuilder.create("101762")
                                 .name("Sheepdog")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()

@@ -806,12 +806,57 @@ final class StandardCardsAlliesAndRetainers {
                 add(cards, CardBuilder.create("100476")
                                 .name("Crypt's Sons")
                                 .type("Retainer")
+                                .subtype("Mortal")
+                                .life(3)
+                                .unique()
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .actionKind(ActionKind.EMPLOY)
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> StandardGameActions
+                                                                                .resolveEquipOrEmployAction(
+                                                                                                game, action, 0, 1, 3,
+                                                                                                null)))
                                                 .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayPool(1)))));
+                                                                canPayPool(1)))
+                                                .usable(StandardGameActions.handProviderUsable()))
+                                .providedGameAction(GameActionDefinitionBuilder.create("100476:cancel_block")
+                                                .name("Crypt's Sons: Burn 1 Life to Cancel Block")
+                                                .use()
+                                                .assignable(allOf(isVampire(), hasSect(Sect.ANARCH)))
+                                                .usable(allOf(
+                                                                isActingMinion(),
+                                                                inActionState(ActionState.ACTION_BLOCKED)))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && provider.optionalInteger(Attributes.LIFE, 0) >= 1
+                                                                && subject.id().equals(provider
+                                                                                .optionalId(Attributes.ATTACHED_TO)
+                                                                                .orElse(null)))
+                                                .evaluate((game, av) -> av.provider().ifPresent(retainer -> {
+                                                        int remaining = retainer.optionalInteger(Attributes.LIFE, 0) - 1;
+                                                        if (remaining > 0) {
+                                                                retainer.set(Attributes.LIFE, remaining);
+                                                        } else {
+                                                                retainer.set(Attributes.LIFE, 0);
+                                                                StandardGameActions.burnPermanentToAshHeap(game, retainer);
+                                                        }
+                                                        game.view().currentAction().ifPresent(action -> {
+                                                                action.blockingMinion()
+                                                                                .ifPresent(blocker -> blocker.set(
+                                                                                                Attributes.LOCKED, true));
+                                                                action.failCurrentBlock();
+                                                                game.view().appendActionLogDetail(
+                                                                                av.optionalId(Attributes.ACTION_LOG_ID)
+                                                                                                .orElse(null),
+                                                                                "burned 1 life from Crypt's Sons to lock blocker and continue");
+                                                        });
+                                                }))));
 
                 add(cards, CardBuilder.create("100484")
                                 .name("D'habi Revenant")
@@ -3344,6 +3389,7 @@ final class StandardCardsAlliesAndRetainers {
                 add(cards, CardBuilder.create("102363")
                                 .name("The Vozhd of Gravesend")
                                 .type("Ally")
+                                .subtype("Ghoul")
                                 .life(5)
                                 .strength(4)
                                 .bleed(0)
@@ -3351,12 +3397,125 @@ final class StandardCardsAlliesAndRetainers {
                                 .clan("Tzimisce")
                                 .poolCost(4)
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(StandardGameActions.recruitAllyActionDefinition(0, 4, false))
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> {
+                                                                        if (action.optionalBoolean(
+                                                                                        Attributes.FOLLOWUP_DONE,
+                                                                                        false)) {
+                                                                                return;
+                                                                        }
+                                                                        StandardGameActions.resolveRecruitAllyAction(
+                                                                                        game, action, 0, 4, false,
+                                                                                        null, null, null, null);
+                                                                        action.sourceCard().ifPresent(vozhd -> StandardGameActions
+                                                                                        .triggerWarGhoulEnterPlaySacrifice(
+                                                                                                        game,
+                                                                                                        vozhd,
+                                                                                                        action.actingPlayerId(),
+                                                                                                        action.id()));
+                                                                }))
                                                 .assignable(allOf(isVampire(), hasClan("Tzimisce")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
                                                                 canPayPool(4)))
                                                 .usable(StandardGameActions.handProviderUsable()))
-                                .gameAction(StandardGameActions.allyEnterCombatAction(true, null, 0, 0)));
+                                .gameAction(StandardGameActions.allyEnterCombatAction(true, null, 0, 0))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102363:prevent")
+                                                .name("The Vozhd of Gravesend: Prevent 1 Damage")
+                                                .combat(CombatEffectDefinition.builder("102363:prevent_eff")
+                                                                .duration(CombatEffectDuration.ROUND)
+                                                                .usableSteps(CombatStep.DAMAGE_RESOLUTION)
+                                                                .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                                                                .amount(1)
+                                                                                .allowedTypes(DamageType.NORMAL,
+                                                                                                DamageType.AGGRAVATED)
+                                                                                .allowedSources(
+                                                                                                DamageSourceKind.MINION,
+                                                                                                DamageSourceKind.RETAINER,
+                                                                                                DamageSourceKind.CARD)
+                                                                                .usage(CombatGrantUsage.ONCE_PER_ROUND)
+                                                                                .build())
+                                                                .build())
+                                                .assignable(isMinion())
+                                                .usable(allOf(
+                                                                isReady(),
+                                                                (game, subject) -> game != null && subject != null
+                                                                                && !subject.isUsedInCombatRound(
+                                                                                                "102363:prevent")
+                                                                                && game.view().currentCombat()
+                                                                                                .filter(c -> c.step() == CombatStep.DAMAGE_RESOLUTION
+                                                                                                                && c.isCombatant(subject
+                                                                                                                                .id()))
+                                                                                                .isPresent()))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.id().equals(subject.id())
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested())
+                                                .evaluate((game, av) -> av.subject().ifPresent(
+                                                                s -> s.markUsedInCombatRound("102363:prevent"))))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102363:cancel_strike")
+                                                .name("The Vozhd of Gravesend: Burn 1 Life to Cancel Strike Card")
+                                                .use()
+                                                .assignable(isMinion())
+                                                .usable(allOf(
+                                                                inWindow(GameWindow.CANCEL_WINDOW),
+                                                                hasPriority(),
+                                                                isReady(),
+                                                                (game, subject) -> {
+                                                                        if (game == null || subject == null
+                                                                                        || subject.optionalInteger(
+                                                                                                        Attributes.LIFE,
+                                                                                                        0) < 1) {
+                                                                                return false;
+                                                                        }
+                                                                        CombatView combat = game.view().currentCombat()
+                                                                                        .orElse(null);
+                                                                        if (combat == null
+                                                                                        || !combat.isCombatant(subject
+                                                                                                        .id())) {
+                                                                                return false;
+                                                                        }
+                                                                        GameActionView currentGa = game.view()
+                                                                                        .currentGameAction()
+                                                                                        .orElse(null);
+                                                                        if (currentGa == null) {
+                                                                                return false;
+                                                                        }
+                                                                        UUID oppId = combat.opposingMinionId(subject
+                                                                                        .id());
+                                                                        if (!oppId.equals(currentGa.subjectId()
+                                                                                        .orElse(null))) {
+                                                                                return false;
+                                                                        }
+                                                                        return currentGa.definition()
+                                                                                        .combatEffectDefinition()
+                                                                                        .flatMap(CombatEffectDefinition::strikeDefinition)
+                                                                                        .isPresent();
+                                                                }))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.id().equals(subject.id())
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested())
+                                                .evaluate((game, av) -> {
+                                                        av.subject().ifPresent(vozhd -> {
+                                                                int remaining = vozhd.optionalInteger(Attributes.LIFE,
+                                                                                0) - 1;
+                                                                if (remaining > 0) {
+                                                                        vozhd.set(Attributes.LIFE, remaining);
+                                                                } else {
+                                                                        vozhd.set(Attributes.LIFE, 0);
+                                                                        game.queue().pushFirst(Events
+                                                                                        .changeMinionRegion(
+                                                                                                        vozhd.id(),
+                                                                                                        Region.ASH_HEAP,
+                                                                                                        RegionChangeCause.ZERO_LIFE));
+                                                                }
+                                                        });
+                                                        av.cancelParent();
+                                                })));
 
                 add(cards, CardBuilder.create("102364")
                                 .name("The Vozhd of Juiz de Fora")
@@ -3698,6 +3857,7 @@ final class StandardCardsAlliesAndRetainers {
                 add(cards, CardBuilder.create("102365")
                                 .name("The Vozhd of Szczecin")
                                 .type("Ally")
+                                .subtype("Ghoul")
                                 .life(5)
                                 .strength(4)
                                 .bleed(0)
@@ -3705,12 +3865,126 @@ final class StandardCardsAlliesAndRetainers {
                                 .clan("Tzimisce")
                                 .poolCost(4)
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(StandardGameActions.recruitAllyActionDefinition(0, 4, false))
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> {
+                                                                        if (action.optionalBoolean(
+                                                                                        Attributes.FOLLOWUP_DONE,
+                                                                                        false)) {
+                                                                                return;
+                                                                        }
+                                                                        StandardGameActions.resolveRecruitAllyAction(
+                                                                                        game, action, 0, 4, false,
+                                                                                        null, null, null, null);
+                                                                        action.sourceCard().ifPresent(vozhd -> StandardGameActions
+                                                                                        .triggerWarGhoulEnterPlaySacrifice(
+                                                                                                        game,
+                                                                                                        vozhd,
+                                                                                                        action.actingPlayerId(),
+                                                                                                        action.id()));
+                                                                }))
                                                 .assignable(allOf(isVampire(), hasClan("Tzimisce")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
                                                                 canPayPool(4)))
                                                 .usable(StandardGameActions.handProviderUsable()))
-                                .gameAction(StandardGameActions.allyEnterCombatAction(true, null, 0, 0)));
+                                .gameAction(StandardGameActions.allyEnterCombatAction(true, null, 0, 0))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102365:prevent")
+                                                .name("The Vozhd of Szczecin: Discard Protean Card to Prevent 2 Damage")
+                                                .combat(CombatEffectDefinition.builder("102365:prevent_eff")
+                                                                .duration(CombatEffectDuration.ROUND)
+                                                                .usableSteps(CombatStep.DAMAGE_RESOLUTION)
+                                                                .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                                                                .amount(2)
+                                                                                .allowedTypes(DamageType.NORMAL,
+                                                                                                DamageType.AGGRAVATED)
+                                                                                .allowedSources(
+                                                                                                DamageSourceKind.MINION,
+                                                                                                DamageSourceKind.RETAINER,
+                                                                                                DamageSourceKind.CARD)
+                                                                                .usage(CombatGrantUsage.SINGLE_USE)
+                                                                                .build())
+                                                                .build())
+                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                                                .entityTypes(EntityType.CARD)
+                                                                .regions(Region.HAND)
+                                                                .candidates(av -> {
+                                                                        if (!(av.controller() instanceof PlayerView player)) {
+                                                                                return List.of();
+                                                                        }
+                                                                        return player.hand().stream()
+                                                                                        .filter(c -> c.optionalCard()
+                                                                                                        .map(card -> card
+                                                                                                                        .get(Disciplines.PROTEAN) != null)
+                                                                                                        .orElse(false))
+                                                                                        .map(View::id)
+                                                                                        .toList();
+                                                                })
+                                                                .build())
+                                                .assignable(isMinion())
+                                                .usable(allOf(
+                                                                isReady(),
+                                                                (game, subject) -> game != null && subject != null
+                                                                                && !subject.isUsedInCombat(
+                                                                                                "102365:prevent")
+                                                                                && game.view().currentCombat()
+                                                                                                .filter(c -> c.step() == CombatStep.DAMAGE_RESOLUTION
+                                                                                                                && c.isCombatant(subject
+                                                                                                                                .id()))
+                                                                                                .isPresent()
+                                                                                && game.view().player(subject
+                                                                                                .controllerId()) != null
+                                                                                && game.view().player(subject
+                                                                                                .controllerId())
+                                                                                                .hand()
+                                                                                                .stream()
+                                                                                                .anyMatch(c -> c.optionalCard()
+                                                                                                                .map(card -> card
+                                                                                                                                .get(Disciplines.PROTEAN) != null)
+                                                                                                                .orElse(false))))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.id().equals(subject.id())
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested())
+                                                .evaluate((game, av) -> {
+                                                        av.subject().ifPresent(
+                                                                        s -> s.markUsedInCombat("102365:prevent"));
+                                                        av.optionalId(Attributes.TARGET_CARD)
+                                                                        .filter(game::hasView)
+                                                                        .map(game::getView)
+                                                                        .ifPresent(card -> {
+                                                                                card.moveTo(Region.ASH_HEAP);
+                                                                                if (av.controller() instanceof PlayerView player) {
+                                                                                        player.reconcile();
+                                                                                }
+                                                                        });
+                                                }))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102365:unlock")
+                                                .name("The Vozhd of Szczecin: Burn 1 Blood to Unlock")
+                                                .use()
+                                                .assignable(allOf(isVampire(), hasClan("Tzimisce")))
+                                                .usable(allOf(
+                                                                inPhase(Phase.MINION),
+                                                                not(isActivePlayer()),
+                                                                isReady(),
+                                                                canPayBlood(1)))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && provider.optionalBoolean(Attributes.LOCKED, false)
+                                                                && provider.controllerId()
+                                                                                .equals(subject.controllerId()))
+                                                .evaluate((game, av) -> av.provider().ifPresent(vozhd -> av.subject()
+                                                                .ifPresent(vamp -> {
+                                                                        StandardGameActions.payBlood(vamp, 1);
+                                                                        vozhd.set(Attributes.LOCKED, false);
+                                                                        game.view().appendActionLogDetail(
+                                                                                        av.optionalId(Attributes.ACTION_LOG_ID)
+                                                                                                        .orElse(null),
+                                                                                        "burned 1 blood to unlock The Vozhd of Szczecin");
+                                                                })))));
 
                 add(cards, CardBuilder.create("102047")
                                 .name("Tunnel Runner")

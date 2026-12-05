@@ -719,6 +719,12 @@ public interface Attributes {
     String RUTORS_HAND_CHOICE = "rutorsHandChoice";
     /** Generic option choice argument key for modal card effects and follow-up prompts. */
     String OPTION = "option";
+    /** Optional weapon UUID on {@code CombatView} restricting the acting minion's limited additional strike (e.g. {@code AK-47}). */
+    String ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON = "actingRestrictedAdditionalStrikeWeapon";
+    /** Optional weapon UUID on {@code CombatView} restricting the defending minion's limited additional strike (e.g. {@code AK-47}). */
+    String DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON = "defendingRestrictedAdditionalStrikeWeapon";
+    /** Optional melee weapon UUID chosen when playing {@code Anticipation [aus]} ({@code 102350}). */
+    String ANTICIPATION_WEAPON = "anticipationWeapon";
     /** Minion UUID of the chosen ready Banu Haqim stored on an in-play {@code Priority Contract}. */
     String PRIORITY_CONTRACT_HUNTER = "priorityContractHunter";
     /** Generic comma-separated usage keys on any {@link View} enforcing once-per-turn limits (cleared at unlock phase begin). */

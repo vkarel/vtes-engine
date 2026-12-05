@@ -1818,12 +1818,47 @@ final class StandardCardsActionModifiers {
                 .disciplines("obf")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
+                        .cancelWindow()
                         .assignable(allOf(isVampire(), hasDiscipline("obf")))
-                        .usable(isReady()))
+                        .usable(allOf(
+                                isReady(),
+                                (game, subject) -> {
+                                    if (game == null || subject == null) {
+                                        return false;
+                                    }
+                                    var currentGa = game.view().currentGameAction().orElse(null);
+                                    if (currentGa == null
+                                            || currentGa.definition().type() != net.vekn.vtes.enums.GameActionType.COMBAT) {
+                                        return false;
+                                    }
+                                    return currentGa.definition().requiredDisciplines().stream()
+                                            .anyMatch(d -> "aus".equalsIgnoreCase(d)
+                                                    || Disciplines.AUSPEX.equalsIgnoreCase(d));
+                                }))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .evaluate((game, av) -> av.cancelParent()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier()
+                        .cancelWindow()
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("obf")))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                isActingMinion(),
+                                (game, subject) -> {
+                                    if (game == null || subject == null) {
+                                        return false;
+                                    }
+                                    var currentGa = game.view().currentGameAction().orElse(null);
+                                    if (currentGa == null
+                                            || currentGa.definition().type() != net.vekn.vtes.enums.GameActionType.REACTION) {
+                                        return false;
+                                    }
+                                    return currentGa.definition().requiredDisciplines().stream()
+                                            .anyMatch(d -> "aus".equalsIgnoreCase(d)
+                                                    || Disciplines.AUSPEX.equalsIgnoreCase(d));
+                                }))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .evaluate((game, av) -> av.cancelParent())));
 
         add(cards, CardBuilder.create("100924")
                 .name("High Aye")
@@ -3078,13 +3113,25 @@ final class StandardCardsActionModifiers {
                 .disciplines("pro")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .delta(Attributes.STEALTH, 1, "+1 stealth from Rapid Change"))
                         .assignable(allOf(isVampire(), hasDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(isReady(), canPayBlood(1)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(net.vekn.vtes.effects.CombatEffectDefinition.builder("101542:sup")
+                                .duration(net.vekn.vtes.enums.CombatEffectDuration.STRIKE)
+                                .usableSteps(net.vekn.vtes.enums.CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(net.vekn.vtes.effects.StrikeDefinition.builder(
+                                                "101542:sup", net.vekn.vtes.enums.StrikeKind.COMBAT_ENDS)
+                                        .allowedRanges(
+                                                net.vekn.vtes.enums.CombatRange.CLOSE,
+                                                net.vekn.vtes.enums.CombatRange.LONG)
+                                        .build()))
                         .assignable(allOf(isVampire(), hasSuperiorDiscipline("pro")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(allOf(isReady(), canPayBlood(1)))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101565")
                 .name("Rebirth")

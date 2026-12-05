@@ -842,6 +842,7 @@ final class StandardCardsMasters {
                 add(cards, CardBuilder.create("102351")
                                 .name("Black Market Cache")
                                 .type("Master")
+                                .unique()
                                 .location()
                                 .clan("Ravnos")
                                 .gameAction(GameActionDefinitionBuilder.create()
@@ -850,7 +851,103 @@ final class StandardCardsMasters {
                                                 .usable(allOf(
                                                                 inPhase(Phase.MASTER),
                                                                 controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ravnos")))))));
+                                                                                hasClan("Ravnos")))))
+                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                                                .entityTypes(EntityType.CARD)
+                                                                .regions(Region.LIBRARY)
+                                                                .selections(0, 3)
+                                                                .candidates(av -> {
+                                                                        if (!(av.controller() instanceof PlayerView player)) {
+                                                                                return List.of();
+                                                                        }
+                                                                        return player.library().stream()
+                                                                                        .filter(c -> c.optionalCard()
+                                                                                                        .map(card -> "Equipment".equals(card.get(Card.TYPE))
+                                                                                                                        && !card.isUnique())
+                                                                                                        .orElse(false))
+                                                                                        .map(View::id)
+                                                                                        .toList();
+                                                                })
+                                                                .build())
+                                                .evaluate((game, av) -> av.provider().ifPresent(cache -> {
+                                                        PlayerView player = av.controller().as(PlayerView.class);
+                                                        cache.set(Attributes.CONTROLLER, player.id());
+                                                        cache.moveTo(Region.IN_PLAY);
+                                                        player.attachView(cache);
+                                                        game.checkContest(cache);
+                                                        String raw = av.optionalString(Attributes.TARGET_CARD).orElse("");
+                                                        int cachedCount = 0;
+                                                        if (!raw.isBlank()) {
+                                                                for (String token : raw.split(",")) {
+                                                                        String trimmed = token.trim();
+                                                                        if (trimmed.isEmpty()) {
+                                                                                continue;
+                                                                        }
+                                                                        UUID id = UUID.fromString(trimmed);
+                                                                        if (game.hasView(id)) {
+                                                                                View equip = game.getView(id);
+                                                                                equip.moveTo(Region.REMOVED);
+                                                                                cache.attachView(equip);
+                                                                                cachedCount++;
+                                                                        }
+                                                                }
+                                                        }
+                                                        player.reconcile();
+                                                        player.shuffle(player.library());
+                                                        cache.reconcile();
+                                                        if (cachedCount == 0 || cache.attachedViews().isEmpty()) {
+                                                                StandardGameActions.burnPermanentToAshHeap(game, cache);
+                                                        }
+                                                })))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102351:draw")
+                                                .name("Black Market Cache: Draw Cached Equipment (or Library)")
+                                                .use()
+                                                .replacementDraw()
+                                                .assignable(isPlayer())
+                                                .usable((game, provider, subject) -> {
+                                                        if (!(subject instanceof PlayerView player) || provider == null) {
+                                                                return false;
+                                                        }
+                                                        return provider.isInPlay()
+                                                                        && !provider.isContested()
+                                                                        && player.id().equals(provider.controllerId())
+                                                                        && !provider.attachedViews().isEmpty();
+                                                })
+                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                                                .entityTypes(EntityType.CARD)
+                                                                .selections(0, 1)
+                                                                .candidates(av -> av.provider()
+                                                                                .map(cache -> cache.attachedViews().stream()
+                                                                                                .map(View::id)
+                                                                                                .toList())
+                                                                                .orElse(List.of()))
+                                                                .build())
+                                                .evaluate((game, av) -> {
+                                                        PlayerView player = av.controller().as(PlayerView.class);
+                                                        View cache = av.provider().orElse(null);
+                                                        Optional<UUID> chosenOpt = av.optionalId(Attributes.TARGET_CARD);
+                                                        if (chosenOpt.isPresent() && game.hasView(chosenOpt.get())) {
+                                                                View equip = game.getView(chosenOpt.get());
+                                                                if (cache != null) {
+                                                                        cache.detachView(equip);
+                                                                }
+                                                                equip.set(Attributes.ATTACHED_TO, (String) null);
+                                                                equip.set(Attributes.INDEX, player.hand().size());
+                                                                equip.moveTo(Region.HAND);
+                                                                if (cache != null) {
+                                                                        cache.reconcile();
+                                                                        if (cache.attachedViews().isEmpty()) {
+                                                                                StandardGameActions.burnPermanentToAshHeap(game, cache);
+                                                                        }
+                                                                }
+                                                                player.reconcile();
+                                                        } else if (!player.library().isEmpty()) {
+                                                                View top = player.library().getFirst();
+                                                                top.set(Attributes.INDEX, player.hand().size());
+                                                                top.moveTo(Region.HAND);
+                                                                player.reconcile();
+                                                        }
+                                                })));
         }
 
         private static void registerPart2(Map<String, Card> cards) {
@@ -3863,16 +3960,27 @@ final class StandardCardsMasters {
                 add(cards, CardBuilder.create("101068")
                                 .name("Kumpania")
                                 .type("Master")
+                                .unique()
                                 .clan("Ravnos")
                                 .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                canPayPool(1),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ravnos")))))));
+                                .gameAction(StandardGameActions.locationPlay(
+                                                1,
+                                                controlsMinionMatching(allOf(isReady(), hasClan("Ravnos")))))
+                                .providedGameAction(GameActionDefinitionBuilder.create("101068:intercept")
+                                                .name("Kumpania: Lock for +1 Intercept")
+                                                .reaction(ActionEffectDefinition.reaction()
+                                                                .delta(Attributes.INTERCEPT, 1,
+                                                                                "+1 intercept from Kumpania"))
+                                                .assignable(allOf(isVampire(), hasClan("Ravnos"), hasMinCapacity(5)))
+                                                .usable(isReady())
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                                                && provider.controllerId().equals(subject.controllerId()))
+                                                .evaluate((game, av) -> av.provider()
+                                                                .ifPresent(k -> k.set(Attributes.LOCKED, true)))));
 
                 add(cards, CardBuilder.create("101074")
                                 .name("Last Stand")

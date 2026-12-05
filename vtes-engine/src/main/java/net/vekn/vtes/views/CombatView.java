@@ -1297,6 +1297,9 @@ public class CombatView extends View {
         getEntity().set(Attributes.DEFENDING_COMMITTED_STRIKE_SOURCE, null);
         getEntity().set(Attributes.RANGE_SET_THIS_ROUND, null);
         getEntity().set(Attributes.RETURN_COMBAT_STEP, null);
+        getEntity().set(Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON, null);
+        getEntity().set(Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON, null);
+        getEntity().set(Attributes.ANTICIPATION_WEAPON, null);
         clearDeclaredStrikes();
     }
 
@@ -1822,6 +1825,8 @@ public class CombatView extends View {
         CombatRange currentRange = range();
         context.require(() -> targetRange != currentRange,
                 "Maneuver target range must differ from current range");
+        context.require(() -> targetRange != CombatRange.CLOSE || !isManeuverToCloseForbidden(minionId),
+                "Minion cannot maneuver to close range during this combat");
 
         GrantSource<ManeuverGrant> match = findMatchingGrant(
                 activeManeuverGrants(minionId),
@@ -1908,6 +1913,8 @@ public class CombatView extends View {
         boolean continuing = pressContinues();
         context.require(() -> direction.appliesTo(continuing),
                 "Press direction does not alter current press state");
+        context.require(() -> direction != PressDirection.CONTINUE || !isPressToContinueForbidden(minionId),
+                "Minion cannot press to continue combat");
 
         GrantSource<PressGrant> match = findMatchingGrant(
                 activePressGrants(minionId),
@@ -2050,6 +2057,17 @@ public class CombatView extends View {
     public Optional<String> strikeRestrictionReason(UUID strikerId, StrikeCandidate candidate) {
         Objects.requireNonNull(strikerId, "strikerId is null");
         Objects.requireNonNull(candidate, "StrikeCandidate is null");
+        if (strikePass() > 0 && candidate.kind() != StrikeKind.NONE) {
+            String restrictedKey = isActingMinion(strikerId)
+                    ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
+                    : Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON;
+            Optional<UUID> restrictedWeapon = optionalId(restrictedKey);
+            if (restrictedWeapon.isPresent()
+                    && (candidate.kind() != StrikeKind.WEAPON_STRIKE
+                            || !restrictedWeapon.get().equals(candidate.weaponCardId()))) {
+                return Optional.of("Additional strike is restricted to the weapon that granted it");
+            }
+        }
         View striker = game().getView(strikerId);
         for (CombatEffectView effectView : attachedEffects()) {
             for (StrikeRestrictionPredicate predicate : effectView.definition().strikeRestrictions()) {
@@ -2133,7 +2151,10 @@ public class CombatView extends View {
             if (grant.appliesTo(currentRange)
                     && isGrantUsageAvailable(grant.usage(), token)
                     && grant.isUsable(game(), this, minion, sourceView)) {
-                result.add(new AvailableManeuver(sourceView.id(), grant, grant.direction().targetRange(currentRange)));
+                CombatRange targetRange = grant.direction().targetRange(currentRange);
+                if (targetRange != CombatRange.CLOSE || !isManeuverToCloseForbidden(minionId)) {
+                    result.add(new AvailableManeuver(sourceView.id(), grant, targetRange));
+                }
             }
         }
         return List.copyOf(result);
@@ -2172,7 +2193,9 @@ public class CombatView extends View {
                 PressDirection targetDir = grant.direction().resultingContinues(continuing)
                         ? PressDirection.CONTINUE
                         : PressDirection.END;
-                result.add(new AvailablePress(sourceView.id(), grant, targetDir));
+                if (targetDir != PressDirection.CONTINUE || !isPressToContinueForbidden(minionId)) {
+                    result.add(new AvailablePress(sourceView.id(), grant, targetDir));
+                }
             }
         }
         return List.copyOf(result);
@@ -2281,7 +2304,12 @@ public class CombatView extends View {
                 if (attached.isInPlay() && !attached.isContested()
                         && !attached.optionalBoolean(Attributes.COAGULANT_PENALTY, false)) {
                     attached.optionalCard().flatMap(Card::weaponDefinition).ifPresent(weapon -> {
-                        if (weapon.oncePerRound() && hasUsedWeaponThisRound(attached.id())) {
+                        boolean allowedForRestrictedPass = strikePass() > 0 && optionalId(isActingMinion(minionId)
+                                ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
+                                : Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON)
+                                .map(attached.id()::equals)
+                                .orElse(false);
+                        if (weapon.oncePerRound() && hasUsedWeaponThisRound(attached.id()) && !allowedForRestrictedPass) {
                             return;
                         }
                         StrikeDefinition strikeDef = weapon.strike();
@@ -2434,7 +2462,12 @@ public class CombatView extends View {
                 WeaponDefinition weaponDef = weaponView.optionalCard()
                         .flatMap(Card::weaponDefinition)
                         .orElseThrow(() -> context.invalidArgument("Attached card has no WeaponDefinition").build());
-                if (weaponDef.oncePerRound()) {
+                boolean allowedForRestrictedPass = strikePass() > 0 && optionalId(isActingMinion(minionId)
+                        ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
+                        : Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON)
+                        .map(weaponCardId::equals)
+                        .orElse(false);
+                if (weaponDef.oncePerRound() && !allowedForRestrictedPass) {
                     context.require(() -> !hasUsedWeaponThisRound(weaponCardId),
                             "Weapon has already been used to strike this round");
                 }
@@ -2519,6 +2552,16 @@ public class CombatView extends View {
             }
             if (strikePass() == 0 && usedWeapon.additionalStrikes() > 0) {
                 addAdditionalStrikes(minionId, usedWeapon.additionalStrikes());
+            }
+            if (strikePass() == 0 && weaponCardId != null && game().hasView(weaponCardId)) {
+                String weaponCardDefId = game().getView(weaponCardId)
+                        .optionalString(Attributes.CARD_ID).orElse(null);
+                if ("100032".equals(weaponCardDefId) && canGainLimitedAdditionalStrike(minionId)) {
+                    addLimitedAdditionalStrike(minionId);
+                    set(isActingMinion(minionId)
+                            ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
+                            : Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON, weaponCardId);
+                }
             }
         }
 
@@ -2658,6 +2701,30 @@ public class CombatView extends View {
         resolveNormalStrikeSubPhase();
     }
 
+    private void applyAttachedRetainerCombatDamage(UUID ownerMinionId, UUID opposingMinionId) {
+        if (!game().hasView(ownerMinionId) || !game().hasView(opposingMinionId)) {
+            return;
+        }
+        View owner = game().getView(ownerMinionId);
+        for (View attached : List.copyOf(owner.attachedViews())) {
+            if (!attached.isInPlay() || attached.isContested()) {
+                continue;
+            }
+            if ("100476".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
+                    && attached.optionalInteger(Attributes.LIFE, 0) > 0) {
+                addPendingDamagePacket(DamagePacket.builder()
+                        .packetId(nextDamageSequence())
+                        .targetMinionId(opposingMinionId)
+                        .sourceKind(DamageSourceKind.RETAINER)
+                        .sourceEntityId(attached.id())
+                        .sourceCardId("100476")
+                        .damageType(DamageType.NORMAL)
+                        .initialAmount(1)
+                        .build());
+            }
+        }
+    }
+
     private void resolveNormalStrikeSubPhase() {
         DeclaredStrike acting = actingDeclaredStrike().orElse(DeclaredStrike.none());
         DeclaredStrike defending = defendingDeclaredStrike().orElse(DeclaredStrike.none());
@@ -2675,6 +2742,8 @@ public class CombatView extends View {
                     effect.definition().onStrikeResolve(game(), this, effect);
                 }
             }
+            applyAttachedRetainerCombatDamage(actingMinionId(), defendingMinionId());
+            applyAttachedRetainerCombatDamage(defendingMinionId(), actingMinionId());
         }
 
         cleanupStrikePassState();
@@ -3353,6 +3422,38 @@ public class CombatView extends View {
         return attachedEffects().stream()
                 .filter(e -> minionId.equals(e.subjectId().orElse(null)))
                 .anyMatch(e -> e.definition().equipmentForbidden());
+    }
+
+    /**
+     * Returns {@code true} if an active combat effect (e.g. {@code Terror Frenzy [ani]})
+     * forbids {@code minionId} from maneuvering to {@link CombatRange#CLOSE}.
+     *
+     * @param minionId combatant minion UUID, may be null
+     * @return {@code true} when maneuvering to close range is forbidden
+     */
+    public boolean isManeuverToCloseForbidden(UUID minionId) {
+        if (minionId == null) {
+            return false;
+        }
+        return attachedEffects().stream()
+                .filter(e -> minionId.equals(e.subjectId().orElse(null)))
+                .anyMatch(e -> "101960:inf".equals(e.definition().id()));
+    }
+
+    /**
+     * Returns {@code true} if an active combat effect (e.g. {@code Terror Frenzy [ani]})
+     * forbids {@code minionId} from pressing to continue combat.
+     *
+     * @param minionId combatant minion UUID, may be null
+     * @return {@code true} when pressing to continue combat is forbidden
+     */
+    public boolean isPressToContinueForbidden(UUID minionId) {
+        if (minionId == null) {
+            return false;
+        }
+        return attachedEffects().stream()
+                .filter(e -> minionId.equals(e.subjectId().orElse(null)))
+                .anyMatch(e -> "101960:inf".equals(e.definition().id()));
     }
 
     private <G> GrantSource<G> findMatchingGrant(

@@ -94,10 +94,28 @@ final class StandardCardsEquipment {
                 .name("AK-47")
                 .type("Equipment")
                 .poolCost(5)
+                .weapon(WeaponDefinition.builder(
+                                StrikeDefinition.fixedDamage(
+                                        "100032:strike",
+                                        StrikeKind.WEAPON_STRIKE,
+                                        2,
+                                        DamageType.NORMAL,
+                                        Set.of(CombatRange.CLOSE, CombatRange.LONG),
+                                        false))
+                        .weaponType(WeaponDefinition.WeaponType.RANGED)
+                        .maneuverGrant(ManeuverGrant.builder("100032:maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 5, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(5)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(5)))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100003")
                 .name("Aaron's Feeding Razor")
@@ -159,10 +177,28 @@ final class StandardCardsEquipment {
                 .name("Assault Rifle")
                 .type("Equipment")
                 .poolCost(5)
+                .weapon(WeaponDefinition.builder(
+                                StrikeDefinition.fixedDamage(
+                                        "100107:strike",
+                                        StrikeKind.WEAPON_STRIKE,
+                                        4,
+                                        DamageType.NORMAL,
+                                        Set.of(CombatRange.CLOSE, CombatRange.LONG),
+                                        false))
+                        .weaponType(WeaponDefinition.WeaponType.RANGED)
+                        .maneuverGrant(ManeuverGrant.builder("100107:maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 5, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(5)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(5)))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100127")
                 .name("Baleful Doll")
@@ -667,10 +703,23 @@ final class StandardCardsEquipment {
                 .type("Equipment")
                 .clan("Tzimisce")
                 .poolCost(2)
+                .unique()
+                .weapon(WeaponDefinition.builder(
+                                StrikeDefinition.meleeBonus(
+                                        "100720:strike",
+                                        1,
+                                        DamageType.AGGRAVATED,
+                                        false))
+                        .weaponType(WeaponDefinition.WeaponType.MELEE))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 2, 0, null)))
                         .assignable(allOf(isVampire(), hasClan("Tzimisce")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100739")
                 .name("Flak Jacket")
@@ -685,10 +734,24 @@ final class StandardCardsEquipment {
                 .name("Flamethrower")
                 .type("Equipment")
                 .poolCost(4)
+                .weapon(WeaponDefinition.builder(
+                                StrikeDefinition.fixedDamage(
+                                        "100742:strike",
+                                        StrikeKind.WEAPON_STRIKE,
+                                        2,
+                                        DamageType.AGGRAVATED,
+                                        Set.of(CombatRange.CLOSE, CombatRange.LONG),
+                                        false))
+                        .weaponType(WeaponDefinition.WeaponType.RANGED))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 4, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(4)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(4)))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100743")
                 .name("Flaming Candle")
@@ -1447,10 +1510,26 @@ final class StandardCardsEquipment {
                 .name("Righteous Blade")
                 .type("Equipment")
                 .clan("Salubri")
+                .weapon(WeaponDefinition.builder(
+                                StrikeDefinition.meleeBonus(
+                                        "102359:strike",
+                                        1,
+                                        DamageType.NORMAL,
+                                        false))
+                        .weaponType(WeaponDefinition.WeaponType.MELEE)
+                        .pressGrant(net.vekn.vtes.effects.PressGrant.builder("102359:press")
+                                .direction(net.vekn.vtes.enums.PressDirection.CONTINUE)
+                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 0, 0, null)))
                         .assignable(allOf(isVampire(), hasClan("Salubri")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("102243")
                 .name("Ritual Goblet")
