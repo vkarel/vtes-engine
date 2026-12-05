@@ -2,6 +2,7 @@ package net.vekn.vtes.cards;
 
 import java.util.Map;
 import java.util.UUID;
+import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.AllocationArgument;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
@@ -98,9 +99,60 @@ final class StandardCardsPoliticalActions {
                 .name("Archon")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(ReferendumDefinition.builder("100084")
+                                .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                                        .candidates(av -> av.game().views()
+                                                .filter(v -> v.isInPlay()
+                                                        && !v.isContested()
+                                                        && vampireOfSect(Sect.CAMARILLA).test(av.game(), v))
+                                                .map(View::id)
+                                                .toList())
+                                        .build())
+                                .resolvePassed((game, ref) -> ref.sourceCard().ifPresent(card -> ref
+                                        .optionalId(Attributes.TARGET_MINION)
+                                        .map(game::getView)
+                                        .filter(View::isInPlay)
+                                        .ifPresent(target -> {
+                                            card.moveTo(Region.IN_PLAY);
+                                            card.set(Attributes.CONTROLLER, target.controllerId());
+                                            target.attachView(card);
+                                            card.syncProvidedGameActions();
+                                            game.reconcile();
+                                        }))))
                         .assignable(vampireWithTitle(Title.JUSTICAR, Title.PRINCE))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyAndUnlocked()))
+                .providedGameAction(GameActionDefinitionBuilder.create("100084:enter_combat")
+                        .name("Archon: Enter Combat")
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
+                                (game, subject) -> subject != null && game.views().anyMatch(v -> v.isInPlay()
+                                        && !v.isContested()
+                                        && isVampire().test(game, v)
+                                        && isReady().test(game, v)
+                                        && !subject.controllerId().equals(v.controllerId()))))
+                        .usable(providerAttachedToSubject())
+                        .argumentValidator(Attributes.TARGET_MINION,
+                                (av, val) -> StandardGameActions
+                                        .minionTargetValidator(allOf(isVampire(), isReady()))
+                                        .test(av, val)
+                                        && !av.controllerId().equals(
+                                                av.game().getView(UUID.fromString(val.trim())).controllerId())))
+                .providedGameAction(GameActionDefinitionBuilder.create("100084:burn_referendum")
+                        .name("Archon: Call Referendum to Burn")
+                        .political(ReferendumDefinition.builder("100084:burn_referendum")
+                                .resolvePassed((game, ref) -> ref.sourceCard()
+                                        .filter(View::isInPlay)
+                                        .ifPresent(archon -> StandardGameActions.burnPermanentToAshHeap(game, archon))))
+                        .assignable(vampireOfSect(Sect.CAMARILLA))
+                        .usable(isReadyAndUnlocked())
+                        .usable(providerInPlay())));
 
         add(cards, CardBuilder.create("100115")
                 .name("Autarkis Persecution")

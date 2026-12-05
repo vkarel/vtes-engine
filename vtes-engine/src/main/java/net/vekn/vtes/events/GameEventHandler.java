@@ -1336,13 +1336,16 @@ public class GameEventHandler {
             return;
         }
 
-        boolean autoPassed = referendum.optionalBoolean(Attributes.AUTO_PASSED, false);
+        boolean forcedFailed = referendum.outcome().orElse(null) == ReferendumOutcome.FAILED;
+        boolean autoPassed = !forcedFailed && referendum.optionalBoolean(Attributes.AUTO_PASSED, false);
         int votesFor = referendum.effectiveVotesFor();
         int votesAgainst = referendum.effectiveVotesAgainst();
-        ReferendumOutcome outcome = autoPassed || votesFor > votesAgainst
-                ? ReferendumOutcome.PASSED
-                : ReferendumOutcome.FAILED;
-        int passedBy = autoPassed
+        ReferendumOutcome outcome = forcedFailed
+                ? ReferendumOutcome.FAILED
+                : (autoPassed || votesFor > votesAgainst
+                        ? ReferendumOutcome.PASSED
+                        : ReferendumOutcome.FAILED);
+        int passedBy = forcedFailed || autoPassed
                 ? 0
                 : (outcome == ReferendumOutcome.PASSED ? (votesFor - votesAgainst) : 0);
 

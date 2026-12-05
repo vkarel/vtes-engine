@@ -751,6 +751,8 @@ public interface Attributes {
     String CATATONIC_FEAR_TARGET = "catatonicFearTarget";
     /** Minion UUID of the chosen ready Banu Haqim stored on an in-play {@code Priority Contract}. */
     String PRIORITY_CONTRACT_HUNTER = "priorityContractHunter";
+    /** Attribute key on {@code The Black Throne} marking that an eligible contract target left ready and the controller may lock it for 1 pool. */
+    String BLACK_THRONE_CONTRACT_TRIGGERED = "blackThroneContractTriggered";
     /** Generic comma-separated usage keys on any {@link View} enforcing once-per-turn limits (cleared at unlock phase begin). */
     String USED_THIS_TURN = "usedThisTurn";
     /** Generic {@code "<round>|<keys>"} usage marker on any {@link View} enforcing once-per-game-round limits. */

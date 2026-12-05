@@ -978,8 +978,25 @@ public class ActionView extends View {
                         .map(ignored -> -2)
                         .orElse(0)
                 : 0;
+        int khabarCommunityBleedStealth = actionKind() == ActionKind.BLEED
+                ? actingMinion()
+                        .filter(actor -> CardRequirements.isVampire().test(game(), actor)
+                                && CardRequirements.hasClan("Banu Haqim").test(game(), actor))
+                        .filter(ignored -> game().views().anyMatch(v -> v.isInPlay()
+                                && !v.isContested()
+                                && "101042".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))
+                        .map(ignored -> 1)
+                        .orElse(0)
+                : 0;
+        int khabarCommunityBurnStealth = "101042:burn".equals(definition().id())
+                ? actingMinion()
+                        .filter(actor -> CardRequirements.hasClan("Tremere").test(game(), actor))
+                        .map(ignored -> 1)
+                        .orElse(0)
+                : 0;
         return inherentStealth + actionStealth + minionStealth + putVampStealth
-                + loupStealth + taxicabStealth + frauSchadelStealth + codexStealthPenalty;
+                + loupStealth + taxicabStealth + frauSchadelStealth + codexStealthPenalty
+                + khabarCommunityBleedStealth + khabarCommunityBurnStealth;
     }
 
     /**
@@ -1542,6 +1559,21 @@ public class ActionView extends View {
 
     private void activateBlock(View minion, ActionEffectView triggeringEffect) {
         payBlockAttemptCosts(minion);
+        if (CardRequirements.isVampire().test(game(), minion)) {
+            int archonCount = actingMinion()
+                    .map(actor -> (int) actor.attachedViews().stream()
+                            .filter(att -> att.isInPlay()
+                                    && !att.isContested()
+                                    && "100084".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                            .count())
+                    .orElse(0);
+            if (archonCount > 0) {
+                int toBurn = Math.min(archonCount, minion.optionalInteger(Attributes.BLOOD, 0));
+                if (toBurn > 0) {
+                    StandardGameActions.payBlood(minion, toBurn);
+                }
+            }
+        }
         int nextAttempt = blockAttempt() + 1;
         UUID blockerController = minion.optionalId(Attributes.CONTROLLER)
                 .orElseGet(this::actingPlayerId);
@@ -2438,6 +2470,14 @@ public class ActionView extends View {
         } else {
             finishReferendum(ActionOutcome.FAILED);
         }
+    }
+
+    /**
+     * Fails this ongoing action immediately via a card effect (e.g., {@code Yoruba Shrine}),
+     * entering resolution with {@link ActionOutcome#FAILED}.
+     */
+    public void failFromEffect() {
+        enterResolving(ActionOutcome.FAILED);
     }
 
     void enterResolving(ActionOutcome outcome) {

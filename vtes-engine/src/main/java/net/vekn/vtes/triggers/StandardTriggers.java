@@ -158,6 +158,10 @@ public final class StandardTriggers {
                                     .filter(v -> v.optionalId(Attributes.FORWARD_MOMENTUM_UNLOCK_TARGET).isPresent())
                                     .toList()
                                     .forEach(v -> v.set(Attributes.FORWARD_MOMENTUM_UNLOCK_TARGET, (java.util.UUID) null));
+                            game.views()
+                                    .filter(v -> v.optionalBoolean(Attributes.BLACK_THRONE_CONTRACT_TRIGGERED, false))
+                                    .toList()
+                                    .forEach(v -> v.set(Attributes.BLACK_THRONE_CONTRACT_TRIGGERED, (String) null));
                             int bonusMasters = player.optionalInteger(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, 0);
                             if (bonusMasters > 0) {
                                 player.set(Attributes.MASTER_ACTIONS, player.masterActions() + bonusMasters);

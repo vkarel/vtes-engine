@@ -1078,8 +1078,16 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                             .filter(def -> def.isAssignable(game, host))
                             .forEach(def -> host.gameActions.add(entityId, def)));
             for (View target : game.views().toList()) {
-                if (target.type() == EntityType.PLAYER && target.canReceiveProvidedGameActions()) {
+                if (!target.canReceiveProvidedGameActions() || target.id().equals(hostId.get())) {
+                    continue;
+                }
+                if (target.type() == EntityType.PLAYER) {
                     provided.stream()
+                            .filter(def -> def.isAssignable(game, target))
+                            .forEach(def -> target.gameActions.add(entityId, def));
+                } else {
+                    provided.stream()
+                            .filter(def -> isGlobalAttachedProvidedAction(def.id()))
                             .filter(def -> def.isAssignable(game, target))
                             .forEach(def -> target.gameActions.add(entityId, def));
                 }
@@ -1093,6 +1101,13 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 }
             }
         }
+    }
+
+    private static boolean isGlobalAttachedProvidedAction(String defId) {
+        return "100897:enter_combat".equals(defId)
+                || "101384:burn".equals(defId)
+                || "101872:burn".equals(defId)
+                || "100084:burn_referendum".equals(defId);
     }
 
     private void receiveProvidedGameActions() {
@@ -1115,12 +1130,11 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                             .map(target -> target.type() != EntityType.PLAYER)
                             .orElse(true);
             boolean applies = attachedToNonPlayer
-                    ? entityId.equals(attachedTarget.get())
+                    ? (entityId.equals(attachedTarget.get()) || type() == EntityType.PLAYER)
                     : !provider.requiresAttachment();
             provider.optionalCard().ifPresent(card -> card.providedGameActions(game)
                     .filter(def -> applies
-                            || (attachedToNonPlayer && ("100897:enter_combat".equals(def.id())
-                                    || "101384:burn".equals(def.id()))))
+                            || (attachedToNonPlayer && isGlobalAttachedProvidedAction(def.id())))
                     .filter(def -> def.isAssignable(game, this))
                     .forEach(def -> gameActions.add(provider.id(), def)));
         }

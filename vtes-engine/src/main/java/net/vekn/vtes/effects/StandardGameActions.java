@@ -1786,7 +1786,12 @@ public final class StandardGameActions {
                 ctrlPlayer.reconcile();
             }
         }
-        if (!diablerist.booleanValue(Attributes.CANNOT_CALL_BLOOD_HUNT, false).value()
+        boolean hasArchon = diablerist.attachedViews().stream()
+                .anyMatch(att -> att.isInPlay()
+                        && !att.isContested()
+                        && "100084".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (!hasArchon
+                && !diablerist.booleanValue(Attributes.CANNOT_CALL_BLOOD_HUNT, false).value()
                 && diablerist.isInPlay()
                 && diableristCtrlId != null) {
             startBloodHuntReferendum(game, diablerist, diableristCtrlId);
@@ -1952,7 +1957,25 @@ public final class StandardGameActions {
             burnPermanentToAshHeap(game, spyingMission);
             amount += 2;
         }
+        int targetPoolBefore = target.pool();
         payPool(game, target, amount);
+        int poolLost = Math.min(targetPoolBefore, amount);
+        if (poolLost > 0) {
+            action.actingMinion()
+                    .filter(actor -> CardRequirements.isVampire().test(game, actor)
+                            && CardRequirements.hasClan("Banu Haqim").test(game, actor))
+                    .ifPresent(actor -> {
+                        UUID ctrlId = actor.controllerId();
+                        game.views()
+                                .filter(v -> v.isInPlay()
+                                        && !v.isContested()
+                                        && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && "100037".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                .forEach(alamut -> alamut.set(
+                                        Attributes.COUNTERS,
+                                        alamut.optionalInteger(Attributes.COUNTERS, 0) + poolLost));
+                    });
+        }
         action.set(Attributes.RESOLVED_BLEED_AMOUNT, amount);
         game.view().appendCurrentActionLogDetail(
                 target.optionalString(Attributes.PLAYER_NAME).orElse("Target")

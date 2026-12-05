@@ -1698,6 +1698,19 @@ public class ReferendumView extends View {
     }
 
     /**
+     * Fails an active referendum during {@link ReferendumState#PRE_POLLING} or
+     * {@link ReferendumState#POLLING} (e.g., via {@code Yoruba Shrine}), transitioning to
+     * {@link ReferendumState#RESOLVING} with {@link ReferendumOutcome#FAILED} and queueing
+     * {@link ResolveReferendumEvent}.
+     */
+    public void failFromEffect() {
+        ReferendumState current = state();
+        if (current == ReferendumState.PRE_POLLING || current == ReferendumState.POLLING) {
+            enterResolving(ReferendumOutcome.FAILED);
+        }
+    }
+
+    /**
      * Enters {@link ReferendumState#POST_REFERENDUM} after referendum resolution executes,
      * resetting passes and placing impulse on the calling Methuselah.
      */
