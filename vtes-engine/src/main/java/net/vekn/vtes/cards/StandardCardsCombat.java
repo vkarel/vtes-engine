@@ -3462,21 +3462,89 @@ final class StandardCardsCombat {
                 .type("Action / Combat")
                 .disciplines("dom pro")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .combat(CombatEffectDefinition.builder("102253:inf_strength")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .initialUses(-1)
+                                .usableSteps(CombatStep.BEFORE_RANGE)
+                                .delta(Attributes.STRENGTH, 1, "+1 strength from Monstrous Form")
+                                .build())
                         .assignable(allOf(isVampire(), hasAllDisciplines("dom", "pro")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
+                        .usable(allOf(
+                                isReady(),
+                                (game, subject) -> subject != null && !subject.isUsedInCombatRound("102253")))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .evaluate((game, av) -> av.subject().ifPresent(v -> v.markUsedInCombatRound("102253"))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(allOf(isVampire(), hasAllDisciplines("dom", "pro")))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> action.sourceCard().ifPresent(card ->
+                                        action.actingMinion().ifPresent(actor -> {
+                                            card.moveTo(Region.IN_PLAY);
+                                            actor.attachView(card);
+                                            game.reconcile();
+                                        }))))
                         .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("dom", "pro")))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(allOf(isVampire(), hasAllSuperiorDisciplines("dom", "pro")))
-                        .usable(isReady())));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("102253:strength")
+                        .name("Monstrous Form: Lock for +1 Strength")
+                        .combat(CombatEffectDefinition.builder("102253:strength_eff")
+                                .duration(CombatEffectDuration.ROUND)
+                                .initialUses(-1)
+                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE,
+                                        CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES)
+                                .delta(Attributes.STRENGTH, 1, "+1 strength from Monstrous Form")
+                                .build())
+                        .assignable(isVampire())
+                        .usable(isReady())
+                        .usable((game, provider, subject) -> provider != null
+                                && subject != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && provider.optionalId(Attributes.ATTACHED_TO).map(subject.id()::equals).orElse(false))
+                        .evaluate((game, av) -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true))))
+                .providedGameAction(GameActionDefinitionBuilder.create("102253:maneuver")
+                        .name("Monstrous Form: Lock for 1 Maneuver")
+                        .combat(CombatEffectDefinition.builder("102253:maneuver_eff")
+                                .duration(CombatEffectDuration.ROUND)
+                                .initialUses(1)
+                                .usableSteps(CombatStep.DETERMINE_RANGE)
+                                .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                        .direction(CombatRangeDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build())
+                                .build())
+                        .assignable(isVampire())
+                        .usable(isReady())
+                        .usable((game, provider, subject) -> provider != null
+                                && subject != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && provider.optionalId(Attributes.ATTACHED_TO).map(subject.id()::equals).orElse(false))
+                        .evaluate((game, av) -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true))))
+                .providedGameAction(GameActionDefinitionBuilder.create("102253:press")
+                        .name("Monstrous Form: Lock for 1 Press")
+                        .combat(CombatEffectDefinition.builder("102253:press_eff")
+                                .duration(CombatEffectDuration.ROUND)
+                                .initialUses(1)
+                                .usableSteps(CombatStep.PRESS)
+                                .pressGrant(PressGrant.builder("press")
+                                        .direction(PressDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build())
+                                .build())
+                        .assignable(isVampire())
+                        .usable(isReady())
+                        .usable((game, provider, subject) -> provider != null
+                                && subject != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && provider.optionalId(Attributes.ATTACHED_TO).map(subject.id()::equals).orElse(false))
+                        .evaluate((game, av) -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true)))));
 
         add(cards, CardBuilder.create("102332")
                 .name("Morbidity")
@@ -4628,16 +4696,122 @@ final class StandardCardsCombat {
                 .clan("Tzimisce")
                 .disciplines("pro")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102260:inf")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .initialUses(1)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .strikeDefinition(StrikeDefinition.handStrikeBonus(
+                                        "102260:inf_strike", 0, DamageType.AGGRAVATED, false, false, false))
+                                .build())
                         .assignable(allOf(isVampire(), hasDiscipline("pro"), hasClan("Tzimisce")))
-                        .usable(isReady()))
+                        .usable(isReady())
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102260:sup")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .initialUses(1)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .strikeDefinition(StrikeDefinition.builder("102260:sup_strike", StrikeKind.HAND_STRIKE)
+                                        .allowedRanges(CombatRange.CLOSE)
+                                        .resolver((game, combat, striker, source, declared, opposing) -> {
+                                            UUID opposingId = combat.opposingMinionId(striker.id());
+                                            if (opposing.kind() != StrikeKind.DODGE) {
+                                                int dmg = Math.max(0, combat.effectiveStrength(striker.id()) + 1);
+                                                if (dmg > 0) {
+                                                    combat.addPendingDamagePacket(DamagePacket.builder()
+                                                            .packetId(combat.nextDamageSequence())
+                                                            .targetMinionId(opposingId)
+                                                            .sourceKind(DamageSourceKind.MINION)
+                                                            .sourceEntityId(striker.id())
+                                                            .sourceCardId("102260")
+                                                            .damageType(DamageType.NORMAL)
+                                                            .initialAmount(dmg)
+                                                            .build());
+                                                }
+                                            }
+                                            if (source != null && game.hasView(opposingId)) {
+                                                View opposingMinion = game.getView(opposingId);
+                                                View cardToAttach = source.optionalId(Attributes.SOURCE_CARD)
+                                                        .filter(game::hasView)
+                                                        .map(game::getView)
+                                                        .orElse(source);
+                                                if (cardToAttach.optionalCard().isPresent()) {
+                                                    cardToAttach.moveTo(Region.IN_PLAY);
+                                                    opposingMinion.attachView(cardToAttach);
+                                                    game.reconcile();
+                                                }
+                                            }
+                                        })
+                                        .build())
+                                .build())
                         .assignable(allOf(
                                 isVampire(),
                                 hasSuperiorDiscipline("pro"),
                                 hasClan("Tzimisce")))
-                        .usable(isReady())));
+                        .usable(isReady())
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("102260:unlock_burn")
+                        .name("Sculpt the Flesh: Burn 1 Blood or Life")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE), isActivePlayer()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn()
+                                && subject != null
+                                && provider.attachedTo()
+                                        .filter(host -> host.isInPlay()
+                                                && subject.id().equals(host.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                        .isPresent())
+                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                            provider.markUsedThisTurn();
+                            provider.attachedTo().ifPresent(host -> {
+                                String hostName = host.optionalCard().map(Card::name).orElse("minion");
+                                if (isVampire().test(game, host)) {
+                                    if (host.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                                        StandardGameActions.payBlood(host, 1);
+                                        game.view().appendActionLogDetail(
+                                                av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                                hostName + " burned 1 blood");
+                                    }
+                                } else {
+                                    int life = host.optionalInteger(Attributes.LIFE, 0);
+                                    if (life > 1) {
+                                        host.set(Attributes.LIFE, life - 1);
+                                    } else {
+                                        host.set(Attributes.LIFE, 0);
+                                        game.queue().pushFirst(net.vekn.vtes.events.Events.changeMinionRegion(
+                                                host.id(), Region.ASH_HEAP, RegionChangeCause.ZERO_LIFE));
+                                    }
+                                    game.view().appendActionLogDetail(
+                                            av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                            hostName + " burned 1 life");
+                                }
+                            });
+                        })))
+                .providedGameAction(GameActionDefinitionBuilder.create("102260:burn_card")
+                        .name("Burn Sculpt the Flesh (+1 Stealth)")
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed((game, action) -> action != null && action.sourceCard()
+                                        .flatMap(View::attachedTo)
+                                        .flatMap(host -> host.optionalId(Attributes.CONTROLLER))
+                                        .map(ctrl -> !ctrl.equals(action.actingPlayerId()))
+                                        .orElse(false))
+                                .resolveAction((game, action) -> action.sourceCard().ifPresent(card -> {
+                                    card.attachedTo().ifPresent(host -> host.detachView(card));
+                                    card.burn(Region.ASH_HEAP);
+                                    game.reconcile();
+                                    game.view().appendCurrentActionLogDetail("burned Sculpt the Flesh");
+                                })))
+                        .assignable(isMinion())
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && provider.attachedTo().isPresent())));
 
         add(cards, CardBuilder.create("101714")
                 .name("Selective Silence")

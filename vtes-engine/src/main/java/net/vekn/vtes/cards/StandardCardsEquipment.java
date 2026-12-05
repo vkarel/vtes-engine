@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.EntityChoiceArgument;
@@ -13,6 +14,7 @@ import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.effects.WeaponDefinition;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatRangeDirection;
@@ -692,9 +694,54 @@ final class StandardCardsEquipment {
                 .name("Flaming Candle")
                 .type("Equipment")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> {
+                                    StandardGameActions.resolveEquipOrEmployAction(game, action, 0, 0, 0, null);
+                                    game.view().set(Attributes.FLAMING_CANDLE_EQUIPPED, true);
+                                }))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                (game, subject) -> game != null
+                                        && !game.view().optionalBoolean(Attributes.FLAMING_CANDLE_EQUIPPED, false)
+                                        && game.views().noneMatch(v -> "100743"
+                                                .equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                                && (v.isInPlay()
+                                                        || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                                                        || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED))))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("100743:unblockable")
+                        .name("Flaming Candle: Burn for Unblockable by Vampires")
+                        .modifier(ActionEffectDefinition.modifier()
+                                .asActionIsAnnounced()
+                                .forbidsBlock((game, action, effect, blocker) -> isVampire().test(game, blocker)))
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                isActingMinion(),
+                                inActionState(ActionState.AS_THE_ACTION_IS_ANNOUNCED),
+                                canPayBlood(1)))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && provider.optionalId(Attributes.ATTACHED_TO)
+                                        .map(subject.id()::equals)
+                                        .orElse(false))
+                        .evaluate((game, av) -> {
+                            av.subject().ifPresent(vampire -> {
+                                StandardGameActions.payBlood(vampire, 1);
+                                av.provider().ifPresent(candle -> {
+                                    vampire.detachView(candle);
+                                    candle.burn(Region.ASH_HEAP);
+                                });
+                            });
+                            game.view().appendActionLogDetail(
+                                    av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                    "unblockable by vampires");
+                        })));
 
         add(cards, CardBuilder.create("100745")
                 .name("Flash Grenade")
@@ -1632,11 +1679,59 @@ final class StandardCardsEquipment {
         add(cards, CardBuilder.create("101816")
                 .name("Sniper Rifle")
                 .type("Equipment")
+                .subtype("Weapon")
                 .poolCost(2)
+                .weapon(WeaponDefinition.builder(
+                                StrikeDefinition.fixedDamage(
+                                        "101816:strike",
+                                        StrikeKind.WEAPON_STRIKE,
+                                        2,
+                                        DamageType.NORMAL,
+                                        Set.of(CombatRange.LONG),
+                                        false))
+                        .weaponType(WeaponDefinition.WeaponType.RANGED))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 2, 0, null)))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(2)))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("101816:set_long_range")
+                        .name("Sniper Rifle: Set Range to Long")
+                        .combat()
+                        .assignable(isMinion())
+                        .usable((game, provider, subject) -> {
+                            if (game == null || provider == null || subject == null
+                                    || !provider.isInPlay() || provider.isContested()) {
+                                return false;
+                            }
+                            if (!provider.optionalId(Attributes.ATTACHED_TO).map(subject.id()::equals).orElse(false)) {
+                                return false;
+                            }
+                            CombatView combat = game.view().currentCombat().orElse(null);
+                            if (combat == null
+                                    || combat.round() != 1
+                                    || combat.step() != CombatStep.BEFORE_RANGE
+                                    || combat.optionalBoolean(Attributes.RANGE_SET_THIS_ROUND, false)
+                                    || !combat.optionalBoolean(Attributes.COMBAT_FROM_BLOCK, false)
+                                    || !subject.id().equals(combat.defendingMinionId())) {
+                                return false;
+                            }
+                            if (!combat.impulsePlayerId().map(subject.controllerId()::equals).orElse(false)) {
+                                return false;
+                            }
+                            String eligible = combat.optionalString(Attributes.SNIPER_RIFLE_ELIGIBLE).orElse("");
+                            return java.util.Arrays.stream(eligible.split(","))
+                                    .map(String::trim)
+                                    .anyMatch(provider.id().toString()::equals);
+                        })
+                        .evaluate((game, av) -> game.view().currentCombat().ifPresent(combat -> {
+                            UUID minionId = av.subjectId().orElseThrow();
+                            combat.setRangeBeforeDetermine(minionId, CombatRange.LONG, av.providerId().orElse(null));
+                        }))));
 
         add(cards, CardBuilder.create("101832")
                 .name("Soul Gem of Etrius")

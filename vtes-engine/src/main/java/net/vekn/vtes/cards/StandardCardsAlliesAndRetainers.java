@@ -10,6 +10,8 @@ import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.DamagePacket;
+import net.vekn.vtes.effects.DamagePreventionSpec;
+import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.NumberRangeArgument;
@@ -26,6 +28,7 @@ import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
+import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
@@ -3997,13 +4000,90 @@ final class StandardCardsAlliesAndRetainers {
                                 .bleed(0)
                                 .clan("Tzimisce")
                                 .poolCost(3)
+                                .combatEffect(CombatEffectDefinition.builder("102144:prevent_1")
+                                                .duration(CombatEffectDuration.COMBAT)
+                                                .initialUses(-1)
+                                                .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                                                .amount(1)
+                                                                .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                                                .allowedSources(
+                                                                                DamageSourceKind.MINION,
+                                                                                DamageSourceKind.RETAINER,
+                                                                                DamageSourceKind.CARD)
+                                                                .usage(CombatGrantUsage.ONCE_PER_ROUND)
+                                                                .build()))
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(StandardGameActions.recruitAllyActionDefinition(0, 3, false))
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> {
+                                                                        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+                                                                                return;
+                                                                        }
+                                                                        StandardGameActions.resolveRecruitAllyAction(
+                                                                                        game, action, 0, 3, false,
+                                                                                        null, null, null, null);
+                                                                        action.sourceCard().ifPresent(ghoul -> StandardGameActions
+                                                                                        .triggerWarGhoulEnterPlaySacrifice(
+                                                                                                        game,
+                                                                                                        ghoul,
+                                                                                                        action.actingPlayerId(),
+                                                                                                        action.id()));
+                                                                }))
                                                 .assignable(allOf(isVampire(), hasClan("Tzimisce")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
                                                                 canPayPool(3)))
                                                 .usable(StandardGameActions.handProviderUsable()))
-                                .gameAction(StandardGameActions.allyEnterCombatAction(true, null, 0, 0)));
+                                .gameAction(StandardGameActions.allyEnterCombatAction(true, null, 0, 0))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102144:burn_location")
+                                                .name("War Ghoul: Lock and Burn Self to Burn a Location")
+                                                .use()
+                                                .assignable(isMinion())
+                                                .usable(allOf(
+                                                                (game, subject) -> game != null
+                                                                                && subject != null
+                                                                                && !subject.optionalBoolean(Attributes.LOCKED, false)
+                                                                                && game.view().currentCombat().isEmpty()
+                                                                                && game.views().anyMatch(v -> v.isInPlay()
+                                                                                                && !v.isContested()
+                                                                                                && v.optionalCard()
+                                                                                                                .map(Card::isLocation)
+                                                                                                                .orElse(false))))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.id().equals(subject.id())
+                                                                && !provider.isContested()
+                                                                && (provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                                                || provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED))
+                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                                                .entityTypes(EntityType.CARD)
+                                                                .regions(Region.IN_PLAY)
+                                                                .candidates(av -> av.game().views()
+                                                                                .filter(v -> v.isInPlay() && !v.isContested())
+                                                                                .filter(v -> v.optionalCard()
+                                                                                                .map(Card::isLocation)
+                                                                                                .orElse(false))
+                                                                                .map(View::id)
+                                                                                .toList())
+                                                                .build())
+                                                .evaluate((game, av) -> {
+                                                        View targetLoc = game.getView(av.mandatoryId(Attributes.TARGET_CARD));
+                                                        av.subject().ifPresent(ghoul -> {
+                                                                ghoul.set(Attributes.LOCKED, true);
+                                                                ghoul.burn(Region.ASH_HEAP);
+                                                        });
+                                                        targetLoc.optionalId(Attributes.ATTACHED_TO)
+                                                                        .filter(game::hasView)
+                                                                        .ifPresent(hostId -> game.getView(hostId)
+                                                                                        .detachView(targetLoc));
+                                                        targetLoc.burn(Region.ASH_HEAP);
+                                                        game.reconcile();
+                                                        String locName = targetLoc.optionalCard().map(Card::name)
+                                                                        .orElse("location");
+                                                        game.view().appendActionLogDetail(
+                                                                        av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                                                        "burned " + locName);
+                                                })));
 
                 add(cards, CardBuilder.create("102173")
                                 .name("Wendell Delburton")

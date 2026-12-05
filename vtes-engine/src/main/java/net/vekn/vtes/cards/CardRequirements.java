@@ -41,8 +41,10 @@ import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
 
 /**
- * Reusable library of composable {@link BiPredicate} requirement checks for game action
- * assignability ({@link GameActionDefinition#isAssignable(Game, View)}) and usability
+ * Reusable library of composable {@link BiPredicate} requirement checks for
+ * game action
+ * assignability ({@link GameActionDefinition#isAssignable(Game, View)}) and
+ * usability
  * ({@link GameActionDefinition#isUsable(Game, View)}).
  */
 public final class CardRequirements {
@@ -60,7 +62,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Returns {@code true} if {@code view} is an ally configured to play discipline cards as a vampire
+     * Returns {@code true} if {@code view} is an ally configured to play discipline
+     * cards as a vampire
      * (via {@link Attributes#PLAY_AS_VAMPIRE_DISCIPLINES}).
      *
      * @param view candidate view, may be {@code null}
@@ -75,9 +78,12 @@ public final class CardRequirements {
     }
 
     /**
-     * Returns {@code true} if {@code target} cannot be targeted by {@code actionView} due to
-     * targeting immunity attributes such as {@link Attributes#UNTARGETABLE_BY_DIRECTED_DISCIPLINES}
-     * (e.g., Aggressive Corpse's immunity to directed actions requiring {@code [dom]} or {@code [pre]}).
+     * Returns {@code true} if {@code target} cannot be targeted by
+     * {@code actionView} due to
+     * targeting immunity attributes such as
+     * {@link Attributes#UNTARGETABLE_BY_DIRECTED_DISCIPLINES}
+     * (e.g., Aggressive Corpse's immunity to directed actions requiring
+     * {@code [dom]} or {@code [pre]}).
      *
      * @param actionView the action being declared or validated, may be {@code null}
      * @param target     the candidate target entity view, may be {@code null}
@@ -89,11 +95,18 @@ public final class CardRequirements {
         if (actionView == null || target == null || !target.isInPlay() || target.isContested()) {
             return false;
         }
+        var def = actionView.definition();
+        if (def.type() == net.vekn.vtes.enums.GameActionType.ACTION
+                && !actionView.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                && target.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                        && !att.isContested()
+                        && "101711".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+            return true;
+        }
         String immuneRaw = target.get(Attributes.UNTARGETABLE_BY_DIRECTED_DISCIPLINES);
         if (immuneRaw == null || immuneRaw.isBlank()) {
             return false;
         }
-        var def = actionView.definition();
         if (def.type() != net.vekn.vtes.enums.GameActionType.ACTION) {
             return false;
         }
@@ -125,7 +138,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Returns {@code true} if {@code view} pays blood costs using life (such as an ally playing
+     * Returns {@code true} if {@code view} pays blood costs using life (such as an
+     * ally playing
      * discipline cards as a vampire).
      *
      * @param view candidate minion view, may be {@code null}
@@ -136,8 +150,10 @@ public final class CardRequirements {
     }
 
     /**
-     * Evaluates {@code evaluator} under a temporary play-as-vampire context when {@code subject} is an
-     * ally with {@link Attributes#PLAY_AS_VAMPIRE_DISCIPLINES} and {@code cardId} is a card with at least
+     * Evaluates {@code evaluator} under a temporary play-as-vampire context when
+     * {@code subject} is an
+     * ally with {@link Attributes#PLAY_AS_VAMPIRE_DISCIPLINES} and {@code cardId}
+     * is a card with at least
      * one matching discipline.
      *
      * @param game      current game instance, may be {@code null}
@@ -155,8 +171,10 @@ public final class CardRequirements {
     }
 
     /**
-     * Evaluates {@code evaluator} under a temporary play-as-vampire context when {@code subject} is an
-     * ally with {@link Attributes#PLAY_AS_VAMPIRE_DISCIPLINES} and {@code cardId} is an eligible card
+     * Evaluates {@code evaluator} under a temporary play-as-vampire context when
+     * {@code subject} is an
+     * ally with {@link Attributes#PLAY_AS_VAMPIRE_DISCIPLINES} and {@code cardId}
+     * is an eligible card
      * with at least one matching discipline (skipping action/master modes when
      * {@link Attributes#PLAY_AS_VAMPIRE_NON_ACTION_ONLY} is set).
      *
@@ -330,7 +348,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject to be a {@link EntityType#PLAYER} view with at least one card
+     * Requires the subject to be a {@link EntityType#PLAYER} view with at least one
+     * card
      * remaining in its library.
      *
      * @return non-empty library requirement predicate
@@ -345,7 +364,8 @@ public final class CardRequirements {
      * Requires the subject player to control at least one minion matching
      * {@code minionRequirement}.
      *
-     * @param minionRequirement predicate evaluated against each controlled minion view,
+     * @param minionRequirement predicate evaluated against each controlled minion
+     *                          view,
      *                          must not be null
      * @return controlled-minion requirement predicate
      */
@@ -354,11 +374,14 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject player to control at least {@code minCount} distinct minions
+     * Requires the subject player to control at least {@code minCount} distinct
+     * minions
      * matching {@code minionRequirement}.
      *
-     * @param minCount          minimum number of matching controlled minions required
-     * @param minionRequirement predicate evaluated against each controlled minion view,
+     * @param minCount          minimum number of matching controlled minions
+     *                          required
+     * @param minionRequirement predicate evaluated against each controlled minion
+     *                          view,
      *                          must not be null
      * @return controlled-minions count requirement predicate
      */
@@ -386,13 +409,16 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject to be a minion (crypt vampire/imbued, minion view, or ally).
+     * Requires the subject to be a minion (crypt vampire/imbued, minion view, or
+     * ally).
      *
      * @return minion requirement predicate
      */
     public static BiPredicate<Game, View> isMinion() {
         return (game, subject) -> subject != null
                 && (subject.type() == EntityType.MINION
+                        || (subject.optionalBoolean(Attributes.BECAME_VAMPIRE, false)
+                                && isInPlayOrTorporRegion(subject))
                         || subject.optionalCard()
                                 .map(c -> c.isCrypt() || "Ally".equals(c.get(Card.TYPE)))
                                 .orElse(false));
@@ -418,9 +444,21 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> isVampire() {
         return (game, subject) -> subject != null
                 && (activePlayAsVampire(subject) != null
+                        || (subject.optionalBoolean(Attributes.BECAME_VAMPIRE, false)
+                                && isBecameVampireActiveRegion(subject))
                         || subject.optionalCard()
                                 .map(Card::isVampire)
                                 .orElse(subject.type() == EntityType.MINION));
+    }
+
+    private static boolean isInPlayOrTorporRegion(View view) {
+        Region r = view.optionalEnum(Attributes.REGION, Region.class, null);
+        return r == Region.READY || r == Region.TORPOR || r == Region.IN_PLAY;
+    }
+
+    private static boolean isBecameVampireActiveRegion(View view) {
+        Region r = view.optionalEnum(Attributes.REGION, Region.class, null);
+        return r == Region.READY || r == Region.TORPOR || r == Region.UNCONTROLLED || r == Region.IN_PLAY;
     }
 
     /**
@@ -445,8 +483,10 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject to possess at least inferior proficiency in the given discipline
-     * (accepts either full discipline names from {@link Disciplines} or 3-letter codes).
+     * Requires the subject to possess at least inferior proficiency in the given
+     * discipline
+     * (accepts either full discipline names from {@link Disciplines} or 3-letter
+     * codes).
      *
      * @param discipline discipline name or 3-letter code, must not be null
      * @return discipline requirement predicate
@@ -460,7 +500,8 @@ public final class CardRequirements {
 
     /**
      * Requires the subject to possess superior proficiency in the given discipline
-     * (accepts either full discipline names from {@link Disciplines} or 3-letter codes).
+     * (accepts either full discipline names from {@link Disciplines} or 3-letter
+     * codes).
      *
      * @param discipline discipline name or 3-letter code, must not be null
      * @return superior discipline requirement predicate
@@ -473,8 +514,10 @@ public final class CardRequirements {
     }
 
     /**
-     * Extracts ordered 3-letter discipline codes (lowercase for inferior, uppercase for superior)
-     * tagged onto a predicate built with {@link #hasDiscipline}, {@link #hasSuperiorDiscipline},
+     * Extracts ordered 3-letter discipline codes (lowercase for inferior, uppercase
+     * for superior)
+     * tagged onto a predicate built with {@link #hasDiscipline},
+     * {@link #hasSuperiorDiscipline},
      * or {@link #allOf}.
      *
      * @param predicate predicate to inspect, may be {@code null}
@@ -496,7 +539,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject to possess superior proficiency in at least one of the listed
+     * Requires the subject to possess superior proficiency in at least one of the
+     * listed
      * disciplines (superior multi-discipline choice requirement).
      *
      * @param disciplines discipline names or 3-letter codes, must not be null
@@ -578,9 +622,11 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject to satisfy a card's clan requirement, matching either its evaluated
+     * Requires the subject to satisfy a card's clan requirement, matching either
+     * its evaluated
      * actual clan ({@link #hasClan(String)}) or any extra clans listed in
-     * {@link Attributes#PLAY_AS_CLAN} (e.g. Gem Ghastly playing cards requiring a Ventrue).
+     * {@link Attributes#PLAY_AS_CLAN} (e.g. Gem Ghastly playing cards requiring a
+     * Ventrue).
      *
      * @param clan required clan name, must not be null
      * @return clan-requirement predicate for playing cards
@@ -608,7 +654,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject's evaluated clan to match at least one of the specified clans.
+     * Requires the subject's evaluated clan to match at least one of the specified
+     * clans.
      *
      * @param clans allowed clan names, must not be null
      * @return multi-clan requirement predicate
@@ -637,7 +684,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject's evaluated Path of Enlightenment to match the specified path.
+     * Requires the subject's evaluated Path of Enlightenment to match the specified
+     * path.
      *
      * @param path required path name, must not be null
      * @return path requirement predicate
@@ -648,7 +696,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject's evaluated Path of Enlightenment to match any of the specified paths.
+     * Requires the subject's evaluated Path of Enlightenment to match any of the
+     * specified paths.
      *
      * @param paths allowed path names, must not be null
      * @return multi-path requirement predicate
@@ -672,7 +721,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject's evaluated political sect to match any of the specified sects.
+     * Requires the subject's evaluated political sect to match any of the specified
+     * sects.
      *
      * @param sects allowed sects, must not be null
      * @return multi-sect requirement predicate
@@ -706,7 +756,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject's evaluated political title to match the specified title.
+     * Requires the subject's evaluated political title to match the specified
+     * title.
      *
      * @param title required title, must not be null
      * @return title requirement predicate
@@ -726,7 +777,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject's evaluated political title to match any of the specified titles.
+     * Requires the subject's evaluated political title to match any of the
+     * specified titles.
      *
      * @param titles allowed titles, must not be null
      * @return multi-title requirement predicate
@@ -770,7 +822,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject's evaluated capacity to be greater than or equal to {@code minCapacity}.
+     * Requires the subject's evaluated capacity to be greater than or equal to
+     * {@code minCapacity}.
      *
      * @param minCapacity minimum capacity threshold
      * @return minimum capacity requirement predicate
@@ -789,7 +842,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject's evaluated capacity to be strictly positive and less than or equal to {@code maxCapacity}.
+     * Requires the subject's evaluated capacity to be strictly positive and less
+     * than or equal to {@code maxCapacity}.
      *
      * @param maxCapacity maximum capacity threshold
      * @return maximum capacity requirement predicate
@@ -808,7 +862,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires a boolean faction/trait attribute to evaluate to {@code true} on the subject.
+     * Requires a boolean faction/trait attribute to evaluate to {@code true} on the
+     * subject.
      *
      * @param traitAttribute trait attribute key, must not be null
      * @return trait requirement predicate
@@ -950,7 +1005,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject to be in {@link Region#READY}, not contested, and unlocked.
+     * Requires the subject to be in {@link Region#READY}, not contested, and
+     * unlocked.
      *
      * @return ready and unlocked requirement predicate
      */
@@ -991,8 +1047,10 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the player (or controlling Methuselah of the subject) to have at least
-     * {@code cost} pool counters, accounting for active cost modifiers and alternate cost sources.
+     * Requires the player (or controlling Methuselah of the subject) to have at
+     * least
+     * {@code cost} pool counters, accounting for active cost modifiers and
+     * alternate cost sources.
      *
      * @param cost required pool cost
      * @return pool cost requirement predicate
@@ -1021,9 +1079,11 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the player (or controlling Methuselah of the subject) to have at least
+     * Requires the player (or controlling Methuselah of the subject) to have at
+     * least
      * {@code cost} pool counters when playing {@code provider} card, accounting for
-     * card-specific cost modifiers (such as {@code Therbold Realty}) and alternate cost sources.
+     * card-specific cost modifiers (such as {@code Therbold Realty}) and alternate
+     * cost sources.
      *
      * @param cost printed pool cost of the provider card
      * @return card-aware pool cost requirement predicate
@@ -1056,7 +1116,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject Imbued minion to have at least {@code cost} conviction counters.
+     * Requires the subject Imbued minion to have at least {@code cost} conviction
+     * counters.
      *
      * @param cost required conviction cost
      * @return conviction cost requirement predicate
@@ -1153,7 +1214,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires an active ongoing minion action to be present on {@link net.vekn.vtes.views.GameView#currentAction()}.
+     * Requires an active ongoing minion action to be present on
+     * {@link net.vekn.vtes.views.GameView#currentAction()}.
      *
      * @return active-action requirement predicate
      */
@@ -1174,7 +1236,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires an active ongoing minion action whose current {@link ActionState} matches any
+     * Requires an active ongoing minion action whose current {@link ActionState}
+     * matches any
      * value in {@code states}.
      *
      * @param states allowed action states, must not be null
@@ -1250,7 +1313,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the active ongoing minion action to be directed at another Methuselah.
+     * Requires the active ongoing minion action to be directed at another
+     * Methuselah.
      *
      * @return directed action requirement predicate
      */
@@ -1272,8 +1336,10 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the active ongoing minion action to be directed specifically at the subject's
-     * player (or controller), including controllers of targeted minions or permanents.
+     * Requires the active ongoing minion action to be directed specifically at the
+     * subject's
+     * player (or controller), including controllers of targeted minions or
+     * permanents.
      *
      * @return directed-at-controller requirement predicate
      */
@@ -1292,8 +1358,10 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject player (or controller) to currently hold impulse on the active
-     * referendum (when one is open) or ongoing minion action, while no {@link GameWindow#CANCEL_WINDOW}
+     * Requires the subject player (or controller) to currently hold impulse on the
+     * active
+     * referendum (when one is open) or ongoing minion action, while no
+     * {@link GameWindow#CANCEL_WINDOW}
      * or open stack {@code GameAction} is blocking impulse.
      *
      * @return impulse requirement predicate
@@ -1332,7 +1400,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires an active {@link ReferendumView} backed by a parent political {@link ActionView}.
+     * Requires an active {@link ReferendumView} backed by a parent political
+     * {@link ActionView}.
      *
      * @return active political referendum requirement predicate
      */
@@ -1343,7 +1412,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires an active {@link ReferendumView} whose current {@link ReferendumState} matches
+     * Requires an active {@link ReferendumView} whose current
+     * {@link ReferendumState} matches
      * any value in {@code states}.
      *
      * @param states allowed referendum states, must not be null
@@ -1361,7 +1431,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the active referendum's resolved outcome to be {@link ReferendumOutcome#PASSED}.
+     * Requires the active referendum's resolved outcome to be
+     * {@link ReferendumOutcome#PASSED}.
      *
      * @return referendum passed requirement predicate
      */
@@ -1373,7 +1444,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the active referendum's resolved outcome to be {@link ReferendumOutcome#FAILED}.
+     * Requires the active referendum's resolved outcome to be
+     * {@link ReferendumOutcome#FAILED}.
      *
      * @return referendum failed requirement predicate
      */
@@ -1385,7 +1457,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject player (or subject's controller) to currently control The Edge.
+     * Requires the subject player (or subject's controller) to currently control
+     * The Edge.
      *
      * @return Edge control requirement predicate
      */
@@ -1397,7 +1470,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires an active referendum in {@link ReferendumState#POLLING} where at least one
+     * Requires an active referendum in {@link ReferendumState#POLLING} where at
+     * least one
      * ready vampire has cast votes or Priscus ballots.
      *
      * @return voted-vampire existence requirement predicate
@@ -1418,7 +1492,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires at least one active (non-ousted) opponent Methuselah with strictly more pool
+     * Requires at least one active (non-ousted) opponent Methuselah with strictly
+     * more pool
      * than the subject player (or subject's controller).
      *
      * @return richer-opponent existence requirement predicate
@@ -1447,7 +1522,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires at least one ready vampire in the game whose evaluated capacity is strictly less
+     * Requires at least one ready vampire in the game whose evaluated capacity is
+     * strictly less
      * than the subject vampire's evaluated capacity.
      *
      * @return younger-ready-vampire existence requirement predicate
@@ -1466,7 +1542,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires at least {@code minPlayers} non-ousted {@link PlayerView} players in the game.
+     * Requires at least {@code minPlayers} non-ousted {@link PlayerView} players in
+     * the game.
      *
      * @param minPlayers minimum count of active players required
      * @return minimum active player count requirement predicate
@@ -1480,7 +1557,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject view to be the acting minion of the active {@link ActionView}.
+     * Requires the subject view to be the acting minion of the active
+     * {@link ActionView}.
      *
      * @return acting minion requirement predicate
      */
@@ -1492,7 +1570,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject player (or controller) to be the {@link ActionView#actingPlayerId()}
+     * Requires the subject player (or controller) to be the
+     * {@link ActionView#actingPlayerId()}
      * on the active ongoing minion action.
      *
      * @return acting-player requirement predicate
@@ -1531,7 +1610,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject view to be the currently declared blocking minion of the active
+     * Requires the subject view to be the currently declared blocking minion of the
+     * active
      * {@link ActionView}.
      *
      * @return blocking minion requirement predicate
@@ -1544,8 +1624,10 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the currently declared blocking minion on the active {@link ActionView} to be
-     * controlled by the same player as {@code subject} (or by {@code subject} if it is a
+     * Requires the currently declared blocking minion on the active
+     * {@link ActionView} to be
+     * controlled by the same player as {@code subject} (or by {@code subject} if it
+     * is a
      * {@link EntityType#PLAYER}).
      *
      * @return blocking-minion-controlled-by-controller requirement predicate
@@ -1562,7 +1644,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the active {@link ActionView} to currently have a declared blocking minion.
+     * Requires the active {@link ActionView} to currently have a declared blocking
+     * minion.
      *
      * @return active-blocker requirement predicate
      */
@@ -1573,7 +1656,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the active {@link ActionView} to have no currently declared blocking minion.
+     * Requires the active {@link ActionView} to have no currently declared blocking
+     * minion.
      *
      * @return no-blocker requirement predicate
      */
@@ -1584,7 +1668,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject player (or controller) to be the {@link ActionView#currentBlockingPlayerId()}
+     * Requires the subject player (or controller) to be the
+     * {@link ActionView#currentBlockingPlayerId()}
      * on the active action.
      *
      * @return current-blocking-player requirement predicate
@@ -1600,10 +1685,14 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject minion to be eligible to declare a block right now: active action in
-     * {@link ActionState#SELECT_BLOCKERS}, no blocker declared, controller has not declined blocks
-     * and holds impulse as either the Tier-1 current blocking player or via a passive cross-table
-     * block ability during Tier-2, ready &amp; unlocked (or woken), not previously attempted, and
+     * Requires the subject minion to be eligible to declare a block right now:
+     * active action in
+     * {@link ActionState#SELECT_BLOCKERS}, no blocker declared, controller has not
+     * declined blocks
+     * and holds impulse as either the Tier-1 current blocking player or via a
+     * passive cross-table
+     * block ability during Tier-2, ready &amp; unlocked (or woken), not previously
+     * attempted, and
      * not forbidden from blocking by active effects.
      *
      * @return block declaration eligibility predicate
@@ -1670,8 +1759,10 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject acting minion to be allowed to gain stealth: holds impulse during an
-     * active action with a blocking minion whose intercept is at least the acting minion's stealth.
+     * Requires the subject acting minion to be allowed to gain stealth: holds
+     * impulse during an
+     * active action with a blocking minion whose intercept is at least the acting
+     * minion's stealth.
      *
      * @return gain-stealth requirement predicate
      */
@@ -1691,8 +1782,10 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject blocking minion to be allowed to gain intercept: holds impulse during
-     * an active action while acting minion stealth strictly exceeds current blocking intercept.
+     * Requires the subject blocking minion to be allowed to gain intercept: holds
+     * impulse during
+     * an active action while acting minion stealth strictly exceeds current
+     * blocking intercept.
      *
      * @return gain-intercept requirement predicate
      */
@@ -1711,8 +1804,10 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires an active block attempt whose current stealth strictly exceeds blocking
-     * intercept, while a non-acting player holds impulse (supporting intercept-granting
+     * Requires an active block attempt whose current stealth strictly exceeds
+     * blocking
+     * intercept, while a non-acting player holds impulse (supporting
+     * intercept-granting
      * reactions played by any defending or non-involved Methuselah's minion).
      *
      * @return grant-intercept requirement predicate
@@ -1734,7 +1829,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires an active action where {@code subject} (acting minion) has not yet committed a
+     * Requires an active action where {@code subject} (acting minion) has not yet
+     * committed a
      * modifier card with static {@code cardId}.
      *
      * @param cardId static modifier card identifier, must not be null
@@ -1748,7 +1844,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires an active action where {@code subject} (reacting minion) has not yet committed a
+     * Requires an active action where {@code subject} (reacting minion) has not yet
+     * committed a
      * reaction card with static {@code cardId}.
      *
      * @param cardId static reaction card identifier, must not be null
@@ -1762,10 +1859,12 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires an active ongoing minion action whose acting minion exists and satisfies
+     * Requires an active ongoing minion action whose acting minion exists and
+     * satisfies
      * {@code requirement}.
      *
-     * @param requirement predicate tested against the acting minion, must not be null
+     * @param requirement predicate tested against the acting minion, must not be
+     *                    null
      * @return acting-minion requirement predicate
      */
     public static BiPredicate<Game, View> actingMinionMatches(BiPredicate<Game, View> requirement) {
@@ -1777,7 +1876,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires an active ongoing minion action whose acting minion is a vampire with evaluated
+     * Requires an active ongoing minion action whose acting minion is a vampire
+     * with evaluated
      * capacity strictly less than {@code subject}'s evaluated capacity.
      *
      * @return younger-acting-vampire requirement predicate
@@ -1786,14 +1886,16 @@ public final class CardRequirements {
         return (game, subject) -> game != null && subject != null && game.view().currentAction()
                 .flatMap(ActionView::actingMinion)
                 .filter(acting -> isVampire().test(game, acting))
-                .map(acting -> acting.integerValue(Attributes.CAPACITY, 0).value()
-                        < subject.integerValue(Attributes.CAPACITY, 0).value())
+                .map(acting -> acting.integerValue(Attributes.CAPACITY, 0).value() < subject
+                        .integerValue(Attributes.CAPACITY, 0).value())
                 .orElse(false);
     }
 
     /**
-     * Requires an active ongoing minion action to have at least one active, non-ousted Methuselah
-     * eligible as a new bleed redirection target (distinct from both the acting player and the
+     * Requires an active ongoing minion action to have at least one active,
+     * non-ousted Methuselah
+     * eligible as a new bleed redirection target (distinct from both the acting
+     * player and the
      * current target player).
      *
      * @return bleed-redirect target availability requirement predicate
@@ -1819,8 +1921,10 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires an active ongoing minion action initiated by a minion controlled by the reacting
-     * controller's predator, with at least three non-ousted Methuselahs remaining so the predator's
+     * Requires an active ongoing minion action initiated by a minion controlled by
+     * the reacting
+     * controller's predator, with at least three non-ousted Methuselahs remaining
+     * so the predator's
      * predator is a distinct active player.
      *
      * @return predator's-predator bleed redirect requirement predicate
@@ -1869,7 +1973,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires an active ongoing minion action during which no {@code (limited)} bleed-increasing
+     * Requires an active ongoing minion action during which no {@code (limited)}
+     * bleed-increasing
      * modifier has yet been played.
      *
      * @return limited-bleed-modifier requirement predicate
@@ -1881,10 +1986,12 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the acting player (or controller of {@code subject}) to have at least one
+     * Requires the acting player (or controller of {@code subject}) to have at
+     * least one
      * vampire in {@link Region#UNCONTROLLED} matching {@code vampireRequirement}.
      *
-     * @param vampireRequirement additional predicate tested against each uncontrolled vampire,
+     * @param vampireRequirement additional predicate tested against each
+     *                           uncontrolled vampire,
      *                           must not be null
      * @return uncontrolled-vampire requirement predicate
      */
@@ -1906,8 +2013,10 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the acting player (or controller of {@code subject}) to have at least one
-     * vampire in {@link Region#UNCONTROLLED} whose evaluated capacity is strictly less than
+     * Requires the acting player (or controller of {@code subject}) to have at
+     * least one
+     * vampire in {@link Region#UNCONTROLLED} whose evaluated capacity is strictly
+     * less than
      * {@code subject}'s evaluated capacity.
      *
      * @return younger uncontrolled-vampire requirement predicate
@@ -1929,7 +2038,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject player (or controller) to have at least one card remaining in its crypt.
+     * Requires the subject player (or controller) to have at least one card
+     * remaining in its crypt.
      *
      * @return non-empty crypt requirement predicate
      */
@@ -1944,7 +2054,8 @@ public final class CardRequirements {
     /**
      * Requires at least one view in the game to satisfy {@code requirement}.
      *
-     * @param requirement predicate tested against every view in the game, must not be null
+     * @param requirement predicate tested against every view in the game, must not
+     *                    be null
      * @return global view-existence requirement predicate
      */
     public static BiPredicate<Game, View> existsViewMatching(BiPredicate<Game, View> requirement) {
@@ -1953,9 +2064,11 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} not to currently have any attached card matching static {@code cardId}.
+     * Requires {@code subject} not to currently have any attached card matching
+     * static {@code cardId}.
      *
-     * @param cardId static card identifier to forbid duplicates of, must not be null
+     * @param cardId static card identifier to forbid duplicates of, must not be
+     *               null
      * @return no-duplicate-attached-card requirement predicate
      */
     public static BiPredicate<Game, View> notHasAttachedCard(String cardId) {
@@ -1965,9 +2078,11 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the current top-of-stack game action to exist, not be cancelled, be a minion library
+     * Requires the current top-of-stack game action to exist, not be cancelled, be
+     * a minion library
      * card type ({@link GameActionType#ACTION}, {@link GameActionType#MODIFIER},
-     * {@link GameActionType#REACTION}, or {@link GameActionType#COMBAT}), and have its provider or
+     * {@link GameActionType#REACTION}, or {@link GameActionType#COMBAT}), and have
+     * its provider or
      * subject card currently residing in {@link Region#AS_IS_PLAYED}.
      *
      * @return played minion-card requirement predicate
@@ -1991,7 +2106,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires an active combat encounter to be present on {@link net.vekn.vtes.views.GameView#currentCombat()}.
+     * Requires an active combat encounter to be present on
+     * {@link net.vekn.vtes.views.GameView#currentCombat()}.
      *
      * @return active-combat requirement predicate
      */
@@ -2000,7 +2116,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires an active combat whose current {@link CombatStep} matches any value in {@code steps}.
+     * Requires an active combat whose current {@link CombatStep} matches any value
+     * in {@code steps}.
      *
      * @param steps allowed combat steps, must not be null or contain null elements
      * @return combat step requirement predicate
@@ -2030,7 +2147,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} to be one of the two active combatants in the current combat.
+     * Requires {@code subject} to be one of the two active combatants in the
+     * current combat.
      *
      * @return combatant participation requirement predicate
      */
@@ -2063,7 +2181,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject player (or controller of {@code subject}) to hold combat impulse
+     * Requires the subject player (or controller of {@code subject}) to hold combat
+     * impulse
      * in the active combat encounter.
      *
      * @return combat-impulse requirement predicate
@@ -2079,7 +2198,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} not to currently be marked going to {@link Region#TORPOR}
+     * Requires {@code subject} not to currently be marked going to
+     * {@link Region#TORPOR}
      * in an active combat.
      *
      * @return not-going-to-torpor requirement predicate
@@ -2092,7 +2212,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} to currently reside uncontested in {@link Region#READY} and not
+     * Requires {@code subject} to currently reside uncontested in
+     * {@link Region#READY} and not
      * have any pending transition out of the ready region at end of combat.
      *
      * @return not-leaving-ready-region requirement predicate
@@ -2108,7 +2229,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} to be an active combatant whose opposing minion is currently
+     * Requires {@code subject} to be an active combatant whose opposing minion is
+     * currently
      * marked going to {@link Region#TORPOR}.
      *
      * @return opposing-going-to-torpor requirement predicate
@@ -2121,7 +2243,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} to have at least one pending unprevented {@link DamagePacket}
+     * Requires {@code subject} to have at least one pending unprevented
+     * {@link DamagePacket}
      * in the active combat (optionally filtered to {@code types} if non-empty).
      *
      * @param types optional damage type filter (empty matches any type)
@@ -2141,7 +2264,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} to have at least one pending unprevented {@link DamagePacket}
+     * Requires {@code subject} to have at least one pending unprevented
+     * {@link DamagePacket}
      * inflicted by the opposing minion ({@link DamageSourceKind#MINION}).
      *
      * @return opposing-minion-damage requirement predicate
@@ -2156,7 +2280,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} to be an active combatant that currently has at least one legal
+     * Requires {@code subject} to be an active combatant that currently has at
+     * least one legal
      * strike candidate matching {@code kind}.
      *
      * @param kind required strike kind, must not be null
@@ -2172,7 +2297,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} to be an active combatant whose opposing minion has lost at least
+     * Requires {@code subject} to be an active combatant whose opposing minion has
+     * lost at least
      * 1 blood specifically to damage during the current combat round.
      *
      * @return opposing-blood-lost-to-damage requirement predicate
@@ -2185,7 +2311,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the currently ongoing minion action to be controlled by {@code subject}'s
+     * Requires the currently ongoing minion action to be controlled by
+     * {@code subject}'s
      * controller's predator (used by Instinctive Reaction).
      *
      * @return predator-acting requirement predicate
@@ -2213,10 +2340,12 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} not to have already played a combat card with {@code cardId}
+     * Requires {@code subject} not to have already played a combat card with
+     * {@code cardId}
      * in the current combat (used by Carrion Crows).
      *
-     * @param cardId card identifier to check for uniqueness in the current combat, must not be null
+     * @param cardId card identifier to check for uniqueness in the current combat,
+     *               must not be null
      * @return combat card uniqueness requirement predicate
      */
     public static BiPredicate<Game, View> notPlayedCombatCardInCombat(String cardId) {
@@ -2234,7 +2363,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} in an active combat to be eligible for a limited additional strike
+     * Requires {@code subject} in an active combat to be eligible for a limited
+     * additional strike
      * this round (no additional strikes gained yet this round).
      *
      * @return limited additional strike eligibility predicate
@@ -2248,7 +2378,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} in an active combat to be eligible for an unrestricted additional strike
+     * Requires {@code subject} in an active combat to be eligible for an
+     * unrestricted additional strike
      * this round (not already locked out by a limited additional strike).
      *
      * @return additional strike eligibility predicate
@@ -2289,7 +2420,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} not to be blocked from frenzy cards in the current combat.
+     * Requires {@code subject} not to be blocked from frenzy cards in the current
+     * combat.
      *
      * @return frenzy-not-blocked requirement predicate
      */
@@ -2314,7 +2446,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code view} to be an in-play permanent backed by a card marked as a {@code location}.
+     * Requires {@code view} to be an in-play permanent backed by a card marked as a
+     * {@code location}.
      *
      * @return in-play location permanent requirement predicate
      */
@@ -2326,7 +2459,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} to have an attached {@link Card#isArchetype() archetype} card.
+     * Requires {@code subject} to have an attached {@link Card#isArchetype()
+     * archetype} card.
      *
      * @return archetype-attached requirement predicate
      */
@@ -2337,7 +2471,8 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} not to currently have an attached {@link Card#isArchetype() archetype} card.
+     * Requires {@code subject} not to currently have an attached
+     * {@link Card#isArchetype() archetype} card.
      *
      * @return no-archetype-attached requirement predicate
      */

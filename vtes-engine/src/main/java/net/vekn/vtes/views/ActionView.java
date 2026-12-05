@@ -236,6 +236,34 @@ public class ActionView extends View {
             int count = game.view().optionalInteger(Attributes.ACTIONS_THIS_MINION_PHASE, 0) + 1;
             game.view().set(Attributes.ACTIONS_THIS_MINION_PHASE, count);
         }
+        for (View att : List.copyOf(actingMinion.attachedViews())) {
+            if (att.isInPlay()
+                    && !att.isContested()
+                    && "101801".equals(att.optionalString(Attributes.CARD_ID).orElse(null))) {
+                att.optionalId(Attributes.ACTING_MINION)
+                        .flatMap(casterId -> findView(game, casterId))
+                        .filter(caster -> caster.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .ifPresent(caster -> {
+                            int actorBlood = actingMinion.optionalInteger(Attributes.BLOOD, 0);
+                            if (actorBlood >= 1) {
+                                StandardGameActions.payBlood(actingMinion, 1);
+                                int casterCap = caster.integerValue(Attributes.CAPACITY, 0).value();
+                                int casterBlood = caster.optionalInteger(Attributes.BLOOD, 0);
+                                if (casterCap <= 0 || casterBlood < casterCap) {
+                                    caster.set(Attributes.BLOOD, casterBlood + 1);
+                                }
+                                String actorName = actingMinion.optionalCard().map(Card::name).orElse("Vampire");
+                                String casterName = caster.optionalCard().map(Card::name).orElse("Vampire");
+                                game.view().recordActionStatusLog(
+                                        actingPlayerId,
+                                        actingMinion.id(),
+                                        "101801:blood_drain",
+                                        "Slaughtering the Herd",
+                                        actorName + " moved 1 blood to " + casterName);
+                            }
+                        });
+            }
+        }
 
         if (!order.isEmpty()) {
             actionView.set(Attributes.CURRENT_BLOCKING_PLAYER, order.getFirst());
@@ -1201,6 +1229,11 @@ public class ActionView extends View {
                     return true;
                 }
             }
+        }
+        if ("101801".equals(optionalCardId().orElse(null))
+                && actionKind() == ActionKind.BLEED
+                && CardRequirements.isAlly().test(game(), candidateMinion)) {
+            return true;
         }
         for (ActionEffectView effectView : attachedEffects()) {
             for (BlockRestrictionPredicate predicate : effectView.definition().blockRestrictions()) {

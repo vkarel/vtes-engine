@@ -3,6 +3,7 @@ package net.vekn.vtes.effects;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
@@ -286,6 +287,9 @@ public final class CardCostCalculator {
         String effectLevel = targetActionView.optionalString(Attributes.EFFECT_LEVEL).orElse(null);
 
         boolean fromInPlayPermanent = sourceCardView != null && isInPlayRegion(sourceCardView);
+        int secureHavenSurcharge = (!fromInPlayPermanent && targetActionView.definition().type() == GameActionType.MASTER)
+                ? computeSecureHavenMasterSurcharge(game, targetActionView)
+                : 0;
         CostContext context = new CostContext(
                 game,
                 card,
@@ -297,9 +301,50 @@ public final class CardCostCalculator {
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.BLOOD_COST),
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.POOL_COST),
                 targetActionView.definition().variableBloodCost(game, targetActionView),
-                targetActionView.definition().variablePoolCost(game, targetActionView));
+                targetActionView.definition().variablePoolCost(game, targetActionView) + secureHavenSurcharge);
 
         return openOrAutoPay(game, context, targetActionView, null);
+    }
+
+    private static int computeSecureHavenMasterSurcharge(Game game, GameActionView masterAction) {
+        Set<UUID> checkedMinions = new java.util.HashSet<>();
+        int surcharge = 0;
+        for (String attr : List.of(
+                Attributes.TARGET_MINION,
+                Attributes.TARGET_MINION_2,
+                Attributes.TARGET,
+                Attributes.TARGET_MINIONS)) {
+            String raw = masterAction.optionalString(attr).orElse(null);
+            if (raw == null || raw.isBlank()) {
+                continue;
+            }
+            for (String token : raw.split(",")) {
+                String trimmed = token.trim();
+                if (trimmed.isEmpty()) {
+                    continue;
+                }
+                UUID targetId;
+                try {
+                    targetId = UUID.fromString(trimmed);
+                } catch (IllegalArgumentException ignored) {
+                    continue;
+                }
+                if (!checkedMinions.add(targetId)) {
+                    continue;
+                }
+                boolean hasSecureHaven = game.views()
+                        .filter(v -> targetId.equals(v.id()))
+                        .findFirst()
+                        .map(target -> target.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                                && !att.isContested()
+                                && "101711".equals(att.optionalString(Attributes.CARD_ID).orElse(null))))
+                        .orElse(false);
+                if (hasSecureHaven) {
+                    surcharge++;
+                }
+            }
+        }
+        return surcharge;
     }
 
     /**

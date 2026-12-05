@@ -271,6 +271,16 @@ public interface Attributes {
     String ACTING_COMMITTED_STRIKE_SOURCE = "actingCommittedStrikeSource";
     /** Attribute key for the weapon or combat-effect UUID whose maneuver committed the defending minion's initial strike this round. */
     String DEFENDING_COMMITTED_STRIKE_SOURCE = "defendingCommittedStrikeSource";
+    /** Attribute key on {@code CombatView} indicating whether this combat originated from a successful block. */
+    String COMBAT_FROM_BLOCK = "combatFromBlock";
+    /** Attribute key on {@code CombatView} indicating that range was explicitly set before Determine Range this round. */
+    String RANGE_SET_THIS_ROUND = "rangeSetThisRound";
+    /** Comma-separated UUIDs of Sniper Rifle cards equipped on the blocking minion at the time the block combat began. */
+    String SNIPER_RIFLE_ELIGIBLE = "sniperRifleEligible";
+    /** Attribute key on {@code GameView} marking that a Flaming Candle has already been played or equipped this game. */
+    String FLAMING_CANDLE_EQUIPPED = "flamingCandleEquipped";
+    /** Attribute key on a library card that has entered play as a vampire (e.g. Childe of the Revolution, The Embrace). */
+    String BECAME_VAMPIRE = "becameVampire";
     /** Attribute key indicating whether frenzy cards cannot be used on the acting minion this combat. */
     String ACTING_FRENZY_BLOCKED = "actingFrenzyBlocked";
     /** Attribute key indicating whether frenzy cards cannot be used on the defending minion this combat. */

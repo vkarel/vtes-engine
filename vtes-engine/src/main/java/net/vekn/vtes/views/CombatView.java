@@ -169,6 +169,19 @@ public class CombatView extends View {
         if (action.optionalBoolean(Attributes.ALL_VAMPIRE_DAMAGE_AGGRAVATED, false)) {
             combat.set(Attributes.ALL_VAMPIRE_DAMAGE_AGGRAVATED, true);
         }
+        if (fromBlock) {
+            combat.set(Attributes.COMBAT_FROM_BLOCK, true);
+            View defendingMinion = game.getView(defendingMinionId);
+            String eligibleRifles = defendingMinion.attachedViews().stream()
+                    .filter(att -> att.isInPlay()
+                            && !att.isContested()
+                            && "101816".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .map(att -> att.id().toString())
+                    .collect(java.util.stream.Collectors.joining(","));
+            if (!eligibleRifles.isEmpty()) {
+                combat.set(Attributes.SNIPER_RIFLE_ELIGIBLE, eligibleRifles);
+            }
+        }
 
         for (CombatCarryoverSpec spec : action.definition().combatCarryovers()) {
             if (spec.timing().matches(fromBlock)) {
@@ -1282,6 +1295,7 @@ public class CombatView extends View {
         getEntity().set(Attributes.LAST_PRESS_MINION, null);
         getEntity().set(Attributes.ACTING_COMMITTED_STRIKE_SOURCE, null);
         getEntity().set(Attributes.DEFENDING_COMMITTED_STRIKE_SOURCE, null);
+        getEntity().set(Attributes.RANGE_SET_THIS_ROUND, null);
         getEntity().set(Attributes.RETURN_COMBAT_STEP, null);
         clearDeclaredStrikes();
     }
@@ -2775,7 +2789,11 @@ public class CombatView extends View {
             case BEFORE_RANGE -> {
                 set(Attributes.CONSECUTIVE_PASSES, 0);
                 setImpulsePlayer(actingPlayerId());
-                setStep(CombatStep.DETERMINE_RANGE);
+                if (optionalBoolean(Attributes.RANGE_SET_THIS_ROUND, false)) {
+                    setStep(CombatStep.BEFORE_STRIKES);
+                } else {
+                    setStep(CombatStep.DETERMINE_RANGE);
+                }
             }
             case DETERMINE_RANGE -> {
                 set(Attributes.CONSECUTIVE_PASSES, 0);
@@ -2798,6 +2816,32 @@ public class CombatView extends View {
                     .invalidArgument("Step " + step() + " does not advance via consecutive passes")
                     .build();
         }
+    }
+
+    /**
+     * Sets combat range during {@link CombatStep#BEFORE_RANGE} (skipping
+     * {@link CombatStep#DETERMINE_RANGE} for the current round) and optionally commits
+     * {@code minionId}'s initial strike this round to {@code committedStrikeSourceId}
+     * (e.g., {@code Sniper Rifle}).
+     *
+     * @param minionId                the combatant setting the range, must not be null
+     * @param newRange                the target combat range, must not be null
+     * @param committedStrikeSourceId optional weapon/effect UUID committed as initial strike
+     */
+    public void setRangeBeforeDetermine(UUID minionId, CombatRange newRange, UUID committedStrikeSourceId) {
+        Objects.requireNonNull(minionId, "minionId is null");
+        Objects.requireNonNull(newRange, "newRange is null");
+        setRange(newRange);
+        set(Attributes.RANGE_SET_THIS_ROUND, true);
+        if (committedStrikeSourceId != null) {
+            set(minionId.equals(actingMinionId())
+                            ? Attributes.ACTING_COMMITTED_STRIKE_SOURCE
+                            : Attributes.DEFENDING_COMMITTED_STRIKE_SOURCE,
+                    committedStrikeSourceId);
+        }
+        set(Attributes.CONSECUTIVE_PASSES, 0);
+        recordCombatLog("RANGE_CHANGE", minionId,
+                "Set range to " + newRange.name() + " (skipping Determine Range)");
     }
 
     /**
