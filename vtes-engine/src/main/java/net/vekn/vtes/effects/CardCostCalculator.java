@@ -9,6 +9,7 @@ import java.util.UUID;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.effects.CostModifier.AlternateCostSource;
 import net.vekn.vtes.effects.CostModifier.CostContext;
 import net.vekn.vtes.effects.CostModifier.CostDelta;
@@ -17,6 +18,7 @@ import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.views.ActionEffectView;
@@ -120,6 +122,11 @@ public final class CardCostCalculator {
                 if (cardOpt.isEmpty()) {
                     continue;
                 }
+                if (!view.isContested()
+                        && "101100".equals(view.optionalString(Attributes.CARD_ID).orElse(null))
+                        && isLibertasSurchargeApplicable(game, view, context)) {
+                    blood += 1;
+                }
                 for (CostModifier modifier : cardOpt.get().costModifiers()) {
                     CostDelta delta = modifier.delta(context);
                     if (delta != null) {
@@ -154,6 +161,37 @@ public final class CardCostCalculator {
             }
         }
         return new EffectiveCost(Math.max(0, blood), Math.max(0, pool));
+    }
+
+    private static boolean isLibertasSurchargeApplicable(Game game, View libertasView, CostContext context) {
+        if (context.card() == null || context.payingMinion() == null) {
+            return false;
+        }
+        if (context.sourceCardView() != null && isInPlayRegion(context.sourceCardView())) {
+            return false;
+        }
+        if (context.card().get(Disciplines.DOMINATE) == null
+                && context.card().get(Disciplines.PRESENCE) == null) {
+            return false;
+        }
+        UUID hostId = libertasView.attachedToId().orElse(null);
+        if (hostId == null || hostId.equals(context.payingMinion().id())) {
+            return false;
+        }
+        View host = game.views().filter(v -> hostId.equals(v.id())).findFirst().orElse(null);
+        if (host == null || !CardRequirements.hasSect(Sect.ANARCH).test(game, host)) {
+            return false;
+        }
+        boolean acting = game.view().currentAction()
+                .filter(a -> hostId.equals(a.actingMinionId()))
+                .isPresent();
+        boolean attemptingBlock = game.view().currentAction()
+                .filter(a -> a.blockingMinionId().map(hostId::equals).orElse(false))
+                .isPresent();
+        boolean inCombat = game.view().currentCombat()
+                .filter(c -> c.isCombatant(hostId))
+                .isPresent();
+        return acting || attemptingBlock || inCombat;
     }
 
     /**

@@ -12,6 +12,7 @@ import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.EffectDuration;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
@@ -962,7 +963,47 @@ final class StandardCardsPoliticalActions {
                 .name("Neonate Breach")
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(ReferendumDefinition.builder("101271")
+                                .term(EntityChoiceArgument.builder(Attributes.TARGET_PLAYERS)
+                                        .entityTypes(EntityType.PLAYER)
+                                        .selections(1, 10)
+                                        .candidates(av -> av.game().view().players().stream()
+                                                .filter(p -> !p.isOusted())
+                                                .map(PlayerView::id)
+                                                .toList())
+                                        .build())
+                                .resolvePassed((game, ref) -> {
+                                    String raw = ref.argument(Attributes.TARGET_PLAYERS).orElse("");
+                                    if (raw.isBlank()) {
+                                        return;
+                                    }
+                                    for (String token : raw.split(",")) {
+                                        String trimmed = token.trim();
+                                        if (trimmed.isEmpty()) {
+                                            continue;
+                                        }
+                                        UUID playerId;
+                                        try {
+                                            playerId = UUID.fromString(trimmed);
+                                        } catch (IllegalArgumentException ignored) {
+                                            continue;
+                                        }
+                                        PlayerView player = game.view().players().stream()
+                                                .filter(p -> playerId.equals(p.id()) && !p.isOusted())
+                                                .findFirst()
+                                                .orElse(null);
+                                        if (player == null) {
+                                            continue;
+                                        }
+                                        boolean hasYoungVamp = game.views().anyMatch(v -> v.optionalEnum(
+                                                Attributes.REGION, Region.class, null) == Region.READY
+                                                && !v.isContested()
+                                                && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                && isVampire().test(game, v)
+                                                && v.integerValue(Attributes.CAPACITY, 0).value() <= 4);
+                                        StandardGameActions.payPool(game, player, hasYoungVamp ? 4 : 1);
+                                    }
+                                }))
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked())));
 
@@ -1355,12 +1396,16 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
+                        .political(ReferendumDefinition.builder()
+                                .term(StandardGameActions.otherPlayersPoolAllocationArgument(
+                                        Attributes.ALLOCATIONS, 2, 6))
+                                .resolvePassed(StandardGameActions::resolvePoolBurnAllocations))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySect(Sect.INDEPENDENT, Sect.ANARCH),
                                 hasMinCapacity(5)))
-                        .usable(readyWithBlood(2))));
+                        .usable(allOf(readyWithBlood(2), hasAtLeastActivePlayers(3)))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101583")
                 .name("Regaining the Upper Hand")

@@ -1105,7 +1105,56 @@ final class StandardCardsMasters {
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .usable(allOf(canPayPool(1), controlsReadyClan("Brujah")))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Brujah")))
+                                                .evaluate((game, actionView) -> actionView.provider()
+                                                                .ifPresent(card -> {
+                                                                        card.moveTo(Region.IN_PLAY);
+                                                                        game.reconcile();
+                                                                })))
+                                .providedGameAction(GameActionDefinitionBuilder.create("100260:lock_brujah")
+                                                .name("Brujah Debate: Lock Oldest Brujah")
+                                                .use()
+                                                .mandatory()
+                                                .assignable(isPlayer())
+                                                .usable(allOf(
+                                                                isPlayer(),
+                                                                inPhase(Phase.MASTER),
+                                                                isActivePlayer(),
+                                                                (game, subject) -> game != null
+                                                                                && game.view().currentGameAction()
+                                                                                                .isEmpty()
+                                                                                && controlsReadyClan("Brujah")
+                                                                                                .test(game, subject)))
+                                                .usable((game, provider, subject) -> providerInPlay().test(game,
+                                                                provider, subject)
+                                                                && providerNotUsedThisTurn("100260:lock").test(game,
+                                                                                provider, subject))
+                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                                                .regions(Region.READY)
+                                                                .candidates(av -> oldestReadyBrujahIds(
+                                                                                av.game(), av.controllerId()))
+                                                                .build())
+                                                .evaluate((game, av) -> {
+                                                        av.provider().ifPresent(
+                                                                        p -> p.markUsedThisTurn("100260:lock"));
+                                                        View target = game.getView(
+                                                                        av.mandatoryId(Attributes.TARGET_MINION));
+                                                        target.set(Attributes.LOCKED, true);
+                                                }))
+                                .providedGameAction(GameActionDefinitionBuilder.create("100260:burn")
+                                                .name("Brujah Debate: Burn")
+                                                .action(ActionDefinition.builder()
+                                                                .directed(true)
+                                                                .resolveAction((game, action) -> action.sourceCard()
+                                                                                .filter(View::isInPlay)
+                                                                                .ifPresent(card -> StandardGameActions
+                                                                                                .burnPermanentToAshHeap(
+                                                                                                                game,
+                                                                                                                card))))
+                                                .assignable(allOf(isMinion(), hasNotClan("Ventrue")))
+                                                .usable(isReadyAndUnlocked())
+                                                .usable(providerInPlay())));
 
                 add(cards, CardBuilder.create("100261")
                                 .name("Brujah Frenzy")
@@ -1372,12 +1421,76 @@ final class StandardCardsMasters {
                 add(cards, CardBuilder.create("100311")
                                 .name("Cave of Apples")
                                 .type("Master")
+                                .unique()
                                 .location()
                                 .clan("Ministry")
                                 .poolCost(3)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(3), controlsReadyClan("Ministry")))));
+                                .gameAction(StandardGameActions.locationPlay(3, controlsReadyClan("Ministry")))
+                                .providedGameAction(GameActionDefinitionBuilder.create("100311:corrupt")
+                                                .name("Cave of Apples: Place Corruption Counter")
+                                                .action(ActionDefinition.builder()
+                                                                .directed(true)
+                                                                .resolveAction(StandardGameActions::resolveCaveOfApplesAction))
+                                                .assignable(vampireOfClan("Ministry"))
+                                                .usable(allOf(
+                                                                isReadyAndUnlocked(),
+                                                                (game, subject) -> {
+                                                                        PlayerView prey = game.view()
+                                                                                        .player(subject.controllerId())
+                                                                                        .prey();
+                                                                        if (prey == null || prey.isOusted()) {
+                                                                                return false;
+                                                                        }
+                                                                        int actorCap = subject.integerValue(
+                                                                                        Attributes.CAPACITY, 0).value();
+                                                                        return game.views().anyMatch(v -> isReady()
+                                                                                        .test(game, v)
+                                                                                        && prey.id().equals(v
+                                                                                                        .optionalId(Attributes.CONTROLLER)
+                                                                                                        .orElse(null))
+                                                                                        && (isAlly().test(game, v)
+                                                                                                        || (isVampire().test(
+                                                                                                                        game,
+                                                                                                                        v)
+                                                                                                                        && v.integerValue(
+                                                                                                                                        Attributes.CAPACITY,
+                                                                                                                                        0)
+                                                                                                                                        .value() < actorCap)));
+                                                                }))
+                                                .usable(providerControlledBySubject())
+                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                                                .regions(Region.READY)
+                                                                .candidates(av -> {
+                                                                        PlayerView prey = av.game().view()
+                                                                                        .player(av.controllerId())
+                                                                                        .prey();
+                                                                        View actor = av.subject().orElse(null);
+                                                                        if (prey == null || prey.isOusted()
+                                                                                        || actor == null) {
+                                                                                return List.of();
+                                                                        }
+                                                                        int actorCap = actor.integerValue(
+                                                                                        Attributes.CAPACITY, 0).value();
+                                                                        return av.game().views()
+                                                                                        .filter(v -> isReady().test(
+                                                                                                        av.game(), v))
+                                                                                        .filter(v -> prey.id().equals(v
+                                                                                                        .optionalId(Attributes.CONTROLLER)
+                                                                                                        .orElse(null)))
+                                                                                        .filter(v -> isAlly().test(
+                                                                                                        av.game(), v)
+                                                                                                        || (isVampire().test(
+                                                                                                                        av.game(),
+                                                                                                                        v)
+                                                                                                                        && v.integerValue(
+                                                                                                                                        Attributes.CAPACITY,
+                                                                                                                                        0)
+                                                                                                                                        .value() < actorCap))
+                                                                                        .map(View::id)
+                                                                                        .toList();
+                                                                })
+                                                                .build())));
 
                 add(cards, CardBuilder.create("100312")
                                 .name("Celerity")
@@ -2484,10 +2597,53 @@ final class StandardCardsMasters {
                 add(cards, CardBuilder.create("100722")
                                 .name("Ferraille")
                                 .type("Master")
+                                .unique()
                                 .clan("Ministry")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .usable(controlsReadyClan("Ministry"))));
+                                                .usable(controlsReadyClan("Ministry"))
+                                                .evaluate((game, actionView) -> Optional
+                                                                .ofNullable(actionView.controller())
+                                                                .ifPresent(player -> StandardGameActions
+                                                                                .putPlayedMasterInPlay(
+                                                                                                game, actionView,
+                                                                                                player))))
+                                .providedGameAction(GameActionDefinitionBuilder.create("100722:votes")
+                                                .name("Ferraille: Burn 1 Pool for +3 Votes")
+                                                .use()
+                                                .assignable(isPlayer())
+                                                .usable(allOf(
+                                                                isPlayer(),
+                                                                hasActiveReferendum(),
+                                                                inReferendumState(ReferendumState.POLLING),
+                                                                canPayPool(1)))
+                                                .usable(providerControlledBySubject())
+                                                .usable(providerNotUsedThisTurn("100722:votes"))
+                                                .argument(OptionChoiceArgument
+                                                                .builder(Attributes.VOTE_SIDE,
+                                                                                ArgumentPromptSpec.OptionDomain.CUSTOM)
+                                                                .options(List.of(
+                                                                                new ArgumentPromptSpec.OptionItem(
+                                                                                                VoteSide.FOR.name(),
+                                                                                                "For"),
+                                                                                new ArgumentPromptSpec.OptionItem(
+                                                                                                VoteSide.AGAINST.name(),
+                                                                                                "Against")))
+                                                                .build())
+                                                .evaluate((game, av) -> av.provider().ifPresent(ferraille -> {
+                                                        ferraille.markUsedThisTurn("100722:votes");
+                                                        PlayerView player = game.view().player(av.controllerId());
+                                                        StandardGameActions.payPool(game, player, 1);
+                                                        if (player.pool() > 0 && !player.isOusted()) {
+                                                                VoteSide side = VoteSide.valueOf(
+                                                                                av.mandatoryString(Attributes.VOTE_SIDE));
+                                                                game.view().currentReferendum()
+                                                                                .ifPresent(ref -> ref.castDirectVotes(
+                                                                                                player.id(),
+                                                                                                ferraille.id(),
+                                                                                                side, 3));
+                                                        }
+                                                }))));
 
                 add(cards, CardBuilder.create("100723")
                                 .name("Festivo dello Estinto")
@@ -2830,11 +2986,31 @@ final class StandardCardsMasters {
                 add(cards, CardBuilder.create("100807")
                                 .name("Gangrel Revel")
                                 .type("Master")
+                                .unique()
                                 .clan("Gangrel")
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
-                                                .usable(allOf(canPayPool(1), controlsReadyClan("Gangrel")))));
+                                                .usable(allOf(canPayPool(1), controlsReadyClan("Gangrel")))
+                                                .evaluate((game, actionView) -> Optional
+                                                                .ofNullable(actionView.controller())
+                                                                .ifPresent(player -> StandardGameActions
+                                                                                .putPlayedMasterInPlay(
+                                                                                                game, actionView,
+                                                                                                player))))
+                                .providedGameAction(GameActionDefinitionBuilder.create("100807:burn")
+                                                .name("Gangrel Revel: Burn")
+                                                .action(ActionDefinition.builder()
+                                                                .directed(true)
+                                                                .resolveAction((game, action) -> action.sourceCard()
+                                                                                .filter(View::isInPlay)
+                                                                                .ifPresent(card -> StandardGameActions
+                                                                                                .burnPermanentToAshHeap(
+                                                                                                                game,
+                                                                                                                card))))
+                                                .assignable(allOf(isMinion(), hasNotClan("Ravnos")))
+                                                .usable(isReadyAndUnlocked())
+                                                .usable(providerInPlay())));
 
                 add(cards, CardBuilder.create("100809")
                                 .name("Garibaldi-Meucci Museum")
@@ -3736,8 +3912,18 @@ final class StandardCardsMasters {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
                                                 .usable(allOf(
-                                                        canPayPool(1),
-                                                        controlsReadyVampireOfSect(Sect.ANARCH)))));
+                                                                canPayPool(1),
+                                                                controlsReadyVampireOfSect(Sect.ANARCH)))
+                                                .argumentValidator(Attributes.TARGET_MINION,
+                                                                StandardGameActions.minionTargetValidator(
+                                                                                allOf(isReady(),
+                                                                                                vampireOfSect(Sect.ANARCH))))
+                                                .evaluate((game, actionView) -> StandardGameActions
+                                                                .putPlayedMasterInPlay(
+                                                                                game,
+                                                                                actionView,
+                                                                                game.getView(actionView.mandatoryId(
+                                                                                                Attributes.TARGET_MINION))))));
 
                 add(cards, CardBuilder.create("101102")
                                 .name("Library Hunting Ground")
@@ -4176,12 +4362,11 @@ final class StandardCardsMasters {
                 add(cards, CardBuilder.create("101277")
                                 .name("New Carthage")
                                 .type("Master")
+                                .unique()
                                 .location()
                                 .clan("Brujah")
                                 .poolCost(3)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(3), controlsReadyClan("Brujah")))));
+                                .gameAction(StandardGameActions.locationPlay(3, controlsReadyClan("Brujah"))));
 
                 add(cards, CardBuilder.create("101278")
                                 .name("New in Town")
@@ -6653,100 +6838,6 @@ final class StandardCardsMasters {
                                 .providedGameAction(StandardGameActions.rumorMillChoose())
                                 .providedGameAction(StandardGameActions.rumorMillIntercept()));
 
-                add(cards, CardBuilder.create("101708")
-                                .name("The Secret Library of Alexandria")
-                                .type("Master")
-                                .location()
-                                .clan("Nosferatu")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(1), controlsReadyClan("Nosferatu")))));
-
-                add(cards, CardBuilder.create("102244")
-                                .name("The Shard, London")
-                                .type("Master")
-                                .unique()
-                                .location()
-                                .poolCost(2)
-                                .alternateCostSource(StandardGameActions.theShardAlternateCostSource())
-                                .gameAction(StandardGameActions.locationPlay(2, null))
-                                .providedGameAction(StandardGameActions.theShardPayPool())
-                                .providedGameAction(StandardGameActions.theShardPayBlood())
-                                .providedGameAction(StandardGameActions.stealLocationAction(
-                                                StandardGameActions.THE_SHARD_STEAL,
-                                                "Steal The Shard, London",
-                                                isVampire(),
-                                                (g, a) -> a.actingMinion()
-                                                                .filter(m -> hasClan("Ventrue").test(g, m))
-                                                                .isPresent() ? 1 : 0)));
-
-                add(cards, CardBuilder.create("101800")
-                                .name("The Slaughterhouse")
-                                .type("Master")
-                                .location()
-                                .clan("Harbinger of Skulls")
-                                .poolCost(1)
-                                .burnOption()
-                                .gameAction(StandardGameActions.locationPlay(
-                                                1,
-                                                controlsMinionMatching(
-                                                                allOf(isReady(), hasClan("Harbinger of Skulls")))))
-                                .providedGameAction(StandardGameActions.slaughterhouseBurnLibrary()));
-
-                add(cards, CardBuilder.create("101839")
-                                .name("The Spawning Pool")
-                                .type("Master")
-                                .location()
-                                .clan("Nosferatu")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsReadyClan("Nosferatu"))));
-
-                add(cards, CardBuilder.create("101881")
-                                .name("The Stranger Among Us")
-                                .type("Master")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(1))));
-
-                add(cards, CardBuilder.create("102017")
-                                .name("The Treatment")
-                                .type("Master")
-                                .clan("Ravnos")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(1), controlsReadyClan("Ravnos")))));
-
-                add(cards, CardBuilder.create("101968")
-                                .name("Therbold Realty")
-                                .type("Master")
-                                .unique()
-                                .location()
-                                .costModifier(StandardGameActions.therboldRealtyCostModifier())
-                                .gameAction(StandardGameActions.locationPlay(0, null)));
-
-                add(cards, CardBuilder.create("101969")
-                                .name("Thicker than Blood")
-                                .type("Master")
-                                .clan("Blood Brother")
-                                .poolCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(2), controlsReadyClan("Blood Brother")))));
-
-                add(cards, CardBuilder.create("101980")
-                                .name("Threestar Cab Company")
-                                .type("Master")
-                                .unique()
-                                .location()
-                                .huntingGround()
-                                .poolCost(3)
-                                .gameAction(StandardGameActions.locationPlay(3, null))
-                                .providedGameAction(StandardGameActions.threestarAddBlood())
-                                .providedGameAction(StandardGameActions.threestarToPool())
                                 .providedGameAction(StandardGameActions.threestarToVampire()));
 
                 add(cards, CardBuilder.create("101987")
@@ -8146,6 +8237,26 @@ final class StandardCardsMasters {
                 } else {
                         card.set(Attributes.COUNTERS, counters);
                 }
+        }
+
+        private static List<UUID> oldestReadyBrujahIds(Game game, UUID controllerId) {
+                if (game == null || controllerId == null) {
+                        return List.of();
+                }
+                List<View> readyBrujah = game.views()
+                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                .filter(v -> !v.isContested())
+                                .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                .filter(v -> isVampire().test(game, v) && hasClan("Brujah").test(game, v))
+                                .toList();
+                int maxCap = readyBrujah.stream()
+                                .mapToInt(v -> v.integerValue(Attributes.CAPACITY, 0).value())
+                                .max()
+                                .orElse(Integer.MIN_VALUE);
+                return readyBrujah.stream()
+                                .filter(v -> v.integerValue(Attributes.CAPACITY, 0).value() == maxCap)
+                                .map(View::id)
+                                .toList();
         }
 
         private static void add(Map<String, Card> cards, CardBuilder builder) {

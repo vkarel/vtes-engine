@@ -623,10 +623,23 @@ public class ReferendumView extends View {
                         .count();
             }
         }
+        int newCarthageDelta = 0;
+        if (CardRequirements.isVampire().test(game(), minion)
+                && game().views().anyMatch(v -> v.isInPlay()
+                        && !v.isContested()
+                        && "101277".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+            if (CardRequirements.hasClan("Brujah").test(game(), minion)
+                    && CardRequirements.isTitled().test(game(), minion)) {
+                newCarthageDelta += 1;
+            }
+            if (CardRequirements.hasClan("Ventrue").test(game(), minion)) {
+                newCarthageDelta -= 1;
+            }
+        }
         return Math.max(0,
                 titleVotes + minionVotes + bonusVotes + minionBonusVotes(minion.id())
                         + edgeBurnedBonus + clanJusticarBonus
-                        + versaillesBonus + carterBonus - nonPathPenalty);
+                        + versaillesBonus + carterBonus + newCarthageDelta - nonPathPenalty);
     }
 
     /**

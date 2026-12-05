@@ -283,6 +283,8 @@ public interface Attributes {
     String BECAME_VAMPIRE = "becameVampire";
     /** Attribute key on {@code GameView} marking that a Giant's Blood has already been played this game. */
     String GIANTS_BLOOD_PLAYED = "giantsBloodPlayed";
+    /** Attribute key on {@code GameView} marking that an Open War has already been played this game. */
+    String OPEN_WAR_PLAYED = "openWarPlayed";
     /** Attribute key indicating whether frenzy cards cannot be used on the acting minion this combat. */
     String ACTING_FRENZY_BLOCKED = "actingFrenzyBlocked";
     /** Attribute key indicating whether frenzy cards cannot be used on the defending minion this combat. */

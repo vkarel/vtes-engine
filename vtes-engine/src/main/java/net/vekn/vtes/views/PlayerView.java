@@ -214,7 +214,27 @@ public class PlayerView extends View {
      * @return effective target hand size ({@code >= 0})
      */
     public int effectiveHandSize() {
-        return Math.max(0, handSize() - delayedReplacementCount());
+        int raptorPenalty = game().view().currentCombat()
+                .map(combat -> {
+                    UUID oppMinionId = null;
+                    if (id().equals(combat.actingPlayerId())) {
+                        oppMinionId = combat.defendingMinionId();
+                    } else if (id().equals(combat.defendingPlayerId())) {
+                        oppMinionId = combat.actingMinionId();
+                    }
+                    if (oppMinionId == null || !game().hasView(oppMinionId)) {
+                        return 0;
+                    }
+                    return (int) game().getView(oppMinionId).attachedViews().stream()
+                            .filter(v -> v.isInPlay()
+                                    && !v.isContested()
+                                    && "101545".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                    && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                                            v.optionalString(Attributes.EFFECT_LEVEL).orElse(null)))
+                            .count();
+                })
+                .orElse(0);
+        return Math.max(0, handSize() - delayedReplacementCount() - raptorPenalty);
     }
 
     /**

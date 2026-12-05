@@ -1083,8 +1083,20 @@ public class ActionView extends View {
                 guardianAngelBonus = 1;
             }
         }
+        int stolenPoliceCruiserPenalty = actingMinion()
+                .filter(actor -> CardRequirements.hasSect(net.vekn.vtes.enums.Sect.ANARCH).test(game(), actor))
+                .filter(actor -> actor.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                        && !att.isContested()
+                        && "101872".equals(att.optionalString(Attributes.CARD_ID).orElse(null))))
+                .filter(actor -> CardRequirements.isAlly().test(game(), blockerView)
+                        || (CardRequirements.isVampire().test(game(), blockerView)
+                                && blockerView.integerValue(Attributes.CAPACITY, 0).value() < actor
+                                        .integerValue(Attributes.CAPACITY, 0).value()))
+                .map(ignored -> -1)
+                .orElse(0);
         return Math.max(0, blockerIntercept + actionIntercept + rutorPenalty + templeBonus
-                + fiendishTonguePenalty + blockerCardIntercept + guardianAngelBonus);
+                + fiendishTonguePenalty + blockerCardIntercept + guardianAngelBonus
+                + stolenPoliceCruiserPenalty);
     }
 
     /**
@@ -1173,8 +1185,25 @@ public class ActionView extends View {
                         && "100079".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))
                 .map(ignored -> -1)
                 .orElse(0);
+        int stolenPoliceCruiserBonus = actingMinion()
+                .filter(actor -> CardRequirements.hasSect(net.vekn.vtes.enums.Sect.ANARCH).test(game(), actor))
+                .filter(actor -> actor.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                        && !att.isContested()
+                        && "101872".equals(att.optionalString(Attributes.CARD_ID).orElse(null))))
+                .map(ignored -> 1)
+                .orElse(0);
+        int newCarthageBonus = actingMinion()
+                .filter(actor -> CardRequirements.isVampire().test(game(), actor)
+                        && CardRequirements.hasClan("Brujah").test(game(), actor)
+                        && CardRequirements.isTitled().test(game(), actor))
+                .filter(ignored -> game().views().anyMatch(v -> v.isInPlay()
+                        && !v.isContested()
+                        && "101277".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))
+                .map(ignored -> 1)
+                .orElse(0);
         return Math.max(0, baseBleed + deltaBleed + dynamicEffectBleed + tierOfSoulsBonus
-                + osvaldoBleedBonus + codexBleedBonus + raisingThePortcullisBonus + aranthebesPenalty);
+                + osvaldoBleedBonus + codexBleedBonus + raisingThePortcullisBonus + aranthebesPenalty
+                + stolenPoliceCruiserBonus + newCarthageBonus);
     }
 
     /**
@@ -1284,6 +1313,15 @@ public class ActionView extends View {
         if ("101801".equals(optionalCardId().orElse(null))
                 && actionKind() == ActionKind.BLEED
                 && CardRequirements.isAlly().test(game(), candidateMinion)) {
+            return true;
+        }
+        if (CardRequirements.isAlly().test(game(), candidateMinion)
+                && actingMinion()
+                        .filter(actor -> CardRequirements.hasSect(net.vekn.vtes.enums.Sect.ANARCH).test(game(), actor))
+                        .map(actor -> actor.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                                && !att.isContested()
+                                && "101100".equals(att.optionalString(Attributes.CARD_ID).orElse(null))))
+                        .orElse(false)) {
             return true;
         }
         for (ActionEffectView effectView : attachedEffects()) {

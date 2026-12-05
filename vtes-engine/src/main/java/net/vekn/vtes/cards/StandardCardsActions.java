@@ -4347,36 +4347,29 @@ final class StandardCardsActions {
                                 .name("Make the Misere")
                                 .type("Action")
                                 .disciplines("cel obf pot")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(vampireWith("cel"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(vampireWith("obf"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(vampireWith("pot"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(vampireWithAll("cel", "obf"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(vampireWithAll("cel", "pot"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(vampireWithAll("obf", "pot"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(
-                                                        vampireWithAll("cel", "obf", "pot"),
-                                                        hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked())));
+                                .combatEffect(CombatEffectDefinition.builder("101147:maneuver")
+                                                .duration(CombatEffectDuration.COMBAT)
+                                                .maneuverGrant(ManeuverGrant.builder("101147:maneuver")
+                                                                .direction(CombatRangeDirection.EITHER)
+                                                                .usage(CombatGrantUsage.SINGLE_USE)
+                                                                .build()))
+                                .combatEffect(CombatEffectDefinition.builder("101147:strength")
+                                                .duration(CombatEffectDuration.COMBAT)
+                                                .delta(Attributes.STRENGTH, 1, "Make the Misere [pot] (+1 strength)"))
+                                .gameAction(makeTheMisereAction(true, false, false,
+                                                allOf(vampireWith("cel"), hasSect(Sect.ANARCH))))
+                                .gameAction(makeTheMisereAction(false, true, false,
+                                                allOf(vampireWith("obf"), hasSect(Sect.ANARCH))))
+                                .gameAction(makeTheMisereAction(false, false, true,
+                                                allOf(vampireWith("pot"), hasSect(Sect.ANARCH))))
+                                .gameAction(makeTheMisereAction(true, true, false,
+                                                allOf(vampireWithAll("cel", "obf"), hasSect(Sect.ANARCH))))
+                                .gameAction(makeTheMisereAction(true, false, true,
+                                                allOf(vampireWithAll("cel", "pot"), hasSect(Sect.ANARCH))))
+                                .gameAction(makeTheMisereAction(false, true, true,
+                                                allOf(vampireWithAll("obf", "pot"), hasSect(Sect.ANARCH))))
+                                .gameAction(makeTheMisereAction(true, true, true,
+                                                allOf(vampireWithAll("cel", "obf", "pot"), hasSect(Sect.ANARCH)))));
 
                 add(cards, CardBuilder.create("101161")
                                 .name("Mantle of the Bestial Majesty")
@@ -4850,9 +4843,123 @@ final class StandardCardsActions {
                                 .name("Open War")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> {
+                                                                        game.view().set(Attributes.OPEN_WAR_PLAYED,
+                                                                                        true);
+                                                                        action.sourceCard().ifPresent(card -> {
+                                                                                card.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
+                                                                                game.reconcile();
+                                                                        });
+                                                                }))
                                                 .assignable(vampireWithTitle(Title.BARON))
-                                                .usable(isReadyAndUnlocked())));
+                                                .usable(allOf(
+                                                                isReadyAndUnlocked(),
+                                                                (game, subject) -> game != null
+                                                                                && !game.view().optionalBoolean(
+                                                                                                Attributes.OPEN_WAR_PLAYED,
+                                                                                                false))))
+                                .providedGameAction(GameActionDefinitionBuilder.create("101324:enter_combat")
+                                                .name("Open War: Enter Combat")
+                                                .action(ActionDefinition.builder()
+                                                                .directed(true)
+                                                                .enterCombat()
+                                                                .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                                                .assignable(vampireOfSect(Sect.ANARCH))
+                                                .usable(allOf(
+                                                                isReadyAndUnlocked(),
+                                                                (game, subject) -> subject != null
+                                                                                && game.views().anyMatch(v -> v.isInPlay()
+                                                                                                && !v.isContested()
+                                                                                                && isMinion().test(game, v)
+                                                                                                && isReady().test(game, v)
+                                                                                                && !subject.controllerId()
+                                                                                                                .equals(v.controllerId()))))
+                                                .usable(providerInPlay())
+                                                .argumentValidator(Attributes.TARGET_MINION,
+                                                                (actionView, valueStr) -> StandardGameActions
+                                                                                .minionTargetValidator(isReady())
+                                                                                .test(actionView, valueStr)
+                                                                                && !actionView.controllerId().equals(
+                                                                                                actionView.game()
+                                                                                                                .getView(UUID.fromString(
+                                                                                                                                valueStr.trim()))
+                                                                                                                .controllerId())))
+                                .providedGameAction(GameActionDefinitionBuilder.create("101324:burn_location")
+                                                .name("Open War: Burn Location")
+                                                .action(ActionDefinition.builder()
+                                                                .directed(true)
+                                                                .variablePoolCost((game, action) -> 2)
+                                                                .resolveAction((game, action) -> action.targetCard()
+                                                                                .filter(net.vekn.vtes.views.View::isInPlay)
+                                                                                .ifPresent(loc -> StandardGameActions
+                                                                                                .burnPermanentToAshHeap(
+                                                                                                                game,
+                                                                                                                loc))))
+                                                .assignable(vampireOfSect(Sect.ANARCH))
+                                                .usable(allOf(
+                                                                readyWithPool(2),
+                                                                (game, subject) -> game != null
+                                                                                && game.views().anyMatch(v -> v.isInPlay()
+                                                                                                && !v.isContested()
+                                                                                                && Boolean.parseBoolean(
+                                                                                                                v.get(Card.LOCATION)))))
+                                                .usable(providerInPlay())
+                                                .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) -> {
+                                                        if (actionView == null || valueStr == null
+                                                                        || valueStr.isBlank()) {
+                                                                return false;
+                                                        }
+                                                        try {
+                                                                UUID id = UUID.fromString(valueStr.trim());
+                                                                net.vekn.vtes.views.View v = actionView.game()
+                                                                                .getView(id);
+                                                                return v != null
+                                                                                && v.isInPlay()
+                                                                                && !v.isContested()
+                                                                                && Boolean.parseBoolean(
+                                                                                                v.get(Card.LOCATION));
+                                                        } catch (RuntimeException e) {
+                                                                return false;
+                                                        }
+                                                }))
+                                .providedGameAction(GameActionDefinitionBuilder.create("101324:add_counter")
+                                                .name("Open War: Move 1 Pool Counter")
+                                                .use()
+                                                .assignable(isPlayer())
+                                                .usable(allOf(
+                                                                isPlayer(),
+                                                                inPhase(Phase.MASTER),
+                                                                isActivePlayer(),
+                                                                hasMasterAction(),
+                                                                canPayPool(1),
+                                                                (game, subject) -> game != null
+                                                                                && game.view().currentGameAction()
+                                                                                                .isEmpty()))
+                                                .usable(providerInPlay())
+                                                .evaluate((game, av) -> av.provider().ifPresent(openWar -> {
+                                                        if (!(av.controller() instanceof PlayerView player)) {
+                                                                return;
+                                                        }
+                                                        player.set(Attributes.MASTER_ACTIONS,
+                                                                        Math.max(0, player.optionalInteger(
+                                                                                        Attributes.MASTER_ACTIONS, 0)
+                                                                                        - 1));
+                                                        StandardGameActions.payPool(game, player, 1);
+                                                        int counters = openWar.optionalInteger(Attributes.COUNTERS, 0)
+                                                                        + 1;
+                                                        openWar.set(Attributes.COUNTERS, counters);
+                                                        if (counters >= 4) {
+                                                                StandardGameActions.burnPermanentToAshHeap(game,
+                                                                                openWar);
+                                                                if (!player.isOusted()) {
+                                                                        player.set(Attributes.POOL, player.pool() + 4);
+                                                                }
+                                                        }
+                                                        game.reconcile();
+                                                }))));
 
                 add(cards, CardBuilder.create("101327")
                                 .name("Oppugnant Night")
@@ -6618,144 +6725,6 @@ final class StandardCardsActions {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .bleed(1)
-                                                                .directed(true))
-                                                .assignable(vampireWithAll("pot", "pre"))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(ActionDefinition.builder()
-                                                                .bleed(2)
-                                                                .directed(true))
-                                                .assignable(vampireWithAllSuperior("pot", "pre"))
-                                                .usable(isReadyAndUnlocked())));
-
-                add(cards, CardBuilder.create("102295")
-                                .name("Shroud of Decay")
-                                .type("Action")
-                                .disciplines("obl")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(ActionDefinition.builder()
-                                                                .bleed(1)
-                                                                .directed(true)
-                                                                .resolveAction(StandardGameActions::resolveShroudOfDecayInferior))
-                                                .assignable(vampireWith("obl"))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(ActionDefinition.builder()
-                                                                .directed(true)
-                                                                .resolveAction(StandardGameActions::resolveShroudOfDecaySuperior))
-                                                .assignable(vampireWithSuperior("obl"))
-                                                .usable(allOf(
-                                                        isReadyAndUnlocked(),
-                                                        StandardGameActions.hasPreySevenAshHeapCards()))));
-
-                add(cards, CardBuilder.create("101777")
-                                .name("Sibyl's Tongue")
-                                .type("Action")
-                                .clan("Malkavian antitribu")
-                                .bloodCost("X")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Malkavian antitribu"))
-                                                .usable(isReadyAndUnlocked())));
-
-                add(cards, CardBuilder.create("101784")
-                                .name("Siphon")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(isVampire())
-                                                .usable(isReadyAndUnlocked())));
-
-                add(cards, CardBuilder.create("101787")
-                                .name("Sires Command, Childer Inherit")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfSect(Sect.LAIBON))
-                                                .usable(isReadyAndUnlocked())));
-
-                add(cards, CardBuilder.create("101788")
-                                .name("Sixth Tradition: Destruction")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithTitle(Title.JUSTICAR, Title.PRINCE))
-                                                .usable(isReadyAndUnlocked())));
-
-                add(cards, CardBuilder.create("101789")
-                                .name("Skaald")
-                                .type("Action")
-                                .clan("Gangrel")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(
-                                                        vampireOfClan("Gangrel"),
-                                                        isNonTitled(),
-                                                        hasMinCapacity(5)))
-                                                .usable(isReadyAndUnlocked())));
-
-                add(cards, CardBuilder.create("101796")
-                                .name("Skullduggery")
-                                .type("Action")
-                                .disciplines("obf pre pro")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(vampireWith("obf"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(vampireWith("pre"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(vampireWith("pro"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked())));
-
-                add(cards, CardBuilder.create("101801")
-                                .name("Slaughtering the Herd")
-                                .type("Action")
-                                .disciplines("dom")
-                                .bloodCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(ActionDefinition.builder()
-                                                                .bleed(2)
-                                                                .directed(true)
-                                                                .resolveAction(StandardGameActions::resolveBleedAction))
-                                                .assignable(vampireWith("dom"))
-                                                .usable(readyWithBlood(2))
-                                                .usable(StandardGameActions.handProviderUsable()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(ActionDefinition.builder()
-                                                                .directed(true)
-                                                                .resolveAction((game, action) -> action.sourceCard()
-                                                                                .ifPresent(card -> action.targetMinion()
-                                                                                                .ifPresent(target -> {
-                                                                                                        card.moveTo(Region.IN_PLAY);
-                                                                                                        card.set(Attributes.ACTING_MINION,
-                                                                                                                        action.actingMinionId());
-                                                                                                        target.attachView(
-                                                                                                                        card);
-                                                                                                        game.reconcile();
-                                                                                                }))))
-                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                                                                .entityTypes(EntityType.MINION, EntityType.CARD)
-                                                                .regions(Region.READY, Region.TORPOR)
-                                                                .candidates(av -> {
-                                                                        PlayerView actorPlayer = av.game().view()
-                                                                                        .player(av.controllerId());
-                                                                        UUID predId = actorPlayer.predatorId();
-                                                                        if (predId == null) {
-                                                                                return List.of();
-                                                                        }
-                                                                        return av.game().views()
-                                                                                        .filter(v -> predId.equals(v
-                                                                                                        .optionalId(Attributes.CONTROLLER)
-                                                                                                        .orElse(null)))
-                                                                                        .filter(v -> isVampire().test(
-                                                                                                        av.game(), v))
-                                                                                        .filter(v -> anyOf(isReady(),
-                                                                                                        inRegion(Region.TORPOR))
-                                                                                                        .test(av.game(), v))
                                                                                         .map(View::id)
                                                                                         .toList();
                                                                 })
@@ -8201,12 +8170,17 @@ final class StandardCardsActions {
                                 .capacity(1)
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .putsVampireInPlay()
+                                                                .resolveAction(StandardGameActions::resolveWatersOfDuat))
                                                 .assignable(allOf(
                                                         vampireOfClan("Ministry"),
                                                         isNonSterile(),
                                                         hasMinCapacity(5)))
-                                                .usable(readyWithBlood(1))));
+                                                .usable(readyWithBlood(1))
+                                                .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102160")
                                 .name("Wave of Insanity")
@@ -8393,6 +8367,59 @@ final class StandardCardsActions {
                         actor.attachView(card);
                         game.reconcile();
                 }
+        }
+
+        private static GameActionDefinitionBuilder makeTheMisereAction(
+                        boolean cel,
+                        boolean obf,
+                        boolean pot,
+                        java.util.function.BiPredicate<net.vekn.vtes.Game, net.vekn.vtes.views.View> assignable) {
+                ActionDefinition.Builder def = ActionDefinition.builder()
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction((game, action) -> {
+                                        net.vekn.vtes.views.View target = action.targetMinion().orElse(null);
+                                        if (target == null || !isReady().test(game, target)
+                                                        || !isLocked().test(game, target)) {
+                                                game.view().appendCurrentActionLogDetail(
+                                                                "Make the Misere fizzles (target is no longer locked)");
+                                                return;
+                                        }
+                                        StandardGameActions.resolveEnterCombatAction(game, action);
+                                });
+                if (obf) {
+                        def.baseStealth(1);
+                }
+                if (cel) {
+                        def.combatCarryover(CombatCarryoverSpec.onEnterCombat(
+                                        CombatCarryoverSpec.Target.ACTING_MINION, "101147:maneuver"));
+                }
+                if (pot) {
+                        def.combatCarryover(CombatCarryoverSpec.onEnterCombat(
+                                        CombatCarryoverSpec.Target.ACTING_MINION, "101147:strength"));
+                }
+                return GameActionDefinitionBuilder.create()
+                                .action(def)
+                                .assignable(assignable)
+                                .usable(allOf(
+                                                isReadyAndUnlocked(),
+                                                (game, subject) -> subject != null
+                                                                && game.views().anyMatch(v -> v.isInPlay()
+                                                                                && !v.isContested()
+                                                                                && isMinion().test(game, v)
+                                                                                && isReady().test(game, v)
+                                                                                && isLocked().test(game, v)
+                                                                                && !subject.controllerId()
+                                                                                                .equals(v.controllerId()))))
+                                .argumentValidator(Attributes.TARGET_MINION,
+                                                (actionView, valueStr) -> StandardGameActions
+                                                                .minionTargetValidator(allOf(isReady(), isLocked()))
+                                                                .test(actionView, valueStr)
+                                                                && !actionView.controllerId().equals(
+                                                                                actionView.game()
+                                                                                                .getView(UUID.fromString(
+                                                                                                                valueStr.trim()))
+                                                                                                .controllerId()));
         }
 
         private static boolean hasAttachedCardId(net.vekn.vtes.views.View subject, String cardId) {

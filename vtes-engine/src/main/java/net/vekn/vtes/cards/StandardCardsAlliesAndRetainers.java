@@ -893,12 +893,22 @@ final class StandardCardsAlliesAndRetainers {
                 add(cards, CardBuilder.create("100568")
                                 .name("Dog Pack")
                                 .type("Retainer")
+                                .subtype("Animal")
+                                .life(1)
                                 .clan("Gangrel")
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .actionKind(ActionKind.EMPLOY)
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> StandardGameActions
+                                                                                .resolveEquipOrEmployAction(
+                                                                                                game, action, 0, 2, 1,
+                                                                                                null)))
                                                 .assignable(vampireOfClan("Gangrel"))
-                                                .usable(readyWithPool(2))));
+                                                .usable(readyWithPool(2))
+                                                .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("102220")
                                 .name("Double Deuce")
@@ -2454,16 +2464,35 @@ final class StandardCardsAlliesAndRetainers {
                 add(cards, CardBuilder.create("101545")
                                 .name("Raptor")
                                 .type("Retainer")
+                                .subtype("Animal")
+                                .life(1)
                                 .disciplines("ani")
                                 .bloodCost(2)
+                                .attributeEffect(Attributes.INTERCEPT, 1)
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .actionKind(ActionKind.EMPLOY)
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> StandardGameActions
+                                                                                .resolveEquipOrEmployAction(
+                                                                                                game, action, 2, 0, 1,
+                                                                                                Attributes.EFFECT_LEVEL_INFERIOR)))
                                                 .assignable(vampireWith("ani"))
-                                                .usable(readyWithBlood(2)))
+                                                .usable(readyWithBlood(2))
+                                                .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
+                                                .action(ActionDefinition.builder()
+                                                                .actionKind(ActionKind.EMPLOY)
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction((game, action) -> StandardGameActions
+                                                                                .resolveEquipOrEmployAction(
+                                                                                                game, action, 2, 0, 1,
+                                                                                                Attributes.EFFECT_LEVEL_SUPERIOR)))
                                                 .assignable(vampireWithSuperior("ani"))
-                                                .usable(readyWithBlood(2))));
+                                                .usable(readyWithBlood(2))
+                                                .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101550")
                                 .name("Raven Spy")

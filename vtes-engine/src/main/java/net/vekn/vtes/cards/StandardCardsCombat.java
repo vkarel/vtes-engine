@@ -2576,11 +2576,19 @@ final class StandardCardsCombat {
                 .type("Combat")
                 .disciplines("pro")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("pro")))
+                        .combat(CombatEffectDefinition.builder("100749:inf")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.BEFORE_RANGE)
+                                .initialUses(-1))
+                        .assignable(vampireWith("pro"))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("pro"))));
+                        .combat(CombatEffectDefinition.builder("100749:sup")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.BEFORE_RANGE)
+                                .initialUses(-1))
+                        .assignable(vampireWithSuperior("pro"))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100750")
                 .name("Fleshcraft")
@@ -6808,13 +6816,30 @@ final class StandardCardsCombat {
                 .disciplines("pro")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102190:inf")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(
+                                        CombatStep.BEFORE_RANGE,
+                                        CombatStep.BEFORE_STRIKES,
+                                        CombatStep.CHOOSE_STRIKES)
+                                .aggravatedHandDamage(true)
+                                .onAttach((game, combat, effect) -> effect.subjectId()
+                                        .ifPresent(combat::upgradePendingHandDamageToAggravated)))
                         .assignable(vampireWith("pro"))
-                        .usable(canPayBlood(1)))
+                        .usable(canPayBlood(1))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102190:sup")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.PRESS)
+                                .initialUses(1)
+                                .pressGrant(PressGrant.builder("press")
+                                        .direction(PressDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build()))
                         .assignable(vampireWithSuperior("pro"))
-                        .usable(canPayBlood(1))));
+                        .usable(canPayBlood(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("102208")
                 .name("Zip Gun")

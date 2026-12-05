@@ -844,6 +844,16 @@ public final class StandardGameActions {
      * optionally locking after a referendum called by your vampire passes to burn 1 pool from prey.
      */
     public static final String PRIVILEGED_POSITION_BURN = "102334:burn_pool";
+    /**
+     * Internal follow-up action ID for {@code Waters of Duat} ({@code 102159}) optionally
+     * searching library, hand, or ash heap for a Discipline master card to attach to the new vampire.
+     */
+    public static final String WATERS_OF_DUAT_DISCIPLINE = "102159:discipline";
+    /**
+     * Internal follow-up action ID for {@code Cave of Apples} ({@code 100311}) optionally
+     * burning corruption counters to steal a minion once counters equal or exceed capacity/cost.
+     */
+    public static final String CAVE_OF_APPLES_STEAL = "100311:steal";
     /** Card ID for {@code Anarch Salon}. */
     public static final String CARD_ANARCH_SALON = "100056";
     /** Card ID for {@code Cardinal Benediction}. */
@@ -3306,6 +3316,211 @@ public final class StandardGameActions {
     }
 
     /**
+     * Resolves {@code Waters of Duat} ({@code 102159}), putting the card in play as a 1-capacity
+     * non-unique Ministry vampire with 0 blood (must hunt this turn) and offering an optional
+     * search of library (shuffled afterward), hand, and/or ash heap for a Discipline master card.
+     *
+     * @param game   the current game instance
+     * @param action the resolving action view
+     */
+    public static void resolveWatersOfDuat(Game game, ActionView action) {
+        if (game == null || action == null || action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+            return;
+        }
+        View card = action.sourceCard().orElse(null);
+        PlayerView player = action.actingPlayer().orElse(null);
+        if (card == null || player == null) {
+            return;
+        }
+        card.set(Attributes.CONTROLLER, player.id());
+        card.set(Attributes.BECAME_VAMPIRE, true);
+        card.set(Attributes.CAPACITY, 1);
+        card.set(Attributes.BLOOD, 0);
+        card.set(Attributes.LOCKED, false);
+        card.set(Attributes.CLAN, "Ministry");
+        card.moveTo(Region.READY);
+        player.reconcile();
+        game.reconcile();
+        game.view().appendCurrentActionLogDetail("entered play as 1-cap Ministry vampire");
+
+        boolean hasDisciplineChoice = game.views().anyMatch(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
+                        || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                        || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                && isDisciplineCard(v));
+        if (hasDisciplineChoice) {
+            openFollowUpPrompt(game, WATERS_OF_DUAT_DISCIPLINE, player.id(), card.id(), action.id());
+        }
+    }
+
+    /**
+     * Creates the internal follow-up {@link GameActionDefinition} for {@code Waters of Duat}
+     * ({@code 102159}) optionally attaching a Discipline master card from library, hand, or ash heap.
+     *
+     * @return the {@code Waters of Duat} discipline search prompt definition
+     */
+    public static GameActionDefinition watersOfDuatDiscipline() {
+        return GameActionDefinitionBuilder.create(WATERS_OF_DUAT_DISCIPLINE)
+                .name("Waters of Duat: Attach Discipline Master Card")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.LIBRARY, Region.HAND, Region.ASH_HEAP)
+                        .selections(0, 1)
+                        .candidates(av -> {
+                            UUID ctrlId = av.controllerId();
+                            return av.game().views()
+                                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> {
+                                        Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
+                                        return r == Region.LIBRARY || r == Region.HAND || r == Region.ASH_HEAP;
+                                    })
+                                    .filter(StandardGameActions::isDisciplineCard)
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, av) -> {
+                    View newVamp = av.subject().orElse(null);
+                    PlayerView player = resolvePlayerView(game, av.controllerId());
+                    View discCard = av.optionalId(Attributes.TARGET_CARD)
+                            .filter(game::hasView)
+                            .map(game::getView)
+                            .orElse(null);
+                    if (newVamp != null && player != null && discCard != null) {
+                        boolean fromLibrary = discCard.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY;
+                        discCard.set(Attributes.CONTROLLER, player.id());
+                        discCard.set(Attributes.LOCKED, false);
+                        discCard.moveTo(Region.IN_PLAY);
+                        newVamp.attachView(discCard);
+                        newVamp.reconcile();
+                        player.reconcile();
+                        if (fromLibrary) {
+                            shuffleLibrary(player);
+                        }
+                    }
+                    game.reconcile();
+                    av.optionalId(Attributes.ACTION)
+                            .filter(game::hasView)
+                            .map(id -> game.getView(id, ActionView.class))
+                            .ifPresent(action -> {
+                                action.set(Attributes.FOLLOWUP_DONE, true);
+                                game.queue().pushFirst(Events.resolveAction(action.id()));
+                            });
+                })
+                .build();
+    }
+
+    /**
+     * Resolves {@code Cave of Apples} ({@code 100311}) directed corruption action, placing 1
+     * corruption counter on the prey's targeted ally or younger vampire and offering an optional
+     * steal prompt if the acting player's corruption counters equal or exceed capacity/cost.
+     *
+     * @param game   the current game instance
+     * @param action the resolving action view
+     */
+    public static void resolveCaveOfApplesAction(Game game, ActionView action) {
+        if (game == null || action == null) {
+            return;
+        }
+        View target = action.targetMinion().orElse(null);
+        PlayerView actingPlayer = action.actingPlayer().orElse(null);
+        if (target == null || actingPlayer == null) {
+            return;
+        }
+        MinionActionResolvers.addCorruptionCounter(target, actingPlayer.id(), 1);
+        int counters = corruptionCounters(target, actingPlayer.id());
+        int threshold = isVampire().test(game, target)
+                ? target.integerValue(Attributes.CAPACITY, 0).value()
+                : allyPrintedCost(target);
+        if (counters >= threshold) {
+            openFollowUpPrompt(game, CAVE_OF_APPLES_STEAL, actingPlayer.id(), target.id(), action.id());
+        }
+    }
+
+    private static int allyPrintedCost(View ally) {
+        if (ally == null) {
+            return 0;
+        }
+        return ally.optionalCard().map(c -> parseNonNegativeInt(c.get(Card.POOL_COST))
+                + parseNonNegativeInt(c.get(Card.BLOOD_COST))
+                + parseNonNegativeInt(c.get(Card.CONVICTION_COST))).orElse(0);
+    }
+
+    private static int parseNonNegativeInt(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(raw.trim()));
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
+    }
+
+    /**
+     * Creates the internal follow-up {@link GameActionDefinition} for {@code Cave of Apples}
+     * ({@code 100311}) optionally burning corruption counters to steal a minion.
+     *
+     * @return the {@code Cave of Apples} steal prompt definition
+     */
+    public static GameActionDefinition caveOfApplesSteal() {
+        return GameActionDefinitionBuilder.create(CAVE_OF_APPLES_STEAL)
+                .name("Cave of Apples: Burn Corruption Counters to Steal Minion")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem("STEAL", "Burn corruption counters and steal minion"),
+                                new ArgumentPromptSpec.OptionItem("PASS", "Keep corruption counters")))
+                        .build())
+                .evaluate((game, av) -> {
+                    if (!"STEAL".equals(av.optionalString(Attributes.OPTION).orElse("PASS"))) {
+                        return;
+                    }
+                    View target = av.subject().orElse(null);
+                    PlayerView player = resolvePlayerView(game, av.controllerId());
+                    if (target == null || player == null || player.isOusted()) {
+                        return;
+                    }
+                    int count = corruptionCounters(target, player.id());
+                    int threshold = isVampire().test(game, target)
+                            ? target.integerValue(Attributes.CAPACITY, 0).value()
+                            : allyPrintedCost(target);
+                    if (count >= threshold && burnCorruptionCounters(target, player.id(), count)) {
+                        transferPermanentControl(game, target, player);
+                    }
+                })
+                .build();
+    }
+
+    /**
+     * Creates a typed {@link AllocationArgument} distributing {@code expectedTotal} pool burn
+     * points across at least {@code minTargets} non-ousted Methuselahs other than the calling
+     * Methuselah (e.g., {@code Reckless Agitation}).
+     *
+     * @param argumentName  target attribute name, must not be null
+     * @param minTargets    minimum number of distinct other Methuselahs required
+     * @param expectedTotal exact total points to allocate
+     * @return configured {@link AllocationArgument}
+     */
+    public static GameActionArgument otherPlayersPoolAllocationArgument(
+            String argumentName, int minTargets, int expectedTotal) {
+        return AllocationArgument.builder(argumentName)
+                .targetEntityTypes(EntityType.PLAYER)
+                .candidates(actionView -> actionView.game().view().players().stream()
+                        .filter(p -> !p.isOusted() && !actionView.controllerId().equals(p.id()))
+                        .map(PlayerView::id)
+                        .toList())
+                .exactTotal(actionView -> expectedTotal)
+                .minTargets(minTargets)
+                .minPerTarget(1)
+                .unit("pool")
+                .build();
+    }
+
+    /**
      * Creates the internal follow-up {@link GameActionDefinition} for superior
      * {@code Gifts From Hereafter} allowing the playing vampire to burn 1 blood to
      * unlock the acting wraith or zombie ally after action resolution.
@@ -5407,6 +5622,8 @@ public final class StandardGameActions {
                 targetVitalsCancel(),
                 yawpCourtIntercept(),
                 privilegedPositionBurn(),
+                watersOfDuatDiscipline(),
+                caveOfApplesSteal(),
                 payTitleContest(),
                 yieldTitleContest(),
                 payPermanentContest(),

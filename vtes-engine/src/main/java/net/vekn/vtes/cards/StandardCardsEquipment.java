@@ -1843,10 +1843,42 @@ final class StandardCardsEquipment {
         add(cards, CardBuilder.create("101872")
                 .name("Stolen Police Cruiser")
                 .type("Equipment")
+                .subtype("Vehicle")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 0, 0, null)))
                         .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
+                                (game, subject) -> subject != null && subject.attachedViews().stream()
+                                        .noneMatch(v -> v.optionalCard()
+                                                .map(c -> "Vehicle".equalsIgnoreCase(c.get(Card.SUBTYPE)))
+                                                .orElse(false)))))
+                .providedGameAction(GameActionDefinitionBuilder.create("101872:burn")
+                        .name("Stolen Police Cruiser: Burn Vehicle")
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .variablePoolCost((game, action) -> 1)
+                                .resolveAction((game, action) -> action.sourceCard()
+                                        .filter(net.vekn.vtes.views.View::isInPlay)
+                                        .ifPresent(cruiser -> {
+                                            net.vekn.vtes.views.View host = cruiser.attachedToId()
+                                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                                    .orElse(null);
+                                            StandardGameActions.burnPermanentToAshHeap(game, cruiser);
+                                            if (host != null && host.isInPlay()
+                                                    && hasSect(Sect.ANARCH).test(game, host)) {
+                                                host.set(Attributes.LOCKED, true);
+                                                host.set(Attributes.STUN_COUNTERS,
+                                                        host.optionalInteger(Attributes.STUN_COUNTERS, 0) + 1);
+                                            }
+                                            game.reconcile();
+                                        })))
+                        .assignable(isVampire())
+                        .usable(readyWithPool(1))
+                        .usable(providerInPlay())));
 
         add(cards, CardBuilder.create("101891")
                 .name("Submachine Gun")
