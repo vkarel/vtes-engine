@@ -735,13 +735,13 @@ class ActionEndToEndTest {
                                 .gameId(f.game().id()).playerId(f.charles().id()).build());
                 drainQueue(f.game());
 
-                // B1 ceases block (impulse returns to Alice); Alice passes -> Bob declares B2
-                // -> blockAttempt 2 starts at intercept 0 (attempt 1 I1 does NOT leak)
+                // B1 voluntarily ceases block (impulse returns to Alice; B1 is NOT disqualified);
+                // Alice passes -> Bob declares B2 -> blockAttempt 2 starts at intercept 0 (attempt 1 I1 does NOT leak)
                 f.game().input().receive(f.bobExtId(), CeaseBlock.builder()
                                 .gameId(f.game().id()).playerId(f.bob().id()).build());
                 drainQueue(f.game());
                 assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
-                assertThat(action.hasAttemptedBlock(f.bobBlocker1().id())).isTrue();
+                assertThat(action.hasAttemptedBlock(f.bobBlocker1().id())).isFalse();
                 assertThat(action.impulsePlayerId()).contains(f.alice().id());
 
                 f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()

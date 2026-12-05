@@ -502,7 +502,7 @@ class ActionMessagesTest {
                 CeaseBlock.builder().gameId(f1.game().id()).playerId(f1.bob().id()).build());
         assertThat(f1.game().handleEvent()).isTrue();
         assertThat(a1.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
-        assertThat(a1.hasAttemptedBlock(f1.bobBlocker1().id())).isTrue();
+        assertThat(a1.hasAttemptedBlock(f1.bobBlocker1().id())).isFalse();
         assertThat(a1.impulsePlayerId()).contains(f1.alice().id());
 
         f1.game().input().receive(f1.aliceExtId(),

@@ -290,7 +290,7 @@ class ActionEventsTest {
         assertThat(f.game().handleEvent()).isTrue();
         assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
         assertThat(action.blockingMinionId()).isEmpty();
-        assertThat(action.hasAttemptedBlock(f.bobBlocker().id())).isTrue();
+        assertThat(action.hasAttemptedBlock(f.bobBlocker().id())).isFalse();
         assertThat(action.impulsePlayerId()).contains(f.alice().id());
 
         f.game().queue().pushFirst(Events.passActionImpulse(f.alice().id()));

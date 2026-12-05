@@ -319,10 +319,10 @@ class ActionMultiPlayerBlockingTest {
         t.game().input().receive(t.bobExtId(), DeclareBlock.builder()
                 .gameId(t.game().id()).playerId(t.bob().id()).minionId(bobBlocker1.id()).build());
         drainQueue(t.game());
-        // B1 ceases block -> B1 recorded in ATTEMPTED_BLOCKERS
-        t.game().input().receive(t.bobExtId(), CeaseBlock.builder()
-                .gameId(t.game().id()).playerId(t.bob().id()).build());
-        drainQueue(t.game());
+        // B1 fails block (intercept 0 < stealth 1) -> B1 recorded in ATTEMPTED_BLOCKERS
+        while (bleed.state() == ActionState.BLOCK_ATTEMPT) {
+            passImpulseForCurrentHolder(t);
+        }
 
         passImpulseUntilHolder(t, t.bob().id());
         t.game().input().receive(t.bobExtId(), DeclineBlocks.builder()
@@ -517,13 +517,13 @@ class ActionMultiPlayerBlockingTest {
         assertThat(bleed1.impulsePlayerId()).contains(t.charles().id());
         assertThat(bleed1.intercept()).isZero();
 
-        // Charles ceases block -> clears CURRENT_BLOCKING_PLAYER back to Tier 2, Charles remains NOT declined
+        // Charles voluntarily ceases block -> clears CURRENT_BLOCKING_PLAYER back to Tier 2, Charles remains NOT declined and minion NOT barred
         t.game().input().receive(t.charlesExtId(), CeaseBlock.builder()
                 .gameId(t.game().id()).playerId(t.charles().id()).build());
         drainQueue(t.game());
         assertThat(bleed1.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
         assertThat(bleed1.currentBlockingPlayerId()).isEmpty();
-        assertThat(bleed1.hasAttemptedBlock(charlesAusLocked.id())).isTrue();
+        assertThat(bleed1.hasAttemptedBlock(charlesAusLocked.id())).isFalse();
 
         // Dave plays Falcon's Eye [SPI] in Tier 2 -> blocks cross-table with 0 intercept, and Alice declares blocked?
         // First add +1 stealth on bleed1 to also verify Falcon's Eye [ani] / [spi] +1 intercept and normal [aus] Eagle's Sight

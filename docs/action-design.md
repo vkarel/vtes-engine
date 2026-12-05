@@ -56,7 +56,7 @@ Per [AGENTS.md](../AGENTS.md), every attribute follows the mandatory / defaulted
 | `TARGET` / `TARGET_PLAYER` / `TARGET_MINION` / `TARGET_CARD` / ... | Optional (`String` / `UUID`) | Gathered argument values persisted directly on `Action` for inspection and reaction mutation (e.g., *Deflection*) |
 | `ACTION_OUTCOME` | Optional (`ActionOutcome`) | Final resolution outcome (`SUCCESSFUL`, `BLOCKED`, `FAILED`) set upon entering `RESOLVING` |
 | `BLOCKING_MINION` | Optional (`UUID`) | Currently blocking minion UUID (`null` when unblocked/selecting; at most one blocker at any time) |
-| `ATTEMPTED_BLOCKERS` | Optional (`String` CSV `UUID`) | Minions whose block attempt ceased or failed during this action; **preserved for the full action lifetime** (including across target redirects and player advances) |
+| `ATTEMPTED_BLOCKERS` | Optional (`String` CSV `UUID`) | Minions whose block attempt failed or ended involuntarily during this action; **preserved for the full action lifetime** (including across target redirects and player advances). Minions that voluntarily cease blocking via `CeaseBlock` are not added and may declare another block. |
 | `BLOCKING_ORDER` | Optional (`String` CSV `UUID`) | Ordered eligible Tier-1 normal blocking Methuselahs: `[effectiveTargetPlayer]` for directed actions (Methuselah or controller of targeted permanent/minion); `[prey, predator]` (deduplicated, excluding acting player and ousted players) for undirected actions |
 | `DECLINED_BLOCK_PLAYERS` | Optional (`String` CSV `UUID`) | Methuselahs whose block decline is final for the current target assignment (`DeclineBlocks`, full-table pass in Tier-1 `SELECT_BLOCKERS`, or pass/decline in Tier-2); cleared whenever `changeTargetPlayer` redirects a bleed |
 | `CURRENT_BLOCKING_PLAYER` | Optional (`UUID`) | Methuselah currently invited to block in Tier 1 (or controlling the active blocker in `BLOCK_ATTEMPT`); `null` in Tier-2 cross-table selection and `BLOCKS_DECLINED` |
@@ -429,7 +429,7 @@ Setup: Alice declares `BLEED` on Bob (`stealth = 0`).
    - Now `stealth (1) > intercept (0)`: `canGainStealth()` becomes `false` for `A`, while `canGainIntercept()` becomes `true` for `B1` once impulse reaches Bob. Non-involved players holding impulse in `REACTION_WINDOW` can also play wake cards (*On the Qui Vive*) and eligible reactions (*Tourette's Voice* `[MEL]` targeting `B1`).
 4. Bob plays *Enhanced Senses* at `[aus]` (`+1 intercept`, scoped to `BLOCK_ATTEMPT = 1`, `SUBJECT = B1` -> `intercept = 1`). `B1` cannot play a second *Enhanced Senses*, and because `intercept (1) >= stealth (1)`, `canGainIntercept()` is `false` for `B1`. Impulse rotates back to Alice.
 5. Suppose Alice plays +2 stealth (`stealth = 3 > intercept = 1`) and impulse rotates back to Bob; Bob calls `CeaseBlock`:
-   - `B1` ceases blocking (`ATTEMPTED_BLOCKERS = [B1]`, `ACTION_STEP = SELECT_BLOCKERS`, `IMPULSE_PLAYER = Alice`). Alice passes impulse back to Bob.
+   - `B1` voluntarily ceases blocking (`ACTION_STEP = SELECT_BLOCKERS`, `IMPULSE_PLAYER = Alice`; `B1` is not added to `ATTEMPTED_BLOCKERS` and may block again if desired). Alice passes impulse back to Bob.
    - Bob calls `DeclareBlock(minion = B2)`: `BLOCK_ATTEMPT` increments to `2`. Because `Enhanced Senses` was scoped to `blockAttempt == 1` (`SUBJECT = B1`), `action.intercept()` starts at `B2`'s base intercept (`0`), while `action.stealth()` remains `3`!
 
 ### 8.3 Block-Forbidding Effects (*Seduction* & *Elder Impersonation*)

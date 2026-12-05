@@ -609,8 +609,10 @@ public class ActionView extends View {
     }
 
     /**
-     * Returns the list of minion UUIDs whose block attempts failed or ceased during
-     * this action.
+     * Returns the list of minion UUIDs whose block attempts failed (or were ended
+     * involuntarily / completed combat) during this action. Minions that
+     * voluntarily ceased blocking via {@link #ceaseBlock(UUID)} are not recorded
+     * here and may declare another block attempt.
      *
      * @return unmodifiable list of attempted blocker UUIDs
      */
@@ -619,11 +621,11 @@ public class ActionView extends View {
     }
 
     /**
-     * Returns {@code true} if the specified minion has already ceased or failed a
-     * block attempt during this action.
+     * Returns {@code true} if the specified minion has already failed a block
+     * attempt (or had a block attempt ended involuntarily) during this action.
      *
      * @param minionId the candidate minion UUID
-     * @return {@code true} if already attempted
+     * @return {@code true} if disqualified from further block attempts on this action
      */
     public boolean hasAttemptedBlock(UUID minionId) {
         return minionId != null && attemptedBlockerIds().contains(minionId);
@@ -1383,7 +1385,7 @@ public class ActionView extends View {
         if (!isBlockingForbidden(blocker) && validReady) {
             return false;
         }
-        returnFromFailedOrCeasedBlock(blocker.id());
+        returnFromFailedBlock(blocker.id());
         return true;
     }
 
@@ -1609,7 +1611,7 @@ public class ActionView extends View {
     public void failBlockAndLockOutController() {
         UUID blockerId = blockingMinionId().orElse(null);
         UUID blockerControllerId = currentBlockingPlayerId().orElse(null);
-        returnFromFailedOrCeasedBlock(blockerId);
+        returnFromFailedBlock(blockerId);
         if (blockerControllerId != null) {
             addDeclinedBlockPlayer(blockerControllerId);
             if (Optional.of(blockerControllerId).equals(currentBlockingPlayerId())) {
@@ -1624,7 +1626,7 @@ public class ActionView extends View {
      * this action again, and returns to {@link ActionState#SELECT_BLOCKERS}.
      */
     public void failCurrentBlock() {
-        blockingMinionId().ifPresent(this::returnFromFailedOrCeasedBlock);
+        blockingMinionId().ifPresent(this::returnFromFailedBlock);
     }
 
     /**
@@ -1638,15 +1640,15 @@ public class ActionView extends View {
      */
     public void resumeSelectBlockersAfterCombat(UUID previousBlockerId) {
         set(Attributes.ACTION_OUTCOME, (String) null);
-        returnFromFailedOrCeasedBlock(previousBlockerId);
+        returnFromFailedBlock(previousBlockerId);
     }
 
     /**
-     * Withdraws the currently declared blocking minion from blocking, returning the
-     * action to
-     * {@link ActionState#SELECT_BLOCKERS} for the same defending player so another
-     * minion may block
-     * or blocks may be declined, with impulse returning to the acting player.
+     * Voluntarily withdraws the currently declared blocking minion from blocking,
+     * returning the action to {@link ActionState#SELECT_BLOCKERS} for the same
+     * defending player so the same or another minion may declare a block (or blocks
+     * may be declined), with impulse returning to the acting player. Does not add
+     * the minion to {@code ATTEMPTED_BLOCKERS}.
      *
      * @param playerId the defending player controlling the block attempt, must not
      *                 be null
@@ -1664,14 +1666,14 @@ public class ActionView extends View {
         requireNoOpenGameActionOrCancelWindow(context);
         context.require(() -> state() == ActionState.BLOCK_ATTEMPT,
                 "Cannot cease block outside BLOCK_ATTEMPT");
-        UUID blockerId = blockingMinionId()
-                .orElseThrow(() -> context.invalidArgument("No blocking minion is currently declared").build());
+        context.require(() -> blockingMinionId().isPresent(),
+                "No blocking minion is currently declared");
         context.require(() -> Optional.of(playerId).equals(currentBlockingPlayerId()),
                 "Player is not the current blocking player");
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold action impulse");
 
-        returnFromFailedOrCeasedBlock(blockerId);
+        returnToSelectBlockers();
         context.leave();
     }
 
@@ -2120,7 +2122,7 @@ public class ActionView extends View {
                     "block_failed",
                     "Block failed",
                     "intercept " + intercept() + " vs stealth " + stealth());
-            returnFromFailedOrCeasedBlock(blockerId);
+            returnFromFailedBlock(blockerId);
         }
         context.leave();
     }
@@ -2556,8 +2558,12 @@ public class ActionView extends View {
                 sourceCardId().orElse(null));
     }
 
-    private void returnFromFailedOrCeasedBlock(UUID blockerId) {
+    private void returnFromFailedBlock(UUID blockerId) {
         addAttemptedBlocker(blockerId);
+        returnToSelectBlockers();
+    }
+
+    private void returnToSelectBlockers() {
         set(Attributes.BLOCKING_MINION, (UUID) null);
         Optional<UUID> currentBlocker = currentBlockingPlayerId();
         if (currentBlocker.isPresent()) {

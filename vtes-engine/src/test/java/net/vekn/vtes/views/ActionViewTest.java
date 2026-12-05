@@ -394,19 +394,27 @@ class ActionViewTest {
                 // Acting player cannot declareBlocked while Bob holds impulse
                 assertThatThrownBy(() -> action.declareBlocked(f.alice().id()))
                                 .isInstanceOf(EngineInvalidArgumentException.class);
-                // Bob ceases block -> back to SELECT_BLOCKERS with acting player (Alice)
-                // holding impulse
+                // Bob voluntarily ceases block -> back to SELECT_BLOCKERS with acting player
+                // (Alice) holding impulse; B2 is NOT disqualified and may declare another block
                 action.ceaseBlock(f.bob().id());
                 assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
-                assertThat(action.hasAttemptedBlock(f.bobBlocker2().id())).isTrue();
+                assertThat(action.hasAttemptedBlock(f.bobBlocker2().id())).isFalse();
                 assertThat(action.impulsePlayerId()).contains(f.alice().id());
 
-                // Alice passes impulse -> Bob declines blocks -> ATTEMPTED_BLOCKERS preserved
-                // for Charles
+                // Alice passes impulse -> B2 can declare another block after voluntary cease
+                action.passImpulse(f.alice().id());
+                action.declareBlock(f.bob().id(), f.bobBlocker2().id());
+                assertThat(action.blockAttempt()).isEqualTo(3);
+                assertThat(action.blockingMinionId()).contains(f.bobBlocker2().id());
+                action.ceaseBlock(f.bob().id());
+                assertThat(action.hasAttemptedBlock(f.bobBlocker2().id())).isFalse();
+
+                // Alice passes impulse -> Bob declines blocks -> ATTEMPTED_BLOCKERS (B1 only)
+                // preserved for Charles
                 action.passImpulse(f.alice().id());
                 action.declineBlocks(f.bob().id());
                 assertThat(action.currentBlockingPlayerId()).contains(f.charles().id());
-                assertThat(action.attemptedBlockerIds()).containsExactly(f.bobBlocker1().id(), f.bobBlocker2().id());
+                assertThat(action.attemptedBlockerIds()).containsExactly(f.bobBlocker1().id());
                 action.passImpulse(f.alice().id());
                 action.passImpulse(f.bob().id());
                 assertThat(action.impulsePlayerId()).contains(f.charles().id());
