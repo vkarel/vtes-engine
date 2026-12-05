@@ -1,10 +1,12 @@
 .git
+.github
 .idea
 .vscode
 .junie
+.agents
+.m2
 docs
 *.md
-target/test-classes
-target/surefire-reports
-target/generated-sources
+vtes-web-client
+**/target
 **/src/test

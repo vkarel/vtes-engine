@@ -1,0 +1,464 @@
+name: Build & Deploy
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      build_backend:
+        description: "Rebuild vtes-backend native image (includes vtes-engine)"
+        type: boolean
+        default: true
+      build_frontend:
+        description: "Rebuild vtes-frontend native image"
+        type: boolean
+        default: true
+      build_registry:
+        description: "Rebuild vtes-registry native image"
+        type: boolean
+        default: true
+      build_web_client:
+        description: "Rebuild vtes-web-client image"
+        type: boolean
+        default: true
+      build_jvm_images:
+        description: "Also build & push JVM images (optional; production uses native)"
+        type: boolean
+        default: false
+      deploy_gce:
+        description: "Deploy to GCE production VM after build"
+        type: boolean
+        default: true
+      rollback_tag:
+        description: "Rollback/redeploy existing tag without rebuilding (e.g. 7e28a69 or v1.0.0)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  DOCKER_PLATFORM: linux/amd64
+  NATIVE_MARCH: compatibility
+
+jobs:
+  prepare:
+    name: Prepare release matrix
+    runs-on: ubuntu-latest
+    outputs:
+      registry_image: ${{ steps.meta.outputs.registry_image }}
+      short_sha: ${{ steps.meta.outputs.short_sha }}
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      native_services: ${{ steps.meta.outputs.native_services }}
+      has_native_builds: ${{ steps.meta.outputs.has_native_builds }}
+      build_registry: ${{ steps.meta.outputs.build_registry }}
+      build_backend: ${{ steps.meta.outputs.build_backend }}
+      build_frontend: ${{ steps.meta.outputs.build_frontend }}
+      build_web_client: ${{ steps.meta.outputs.build_web_client }}
+      has_jvm_builds: ${{ steps.meta.outputs.has_jvm_builds }}
+      should_deploy: ${{ steps.meta.outputs.should_deploy }}
+      rollback_tag: ${{ steps.meta.outputs.rollback_tag }}
+    steps:
+      - name: Compute build matrix and tags
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_BACKEND: ${{ inputs.build_backend }}
+          INPUT_FRONTEND: ${{ inputs.build_frontend }}
+          INPUT_REGISTRY: ${{ inputs.build_registry }}
+          INPUT_WEB_CLIENT: ${{ inputs.build_web_client }}
+          INPUT_JVM: ${{ inputs.build_jvm_images }}
+          INPUT_DEPLOY: ${{ inputs.deploy_gce }}
+          INPUT_ROLLBACK_TAG: ${{ inputs.rollback_tag }}
+        run: |
+          REPO_LOWER="$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          ROLLBACK="$(printf '%s' "${INPUT_ROLLBACK_TAG}" | tr -d '[:space:]')"
+
+          if [ "${REF_TYPE}" = "tag" ]; then
+            RELEASE_TAG="${REF_NAME}"
+            BUILD_BACKEND="true"
+            BUILD_FRONTEND="true"
+            BUILD_REGISTRY="true"
+            BUILD_WEB="true"
+            BUILD_JVM="false"
+            SHOULD_DEPLOY="true"
+          elif [ -n "${ROLLBACK}" ]; then
+            RELEASE_TAG="${ROLLBACK}"
+            BUILD_BACKEND="false"
+            BUILD_FRONTEND="false"
+            BUILD_REGISTRY="false"
+            BUILD_WEB="false"
+            BUILD_JVM="false"
+            SHOULD_DEPLOY="${INPUT_DEPLOY:-true}"
+          else
+            RELEASE_TAG=""
+            BUILD_BACKEND="${INPUT_BACKEND:-true}"
+            BUILD_FRONTEND="${INPUT_FRONTEND:-true}"
+            BUILD_REGISTRY="${INPUT_REGISTRY:-true}"
+            BUILD_WEB="${INPUT_WEB_CLIENT:-true}"
+            BUILD_JVM="${INPUT_JVM:-false}"
+            SHOULD_DEPLOY="${INPUT_DEPLOY:-true}"
+          fi
+
+          SERVICES_JSON="[]"
+          add_service() {
+            if [ "${SERVICES_JSON}" = "[]" ]; then
+              SERVICES_JSON="[\"$1\"]"
+            else
+              SERVICES_JSON="${SERVICES_JSON%]},\"$1\"]"
+            fi
+          }
+
+          [ "${BUILD_REGISTRY}" = "true" ] && add_service "vtes-registry"
+          [ "${BUILD_BACKEND}" = "true" ] && add_service "vtes-backend"
+          [ "${BUILD_FRONTEND}" = "true" ] && add_service "vtes-frontend"
+
+          HAS_NATIVE="false"
+          [ "${SERVICES_JSON}" != "[]" ] && HAS_NATIVE="true"
+
+          {
+            echo "registry_image=ghcr.io/${REPO_LOWER}"
+            echo "short_sha=${SHORT_SHA}"
+            echo "release_tag=${RELEASE_TAG}"
+            echo "native_services=${SERVICES_JSON}"
+            echo "has_native_builds=${HAS_NATIVE}"
+            echo "build_registry=${BUILD_REGISTRY}"
+            echo "build_backend=${BUILD_BACKEND}"
+            echo "build_frontend=${BUILD_FRONTEND}"
+            echo "build_web_client=${BUILD_WEB}"
+            echo "has_jvm_builds=${BUILD_JVM}"
+            echo "should_deploy=${SHOULD_DEPLOY}"
+            echo "rollback_tag=${ROLLBACK}"
+          } >> "${GITHUB_OUTPUT}"
+
+          echo "Registry image : ghcr.io/${REPO_LOWER}"
+          echo "Short SHA      : ${SHORT_SHA}"
+          echo "Native services: ${SERVICES_JSON}"
+          echo "Web client     : ${BUILD_WEB}"
+          echo "JVM images     : ${BUILD_JVM}"
+          echo "Deploy to GCE  : ${SHOULD_DEPLOY}"
+          echo "Rollback tag   : ${ROLLBACK:-<none>}"
+
+  build-native-images:
+    name: Build native (${{ matrix.service }})
+    needs: prepare
+    if: needs.prepare.outputs.has_native_builds == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJson(needs.prepare.outputs.native_services) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute image tags
+        id: tags
+        env:
+          IMAGE_BASE: ${{ needs.prepare.outputs.registry_image }}/${{ matrix.service }}
+          SHORT_SHA: ${{ needs.prepare.outputs.short_sha }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+        run: |
+          {
+            echo "tags<<EOF"
+            echo "${IMAGE_BASE}:${SHORT_SHA}-native"
+            echo "${IMAGE_BASE}:native"
+            if [ -n "${RELEASE_TAG}" ]; then
+              echo "${IMAGE_BASE}:${RELEASE_TAG}-native"
+            fi
+            echo "EOF"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Build and push native image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.multistage-native
+          platforms: ${{ env.DOCKER_PLATFORM }}
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          build-args: |
+            SERVICE_MODULE=${{ matrix.service }}
+            NATIVE_MARCH=${{ env.NATIVE_MARCH }}
+          cache-from: type=gha,scope=native-${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=native-${{ matrix.service }}
+
+  build-web-client-image:
+    name: Build web client image
+    needs: prepare
+    if: needs.prepare.outputs.build_web_client == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute image tags
+        id: tags
+        env:
+          IMAGE_BASE: ${{ needs.prepare.outputs.registry_image }}/vtes-web-client
+          SHORT_SHA: ${{ needs.prepare.outputs.short_sha }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+        run: |
+          {
+            echo "tags<<EOF"
+            echo "${IMAGE_BASE}:${SHORT_SHA}"
+            echo "${IMAGE_BASE}:latest"
+            if [ -n "${RELEASE_TAG}" ]; then
+              echo "${IMAGE_BASE}:${RELEASE_TAG}"
+            fi
+            echo "EOF"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Build and push web client image
+        uses: docker/build-push-action@v6
+        with:
+          context: vtes-web-client
+          file: vtes-web-client/Dockerfile
+          platforms: ${{ env.DOCKER_PLATFORM }}
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          build-args: |
+            VITE_WS_URL=/ws
+            VITE_KRCG_DATA_URL=https://static.krcg.org/data/vtes.json
+          cache-from: type=gha,scope=web-client
+          cache-to: type=gha,mode=max,scope=web-client
+
+  build-jvm-images:
+    name: Build JVM images (optional)
+    needs: prepare
+    if: needs.prepare.outputs.has_jvm_builds == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "24"
+          cache: maven
+
+      - name: Package Quarkus JVM artifacts
+        run: >-
+          mvn --batch-mode --no-transfer-progress package -DskipTests
+          -pl vtes-registry,vtes-backend,vtes-frontend -am
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push JVM images
+        env:
+          REGISTRY_IMAGE: ${{ needs.prepare.outputs.registry_image }}
+          SHORT_SHA: ${{ needs.prepare.outputs.short_sha }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+        run: |
+          for SERVICE in vtes-registry vtes-backend vtes-frontend; do
+            IMAGE_BASE="${REGISTRY_IMAGE}/${SERVICE}"
+            TAG_ARGS="-t ${IMAGE_BASE}:${SHORT_SHA} -t ${IMAGE_BASE}:latest"
+            if [ -n "${RELEASE_TAG}" ]; then
+              TAG_ARGS="${TAG_ARGS} -t ${IMAGE_BASE}:${RELEASE_TAG}"
+            fi
+            docker buildx build \
+              --platform "${DOCKER_PLATFORM}" \
+              -f "${SERVICE}/src/main/docker/Dockerfile.jvm" \
+              --push \
+              ${TAG_ARGS} \
+              "${SERVICE}"
+          done
+
+  deploy-gce:
+    name: Deploy to GCE production
+    needs:
+      - prepare
+      - build-native-images
+      - build-web-client-image
+    if: >-
+      always() &&
+      needs.prepare.result == 'success' &&
+      needs.prepare.outputs.should_deploy == 'true' &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.VTES_DOMAIN && format('https://{0}', vars.VTES_DOMAIN) || '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy containers to GCE VM
+        env:
+          GCE_HOST: ${{ secrets.GCE_HOST }}
+          GCE_USER: ${{ secrets.GCE_USER }}
+          GCE_SSH_KEY_B64: ${{ secrets.GCE_SSH_KEY_B64 }}
+          GCE_SSH_KEY: ${{ secrets.GCE_SSH_KEY }}
+          GCE_SSH_KNOWN_HOSTS: ${{ secrets.GCE_SSH_KNOWN_HOSTS }}
+          GCE_DEPLOY_DIR: ${{ vars.GCE_DEPLOY_DIR || secrets.GCE_DEPLOY_DIR || '/opt/vtes' }}
+          VTES_DOMAIN: ${{ vars.VTES_DOMAIN || secrets.VTES_DOMAIN }}
+          REGISTRY_IMAGE: ${{ needs.prepare.outputs.registry_image }}
+          SHORT_SHA: ${{ needs.prepare.outputs.short_sha }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+          ROLLBACK_TAG: ${{ needs.prepare.outputs.rollback_tag }}
+          BUILD_REGISTRY: ${{ needs.prepare.outputs.build_registry }}
+          BUILD_BACKEND: ${{ needs.prepare.outputs.build_backend }}
+          BUILD_FRONTEND: ${{ needs.prepare.outputs.build_frontend }}
+          BUILD_WEB_CLIENT: ${{ needs.prepare.outputs.build_web_client }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GHCR_PULL_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${GCE_HOST}" ] || [ -z "${GCE_USER}" ] || [ -z "${VTES_DOMAIN}" ]; then
+            echo "ERROR: GCE_HOST, GCE_USER, and VTES_DOMAIN must be configured in GitHub secrets/vars."
+            exit 1
+          fi
+
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          trap 'rm -f ~/.ssh/id_deploy' EXIT
+
+          if [ -n "${GCE_SSH_KEY_B64}" ]; then
+            B64_CLEAN="$(printf '%s' "${GCE_SSH_KEY_B64}" | tr -d ' \t\r\n')"
+            B64_LEN="${#B64_CLEAN}"
+            if [ $((B64_LEN % 4)) -ne 0 ]; then
+              echo "ERROR: GCE_SSH_KEY_B64 length (${B64_LEN}) is not a multiple of 4."
+              exit 1
+            fi
+            printf '%s' "${B64_CLEAN}" | base64 -d > ~/.ssh/id_deploy
+          elif [ -n "${GCE_SSH_KEY}" ]; then
+            printf '%s\n' "${GCE_SSH_KEY}" > ~/.ssh/id_deploy
+          else
+            echo "ERROR: Configure either GCE_SSH_KEY_B64 or GCE_SSH_KEY secret."
+            exit 1
+          fi
+          chmod 600 ~/.ssh/id_deploy
+
+          if [ -n "${GCE_SSH_KNOWN_HOSTS}" ]; then
+            printf '%s\n' "${GCE_SSH_KNOWN_HOSTS}" > ~/.ssh/known_hosts
+            SSH_OPTS="-i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts"
+          else
+            SSH_OPTS="-i ~/.ssh/id_deploy -o StrictHostKeyChecking=accept-new"
+          fi
+
+          # Determine target tags for each service (empty means keep currently deployed tag on VM)
+          if [ -n "${ROLLBACK_TAG}" ]; then
+            TARGET_TAG="${ROLLBACK_TAG}"
+            NEW_REGISTRY_TAG="${TARGET_TAG}-native"
+            NEW_BACKEND_TAG="${TARGET_TAG}-native"
+            NEW_FRONTEND_TAG="${TARGET_TAG}-native"
+            NEW_WEB_TAG="${TARGET_TAG}"
+          else
+            TARGET_TAG="${RELEASE_TAG:-${SHORT_SHA}}"
+            NEW_REGISTRY_TAG="$( [ "${BUILD_REGISTRY}" = "true" ] && printf '%s-native' "${TARGET_TAG}" || true )"
+            NEW_BACKEND_TAG="$( [ "${BUILD_BACKEND}" = "true" ] && printf '%s-native' "${TARGET_TAG}" || true )"
+            NEW_FRONTEND_TAG="$( [ "${BUILD_FRONTEND}" = "true" ] && printf '%s-native' "${TARGET_TAG}" || true )"
+            NEW_WEB_TAG="$( [ "${BUILD_WEB_CLIENT}" = "true" ] && printf '%s' "${TARGET_TAG}" || true )"
+          fi
+
+          ssh ${SSH_OPTS} "${GCE_USER}@${GCE_HOST}" "mkdir -p '${GCE_DEPLOY_DIR}'"
+          scp ${SSH_OPTS} docker/docker-compose.prod.yml docker/Caddyfile "${GCE_USER}@${GCE_HOST}:${GCE_DEPLOY_DIR}/"
+
+          printf '%s' "${GHCR_TOKEN}" | ssh ${SSH_OPTS} "${GCE_USER}@${GCE_HOST}" \
+            "docker login ghcr.io -u '${GHCR_USER}' --password-stdin"
+
+          ssh ${SSH_OPTS} "${GCE_USER}@${GCE_HOST}" bash -s -- \
+            "${GCE_DEPLOY_DIR}" \
+            "${VTES_DOMAIN}" \
+            "${REGISTRY_IMAGE}" \
+            "${NEW_REGISTRY_TAG}" \
+            "${NEW_BACKEND_TAG}" \
+            "${NEW_FRONTEND_TAG}" \
+            "${NEW_WEB_TAG}" <<'REMOTE_SCRIPT'
+          set -euo pipefail
+
+          DEPLOY_DIR="$1"
+          VTES_DOMAIN_ARG="$2"
+          REGISTRY_IMAGE_ARG="$3"
+          NEW_REGISTRY_TAG="$4"
+          NEW_BACKEND_TAG="$5"
+          NEW_FRONTEND_TAG="$6"
+          NEW_WEB_TAG="$7"
+
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+
+          cd "${DEPLOY_DIR}"
+          touch .env
+
+          # Load previously deployed tags if present so untouched services keep their pinned version
+          REGISTRY_IMAGE_TAG="native"
+          BACKEND_IMAGE_TAG="native"
+          FRONTEND_IMAGE_TAG="native"
+          WEB_CLIENT_IMAGE_TAG="latest"
+          if [ -f .env.release ]; then
+            # shellcheck disable=SC1091
+            source .env.release
+          fi
+
+          [ -n "${NEW_REGISTRY_TAG}" ] && REGISTRY_IMAGE_TAG="${NEW_REGISTRY_TAG}"
+          [ -n "${NEW_BACKEND_TAG}" ] && BACKEND_IMAGE_TAG="${NEW_BACKEND_TAG}"
+          [ -n "${NEW_FRONTEND_TAG}" ] && FRONTEND_IMAGE_TAG="${NEW_FRONTEND_TAG}"
+          [ -n "${NEW_WEB_TAG}" ] && WEB_CLIENT_IMAGE_TAG="${NEW_WEB_TAG}"
+
+          cat > .env.release.tmp <<EOF
+          # Auto-generated by GitHub Actions deploy workflow
+          VTES_DOMAIN=${VTES_DOMAIN_ARG}
+          REGISTRY_IMAGE=${REGISTRY_IMAGE_ARG}
+          CI_REGISTRY_IMAGE=${REGISTRY_IMAGE_ARG}
+          REGISTRY_IMAGE_TAG=${REGISTRY_IMAGE_TAG}
+          BACKEND_IMAGE_TAG=${BACKEND_IMAGE_TAG}
+          FRONTEND_IMAGE_TAG=${FRONTEND_IMAGE_TAG}
+          WEB_CLIENT_IMAGE_TAG=${WEB_CLIENT_IMAGE_TAG}
+          EOF
+          mv .env.release.tmp .env.release
+
+          echo "Deploying release:"
+          cat .env.release
+
+          COMPOSE_CMD=(docker compose --env-file .env --env-file .env.release -f docker-compose.prod.yml)
+
+          "${COMPOSE_CMD[@]}" pull
+          "${COMPOSE_CMD[@]}" up -d --remove-orphans
+
+          # Wait up to 90s for all services with healthchecks to report healthy
+          echo "Waiting for containers to become healthy..."
+          for i in $(seq 1 18); do
+            STATUS_OUTPUT="$("${COMPOSE_CMD[@]}" ps -a)"
+            if ! printf '%s\n' "${STATUS_OUTPUT}" | grep -Eiq 'starting|unhealthy|restarting|exited|dead'; then
+              echo "All services are healthy:"
+              printf '%s\n' "${STATUS_OUTPUT}"
+              docker image prune -f >/dev/null 2>&1 || true
+              exit 0
+            fi
+            sleep 5
+          done
+
+          echo "ERROR: One or more services did not become healthy within 90s:"
+          "${COMPOSE_CMD[@]}" ps -a
+          "${COMPOSE_CMD[@]}" logs --tail=50
+          exit 1
+          REMOTE_SCRIPT
