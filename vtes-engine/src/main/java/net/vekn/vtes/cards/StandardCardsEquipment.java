@@ -6,15 +6,18 @@ import java.util.Set;
 import java.util.UUID;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
+import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.effects.WeaponDefinition;
 import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatRangeDirection;
@@ -24,6 +27,7 @@ import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
@@ -31,6 +35,7 @@ import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.CombatEffectView;
 import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.PlayerView;
@@ -1355,10 +1360,108 @@ final class StandardCardsEquipment {
         add(cards, CardBuilder.create("101191")
                 .name("Meat Hook")
                 .type("Equipment")
+                .combatEffect(CombatEffectDefinition.builder("101191:press")
+                        .duration(CombatEffectDuration.ROUND)
+                        .initialUses(1)
+                        .pressGrant(PressGrant.builder("press")
+                                .direction(PressDirection.CONTINUE)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
+                .weapon(WeaponDefinition.builder(
+                                StrikeDefinition.builder("101191:strike", StrikeKind.WEAPON_STRIKE)
+                                        .allowedRanges(CombatRange.CLOSE)
+                                        .bonusDamage(1)
+                                        .damageType(DamageType.NORMAL)
+                                        .resolver((game, combat, striker, source, declared, opposing) -> {
+                                            if (opposing.kind() == StrikeKind.DODGE) {
+                                                return;
+                                            }
+                                            int amount = Math.max(0, combat.effectiveStrength(striker.id()) + 1);
+                                            if (amount > 0) {
+                                                combat.addPendingDamagePacket(DamagePacket.builder()
+                                                        .packetId(combat.nextDamageSequence())
+                                                        .targetMinionId(combat.opposingMinionId(striker.id()))
+                                                        .sourceKind(DamageSourceKind.MINION)
+                                                        .sourceEntityId(striker.id())
+                                                        .sourceCardId("101191")
+                                                        .damageType(DamageType.NORMAL)
+                                                        .initialAmount(amount)
+                                                        .build());
+                                            }
+                                            if (combat.range() == CombatRange.CLOSE
+                                                    && source != null
+                                                    && !source.isUsedInCombat("101191:press")) {
+                                                source.markUsedInCombat("101191:press");
+                                                CombatEffectView.builder(game)
+                                                        .combatId(combat.id())
+                                                        .definitionId("101191:press")
+                                                        .duration(CombatEffectDuration.ROUND)
+                                                        .usesRemaining(1)
+                                                        .index(combat.nextEffectSequence())
+                                                        .subjectId(striker.id())
+                                                        .sourceCardId(source.id())
+                                                        .cardId("101191")
+                                                        .build();
+                                                combat.reconcile();
+                                            }
+                                        })
+                                        .build())
+                        .weaponType(WeaponDefinition.WeaponType.MELEE)
+                        .oncePerRound(true))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                                        game, action, 0, 0, 0, null)))
                         .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+                        .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("101191:destroy")
+                        .name("Meat Hook: Destroy Weapon (1 Blood, First Strike)")
+                        .combat(CombatEffectDefinition.builder("101191:destroy")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.builder("101191:destroy", StrikeKind.SPECIAL)
+                                        .allowedRanges(CombatRange.CLOSE)
+                                        .firstStrike(true)
+                                        .resolver((game, combat, striker, source, declared, opposing) -> {
+                                            if (opposing.kind() == StrikeKind.DODGE || source == null) {
+                                                return;
+                                            }
+                                            UUID oppId = combat.opposingMinionId(striker.id());
+                                            source.optionalId(Attributes.SOURCE_CARD)
+                                                    .filter(game::hasView)
+                                                    .map(game::getView)
+                                                    .filter(hook -> hook.isInPlay()
+                                                            && !hook.isContested()
+                                                            && oppId.equals(
+                                                                    hook.optionalId(Attributes.ATTACHED_TO)
+                                                                            .orElse(null)))
+                                                    .ifPresent(hook -> {
+                                                        StandardGameActions.burnPermanentToAshHeap(game, hook);
+                                                        combat.recordCombatLog("STRIKE", striker.id(),
+                                                                "Destroyed Meat Hook");
+                                                    });
+                                        })
+                                        .build()))
+                        .variableBloodCost((game, av) -> 1)
+                        .assignable(vampireWith("pot"))
+                        .usable(allOf(inCombatRange(CombatRange.CLOSE), canPayBlood(1)))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && game.view().currentCombat()
+                                        .filter(c -> c.step() == CombatStep.CHOOSE_STRIKES
+                                                && c.range() == CombatRange.CLOSE
+                                                && c.isCombatant(subject.id())
+                                                && c.declaredStrike(subject.id()).isEmpty()
+                                                && provider.attachedToId()
+                                                        .map(host -> c.opposingMinionId(subject.id()).equals(host))
+                                                        .orElse(false))
+                                        .isPresent())));
 
         add(cards, CardBuilder.create("101232")
                 .name("Mokol\u00e9 Blood")

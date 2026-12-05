@@ -595,6 +595,8 @@ public interface Attributes {
     String QUEUED_COMBAT_DEFENDING = "queuedCombatDefending";
     /** Attribute key on {@code PlayerView} storing card replacements delayed until the current action ends. */
     String DELAYED_ACTION_REPLACEMENTS = "delayedActionReplacements";
+    /** Attribute key on {@code PlayerView} storing card replacements delayed until the current combat ends. */
+    String DELAYED_COMBAT_REPLACEMENTS = "delayedCombatReplacements";
     /** Integer counter on {@code PlayerView} tracking how many upcoming referendums pass automatically ({@code Malkavian Rider Clause}). */
     String AUTO_PASS_NEXT_REFERENDUM = "autoPassNextReferendum";
     /** Boolean flag on a vampire {@code CardView} marking that {@code Shadow Sentinel} was played since its controller's last unlock phase. */

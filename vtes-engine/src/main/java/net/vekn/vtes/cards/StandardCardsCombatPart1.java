@@ -2515,8 +2515,19 @@ final class StandardCardsCombatPart1 {
                 .name("Fake Out")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(isMinion())));
+                        .combat(CombatEffectDefinition.builder("100693:maneuver")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                                .initialUses(1)
+                                .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                        .direction(CombatRangeDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build())
+                                .onAttach((game, combat, effect) -> effect.subject()
+                                        .ifPresent(s -> game.view().player(s.controllerId())
+                                                .addDelayedCombatReplacement())))
+                        .assignable(isMinion())
+                        .usable(StandardGameActions.handProviderUsable())));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100702")
                 .name("Far Fatuus")
@@ -3667,8 +3678,11 @@ final class StandardCardsCombatPart1 {
                 .name("Lucky Blow")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(isMinion())));
+                        .combat(StandardCardsCombat.handOrMeleeWeaponBonusStrike("101131:strike", 1, true))
+                        .argument(StandardCardsCombat.optionalMeleeWeaponArgument())
+                        .assignable(isMinion())
+                        .usable(inCombatRange(CombatRange.CLOSE))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101137")
                 .name("Machine Blitz")

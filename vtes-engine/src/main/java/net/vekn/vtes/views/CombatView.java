@@ -3607,6 +3607,13 @@ public class CombatView extends View {
             game().queue().push(Events.changeMinionRegion(
                     change.minionId(), change.targetRegion(), change.cause()));
         }
+        for (PlayerView player : game().view().players()) {
+            if (!player.isOusted()
+                    && player.releaseDelayedCombatReplacements() > 0
+                    && player.hand().size() < player.effectiveHandSize()) {
+                game().queue().push(Events.drawToHandsize(player.id()));
+            }
+        }
         game().queue().push(Events.checkGameState());
         game().queue().push(Events.resumeActionAfterCombat(id(), parentActionId().orElse(null)));
     }

@@ -808,13 +808,17 @@ final class StandardCardsCombatPart2 {
                 .disciplines("pot")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(StandardCardsCombat.handOrMeleeWeaponBonusStrike("101524:inf", 2, false))
+                        .argument(StandardCardsCombat.optionalMeleeWeaponArgument())
                         .assignable(vampireWith("pot"))
-                        .usable(canPayBlood(1)))
+                        .usable(allOf(canPayBlood(1), inCombatRange(CombatRange.CLOSE)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(StandardCardsCombat.handOrMeleeWeaponBonusStrike("101524:sup", 3, false))
+                        .argument(StandardCardsCombat.optionalMeleeWeaponArgument())
                         .assignable(vampireWithSuperior("pot"))
-                        .usable(canPayBlood(1))));
+                        .usable(allOf(canPayBlood(1), inCombatRange(CombatRange.CLOSE)))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101525")
                 .name("Putrefaction")
@@ -1177,13 +1181,35 @@ final class StandardCardsCombatPart2 {
                 .disciplines("pot")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101669:inf")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.fixedDamage(
+                                        "101669:inf",
+                                        StrikeKind.SPECIAL,
+                                        2,
+                                        DamageType.NORMAL,
+                                        Set.of(CombatRange.CLOSE, CombatRange.LONG),
+                                        false)))
                         .assignable(vampireWith("pot"))
-                        .usable(canPayBlood(1)))
+                        .usable(canPayBlood(1))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101669:sup")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.fixedDamage(
+                                        "101669:sup",
+                                        StrikeKind.SPECIAL,
+                                        3,
+                                        DamageType.NORMAL,
+                                        Set.of(CombatRange.CLOSE, CombatRange.LONG),
+                                        false)))
                         .assignable(vampireWithSuperior("pot"))
-                        .usable(canPayBlood(1))));
+                        .usable(canPayBlood(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101678")
                 .name("Sanguinary Wind")
@@ -1657,11 +1683,37 @@ final class StandardCardsCombatPart2 {
                 .type("Combat")
                 .disciplines("for")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("for")))
+                        .combat(CombatEffectDefinition.builder("101791:inf")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.DAMAGE_RESOLUTION)
+                                .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                        .amount(1)
+                                        .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                        .allowedSources(
+                                                DamageSourceKind.MINION,
+                                                DamageSourceKind.RETAINER,
+                                                DamageSourceKind.CARD)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build()))
+                        .assignable(vampireWith("for"))
+                        .usable(hasPendingDamage())
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("for"))));
+                        .combat(CombatEffectDefinition.builder("101791:sup")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.DAMAGE_RESOLUTION)
+                                .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                        .amount(2)
+                                        .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                        .allowedSources(
+                                                DamageSourceKind.MINION,
+                                                DamageSourceKind.RETAINER,
+                                                DamageSourceKind.CARD)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build()))
+                        .assignable(vampireWithSuperior("for"))
+                        .usable(hasPendingDamage())
+                        .usable(StandardGameActions.handProviderUsable())));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101792")
                 .name("Skin of Steel")
@@ -2469,12 +2521,56 @@ final class StandardCardsCombatPart2 {
                 .name("Thrown Sewer Lid")
                 .type("Combat")
                 .disciplines("pot")
+                .combatEffect(CombatEffectDefinition.builder("101983:press")
+                        .duration(CombatEffectDuration.ROUND)
+                        .initialUses(1)
+                        .pressGrant(PressGrant.builder("press")
+                                .direction(PressDirection.EITHER)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("pot")))
+                        .combat(CombatEffectDefinition.builder("101983:inf")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.fixedDamage(
+                                        "101983:inf",
+                                        StrikeKind.SPECIAL,
+                                        3,
+                                        DamageType.NORMAL,
+                                        Set.of(CombatRange.LONG),
+                                        false)))
+                        .assignable(vampireWith("pot"))
+                        .usable(inCombatRange(CombatRange.LONG))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("pot"))));
+                        .combat(CombatEffectDefinition.builder("101983:sup")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.fixedDamage(
+                                        "101983:sup",
+                                        StrikeKind.SPECIAL,
+                                        3,
+                                        DamageType.NORMAL,
+                                        Set.of(CombatRange.LONG),
+                                        false))
+                                .onAttach((game, combat, effect) -> effect.subjectId().ifPresent(subjectId -> {
+                                    CombatEffectView.builder(game)
+                                            .combatId(combat.id())
+                                            .definitionId("101983:press")
+                                            .duration(CombatEffectDuration.ROUND)
+                                            .usesRemaining(1)
+                                            .index(combat.nextEffectSequence())
+                                            .subjectId(subjectId)
+                                            .sourceCardId(effect.sourceCardId().orElse(null))
+                                            .cardId("101983")
+                                            .build();
+                                    combat.reconcile();
+                                })))
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable(inCombatRange(CombatRange.LONG))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101988")
                 .name("Tongue of the Serpent")
@@ -2778,11 +2874,17 @@ final class StandardCardsCombatPart2 {
                 .type("Combat")
                 .disciplines("pot")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("pot")))
+                        .combat(StandardCardsCombat.handOrMeleeWeaponBonusStrike("102061:inf", 1, false))
+                        .argument(StandardCardsCombat.optionalMeleeWeaponArgument())
+                        .assignable(vampireWith("pot"))
+                        .usable(inCombatRange(CombatRange.CLOSE))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("pot"))));
+                        .combat(StandardCardsCombat.handOrMeleeWeaponBonusStrike("102061:sup", 2, false))
+                        .argument(StandardCardsCombat.optionalMeleeWeaponArgument())
+                        .assignable(vampireWithSuperior("pot"))
+                        .usable(inCombatRange(CombatRange.CLOSE))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         StandardCardsCombat.add(cards, CardBuilder.create("102068")
                 .name("Undying Tenacity")

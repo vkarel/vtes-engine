@@ -1,5 +1,6 @@
 package net.vekn.vtes.cards;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -12,6 +13,7 @@ import net.vekn.vtes.effects.DamagePreventionSpec;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
+import net.vekn.vtes.effects.WeaponDefinition;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRange;
@@ -521,6 +523,125 @@ final class StandardCardsCombat {
                             .initialAmount(1)
                             .unpreventable(true)
                             .build())));
+        }
+        return builder;
+    }
+
+    static EntityChoiceArgument optionalMeleeWeaponArgument() {
+        return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                .entityTypes(EntityType.CARD)
+                .regions(Region.IN_PLAY)
+                .selections(0, 1)
+                .candidates(av -> {
+                    View subject = av.subject().orElse(null);
+                    CombatView combat = av.game().view().currentCombat().orElse(null);
+                    if (subject == null || combat == null || combat.isEquipmentForbidden(subject.id())) {
+                        return List.of();
+                    }
+                    return subject.attachedViews().stream()
+                            .filter(v -> v.isInPlay() && !v.isContested()
+                                    && !v.optionalBoolean(Attributes.COAGULANT_PENALTY, false))
+                            .filter(v -> v.optionalCard()
+                                    .flatMap(Card::weaponDefinition)
+                                    .filter(w -> w.weaponType() == WeaponDefinition.WeaponType.MELEE)
+                                    .filter(w -> !w.oncePerRound() || !combat.hasUsedWeaponThisRound(v.id()))
+                                    .isPresent())
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    static CombatEffectDefinition.Builder handOrMeleeWeaponBonusStrike(
+            String id, int bonusDamage, boolean delayReplacementAfterCombat) {
+        CombatEffectDefinition.Builder builder = CombatEffectDefinition.builder(id)
+                .duration(CombatEffectDuration.STRIKE)
+                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                .initialUses(1)
+                .strikeDefinition(StrikeDefinition.builder(id, StrikeKind.SPECIAL)
+                        .allowedRanges(CombatRange.CLOSE)
+                        .bonusDamage(bonusDamage)
+                        .damageType(DamageType.NORMAL)
+                        .resolver((game, combat, striker, source, declared, opposing) -> {
+                            UUID weaponId = source != null
+                                    ? source.optionalId(Attributes.TARGET_CARD).orElse(null)
+                                    : null;
+                            if (weaponId != null && !combat.isEquipmentForbidden(striker.id())
+                                    && game.hasView(weaponId)) {
+                                View weaponView = game.getView(weaponId);
+                                if (weaponView.isInPlay()
+                                        && !weaponView.isContested()
+                                        && !weaponView.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
+                                        && striker.id().equals(
+                                                weaponView.optionalId(Attributes.ATTACHED_TO).orElse(null))) {
+                                    WeaponDefinition weaponDef = weaponView.optionalCard()
+                                            .flatMap(Card::weaponDefinition)
+                                            .orElse(null);
+                                    if (weaponDef != null
+                                            && weaponDef.weaponType() == WeaponDefinition.WeaponType.MELEE) {
+                                        if (weaponDef.oncePerRound()) {
+                                            combat.markWeaponUsedThisRound(weaponId);
+                                        }
+                                        int beforeSize = combat.pendingDamagePackets().size();
+                                        weaponDef.strike().resolve(
+                                                game, combat, striker, weaponView, declared, opposing);
+                                        List<DamagePacket> after = combat.pendingDamagePackets();
+                                        if (after.size() > beforeSize && bonusDamage != 0) {
+                                            List<DamagePacket> updated = new ArrayList<>(after.size());
+                                            boolean changed = false;
+                                            for (int i = 0; i < after.size(); i++) {
+                                                DamagePacket p = after.get(i);
+                                                if (i >= beforeSize
+                                                        && p.sourceKind() == DamageSourceKind.MINION
+                                                        && striker.id().equals(p.sourceEntityId())
+                                                        && p.initialAmount() > 0) {
+                                                    int nextAmt = Math.max(1, p.initialAmount() + bonusDamage);
+                                                    updated.add(new DamagePacket(
+                                                            p.packetId(),
+                                                            p.targetMinionId(),
+                                                            p.sourceKind(),
+                                                            p.sourceEntityId(),
+                                                            p.sourceCardId(),
+                                                            p.damageType(),
+                                                            nextAmt,
+                                                            p.preventedAmount(),
+                                                            p.fortitudeUnpreventable(),
+                                                            p.unpreventable()));
+                                                    changed = true;
+                                                } else {
+                                                    updated.add(p);
+                                                }
+                                            }
+                                            if (changed) {
+                                                combat.set(Attributes.PENDING_DAMAGE_PACKETS,
+                                                        DamagePacket.encodeList(updated));
+                                            }
+                                        }
+                                        return;
+                                    }
+                                }
+                            }
+                            if (opposing.kind() == StrikeKind.DODGE) {
+                                return;
+                            }
+                            int total = Math.max(0, combat.effectiveStrength(striker.id())
+                                    + combat.handStrikeDamageBonus(striker.id()) + bonusDamage);
+                            if (total <= 0) {
+                                return;
+                            }
+                            combat.addPendingDamagePacket(DamagePacket.builder()
+                                    .packetId(combat.nextDamageSequence())
+                                    .targetMinionId(combat.opposingMinionId(striker.id()))
+                                    .sourceKind(DamageSourceKind.MINION)
+                                    .sourceEntityId(striker.id())
+                                    .damageType(combat.handStrikeDamageType(striker.id()))
+                                    .initialAmount(total)
+                                    .build());
+                        })
+                        .build());
+        if (delayReplacementAfterCombat) {
+            builder.onAttach((game, combat, effect) -> effect.subject()
+                    .ifPresent(s -> game.view().player(s.controllerId()).addDelayedCombatReplacement()));
         }
         return builder;
     }

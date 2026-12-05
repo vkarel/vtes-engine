@@ -1107,7 +1107,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         return "100897:enter_combat".equals(defId)
                 || "101384:burn".equals(defId)
                 || "101872:burn".equals(defId)
-                || "100084:burn_referendum".equals(defId);
+                || "100084:burn_referendum".equals(defId)
+                || "101191:destroy".equals(defId);
     }
 
     private void receiveProvidedGameActions() {
